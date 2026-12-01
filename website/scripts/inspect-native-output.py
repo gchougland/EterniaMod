@@ -34,7 +34,7 @@ with tarfile.open(out / "eternia-native-catalog.tar.gz", "r:gz") as archive:
 for native_id in sources:
     for mode in ["screenshot", "icon"]:
         image = Image.open(out / f"native-{native_id}-{mode}.png")
-        assert image.size == ((512, 512) if mode == "icon" else (1280, 800))
+        assert image.size == ((512, 512) if mode == "icon" else (640, 400))
         if mode == "icon":
             assert image.mode == "RGBA"
             alpha = image.getchannel("A")
