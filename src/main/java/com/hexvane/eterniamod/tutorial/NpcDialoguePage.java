@@ -28,7 +28,7 @@ import javax.annotation.Nonnull;
 
 /**
  * A Hub NPC speaking: one or more pages of their lines, typed out a few letters at a time, then Continue opens what
- * they look after. Continue while a line is still typing shows the whole line first.
+ * they look after. Players can reveal the full line before choosing a reply.
  */
 public final class NpcDialoguePage extends EterniaInteractiveCustomUIPage<NpcDialoguePage.Data> {
     private static final WorkerPools.Key<ScheduledExecutorService> TYPEWRITER =
@@ -82,8 +82,12 @@ public final class NpcDialoguePage extends EterniaInteractiveCustomUIPage<NpcDia
         c.set("#Profession.Text", HubDialogue.profession(npc));
         line = resolve(pages.get(page));
         shown = 0;
+        boolean writing = line != null && !line.isEmpty();
+        setWriting(c, writing);
+        c.set("#Reveal.TextSpans", Message.translation(HubDialogue.text("dialogue.reveal")));
+        e.addEventBinding(CustomUIEventBindingType.Activating, "#Reveal", new EventData().append("Action", "Reveal"), false);
         if (line == null) c.set("#Line.TextSpans", Message.translation(pages.get(page)).param("player", playerRef.getUsername()));
-        else { c.set("#Line.Text", ""); type(ref, store); }
+        else if (writing) { c.set("#Line.Text", ""); type(ref, store); }
         boolean last = page >= pages.size() - 1;
         c.set("#PageCount.Text", pages.size() > 1 ? (page + 1) + " / " + pages.size() : "");
         c.set("#Continue.TextSpans", Message.translation(HubDialogue.text(last ? "dialogue.continue" : "dialogue.next")));
@@ -103,8 +107,12 @@ public final class NpcDialoguePage extends EterniaInteractiveCustomUIPage<NpcDia
         if (data.action == null || isDismissed()) return;
         store.getExternalData().getWorld().execute(() -> {
             if (isDismissed() || !ref.isValid()) return;
-            if ("Skip".equals(data.action) && alternative != null) { stopTyping(); close(); alternative.accept(ref, store); return; }
-            if (line != null && shown < line.length()) { shown = line.length(); stopTyping(); show(); return; }
+            if (line != null && shown < line.length()) {
+                if ("Reveal".equals(data.action)) { shown = line.length(); stopTyping(); show(); }
+                return;
+            }
+            if ("Skip".equals(data.action) && page == pages.size() - 1 && alternative != null) { stopTyping(); close(); alternative.accept(ref, store); return; }
+            if (!"Continue".equals(data.action)) return;
             stopTyping();
             if (page < pages.size() - 1) { page++; rebuild(); return; }
             then.accept(ref, store);
@@ -145,7 +153,14 @@ public final class NpcDialoguePage extends EterniaInteractiveCustomUIPage<NpcDia
     private void show() {
         var c = new UICommandBuilder();
         c.set("#Line.Text", line.substring(0, shown));
+        if (shown == line.length()) setWriting(c, false);
         sendUpdate(c, null, false);
+    }
+
+    private static void setWriting(UICommandBuilder c, boolean writing) {
+        c.set("#Continue.Disabled", writing);
+        c.set("#Skip.Disabled", writing);
+        c.set("#Reveal.Visible", writing);
     }
 
     private void stopTyping() {

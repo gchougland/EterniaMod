@@ -40,6 +40,8 @@
 
 ### Changed
 
+- Dialogue choices light up when the speaker finishes. Choose Show full text to read the whole line right away.
+
 - Prowl and Bramble now explain how to claim your first hexagon, place a house and add a production hexagon.
 
 - Shop preview pictures and the background behind menus now use less graphics memory.

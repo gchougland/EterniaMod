@@ -9,7 +9,9 @@ Group {
     Label #Profession { Anchor: (Height: 24, Bottom: 14); Text: ""; Style: $T.@MutedStyle; }
     Label #Line { Anchor: (Height: 186); Text: ""; Style: (FontSize: 17, TextColor: $T.@Text, Wrap: true, VerticalAlignment: Start); }
     Group { LayoutMode: Left; Anchor: (Height: 48);
-      Group { FlexWeight: 1; }
+      Group { FlexWeight: 1; LayoutMode: Left;
+        $T.@SecondaryTextButton #Reveal { Anchor: (Width: 160); Visible: false; }
+      }
       $T.@TextButton #Continue { Anchor: (Width: 360); Text: "Continue"; }
       Label #PageCount { FlexWeight: 1; Text: ""; Style: (...$T.@MutedStyle, HorizontalAlignment: End, VerticalAlignment: Center); }
     }
