@@ -5,11 +5,11 @@ $T = "Theme/Citadel.ui";
     Group #RowImage { Anchor: (Width: 144, Height: 144); }
     ItemIcon #RowItem { Visible: false; Anchor: (Width: 144, Height: 144); }
   }
-  Label #CardName { Anchor: (Height: 26); Style: (...$T.@SubtitleStyle, FontSize: 14, HorizontalAlignment: Center, VerticalAlignment: Center); }
-  Label #CardDetail { Anchor: (Height: 22); Style: (...$T.@MutedStyle, FontSize: 12, HorizontalAlignment: Center, VerticalAlignment: Center); }
+  Label #CardName { Anchor: (Height: 26); Style: (...$T.@SubtitleStyle, FontSize: 14, WrapMaxLines: 1, HorizontalAlignment: Center, VerticalAlignment: Center); }
+  Label #CardDetail { Anchor: (Height: 36, Bottom: 2); Style: (...$T.@MutedStyle, FontSize: 12, WrapMaxLines: 2, HorizontalAlignment: Center, VerticalAlignment: Center); }
   $T.@SecondaryTextButton #RowAction { Anchor: (Height: 26); }
 };
-Group { Anchor: (Height: 234, Bottom: 10); LayoutMode: Left;
+Group { Anchor: (Height: 250, Bottom: 10); LayoutMode: Left;
   Group #Slot0 { FlexWeight: 1; Anchor: (Right: 10); @Card #Card0 {} }
   Group #Slot1 { FlexWeight: 1; Anchor: (Right: 10); @Card #Card1 {} }
   Group #Slot2 { FlexWeight: 1; Anchor: (Right: 10); @Card #Card2 {} }
