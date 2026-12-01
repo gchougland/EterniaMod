@@ -78,6 +78,18 @@ public final class GuildService extends DomainSupport {
     public record Invitation(String id,UUID guild,Instant expires) {}
     public static final int TAG_MAX=4,MOTTO_MAX=80;
 
+    /** The current guild membership of each player who has one, in one read. */
+    public Map<UUID,Membership> memberships(Collection<UUID> players) {
+        if(players.isEmpty())return Map.of();
+        return store.transaction(tx->{var rows=tx.findAll("guild_member",players.stream().map(UUID::toString).distinct().toList());var out=new HashMap<UUID,Membership>();
+            rows.values().forEach(r->{if(r.value("active").equals("true")){var m=membership(r);out.put(m.playerId(),m);}});return Map.copyOf(out);});
+    }
+    /** The profiles of these guilds that still exist, in one read. */
+    public Map<UUID,Profile> profiles(Collection<UUID> guildIds) {
+        if(guildIds.isEmpty())return Map.of();
+        return store.transaction(tx->{var rows=tx.findAll("guild",guildIds.stream().map(UUID::toString).distinct().toList());var out=new HashMap<UUID,Profile>();
+            rows.values().forEach(r->{var p=profile(r);out.put(p.id(),p);});return Map.copyOf(out);});
+    }
     public Optional<Profile> profile(UUID guildId) { return store.transaction(tx->tx.find("guild",guildId.toString()).map(GuildService::profile)); }
 
     /** Every guild with its member count, counted in one pass. */

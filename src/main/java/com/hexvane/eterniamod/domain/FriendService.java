@@ -87,13 +87,23 @@ public final class FriendService extends DomainSupport {
 
     public List<Friend> friends(UUID me) {
         return store.transaction(tx -> {
-            var out = new ArrayList<Friend>();
+            var links = new ArrayList<TransactionalStore.Row>();
+            var others = new ArrayList<UUID>();
             for (var r : tx.scan(LINK)) {
                 if (!r.value("state").equals("ACTIVE")) continue;
                 UUID a = UUID.fromString(r.value("a")), b = UUID.fromString(r.value("b"));
                 UUID other = a.equals(me) ? b : b.equals(me) ? a : null;
                 if (other == null) continue;
-                out.add(new Friend(other, Instant.parse(r.value("since")), sharesIn(tx, me, other), sharesIn(tx, other, me)));
+                links.add(r); others.add(other);
+            }
+            // Every share both ways in one database read; the reads below are then answered from it.
+            var keys = new ArrayList<String>();
+            for (UUID other : others) { keys.add(me + ":" + other); keys.add(other + ":" + me); }
+            tx.findAll(SHARE, keys);
+            var out = new ArrayList<Friend>();
+            for (int i = 0; i < links.size(); i++) {
+                UUID other = others.get(i);
+                out.add(new Friend(other, Instant.parse(links.get(i).value("since")), sharesIn(tx, me, other), sharesIn(tx, other, me)));
             }
             return List.copyOf(out);
         });

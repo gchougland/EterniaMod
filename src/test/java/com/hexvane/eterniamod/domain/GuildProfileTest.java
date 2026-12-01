@@ -34,6 +34,17 @@ class GuildProfileTest {
         assertThrows(DomainException.class, () -> guilds.create(f.other, "Two\nlines", "", "", RED, GuildService.JoinRule.OPEN, "start-4"));
     }
 
+    @Test void manyMembershipsAndProfilesComeBackTogether() {
+        var f = fixture(); var guilds = f.services.guilds();
+        var made = guilds.create(f.leader, "Ember Vanguard", "EMB", "", RED, GuildService.JoinRule.OPEN, "start-many");
+        var both = guilds.memberships(List.of(f.leader, f.other, f.leader));
+        assertEquals(Set.of(f.leader), both.keySet(), "only players in a guild, each once");
+        assertEquals(made.id(), both.get(f.leader).guildId());
+        assertEquals(guilds.profile(made.id()).orElseThrow(), guilds.profiles(List.of(made.id(), UUID.randomUUID())).get(made.id()));
+        assertEquals(1, guilds.profiles(List.of(made.id(), UUID.randomUUID())).size(), "a guild that does not exist is left out");
+        assertTrue(guilds.memberships(List.of()).isEmpty());
+    }
+
     @Test void oldGuildsGetABannerAndTakeInvitationsOnly() {
         var f = fixture(); var guilds = f.services.guilds();
         var old = guilds.create(f.leader, "Old Guild", "old-guild");

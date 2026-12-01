@@ -89,7 +89,10 @@ class HexHousingServiceTest {
         assertEquals(HexClaimRules.Reason.ROAD, claim(bo, Set.of(new HexCoord(0, 5))).result().reason());
         assertEquals(HexClaimRules.Reason.SHAPE, claim(bo, Set.of(new HexCoord(1, 1), new HexCoord(2, 1), new HexCoord(3, 1))).result().reason());
         assertTrue(services.housing().home(Owner.player(bo)).isEmpty());
+        assertFalse(services.housing().hasPlot(Owner.player(bo)), "the in-memory answer agrees: no plot");
+        assertTrue(services.housing().hasPlot(Owner.player(mira)));
         assertTrue(claim(bo, Set.of(new HexCoord(1, 1), new HexCoord(2, 1), new HexCoord(1, 2))).ok(), "a triangle beside the road");
+        assertTrue(services.housing().hasPlot(Owner.player(bo)), "a new claim shows at once");
     }
 
     @Test void concurrentClaimsForOneCellHaveOneWinner() throws Exception {

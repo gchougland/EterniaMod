@@ -272,7 +272,8 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
         String verb = colon < 0 ? route : route.substring(0, colon), arg = colon < 0 ? "" : route.substring(colon + 1);
         UUID other = selected;
         switch (verb) {
-            case "tab" -> { tab = Tab.valueOf(arg); status = ""; refresh(""); }
+            // Every list is already in the snapshot, so changing tab only redraws.
+            case "tab" -> { tab = Tab.valueOf(arg); status = ""; redraw(); }
             case "nav" -> { try { SocialUiBootstrap.openJournal(ref, store, playerRef, EterniaServicesPage.Section.valueOf(arg)); } catch (IllegalArgumentException unknown) { } }
             case "close" -> close();
 
@@ -371,15 +372,16 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
         var ids = new ArrayList<UUID>();
         mine.forEach(f -> ids.add(f.id())); incoming.forEach(r -> ids.add(r.from())); outgoing.forEach(r -> ids.add(r.to())); ids.addAll(blocked);
         var accounts = services.accounts().findAll(ids);
-        var guildCache = new HashMap<UUID, GuildService.Profile>();
-        java.util.function.Function<UUID, GuildService.Profile> guildOf = id -> services.guilds().membership(id)
-            .map(m -> guildCache.computeIfAbsent(m.guildId(), g -> services.guilds().profile(g).orElse(null))).orElse(null);
+        // Guilds for everyone listed in two reads, not two per person.
+        var memberships = services.guilds().memberships(ids);
+        var profiles = services.guilds().profiles(memberships.values().stream().map(GuildService.Membership::guildId).toList());
+        java.util.function.Function<UUID, GuildService.Profile> guildOf = id -> Optional.ofNullable(memberships.get(id)).map(m -> profiles.get(m.guildId())).orElse(null);
         java.util.function.Function<UUID, String> nameOf = id -> Optional.ofNullable(accounts.get(id)).map(AccountService.Account::displayName).orElse("Unknown");
         var people = new ArrayList<Person>();
         for (var f : mine) {
             var account = accounts.get(f.id());
             Instant seen = account == null ? null : account.lastDisconnect() != null ? account.lastDisconnect() : account.lastSeen();
-            boolean plot = services.housing().home(Owner.player(f.id())).isPresent();
+            boolean plot = services.housing().hasPlot(Owner.player(f.id()));
             people.add(new Person(f.id(), nameOf.apply(f.id()), online.get(f.id()), seen, guildOf.apply(f.id()), f.since(), f.theyMay(), f.iMay(), plot));
         }
         people.sort(Comparator.comparing((Person p) -> !p.online()).thenComparing(p -> p.name.toLowerCase(Locale.ROOT)));

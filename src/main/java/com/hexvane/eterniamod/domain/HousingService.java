@@ -56,6 +56,9 @@ public final class HousingService extends DomainSupport {
      * expansion has paid for that the world has not applied yet. World thread safe, no I/O (committed rows only).
      * {@code HexLand} shows these as RESERVED.
      */
+    /** Whether the owner holds any plot, packed or placed; the same answer as {@link #home} being present.
+     * No I/O: read from the committed housing rows kept in memory. */
+    public boolean hasPlot(Owner owner){String key=owner.key();for(var row:reservedGround.get())if(ownerKey(row).equals(key))return true;return false;}
     public Set<HexCoord> reservedCells(String world){return ground().reservedCells().getOrDefault(world,Set.of());}
     private GroundView ground(){
         var rows=reservedGround.get();var view=groundView;if(view.source()==rows)return view;
