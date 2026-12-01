@@ -1,0 +1,173 @@
+$Sounds = "../../Sounds.ui";
+$C = "../../Common.ui";
+
+@Canvas = #101e22;
+@Panel = #192d31;
+@Raised = #233c3e;
+@Text = #f0e8d5;
+@Muted = #b5c3b8;
+@Primary = #d8b66b;
+@Accent = #85c5b3;
+@Danger = #e69085;
+@TitleHeight = 48;
+@PrimarySurface = PatchStyle(TexturePath: "Surfaces/Primary.png", Border: 12);
+@PrimaryHoverSurface = PatchStyle(TexturePath: "Surfaces/PrimaryHover.png", Border: 12);
+@PrimaryPressedSurface = PatchStyle(TexturePath: "Surfaces/PrimaryPressed.png", Border: 12);
+@SecondarySurface = PatchStyle(TexturePath: "Surfaces/Secondary.png", Border: 12);
+@SecondaryHoverSurface = PatchStyle(TexturePath: "Surfaces/SecondaryHover.png", Border: 12);
+@SecondaryPressedSurface = PatchStyle(TexturePath: "Surfaces/SecondaryPressed.png", Border: 12);
+@DisabledSurface = PatchStyle(TexturePath: "Surfaces/Disabled.png", Border: 12);
+@PanelSurface = PatchStyle(TexturePath: "Surfaces/Panel.png", Border: 12);
+@InsetSurface = PatchStyle(TexturePath: "Surfaces/Inset.png", Border: 12);
+@HeaderSurface = PatchStyle(TexturePath: "Surfaces/Header.png", Border: 12);
+
+@TitleStyle = LabelStyle(FontName: "Secondary", FontSize: 24, TextColor: @Text, RenderBold: true, VerticalAlignment: Center);
+@DefaultLabelStyle = LabelStyle(FontSize: 16, TextColor: @Text, Wrap: true);
+@SubtitleStyle = LabelStyle(FontName: "Secondary", FontSize: 18, TextColor: @Primary, RenderBold: true, Wrap: true);
+@MutedStyle = LabelStyle(FontSize: 14, TextColor: @Muted, Wrap: true);
+
+@PrimaryButtonStyle = TextButtonStyle(
+  Default: (Background: @PrimarySurface, LabelStyle: (FontSize: 16, TextColor: #142528, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center)),
+  Hovered: (Background: @PrimaryHoverSurface, LabelStyle: (FontSize: 16, TextColor: #142528, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center)),
+  Pressed: (Background: @PrimaryPressedSurface, LabelStyle: (FontSize: 16, TextColor: #142528, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center)),
+  Disabled: (Background: @DisabledSurface, LabelStyle: (FontSize: 16, TextColor: #b5c3b8, HorizontalAlignment: Center, VerticalAlignment: Center)),
+  Sounds: $Sounds.@ButtonsLight
+);
+@SecondaryButtonStyle = TextButtonStyle(
+  Default: (Background: @SecondarySurface, LabelStyle: (FontSize: 16, TextColor: #f0e8d5, HorizontalAlignment: Center, VerticalAlignment: Center)),
+  Hovered: (Background: @SecondaryHoverSurface, LabelStyle: (FontSize: 16, TextColor: #f0e8d5, HorizontalAlignment: Center, VerticalAlignment: Center)),
+  Pressed: (Background: @SecondaryPressedSurface, LabelStyle: (FontSize: 16, TextColor: #85c5b3, HorizontalAlignment: Center, VerticalAlignment: Center)),
+  Disabled: (Background: @DisabledSurface, LabelStyle: (FontSize: 16, TextColor: #b5c3b8, HorizontalAlignment: Center, VerticalAlignment: Center)),
+  Sounds: $Sounds.@ButtonsLight
+);
+@WrappedSecondaryButtonStyle = TextButtonStyle(
+  Default: (Background: @SecondarySurface, LabelStyle: (FontSize: 16, TextColor: #f0e8d5, Wrap: true, HorizontalAlignment: Start, VerticalAlignment: Center)),
+  Hovered: (Background: @SecondaryHoverSurface, LabelStyle: (FontSize: 16, TextColor: #f0e8d5, Wrap: true, HorizontalAlignment: Start, VerticalAlignment: Center)),
+  Pressed: (Background: @SecondaryPressedSurface, LabelStyle: (FontSize: 16, TextColor: #85c5b3, Wrap: true, HorizontalAlignment: Start, VerticalAlignment: Center)),
+  Disabled: (Background: @DisabledSurface, LabelStyle: (FontSize: 16, TextColor: #b5c3b8, Wrap: true, HorizontalAlignment: Start, VerticalAlignment: Center)),
+  Sounds: $Sounds.@ButtonsLight
+);
+@TextButton = TextButton { Anchor: (Height: 44); Padding: (Horizontal: 12); Style: @PrimaryButtonStyle; Text: ""; };
+@SecondaryTextButton = TextButton { Anchor: (Height: 44); Padding: (Horizontal: 12); Style: @SecondaryButtonStyle; Text: ""; };
+@CancelTextButton = TextButton { Anchor: (Height: 44); Padding: (Horizontal: 12); Style: @SecondaryButtonStyle; Text: ""; };
+@TextField = TextField {
+  Anchor: (Height: 44);
+  Background: @InsetSurface;
+  Padding: (Horizontal: 12);
+  Style: (FontSize: 16, TextColor: @Text);
+  PlaceholderStyle: (FontSize: 16, TextColor: @Muted);
+};
+@Container = Group {
+  Group #Title { Anchor: (Top: 0, Height: @TitleHeight); Background: PatchStyle(TexturePath: "Surfaces/JournalCardPrimary.png", Border: 12); Padding: (Horizontal: 16); }
+  Group #Content { Anchor: (Top: @TitleHeight); LayoutMode: Top; Padding: (Full: 16); Background: PatchStyle(TexturePath: "Surfaces/JournalPanel.png", Border: 12); }
+};
+@PageOverlay = Group { Background: #101e22(0.45); };
+@CheckBox = CheckBox {
+  Anchor: (Width: 28, Height: 28);
+  Background: #85c5b3;
+  Padding: (Full: 3);
+  Style: CheckBoxStyle(
+    Unchecked: (DefaultBackground: (Color: #101e22), HoveredBackground: (Color: #233c3e), PressedBackground: (Color: #45615d), DisabledBackground: (Color: #192d31)),
+    Checked: (DefaultBackground: (Color: #d8b66b), HoveredBackground: (Color: #e8ca87), PressedBackground: (Color: #85c5b3), DisabledBackground: (Color: #b5c3b8))
+  );
+};
+@FloatSlider = FloatSlider {
+  Anchor: (Height: 5);
+  Style: SliderStyle(Background: (Color: #45615d), Handle: (Color: #85c5b3), HandleWidth: 16, HandleHeight: 20);
+};
+@DefaultTextTooltipStyle = TextTooltipStyle(Background: (Color: #101e22), MaxWidth: 400, LabelStyle: (Wrap: true, FontSize: 16, TextColor: #f0e8d5), Padding: 16);
+@HomeButtonStyle = TextButtonStyle(
+  Default: (Background: (TexturePath: "Surfaces/Home.png"), LabelStyle: (FontSize: 1, TextColor: #f0e8d5)),
+  Hovered: (Background: (TexturePath: "Surfaces/HomeHover.png"), LabelStyle: (FontSize: 1, TextColor: #f0e8d5)),
+  Pressed: (Background: (TexturePath: "Surfaces/HomePressed.png"), LabelStyle: (FontSize: 1, TextColor: #f0e8d5)),
+  Sounds: $Sounds.@ButtonsLight
+);
+@HomeButton = TextButton {
+  Anchor: (Width: 44, Height: 44);
+  Text: "";
+  Style: @HomeButtonStyle;
+  TooltipText: "Main menu";
+  TextTooltipStyle: @DefaultTextTooltipStyle;
+};
+@DropdownBox = DropdownBox {
+  Anchor: (Width: 330, Height: 44);
+  Style: DropdownBoxStyle(
+    ...$C.@DefaultDropdownBoxStyle,
+    DefaultBackground: (Color: #101e22), HoveredBackground: (Color: #233c3e), PressedBackground: (Color: #45615d),
+    PanelBackground: (Color: #192d31), HoveredEntryBackground: (Color: #233c3e), PressedEntryBackground: (Color: #45615d),
+    LabelStyle: (FontSize: 16, TextColor: #f0e8d5), EntryLabelStyle: (FontSize: 16, TextColor: #f0e8d5),
+    SelectedEntryLabelStyle: (FontSize: 16, TextColor: #d8b66b), FocusOutlineColor: #85c5b3
+  );
+};
+
+@JournalPanelSurface = PatchStyle(TexturePath: "Surfaces/JournalPanel.png", Border: 12);
+@JournalInsetSurface = PatchStyle(TexturePath: "Surfaces/JournalInset.png", Border: 12);
+@JournalTopBarSurface = PatchStyle(TexturePath: "Surfaces/JournalTopBar.png", Border: 2);
+@JournalFootBarSurface = PatchStyle(TexturePath: "Surfaces/JournalFootBar.png", Border: 2);
+@KeycapSurface = PatchStyle(TexturePath: "Surfaces/Keycap.png", Border: 6);
+@IconTileSurface = PatchStyle(TexturePath: "Surfaces/IconTile.png", Border: 6);
+@IconTilePrimarySurface = PatchStyle(TexturePath: "Surfaces/IconTilePrimary.png", Border: 6);
+@NavTabStyle = ButtonStyle(
+  Hovered: (Background: "Surfaces/TabHover.png"),
+  Pressed: (Background: "Surfaces/TabActive.png"),
+  Sounds: $Sounds.@ButtonsLight
+);
+@NavTabActiveStyle = ButtonStyle(
+  Default: (Background: "Surfaces/TabActive.png"),
+  Hovered: (Background: "Surfaces/TabActive.png"),
+  Pressed: (Background: "Surfaces/TabActive.png"),
+  Sounds: $Sounds.@ButtonsLight
+);
+@SideTabStyle = ButtonStyle(
+  Hovered: (Background: PatchStyle(TexturePath: "Surfaces/SideItemHover.png", Border: 12)),
+  Pressed: (Background: PatchStyle(TexturePath: "Surfaces/SideItemSelected.png", Border: 12)),
+  Sounds: $Sounds.@ButtonsLight
+);
+@SideTabSelectedStyle = ButtonStyle(
+  Default: (Background: PatchStyle(TexturePath: "Surfaces/SideItemSelected.png", Border: 12)),
+  Hovered: (Background: PatchStyle(TexturePath: "Surfaces/SideItemSelected.png", Border: 12)),
+  Pressed: (Background: PatchStyle(TexturePath: "Surfaces/SideItemSelected.png", Border: 12)),
+  Sounds: $Sounds.@ButtonsLight
+);
+@DeskTileStyle = ButtonStyle(
+  Default: (Background: PatchStyle(TexturePath: "Surfaces/JournalCard.png", Border: 12)),
+  Hovered: (Background: PatchStyle(TexturePath: "Surfaces/JournalCardHover.png", Border: 12)),
+  Pressed: (Background: PatchStyle(TexturePath: "Surfaces/JournalCardPrimary.png", Border: 12)),
+  Disabled: (Background: PatchStyle(TexturePath: "Surfaces/Disabled.png", Border: 12)),
+  Sounds: $Sounds.@ButtonsLight
+);
+@DeskTilePrimaryStyle = ButtonStyle(
+  Default: (Background: PatchStyle(TexturePath: "Surfaces/JournalCardPrimary.png", Border: 12)),
+  Hovered: (Background: PatchStyle(TexturePath: "Surfaces/JournalCardPrimaryHover.png", Border: 12)),
+  Pressed: (Background: PatchStyle(TexturePath: "Surfaces/JournalCard.png", Border: 12)),
+  Disabled: (Background: PatchStyle(TexturePath: "Surfaces/Disabled.png", Border: 12)),
+  Sounds: $Sounds.@ButtonsLight
+);
+@IconButtonStyle = ButtonStyle(
+  Default: (Background: PatchStyle(TexturePath: "Surfaces/Chip.png", Border: 6)),
+  Hovered: (Background: PatchStyle(TexturePath: "Surfaces/SecondaryHover.png", Border: 12)),
+  Pressed: (Background: PatchStyle(TexturePath: "Surfaces/SecondaryPressed.png", Border: 12)),
+  Sounds: $Sounds.@ButtonsLight
+);
+@NavLabelStyle = LabelStyle(FontSize: 13, TextColor: @Muted, RenderBold: true, RenderUppercase: true, HorizontalAlignment: Center, VerticalAlignment: Center);
+@NavLabelActiveStyle = LabelStyle(FontSize: 13, TextColor: @Primary, RenderBold: true, RenderUppercase: true, HorizontalAlignment: Center, VerticalAlignment: Center);
+@SideLabelStyle = LabelStyle(FontSize: 17, TextColor: @Text, RenderBold: true, VerticalAlignment: Center);
+@SideLabelSelectedStyle = LabelStyle(FontSize: 17, TextColor: @Primary, RenderBold: true, VerticalAlignment: Center);
+@KeyLabelStyle = LabelStyle(FontSize: 14, TextColor: @Text, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center);
+@HintLabelStyle = LabelStyle(FontSize: 15, TextColor: @Muted, VerticalAlignment: Center);
+@CodexScreen = Group { Anchor: (Full: 0); LayoutMode: Top; Background: "Surfaces/JournalVignette.png"; };
+@CodexTopBar = Group { Anchor: (Height: 104); Background: @JournalTopBarSurface; Padding: (Horizontal: 40); LayoutMode: Left; };
+@CodexBody = Group { FlexWeight: 1; LayoutMode: Left; Padding: (Horizontal: 40, Top: 28, Bottom: 24); };
+@CodexPanel = Group { Background: @JournalPanelSurface; Padding: (Full: 28); LayoutMode: Top; };
+@CodexFooter = Group { Anchor: (Height: 56); Background: @JournalFootBarSurface; LayoutMode: Center; };
+@CodexEmblem = Group { Anchor: (Width: 76, Height: 76, Top: 14, Right: 18); Background: "Surfaces/Emblem.png"; };
+@CodexClose = Button { Anchor: (Width: 44, Height: 44, Top: 30); Style: @IconButtonStyle; TooltipText: "Close"; TextTooltipStyle: @DefaultTextTooltipStyle;
+  Group { Anchor: (Width: 18, Height: 18); Background: "../Icons/close.png"; }
+};
+@KeyHint = Group { @Key = "Esc"; @Hint = "Close"; LayoutMode: Left; Anchor: (Left: 18, Right: 18);
+  Group { Anchor: (Height: 30, Top: 13, Right: 10); Background: @KeycapSurface; Padding: (Horizontal: 9); Label { Style: @KeyLabelStyle; Text: @Key; } }
+  Label { Anchor: (Height: 56); Style: @HintLabelStyle; Text: @Hint; }
+};
+@CodexTitleStyle = LabelStyle(FontName: "Secondary", FontSize: 26, TextColor: @Text, RenderBold: true, VerticalAlignment: Center);
+@CodexKickerStyle = LabelStyle(FontSize: 14, TextColor: @Accent, RenderBold: true, RenderUppercase: true, VerticalAlignment: Center);
+@CodexCardSurface = PatchStyle(TexturePath: "Surfaces/JournalCard.png", Border: 12);

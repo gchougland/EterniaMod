@@ -1,10 +1,14 @@
+import java.security.MessageDigest
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
 plugins {
     `maven-publish`
     id("hytale-mod") version "0.8.1"
 }
 
 group = "com.hexvane"
-version = "1.2.1"
+version = "1.2.2"
 val javaVersion = 25
 val embeddedLibraries by configurations.creating
 configurations.implementation { extendsFrom(embeddedLibraries) }
@@ -39,6 +43,8 @@ tasks.named<Jar>("jar") {
     exclude("**/*.lpf")
     // Prefab tool backups (prefab_finalize writes .bak) never ship.
     exclude("**/*.bak")
+    // Game copies kept beside a source file that also changed (rescueGameEdits) never ship.
+    exclude("**/*.ingame-edit")
 }
 
 tasks.register("verifyReleaseJar") {
@@ -173,7 +179,7 @@ idea {
 
 tasks.register<Copy>("syncAssets") {
     group = "hytale"
-    description = "Explicitly import in-game asset edits from build/resources/main into source; may overwrite source edits. Never runs automatically."
+    description = "Copies ALL of build/resources/main over source, overwriting source edits. Prefer runServer's automatic copy back (rescueGameEdits)."
 
     from(layout.buildDirectory.dir("resources/main"))
     into("src/main/resources")
@@ -183,6 +189,78 @@ tasks.register<Copy>("syncAssets") {
     doLast {
         println("Assets successfully synced from game to source code.")
     }
+}
+
+// ---- Copying in-game asset edits back to source -------------------------------------------------------------------
+// runServer plays from build/resources/main, so anything saved in game (prefab editor, asset editor) lands there, and the
+// next processResources would overwrite it. When runServer starts it records a fingerprint of every asset; after it
+// stops, rescueGameEdits copies back only the files that changed in game. A file that also changed in source meanwhile
+// is never overwritten: the game's copy is saved beside it as <name>.ingame-edit. Every source file it replaces is first
+// backed up under run/game-edit-backups/. processResources runs the rescue first, so edits left by a server that was
+// killed before its finalizer ran are still saved by the next build. runServerNoSync records nothing, so it never syncs.
+val gameAssetsDir = layout.buildDirectory.dir("resources/main").get().asFile
+val sourceAssetsDir = layout.projectDirectory.dir("src/main/resources").asFile
+val gameEditSnapshot = layout.buildDirectory.file("tmp/game-edit-snapshot.txt").get().asFile
+val gameEditBackups = layout.projectDirectory.dir("run/game-edit-backups").asFile
+
+fun gameEditSyncable(rel: String) = rel != "manifest.json" && !rel.endsWith(".lpf") && !rel.endsWith(".bak") && !rel.endsWith(".ingame-edit")
+fun gameEditHash(f: File): String = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+fun gameEditFiles(root: File): Map<String, File> =
+    if (!root.isDirectory) emptyMap()
+    else root.walkTopDown().filter { it.isFile }.associateBy { it.relativeTo(root).invariantSeparatorsPath }.filterKeys { gameEditSyncable(it) }
+
+fun recordGameEditSnapshot() {
+    val lines = gameEditFiles(gameAssetsDir).map { (rel, f) ->
+        val src = File(sourceAssetsDir, rel)
+        rel + "\t" + gameEditHash(f) + "\t" + (if (src.isFile) gameEditHash(src) else "")
+    }
+    gameEditSnapshot.parentFile.mkdirs()
+    gameEditSnapshot.writeText(lines.joinToString("\n"))
+}
+
+fun rescueGameEdits(log: org.gradle.api.logging.Logger) {
+    if (!gameEditSnapshot.isFile) return
+    val before = gameEditSnapshot.readLines().filter { it.isNotBlank() }.associate { line ->
+        val parts = line.split("\t"); parts[0] to (parts.getOrElse(1) { "" } to parts.getOrElse(2) { "" })
+    }
+    val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
+    var copied = 0; var kept = 0
+    for ((rel, game) in gameEditFiles(gameAssetsDir)) {
+        val now = gameEditHash(game)
+        val was = before[rel]
+        if (was != null && was.first == now) continue
+        val dest = File(sourceAssetsDir, rel)
+        val srcNow = if (dest.isFile) gameEditHash(dest) else null
+        if (srcNow == now) continue
+        if (srcNow == null || srcNow == (was?.second ?: "")) {
+            if (dest.isFile) dest.copyTo(File(gameEditBackups, "$stamp/$rel"), overwrite = true)
+            game.copyTo(dest, overwrite = true)
+            log.lifecycle("Copied in-game edit back to source: $rel")
+            copied++
+        } else {
+            game.copyTo(File(dest.path + ".ingame-edit"), overwrite = true)
+            log.warn("Kept both: $rel changed in source and in game. The game's version is saved as ${dest.name}.ingame-edit")
+            kept++
+        }
+    }
+    gameEditSnapshot.delete()
+    log.lifecycle("In-game edits: $copied copied back to source" + (if (kept > 0) ", $kept saved beside source as .ingame-edit" else "") + ".")
+}
+
+val rescueGameEditsTask = tasks.register("rescueGameEdits") {
+    group = "hytale"
+    description = "Copies assets changed in game during the last runServer back into src/main/resources. Runs by itself after runServer and before every resource copy."
+    outputs.upToDateWhen { false }
+    doLast { rescueGameEdits(logger) }
+}
+tasks.named("processResources") { dependsOn(rescueGameEditsTask) }
+// The same copy, run after runServer stops. A separate task, because Gradle runs a task only once per command and
+// rescueGameEdits has already run before processResources by then.
+val copyBackGameEditsTask = tasks.register("copyBackGameEdits") {
+    group = "hytale"
+    description = "Copies assets changed in game back into src/main/resources when runServer stops."
+    outputs.upToDateWhen { false }
+    doLast { rescueGameEdits(logger) }
 }
 
 afterEvaluate {
@@ -204,14 +282,15 @@ afterEvaluate {
     }
     // The chat dock uses the game's server driven interface preview, which the server only enables with this flag.
     runServer.systemProperty("hytale.serverside_ui_preview", "true")
-    // Never copy build output over source on shutdown: source may have changed
-    // while this server was running. Import intentional in-game edits explicitly.
-    logger.lifecycle("Task '${runServer.name}' leaves source assets unchanged on exit; syncAssets is manual only.")
+    // Copy what was changed in game back to source when the server stops (see rescueGameEdits above).
+    runServer.dependsOn(tasks.named("processResources"))
+    runServer.doFirst { recordGameEditSnapshot() }
+    runServer.finalizedBy(copyBackGameEditsTask)
 
     tasks.register<JavaExec>("runServerNoSync") {
         group = "hytale"
         description =
-            "Compatibility alias for runServer; both leave source assets unchanged on exit."
+            "Like runServer, but in-game asset edits are NOT copied back to source when it stops."
         classpath = runServer.classpath
         mainClass = runServer.mainClass
         mainModule = runServer.mainModule
@@ -226,7 +305,6 @@ afterEvaluate {
         javaLauncher = runServer.javaLauncher
         enableAssertions = runServer.enableAssertions
     }
-    logger.lifecycle("Task 'runServerNoSync' registered (no post-exit asset sync).")
     val localServer = tasks.register<JavaExec>("runServerLocal") {
         group = "hytale"
         description = "Authenticated loopback development server at 127.0.0.1:5523 in run-local, with durable local storage and no asset sync."

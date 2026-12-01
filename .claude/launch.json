@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "fake-game",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["C:\\Users\\gchou\\AppData\\Local\\Temp\\fakegame\\server.mjs"],
+      "port": 3999
+    },
+    {
+      "name": "website-sample",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--env-file=C:\\Users\\gchou\\AppData\\Local\\Temp\\fakegame\\web.env", "website/server/index.js"],
+      "port": 3847
+    }
+  ]
+}
