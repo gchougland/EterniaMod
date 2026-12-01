@@ -63,7 +63,7 @@ public final class PropCarryHud extends CustomUIHud {
         if (!controls) {
             commands.clear("#ControlRows");
             ToolHudHotkeyRows.appendRow(commands, "#ControlRows", 0, ToolKeybindSlot.SECONDARY, Message.translation("eterniamod_common.eterniamod.common.carryPlace"), viewer);
-            ToolHudHotkeyRows.appendRow(commands, "#ControlRows", 1, ToolKeybindSlot.ABILITY3, Message.translation("eterniamod_common.eterniamod.common.carryRotate"), viewer);
+            ToolHudHotkeyRows.appendRow(commands, "#ControlRows", 1, ToolKeybindSlot.PRIMARY, Message.translation("eterniamod_common.eterniamod.common.carryRotate"), viewer);
             ToolHudHotkeyRows.appendRow(commands, "#ControlRows", 2, ToolKeybindSlot.ABILITY1, Message.translation("eterniamod_common.eterniamod.common.carryCancel"), viewer);
             controls = true;
         }

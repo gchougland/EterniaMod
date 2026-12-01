@@ -9,7 +9,7 @@
   "PlayerAnimationsId": "Block",
   "CarryInteractions": {
     "Secondary": "Root_Eternia_Prop_Carry_Place",
-    "Ability3": "Root_Eternia_Prop_Carry_Rotate",
+    "Primary": "Root_Eternia_Prop_Carry_Rotate",
     "Ability1": "Root_Eternia_Prop_Carry_Put_Away"
   },
   "BlockType": {

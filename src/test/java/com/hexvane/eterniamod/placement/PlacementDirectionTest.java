@@ -5,6 +5,24 @@ import static org.junit.jupiter.api.Assertions.*;
 import static com.hexvane.eterniamod.placement.BuildingPlacementNudgeUtil.*;
 
 class PlacementDirectionTest {
+    @Test void carriedPropsTurnOncePerPrimaryClick() throws Exception {
+        var assets = java.nio.file.Path.of("src/main/resources/Server/Item");
+        var box = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(
+            assets.resolve("Items/Eternia/Eternia_Prop_Carry.json"))).getAsJsonObject();
+        String root = box.getAsJsonObject("CarryInteractions").get("Primary").getAsString();
+        var interaction = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(
+            assets.resolve("RootInteractions/Eternia/" + root + ".json"))).getAsJsonObject();
+        assertTrue(interaction.get("RequireNewClick").getAsBoolean());
+        var action = interaction.getAsJsonArray("Interactions").get(0).getAsJsonObject();
+        assertEquals("EterniaPropCarry", action.get("Type").getAsString());
+        assertEquals("Rotate", action.get("Action").getAsString());
+
+        var session = new PropPlacementSession(null, java.util.UUID.randomUUID(), new org.joml.Vector3i(), 0, "potion_shelf");
+        for (int degrees : new int[]{90, 180, 270, 0}) {
+            session.rotateClockwise90();
+            assertEquals(degrees, session.getPrefabYaw().getDegrees());
+        }
+    }
     @Test void forwardFollowsNearestLookDirectionIncludingAlmostEast(){
         assertArrayEquals(new int[]{0,-1},horizontalStep(false,0,Horizontal.NEG_Z));
         assertArrayEquals(new int[]{1,0},horizontalStep(false,(float)Math.toRadians(-80),Horizontal.NEG_Z));
