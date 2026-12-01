@@ -28,12 +28,11 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
     private List<PremiumService.Item> visible=List.of();
     private List<String> categories=List.of();
     private String category="All",notice="Loading the Crown Store…",requestId,confirmNotice;
-    private int page;
     private long generation;
     private boolean busy,initial=true;
     private PremiumService.Item selected;
 
-    private static final int PAGE_SIZE=6,CARDS_PER_ROW=3;
+    private static final int CARDS_PER_ROW=3;
     private static String categoryIcon(String category){return switch(category){case "All"->"crown";case "Companions"->"pet";case "Furnishings"->"furnishing";case "Guild charters"->"charter";case "Housing"->"housing";case "Season passes"->"season";case "Titles"->"title";case "Wardrobe"->"wardrobe";default->"collection";};}
     private PremiumShopPage(EterniaModPlugin plugin,PlayerRef player){super(player,CustomPageLifetime.CanDismissOrCloseThroughInteraction,Data.CODEC);this.plugin=plugin;actor=player.getUuid();preview=new com.hexvane.eterniamod.ui.PrefabCardPreview(player);}
     public static void open(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
@@ -52,19 +51,21 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
         }
         c.set("#Catalog.Visible",selected==null);c.set("#ConfirmView.Visible",selected!=null);
         if(selected==null){
-            visible=snapshot.items().stream().filter(item->category.equals("All")||item.category().equals(category)).toList();page=Math.min(page,Math.max(0,(visible.size()-1)/PAGE_SIZE));
-            int first=page*PAGE_SIZE,last=Math.min(visible.size(),first+PAGE_SIZE);
-            for(int n=first;n<last;n++){
-                var item=visible.get(n);int slot=n-first;String row="#Cards["+(slot/CARDS_PER_ROW)+"]";
-                if(slot%CARDS_PER_ROW==0){c.append("#Cards","EterniaMod/PremiumCard.ui");for(int card=0;card<CARDS_PER_ROW;card++)c.set(row+" #Card"+card+".Visible",n+card<last);}
-                String s=row+" #Card"+(slot%CARDS_PER_ROW);
+            visible=snapshot.items().stream().filter(item->category.equals("All")||item.category().equals(category)).toList();
+            for(int n=0;n<visible.size();n++){
+                var item=visible.get(n);
+                String row="#Cards["+(n/CARDS_PER_ROW)+"]";
+                if(n%CARDS_PER_ROW==0){
+                    c.append("#Cards","EterniaMod/PremiumCard.ui");
+                    for(int card=0;card<CARDS_PER_ROW;card++)c.set(row+" #Card"+card+".Visible",n+card<visible.size());
+                }
+                String s=row+" #Card"+(n%CARDS_PER_ROW);
                 com.hexvane.eterniamod.ui.ContentImages.show(c,s+" #ItemImage",item.benefits().getFirst().contentId(),false);
                 c.set(s+" #ItemName.Text",item.name());c.set(s+" #ItemDescription.Text",item.description());c.set(s+" #ItemCategory.Text",item.category());
                 c.set(s+" #Price.Text",String.format(Locale.US,"%,d",item.price()));boolean owned=snapshot.owned().contains(item.id());
                 c.set(s+" #SaleBadge.Text",owned?"":SeasonSaleText.badge(snapshot.sale(item),snapshot.at()));
                 c.set(s+" #Review.Text",owned?"Owned":"View");c.set(s+" #Review.Disabled",busy);bind(e,s+" #Review","Select:"+n);
             }
-            c.set("#PageControls.Visible",visible.size() > PAGE_SIZE);com.hexvane.eterniamod.ui.MenuPagination.show(c, visible.size(), PAGE_SIZE);c.set("#Pagination.Text",(page+1)+" / "+Math.max(1,(visible.size()+PAGE_SIZE-1)/PAGE_SIZE));c.set("#Previous.Disabled",busy||page==0);c.set("#Next.Disabled",busy||(page+1)*PAGE_SIZE>=visible.size());
         }else{
             com.hexvane.eterniamod.ui.ContentImages.show(c,"#SelectedImage",selected.benefits().getFirst().contentId(),true);
             boolean screenshot=com.hexvane.eterniamod.ui.ContentImages.path(selected.benefits().getFirst().contentId(),true).endsWith("screenshot.png");c.setObject("#SelectedImage.Anchor",UiAnchors.size(screenshot?560:320,screenshot?350:320));
@@ -80,7 +81,7 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
             c.set("#Purchase.Text",owned?"Owned":!onSale?SeasonSaleText.closedButton(sale.state()):"Confirm purchase");
             c.set("#Purchase.Disabled",busy||owned||!onSale||balance.available()<selected.price());
         }
-        for(String action:List.of("Close","GetCrowns","Refresh","Previous","Next","Back","Purchase"))bind(e,"#"+action,action);
+        for(String action:List.of("Close","GetCrowns","Refresh","Back","Purchase"))bind(e,"#"+action,action);
         for(String action:List.of("GetCrowns","Refresh","Back"))c.set("#"+action+".Disabled",busy);
         if(initial){initial=false;store.getExternalData().getWorld().execute(()->refresh(ref,store));}
     }
@@ -107,12 +108,10 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
                     return;
                 }
             }else if(action.startsWith("Category:")){
-                int index=Integer.parseInt(action.substring(9));if(index>=0&&index<categories.size()){category=categories.get(index);selected=null;requestId=null;confirmNotice=null;page=0;}
+                int index=Integer.parseInt(action.substring(9));if(index>=0&&index<categories.size()){category=categories.get(index);selected=null;requestId=null;confirmNotice=null;}
             }else if(action.startsWith("Select:")&&selected==null){
-                int index=Integer.parseInt(action.substring(7));if(index>=page*PAGE_SIZE&&index<Math.min(visible.size(),page*PAGE_SIZE+PAGE_SIZE)){selected=visible.get(index);confirmNotice=null;requestId=snapshot.owned().contains(selected.id())?null:UUID.randomUUID().toString();}
+                int index=Integer.parseInt(action.substring(7));if(index>=0&&index<visible.size()){selected=visible.get(index);confirmNotice=null;requestId=snapshot.owned().contains(selected.id())?null:UUID.randomUUID().toString();}
             }else if(action.equals("Back")){selected=null;requestId=null;confirmNotice=null;}
-            else if(action.equals("Next")&&selected==null&&(page+1)*PAGE_SIZE<visible.size())page++;
-            else if(action.equals("Previous")&&selected==null)page=Math.max(0,page-1);
             else if(action.equals("Purchase")&&selected!=null&&requestId!=null){
                 var reviewed=selected;String receipt=requestId;
                 work(ref,store,()->{

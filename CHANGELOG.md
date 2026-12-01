@@ -40,6 +40,8 @@
 
 ### Changed
 
+- Scroll through the whole Crown Store or choose a category to narrow the list.
+
 - Dialogue choices light up when the speaker finishes. Choose Show full text to read the whole line right away.
 
 - Prowl and Bramble now explain how to claim your first hexagon, place a house and add a production hexagon.
