@@ -4,6 +4,8 @@
 
 ### Added
 
+- Staff can see which parts of a slow join took the most time with `/e admin perf tasks`.
+
 - Staff can give one alpha tester a fresh start by username, including their personal plot and Crown Store purchases.
 
 - A new production station for Farmers, the Crop Plot. It grows crops on its own, and every 20th load is Harvest Day, worth five ordinary loads. It grows from a little patch of wheat into a golden greenhouse as you upgrade it. Every player gets one for free.
