@@ -1,6 +1,10 @@
 package com.hexvane.eterniamod.command;
 
 import com.hexvane.eterniamod.domain.CurrencyGrantService;
+import com.hexvane.eterniamod.socialui.CommandCatalog;
+import com.hypixel.hytale.server.core.command.system.CommandManager;
+import com.hypixel.hytale.server.core.permissions.PermissionQuery;
+import com.hypixel.hytale.server.core.permissions.provider.HytalePermissionsProvider;
 import com.hypixel.hytale.server.core.command.system.CommandSender;
 import com.hypixel.hytale.server.core.command.system.basecommands.AbstractCommandCollection;
 import java.lang.reflect.Proxy;
@@ -12,7 +16,7 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CurrencyGrantCommandTest {
-    @Test void currencyCommandsRequireExplicitPermissionAndNeverInheritBuilderAccess(@TempDir Path temp)throws Exception {
+    @Test void playerAndStaffCommandsUseTheExpectedPermissions(@TempDir Path temp)throws Exception {
         // Native command classes require Hytale's JUL manager from JVM startup. Keep it isolated
         // from the domain/JDBC suite's ordinary logging configuration.
         String cp=String.join(java.io.File.pathSeparator,
@@ -37,6 +41,7 @@ class CurrencyGrantCommandTest {
         }
     }
     private static void checkCommands() {
+        checkAdventurerCommands();
         var parent=new AbstractCommandCollection("admin","Admin") {{setPermissionGroups("hytale:WorldEditor");}};
         for(var currency:CurrencyGrantService.Currency.values()) {
             var command=new CurrencyGrantCommand(currency);parent.addSubCommand(command);
@@ -47,6 +52,31 @@ class CurrencyGrantCommandTest {
         }
         var groups=new HashMap<String,Set<String>>();parent.putRecursivePermissionGroups(groups);
         check(groups.values().stream().noneMatch(permissions->permissions.contains(CurrencyGrantCommand.PERMISSION)),"Currency permission granted to a default group");
+    }
+    private static void checkAdventurerCommands() {
+        var manager = new CommandManager();
+        var root = new EterniaModCommand();
+        manager.registerSystemCommand(root);
+        manager.registerSystemCommand(new EterniaHubCommand());
+        manager.registerSystemCommand(new EterniaHomeCommand());
+        for (var command : TeleportRequestCommands.all()) manager.registerSystemCommand(command);
+        var grants = manager.createVirtualPermissionGroups().get(HytalePermissionsProvider.DEFAULT_GROUP);
+        CommandSender player = (CommandSender) Proxy.newProxyInstance(CommandSender.class.getClassLoader(),
+            new Class<?>[]{CommandSender.class}, (proxy, method, args) -> {
+                if (method.getName().equals("hasPermission"))
+                    return grants.contains(args[0] instanceof PermissionQuery query ? query.getId() : args[0]);
+                throw new UnsupportedOperationException(method.getName());
+            });
+        for (var entry : CommandCatalog.ENTRIES)
+            check(CommandCatalog.permitted(player, entry), "Default player cannot use " + entry.typed());
+        for (String name : List.of("guildchat", "party", "land", "chat"))
+            check(root.getSubCommand(name).hasPermission(player), "Default player cannot use /e " + name);
+        for (String name : List.of("decline", "kick", "promote", "disband"))
+            check(root.getSubCommand("party").getSubCommand(name).hasPermission(player), "Missing /e party " + name);
+        for (String name : List.of("guild", "friends", "unfriend"))
+            check(root.getSubCommand("land").getSubCommand(name).hasPermission(player), "Missing /e land " + name);
+        for (String name : List.of("admin", "mod", "build", "rank", "playground", "plots", "season", "prefab", "prop", "building"))
+            check(!root.getSubCommand(name).hasPermission(player), "Default player can use staff command /e " + name);
     }
     private static void check(boolean pass,String message){if(!pass)throw new AssertionError(message);}
     private static CommandSender sender(boolean allowed) {

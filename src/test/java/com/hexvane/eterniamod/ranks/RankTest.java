@@ -69,4 +69,11 @@ class RankTest {
         assertTrue(RankPermissions.MOD_GROUP.matches("[a-zA-Z0-9][a-zA-Z0-9_:-]*") && RankPermissions.BUILDER_GROUP.matches("[a-zA-Z0-9][a-zA-Z0-9_:-]*"),
             "group names pass the game's rule, or registering them stops the mod loading");
     }
+
+    @Test void startupRefreshesPlayerPermissionsAfterRegisteringTravelCommands() throws Exception {
+        String source = Files.readString(Path.of("src/main/java/com/hexvane/eterniamod/EterniaModPlugin.java"));
+        int hub = source.indexOf("new com.hexvane.eterniamod.command.EterniaHubCommand()");
+        int lastRegistration = source.lastIndexOf("getCommandRegistry().registerCommand(");
+        assertTrue(hub >= 0 && source.indexOf("RankPermissions.refresh()", hub) > lastRegistration);
+    }
 }

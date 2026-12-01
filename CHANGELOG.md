@@ -46,6 +46,8 @@
 
 ### Fixed
 
+- Regular players can use /hub and the teleport request commands after a server restart.
+
 - The Crown Store shows pets you already own and prevents a second purchase.
 - When the server stops, it gives pending plot changes time to finish before closing the worlds.
 - Claiming land beside an unloaded road could freeze the housing world and leave players waiting for chunks.
