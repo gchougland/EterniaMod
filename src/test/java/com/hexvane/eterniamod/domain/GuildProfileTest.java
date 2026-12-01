@@ -45,6 +45,18 @@ class GuildProfileTest {
         assertTrue(guilds.memberships(List.of()).isEmpty());
     }
 
+    @Test void guildsInMemoryMatchTheDatabaseAfterEveryChange() {
+        var f = fixture(); var guilds = f.services.guilds();
+        var everyone = List.of(f.leader, f.officerless, f.joiner, f.other);
+        assertEquals(guilds.memberships(everyone), guilds.membershipsNow(everyone));
+        var made = guilds.create(f.leader, "Ember Vanguard", "EMB", "", RED, GuildService.JoinRule.OPEN, "start-memory");
+        assertEquals(guilds.memberships(everyone), guilds.membershipsNow(everyone), "a new guild shows at once");
+        assertEquals(guilds.profiles(List.of(made.id())), guilds.profilesNow(List.of(made.id())));
+        var second = guilds.create(f.other, "Night Watch", "NW", "", RED, GuildService.JoinRule.OPEN, "start-memory-2");
+        assertEquals(second.id(), guilds.membershipsNow(List.of(f.other)).get(f.other).guildId(), "a second guild shows at once");
+        assertEquals(guilds.memberships(everyone), guilds.membershipsNow(everyone));
+    }
+
     @Test void oldGuildsGetABannerAndTakeInvitationsOnly() {
         var f = fixture(); var guilds = f.services.guilds();
         var old = guilds.create(f.leader, "Old Guild", "old-guild");

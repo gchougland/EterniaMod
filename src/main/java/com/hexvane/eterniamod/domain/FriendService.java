@@ -34,6 +34,61 @@ public final class FriendService extends DomainSupport {
 
     FriendService(TransactionalStore s, Clock c, Supplier<UUID> i) { super(s, c, i); }
 
+    // ------------------------------------------------------------------------------------------------ memory copies
+
+    private MemoryTable links, requests, shares, blocks, prefs;
+
+    /** Keeps the friend tables in memory for display reads. Called once while the services start. */
+    void keepInMemory(com.hexvane.eterniamod.persistence.BatchedStore batched) {
+        links = new MemoryTable(batched, LINK); requests = new MemoryTable(batched, REQUEST); shares = new MemoryTable(batched, SHARE);
+        blocks = new MemoryTable(batched, BLOCK); prefs = new MemoryTable(batched, PREF);
+    }
+
+    /** {@link #friends}, read from memory: no storage, any thread. For display only. */
+    public List<Friend> friendsNow(UUID me) {
+        if (links == null) return friends(me);
+        var out = new ArrayList<Friend>();
+        for (var r : links.rows()) {
+            if (!r.value("state").equals("ACTIVE")) continue;
+            UUID a = UUID.fromString(r.value("a")), b = UUID.fromString(r.value("b"));
+            UUID other = a.equals(me) ? b : b.equals(me) ? a : null;
+            if (other == null) continue;
+            out.add(new Friend(other, Instant.parse(r.value("since")), sharesNow(me, other), sharesNow(other, me)));
+        }
+        return List.copyOf(out);
+    }
+
+    private Set<Share> sharesNow(UUID owner, UUID friend) {
+        return shares.find(owner + ":" + friend).map(r -> Share.parse(r.value("shares"))).map(Set::copyOf).orElse(Set.of());
+    }
+
+    /** {@link #incoming}, read from memory. For display only. */
+    public List<Request> incomingNow(UUID me) { return requests == null ? incoming(me) : requestsNow(me, false); }
+    /** {@link #outgoing}, read from memory. For display only. */
+    public List<Request> outgoingNow(UUID me) { return requests == null ? outgoing(me) : requestsNow(me, true); }
+
+    private List<Request> requestsNow(UUID me, boolean sent) {
+        Instant now = clock.instant();
+        return requests.rows().stream()
+            .filter(r -> r.value(sent ? "from" : "to").equals(me.toString()) && live(r, now))
+            .map(r -> new Request(UUID.fromString(r.value("from")), UUID.fromString(r.value("to")), Instant.parse(r.value("at"))))
+            .sorted(Comparator.comparing(Request::at).reversed()).toList();
+    }
+
+    /** {@link #blocked}, read from memory. For display only. */
+    public List<UUID> blockedNow(UUID me) {
+        if (blocks == null) return blocked(me);
+        String prefix = me + ":";
+        return blocks.rows().stream().filter(r -> r.key().startsWith(prefix) && r.value("blocked").equals("true"))
+            .map(r -> UUID.fromString(r.key().substring(prefix.length()))).toList();
+    }
+
+    /** {@link #alerts}, read from memory. For display only. */
+    public boolean alertsNow(UUID me) {
+        if (prefs == null) return alerts(me);
+        return prefs.find(me.toString()).map(r -> !r.value("alerts").equals("false")).orElse(true);
+    }
+
     // ------------------------------------------------------------------------------------------------ requests
 
     /** Sends a request, or accepts at once when they already asked you. Returns true when you are now friends. */

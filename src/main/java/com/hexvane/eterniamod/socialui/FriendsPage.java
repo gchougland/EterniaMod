@@ -358,23 +358,26 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
     private void redraw() { generation++; rebuild(); }
 
     private Snapshot load() {
-        // Live worlds first, then every database read in one transaction instead of a round trip per call.
+        // Live worlds first. Friends, requests, blocks, shares, guilds and plots come from the copies kept in memory;
+        // only names and your own guild standing are read from storage, together in one transaction.
         var online = FriendNotices.onlineWorlds();
-        return services.batch(() -> loadRecords(online));
+        return loadRecords(online);
     }
 
     private Snapshot loadRecords(Map<UUID, String> online) {
         var friends = services.friends();
-        var mine = friends.friends(actor);
-        var incoming = friends.incoming(actor);
-        var outgoing = friends.outgoing(actor);
-        var blocked = friends.blocked(actor);
+        var mine = friends.friendsNow(actor);
+        var incoming = friends.incomingNow(actor);
+        var outgoing = friends.outgoingNow(actor);
+        var blocked = friends.blockedNow(actor);
         var ids = new ArrayList<UUID>();
         mine.forEach(f -> ids.add(f.id())); incoming.forEach(r -> ids.add(r.from())); outgoing.forEach(r -> ids.add(r.to())); ids.addAll(blocked);
-        var accounts = services.accounts().findAll(ids);
+        record Stored(Map<UUID, AccountService.Account> accounts, Optional<GuildService.Standing> standing) {}
+        var stored = services.batch(() -> new Stored(services.accounts().findAll(ids), services.guilds().standing(actor)));
+        var accounts = stored.accounts();
         // Guilds for everyone listed in two reads, not two per person.
-        var memberships = services.guilds().memberships(ids);
-        var profiles = services.guilds().profiles(memberships.values().stream().map(GuildService.Membership::guildId).toList());
+        var memberships = services.guilds().membershipsNow(ids);
+        var profiles = services.guilds().profilesNow(memberships.values().stream().map(GuildService.Membership::guildId).toList());
         java.util.function.Function<UUID, GuildService.Profile> guildOf = id -> Optional.ofNullable(memberships.get(id)).map(m -> profiles.get(m.guildId())).orElse(null);
         java.util.function.Function<UUID, String> nameOf = id -> Optional.ofNullable(accounts.get(id)).map(AccountService.Account::displayName).orElse("Unknown");
         var people = new ArrayList<Person>();
@@ -388,8 +391,8 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
         var in = incoming.stream().map(r -> new Person(r.from(), nameOf.apply(r.from()), null, null, guildOf.apply(r.from()), r.at(), Set.of(), Set.of(), false)).toList();
         var out = outgoing.stream().map(r -> new Person(r.to(), nameOf.apply(r.to()), null, null, guildOf.apply(r.to()), r.at(), Set.of(), Set.of(), false)).toList();
         var bl = blocked.stream().map(id -> new Person(id, nameOf.apply(id), null, null, null, Instant.now(), Set.of(), Set.of(), false)).toList();
-        var standing = services.guilds().standing(actor);
-        return new Snapshot(List.copyOf(people), in, out, bl, friends.alerts(actor),
+        var standing = stored.standing();
+        return new Snapshot(List.copyOf(people), in, out, bl, friends.alertsNow(actor),
             standing.map(GuildService.Standing::guildId).orElse(null), standing.map(s -> s.capabilities().contains("member.invite")).orElse(false));
     }
 

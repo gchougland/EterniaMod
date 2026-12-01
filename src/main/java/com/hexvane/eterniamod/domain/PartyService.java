@@ -14,6 +14,19 @@ public final class PartyService extends DomainSupport {
     /** An open invitation to {@code party}, sent while {@code leader} led it. */
     public record Invite(UUID party,UUID leader,int members,Instant expires) {}
     PartyService(TransactionalStore store,Clock clock,Supplier<UUID> ids){super(store,clock,ids);}
+    private MemoryTable memberRows,partyRows;
+    /** Keeps party membership in memory for display reads. Called once while the services start. */
+    void keepInMemory(com.hexvane.eterniamod.persistence.BatchedStore batched){memberRows=new MemoryTable(batched,"party_member");partyRows=new MemoryTable(batched,"party");}
+    /** {@link #findAll}, read from memory: no storage, any thread. For display only, such as the party panel. */
+    public Map<UUID,Party> findAllNow(Collection<UUID> players){
+        if(memberRows==null)return findAll(players);
+        var out=new HashMap<UUID,Party>();
+        for(UUID player:new HashSet<>(players)){
+            var member=memberRows.find(player.toString());if(member.isEmpty()||member.get().value("party").isEmpty())continue;
+            partyRows.find(member.get().value("party")).ifPresent(row->out.put(player,party(row)));
+        }
+        return Map.copyOf(out);
+    }
     public Optional<Party> find(UUID player){return store.transaction(tx->findIn(tx,player));}
     /** The party of each of these players who is in one, in two reads however many players there are. */
     public Map<UUID,Party> findAll(Collection<UUID> players){

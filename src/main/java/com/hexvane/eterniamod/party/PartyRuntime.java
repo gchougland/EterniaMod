@@ -97,10 +97,11 @@ public final class PartyRuntime implements AutoCloseable {
             if (services == null || universe == null || closed) return;
             var online = new ArrayList<UUID>();
             for (PlayerRef p : List.copyOf(universe.getPlayers())) online.add(p.getUuid());
-            Map<UUID, Roster> fresh = services.batch(() -> {
-                var parties = services.parties().findAll(online);
-                var everyone = new HashSet<UUID>();
-                parties.values().forEach(p -> everyone.addAll(p.members()));
+            var parties = services.parties().findAllNow(online);
+            var everyone = new HashSet<UUID>();
+            parties.values().forEach(p -> everyone.addAll(p.members()));
+            // Nobody online is in a party: nothing to show and nothing to read.
+            Map<UUID, Roster> fresh = parties.isEmpty() ? Map.of() : services.batch(() -> {
                 var accounts = services.accounts().findAll(everyone);
                 var out = new HashMap<UUID, Roster>();
                 parties.forEach((id, p) -> {

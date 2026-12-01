@@ -28,6 +28,20 @@ class PartyServiceTest {
         assertFalse(services.parties().findAll(List.of(b)).containsKey(b),"a player who left has no party");
         assertTrue(services.parties().findAll(List.of()).isEmpty());
     }
+    @Test void partiesInMemoryMatchTheDatabaseAfterEveryChange(){
+        var services=new EterniaServices(new InMemoryStore());UUID a=UUID.randomUUID(),b=UUID.randomUUID(),c=UUID.randomUUID();
+        for(UUID id:List.of(a,b,c))services.accounts().recordAuthenticatedLogin(id,id.toString());
+        var everyone=List.of(a,b,c);
+        assertEquals(services.parties().findAll(everyone),services.parties().findAllNow(everyone));
+        services.parties().create(a);services.parties().invite(a,b);services.parties().accept(b,a);
+        assertEquals(services.parties().findAll(everyone),services.parties().findAllNow(everyone),"a join shows at once");
+        services.parties().promote(a,b);
+        assertEquals(b,services.parties().findAllNow(List.of(a)).get(a).leader(),"a new leader shows at once");
+        services.parties().leave(a);
+        assertEquals(services.parties().findAll(everyone),services.parties().findAllNow(everyone),"a leave shows at once");
+        services.parties().disband(b);
+        assertTrue(services.parties().findAllNow(everyone).isEmpty(),"a disbanded party is gone at once");
+    }
     @Test void onlyLeaderInvitesAndConsumedInviteCannotRejoin(){
         var services=new EterniaServices(new InMemoryStore());UUID a=UUID.randomUUID(),b=UUID.randomUUID(),c=UUID.randomUUID();
         for(UUID id:List.of(a,b,c))services.accounts().recordAuthenticatedLogin(id,id.toString());

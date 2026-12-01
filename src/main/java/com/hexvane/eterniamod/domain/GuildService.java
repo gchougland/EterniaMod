@@ -91,6 +91,23 @@ public final class GuildService extends DomainSupport {
     public record Invitation(String id,UUID guild,Instant expires) {}
     public static final int TAG_MAX=4,MOTTO_MAX=80;
 
+    private MemoryTable memberRows,guildRows;
+    /** Keeps guild membership and profiles in memory for display reads. Called once while the services start. */
+    void keepInMemory(com.hexvane.eterniamod.persistence.BatchedStore batched){memberRows=new MemoryTable(batched,"guild_member");guildRows=new MemoryTable(batched,"guild");}
+    /** {@link #memberships}, read from memory: no storage, any thread. For display only. */
+    public Map<UUID,Membership> membershipsNow(Collection<UUID> players){
+        if(memberRows==null)return memberships(players);
+        var out=new HashMap<UUID,Membership>();
+        for(UUID player:new HashSet<>(players))memberRows.find(player.toString()).filter(r->r.value("active").equals("true")).ifPresent(r->out.put(player,membership(r)));
+        return Map.copyOf(out);
+    }
+    /** {@link #profiles}, read from memory. For display only. */
+    public Map<UUID,Profile> profilesNow(Collection<UUID> guildIds){
+        if(guildRows==null)return profiles(guildIds);
+        var out=new HashMap<UUID,Profile>();
+        for(UUID id:new HashSet<>(guildIds))guildRows.find(id.toString()).ifPresent(r->out.put(id,profile(r)));
+        return Map.copyOf(out);
+    }
     /** The current guild membership of each player who has one, in one read. */
     public Map<UUID,Membership> memberships(Collection<UUID> players) {
         if(players.isEmpty())return Map.of();

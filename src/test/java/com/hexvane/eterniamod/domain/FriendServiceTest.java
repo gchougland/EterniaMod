@@ -14,6 +14,45 @@ class FriendServiceTest {
         return new F(s, s.friends(), a, b, c);
     }
 
+    /** The in-memory reads give the same answers as the database reads, straight after each change. */
+    private void agree(F f, UUID who) {
+        assertEquals(f.friends.friends(who), f.friends.friendsNow(who));
+        assertEquals(f.friends.incoming(who), f.friends.incomingNow(who));
+        assertEquals(f.friends.outgoing(who), f.friends.outgoingNow(who));
+        assertEquals(f.friends.blocked(who), f.friends.blockedNow(who));
+        assertEquals(f.friends.alerts(who), f.friends.alertsNow(who));
+    }
+
+    @Test void memoryCopiesMatchTheDatabaseAfterEveryChange() {
+        var f = fixture();
+        for (UUID who : List.of(f.aria, f.bram, f.cass)) agree(f, who);
+        f.friends.request(f.aria, f.bram);
+        assertEquals(1, f.friends.incomingNow(f.bram).size(), "a new request shows at once");
+        agree(f, f.aria); agree(f, f.bram);
+        f.friends.accept(f.bram, f.aria);
+        assertEquals(f.bram, f.friends.friendsNow(f.aria).getFirst().id(), "a new friend shows at once");
+        f.friends.share(f.aria, f.bram, EnumSet.of(FriendService.Share.VISIT));
+        assertEquals(Set.of(FriendService.Share.VISIT), f.friends.friendsNow(f.aria).getFirst().theyMay(), "a new share shows at once");
+        f.friends.setAlerts(f.aria, false);
+        assertFalse(f.friends.alertsNow(f.aria));
+        agree(f, f.aria); agree(f, f.bram);
+        f.friends.block(f.cass, f.aria);
+        assertEquals(List.of(f.aria), f.friends.blockedNow(f.cass));
+        f.friends.remove(f.aria, f.bram);
+        assertTrue(f.friends.friendsNow(f.aria).isEmpty(), "a removed friend goes at once");
+        for (UUID who : List.of(f.aria, f.bram, f.cass)) agree(f, who);
+    }
+
+    @Test void memoryCopiesSeeWhatWasStoredBeforeTheServerStarted() {
+        var store = new InMemoryStore();
+        var first = new EterniaServices(store);
+        UUID a = UUID.randomUUID(), b = UUID.randomUUID();
+        first.accounts().recordAuthenticatedLogin(a, "Aria"); first.accounts().recordAuthenticatedLogin(b, "Bram");
+        first.friends().request(a, b); first.friends().accept(b, a);
+        var restarted = new EterniaServices(store);
+        assertEquals(b, restarted.friends().friendsNow(a).getFirst().id(), "the copies load what is already stored");
+    }
+
     @Test void requestsAreAcceptedOnce() {
         var f = fixture();
         assertFalse(f.friends.request(f.aria, f.bram));
