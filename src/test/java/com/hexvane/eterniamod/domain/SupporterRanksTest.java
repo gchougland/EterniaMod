@@ -220,6 +220,22 @@ class SupporterRanksTest {
         assertEquals(1, s.ownership().available(Owner.player(p), "eternia:pet/corn_buddy"), "given once when the sheet names it");
     }
 
+    @Test void aPurchasedFounderGetsNewRewardsOnLoginWithoutReplacingSpentRewards() {
+        var original = new RankRewards.Reward("pet", "eternia:pet/corn_buddy_crowned", OwnershipService.Kind.QUANTITY, 1);
+        var later = new RankRewards.Reward("prop1", "eternia:prop/test_decoration", OwnershipService.Kind.QUANTITY, 2);
+        var w = world(new RankRewards(Map.of("founder", List.of(original))));
+        w.buy("3", "founder-before-update");
+        var owner = Owner.player(w.player());
+        var spent = w.s().ownership().reserve(owner, original.content(), 1, "place-existing-reward");
+        w.s().ownership().consumeReservation(spent.id());
+        var updated = new EterniaServices(w.raw(), java.time.Clock.systemUTC(), UUID::randomUUID,
+            new RankRewards(Map.of("founder", List.of(original, later))));
+        updated.welcomePlayer(w.player(), "Supporter");
+        updated.welcomePlayer(w.player(), "Supporter");
+        assertEquals(2, updated.ownership().available(owner, later.content()));
+        assertEquals(0, updated.ownership().available(owner, original.content()));
+    }
+
     @Test void refundingAnUpgradeTakesBackOnlyThatRanksRewards() {
         var w = world();
         Owner me = Owner.player(w.player());

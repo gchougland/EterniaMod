@@ -60,6 +60,7 @@ export async function treasury(view,state){
    if(rank.rank==='founder'){
     card.classList.add('rank-founder');
     card.append(el('p',`Limited to ${FOUNDER_SLOTS} slots`,'founder-limit'));
+    card.append(el('p','Already a Founder? New Founder rewards arrive the next time you sign in to the game after they are released.','muted'));
    }
    if(rank.rank==='eternal')card.classList.add('rank-eternal');
    const step=LADDER.indexOf(rank.rank);
@@ -70,7 +71,7 @@ export async function treasury(view,state){
    if(rank.packageId===undefined){card.append(el('p','Coming soon','muted rank-price'));rankGrid.append(card);continue;}
    card.append(el('strong',money2(rank.price,rank.currency)+(rank.subscription?' a month':''),'rank-price'));
    if(rank.upgradeFrom)card.append(el('p','Upgrade price from '+RANKS[rank.upgradeFrom].name,'muted rank-upgrade'));
-   if(!state.user&&state.authConfigured)card.append(link('Sign in to purchase','/auth/login?returnTo=store','button primary'));
+   if((rank.publicPurchase||rankData.checkoutEnabled)&&!state.user&&state.authConfigured)card.append(link('Sign in to purchase','/auth/login?returnTo=store','button primary'));
    else{const label=rank.upgradeFrom?'Upgrade':rank.subscription?'Subscribe':'Choose rank',buy=el('button',label,'primary');buy.disabled=!(rank.publicPurchase||rankData.checkoutEnabled)||!state.user;
     buy.onclick=async()=>{if(loading)return;loading=true;buy.disabled=true;buy.textContent='Preparing checkout…';try{await showCheckout(await api('/api/store/checkout',{method:'POST',body:JSON.stringify({packageId:rank.packageId})}));}catch(e){notice(e.message,true);}finally{loading=false;buy.disabled=false;buy.textContent=label;}};card.append(buy);}
    rankGrid.append(card);
@@ -79,7 +80,7 @@ export async function treasury(view,state){
  view.append(rankSection);
  await loadRanks();
  try{data=await api('/api/store');}catch(e){grid.append(el('div',e.message,'empty'));return;}
- if(!data.checkoutEnabled)view.insertBefore(el('p','The treasury is being prepared. Purchases will open soon.','notice'),grid);
+ if(!data.checkoutEnabled)view.insertBefore(el('p','Crown purchases are coming soon.','notice'),grid);
  for(const [index,pack] of data.offers.entries()){
   const card=el('article',undefined,'card crown-package tier-'+index),icon=el('img');icon.src='/icons/crown.svg';icon.alt='';icon.width=100;icon.height=100;
   // Seasonal packages sell only while their season runs; the server refuses them outside it too.
@@ -89,7 +90,7 @@ export async function treasury(view,state){
   if(closed)card.append(el('p',closedReason(pack.sale.season,pack.sale),'sale-note'));
   card.append(el('strong',money(pack.price,pack.currency),'crown-price'));
   if(closed){const shut=el('button',pack.sale.state==='upcoming'?'Coming soon':pack.sale.state==='ended'?'No longer sold':'Not on sale','primary');shut.disabled=true;card.append(shut);}
-  else if(!state.user&&state.authConfigured)card.append(link('Sign in to purchase','/auth/login?returnTo=store','button primary'));
+  else if(data.checkoutEnabled&&!state.user&&state.authConfigured)card.append(link('Sign in to purchase','/auth/login?returnTo=store','button primary'));
   else{const buy=el('button','Choose package','primary');buy.disabled=!data.checkoutEnabled||!state.user;
    buy.onclick=async()=>{if(loading)return;loading=true;buy.disabled=true;buy.textContent='Preparing checkout…';try{await showCheckout(await api('/api/store/checkout',{method:'POST',body:JSON.stringify({packageId:pack.id})}));}catch(e){notice(e.message,true);}finally{loading=false;buy.disabled=false;buy.textContent='Choose package';}};card.append(buy);}
   grid.append(card);

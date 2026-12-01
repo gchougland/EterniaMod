@@ -34,7 +34,7 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
   return pass?{...saleWindow(pass),season:pass.name}:{state:'unknown',startsOn:null,endsOn:null,purchasable:false,season:''};
  }
  const connected=()=>Boolean(headless.configured&&!cfg.fixtures&&cfg.clientId&&cfg.clientSecret&&cfg.bridgeUrl&&cfg.bridgeToken);
- const enabled=()=>cfg.tebexCheckoutEnabled&&connected();
+ const enabled=()=>!cfg.founderOnly&&cfg.tebexCheckoutEnabled&&connected();
  const publicRanks=()=>cfg.publicRankSales&&Boolean(cfg.tebexPrivateKey)&&connected();
  let listing,expires=0,inflight;
  async function catalog(){
@@ -56,7 +56,7 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
   const publicReady=deliveryStatus?.source==='game'&&deliveryStatus.rankResetSafe===true;
   const list=RANK_IDS.map(rank=>{
    const choice=packageFor(rank,held,live),base={rank,name:RANKS[rank].name,owned:Boolean(choice.owned),subscription:rank==='eternal'};
-   if(choice.owned||!choice.mapping)return base;
+   if(choice.owned||!choice.mapping||(cfg.founderOnly&&rank!=='founder'))return base;
    const listing=live.find(l=>l.id===choice.mapping.id&&l.type===listingType(choice.mapping)&&!l.requiresOptions);
    if(!listing||!Number.isFinite(listing.price)||listing.price<0||!/^[A-Z]{3}$/.test(listing.currency))return base;
    return {...base,publicPurchase:Boolean(publicReady&&deliveryStatus.products?.some(p=>rankMatches(p,choice.mapping))),packageId:choice.mapping.id,price:listing.price,currency:listing.currency,upgradeFrom:choice.mapping.from==='none'?null:choice.mapping.from};
@@ -76,7 +76,9 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
  }));
  function rankMatches(p,m){return p.id===m.id&&p.revision===m.revision&&p.rank===m.rank&&p.from===m.from;}
  async function guard(req,id){
-  const publicRank=publicRanks()&&ranks.some(r=>r.id===id);
+  const mapping=ranks.find(r=>r.id===id);
+  if(cfg.founderOnly&&mapping?.rank!=='founder')throw new HttpError(503,'This package is coming soon.');
+  const publicRank=publicRanks()&&Boolean(mapping);
   if((!publicRank&&!enabled())||req.session.user.fixture)throw new HttpError(503,'Crown purchases are not open yet.');
   if(!publicRank&&cfg.tebexAdminOnly&&!req.session.user.admin)throw new HttpError(403,'Crown purchases are not open yet.');
   if(!UUID.test(req.session.user.uuid)||!req.session.user.name)throw new HttpError(401,'Sign in with Hytale again.');

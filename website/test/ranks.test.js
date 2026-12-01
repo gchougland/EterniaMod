@@ -26,7 +26,9 @@ async function harness(t,overrides={}){
  const bridge={getCrownProducts:async()=>({source:'game',products:[]}),getRankProducts:async()=>({source:'game',rankResetSafe:state.resetSafe,products:state.products}),
   getOverview:async()=>({source:'game',account:{uuid:user.uuid},ranks:state.held})};
  const app=express();app.use(session({secret:'local-test-secret-12345678901234567890',resave:false,saveUninitialized:false}));app.use(express.json());
- app.use((req,res,next)=>{req.session.user={...user,admin:!overrides.publicRankSales};req.session.csrf='x';next();});
+ app.use((req,res,next)=>{req.session.user={...user,admin:!overrides.publicRankSales};req.session.csrf='x';
+  if(state.pending)req.session.tebexCheckout=state.pending;
+  next();});
  mountTebexCheckout(app,cfg,headless,bridge);app.use(errorHandler);
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
  t.after(async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));});
@@ -87,12 +89,17 @@ test('Eternal goes through as a subscription and only a recurring basket passes'
  assert.throws(()=>checkoutView({...one,packages:[{id:9200,type:'subscription',is_recurring:true,in_basket:{quantity:1}}]},{packageId:'9200'},user),/changed/,'a one time checkout never takes a subscription');
 });
 
-test('public rank sales require a reset-safe game and leave Crown checkout closed',async t=>{
- const {state,request}=await harness(t,{publicRankSales:true,tebexPrivateKey:'test',tebexCheckoutEnabled:false,tebexAdminOnly:true});
+test('Founder-only sales require a reset-safe game and leave Crown checkout closed',async t=>{
+ const {state,request}=await harness(t,{founderOnly:true,publicRankSales:true,tebexPrivateKey:'test',tebexCheckoutEnabled:true,tebexAdminOnly:false});
  const founder=async()=>byRank(await (await request('/api/store/ranks')).json()).founder;
  assert.equal((await founder()).publicPurchase,false);
  assert.equal((await request('/api/store/checkout',{packageId:'9100'})).status,503);
  state.resetSafe=true;
+ for(const rank of (await (await request('/api/store/ranks')).json()).ranks.filter(r=>r.rank!=='founder'))assert.equal(rank.packageId,undefined);
+ for(const r of ranks.filter(r=>r.rank!=='founder'))assert.equal((await request('/api/store/checkout',{packageId:r.id})).status,503);
+ state.pending={owner:user.uuid,packageId:'9200',createdAt:Date.now(),authState:'old-basket'};
+ assert.equal((await request('/api/store/checkout/resume',{state:'old-basket'})).status,503);
+ delete state.pending;
  assert.equal((await founder()).publicPurchase,true);
  assert.equal((await request('/api/store/checkout',{packageId:'9100'})).status,200);
  assert.equal((await (await request('/api/store')).json()).checkoutEnabled,false);

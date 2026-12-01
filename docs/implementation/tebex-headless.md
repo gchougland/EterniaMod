@@ -19,7 +19,9 @@ Website mappings live in `website/config/tebex-crowns.json`. Once published, a g
 
 ## 1. Prepare the website on Railway
 
-For public rank sales, set `TEBEX_PUBLIC_RANK_SALES=true` on the website service. This switch applies only to mapped rank packages. The game bridge must report beta reset support and the matching product revision before the website will start or resume a public rank checkout. The Crown checkout switches can stay at their current values. Stage the updated game jar for the planned restart and verify the public rank cards after both services are updated.
+To release a new Founder perk, fill the existing empty slot in the bundled `Server/EterniaMod/Ranks/rewards.json`, or add a new slot with a unique, permanent ID. Keep the IDs of previously delivered slots. After the updated game build starts, login checks the player's paid rank and issues each missing reward once. Spending or placing an existing reward does not make its slot eligible again.
+
+For public rank sales, set `TEBEX_PUBLIC_RANK_SALES=true` on the website service. During alpha this switch opens only the Founder package. Other ranks, upgrades, subscriptions and Crowns stay closed even when older checkout switches are enabled. The game bridge must report beta reset support and the matching product revision before the website will start or resume a public rank checkout. The Crown checkout switches can stay at their current values. Stage the updated game jar for the planned restart and verify the public rank cards after both services are updated.
 
 Deploy the updated `website/` application with its `config/` directory. Keep the existing PostgreSQL, session, Hytale OAuth, domain and renderer settings.
 
