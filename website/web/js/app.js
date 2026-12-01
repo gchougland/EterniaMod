@@ -1,6 +1,6 @@
 import {landing} from './landing.js';
 import {api,el,link,identityBar,notice} from './api.js';
-import {treasury} from './treasury.js';
+import {treasury} from './treasury.js?v=2';
 import {seasons} from './seasons.js';
 import {collection} from './collection.js';
 const view=document.querySelector('#view'),path=location.pathname;

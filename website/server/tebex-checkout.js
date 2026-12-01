@@ -26,7 +26,6 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
   const only=ranks.find(r=>r.rank===rank);
   return {mapping:listed(only)?only:null};
  }
- async function heldRanks(user){if(!user)return null;try{return (await bridge.getOverview(user.uuid))?.ranks||NO_RANKS;}catch{return null;}}
  // A package tied to a season the website does not know is closed, not open: fail safe.
  async function sale(mapping){
   if(!mapping.season)return null;
@@ -51,8 +50,10 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
   res.set('Cache-Control','no-store').json({offers,checkoutEnabled:enabled()&&(!cfg.tebexAdminOnly||Boolean(req.session.user?.admin)),configured:headless.configured});
  }));
  app.get('/api/store/ranks',route(async(req,res)=>{
-  const live=await catalog(),held=await heldRanks(req.session.user);
-  const deliveryStatus=publicRanks()?await bridge.getRankProducts().catch(()=>null):null;
+  const [live,account,deliveryStatus]=await Promise.all([
+   catalog(),req.session.user?bridge.getOverview(req.session.user.uuid).catch(()=>null):null,publicRanks()?bridge.getRankProducts().catch(()=>null):null
+  ]);
+  const held=account?(account.ranks||NO_RANKS):null;
   const publicReady=deliveryStatus?.source==='game'&&deliveryStatus.rankResetSafe===true;
   const list=RANK_IDS.map(rank=>{
    const choice=packageFor(rank,held,live),base={rank,name:RANKS[rank].name,owned:Boolean(choice.owned),subscription:rank==='eternal'};
@@ -61,7 +62,7 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
    if(!listing||!Number.isFinite(listing.price)||listing.price<0||!/^[A-Z]{3}$/.test(listing.currency))return base;
    return {...base,publicPurchase:Boolean(publicReady&&deliveryStatus.products?.some(p=>rankMatches(p,choice.mapping))),packageId:choice.mapping.id,price:listing.price,currency:listing.currency,upgradeFrom:choice.mapping.from==='none'?null:choice.mapping.from};
   });
-  res.set('Cache-Control','no-store').json({ranks:list,known:Boolean(held),checkoutEnabled:enabled()&&(!cfg.tebexAdminOnly||Boolean(req.session.user?.admin))});
+  res.set('Cache-Control','no-store').json({ranks:list,crowns:account?.crowns??null,known:Boolean(held),checkoutEnabled:enabled()&&(!cfg.tebexAdminOnly||Boolean(req.session.user?.admin))});
  }));
  app.get('/api/admin/commerce',requireAdmin,route(async(req,res)=>{
   const live=await catalog();let gameOffers=[],bridgeReady=false;

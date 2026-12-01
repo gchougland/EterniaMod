@@ -1,6 +1,6 @@
 import {api,el,link,notice} from './api.js';
 import {saleBadge,closedReason} from './season-sale.js';
-import {FOUNDER_SLOTS,LADDER,RANKS} from './ranks.js';
+import {FOUNDER_SLOTS,LADDER,RANK_IDS,RANKS} from './ranks.js';
 const money=(amount,currency)=>new Intl.NumberFormat(undefined,{style:'currency',currency}).format(amount);
 export function purchaseNotice(){
  const note=el('p',undefined,'sales-final'),icon=el('img'),copy=el('span'),terms=link('Read the Tebex terms','https://checkout.tebex.io/terms','');
@@ -20,14 +20,18 @@ function loadCheckout(){
 export async function treasury(view,state){
  const intro=el('section',undefined,'treasury-intro');intro.append(el('div','The Crown treasury','eyebrow'),el('h1','A little more magic.'),el('p','Choose your Crowns, then find something you love in the Crown Store. Furnish your home, meet a companion, or create a new look.','muted'),purchaseNotice());view.append(intro);
  const balance=el('div',undefined,'treasury-account');view.append(balance);
- async function refreshBalance(){if(!state.user)return;try{const account=await api('/api/account');balance.replaceChildren(el('span',state.user.name,'pill'),el('strong',new Intl.NumberFormat().format(account.crowns.available)+' Crowns'),el('span',account.crowns.owed?'Crowns owed after a refund: '+account.crowns.owed:'Your current in game balance','muted'));}catch{balance.replaceChildren(el('span','Your balance is temporarily unavailable.','muted'));}}
- await refreshBalance();
+ function showBalance(crowns){
+  if(!state.user)return;
+  if(!crowns){balance.replaceChildren(el('span','Your balance is temporarily unavailable.','muted'));return;}
+  balance.replaceChildren(el('span',state.user.name,'pill'),el('strong',new Intl.NumberFormat().format(crowns.available)+' Crowns'),el('span',crowns.owed?'Crowns owed after a refund: '+crowns.owed:'Your current in game balance','muted'));
+ }
+ async function refreshBalance(){try{showBalance((await api('/api/account')).crowns);}catch{showBalance(null);}}
  const panel=el('section',undefined,'panel checkout-review');panel.hidden=true;panel.setAttribute('aria-live','polite');view.append(panel);
  const grid=el('div',undefined,'crown-grid');view.append(grid);let loading=false,eventsBound=false;
  async function showCheckout(result){
   panel.hidden=false;panel.replaceChildren();
   if(result.status==='authorize'){panel.append(el('h2','Confirm your Hytale profile'),el('p','Tebex needs to confirm your profile before payment. Choose the same profile you used to sign in here.'),link('Continue with Hytale',result.authUrl,'button primary'));return;}
-  const pack=data.offers.find(p=>p.id===result.packageId),rank=rankData?.ranks?.find(r=>r.packageId===result.packageId);
+  const pack=data?.offers?.find(p=>p.id===result.packageId),rank=rankData?.ranks?.find(r=>r.packageId===result.packageId);
   const what=pack?new Intl.NumberFormat().format(pack.crowns)+' Crowns for ':rank?(rank.upgradeFrom?'Upgrade from '+RANKS[rank.upgradeFrom].name+' for ':rank.subscription?'Monthly subscription for ':'Rank for '):'Checkout for ';
   panel.append(el('div','Review your purchase','eyebrow'),el('h2',pack?.name||(rank?rank.name+' rank':'Your purchase')),el('p',what+state.user.name),el('div',money(result.price,result.currency),'number'),el('p','Tebex handles payment. Any final taxes and payment details are shown at checkout.','muted'));
   panel.append(purchaseNotice());
@@ -36,7 +40,7 @@ export async function treasury(view,state){
   const again=el('button','Choose another package');again.onclick=()=>{panel.hidden=true;grid.scrollIntoView({block:'nearest',behavior:'auto'});};panel.append(again);
   try{const Tebex=await loadCheckout();Tebex.checkout.init({ident:result.ident,theme:'dark',colors:[{name:'primary',color:'#d8b66b'},{name:'secondary',color:'#6c9a87'}]});
    if(!eventsBound){
-    Tebex.checkout.on('payment:complete',()=>{panel.hidden=true;notice('Checkout finished. Your purchase arrives in game once delivery is confirmed.');refreshBalance();loadRanks();});
+    Tebex.checkout.on('payment:complete',()=>{panel.hidden=true;notice('Checkout finished. Your purchase arrives in game once delivery is confirmed.');loadRanks();});
     Tebex.checkout.on('payment:error',()=>notice('Payment could not be completed. You can try again in checkout.',true));eventsBound=true;
    }
    pay.textContent='Continue to secure payment';pay.disabled=false;pay.onclick=()=>{try{Tebex.checkout.launch();}catch{notice('Use the secure checkout link to continue.',true);}};
@@ -52,9 +56,18 @@ export async function treasury(view,state){
  rankGrid.before(el('p','Your highest rank from Wanderer through Elder sets your base season pass XP bonus. Founder adds 20% and an active Eternal subscription adds another 50%. With Elder and both bonuses, you earn 100% more season pass XP.','rank-xp-note'));
  const money2=(amount,currency)=>money(amount,currency);
  async function loadRanks(){
-  try{rankData=await api('/api/store/ranks');}catch(e){rankGrid.replaceChildren(el('div',e.message,'empty'));return;}
+  try{
+   rankData=await api('/api/store/ranks');
+   showBalance(rankData.crowns);
+   renderRanks(rankData.ranks);
+  }catch(e){
+   showBalance(null);
+   renderRanks(RANK_IDS.map(rank=>({rank})),e.message);
+  }
+ }
+ function renderRanks(ranks,pendingMessage){
   rankGrid.replaceChildren();
-  for(const rank of rankData.ranks){
+  for(const rank of ranks){
    const info=RANKS[rank.rank],card=el('article',undefined,'card rank-card');card.style.setProperty('--rank',info.color);
    card.append(el('h3',info.name,'rank-name'));
    if(rank.rank==='founder'){
@@ -67,6 +80,7 @@ export async function treasury(view,state){
    if(step===0)card.append(el('p','Wanderer rewards','rank-includes'));
    if(step>0)card.append(el('p',`All ${RANKS[LADDER[step-1]].name} rewards, plus`,'rank-includes'));
    const perks=el('ul',undefined,'rank-perks');for(const perk of info.perks)perks.append(el('li',perk));card.append(perks);
+   if(pendingMessage){card.append(el('p',rank.rank==='founder'?pendingMessage:'Coming soon','muted rank-price'));rankGrid.append(card);continue;}
    if(rank.owned){card.append(el('strong',rank.subscription?'Subscribed':'You have this rank','rank-owned'));rankGrid.append(card);continue;}
    if(rank.packageId===undefined){card.append(el('p','Coming soon','muted rank-price'));rankGrid.append(card);continue;}
    card.append(el('strong',money2(rank.price,rank.currency)+(rank.subscription?' a month':''),'rank-price'));
@@ -78,7 +92,8 @@ export async function treasury(view,state){
   }
  }
  view.append(rankSection);
- await loadRanks();
+ renderRanks(RANK_IDS.map(rank=>({rank})),'Checking availability…');
+ const rankRequest=loadRanks();
  try{data=await api('/api/store');}catch(e){grid.append(el('div',e.message,'empty'));return;}
  if(!data.checkoutEnabled)view.insertBefore(el('p','Crown purchases are coming soon.','notice'),grid);
  for(const [index,pack] of data.offers.entries()){
@@ -105,6 +120,7 @@ export async function treasury(view,state){
   if(state.user.admin)actions.append(link('Manage treasury','/admin/commerce'));
   view.append(actions);
  }
+ await rankRequest;
  const query=new URLSearchParams(location.search);
  if(query.get('checkout')==='authorize'&&query.get('state')){const stateToken=query.get('state');history.replaceState(null,'','/store');try{await showCheckout(await api('/api/store/checkout/resume',{method:'POST',body:JSON.stringify({state:stateToken})}));}catch(e){notice(e.message,true);}}
  else if(query.get('checkout')==='returned')notice('Check your balance here after Tebex confirms payment and Eternia completes delivery.');
