@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.placement;
 
+import com.hexvane.eterniamod.runtime.WorkerPools;
 import com.hypixel.hytale.server.core.universe.world.World;
 import java.util.Set;
 import java.util.UUID;
@@ -11,8 +12,9 @@ public final class PropWork {
     private static final Set<UUID> actors = ConcurrentHashMap.newKeySet();
     private static final Set<UUID> plots = ConcurrentHashMap.newKeySet();
     private static final Set<com.hexvane.eterniamod.domain.Owner> inventories = ConcurrentHashMap.newKeySet();
-    private static final ExecutorService workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
-        new ArrayBlockingQueue<>(32), Thread.ofPlatform().daemon().name("Eternia-props-", 0).factory());
+    private static final WorkerPools.Key<ExecutorService> workers =
+        new WorkerPools.Key<>("PropWork", () -> new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
+        new ArrayBlockingQueue<>(32), Thread.ofPlatform().daemon().name("Eternia-props-", 0).factory()));
     private PropWork() {}
 
     public static boolean pending(UUID actor) { return actors.contains(actor); }
@@ -30,7 +32,7 @@ public final class PropWork {
                 try { return action.call(); }
                 catch (Exception failure) { throw new CompletionException(failure); }
                 finally { if (inventory != null) inventories.remove(inventory); plots.remove(plot); actors.remove(actor); }
-            }, workers);
+            }, workers.get());
         } catch (RejectedExecutionException full) {
             if (inventory != null) inventories.remove(inventory);
             plots.remove(plot); actors.remove(actor); return busy();

@@ -44,6 +44,7 @@
 
 ### Fixed
 
+- When the server stops, it gives pending plot changes time to finish before closing the worlds.
 - Claiming land beside an unloaded road could freeze the housing world and leave players waiting for chunks.
 
 - The world map outlines connected land once and marks each cottage hexagon with a house and each production hexagon with a pickaxe.

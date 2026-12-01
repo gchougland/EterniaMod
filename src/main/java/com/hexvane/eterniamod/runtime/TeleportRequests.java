@@ -21,7 +21,8 @@ public final class TeleportRequests {
     private record Request(UUID from, String fromName, UUID to, boolean here, Instant at) {}
     /** Open requests by the player who must answer, newest last. */
     private static final Map<UUID, List<Request>> OPEN = new ConcurrentHashMap<>();
-    private static final ExecutorService WORK = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "Eternia-teleport-requests"); t.setDaemon(true); return t; });
+    private static final WorkerPools.Key<ExecutorService> WORK =
+        new WorkerPools.Key<>("TeleportRequests", WorkerPools.Phase.STORAGE, () -> Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "Eternia-teleport-requests"); t.setDaemon(true); return t; }));
     private TeleportRequests() {}
 
     /** Sends a request. {@code here}: they come to you; otherwise you go to them. */
@@ -29,7 +30,7 @@ public final class TeleportRequests {
         var target = online(targetName);
         if (target == null) { from.sendMessage(Message.raw("Nobody called " + targetName + " is online.")); return; }
         if (target.getUuid().equals(from.getUuid())) { from.sendMessage(Message.raw("You cannot send a teleport request to yourself.")); return; }
-        WORK.execute(() -> {
+        WORK.get().execute(() -> {
             try {
                 var services = plugin.getServices();
                 if (services.friends().isBlocked(target.getUuid(), from.getUuid())) { from.sendMessage(Message.raw(target.getUsername() + " is not taking teleport requests.")); return; }
@@ -59,13 +60,13 @@ public final class TeleportRequests {
         if (asker == null) { me.sendMessage(Message.raw(request.fromName + " is no longer online.")); return; }
         // Who moves, and to whom: /tpa moves the asker to me, /tpahere moves me to the asker.
         PlayerRef mover = request.here ? me : asker, anchor = request.here ? asker : me;
-        WORK.execute(() -> {
+        WORK.get().execute(() -> {
             try { plugin.getServices().travel().useRequest(request.from); }
             catch (DomainException cooling) { me.sendMessage(Message.raw(request.fromName + " has to wait before teleporting again.")); return; }
             catch (RuntimeException failure) { me.sendMessage(Message.raw("Teleport requests are not available right now.")); return; }
             moveTo(plugin, mover, anchor).whenComplete((ok, error) -> {
                 if (error != null || !Boolean.TRUE.equals(ok)) {
-                    WORK.execute(() -> { try { plugin.getServices().travel().clearRequest(request.from); } catch (RuntimeException ignored) {} });
+                    WORK.get().execute(() -> { try { plugin.getServices().travel().clearRequest(request.from); } catch (RuntimeException ignored) {} });
                     me.sendMessage(Message.raw("The teleport did not work. Try again."));
                     asker.sendMessage(Message.raw("The teleport did not work. Your request is ready to use again."));
                     return;

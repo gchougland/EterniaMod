@@ -6,6 +6,8 @@ import com.hexvane.eterniamod.building.BuildingCatalog;
 import com.hexvane.eterniamod.prop.PropCatalog;
 import com.hexvane.eterniamod.command.EterniaModCommand;
 import com.hexvane.eterniamod.prefab.PrefabResolveUtil;
+import com.hexvane.eterniamod.runtime.WorkerPools;
+import com.hypixel.hytale.server.core.event.events.ShutdownEvent;
 import com.hypixel.hytale.assetstore.AssetPack;
 import com.hypixel.hytale.common.plugin.PluginIdentifier;
 import com.hypixel.hytale.event.EventPriority;
@@ -26,7 +28,15 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 public final class EterniaModPlugin extends JavaPlugin {
-    private static EterniaModPlugin instance;
+    private static volatile EterniaModPlugin instance;
+    private final WorkerPools workerPools = new WorkerPools();
+
+    public WorkerPools workerPools() { return workerPools; }
+
+    private void drainWorldWorkers() {
+        if (worldStallMonitor != null) worldStallMonitor.close();
+        workerPools.drain(WorkerPools.Phase.WORLD, message -> getLogger().atWarning().log("%s", message));
+    }
     private BuildingCatalog buildingCatalog;
     private PropCatalog propCatalog;
     private com.hexvane.eterniamod.housing.HousingInfrastructure infrastructure;
@@ -96,6 +106,7 @@ public final class EterniaModPlugin extends JavaPlugin {
     @Override
     protected void setup() {
         instance = this;
+        getEventRegistry().register(ShutdownEvent.UNBIND_LISTENERS, ShutdownEvent.class, event -> drainWorldWorkers());
         Path dataDirectory = getDataDirectory();
         var serverEnvironment = com.hexvane.eterniamod.runtime.ServerSettings.load(dataDirectory, System.getenv());
         getLogger().atInfo().log("Eternia settings: %s; database connection from %s",
@@ -200,6 +211,7 @@ public final class EterniaModPlugin extends JavaPlugin {
 
     @Override
     protected void shutdown() {
+        drainWorldWorkers();
         com.hexvane.eterniamod.nameplate.NameplateRuntime.shutdown();
         com.hexvane.eterniamod.hexplots.HexLand.clearCaches();
         com.hexvane.eterniamod.hexplots.HexLandEvents.clearListeners();
@@ -213,7 +225,6 @@ public final class EterniaModPlugin extends JavaPlugin {
         if (departures != null) departures.close();
         if (owedPlots != null) owedPlots.close();
         if (mailboxFlags != null) mailboxFlags.close();
-        if (worldStallMonitor != null) worldStallMonitor.close();
         if (telemetrySampler != null) telemetrySampler.close();
         if (plotMover != null) plotMover.close();
         com.hexvane.eterniamod.guildroads.GuildRoads.close();
@@ -228,6 +239,7 @@ public final class EterniaModPlugin extends JavaPlugin {
         if (stats != null) stats.close();
         if (lifecycle != null) lifecycle.close();
         if (lootChests != null) lootChests.close();
+        workerPools.drain(WorkerPools.Phase.STORAGE, message -> getLogger().atWarning().log("%s", message));
         if (runtime != null) runtime.close();
         instance = null;
     }

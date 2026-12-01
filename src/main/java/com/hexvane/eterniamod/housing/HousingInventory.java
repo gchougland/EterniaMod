@@ -1,5 +1,7 @@
 package com.hexvane.eterniamod.housing;
 
+import com.hexvane.eterniamod.runtime.WorkerPools;
+import java.util.concurrent.ExecutorService;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.*;
 import com.hexvane.eterniamod.hub.*;
@@ -69,8 +71,9 @@ public final class HousingInventory {
         return PlotClaimPage.resumeDraft(ref,store,player,plugin);
     }
     /** Storage reads for the pickup check; never a world thread. */
-    private static final java.util.concurrent.ExecutorService CHECKS=java.util.concurrent.Executors.newSingleThreadExecutor(
-        Thread.ofPlatform().daemon(true).name("eternia-housing-checks").factory());
+    private static final WorkerPools.Key<ExecutorService> CHECKS =
+        new WorkerPools.Key<>("HousingInventory", () -> java.util.concurrent.Executors.newSingleThreadExecutor(
+        Thread.ofPlatform().daemon(true).name("eternia-housing-checks").factory()));
 
     /**
      * A pickup that stopped part way on the player's plot in this world is finished or cancelled. The menu opens at
@@ -81,7 +84,7 @@ public final class HousingInventory {
         var world=store.getExternalData().getWorld();var owner=Owner.player(player.getUuid());var services=plugin.getServices();
         java.util.concurrent.CompletableFuture.supplyAsync(()->services.batch(()->
             services.journal().unfinished().stream().noneMatch(op->op.owner().equals(owner)&&op.kind().equals("PICKUP"))?List.<UUID>of()
-                :services.housing().slots(owner).stream().map(HousingService.Slot::propertyId).toList()),CHECKS)
+                :services.housing().slots(owner).stream().map(HousingService.Slot::propertyId).toList()),CHECKS.get())
             .thenAccept(plots->{
                 if(plots.isEmpty())return;
                 world.execute(()->{

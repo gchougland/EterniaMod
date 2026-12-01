@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.perf;
 
+import com.hexvane.eterniamod.runtime.WorkerPools;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.command.system.CommandContext;
@@ -31,8 +32,9 @@ import java.util.concurrent.TimeUnit;
  * {@link PerfLog}); nothing here queries storage or waits on a world thread.
  */
 public final class PerfCommand extends AbstractCommandCollection {
-    private static final ScheduledExecutorService TIMER = Executors.newSingleThreadScheduledExecutor(
-        Thread.ofPlatform().daemon(true).name("eternia-perf").factory());
+    private static final WorkerPools.Key<ScheduledExecutorService> TIMER =
+        new WorkerPools.Key<>("PerfCommand", () -> Executors.newSingleThreadScheduledExecutor(
+        Thread.ofPlatform().daemon(true).name("eternia-perf").factory()));
     static final int TOP = 8;
 
     public PerfCommand() {
@@ -64,7 +66,7 @@ public final class PerfCommand extends AbstractCommandCollection {
         var before = readAll();
         long start = System.nanoTime();
         var done = new CompletableFuture<BandwidthReport.Result>();
-        TIMER.schedule(() -> {
+        TIMER.get().schedule(() -> {
             try { done.complete(BandwidthReport.between(before, readAll(), (System.nanoTime() - start) / 1e9)); }
             catch (Throwable failure) { done.completeExceptionally(failure); }
         }, seconds, TimeUnit.SECONDS);

@@ -1,5 +1,7 @@
 package com.hexvane.eterniamod.housing;
 
+import com.hexvane.eterniamod.runtime.WorkerPools;
+import java.util.concurrent.ExecutorService;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.*;
 import com.hexvane.eterniamod.ui.ChoicePage;
@@ -15,8 +17,9 @@ public final class MyPlotsPage {
     /** Everything the page shows, read together off the world thread: the plots, unfinished work per owner and move credits. */
     private record Loaded(List<Property> directory,Set<Owner> unfinished,Map<Owner,Long> moveCredits) {}
     /** Storage reads for this page; never a world thread. */
-    private static final java.util.concurrent.ExecutorService WORK=java.util.concurrent.Executors.newSingleThreadExecutor(
-        Thread.ofPlatform().daemon(true).name("eternia-my-plots").factory());
+    private static final WorkerPools.Key<ExecutorService> WORK =
+        new WorkerPools.Key<>("MyPlotsPage", () -> java.util.concurrent.Executors.newSingleThreadExecutor(
+        Thread.ofPlatform().daemon(true).name("eternia-my-plots").factory()));
     private MyPlotsPage() {}
     private static String hexagons(int count){return count==1?"1 hexagon":count+" hexagons";}
     /** World thread. Reads the player's plots on the page worker, then opens the page back on this world. */
@@ -24,7 +27,7 @@ public final class MyPlotsPage {
         var world=store.getExternalData().getWorld();
         boolean hexWorld=com.hexvane.eterniamod.claimmap.ClaimMapRoutes.inHexWorld(store);
         UUID id=player.getUuid();
-        java.util.concurrent.CompletableFuture.supplyAsync(()->load(plugin,id),WORK).whenComplete((loaded,failure)->{
+        java.util.concurrent.CompletableFuture.supplyAsync(()->load(plugin,id),WORK.get()).whenComplete((loaded,failure)->{
             try{world.execute(()->{
                 if(!ref.isValid()||!world.isAlive())return;
                 if(failure!=null){plugin.getLogger().atWarning().withCause(failure).log("My plots could not load");player.sendMessage(Message.raw("Your plots could not be loaded. Try again in a moment."));return;}

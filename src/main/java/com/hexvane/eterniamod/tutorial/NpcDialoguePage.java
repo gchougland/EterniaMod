@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.tutorial;
 
+import com.hexvane.eterniamod.runtime.WorkerPools;
 import com.hexvane.eterniamod.ui.EterniaInteractiveCustomUIPage;
 import com.hypixel.hytale.codec.Codec;
 import com.hypixel.hytale.codec.KeyedCodec;
@@ -30,8 +31,9 @@ import javax.annotation.Nonnull;
  * they look after. Continue while a line is still typing shows the whole line first.
  */
 public final class NpcDialoguePage extends EterniaInteractiveCustomUIPage<NpcDialoguePage.Data> {
-    private static final ScheduledExecutorService TYPEWRITER = Executors.newSingleThreadScheduledExecutor(
-        Thread.ofPlatform().daemon(true).name("eternia-dialogue").factory());
+    private static final WorkerPools.Key<ScheduledExecutorService> TYPEWRITER =
+        new WorkerPools.Key<>("NpcDialoguePage", () -> Executors.newSingleThreadScheduledExecutor(
+        Thread.ofPlatform().daemon(true).name("eternia-dialogue").factory()));
     private static final int LETTERS_PER_STEP = 2;
     private static final long STEP_MILLIS = 25;
     private final String npc;
@@ -125,7 +127,7 @@ public final class NpcDialoguePage extends EterniaInteractiveCustomUIPage<NpcDia
     private void type(Ref<EntityStore> ref, Store<EntityStore> store) {
         stopTyping();
         var world = store.getExternalData().getWorld();
-        typing = TYPEWRITER.scheduleAtFixedRate(() -> {
+        typing = TYPEWRITER.get().scheduleAtFixedRate(() -> {
             if (isDismissed()) { stopTyping(); return; }
             if (!queued.compareAndSet(false, true)) return;
             try {

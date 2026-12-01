@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.town;
 
+import com.hexvane.eterniamod.runtime.WorkerPools;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.hexvane.eterniamod.EterniaModPlugin;
@@ -81,7 +82,8 @@ public final class TownRoadNetwork {
     static final String DECK = "Wood_Darkwood_Planks", RAIL = "Wood_Darkwood_Fence", POST = "Wood_Darkwood_Trunk";
 
     private static final Gson JSON = new GsonBuilder().setPrettyPrinting().serializeSpecialFloatingPointValues().create();
-    private static final ExecutorService JOBS = Executors.newSingleThreadExecutor(r -> { var t = new Thread(r, "Eternia town roads"); t.setDaemon(true); return t; });
+    private static final WorkerPools.Key<ExecutorService> JOBS =
+        new WorkerPools.Key<>("TownRoadNetwork", () -> Executors.newSingleThreadExecutor(r -> { var t = new Thread(r, "Eternia town roads"); t.setDaemon(true); return t; }));
     private static final Set<String> GROWTH_QUEUED = ConcurrentHashMap.newKeySet();
     private static volatile boolean busy;
     private static Runnable stopListening;
@@ -192,7 +194,7 @@ public final class TownRoadNetwork {
         stopListening = HexLandEvents.listen(change -> {
             if (change.cause() != HexLandEvents.Cause.CLAIM && change.cause() != HexLandEvents.Cause.EXPAND) return;
             if (!GROWTH_QUEUED.add(change.world())) return;
-            JOBS.execute(() -> {
+            JOBS.get().execute(() -> {
                 GROWTH_QUEUED.remove(change.world());
                 var world = Universe.get().getWorld(change.world());
                 if (world == null) return;
@@ -322,7 +324,7 @@ public final class TownRoadNetwork {
                 SetupAccess.require(actor);
                 return planNew(plugin, world, actor, mode, x, z, Math.max(2, Math.min(MAX_RADIUS, radius)), player);
             } catch (RuntimeException e) { throw e; } catch (Exception e) { throw new IllegalStateException(e.getMessage(), e); }
-        }, JOBS);
+        }, JOBS.get());
     }
 
     private static Preview planNew(EterniaModPlugin plugin, World world, UUID actor, Mode mode, int x, int z, int radius, PlayerRef player) throws Exception {
@@ -613,7 +615,7 @@ public final class TownRoadNetwork {
         if (Instant.now().isAfter(preview.expires())) throw new IllegalStateException("The plan expired. Run the command again");
         if (busy) throw new IllegalStateException("Town roads are already being built or removed");
         busy = true;
-        JOBS.execute(() -> {
+        JOBS.get().execute(() -> {
             Network existing = null;
             if (preview.into() != null) {
                 try { existing = ledger(plugin, world.getName()).networks.stream().filter(o -> o.id.equals(preview.into())).findFirst().orElse(null); }
@@ -1254,7 +1256,7 @@ public final class TownRoadNetwork {
 
     /** Puts back every road build left unfinished in this world, so claims work again. */
     public static void recoverUnfinished(EterniaModPlugin plugin, World world, UUID actor, PlayerRef player) {
-        JOBS.execute(() -> {
+        JOBS.get().execute(() -> {
             try {
                 SetupAccess.require(actor);
                 var roads = TownBuilder.supply(world, () -> TownRoadAuthor.unfinished(world));
@@ -1339,7 +1341,7 @@ public final class TownRoadNetwork {
     public static void undo(EterniaModPlugin plugin, World world, UUID actor, int x, int z, PlayerRef player, boolean roadsOnly) {
         if (busy) throw new IllegalStateException("Town roads are already being built or removed");
         busy = true;
-        JOBS.execute(() -> {
+        JOBS.get().execute(() -> {
             try {
                 SetupAccess.require(actor);
                 var ledger = ledger(plugin, world.getName());

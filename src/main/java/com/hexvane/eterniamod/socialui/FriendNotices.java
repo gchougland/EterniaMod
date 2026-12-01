@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.socialui;
 
+import com.hexvane.eterniamod.runtime.WorkerPools;
 import com.hexvane.eterniamod.domain.EterniaServices;
 import com.hexvane.eterniamod.runtime.WorldDisplayNames;
 import com.hypixel.hytale.server.core.Message;
@@ -10,7 +11,8 @@ import java.util.concurrent.*;
 
 /** Short chat lines about friends: requests, new friends, and friends coming online. */
 public final class FriendNotices {
-    private static final ExecutorService WORK = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "Eternia-friend-notices"); t.setDaemon(true); return t; });
+    private static final WorkerPools.Key<ExecutorService> WORK =
+        new WorkerPools.Key<>("FriendNotices", () -> Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "Eternia-friend-notices"); t.setDaemon(true); return t; }));
     /** Players already announced this session; ready fires again on every world change. */
     private static final java.util.Set<UUID> ANNOUNCED = ConcurrentHashMap.newKeySet();
     private FriendNotices() {}
@@ -54,7 +56,7 @@ public final class FriendNotices {
     /** When a player joins: tell their friends who want alerts, and tell them about waiting requests. */
     public static void joined(EterniaServices services, PlayerRef player) {
         UUID id = player.getUuid(); String name = player.getUsername();
-        WORK.execute(() -> {
+        WORK.get().execute(() -> {
             try {
                 GuildNotices.confirmJoin(services, id);
                 String world = where(id);

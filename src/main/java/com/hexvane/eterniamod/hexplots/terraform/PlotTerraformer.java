@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.hexplots.terraform;
 
+import com.hexvane.eterniamod.runtime.WorkerPools;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.hexplots.HexCoord;
 import com.hexvane.eterniamod.hexplots.HexLand;
@@ -46,11 +47,12 @@ import org.joml.Vector3i;
  * A failed or refused shaping never blocks the claim: the claim goes ahead on the land as it is.
  */
 public final class PlotTerraformer {
-    private static final ExecutorService JOBS = Executors.newSingleThreadExecutor(r -> {
+    private static final WorkerPools.Key<ExecutorService> JOBS =
+        new WorkerPools.Key<>("PlotTerraformer", () -> Executors.newSingleThreadExecutor(r -> {
         var t = new Thread(r, "Eternia plot terraform");
         t.setDaemon(true);
         return t;
-    });
+    }));
     /** How far above a column's ground natural growth (plants, trees) is read and cleared. */
     static final int GROWTH = 20;
     /** How far below the highest block the natural ground is looked for. */
@@ -139,7 +141,7 @@ public final class PlotTerraformer {
                 if (kept != null && !kept.test(result)) putBack(world, request, copy);
                 return result;
             } finally { forget(copy); }
-        }, JOBS);
+        }, JOBS.get());
     }
 
 

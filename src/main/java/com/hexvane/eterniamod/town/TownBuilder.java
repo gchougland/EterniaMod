@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.town;
 
+import com.hexvane.eterniamod.runtime.WorkerPools;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.hexvane.eterniamod.EterniaModPlugin;
@@ -49,7 +50,8 @@ public final class TownBuilder {
     static final int TILE=32,ABOVE=50,BELOW=3;
     private static final int PASTE_SETTINGS=SetBlockSettings.NO_UPDATE_STATE|SetBlockSettings.NO_SEND_PARTICLES;
     private static final Gson JSON=new GsonBuilder().setPrettyPrinting().create();
-    private static final ExecutorService JOBS=Executors.newSingleThreadExecutor(r->{var t=new Thread(r,"Eternia town builder");t.setDaemon(true);return t;});
+    private static final WorkerPools.Key<ExecutorService> JOBS =
+        new WorkerPools.Key<>("TownBuilder", () -> Executors.newSingleThreadExecutor(r->{var t=new Thread(r,"Eternia town builder");t.setDaemon(true);return t;}));
     private static volatile boolean busy;
     /** A planned placement awaiting the admin's confirmation. */
     public record Preview(UUID actor,String world,int x,int z,TownPlan plan,TownTerrainPlanner.Result result,String summary,Instant expires){}
@@ -89,7 +91,7 @@ public final class TownBuilder {
                     +plan.lots.size()+" houses, "+plan.walls.towers.size()+" towers, "+plan.walls.gates.size()+" gates, each with a short road out of it, will be built. Grow the town's roads from those with /e admin town roads grow. Everything is backed up first; /e admin town undo puts the land back.";
                 return new Preview(actor,world.getName(),x,z,plan,result,summary,Instant.now().plusSeconds(300));
             }catch(RuntimeException e){throw e;}catch(Exception e){throw new IllegalStateException(e.getMessage(),e);}
-        },JOBS);
+        },JOBS.get());
     }
     static boolean isProtected(EterniaModPlugin plugin,World world,TownPlan plan,int wx,int wz,int x,int z){
         return TownTerrainPlanner.cheb(x,z)<=TownTerrainPlanner.REACH&&plugin.getInfrastructure().protectedColumn(world.getName(),wx,wz);
@@ -100,7 +102,7 @@ public final class TownBuilder {
     public static void place(EterniaModPlugin plugin,World world,Preview preview,PlayerRef player){
         if(Instant.now().isAfter(preview.expires()))throw new IllegalStateException("The preview expired; run /e admin town place again");
         if(busy)throw new IllegalStateException("A town is already being placed or removed");busy=true;
-        JOBS.execute(()->{
+        JOBS.get().execute(()->{
             var m=new Manifest();m.id=UUID.randomUUID().toString();m.world=world.getName();m.state="placing";m.created=Instant.now().toEpochMilli();
             var r=preview.result();var plan=preview.plan();int ax=preview.x(),az=preview.z(),ay=r.anchorY();m.anchor=new int[]{ax,ay,az};
             try{
@@ -256,7 +258,7 @@ public final class TownBuilder {
     /** Removes the town placed in this world: its roads, services, plaza and props, then puts every backed-up area back. */
     public static void undo(EterniaModPlugin plugin,World world,UUID actor,PlayerRef player){
         if(busy)throw new IllegalStateException("A town is already being placed or removed");busy=true;
-        JOBS.execute(()->{
+        JOBS.get().execute(()->{
             try{
                 SetupAccess.require(actor);
                 var m=load(plugin,world.getName()).orElseThrow(()->new IllegalStateException("No town has been placed in this world"));

@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.claimmap;
 
+import com.hexvane.eterniamod.runtime.WorkerPools;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.claimmap.ClaimMapLogic.Account;
 import com.hexvane.eterniamod.claimmap.ClaimMapLogic.Mode;
@@ -51,7 +52,8 @@ import java.util.concurrent.Executors;
  * older one drop its result ({@link #pictureRequest}).
  */
 public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapPage.Data> {
-    private static final ExecutorService PAINTERS = Executors.newFixedThreadPool(2, Thread.ofPlatform().daemon(true).name("eternia-claim-map-", 0).factory());
+    private static final WorkerPools.Key<ExecutorService> PAINTERS =
+        new WorkerPools.Key<>("ClaimMapPage", () -> Executors.newFixedThreadPool(2, Thread.ofPlatform().daemon(true).name("eternia-claim-map-", 0).factory()));
 
     /** How long a picked layout keeps glowing without a new click (renewed on every change). */
     private static final long FOCUS_MILLIS = 10 * 60 * 1000L;
@@ -420,7 +422,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         var maps = world.getWorldMapManager();
         var tiles = ClaimMapTiles.inMemory(maps, g);
         String packId = new PluginIdentifier(plugin.getManifest()).toString();
-        PAINTERS.execute(() -> {
+        PAINTERS.get().execute(() -> {
             byte[] png = null;
             try {
                 var image = ClaimMapRenderer.render(scene, tiles.source());

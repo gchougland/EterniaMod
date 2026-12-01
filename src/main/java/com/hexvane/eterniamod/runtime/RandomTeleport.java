@@ -34,7 +34,8 @@ public final class RandomTeleport {
     static final int MARGIN = 24;
     /** The search area when an adventure world has no border set. */
     static final int DEFAULT_RADIUS = 1500;
-    private static final ExecutorService WORK = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "Eternia-random-teleport"); t.setDaemon(true); return t; });
+    private static final WorkerPools.Key<ExecutorService> WORK =
+        new WorkerPools.Key<>("RandomTeleport", WorkerPools.Phase.STORAGE, () -> Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "Eternia-random-teleport"); t.setDaemon(true); return t; }));
     private static final Set<UUID> SEARCHING = ConcurrentHashMap.newKeySet();
     private RandomTeleport() {}
 
@@ -66,17 +67,17 @@ public final class RandomTeleport {
             if (price > 0 && plugin.getServices().economy().balance(Owner.player(id)).available() < price)
                 throw new DomainException(DomainException.Code.INSUFFICIENT_BALANCE, "A random teleport costs " + price + " Coins.");
             return price;
-        }, WORK).thenCompose(price -> {
+        }, WORK.get()).thenCompose(price -> {
             player.sendMessage(Message.raw("Looking for a quiet spot in " + name + "…"));
             return search(plugin, world, area, new Random(), 0);
         }).thenCompose(spot -> {
             if (spot == null) throw new CompletionException(new IllegalStateException("No dry land turned up this time. Try again."));
             String attempt = UUID.randomUUID().toString();
-            return CompletableFuture.supplyAsync(() -> plugin.getServices().travel().chargeRandom(id, attempt), WORK)
+            return CompletableFuture.supplyAsync(() -> plugin.getServices().travel().chargeRandom(id, attempt), WORK.get())
                 .thenCompose(paid -> plugin.getTravel().place(player, world, spot).orTimeout(30, TimeUnit.SECONDS)
                     .handle((ok, error) -> {
                         if (error != null || !Boolean.TRUE.equals(ok)) {
-                            WORK.execute(() -> { try { plugin.getServices().travel().refundRandom(id, attempt); } catch (RuntimeException ignored) {} });
+                            WORK.get().execute(() -> { try { plugin.getServices().travel().refundRandom(id, attempt); } catch (RuntimeException ignored) {} });
                             throw new CompletionException(new IllegalStateException("The trip did not work, so nothing was taken. Try again."));
                         }
                         return paid;

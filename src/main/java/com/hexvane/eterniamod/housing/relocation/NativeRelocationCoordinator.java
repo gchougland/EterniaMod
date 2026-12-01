@@ -1,5 +1,7 @@
 package com.hexvane.eterniamod.housing.relocation;
 
+import com.hexvane.eterniamod.runtime.WorkerPools;
+import java.util.concurrent.ExecutorService;
 import com.google.gson.Gson;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.*;
@@ -108,7 +110,8 @@ public final class NativeRelocationCoordinator {
      * the pointer is replaced atomically, so an interruption leaves either the old or the grown baseline.
      */
     /** One queue for saved ground changes, so two changes to one plot's saved ground never race. */
-    private static final java.util.concurrent.ExecutorService GROUND_SAVES=java.util.concurrent.Executors.newSingleThreadExecutor(r->{var t=new Thread(r,"eternia-ground-saves");t.setDaemon(true);return t;});
+    private static final WorkerPools.Key<ExecutorService> GROUND_SAVES =
+        new WorkerPools.Key<>("NativeRelocationCoordinator", WorkerPools.Phase.STORAGE, () -> java.util.concurrent.Executors.newSingleThreadExecutor(r->{var t=new Thread(r,"eternia-ground-saves");t.setDaemon(true);return t;}));
 
     /**
      * World thread, quick: reads the new hexagon {@code cell}'s ground now (before anyone can build on it), then loads,
@@ -144,12 +147,12 @@ public final class NativeRelocationCoordinator {
                 var baseline=store.save(plotNow.getPlotId()+"-baseline-"+grownCells.size()+"-"+UUID.randomUUID()+".json",grown,grownCells,merged);
                 writePointer(pointer,baseline.file());
             } catch(IOException e){throw new UncheckedIOException(e);}
-        },GROUND_SAVES);
+        },GROUND_SAVES.get());
     }
 
     /** Waits for saved ground changes still queued, so nothing reads or replaces a plot's saved ground mid change. */
     public static void awaitGroundSaves(){
-        try{GROUND_SAVES.submit(()->{}).get(30,java.util.concurrent.TimeUnit.SECONDS);}
+        try{GROUND_SAVES.get().submit(()->{}).get(30,java.util.concurrent.TimeUnit.SECONDS);}
         catch(InterruptedException stop){Thread.currentThread().interrupt();}
         catch(java.util.concurrent.ExecutionException|java.util.concurrent.TimeoutException ignored){/* A failed save is logged where it ran. */}
     }

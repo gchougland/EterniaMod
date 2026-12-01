@@ -1,5 +1,7 @@
 package com.hexvane.eterniamod.housing;
 
+import com.hexvane.eterniamod.runtime.WorkerPools;
+import java.util.concurrent.ExecutorService;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.*;
 import com.hexvane.eterniamod.hub.*;
@@ -70,8 +72,9 @@ public final class NativeClaimCoordinator {
     }
     /** Storage work for world start recovery. One thread, so recoveries of several starting worlds queue instead of
      * crowding the shared database lock; never a world thread. */
-    private static final java.util.concurrent.ExecutorService RECOVERY=java.util.concurrent.Executors.newSingleThreadExecutor(
-        Thread.ofPlatform().daemon(true).name("eternia-claim-recovery").factory());
+    private static final WorkerPools.Key<ExecutorService> RECOVERY =
+        new WorkerPools.Key<>("NativeClaimCoordinator", () -> java.util.concurrent.Executors.newSingleThreadExecutor(
+        Thread.ofPlatform().daemon(true).name("eternia-claim-recovery").factory()));
 
     private record DurableClaims(List<HousingService.Property> properties,List<HousingService.PendingExpansion> expansions) {}
     private record ClaimFixes(Set<UUID> guilds,List<UUID[]> claims,List<HousingService.PendingExpansion> expansions) {}
@@ -83,9 +86,9 @@ public final class NativeClaimCoordinator {
      */
     public CompletableFuture<Void> recoverClaims(World world) {
         var services=plugin.getServices();String name=world.getName();
-        return CompletableFuture.supplyAsync(()->services.batch(()->new DurableClaims(services.housing().properties(),services.housing().pendingExpansions(name))),RECOVERY)
+        return CompletableFuture.supplyAsync(()->services.batch(()->new DurableClaims(services.housing().properties(),services.housing().pendingExpansions(name))),RECOVERY.get())
             .thenApplyAsync(durable->inspectClaims(world,durable),world)
-            .thenAcceptAsync(this::saveClaimFixes,RECOVERY);
+            .thenAcceptAsync(this::saveClaimFixes,RECOVERY.get());
     }
 
     /** World thread. Compares the durable records with the world's plot list and shows paid hexagons; no storage. */

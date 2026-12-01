@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.wildland;
 
+import com.hexvane.eterniamod.runtime.WorkerPools;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.claimmap.ClaimMapAssets;
 import com.hexvane.eterniamod.claimmap.ClaimMapGeometry;
@@ -38,7 +39,8 @@ import java.util.concurrent.Executors;
  * tab to do the same for your guild. Every field is touched on the world thread.
  */
 public final class WildMapPage extends EterniaInteractiveCustomUIPage<ClaimMapPage.Data> {
-    private static final ExecutorService PAINTERS = Executors.newFixedThreadPool(1, Thread.ofPlatform().daemon(true).name("eternia-land-map-", 0).factory());
+    private static final WorkerPools.Key<ExecutorService> PAINTERS =
+        new WorkerPools.Key<>("WildMapPage", () -> Executors.newFixedThreadPool(1, Thread.ofPlatform().daemon(true).name("eternia-land-map-", 0).factory()));
     /** Rows of the legend that only mean something for housing plots. */
     private static final List<String> HOUSING_ROWS = List.of("#LegendFrontageRow", "#LegendHouseRow", "#LegendStreetRow", "#LegendProductionRow");
 
@@ -257,7 +259,7 @@ public final class WildMapPage extends EterniaInteractiveCustomUIPage<ClaimMapPa
         var maps = world.getWorldMapManager();
         var tiles = ClaimMapTiles.inMemory(maps, g);
         String packId = new PluginIdentifier(plugin.getManifest()).toString();
-        PAINTERS.execute(() -> {
+        PAINTERS.get().execute(() -> {
             byte[] png = null;
             try {
                 png = ClaimMapRenderer.png(ClaimMapRenderer.render(scene, tiles.source()));

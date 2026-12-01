@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.housing;
 
+import com.hexvane.eterniamod.runtime.WorkerPools;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.placement.BuildingPlacementCameraUtil;
 import com.hexvane.eterniamod.ui.EterniaInteractiveCustomUIPage;
@@ -29,7 +30,8 @@ public final class PlotClaimPage extends EterniaInteractiveCustomUIPage<PlotClai
         if(draft==null||t==null||!draft.nearby(store.getExternalData().getWorld().getName(),t.getPosition().x,t.getPosition().z))return false;
         open(ref,store,player,plugin);return true;
     }
-    private static final ScheduledExecutorService TIMER=Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon(true).name("eternia-claim-preview").factory());
+    private static final WorkerPools.Key<ScheduledExecutorService> TIMER =
+        new WorkerPools.Key<>("PlotClaimPage", () -> Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon(true).name("eternia-claim-preview").factory()));
     private final EterniaModPlugin plugin;private final NativeClaimCoordinator claims;private final UUID operation=UUID.randomUUID();
     private PlotRect rect;private int centerX,centerZ,groundY;private boolean paid,bird,review,submitted;
     /** Guild estate shape: 0 square, 1 long from north to south, 2 long from east to west. Other plots are square. */
@@ -68,7 +70,7 @@ public final class PlotClaimPage extends EterniaInteractiveCustomUIPage<PlotClai
         for(String action:new String[]{"Public","Member","Guild","Size","Shape","North","South","West","East","Center","Camera","Confirm","Cancel","MyPlots"})
             events.addEventBinding(CustomUIEventBindingType.Activating,"#"+action,new EventData().append("Action",action),false);
         requestEligibility(ref,store,false);
-        if(preview==null)preview=TIMER.scheduleAtFixedRate(()->{
+        if(preview==null)preview=TIMER.get().scheduleAtFixedRate(()->{
             if(isDismissed()||!ref.isValid()||!queued.compareAndSet(false,true))return;
             store.getExternalData().getWorld().execute(()->{try{if(!isDismissed()&&ref.isValid()&&!submitted){
                 requestEligibility(ref,store,false);
