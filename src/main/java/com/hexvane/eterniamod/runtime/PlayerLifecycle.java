@@ -97,8 +97,11 @@ public final class PlayerLifecycle implements AutoCloseable {
             // new instance whose world thread is busy) is sent a moon phase count of zero, and the client divides by it.
             // A tick of no time fills them in now, on the world thread, before any join can finish.
             if(world.isInThread())fillTimeSettings(world);else world.execute(()->fillTimeSettings(world));
-            world.execute(() -> {
-                try (var timing = stage("world claim recovery", world.getName())) { plugin.getClaims().recoverClaims(world); }
+            // Storage runs on the claim recovery worker; only the plot list comparison visits the world thread.
+            var timing = stage("world claim recovery (elapsed)", world.getName());
+            plugin.getClaims().recoverClaims(world).whenComplete((done, failure) -> {
+                timing.close();
+                if (failure != null) plugin.getLogger().atWarning().withCause(failure).log("Claim recovery for %s did not finish", world.getName());
             });
         });
     }

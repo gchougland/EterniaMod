@@ -12,6 +12,19 @@ class PerfTest {
 
     private static BandwidthReport.Totals t(long sc, long sb, long rc, long rb) { return new BandwidthReport.Totals(sc, sb, rc, rb); }
 
+    @Test void storageOnAWorldThreadIsCountedAndOtherThreadsAreNot() throws Exception {
+        var services = new com.hexvane.eterniamod.domain.EterniaServices(new com.hexvane.eterniamod.persistence.InMemoryStore());
+        services.batch(() -> null);
+        assertTrue(PerfLog.tickThreadCallers().isEmpty(), "the test thread is not a world thread");
+        var world = new Thread(() -> { services.batch(() -> null); services.batch(() -> null); }, "WorldThread - test");
+        world.start(); world.join();
+        var callers = PerfLog.tickThreadCallers();
+        assertEquals(1, callers.size());
+        assertEquals(2L, callers.getFirst().getValue(), "both batches on the world thread are counted");
+        PerfLog.reset();
+        assertTrue(PerfLog.tickThreadCallers().isEmpty());
+    }
+
     @Test void bandwidthIsTheChangeBetweenTwoReadings() {
         var before = List.of(
             new BandwidthReport.Reading("Mira", "housing", Map.of("EntityUpdates", t(100, 50_000, 0, 0), "ChatMessage", t(5, 500, 2, 100))),

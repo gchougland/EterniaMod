@@ -29,6 +29,9 @@ public final class PerfLog {
     private static final AtomicInteger IN_FLIGHT = new AtomicInteger();
     private static final AtomicLong TOTAL = new AtomicLong(), ON_TICK_THREAD = new AtomicLong(), SINCE = new AtomicLong(System.currentTimeMillis());
 
+    /** Made on first use: the game's logger only starts inside the game, and storage (and so this class) runs in tests too. */
+    private static final class Log { static final com.hypixel.hytale.logger.HytaleLogger LOG = com.hypixel.hytale.logger.HytaleLogger.forEnclosingClass(); }
+
     private PerfLog() {}
 
     /** Records a piece of mod work that took {@code millis}. */
@@ -50,6 +53,38 @@ public final class PerfLog {
         TOTAL.incrementAndGet();
         if (entry.onTickThread()) ON_TICK_THREAD.incrementAndGet();
         synchronized (TRANSACTIONS) { TRANSACTIONS.addLast(entry); while (TRANSACTIONS.size() > KEEP) TRANSACTIONS.removeFirst(); }
+    }
+
+    private static final java.util.concurrent.ConcurrentHashMap<String, AtomicLong> TICK_CALLERS = new java.util.concurrent.ConcurrentHashMap<>();
+    static final int CALLERS_KEPT = 40;
+
+    /**
+     * Called as a storage batch begins. On a world or tick thread it records which mod code asked, so
+     * {@code /e perf db} can name it: the first two frames outside storage, domain services and this class. Costs a
+     * stack walk only on those threads, where storage work should not happen at all.
+     */
+    public static void storageBatchStarted() {
+        if (!isTickThread(Thread.currentThread().getName())) return;
+        String site = StackWalker.getInstance().walk(frames -> frames
+            .filter(f -> f.getClassName().startsWith("com.hexvane.eterniamod.") && !f.getClassName().startsWith("com.hexvane.eterniamod.persistence.")
+                && !f.getClassName().startsWith("com.hexvane.eterniamod.domain.") && !f.getClassName().startsWith("com.hexvane.eterniamod.perf."))
+            .limit(2).map(f -> f.getClassName().substring(f.getClassName().lastIndexOf('.') + 1) + "." + f.getMethodName() + ":" + f.getLineNumber())
+            .reduce((a, b) -> a + " <- " + b).orElse("unknown"));
+        var count = TICK_CALLERS.get(site);
+        if (count == null && TICK_CALLERS.size() >= CALLERS_KEPT) site = "other";
+        if (TICK_CALLERS.computeIfAbsent(site, k -> new AtomicLong()).incrementAndGet() == 1) {
+            // Measuring must never break the storage call it measures.
+            try { Log.LOG.atWarning().log("Storage used on a world thread (%s): %s. That world waits for the database.", Thread.currentThread().getName(), site); }
+            catch (RuntimeException | LinkageError unavailable) { /* no game logger here (tests); the count above still stands */ }
+        }
+    }
+
+    /** Where storage was used from a world or tick thread, most often first. */
+    public static List<java.util.Map.Entry<String, Long>> tickThreadCallers() {
+        var out = new ArrayList<java.util.Map.Entry<String, Long>>();
+        TICK_CALLERS.forEach((site, count) -> out.add(java.util.Map.entry(site, count.get())));
+        out.sort(java.util.Map.Entry.<String, Long>comparingByValue().reversed());
+        return out;
     }
 
     /** Recent tasks, slowest first, at most {@code limit}. */
@@ -86,6 +121,7 @@ public final class PerfLog {
     public static void reset() {
         synchronized (TASKS) { TASKS.clear(); }
         synchronized (TRANSACTIONS) { TRANSACTIONS.clear(); }
+        TICK_CALLERS.clear();
         TOTAL.set(0); ON_TICK_THREAD.set(0); SINCE.set(System.currentTimeMillis());
     }
 }

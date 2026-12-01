@@ -68,24 +68,62 @@ public final class NativeClaimCoordinator {
         if(scope==HousingRules.Scope.GUILD_ROOT)plugin.getRuntime().welcomeGuild(guild);
         return property;
     }
-    /** A crash after saving the native claim projection is safe to acknowledge on world load. */
-    public void recoverClaims(World world) {
+    /** Storage work for world start recovery. One thread, so recoveries of several starting worlds queue instead of
+     * crowding the shared database lock; never a world thread. */
+    private static final java.util.concurrent.ExecutorService RECOVERY=java.util.concurrent.Executors.newSingleThreadExecutor(
+        Thread.ofPlatform().daemon(true).name("eternia-claim-recovery").factory());
+
+    private record DurableClaims(List<HousingService.Property> properties,List<HousingService.PendingExpansion> expansions) {}
+    private record ClaimFixes(Set<UUID> guilds,List<UUID[]> claims,List<HousingService.PendingExpansion> expansions) {}
+
+    /**
+     * A crash after saving the native claim projection is safe to acknowledge on world load, and paid hexagons whose
+     * world change was lost are applied then. Storage is read and written on the recovery worker; only the comparison
+     * with the world's own plot list runs on the world thread, so a slow database never freezes the world. Any thread.
+     */
+    public CompletableFuture<Void> recoverClaims(World world) {
+        var services=plugin.getServices();String name=world.getName();
+        return CompletableFuture.supplyAsync(()->services.batch(()->new DurableClaims(services.housing().properties(),services.housing().pendingExpansions(name))),RECOVERY)
+            .thenApplyAsync(durable->inspectClaims(world,durable),world)
+            .thenAcceptAsync(this::saveClaimFixes,RECOVERY);
+    }
+
+    /** World thread. Compares the durable records with the world's plot list and shows paid hexagons; no storage. */
+    private ClaimFixes inspectClaims(World world,DurableClaims durable) {
+        if(!world.isAlive())return new ClaimFixes(Set.of(),List.of(),List.of());
         var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
-        var services=plugin.getServices();
-        for(var entry:services.housing().properties()) {
+        var guilds=new HashSet<UUID>();var claims=new ArrayList<UUID[]>();
+        for(var entry:durable.properties()) {
             var slot=entry.slot();var location=entry.location();
-            if(slot.owner().kind()==Owner.Kind.GUILD&&location!=null&&location.worldId().equals(world.getName()))plugin.getRuntime().welcomeGuild(slot.owner().id());
+            if(slot.owner().kind()==Owner.Kind.GUILD&&location!=null&&location.worldId().equals(world.getName()))guilds.add(slot.owner().id());
             if(slot.state()!=HousingService.State.CLAIMING)continue;
             if(location==null||!location.worldId().equals(world.getName()))continue;
             var plot=manager.getPlot(slot.propertyId());
             if(plot==null)continue; // Missing projection is retained for explicit recovery; never silently release a slot.
             if(!NativeHousingChecks.rect(plot.getFootprint()).equals(new PlotRect(location.minX(),location.minZ(),location.width(),location.depth())))throw new IllegalStateException("Claim projection does not match durable reservation: "+slot.propertyId());
             if(!HousingAccess.owner(plot).equals(slot.owner())||!Objects.equals(plot.getAttachedGuildUuid(),slot.attachedGuild()))throw new IllegalStateException("Claim projection ownership does not match reservation");
-            var op=services.journal().find(slot.operationId()).orElseThrow();
-            if(op.state()==JournalService.State.PREPARED)op=services.journal().advance(op.id(),op.revision(),JournalService.State.WORLD_APPLIED);
-            if(op.state()==JournalService.State.WORLD_APPLIED)services.housing().activate(slot.propertyId(),op.id());
+            claims.add(new UUID[]{slot.propertyId(),slot.operationId()});
         }
-        recoverExpansions(world);
+        var shown=new ArrayList<HousingService.PendingExpansion>();
+        for(var pending:durable.expansions()) {
+            try{
+                if(showExpansion(pending,manager::getPlot,manager::updatePlot))manager.saveIfDirty();
+                var plot=manager.getPlot(pending.propertyId());
+                if(plot!=null&&pending.location()!=null&&pending.location().isHex())shown.add(pending);
+                // Record the new hexagons' ground so a grown plot can still be packed (idempotent).
+                if(plot!=null&&plot.getCells()!=null)com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.extendBaseline(plugin,world,plot);
+            }catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Paid hexagon %s for plot %s is still waiting",pending.cell(),pending.propertyId());}
+        }
+        return new ClaimFixes(Set.copyOf(guilds),List.copyOf(claims),List.copyOf(shown));
+    }
+
+    /** Recovery worker. Saves what the world check found; each fix is idempotent and on its own, so one failure does
+     * not hold up the rest. */
+    private void saveClaimFixes(ClaimFixes fixes) {
+        var services=plugin.getServices();
+        for(UUID guild:fixes.guilds()){try{plugin.getRuntime().welcomeGuild(guild);}catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Guild %s welcome is still waiting",guild);}}
+        for(UUID[] claim:fixes.claims()){try{finishClaimJournal(claim[0],claim[1]);}catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Claim %s is still waiting",claim[0]);}}
+        for(var pending:fixes.expansions()){try{services.housing().completeExpansion(pending.propertyId(),pending.operationId());}catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Paid hexagon %s for plot %s is still waiting",pending.cell(),pending.propertyId());}}
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -415,17 +453,6 @@ public final class NativeClaimCoordinator {
     /** What the next hexagon costs for a plot of {@code cellsOwned} cells (pages show it before the player confirms). */
     public static long expansionPrice(int cellsOwned){return HexPlotSettings.current().expansionPrice(cellsOwned);}
 
-    /**
-     * Paid hexagons whose world change was lost (a crash between payment and the plot growing) are applied on world
-     * load, so a paid hexagon always arrives. Idempotent.
-     */
-    void recoverExpansions(World world) {
-        for(var pending:plugin.getServices().housing().pendingExpansions(world.getName())) {
-            try{applyExpansion(world,pending);}
-            catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Paid hexagon %s for plot %s is still waiting",pending.cell(),pending.propertyId());}
-        }
-    }
-
     private void applyExpansion(World world,HousingService.PendingExpansion pending) {
         var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
         if(applyExpansion(plugin.getServices().housing(),pending,manager::getPlot,manager::updatePlot))manager.saveIfDirty();
@@ -442,9 +469,18 @@ public final class NativeClaimCoordinator {
     static boolean applyExpansion(HousingService housing,HousingService.PendingExpansion pending,java.util.function.Function<UUID,HubPlotRecord> plots,java.util.function.Consumer<HubPlotRecord> updated) {
         var plot=plots.apply(pending.propertyId());
         if(plot==null||pending.location()==null||!pending.location().isHex())return false;
+        boolean changed=showExpansion(pending,plots,updated);
+        housing.completeExpansion(pending.propertyId(),pending.operationId());
+        return changed;
+    }
+
+    /** The world half of {@link #applyExpansion}: puts the durable cells on the world record, without acknowledging
+     * them in storage. Returns true when the world record changed. World thread; no storage. */
+    static boolean showExpansion(HousingService.PendingExpansion pending,java.util.function.Function<UUID,HubPlotRecord> plots,java.util.function.Consumer<HubPlotRecord> updated) {
+        var plot=plots.apply(pending.propertyId());
+        if(plot==null||pending.location()==null||!pending.location().isHex())return false;
         var cells=pending.location().cells();boolean changed=!cells.equals(plot.getCells());
         if(changed){plot.setFootprint(plot.getFootprint().withCells(cells));updated.accept(plot);}
-        housing.completeExpansion(pending.propertyId(),pending.operationId());
         return changed;
     }
 

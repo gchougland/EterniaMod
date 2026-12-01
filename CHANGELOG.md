@@ -39,6 +39,7 @@
 - Players you blocked can no longer invite you to their party.
 - Switching tabs on the Friends page no longer reloads it, and opening it does less work behind the scenes.
 - The server now checks less often in the background for party, collection, station and trade changes. Your own changes still show straight away.
+- Opening Home or My plots, and a world starting up, no longer hold up the world while records load.
 
 ### Fixed
 

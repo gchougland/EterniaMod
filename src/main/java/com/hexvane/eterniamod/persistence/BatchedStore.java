@@ -73,6 +73,7 @@ public final class BatchedStore implements TransactionalStore {
             try { return work.get(); }
             catch (RuntimeException | Error failure) { existing.failed = true; throw failure; }
         }
+        com.hexvane.eterniamod.perf.PerfLog.storageBatchStarted();
         Scope[] completed=new Scope[1];
         T result=delegate.transaction(tx -> {
             Scope scope = new Scope(tx,reading.get()!=null);completed[0]=scope;

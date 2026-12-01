@@ -68,18 +68,32 @@ public final class HousingInventory {
         if(PropPlacementSessions.get(player.getUuid())!=null&&!PropCarry.carrying(ref,store))PropPlacementOpenHelper.cancelActive(player,player.getUuid());
         return PlotClaimPage.resumeDraft(ref,store,player,plugin);
     }
-    /** A pickup that stopped part way on the player's plot in this world is finished or cancelled before the menu opens. */
+    /** Storage reads for the pickup check; never a world thread. */
+    private static final java.util.concurrent.ExecutorService CHECKS=java.util.concurrent.Executors.newSingleThreadExecutor(
+        Thread.ofPlatform().daemon(true).name("eternia-housing-checks").factory());
+
+    /**
+     * A pickup that stopped part way on the player's plot in this world is finished or cancelled. The menu opens at
+     * once: whether anything is stuck is read on the check worker, and only a plot that needs healing comes back to
+     * the world thread, which is rare.
+     */
     private static void healStuckPickups(EterniaModPlugin plugin,Store<EntityStore> store,PlayerRef player){
-        try{
-            var world=store.getExternalData().getWorld();var owner=Owner.player(player.getUuid());
-            if(plugin.getServices().journal().unfinished().stream().noneMatch(op->op.owner().equals(owner)&&op.kind().equals("PICKUP")))return;
-            int healed=0;
-            for(var slot:plugin.getServices().housing().slots(owner)){
-                var plot=plot(plugin,store,slot.propertyId());if(plot==null)continue;
-                healed+=com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.healPickups(plugin,world,plot);
-            }
-            if(healed>0)player.sendMessage(Message.raw("Something left unfinished on your plot has been sorted out. Nothing was lost."));
-        }catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Could not check for unfinished pickups");}
+        var world=store.getExternalData().getWorld();var owner=Owner.player(player.getUuid());var services=plugin.getServices();
+        java.util.concurrent.CompletableFuture.supplyAsync(()->services.batch(()->
+            services.journal().unfinished().stream().noneMatch(op->op.owner().equals(owner)&&op.kind().equals("PICKUP"))?List.<UUID>of()
+                :services.housing().slots(owner).stream().map(HousingService.Slot::propertyId).toList()),CHECKS)
+            .thenAccept(plots->{
+                if(plots.isEmpty())return;
+                world.execute(()->{
+                    if(!world.isAlive())return;
+                    try{
+                        var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);int healed=0;
+                        for(UUID id:plots){var plot=manager.getPlot(id);if(plot!=null)healed+=com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.healPickups(plugin,world,plot);}
+                        if(healed>0)player.sendMessage(Message.raw("Something left unfinished on your plot has been sorted out. Nothing was lost."));
+                    }catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Could not finish an unfinished pickup");}
+                });
+            })
+            .exceptionally(failure->{plugin.getLogger().atWarning().withCause(failure).log("Could not check for unfinished pickups");return null;});
     }
     private static HubPlotRecord plot(EterniaModPlugin p,Store<EntityStore>s,UUID id){return EterniaWorldRegistries.getOrCreateHubPlotManager(s.getExternalData().getWorld(),p).getPlot(id);}
     private static void houses(EterniaModPlugin p,Ref<EntityStore> r,Store<EntityStore>s,PlayerRef player,Owner owner) {

@@ -181,6 +181,9 @@ public final class PerfCommand extends AbstractCommandCollection {
             for (var t : onTick) byThread.merge(t.thread(), 1, Integer::sum);
             lines.add("World threads that touched the database (they freeze while waiting): " + byThread);
         }
+        var callers = PerfLog.tickThreadCallers();
+        if (!callers.isEmpty()) lines.add("Code that used storage on a world thread (times):");
+        for (var caller : callers.subList(0, Math.min(12, callers.size()))) lines.add("  " + caller.getValue() + "x  " + caller.getKey());
         return lines;
     }
 
