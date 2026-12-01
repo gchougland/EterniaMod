@@ -40,6 +40,7 @@
 - Switching tabs on the Friends page no longer reloads it, and opening it does less work behind the scenes.
 - The server now checks less often in the background for party, collection, station and trade changes. Your own changes still show straight away.
 - Opening Home or My plots, and a world starting up, no longer hold up the world while records load.
+- Working or collecting from a production station, and mining or building on a plot, no longer pause the world while your permission is checked.
 
 ### Fixed
 

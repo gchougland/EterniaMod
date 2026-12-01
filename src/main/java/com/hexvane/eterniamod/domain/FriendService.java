@@ -62,6 +62,14 @@ public final class FriendService extends DomainSupport {
         return shares.find(owner + ":" + friend).map(r -> Share.parse(r.value("shares"))).map(Set::copyOf).orElse(Set.of());
     }
 
+    /** {@link #allows}, from the committed rows kept in memory: no storage, any thread. */
+    public boolean allowsNow(UUID owner, UUID visitor, String capability) {
+        if (links == null) return allows(owner, visitor, capability);
+        Share needed = needed(capability);
+        if (needed == null || owner.equals(visitor)) return false;
+        return links.find(pair(owner, visitor)).filter(r -> r.value("state").equals("ACTIVE")).isPresent() && sharesNow(owner, visitor).contains(needed);
+    }
+
     /** {@link #incoming}, read from memory. For display only. */
     public List<Request> incomingNow(UUID me) { return requests == null ? incoming(me) : requestsNow(me, false); }
     /** {@link #outgoing}, read from memory. For display only. */

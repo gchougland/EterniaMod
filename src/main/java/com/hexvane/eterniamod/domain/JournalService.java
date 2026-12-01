@@ -10,6 +10,23 @@ public final class JournalService extends DomainSupport {
     public enum State { PREPARED, SNAPSHOT_READY, WORLD_APPLIED, PACKED, COMPLETED, RECOVERY_REQUIRED, CANCELLED }
     public record Operation(UUID id,String kind,Owner owner,State state,long revision,String snapshotRef,String snapshotHash,String detail) {}
     JournalService(TransactionalStore s,Clock c,Supplier<UUID> i) { super(s,c,i); }
+    private MemoryTable operations;
+    private record Unfinished(List<TransactionalStore.Row> source,Set<Owner> owners) {}
+    private volatile Unfinished unfinishedOwners=new Unfinished(null,Set.of());
+    /** Keeps the operations in memory for checks that must answer on a world thread. Called once while the services start. */
+    void keepInMemory(com.hexvane.eterniamod.persistence.BatchedStore batched){operations=new MemoryTable(batched,"operation");}
+    /** Whether the owner has an unfinished operation, from the committed operations kept in memory: no storage, any
+     * thread. The owner set is rebuilt only after a commit changes an operation. */
+    public boolean hasUnfinishedNow(Owner owner){
+        if(operations==null)return unfinished().stream().anyMatch(op->op.owner().equals(owner));
+        var rows=operations.rows();var cached=unfinishedOwners;
+        if(cached.source()!=rows){
+            var owners=new HashSet<Owner>();
+            for(var r:rows)if(!Set.of("COMPLETED","CANCELLED").contains(r.value("state"))){try{owners.add(Owner.parse(r.value("owner")));}catch(RuntimeException unreadable){/* skipped, as unfinished() would fail on it too */}}
+            cached=new Unfinished(rows,Set.copyOf(owners));unfinishedOwners=cached;
+        }
+        return cached.owners().contains(owner);
+    }
     public Operation prepare(UUID id,String kind,Owner owner,String detail) { return store.transaction(tx->prepareIn(tx,id,kind,owner,detail)); }
     Operation prepareIn(TransactionalStore.Transaction tx,UUID id,String kind,Owner owner,String detail) {
         text(kind,"operation kind",80);text(detail,"operation detail",100000);

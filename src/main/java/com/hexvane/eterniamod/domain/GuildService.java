@@ -91,9 +91,16 @@ public final class GuildService extends DomainSupport {
     public record Invitation(String id,UUID guild,Instant expires) {}
     public static final int TAG_MAX=4,MOTTO_MAX=80;
 
-    private MemoryTable memberRows,guildRows;
+    private MemoryTable memberRows,guildRows,roleRows;
     /** Keeps guild membership and profiles in memory for display reads. Called once while the services start. */
-    void keepInMemory(com.hexvane.eterniamod.persistence.BatchedStore batched){memberRows=new MemoryTable(batched,"guild_member");guildRows=new MemoryTable(batched,"guild");}
+    void keepInMemory(com.hexvane.eterniamod.persistence.BatchedStore batched){memberRows=new MemoryTable(batched,"guild_member");guildRows=new MemoryTable(batched,"guild");roleRows=new MemoryTable(batched,"guild_role");}
+    /** {@link #can}, from the committed guild rows kept in memory: no storage, any thread. */
+    public boolean canNow(UUID actor,UUID guildId,String capability){
+        if(roleRows==null)return can(actor,guildId,capability);
+        var member=memberRows.find(actor.toString()).filter(r->r.value("active").equals("true")&&r.value("guild").equals(guildId.toString()));
+        if(member.isEmpty())return false;
+        return roleRows.find(roleKey(guildId,member.get().value("role"))).map(r->Arrays.asList(r.value("caps").split("\n")).contains(capability)).orElse(false);
+    }
     /** {@link #memberships}, read from memory: no storage, any thread. For display only. */
     public Map<UUID,Membership> membershipsNow(Collection<UUID> players){
         if(memberRows==null)return memberships(players);

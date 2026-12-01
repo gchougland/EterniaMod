@@ -40,7 +40,9 @@ public final class HousingProtection {
             if(visitor!=null&&plot.getFootprint().containsHorizontal((int)Math.floor(visitor.getPosition().x),(int)Math.floor(visitor.getPosition().z)))return false;
         }
         // A ledger admits visitors; every mutation inside it independently checks its own permission.
-        return player==null||!HousingAccess.can(plugin,plot,player.getUuid(),capability);
+        // Answered from memory: these systems run during the engine's event on the world thread, often several times a
+        // second while a player mines or works a station, and must never wait for the database.
+        return player==null||!HousingAccess.canNow(plugin,plot,player.getUuid(),capability);
     }
     private static final class BreakProtection extends EntityEventSystem<EntityStore,BreakBlockEvent> {
         private final EterniaModPlugin plugin;BreakProtection(EterniaModPlugin p){super(BreakBlockEvent.class);plugin=p;}

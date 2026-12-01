@@ -34,6 +34,29 @@ public final class HousingAccess {
         return preview?services.readView(new AccessKey(owner,property,player,capability,guest),java.time.Duration.ofSeconds(5),read):services.batch(read);
     }
 
+    /**
+     * {@link #can} answered from committed records kept in memory: plots, unfinished operations, guild roles and
+     * friend shares. No storage, so it is safe in the block protection systems, which must decide during the engine's
+     * event on the world thread. The copies are updated as each change commits and this server is their only writer,
+     * so the answer is the current committed one.
+     */
+    public static boolean canNow(EterniaModPlugin plugin,HubPlotRecord plot,UUID player,String capability){
+        Owner owner=owner(plot);var property=plot.getPlotId();
+        if(owner==null)return false;
+        boolean guest=capability.equals("housing.door.use")&&com.hexvane.eterniamod.inventory.ui.NativeShopTravel.isGuest(player,plot);
+        boolean use=USE_DURING_LOCK.contains(capability);
+        var services=plugin.getServices();
+        if(!use&&lockedNow(services,owner,property))return false;
+        return owner.equals(Owner.player(player))||guest
+            ||owner.kind()==Owner.Kind.GUILD&&services.guilds().canNow(player,owner.id(),capability)
+            ||owner.kind()==Owner.Kind.PLAYER&&services.friends().allowsNow(owner.id(),player,capability);
+    }
+    private static boolean lockedNow(EterniaServices services,Owner owner,UUID property){
+        var slot=services.housing().slotNow(property).orElse(null);
+        if(slot!=null&&(slot.state()!=HousingService.State.ACTIVE||!slot.owner().equals(owner)))return true;
+        return services.journal().hasUnfinishedNow(owner);
+    }
+
     /** For station access reads using immutable identities captured on the world thread. */
     public static boolean needsStationAccessCheck(Owner owner, UUID player) {
         return owner != null && (owner.kind() == Owner.Kind.GUILD || owner.equals(Owner.player(player))

@@ -56,6 +56,8 @@ public final class HousingService extends DomainSupport {
      * expansion has paid for that the world has not applied yet. World thread safe, no I/O (committed rows only).
      * {@code HexLand} shows these as RESERVED.
      */
+    /** {@link #slot}, from the committed housing rows kept in memory: no storage, any thread. */
+    public Optional<Slot> slotNow(UUID propertyId){String key=propertyId.toString();for(var row:reservedGround.get())if(row.key().equals(key))return Optional.of(slot(row));return Optional.empty();}
     /** Whether the owner holds any plot, packed or placed; the same answer as {@link #home} being present.
      * No I/O: read from the committed housing rows kept in memory. */
     public boolean hasPlot(Owner owner){String key=owner.key();for(var row:reservedGround.get())if(ownerKey(row).equals(key))return true;return false;}
