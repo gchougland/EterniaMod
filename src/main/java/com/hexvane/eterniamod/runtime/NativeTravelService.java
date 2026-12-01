@@ -20,9 +20,19 @@ import com.hypixel.hytale.server.core.universe.world.chunk.section.FluidSection;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import org.joml.Vector3d;
 
 public final class NativeTravelService {
+    private static final WorkerPools.Key<ExecutorService> HOME_LOOKUPS = new WorkerPools.Key<>("Home travel",
+        () -> new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(64),
+            Thread.ofPlatform().daemon().name("eternia-home").factory()));
+    private final Set<UUID> pendingHome = ConcurrentHashMap.newKeySet();
     private final EterniaModPlugin plugin;
     public NativeTravelService(EterniaModPlugin plugin){this.plugin=plugin;}
     public boolean canUseTravel(Ref<EntityStore> ref,Store<EntityStore> store,UUID player) {
@@ -128,14 +138,56 @@ public final class NativeTravelService {
     public CompletableFuture<Boolean> stepTo(PlayerRef player,World world,Vector3d point){return arrive(player,world,point,null);}
     private CompletableFuture<Landing> homeLanding(UUID player) {
         var property=plugin.getServices().housing().homeProperty(Owner.player(player)).orElse(null);
+        return or(propertyLanding(player, property), () -> withoutHomeLanding(player));
+    }
+
+    public void goToOwnPlot(PlayerRef player) {
+        UUID id = player.getUuid();
+        var property = plugin.getServices().housing().travelHome(id, housingWorlds());
+        if (property.isEmpty()) {
+            player.sendMessage(Message.raw("Claim a plot in a housing world first with /e claim."));
+            return;
+        }
+        if (!pendingHome.add(id)) return;
+        travel(player, propertyLanding(id, property.get())).whenComplete((ok, error) -> {
+            pendingHome.remove(id);
+            if (player.getReference() != null) player.sendMessage(Message.raw(Boolean.TRUE.equals(ok)
+                ? "Welcome home." : "Your plot could not be reached. Try again in a moment."));
+        });
+    }
+
+    public Set<String> housingWorlds() {
+        var worlds = new HashSet<String>();
+        plugin.getInfrastructure().worlds().forEach((name, plan) -> {
+            if (plan.role().equals("housing")) worlds.add(name);
+        });
+        return Set.copyOf(worlds);
+    }
+
+    public void setTravelHome(PlayerRef player, UUID propertyId) {
+        var worlds = housingWorlds();
+        var id = player.getUuid();
+        try {
+            CompletableFuture.supplyAsync(() -> plugin.getServices().housing().setTravelHome(id, propertyId, worlds), HOME_LOOKUPS.get())
+                .whenComplete((ok, error) -> {
+                    if (error != null) plugin.getLogger().atWarning().withCause(error).log("Could not save home plot");
+                    if (player.getReference() != null) player.sendMessage(Message.raw(Boolean.TRUE.equals(ok)
+                        ? "Your home plot is set. Type /home to return here." : "Your home plot could not be set."));
+                });
+        } catch (RejectedExecutionException busy) {
+            player.sendMessage(Message.raw("Plot travel is busy. Try again in a moment."));
+        }
+    }
+
+    private CompletableFuture<Landing> propertyLanding(UUID player, HousingService.Property property) {
         var slot=property==null?null:property.slot();var location=property==null?null:property.location();
         World world=location==null?null:Universe.get().getWorld(location.worldId());
-        if(slot==null||slot.state()!=HousingService.State.ACTIVE||world==null)return withoutHomeLanding(player);
+        if(slot==null||slot.state()!=HousingService.State.ACTIVE||world==null)return CompletableFuture.completedFuture(null);
         var points=new CompletableFuture<HomePoints>();
         world.execute(()->{
             try{
                 var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(slot.propertyId());
-                if(plot==null){points.complete(null);return;}
+                if(plot==null||!plot.isOwnedBy(player)){points.complete(null);return;}
                 var fp=plot.getFootprint();var arrival=com.hexvane.eterniamod.housing.PlotAreas.arrival(plot);var plotEdge=new Vector3d(arrival.x(),fp.resolveVisualCenterY(),arrival.z());
                 var building=plot.hasBuilding()?plot.getBuilding():null;var def=building==null?null:plugin.getBuildingCatalog().get(building.getBuildingId());
                 Vector3d house=null;
@@ -145,10 +197,9 @@ public final class NativeTravelService {
             }catch(RuntimeException failure){points.completeExceptionally(failure);}
         });
         return points.thenCompose(found->{
-            if(found==null)return withoutHomeLanding(player);
-            var edge=landing(world,found.edge(),found.area(),new Rotation3f());
-            var home=found.house()==null?edge:or(landing(world,found.house(),found.area(),new Rotation3f()),()->edge);
-            return or(home,()->withoutHomeLanding(player));
+            if(found==null)return CompletableFuture.completedFuture(null);
+            java.util.function.Supplier<CompletableFuture<Landing>> edge = () -> landing(world,found.edge(),found.area(),new Rotation3f());
+            return found.house()==null?edge.get():or(landing(world,found.house(),found.area(),new Rotation3f()),edge);
         });
     }
     private record HomePoints(Vector3d house,Vector3d edge,PlotRect area) {}

@@ -63,6 +63,8 @@ public final class MyPlotsPage {
     /** World thread. Builds the page from what {@link #load} read; no storage here. */
     private static void show(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,Loaded loaded,boolean hexWorld) {
         var choices=new ArrayList<ChoicePage.Choice>();
+        var worlds = plugin.getTravel().housingWorlds();
+        var home = plugin.getServices().housing().travelHome(player.getUuid(), worlds).map(p -> p.slot().propertyId());
         var rules=com.hexvane.eterniamod.hexplots.PlotRules.current();
         for(var entry:loaded.directory()) {
             var owner=entry.owner();var slot=entry.slot();var location=entry.location();
@@ -78,12 +80,15 @@ public final class MyPlotsPage {
                 continue;
             }
             String where=location==null?"Location unavailable":location.cells()!=null?com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId())+" · "+hexagons(location.cells().size()):com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId())+" · X "+location.minX()+" to "+(location.minX()+location.width()-1)+", Z "+location.minZ()+" to "+(location.minZ()+location.depth()-1);
-            choices.add(new ChoicePage.Choice(name+" · "+slot.state()+"\n"+where,"Manage",(r,s)->{
+            boolean isHome = home.filter(slot.propertyId()::equals).isPresent();
+            choices.add(new ChoicePage.Choice(name+(isHome?" · Home":"")+" · "+slot.state()+"\n"+where,"Manage",(r,s)->{
                 var actions=new ArrayList<ChoicePage.Choice>();
                 if(loaded.unfinished().contains(owner))actions.add(new ChoicePage.Choice("Something on your plot did not finish. Fix it now to unlock your plot. Nothing will be lost.","Fix my plot",(rr,ss)->{
                     PropRecoveryMenu.open(plugin,rr,ss,player,slot.propertyId());
                 }));
                 if(slot.state()==HousingService.State.ACTIVE){
+                    if(!guild && !isHome && location!=null && worlds.contains(location.worldId()))
+                        actions.add(new ChoicePage.Choice("Return here when you type /home","Set as home",(rr,ss)->plugin.getTravel().setTravelHome(player,slot.propertyId())));
                     actions.add(new ChoicePage.Choice("Travel to the edge of this plot from a public travel point","Locate plot",(rr,ss)->plugin.getTravel().visitPlot(player,slot.propertyId())));
                     if(location!=null&&location.cells()!=null)actions.add(new ChoicePage.Choice("Grow your plot by one hexagon beside it. Your first hexagons of each kind are free; more cost Crowns.","Add a hexagon",(rr,ss)->{
                         if(!ss.getExternalData().getWorld().getName().equals(location.worldId())||!com.hexvane.eterniamod.claimmap.ClaimMapRoutes.expand(plugin,rr,ss,player,slot.propertyId()))

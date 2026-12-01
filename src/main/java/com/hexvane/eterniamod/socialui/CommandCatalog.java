@@ -39,6 +39,7 @@ public final class CommandCatalog {
 
     public static final List<Entry> ENTRIES = List.of(
         e(Group.TRAVEL, "/hub", "Go back to the Hub.", "hub"),
+        e(Group.TRAVEL, "/home", "Return to your own plot.", "home"),
         e(Group.TRAVEL, "/e worlds", "Open the world picker.", "eternia", "worlds"),
         e(Group.TRAVEL, "/tpa NAME", "Ask to go to an online player.", "tpa"),
         e(Group.TRAVEL, "/tpahere NAME", "Ask a player to come to you.", "tpahere"),

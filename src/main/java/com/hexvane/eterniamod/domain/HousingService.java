@@ -94,6 +94,35 @@ public final class HousingService extends DomainSupport {
     public Optional<Slot> slot(UUID propertyId){return store.transaction(tx->tx.find("housing_slot",propertyId.toString()).map(HousingService::slot));}
     public List<Slot> allSlots() { return store.transaction(tx->tx.scan("housing_slot").stream().map(HousingService::slot).toList()); }
     public record Property(Slot slot,ClaimLocation location) {}
+
+    /** Travel reads the committed plot snapshot, including claims made before players could choose a default. */
+    public Optional<Property> travelHome(UUID player, Set<String> housingWorlds) {
+        String owner = Owner.player(player).key();
+        return reservedGround.get().stream()
+            .filter(row -> ownerKey(row).equals(owner) && row.value("state").equals("ACTIVE") && housingWorlds.contains(row.value("world")))
+            .min(Comparator.comparing((TransactionalStore.Row row) -> !row.value("travelHome").equals("true"))
+                .thenComparingLong(row -> row.value("since").isEmpty() ? 0 : Long.parseLong(row.value("since")))
+                .thenComparing(row -> row.value("property")))
+            .map(HousingService::property);
+    }
+
+    public boolean setTravelHome(UUID player, UUID propertyId, Set<String> housingWorlds) {
+        return store.transaction(tx -> {
+            var rows = ownerRowsIn(tx, Owner.player(player));
+            boolean eligible = rows.stream().anyMatch(row -> row.value("property").equals(propertyId.toString())
+                && row.value("state").equals("ACTIVE") && housingWorlds.contains(row.value("world")));
+            if (!eligible) return false;
+            for (var row : rows) {
+                boolean selected = row.value("property").equals(propertyId.toString());
+                if (selected == row.value("travelHome").equals("true")) continue;
+                var data = new TreeMap<>(row.fields());
+                if (selected) data.put("travelHome", "true");
+                else data.remove("travelHome");
+                tx.save(row.namespace(), row.key(), row.revision(), data);
+            }
+            return true;
+        });
+    }
     /** The owner's home plot with where it stands (null location while packed). */
     public Optional<Property> homeProperty(Owner owner){return store.transaction(tx->homeRowIn(tx,owner).map(HousingService::property));}
     /** One plot with where it stands. */

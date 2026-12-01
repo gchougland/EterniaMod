@@ -4,6 +4,8 @@
 
 ### Added
 
+- Type `/home` to return to your first housing world plot from anywhere. Choose a different home in My plots.
+
 - You can read the store's rank cards while prices and availability load.
 
 - Purchased ranks carry over to beta. Your rank items and vouchers return when you rejoin after a reset.

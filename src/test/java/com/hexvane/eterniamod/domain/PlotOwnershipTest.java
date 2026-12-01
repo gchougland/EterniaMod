@@ -82,6 +82,25 @@ class PlotOwnershipTest {
         assertEquals(5, services.housing().properties(me).size());
     }
 
+    @Test void homeTravelDefaultsToFirstClaimAndRemembersOnlyEligiblePersonalPlots() {
+        UUID mira = account("Mira", 3000);
+        UUID lee = account("Lee", 0);
+        Owner owner = Owner.player(mira);
+        var first = activate(claim(owner, freeCell(), owner, mira)).propertyId();
+        var second = activate(claim(owner, freeCell(), owner, mira)).propertyId();
+        var housing = services.housing();
+        var worlds = Set.of("housing");
+        assertEquals(first, housing.travelHome(mira, worlds).orElseThrow().slot().propertyId());
+        assertFalse(housing.setTravelHome(lee, second, worlds));
+        assertFalse(housing.setTravelHome(mira, second, Set.of("anotherWorld")));
+        assertTrue(housing.setTravelHome(mira, second, worlds));
+        assertEquals(second, housing.travelHome(mira, worlds).orElseThrow().slot().propertyId());
+        assertTrue(housing.travelHome(mira, Set.of("anotherWorld")).isEmpty());
+        assertTrue(housing.travelHome(lee, worlds).isEmpty());
+        assertTrue(housing.setTravelHome(mira, first, worlds));
+        assertEquals(first, housing.travelHome(mira, worlds).orElseThrow().slot().propertyId());
+    }
+
     @Test void anotherPlotNeedsTheCrownsForIt() {
         UUID poor = account("Poor", 100);
         Owner me = Owner.player(poor);

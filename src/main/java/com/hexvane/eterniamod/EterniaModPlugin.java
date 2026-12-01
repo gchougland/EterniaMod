@@ -251,6 +251,7 @@ public final class EterniaModPlugin extends JavaPlugin {
         com.hexvane.eterniamod.ranks.RankPermissions.refresh();
         // After every built-in plugin's setup, so this /hub replaces the Creative Hub one instead of being replaced by it.
         getCommandRegistry().registerCommand(new com.hexvane.eterniamod.command.EterniaHubCommand());
+        getCommandRegistry().registerCommand(new com.hexvane.eterniamod.command.EterniaHomeCommand());
         for (var command : com.hexvane.eterniamod.command.TeleportRequestCommands.all()) getCommandRegistry().registerCommand(command);
         if (!getManifest().includesAssetPack()) {
             return;

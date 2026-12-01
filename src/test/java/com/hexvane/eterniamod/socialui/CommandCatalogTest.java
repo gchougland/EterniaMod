@@ -32,7 +32,8 @@ class CommandCatalogTest {
     @Test void aGroupShowsOnlyItsOwnCommandsAndSearchCrossesGroups() {
         var travel = CommandCatalog.shown(CommandCatalog.ENTRIES, CommandCatalog.Group.TRAVEL, "");
         assertTrue(travel.stream().allMatch(entry -> entry.group() == CommandCatalog.Group.TRAVEL));
-        assertEquals(6, travel.size());
+        assertEquals(7, travel.size());
+        assertTrue(travel.contains(entry("/home")));
         var party = CommandCatalog.shown(CommandCatalog.ENTRIES, CommandCatalog.Group.TRAVEL, "  PARTY ");
         assertTrue(party.stream().anyMatch(entry -> entry.group() == CommandCatalog.Group.PARTY));
         assertTrue(party.stream().anyMatch(entry -> entry.group() == CommandCatalog.Group.CHAT));
