@@ -30,6 +30,11 @@ public final class StationProgress {
     public long cycles;
     public double cycleSeconds;
     public int veinLeft;
+    /**
+     * Harvest Day (Farmer): loads left until the next one, that load included. 0 means the countdown has not started
+     * (a new station, or a row saved before Harvest Day existed) and starts in full on the next load.
+     */
+    public int harvestLeft;
     /** 0 to 1. Filled by hand work, drains on its own. */
     public double rush;
     public double frenzySeconds;
@@ -41,7 +46,7 @@ public final class StationProgress {
         c.stockpile = stockpile; c.lifetime = lifetime; c.bestHaul = bestHaul;
         System.arraycopy(tools, 0, c.tools, 0, 4);
         c.talents.addAll(talents); c.reshuffles = reshuffles; c.finds.addAll(finds); c.waitingFinds.addAll(waitingFinds);
-        c.cycles = cycles; c.cycleSeconds = cycleSeconds; c.veinLeft = veinLeft; c.rush = rush;
+        c.cycles = cycles; c.cycleSeconds = cycleSeconds; c.veinLeft = veinLeft; c.harvestLeft = harvestLeft; c.rush = rush;
         c.frenzySeconds = frenzySeconds; c.full = full;
         return c;
     }

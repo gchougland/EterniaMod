@@ -1,0 +1,59 @@
+$T = "Theme/Citadel.ui";
+@PanelTitle = LabelStyle(FontName: "Secondary", FontSize: 20, TextColor: #d8b66b, RenderBold: true, VerticalAlignment: Center);
+@FieldLabel = LabelStyle(FontSize: 14, TextColor: #b5c3b8, RenderBold: true, VerticalAlignment: Center);
+$T.@CodexScreen {
+  $T.@CodexTopBar {
+    Group { Anchor: (Width: 200, Height: 104); LayoutMode: Middle;
+      Group { Anchor: (Width: 180, Height: 40, Left: 0); Background: "Theme/Surfaces/EterniaWordmark.png"; }
+    }
+    Group #Navigation { FlexWeight: 1; LayoutMode: Center; }
+    Group { Anchor: (Width: 54, Height: 104); Padding: (Top: 30, Right: 10); LayoutMode: Top; $T.@HomeButton #MenuHome { TooltipText: "Open your Journal"; } }
+    $T.@CodexClose #Close {}
+  }
+  $T.@CodexBody {
+    $T.@CodexPanel { Anchor: (Width: 280, Right: 24); Padding: (Full: 18);
+      Group { LayoutMode: Left; Anchor: (Height: 56, Bottom: 6);
+        Group { Anchor: (Width: 52, Height: 52, Top: 2, Right: 12); Background: $T.@IconTileSurface;
+          Group { Anchor: (Width: 40, Height: 40); Background: "Icons/party.png"; } }
+        Group { FlexWeight: 1; LayoutMode: Middle;
+          Label #PartyTitle { Anchor: (Height: 32); Style: $T.@CodexTitleStyle; }
+          Label #PartyKicker { Anchor: (Height: 20); Style: $T.@CodexKickerStyle; }
+        }
+      }
+      Label #PartyAbout { Anchor: (Height: 110, Top: 8); Style: (...$T.@MutedStyle, FontSize: 14, Wrap: true); }
+      Group { FlexWeight: 1; }
+      Label #PartyStatus { Anchor: (Height: 60, Bottom: 8); Style: (...$T.@DefaultLabelStyle, FontSize: 14, HorizontalAlignment: Center, VerticalAlignment: Center, Wrap: true); }
+      $T.@TextButton #PartyCreate { Anchor: (Height: 46, Bottom: 8); }
+      $T.@SecondaryTextButton #PartyLeave { Anchor: (Height: 46, Bottom: 8); }
+      $T.@SecondaryTextButton #PartyDisband { Anchor: (Height: 46); }
+    }
+    $T.@CodexPanel { FlexWeight: 1; Anchor: (Right: 24); Padding: (Full: 22);
+      Group { LayoutMode: Left; Anchor: (Height: 32, Bottom: 10);
+        Label #MembersHead { FlexWeight: 1; Style: @PanelTitle; }
+        Label #MembersCount { Style: @FieldLabel; }
+      }
+      Group #Members { FlexWeight: 1; LayoutMode: Top; }
+      Group #MembersEmpty { FlexWeight: 1; LayoutMode: Middle;
+        Group { Anchor: (Height: 120); LayoutMode: Center;
+          Group { Anchor: (Width: 120, Height: 120); Background: $T.@IconTileSurface;
+            Group { Anchor: (Width: 88, Height: 88); Background: "Icons/partyMuted.png"; } }
+        }
+        Label #EmptyTitle { Anchor: (Height: 36, Top: 18); Style: (FontName: "Secondary", FontSize: 22, TextColor: #f0e8d5, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center); }
+        Label #EmptyText { Anchor: (Height: 50); Style: (...$T.@MutedStyle, FontSize: 15, HorizontalAlignment: Center, VerticalAlignment: Center, Wrap: true); }
+      }
+    }
+    $T.@CodexPanel { Anchor: (Width: 560); Padding: (Full: 22);
+      Group #InvitesBox { LayoutMode: Top;
+        Label { Anchor: (Height: 32, Bottom: 10); Text: "Invites for you"; Style: @PanelTitle; }
+        Group #Invites { LayoutMode: Top; }
+        Label #InvitesNote { Anchor: (Height: 30, Bottom: 14); Style: (...$T.@MutedStyle, FontSize: 13, VerticalAlignment: Center); }
+      }
+      Group #PickBox { FlexWeight: 1; LayoutMode: Top;
+        Label { Anchor: (Height: 32, Bottom: 4); Text: "Invite players"; Style: @PanelTitle; }
+        Label #PickNote { Anchor: (Height: 40, Bottom: 8); Style: (...$T.@MutedStyle, FontSize: 13, VerticalAlignment: Center, Wrap: true); }
+        Group #Pick { FlexWeight: 1; LayoutMode: Top; }
+      }
+    }
+  }
+  $T.@CodexFooter { $T.@KeyHint { @Key = "Esc"; @Hint = "Close"; } }
+}

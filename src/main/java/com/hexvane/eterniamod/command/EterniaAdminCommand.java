@@ -26,6 +26,8 @@ public final class EterniaAdminCommand extends AbstractCommandCollection {
         addSubCommand(new Catalog());
         addSubCommand(new com.hexvane.eterniamod.worldborder.WorldBorderCommand());
         addSubCommand(new PlaytestCommand());
+        addSubCommand(new ResetPlayerCommand());
+        addSubCommand(new com.hexvane.eterniamod.perf.PerfCommand());
     }
     /** Opens the give screen: pick a player by name and press Give. The typed form is {@code grant}. */
     private static final class Give extends AbstractPlayerCommand {

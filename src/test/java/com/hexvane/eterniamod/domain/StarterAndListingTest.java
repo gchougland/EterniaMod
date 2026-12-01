@@ -22,6 +22,18 @@ class StarterAndListingTest {
         assertThrows(DomainException.class, () -> s.starters().setFree("eternia:title/rank_admin", true), "only houses and decorations");
     }
 
+    @Test void theCropPlotIsFreeAndReachesServersSetUpBeforeIt() {
+        assertTrue(s.starters().free().containsAll(List.of("eternia:prop/station_miner", "eternia:prop/station_farmer")));
+        // A server whose defaults were written before the Crop Plot existed.
+        var store = new InMemoryStore();
+        var old = new EterniaServices(store);
+        store.transaction(tx -> { tx.save(StarterContentService.NAMESPACE, "~seeded", 0, java.util.Map.of("state", "marker"));
+            tx.save(StarterContentService.NAMESPACE, "eternia:prop/station_miner", 0, java.util.Map.of("state", "free")); return null; });
+        assertTrue(old.starters().free().contains("eternia:prop/station_farmer"), "added once on an older server");
+        assertTrue(old.starters().setFree("eternia:prop/station_farmer", false));
+        assertFalse(old.starters().free().contains("eternia:prop/station_farmer"), "an admin turning it off is kept");
+    }
+
     @Test void aStoreItemTakenDownLeavesTheStoreAndCannotBeBought() {
         UUID player = UUID.randomUUID();
         s.accounts().recordAuthenticatedLogin(player, "Shopper");

@@ -18,10 +18,12 @@ import java.util.Map;
  * tools, talent cards, rare finds and where the station's moving parts sit. Content lives in the file, not in Java.
  */
 public record Profession(String id, String name, String station, String unit, double cycleSeconds, String quirk,
-                         List<Good> goods, List<String> tools, List<String> toolItems, List<String> upgradeItems, List<Card> cards, Map<String, Map<String, Double>> sets,
+                         String quirkKind, String doing, List<Good> goods, List<String> tools, List<String> toolItems, List<String> upgradeItems, List<Card> cards, Map<String, Map<String, Double>> sets,
                          List<Find> finds, Layout layout) {
 
     public static final List<String> PATHS = List.of("bounty", "fortune", "vigor");
+    /** The quirk kinds a profession file may name in {@code QuirkKind}. Veins when it names none. */
+    public static final String VEINS = "veins", HARVEST = "harvest";
 
     /** A good of one tier. {@code item} is the vanilla item thrown out when it is collected. */
     public record Good(String name, String item) {}
@@ -33,11 +35,27 @@ public record Profession(String id, String name, String station, String unit, do
 
     /**
      * The station in the world, in blocks from its anchor (the middle of the pit mouth, at ground level), before it is
-     * turned. {@code prefabs} holds one prefab path per tier.
+     * turned. {@code prefabs} holds one prefab path per tier. The lift is what rides up and down over the anchor once
+     * a load (a bucket on a rope for the Miner, a watering can for the Farmer): a block, or an item when
+     * {@code liftItem}, hung on a rope only when {@code liftRope}. Null sounds and particles fall back to the Miner's.
      */
     public record Layout(List<String> prefabs, int radius, int depth, int height, double[] collect, double[] board,
                          double[] heap, double[] lift, double liftLow, double liftHigh, String liftBlock,
-                         double[] cartFrom, double[] cartTo, String cartBlock, String workSound, String workParticles) {}
+                         boolean liftItem, boolean liftRope, double[] cartFrom, double[] cartTo, String cartBlock,
+                         String workSound, String workParticles, String handSound, String quirkSound) {}
+
+    /**
+     * The vanilla item that pictures a talent path on this profession's cards: a full crate for bounty, then for
+     * fortune and vigor a lump of gold and a pick for the Miner, a scarecrow and a hoe for the Farmer.
+     */
+    public String pathItem(String path) {
+        int i = Math.max(0, PATHS.indexOf(path));
+        return (harvest() ? new String[] {"Furniture_Village_Crate", "Deco_Scarecrow", "Tool_Hoe_Copper"}
+            : new String[] {"Furniture_Village_Crate", "Ore_Gold", "Tool_Pickaxe_Copper"})[i];
+    }
+
+    /** True for the Farmer's Harvest Day, false for the Miner's veins. */
+    public boolean harvest() { return HARVEST.equals(quirkKind); }
 
     public Good good(int tier) { return goods.get(Math.clamp(tier, 1, goods.size()) - 1); }
 
@@ -108,16 +126,21 @@ public record Profession(String id, String name, String station, String unit, do
         for (JsonElement e : l.getAsJsonArray("Prefabs")) prefabs.add(e.getAsString());
         var layout = new Layout(prefabs, l.get("Radius").getAsInt(), l.get("Depth").getAsInt(), l.get("Height").getAsInt(),
             point(l, "Collect"), point(l, "Board"), point(l, "Heap"), point(l, "Lift"), l.get("LiftLow").getAsDouble(),
-            l.get("LiftHigh").getAsDouble(), l.get("LiftBlock").getAsString(), point(l, "CartFrom"), point(l, "CartTo"),
-            l.get("CartBlock").getAsString(), text(l, "WorkSound"), text(l, "WorkParticles"));
+            l.get("LiftHigh").getAsDouble(), l.get("LiftBlock").getAsString(), flag(l, "LiftItem", false), flag(l, "LiftRope", true),
+            l.has("CartFrom") ? point(l, "CartFrom") : null, l.has("CartTo") ? point(l, "CartTo") : null, text(l, "CartBlock"),
+            text(l, "WorkSound"), text(l, "WorkParticles"), text(l, "HandSound"), text(l, "QuirkSound"));
+        String quirkKind = json.has("QuirkKind") ? json.get("QuirkKind").getAsString() : VEINS;
+        if (!VEINS.equals(quirkKind) && !HARVEST.equals(quirkKind)) throw new IllegalStateException("Unknown quirk kind " + quirkKind);
         if (tools.size() != 4 || toolItems.size() != 4) throw new IllegalStateException("A profession needs exactly 4 tools, each with a picture");
         if (upgradeItems.isEmpty()) throw new IllegalStateException("A profession needs a picture for its upgrade button");
         return new Profession(json.get("Id").getAsString(), json.get("Name").getAsString(), json.get("Station").getAsJsonObject().get("Name").getAsString(),
             json.get("Unit").getAsString(), json.get("CycleSeconds").getAsDouble(), json.get("Quirk").getAsString(),
-            List.copyOf(goods), List.copyOf(tools), List.copyOf(toolItems), List.copyOf(upgradeItems), List.copyOf(cards), sets, List.copyOf(finds), layout);
+            quirkKind, json.has("Doing") ? json.get("Doing").getAsString() : "Mining", List.copyOf(goods), List.copyOf(tools), List.copyOf(toolItems), List.copyOf(upgradeItems), List.copyOf(cards), sets, List.copyOf(finds), layout);
     }
 
     private static String text(JsonObject o, String key) { return o.has(key) ? o.get(key).getAsString() : null; }
+
+    private static boolean flag(JsonObject o, String key, boolean fallback) { return o.has(key) ? o.get(key).getAsBoolean() : fallback; }
 
     private static double[] point(JsonObject o, String key) {
         JsonArray a = o.getAsJsonArray(key);

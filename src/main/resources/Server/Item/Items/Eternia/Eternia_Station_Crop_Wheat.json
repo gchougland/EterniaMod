@@ -1,0 +1,96 @@
+{
+  "TranslationProperties": {
+    "Name": "eternia_production.items.Eternia_Station_Crop_Wheat.name",
+    "Description": "eternia_production.items.Eternia_Station_Crop.description"
+  },
+  "Icon": "Icons/ItemsGenerated/Plant_Crop_Wheat.png",
+  "Categories": [
+    "Furniture.Misc"
+  ],
+  "Set": "Eternia",
+  "Recipe": null,
+  "MaxStack": 1,
+  "Quality": "Technical",
+  "BlockType": {
+    "Material": "Empty",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/Foliage/Plants/Dense_Tall.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Blocks/Foliage/Plants/Dense_Tall_Textures/Wheat.png",
+        "Weight": 1
+      }
+    ],
+    "HitboxType": "Plant_Tall_Small",
+    "Effect": [
+      "WindAttached"
+    ],
+    "ParticleColor": "#efcc7b",
+    "RandomRotation": "YawStep90",
+    "BlockParticleSetId": "Grass",
+    "BlockSoundSetId": "Plant",
+    "PhysicalMaterialId": "Foliage",
+    "State": {
+      "Definitions": {
+        "Stage1": {
+          "CustomModel": "Blocks/Foliage/Plants/Dense_Small_3Rows.blockymodel",
+          "CustomModelTexture": [
+            {
+              "Texture": "Blocks/Foliage/Plants/Dense_Small_3Rows_Wheat_01.png",
+              "Weight": 1
+            }
+          ],
+          "HitboxType": "Plant_Small",
+          "Effect": [
+            "WindAttached"
+          ],
+          "ParticleColor": "#93d72c"
+        },
+        "Stage2": {
+          "CustomModel": "Blocks/Foliage/Plants/Dense_Medium_3Rows.blockymodel",
+          "CustomModelTexture": [
+            {
+              "Texture": "Blocks/Foliage/Plants/Dense_Medium_3Rows_Wheat_02.png",
+              "Weight": 1
+            }
+          ],
+          "HitboxType": "Plant_Large",
+          "Effect": [
+            "WindAttached"
+          ],
+          "ParticleColor": "#c3d05d"
+        },
+        "Stage3": {
+          "CustomModel": "Blocks/Foliage/Plants/Dense_Medium_3Rows.blockymodel",
+          "CustomModelTexture": [
+            {
+              "Texture": "Blocks/Foliage/Plants/Dense_Medium_3Rows_Wheat_03.png",
+              "Weight": 1
+            }
+          ],
+          "HitboxType": "Plant_Full",
+          "Effect": [
+            "WindAttached"
+          ],
+          "ParticleColor": "#dfe285"
+        }
+      }
+    },
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Unbreakable"
+      }
+    }
+  },
+  "PlayerAnimationsId": "Block",
+  "Tags": {
+    "Type": [
+      "Furniture"
+    ],
+    "Family": [
+      "Eternia"
+    ]
+  },
+  "ItemSoundSetId": "ISS_Items_Foliage"
+}

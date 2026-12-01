@@ -90,6 +90,8 @@ public final class EterniaModPlugin extends JavaPlugin {
         return propCatalog;
     }
 
+    private com.hexvane.eterniamod.party.PartyRuntime partyRuntime;
+
     @Override
     protected void setup() {
         instance = this;
@@ -155,6 +157,7 @@ public final class EterniaModPlugin extends JavaPlugin {
         collectionRuntime = com.hexvane.eterniamod.collections.CollectionBootstrap.register(this,getServices());
         com.hexvane.eterniamod.chat.ChatBootstrap.register(this);
         com.hexvane.eterniamod.socialui.FriendNotices.register(this);
+        partyRuntime = com.hexvane.eterniamod.party.PartyRuntime.register(this);
         com.hexvane.eterniamod.nameplate.NameplateRuntime.register(this);
         com.hexvane.eterniamod.production.ProductionBootstrap.register(this);
         gameplayAdapters = new com.hexvane.eterniamod.runtime.GameplayAdapters(this,serverEnvironment);
@@ -188,6 +191,7 @@ public final class EterniaModPlugin extends JavaPlugin {
         telemetrySampler = new com.hexvane.eterniamod.runtime.TelemetrySampler(this);
         telemetrySampler.start();
         try { runtime.startBridge(gameplayAdapters.webhookHandler(),gameplayAdapters.tebexPackages()); } catch (java.io.IOException e) { runtime.close(); throw new java.io.UncheckedIOException(e); }
+        com.hexvane.eterniamod.runtime.PlayerResetMaintenance.register(this);
         getLogger().atInfo().log("EterniaMod v%s loaded.", getManifest().getVersion().toString());
     }
 
@@ -199,6 +203,7 @@ public final class EterniaModPlugin extends JavaPlugin {
         com.hexvane.eterniamod.moderation.ModerationBootstrap.shutdown();
         if (boundaryFog != null) boundaryFog.close();
         com.hexvane.eterniamod.chat.ChatBootstrap.close();
+        if (partyRuntime != null) partyRuntime.close();
         com.hexvane.eterniamod.portals.PortalBootstrap.close();
         com.hexvane.eterniamod.production.ProductionBootstrap.close();
         if (socialUi != null) socialUi.close();

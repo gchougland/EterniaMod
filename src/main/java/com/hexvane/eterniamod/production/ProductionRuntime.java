@@ -12,6 +12,7 @@ import com.hexvane.eterniamod.production.ProductionMath.Tick;
 import com.hexvane.eterniamod.production.ProductionStore.PlotRow;
 import com.hexvane.eterniamod.production.ProductionStore.StationRow;
 import com.hexvane.eterniamod.prop.PropDefinition;
+import com.hypixel.hytale.server.core.HytaleServer;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.Rotation;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
@@ -54,25 +55,28 @@ public final class ProductionRuntime implements AutoCloseable {
     private final ScheduledExecutorService mover = Executors.newSingleThreadScheduledExecutor(
         Thread.ofPlatform().daemon(true).name("eternia-production-motion").factory());
     private volatile Set<String> motionWorlds = Set.of();
-    private final Set<String> motionQueued = ConcurrentHashMap.newKeySet();
+    private final ProductionUpdates<World> motionUpdates = new ProductionUpdates<>();
+    private final ProductionUpdates<World> visualUpdates = new ProductionUpdates<>();
+    final StationHudAccess hudAccess = new StationHudAccess();
+    private final ScheduledExecutorService accessWorker = Executors.newSingleThreadScheduledExecutor(
+        Thread.ofPlatform().daemon(true).name("eternia-station-access").factory());
+    private final Set<UUID> pendingUses = ConcurrentHashMap.newKeySet();
+    private final Set<Station> queuedStations = ConcurrentHashMap.newKeySet();
+    private final Set<PlotState> queuedPlots = ConcurrentHashMap.newKeySet();
+
+    boolean running() {
+        return active == this && !HytaleServer.get().isShuttingDown();
+    }
 
     /** Asks each housing world with players in it to move its stations' parts, unless it has not done the last one yet. */
     private void motion() {
         try {
             Universe universe = Universe.get();
-            if (universe == null) return;
+            if (universe == null || !running()) return;
             for (String name : motionWorlds) {
-                if (!motionQueued.add(name)) continue;
                 World world = universe.getWorld(name);
-                if (world == null) { motionQueued.remove(name); continue; }
-                try {
-                    world.execute(() -> {
-                        motionQueued.remove(name);
-                        visuals.motion(world);
-                    });
-                } catch (RuntimeException closing) {
-                    motionQueued.remove(name);
-                }
+                if (world != null) motionUpdates.submit(world, world, () -> running() && world.isAlive(),
+                    () -> { if (world.isInThread()) visuals.motion(world); });
             }
         } catch (RuntimeException failure) {
             plugin.getLogger().atWarning().withCause(failure).log("Production motion failed");
@@ -120,6 +124,11 @@ public final class ProductionRuntime implements AutoCloseable {
         for (StationRow row : store.stations()) stations.put(row.id, new Station(row));
         for (PlotRow row : store.plots()) plots.put(row.id, new PlotState(row));
         active = this;
+        accessWorker.scheduleWithFixedDelay(() -> {
+            if (!running()) return;
+            try { hudAccess.refresh(plugin.getServices()); }
+            catch (RuntimeException failure) { plugin.getLogger().atWarning().withCause(failure).log("Station HUD access refresh failed"); }
+        }, 1, 2, TimeUnit.SECONDS);
         worker.scheduleWithFixedDelay(this::step, 1000, (long) (STEP_SECONDS * 1000), TimeUnit.MILLISECONDS);
         mover.scheduleAtFixedRate(this::motion, 1500, StationVisuals.MOTION_MILLIS, TimeUnit.MILLISECONDS);
     }
@@ -166,11 +175,45 @@ public final class ProductionRuntime implements AutoCloseable {
 
     public static long today() { return Math.floorDiv(System.currentTimeMillis(), 86_400_000L); }
 
-    /** May this player collect, upgrade and work the station? The plot's owner, or anyone allowed to build on it. */
-    public boolean manages(World world, Station s, UUID player) {
-        if (Owner.player(player).key().equals(s.row.owner)) return true;
-        HubPlotRecord plot = s.row.plot == null ? null : EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin).getPlot(s.row.plot);
-        return plot != null && HousingAccess.can(plugin, plot, player, "housing.prop.place");
+    /** Check a real interaction separately from the HUD. Never pass a native plot or player to a database worker. */
+    void checkUse(World world, Station s, PlayerRef player, java.util.function.Consumer<Boolean> result) {
+        if (!running() || !s.row.placed) return;
+        UUID actor = player.getUuid();
+        if (Owner.player(actor).key().equals(s.row.owner)) { result.accept(true); return; }
+        UUID property = s.row.plot;
+        var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
+        var plot = property == null ? null : manager.getPlot(property);
+        Owner owner = plot == null ? null : HousingAccess.owner(plot);
+        if (!HousingAccess.needsStationAccessCheck(owner, actor)) { result.accept(false); return; }
+        if (!pendingUses.add(actor)) {
+            player.sendMessage(com.hypixel.hytale.server.core.Message.raw("Your station request is still being checked."));
+            return;
+        }
+        try {
+            accessWorker.execute(() -> {
+                boolean dispatched = false;
+                try {
+                    if (!running()) return;
+                    boolean allowed = plugin.getServices().batch(() ->
+                        HousingAccess.canManageStations(plugin.getServices(), owner, property, actor));
+                    if (!running() || !world.isAlive()) return;
+                    world.execute(() -> {
+                        try {
+                            if (!running() || !world.isAlive() || !world.isInThread()) return;
+                            var current = manager.getPlot(property);
+                            if (current != null && s.row.placed && property.equals(s.row.plot)
+                                && world.getName().equals(s.row.world) && owner.equals(HousingAccess.owner(current))) result.accept(allowed);
+                        } finally { pendingUses.remove(actor); }
+                    });
+                    dispatched = true;
+                } catch (RuntimeException failure) {
+                    if (running()) {
+                        player.sendMessage(com.hypixel.hytale.server.core.Message.raw("Station access could not be checked. Please try again."));
+                        plugin.getLogger().atWarning().withCause(failure).log("Station interaction access check failed");
+                    }
+                } finally { if (!dispatched) pendingUses.remove(actor); }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException closing) { pendingUses.remove(actor); }
     }
 
     // ---- placing and packing ----
@@ -211,6 +254,7 @@ public final class ProductionRuntime implements AutoCloseable {
 
     private void step() {
         try {
+            if (!running()) return;
             long now = System.nanoTime();
             double seconds = Math.min(5, (now - lastStep) / 1e9);
             lastStep = now;
@@ -245,7 +289,11 @@ public final class ProductionRuntime implements AutoCloseable {
             for (String name : busyWorlds) {
                 if (!plugin.getInfrastructure().isHousing(name)) continue;
                 World world = universe.getWorld(name);
-                if (world != null) { moving.add(name); world.execute(() -> visuals.refresh(world, seconds)); }
+                if (world != null) {
+                    moving.add(name);
+                    visualUpdates.submit(world, world, () -> running() && world.isAlive(),
+                        () -> { if (world.isInThread()) visuals.refresh(world, seconds); });
+                }
             }
             motionWorlds = Set.copyOf(moving);
             if (steps % 4 == 0) ProductionJournalPage.tickOpen();
@@ -455,24 +503,38 @@ public final class ProductionRuntime implements AutoCloseable {
     // ---- saving ----
 
     void save(Station s) {
-        s.dirty = false;
-        worker.execute(() -> {
-            try { synchronized (s) { store.save(s.row); } }
-            catch (RuntimeException failure) { s.dirty = true; plugin.getLogger().atWarning().withCause(failure).log("Station %s was not saved", s.row.id); }
-        });
+        s.dirty = true;
+        if (queuedStations.add(s)) worker.execute(() -> { queuedStations.remove(s); persist(s); });
     }
 
     void save(PlotState plot) {
-        plot.dirty = false;
-        worker.execute(() -> {
-            try { synchronized (plot) { store.save(plot.row); } }
-            catch (RuntimeException failure) { plot.dirty = true; plugin.getLogger().atWarning().withCause(failure).log("Plot production %s was not saved", plot.row.id); }
-        });
+        plot.dirty = true;
+        if (queuedPlots.add(plot)) worker.execute(() -> { queuedPlots.remove(plot); persist(plot); });
+    }
+
+    private void persist(Station station) {
+        if (stations.get(station.id()) != station) return;
+        try { store.saveDirty(station); }
+        catch (RuntimeException failure) { plugin.getLogger().atWarning().withCause(failure).log("Station %s was not saved", station.id()); }
+    }
+
+    private void persist(PlotState plot) {
+        if (plots.get(plot.row.id) != plot) return;
+        try { store.saveDirty(plot); }
+        catch (RuntimeException failure) { plugin.getLogger().atWarning().withCause(failure).log("Plot production %s was not saved", plot.row.id); }
+    }
+
+    public java.util.concurrent.CompletableFuture<Void> forgetPlayer(UUID player, Set<UUID> properties) {
+        String owner = Owner.player(player).key();
+        return java.util.concurrent.CompletableFuture.runAsync(() -> {
+            stations.values().removeIf(s -> owner.equals(s.row.owner));
+            properties.forEach(plots::remove);
+        }, worker);
     }
 
     private void flush() {
-        for (Station s : stations.values()) if (s.dirty) { s.dirty = false; try { synchronized (s) { store.save(s.row); } } catch (RuntimeException failure) { s.dirty = true; } }
-        for (PlotState p : plots.values()) if (p.dirty) { p.dirty = false; try { synchronized (p) { store.save(p.row); } } catch (RuntimeException failure) { p.dirty = true; } }
+        for (Station s : stations.values()) if (s.dirty) persist(s);
+        for (PlotState p : plots.values()) if (p.dirty) persist(p);
     }
 
     /** Finds stations standing in a world's plots that this runtime does not know to be placed (a plot moved or restored). */
@@ -505,10 +567,13 @@ public final class ProductionRuntime implements AutoCloseable {
 
     @Override public void close() {
         if (active == this) active = null;
+        accessWorker.shutdownNow();
         mover.shutdown();
+        worker.execute(this::flush);
         worker.shutdown();
-        try { worker.awaitTermination(5, TimeUnit.SECONDS); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
-        flush();
+        try {
+            if (!worker.awaitTermination(30, TimeUnit.SECONDS)) plugin.getLogger().atSevere().log("Production saves still pending at shutdown");
+        } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
         visuals.close();
     }
 }

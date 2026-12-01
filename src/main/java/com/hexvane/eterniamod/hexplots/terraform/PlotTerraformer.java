@@ -189,7 +189,7 @@ public final class PlotTerraformer {
     Outcome shape(World world, Request request, TerraformSettings settings, Supplier<Boolean> stillWanted, NativeSnapshotStore.Snapshot[] undo) {
         long started = System.nanoTime();
         try { return shapeTimed(world, request, settings, stillWanted, undo); }
-        finally { plugin.getLogger().atInfo().log("Housing terraform took %d ms", (System.nanoTime() - started) / 1_000_000); }
+        finally { long ms = (System.nanoTime() - started) / 1_000_000; plugin.getLogger().atInfo().log("Housing terraform took %d ms", ms); com.hexvane.eterniamod.perf.PerfLog.task("Housing terraform", ms); }
     }
 
     private Outcome shapeTimed(World world, Request request, TerraformSettings settings, Supplier<Boolean> stillWanted, NativeSnapshotStore.Snapshot[] undo) {

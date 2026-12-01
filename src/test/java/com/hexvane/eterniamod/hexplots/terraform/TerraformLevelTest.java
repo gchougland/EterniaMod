@@ -34,7 +34,16 @@ class TerraformLevelTest {
         var bobs = plot(TerraformLevel.playerGroup(BOB), 90, false, A);
         var d = TerraformLevel.decide(TerraformLevel.playerGroup(ALICE), List.of(B), null, List.of(bobs), p -> 0, new int[] {71, 69, 70}, new int[] {80});
         assertEquals(TerraformLevel.Source.ROAD, d.source());
-        assertEquals(70, d.level(), "median road height");
+        assertEquals(73, d.level(), "median road height 70, moved 3 toward the ground at 80");
+    }
+
+    @Test
+    void aHillsidePlotFollowsTheHillByUpToThreeBlocks() {
+        String alice = TerraformLevel.playerGroup(ALICE);
+        assertEquals(73, TerraformLevel.decide(alice, List.of(B), null, List.of(), p -> 0, new int[] {70}, new int[] {85}).level(), "a steep hill above the road");
+        assertEquals(67, TerraformLevel.decide(alice, List.of(B), null, List.of(), p -> 0, new int[] {70}, new int[] {58}).level(), "a slope falling away from the road");
+        assertEquals(71, TerraformLevel.decide(alice, List.of(B), null, List.of(), p -> 0, new int[] {70}, new int[] {71}).level(), "a gentle rise is met exactly");
+        assertEquals(70, TerraformLevel.decide(alice, List.of(B), null, List.of(), p -> 0, new int[] {70}, new int[] {70}).level(), "flat land stays at the road");
     }
 
     @Test

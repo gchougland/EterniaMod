@@ -1,0 +1,12 @@
+{
+  "id": "station_farmer",
+  "displayName": "Crop Plot",
+  "prefabPath": "EterniaMod/Stations/Station_Farm_T1.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None",
+  "category": "generator"
+}

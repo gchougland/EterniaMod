@@ -16,7 +16,12 @@ public final class StarterContentService extends DomainSupport {
     /** The free starter items before an admin changes anything. */
     public static final List<String> DEFAULTS = List.of(
         "eternia:house/darkwood_cabin", "eternia:house/lightwood_cabin", "eternia:house/log_cabin",
-        "eternia:prop/aqua_lamp", "eternia:prop/station_miner");
+        "eternia:prop/aqua_lamp", "eternia:prop/station_miner", "eternia:prop/station_farmer");
+    /**
+     * Defaults added after servers had already written theirs: each is made free once on such a server too, then left
+     * to the admins like the rest. Marker row per item.
+     */
+    static final List<String> ADDED_LATER = List.of("eternia:prop/station_farmer");
 
     StarterContentService(TransactionalStore store, Clock clock, Supplier<UUID> ids) { super(store, clock, ids); }
 
@@ -50,8 +55,16 @@ public final class StarterContentService extends DomainSupport {
 
     /** Writes the defaults once, the first time the list is used; a marker row remembers it was done. */
     private static void seed(TransactionalStore.Transaction tx) {
-        if (tx.find(NAMESPACE, "~seeded").isPresent()) return;
-        for (String id : DEFAULTS) if (tx.find(NAMESPACE, id).isEmpty()) tx.save(NAMESPACE, id, 0, fields("state", "free"));
-        tx.save(NAMESPACE, "~seeded", 0, fields("state", "marker"));
+        if (tx.find(NAMESPACE, "~seeded").isEmpty()) {
+            for (String id : DEFAULTS) if (tx.find(NAMESPACE, id).isEmpty()) tx.save(NAMESPACE, id, 0, fields("state", "free"));
+            tx.save(NAMESPACE, "~seeded", 0, fields("state", "marker"));
+            for (String id : ADDED_LATER) tx.save(NAMESPACE, "~seeded:" + id, 0, fields("state", "marker"));
+            return;
+        }
+        for (String id : ADDED_LATER) {
+            if (tx.find(NAMESPACE, "~seeded:" + id).isPresent()) continue;
+            if (tx.find(NAMESPACE, id).isEmpty()) tx.save(NAMESPACE, id, 0, fields("state", "free"));
+            tx.save(NAMESPACE, "~seeded:" + id, 0, fields("state", "marker"));
+        }
     }
 }

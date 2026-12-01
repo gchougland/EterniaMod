@@ -29,6 +29,20 @@ class HexLandViewTest {
 
     @AfterEach void clear() { HexLandEvents.clearListeners(); }
 
+    @Test void theNearestFreeRoadsideHexagonIsFoundFromFarAway() {
+        Set<HexCoord> street = HexClaimRules.streetCells(L, List.of(new PlotRect(0, 0, 400, 5)), List.of());
+        var view = new HexLandView("w", L, street, Set.of(), Set.of(), List.of());
+        // Standing far from the road, by a lake 300 blocks south.
+        var found = view.nearestFreeFrontage(200, 300).orElseThrow();
+        assertTrue(view.isFrontage(found) && view.isFree(found), "a hexagon a first plot may start on");
+        assertTrue(Math.abs(L.centerX(found) - 200) < 60, "close to the player along the road");
+        // Taken, blocked and reserved hexagons are skipped; with none left there is nothing to find.
+        Set<HexCoord> roadside = new HashSet<>();
+        for (HexCoord road : street) for (HexCoord n : road.neighbors()) if (!street.contains(n)) roadside.add(n);
+        var full = new HexLandView("w", L, street, roadside, Set.of(), List.of());
+        assertTrue(full.nearestFreeFrontage(200, 300).isEmpty());
+    }
+
     @Test void streetCellsAreEveryCellTheRoadTouches() {
         var rects = curvedRoad();
         Set<HexCoord> street = HexClaimRules.streetCells(L, rects, List.of());

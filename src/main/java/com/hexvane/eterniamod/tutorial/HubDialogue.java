@@ -62,6 +62,30 @@ public final class HubDialogue {
         return identity == null ? "" : identity.profession();
     }
 
+    /** An optional quest for a townsperson not met yet: a topic header, who to visit, what they cover and a picture. */
+    public record OptionalQuest(String npc, String header, String detail, String item) {}
+
+    /** The optional quests for the townspeople this player has not met yet, in walkthrough order. */
+    public static List<OptionalQuest> optionalQuests(TutorialService.State state) {
+        var out = new java.util.ArrayList<OptionalQuest>();
+        for (String npc : TutorialService.TOWNSPEOPLE) {
+            if (state.met().contains(npc)) continue;
+            String[] about = switch (npc) {
+                case "rules" -> new String[] {"Realm Rules", "Learn the rules of the realm.", "Deco_Book_Pile_Small"};
+                case "housing" -> new String[] {"Housing", "Get your free plot of land and a house. Plots sit beside a road; pick a green spot on the Claim Map.", "Furniture_Ancient_Bed"};
+                case "gatehouse" -> new String[] {"Season Passes", "Pick up a season pass and earn rewards as you play.", "Furniture_Human_Ruins_Banner"};
+                case "store" -> new String[] {"Crown Store", "See the outfits, pets and decorations in the Crown Store.", "Halloween_Basket_Straw"};
+                case "shop" -> new String[] {"Player Market", "Buy from and sell to other players.", "Furniture_Ancient_Sack"};
+                case "guild" -> new String[] {"Guild Building", "Find out how to start or join a guild.", "Furniture_Outlander_Banner"};
+                case "minigame" -> new String[] {"Minigames", "Hear about the games on the way.", "Deco_Halloween_Pumpkin_Lamp_Orange"};
+                default -> new String[] {name(npc), "", ""};
+            };
+            String who = name(npc) + (profession(npc).isEmpty() ? "" : ", the " + profession(npc));
+            out.add(new OptionalQuest(npc, about[0], "Optional. Visit " + who + " in the Hub. " + about[1], about[2]));
+        }
+        return List.copyOf(out);
+    }
+
     /** The panel's line saying why a step's NPC is worth meeting. */
     public static String why(TutorialStep step) {
         return text(step.kind() == TutorialStep.Kind.RETURN_GUIDE ? "hud.why.return" : "hud.why." + step.npc());

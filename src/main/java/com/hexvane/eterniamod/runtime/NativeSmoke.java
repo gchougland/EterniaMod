@@ -1,6 +1,7 @@
 package com.hexvane.eterniamod.runtime;
 
 import com.google.gson.Gson;
+import com.hexvane.eterniamod.placement.PropWork;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.*;
 import com.hexvane.eterniamod.housing.*;
@@ -23,11 +24,17 @@ public final class NativeSmoke {
     public static void register(EterniaModPlugin plugin) {
         if (!"1".equals(System.getenv("ETERNIA_NATIVE_SMOKE"))) return;
         com.hexvane.eterniamod.inventory.NativeInventorySmoke.register(plugin);
-        if (!plugin.getRuntimeConfig().local() || plugin.getRuntimeConfig().postgres() || !plugin.getInfrastructure().worlds().isEmpty() || !plugin.getServices().housing().allSlots().isEmpty())
+        boolean resumeReset = "alpha-reset".equals(System.getenv("ETERNIA_NATIVE_CASE"))
+            && Files.isRegularFile(plugin.getDataDirectory().resolve("alpha-reset-fixture.txt"));
+        if (!plugin.getRuntimeConfig().local() || plugin.getRuntimeConfig().postgres() || !resumeReset &&
+                (!plugin.getInfrastructure().worlds().isEmpty() || !plugin.getServices().housing().allSlots().isEmpty()))
             throw new IllegalStateException("Native smoke requires a fresh isolated local file store without PostgreSQL");
         plugin.getEventRegistry().register(BootEvent.class, event -> {
-            CompletableFuture.runAsync(() -> run(plugin)).orTimeout(360, TimeUnit.SECONDS).whenComplete((unused, failure) -> {
-                if (failure == null) { plugin.getLogger().atInfo().log("ETERNIA_NATIVE_SMOKE_PASS: housing policy, claim, native house/palette/path/props, pack, elevation restore, guild hall and mixed-owner custody, hex plot moves, policy restoration"); HytaleServer.get().shutdownServer(); }
+            CompletableFuture.runAsync(() -> {
+                if (resumeReset) verifyResetAfterRestart(plugin);
+                else run(plugin);
+            }).orTimeout(360, TimeUnit.SECONDS).whenComplete((unused, failure) -> {
+                if (failure == null) { plugin.getLogger().atInfo().log("ETERNIA_NATIVE_SMOKE_PASS"); HytaleServer.get().shutdownServer(); }
                 else { plugin.getLogger().atSevere().withCause(failure).log("ETERNIA_NATIVE_SMOKE_FAIL"); HytaleServer.get().shutdownServer(ShutdownReason.CRASH.withMessage(Message.raw("Eternia native smoke failed"))); }
             });
         });
@@ -60,6 +67,14 @@ public final class NativeSmoke {
             loads.clear();for(int x=-1;x<=8;x++)for(int z=-1;z<=5;z++)for(int sy=0;sy<NativeSnapshotStore.MAX_Y/ChunkUtil.SIZE;sy++)loads.add(world.getChunkStore().getChunkSectionReferenceAsync(x,sy,z,com.hypixel.hytale.server.core.universe.world.storage.GetChunkFlags.SET_TICKING));
             CompletableFuture.allOf(loads.toArray(CompletableFuture[]::new)).join();
             com.hexvane.eterniamod.setup.NativeHubSpawnsSmoke.globalRoute(plugin,world);
+            if ("prop-roundtrip".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                propRoundTrip(plugin, world);
+                return;
+            }
+            if ("alpha-reset".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                exerciseAlphaReset(plugin, world);
+                return;
+            }
             var result=new CompletableFuture<Void>();
             world.execute(()-> {try {
                 com.hexvane.eterniamod.setup.NativeHubSpawnsSmoke.run(plugin,world);
@@ -84,6 +99,126 @@ public final class NativeSmoke {
             // A mismatch still fails the complete smoke.
             NativeProwlSmoke.validate(plugin);
         } catch(Exception failure) { throw new CompletionException(failure); }
+    }
+    private static void propRoundTrip(EterniaModPlugin plugin, World world) {
+        var actor = UUID.randomUUID();
+        var owner = Owner.player(actor);
+        var services = plugin.getServices();
+        plugin.getRuntime().welcome(actor, "PropFixture");
+        var property = PropWork.world(world, () -> plugin.getClaims().claim(world, actor, new PlotRect(8,8,24,24), 0, HousingRules.Scope.PUBLIC, false, UUID.randomUUID()));
+        var manager = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin));
+        var plot = PropWork.world(world, () -> manager.getPlot(property));
+        var id = "potion_shelf";
+        services.ownership().grant(new OwnershipService.GrantRequest("fixture-shelf", owner, "eternia:prop/" + id, OwnershipService.Kind.QUANTITY, 1, null));
+        var buffer = PrefabResolveUtil.resolvePrefabBuffer(plugin.getPropCatalog().get(id).getPrefabPath());
+        UUID original = null;
+        try {
+            for (int i = 0; i < 3; i++) {
+                long start = System.nanoTime();
+                var instance = underStorageContention(plugin,world,actor,property, () ->
+                    com.hexvane.eterniamod.placement.PropPlacementCommit.placeOnPlot(plugin,world,manager,plot,
+                        plot.snapshot(),actor,plugin.getPropCatalog().get(id),new Vector3i(20,2,20),Rotation.None,
+                        buffer,owner,() -> world.getEntityStore().getStore().assertThread()));
+                long placed = System.nanoTime();
+                if (original != null && !original.equals(instance)) throw new IllegalStateException("Repeated placement minted another shelf");
+                original = instance;
+                underStorageContention(plugin,world,actor,property, () ->
+                    com.hexvane.eterniamod.placement.PropPackageCommit.packOnPlot(plugin,world,manager,plot,
+                        plot.snapshot(),actor,plot.getProps().getFirst(),() -> world.getEntityStore().getStore().assertThread(),() -> {}));
+                long packed = System.nanoTime();
+                var items = services.provenance().instances(property);
+                if (!PropWork.world(world, () -> plot.getProps().isEmpty()) || !services.journal().unfinished().isEmpty() || items.size() != 1 || !items.getFirst().owner().equals(owner) || !items.getFirst().state().equals("PACKED"))
+                    throw new IllegalStateException("Packing did not return the original shelf");
+                plugin.getLogger().atInfo().log("ETERNIA_PROP_ROUNDTRIP placeMs=%d pickupMs=%d", (placed-start)/1_000_000, (packed-placed)/1_000_000);
+            }
+        } catch (Exception error) { throw new CompletionException(error); }
+    }
+
+    private static <T> T underStorageContention(EterniaModPlugin plugin, World world, UUID actor,
+            UUID property, java.util.function.Supplier<CompletableFuture<T>> action) throws Exception {
+        var held = new CompletableFuture<Void>();
+        var release = new CompletableFuture<Void>();
+
+        var holder = CompletableFuture.runAsync(() -> plugin.getServices().batch(() -> {
+            held.complete(null);
+            release.orTimeout(10,TimeUnit.SECONDS).join();
+            return null;
+        }), Thread.ofVirtual()::start);
+        try {
+            held.get(5,TimeUnit.SECONDS);
+            var pending = CompletableFuture.supplyAsync(action,world).get(2,TimeUnit.SECONDS);
+            if (!PropWork.pending(actor)) throw new IllegalStateException("Player action was not admitted");
+            if (!PropWork.submit(actor,property,() -> true).isCompletedExceptionally())
+                throw new IllegalStateException("Duplicate click was admitted");
+            long longestHeartbeat = 0;
+            for (int i=0;i<3;i++) {
+                Thread.sleep(75);
+                long sent = System.nanoTime();
+                CompletableFuture.runAsync(() -> {
+                    var chunks = world.getChunkStore().getStore();
+                    chunks.assertThread();
+                    var section = com.hexvane.eterniamod.world.ChunkSectionBlockUtil.sectionRefAt(world,20,2,20);
+                    chunks.getComponent(section,com.hypixel.hytale.server.core.universe.world.chunk.section.ChunkSection.getComponentType()).resetActiveTimer();
+                    chunks.tryRemoveComponent(section,com.hypixel.hytale.server.core.universe.world.storage.ChunkStore.REGISTRY.getNonTickingComponentType());
+                },world).get(1,TimeUnit.SECONDS);
+                longestHeartbeat = Math.max(longestHeartbeat,System.nanoTime()-sent);
+                if (pending.isDone()) throw new IllegalStateException("Decoration completed while the store was held");
+            }
+            plugin.getLogger().atInfo().log("ETERNIA_PROP_WORLD_RESPONSIVE callbacks=3 maxDispatchMs=%d",TimeUnit.NANOSECONDS.toMillis(longestHeartbeat));
+            release.complete(null);
+            return pending.get(15,TimeUnit.SECONDS);
+        } finally { release.complete(null); holder.join(); }
+    }
+    private static void exerciseAlphaReset(EterniaModPlugin plugin, World world) throws Exception {
+        var services = plugin.getServices();
+        UUID target = UUID.randomUUID(), neighbor = UUID.randomUUID();
+        plugin.getRuntime().welcome(target, "ResetTester");
+        plugin.getRuntime().welcome(neighbor, "ResetNeighbor");
+        services.accounts().markIntroduced(target);
+        services.accounts().markIntroduced(neighbor);
+        var storage = com.hypixel.hytale.server.core.universe.Universe.get().getPlayerStorage();
+        for (UUID fixture : List.of(target, neighbor)) {
+            var holder = com.hypixel.hytale.server.core.universe.world.storage.EntityStore.REGISTRY.newHolder();
+            var inventory = new com.hypixel.hytale.server.core.inventory.InventoryComponent.Storage((short) 8);
+            inventory.getInventory().addItemStack(new com.hypixel.hytale.server.core.inventory.ItemStack("Soil_Grass", 3));
+            holder.addComponent(com.hypixel.hytale.server.core.inventory.InventoryComponent.Storage.getComponentType(), inventory);
+            storage.save(fixture, holder, true).join();
+        }
+        var plot = CompletableFuture.supplyAsync(() -> plugin.getClaims().claim(world, target,
+            new PlotRect(8, 8, 24, 24), 0, HousingRules.Scope.PUBLIC, false, UUID.randomUUID()), world).join();
+        services.playtest().recordAlphaTester(target, "ResetTester");
+        com.hypixel.hytale.server.core.command.system.CommandManager.get().handleCommand(
+            com.hypixel.hytale.server.core.console.ConsoleSender.INSTANCE, "eternia admin resetplayer resettester confirm").join();
+        if (!PlayerReset.pending(services).contains(target)) throw new IllegalStateException("Username command did not schedule the reset");
+        Files.write(plugin.getDataDirectory().resolve("alpha-reset-fixture.txt"), List.of(target.toString(), neighbor.toString(), plot.toString(), world.getName()));
+        plugin.getLogger().atInfo().log("ETERNIA_ALPHA_RESET_QUEUED: restart this isolated fixture to verify");
+    }
+
+    private static void verifyResetAfterRestart(EterniaModPlugin plugin) {
+        try {
+            var ids = Files.readAllLines(plugin.getDataDirectory().resolve("alpha-reset-fixture.txt"));
+            var target = UUID.fromString(ids.get(0));
+            var neighbor = UUID.fromString(ids.get(1));
+            var plot = UUID.fromString(ids.get(2));
+            var universe = com.hypixel.hytale.server.core.universe.Universe.get();
+            var world = universe.getWorld(ids.get(3));
+            var storage = universe.getPlayerStorage();
+            var services = plugin.getServices();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(45);
+            while (PlayerReset.pending(services).contains(target) && System.nanoTime() < deadline) Thread.sleep(100);
+            if (PlayerReset.pending(services).contains(target)) throw new IllegalStateException("Scheduled reset was not completed after restart");
+            if (storage.getPlayers().contains(target) || !storage.getPlayers().contains(neighbor))
+                throw new IllegalStateException("The player's native inventory was not reset in isolation");
+            if (services.accounts().find(target).isPresent() || services.housing().slot(plot).isPresent()
+                    || !services.accounts().find(neighbor).orElseThrow().introduced() || !services.playtest().isAlphaTester(target))
+                throw new IllegalStateException("Reset did not isolate the target's account and plot");
+            if (CompletableFuture.supplyAsync(() -> EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin).getPlot(plot) != null, world).join())
+                throw new IllegalStateException("The native plot still exists");
+            plugin.getRuntime().welcome(target, "ResetTester");
+            if (services.accounts().find(target).orElseThrow().introduced() || !PlayerReset.pending(services).isEmpty())
+                throw new IllegalStateException("Reset did not return the player to onboarding");
+            plugin.getLogger().atInfo().log("ETERNIA_ALPHA_RESET_PASS: native personal plot cleared, neighbor retained, normal welcome restored");
+        } catch (Exception failure) { throw new CompletionException(failure); }
     }
     private static void exercise(EterniaModPlugin plugin,World world) throws Exception {
         world.getWorldConfig().setSpawningNPC(false); world.getWorldConfig().setBlockTicking(false);

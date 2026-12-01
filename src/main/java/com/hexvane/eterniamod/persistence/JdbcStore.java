@@ -23,20 +23,29 @@ public final class JdbcStore implements TransactionalStore, AutoCloseable {
     @Override public <T> T transaction(Function<Transaction,T> work) {
         if (active.get()) throw new IllegalStateException("Nested transactions are unsupported");
         active.set(true);
+        // Timings for /e admin perf db: waiting for a connection, for the lock, and in all.
+        long started = System.nanoTime(), connected = 0, locked = 0;
+        boolean failed = true;
+        com.hexvane.eterniamod.perf.PerfLog.transactionStarted();
         try (Connection connection = source.getConnection()) {
+            connected = System.nanoTime();
             connection.setAutoCommit(false);
             connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             try (var lock = connection.prepareStatement("SELECT pg_advisory_xact_lock(?)")) {
                 lock.setLong(1, LOCK_ID); lock.execute();
             }
+            locked = System.nanoTime();
             var tx = new Tx(connection);
-            try { T result = work.apply(tx); connection.commit(); return result; }
+            try { T result = work.apply(tx); connection.commit(); failed = false; return result; }
             catch (RuntimeException | Error e) {
                 try { connection.rollback(); } catch (SQLException rollback) { e.addSuppressed(rollback); }
                 throw e;
             } finally { tx.open = false; }
         } catch (SQLException e) { throw storage(e); }
-        finally { active.remove(); }
+        finally {
+            active.remove();
+            com.hexvane.eterniamod.perf.PerfLog.transactionEnded(started, connected, locked, failed);
+        }
     }
     static DomainException storage(SQLException e) {
         return new DomainException(DomainException.Code.STORAGE_UNAVAILABLE, "Authoritative database transaction failed", e);

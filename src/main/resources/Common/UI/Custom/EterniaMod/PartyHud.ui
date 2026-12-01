@@ -1,0 +1,38 @@
+@Mate = Group {
+  Anchor: (Height: 32, Bottom: 4);
+  Visible: false;
+  Background: PatchStyle(TexturePath: "Chat/DockHudLine.png", Border: 14);
+  Padding: (Horizontal: 12, Vertical: 5);
+  LayoutMode: Top;
+  Group {
+    Anchor: (Height: 14);
+    LayoutMode: Left;
+    Group #MateCrown { Anchor: (Width: 14, Height: 14, Right: 5); Background: "Icons/crown.png"; Visible: false; }
+    Label #MateName { FlexWeight: 1; Text: ""; Style: (FontSize: 13, TextColor: #f0e8d5, RenderBold: true, VerticalAlignment: Center); }
+    Label #MateState { Text: ""; Style: (FontSize: 12, TextColor: #b5c3b8, VerticalAlignment: Center); }
+  }
+  Group {
+    Anchor: (Height: 6, Top: 4);
+    Background: #0b1518;
+    LayoutMode: Left;
+    Group #MateFill { Anchor: (Width: 0, Height: 6); Background: #6fd08c; }
+  }
+};
+
+Group #PartyHud {
+  Anchor: (Left: 24, Top: 120, Width: 220, Height: 280);
+  LayoutMode: Top;
+  Group {
+    Anchor: (Height: 20, Bottom: 4);
+    LayoutMode: Left;
+    Group { Anchor: (Width: 16, Height: 16, Top: 2, Right: 6); Background: "Chat/Channel_party.png"; }
+    Label { Text: "PARTY"; Style: (FontName: "Secondary", FontSize: 13, TextColor: #8fb8e8, RenderBold: true, VerticalAlignment: Center); }
+  }
+  @Mate #Mate0 { }
+  @Mate #Mate1 { }
+  @Mate #Mate2 { }
+  @Mate #Mate3 { }
+  @Mate #Mate4 { }
+  @Mate #Mate5 { }
+  @Mate #Mate6 { }
+}

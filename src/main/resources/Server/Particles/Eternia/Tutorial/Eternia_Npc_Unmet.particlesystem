@@ -1,0 +1,11 @@
+{
+  "$Comment": "A gold exclamation mark over a Hub NPC the player has not met yet. Spawned from code for that player only, every 1.5 seconds; each one ends by itself.",
+  "Spawners": [
+    {
+      "SpawnerId": "Eternia_Npc_Unmet_Mark"
+    }
+  ],
+  "LifeSpan": 1.7,
+  "CullDistance": 96,
+  "BoundingRadius": 1
+}

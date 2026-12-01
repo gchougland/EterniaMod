@@ -25,8 +25,8 @@ import java.util.List;
  */
 final class ProductionTalentPage extends EterniaInteractiveCustomUIPage<ProductionTalentPage.Data> {
     private static final String[] PATH_NAMES = {"Bounty", "Fortune", "Vigor"};
-    private static final String[] PATH_ITEMS = {"Furniture_Village_Crate", "Ore_Gold", "Tool_Pickaxe_Copper"};
     private static final String[] PATH_NOTES = {"More goods and bigger stockpiles", "Veins and rare finds", "Working the station yourself"};
+    private static final String HARVEST_FORTUNE_NOTE = "Harvest Day and rare finds";
 
     private final ProductionRuntime runtime;
     private final Station station;
@@ -80,14 +80,14 @@ final class ProductionTalentPage extends EterniaInteractiveCustomUIPage<Producti
             if (!shown) continue;
             var deal = dealt.get(i);
             int path = Math.max(0, Profession.PATHS.indexOf(deal.path()));
-            c.set(card + " #TcItem.ItemId", PATH_ITEMS[path]);
+            c.set(card + " #TcItem.ItemId", runtime.profession(station).pathItem(Profession.PATHS.get(path)));
             c.set(card + " #TcPath.TextSpans", Message.raw(PATH_NAMES[path]));
             c.set(card + " #TcName.TextSpans", Message.raw(deal.name()));
             c.set(card + " #TcText.TextSpans", Message.raw(deal.text()));
             int after = held[path] + 1;
             c.set(card + " #TcSet.TextSpans", Message.raw(after >= r.setSize() && held[path] < r.setSize() ? "Completes the " + PATH_NAMES[path] + " set!"
                 : PATH_NAMES[path] + " card " + after + (after <= r.setSize() ? " of " + r.setSize() : "")));
-            c.set(card + " #TcSetNote.TextSpans", Message.raw(PATH_NOTES[path] + ". Three cards of one path give a set bonus."));
+            c.set(card + " #TcSetNote.TextSpans", Message.raw((path == 1 && runtime.profession(station).harvest() ? HARVEST_FORTUNE_NOTE : PATH_NOTES[path]) + ". Three cards of one path give a set bonus."));
             e.addEventBinding(CustomUIEventBindingType.Activating, card + " #TcTake", new EventData().append("Action", "Pick:" + deal.id()), false);
         }
         e.addEventBinding(CustomUIEventBindingType.Activating, "#Close", new EventData().append("Action", "Close"), false);
@@ -97,9 +97,9 @@ final class ProductionTalentPage extends EterniaInteractiveCustomUIPage<Producti
     public void handleDataEvent(Ref<EntityStore> ref, Store<EntityStore> store, Data data) {
         if (data.action == null || isDismissed()) return;
         var world = store.getExternalData().getWorld();
-        world.execute(() -> {
+        world.execute(() -> runtime.checkUse(world, station, playerRef, allowed -> {
             if (isDismissed() || !ref.isValid()) return;
-            if (data.action.equals("Close")) { ProductionStationPage.openScreen(runtime, ref, store, playerRef, station, true); return; }
+            if (data.action.equals("Close") || !allowed) { ProductionStationPage.openScreen(runtime, ref, store, playerRef, station, allowed); return; }
             if (!data.action.startsWith("Pick:")) return;
             String id = data.action.substring(5);
             String name = dealt.stream().filter(card -> card.id().equals(id)).map(Profession.Card::name).findFirst().orElse("");
@@ -110,7 +110,7 @@ final class ProductionTalentPage extends EterniaInteractiveCustomUIPage<Producti
             // More cards owed (several milestones at once): deal the next three. Otherwise back to the station.
             if (owed(runtime, station)) rebuild();
             else ProductionStationPage.openScreen(runtime, ref, store, playerRef, station, true);
-        });
+        }));
     }
 
     public static final class Data {

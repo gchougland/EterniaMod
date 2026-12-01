@@ -19,7 +19,8 @@ import java.util.function.ToIntFunction;
  *   <li><b>Group:</b> hexagons joined to land of the same owner share one height. The owner is the player for a public
  *   plot, or the guild for its estate and every member plot attached to it. The plot being grown wins, then the guild
  *   estate, then the largest joined plot.</li>
- *   <li><b>Road:</b> otherwise the median height of the road or plaza beside the new hexagons' border.</li>
+ *   <li><b>Road:</b> otherwise the median height of the road or plaza beside the new hexagons' border, moved up to
+ *   {@link #ROAD_FOLLOW} blocks toward the natural ground, so a hillside plot is dug in (or built up) less.</li>
  *   <li><b>Ground:</b> with no road beside them either, the median natural ground under the new hexagons.</li>
  * </ol>
  */
@@ -27,6 +28,12 @@ public final class TerraformLevel {
     private TerraformLevel() {}
 
     public static final int UNKNOWN = Integer.MIN_VALUE;
+
+    /**
+     * How far a fresh plot beside a road may sit above or below that road to follow the hill (alpha feedback: a steep
+     * claim cut down to road height left a crater). Three blocks is still a step a player can climb.
+     */
+    public static final int ROAD_FOLLOW = 3;
 
     public enum Source { GROUP, ROAD, GROUND, NONE }
 
@@ -85,8 +92,8 @@ public final class TerraformLevel {
             if (level != UNKNOWN) return new Decision(level, Source.GROUP, plot.plotId());
         }
         int road = median(roadHeights);
-        if (road != UNKNOWN) return new Decision(road, Source.ROAD, null);
         int ground = median(groundHeights);
+        if (road != UNKNOWN) return new Decision(ground == UNKNOWN ? road : road + Math.clamp(ground - road, -ROAD_FOLLOW, ROAD_FOLLOW), Source.ROAD, null);
         if (ground != UNKNOWN) return new Decision(ground, Source.GROUND, null);
         return new Decision(UNKNOWN, Source.NONE, null);
     }

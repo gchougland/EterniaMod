@@ -105,6 +105,8 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         } else {
             double[] at = position(ref, store);
             window = ClaimMapGeometry.centredOn(view.lattice(), at[0], at[1]);
+            // A first claim opens on free land beside a road when there is none around the player.
+            if (mode == Mode.CLAIM) window = towardsFreeLand(view, window, at);
         }
         // Growing a guild estate reads as guild land throughout the page.
         if ((mode == Mode.EXPAND || mode == Mode.SELL) && plot != null && plot.ownerKind() == HexLandView.OwnerKind.GUILD) scope = HousingRules.Scope.GUILD_ROOT;
@@ -115,6 +117,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     @Override
     public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         ClaimMapScreen.open(c, wanted);
+        c.set("#FindLand.Visible", mode == Mode.CLAIM);
         bindHome(e);
         showWallet(c, ref, store);
         for (ClaimMapScreen.Binding b : ClaimMapScreen.ACTIONS) e.addEventBinding(CustomUIEventBindingType.Activating, b.selector(), new EventData().append("Action", b.action()), false);
@@ -174,6 +177,19 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             case "PanSouth" -> pan(ref, store, 0, ClaimMapGeometry.PAN_ROWS);
             case "PanWest" -> pan(ref, store, -ClaimMapGeometry.PAN_COLUMNS, 0);
             case "PanEast" -> pan(ref, store, ClaimMapGeometry.PAN_COLUMNS, 0);
+            case "FindLand" -> {
+                HexLandView view = view();
+                if (view == null) return;
+                double[] at = position(ref, store);
+                var nearest = view.nearestFreeFrontage(at[0], at[1]);
+                if (nearest.isEmpty()) { result = Message.translation("eternia_hexplots.map.status.noneAnywhere"); resultOk = false; break; }
+                wanted = ClaimMapGeometry.centredOn(wanted.lattice(), view.lattice().centerX(nearest.get()), view.lattice().centerZ(nearest.get()));
+                selected = nearest.get();
+                option = 0;
+                confirming = false;
+                result = null;
+                paint(ref, store);
+            }
             case "Recentre" -> {
                 double[] at = position(ref, store);
                 wanted = ClaimMapGeometry.centredOn(wanted.lattice(), at[0], at[1]);
@@ -217,6 +233,14 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             default -> { return; }
         }
         refreshPanel();
+    }
+
+    /** The window unchanged when it already shows free land beside a road, else centred on the nearest such hexagon. */
+    private static ClaimMapGeometry towardsFreeLand(HexLandView view, ClaimMapGeometry window, double[] at) {
+        for (var slot : window.slots()) if (slot.cell() != null && view.isFrontage(slot.cell()) && view.isFree(slot.cell())) return window;
+        return view.nearestFreeFrontage(at[0], at[1])
+            .map(cell -> ClaimMapGeometry.centredOn(view.lattice(), view.lattice().centerX(cell), view.lattice().centerZ(cell)))
+            .orElse(window);
     }
 
     private void pan(Ref<EntityStore> ref, Store<EntityStore> store, int columns, int rows) {

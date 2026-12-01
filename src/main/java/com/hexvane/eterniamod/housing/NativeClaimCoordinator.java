@@ -233,8 +233,8 @@ public final class NativeClaimCoordinator {
         if(estateGuild!=null)plugin.getRuntime().welcomeGuild(estateGuild);
         String shape=shapeName(out.cells());
         var line=out.charged()>0
-            ?HexPlotText.plots("claim.paid","Your {shape} is ready! {coins} paid. Open your housing menu to place a house.","shape",shape,"coins",HexPlotSettings.current().priceText(out.charged()))
-            :HexPlotText.plots("claim.done","Your {shape} is ready! Open your housing menu to place a house.","shape",shape);
+            ?HexPlotText.plots("claim.paid","Your {shape} is ready! {coins} paid. Next, place your free house: stand on your plot, press O, open Home, then Houses, and press Place.","shape",shape,"coins",HexPlotSettings.current().priceText(out.charged()))
+            :HexPlotText.plots("claim.done","Your {shape} is ready! Next, place your free house: stand on your plot, press O, open Home, then Houses, and press Place.","shape",shape);
         return HexCommitResult.success(line,property.toString(),out.result());
     }
 
@@ -242,7 +242,7 @@ public final class NativeClaimCoordinator {
     public synchronized HexCommitResult expandPlotNow(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation) {
         long started=System.nanoTime();
         try{return expandPlotNowTimed(world,actor,plotId,cell,operation);}
-        finally{com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atInfo().log("Housing %s took %d ms","expandPlotNow",(System.nanoTime()-started)/1_000_000);}
+        finally{long ms=(System.nanoTime()-started)/1_000_000;com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atInfo().log("Housing %s took %d ms","expandPlotNow",ms);com.hexvane.eterniamod.perf.PerfLog.task("Housing expandPlotNow",ms);}
     }
     private synchronized HexCommitResult expandPlotNowTimed(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation) {
         var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
@@ -343,7 +343,7 @@ public final class NativeClaimCoordinator {
     public synchronized HexCommitResult sellCellNow(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation) {
         long started=System.nanoTime();
         try{return sellCellNowTimed(world,actor,plotId,cell,operation);}
-        finally{com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atInfo().log("Housing %s took %d ms","sellCellNow",(System.nanoTime()-started)/1_000_000);}
+        finally{long ms=(System.nanoTime()-started)/1_000_000;com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atInfo().log("Housing %s took %d ms","sellCellNow",ms);com.hexvane.eterniamod.perf.PerfLog.task("Housing sellCellNow",ms);}
     }
     private synchronized HexCommitResult sellCellNowTimed(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation) {
         var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);

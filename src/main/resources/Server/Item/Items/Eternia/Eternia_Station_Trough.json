@@ -1,0 +1,58 @@
+{
+  "TranslationProperties": {
+    "Name": "eternia_production.items.Eternia_Station_Trough.name",
+    "Description": "eternia_production.items.Eternia_Station_Trough.description"
+  },
+  "Icon": "Icons/ItemsGenerated/Bench_Trough.png",
+  "Categories": [
+    "Furniture.Misc"
+  ],
+  "Set": "Eternia",
+  "Recipe": null,
+  "MaxStack": 1,
+  "Quality": "Technical",
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/Farming/Trough.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Blocks/Farming/Trough_Texture.png",
+        "Weight": 1
+      }
+    ],
+    "HitboxType": "Bench_Trough",
+    "VariantRotation": "NESW",
+    "BlockParticleSetId": "Wood",
+    "ParticleColor": "#815c39",
+    "BlockSoundSetId": "Wood",
+    "PhysicalMaterialId": "Wood",
+    "InteractionHint": "eternia_production.hint.water",
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "EterniaStationUse",
+            "Route": "WORK"
+          }
+        ]
+      }
+    },
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Unbreakable"
+      }
+    }
+  },
+  "PlayerAnimationsId": "Block",
+  "Tags": {
+    "Type": [
+      "Furniture"
+    ],
+    "Family": [
+      "Eternia"
+    ]
+  },
+  "ItemSoundSetId": "ISS_Blocks_Wood"
+}

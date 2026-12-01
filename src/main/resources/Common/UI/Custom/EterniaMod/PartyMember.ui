@@ -1,0 +1,24 @@
+$T = "Theme/Citadel.ui";
+Group #PMember { Anchor: (Height: 68, Bottom: 6); LayoutMode: Left; Background: $T.@CodexCardSurface; Padding: (Horizontal: 14);
+  Group #PTile { Anchor: (Width: 48, Height: 48, Top: 10, Right: 12); Background: $T.@IconTileSurface;
+    Label #PInitial { Style: (FontSize: 20, TextColor: #f0e8d5, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center); } }
+  Group { Anchor: (Width: 270); LayoutMode: Middle;
+    Group { LayoutMode: Left; Anchor: (Height: 26);
+      Group #PCrown { Anchor: (Width: 20, Height: 20, Top: 3, Right: 6); Background: "Icons/crown.png"; }
+      Label #PName { FlexWeight: 1; Style: (FontSize: 17, TextColor: #f0e8d5, RenderBold: true, VerticalAlignment: Center); }
+    }
+    Group { LayoutMode: Left; Anchor: (Height: 20);
+      Group #PDot { Anchor: (Width: 8, Height: 8, Top: 6, Right: 7); }
+      Label #PWhere { FlexWeight: 1; Style: (FontSize: 13, TextColor: #b5c3b8, VerticalAlignment: Center); }
+    }
+  }
+  Group { FlexWeight: 1; LayoutMode: Middle; Padding: (Horizontal: 12);
+    Label #PHealth { Anchor: (Height: 20); Style: (FontSize: 13, TextColor: #b5c3b8, RenderBold: true, VerticalAlignment: Center); }
+    Group #PBar { Anchor: (Height: 8, Top: 4); Background: #0b1518; LayoutMode: Left;
+      Group #PFill { FlexWeight: 1; Background: #6fd08c; }
+      Group #PRest { FlexWeight: 1; }
+    }
+  }
+  $T.@SecondaryTextButton #PLead { Anchor: (Width: 150, Height: 40, Top: 14, Right: 8); }
+  $T.@SecondaryTextButton #PKick { Anchor: (Width: 120, Height: 40, Top: 14); }
+}

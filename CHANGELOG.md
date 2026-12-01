@@ -1,5 +1,40 @@
 # Changelog
 
+## [1.2.2] - Unreleased
+
+### Added
+
+- Staff can give one alpha tester a fresh start by username, including their personal plot and Crown Store purchases.
+
+- A new production station for Farmers, the Crop Plot. It grows crops on its own, and every 20th load is Harvest Day, worth five ordinary loads. It grows from a little patch of wheat into a golden greenhouse as you upgrade it. Every player gets one for free.
+- A Party page in your Journal. See who is in your party, who leads, who is online and how much health they have. Create a party, leave it, and invite online friends or players near you. Invites waiting for you show there with Accept and Decline.
+- Party leaders can remove a member, make someone else the leader or disband the party, from the Party page or with `/e party kick`, `/e party promote` and `/e party disband`.
+- You can turn down a party invite with Decline or `/e party decline`.
+- While you are in a party, a small panel on the left of your screen shows the other members and their health. Members who are offline or in another world show as Away.
+- Party invites show in chat with Accept and Decline buttons. They stop working once the invite ends or you answer it.
+- When you first meet Prowl you can choose to skip the walkthrough and go straight to the worlds. You can still meet the townspeople any time.
+- A gold exclamation mark floats over every townsperson in the Hub you have not talked to yet. Only you can see your marks.
+- Townspeople you have not met yet appear in your Quest journal as optional quests, such as Guild Building, saying who to visit.
+- The Claim Map now opens on free land beside a road when there is none around you, and a new Find free land button jumps to the nearest spot. Bramble also explains that every plot has to sit beside a road.
+- After you claim your plot, the message tells you how to place your house: stand on your plot, press O, open Home, then Houses. Until you place one, your Home page shows a Place your house button that takes you to your houses.
+- On the Claim Map, a claim that fails and the reason a spot cannot be claimed now show in orange, with the failure in a highlighted box, so they are hard to miss.
+- A new plot on a hillside now sits up to 3 blocks above or below the road to follow the hill, so claiming it digs out (or builds up) much less ground.
+
+### Changed
+
+- Shop preview pictures and the background behind menus now use less graphics memory.
+- Party members are told in chat when someone joins, leaves, is removed or becomes the leader.
+- Players you blocked can no longer invite you to their party.
+
+### Fixed
+
+- Fixed a disconnect when new messages appeared in the chat window.
+- The world keeps running while a decoration is being saved or returned to your build inventory.
+- The packaging wand can keep following your aim while it checks which decorations you can pick up.
+
+- Fixed a freeze that could stop the housing world from responding when players visited production stations.
+- Long descriptions on Journal cards no longer slip under the card's button. They now wrap onto a second line and stay inside the card.
+
 ## [1.2.1] - 11/25/2026
 
 ### Added

@@ -29,6 +29,7 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
     private boolean emotes;
     private String draft = "";
     private int rows;
+    private long renderedThrough;
 
     ChatDockPage(ChatDock dock, PlayerRef player, ChatChannel channel) {
         super(player, CustomPageLifetime.CanDismiss, Data.CODEC);
@@ -38,9 +39,14 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
 
     @Override
     public void build(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder c, @Nonnull UIEventBuilder e, @Nonnull Store<EntityStore> store) {
-        List<ChatLine> lines = dock.history(playerRef.getUuid());
-        commands(c, channel, emotes, draft, lines);
+        var history = dock.history(playerRef.getUuid());
+        var lines = history.lines();
+        renderedThrough = history.received();
+        var answered = dock.answered(playerRef.getUuid());
+        long now = System.currentTimeMillis();
+        commands(c, channel, emotes, draft, lines, answered, now);
         rows = lines.size();
+        for (int i = 0; i < lines.size(); i++) bindInvite(e, i, lines.get(i), answered, now);
         for (ChatChannel option : ChatChannel.values()) {
             if (option != channel) bind(e, CustomUIEventBindingType.Activating, "#Tab" + cap(option), "Channel", option.id());
         }
@@ -54,6 +60,11 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
 
     /** Everything the page shows for a state. Package private so the render check sends exactly this. */
     static void commands(UICommandBuilder c, ChatChannel channel, boolean emotes, String draft, List<ChatLine> lines) {
+        commands(c, channel, emotes, draft, lines, java.util.Set.of(), System.currentTimeMillis());
+    }
+
+    static void commands(UICommandBuilder c, ChatChannel channel, boolean emotes, String draft, List<ChatLine> lines,
+                         java.util.Set<String> answered, long now) {
         c.append("EterniaMod/ChatDock.ui");
         for (ChatChannel option : ChatChannel.values()) {
             boolean on = option == channel;
@@ -68,7 +79,19 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
             c.setObject("#EmoteGrid[" + i + "] #EmotePic.Background",
                 new PatchStyle(Value.of(ChatLines.ART + "Emote_" + ChatEmotes.NAMES.get(i) + ".png")));
         }
-        for (int i = 0; i < lines.size(); i++) ChatLines.append(c, "#DockLog", i, lines.get(i), false);
+        for (int i = 0; i < lines.size(); i++) ChatLines.append(c, "#DockLog", i, lines.get(i), false, open(lines.get(i), answered, now));
+    }
+
+    private static boolean open(ChatLine line, java.util.Set<String> answered, long now) {
+        return line.isInvite() && line.invite().open(now, answered);
+    }
+
+    /** Accept and Decline on an invite line that still works. */
+    private static void bindInvite(UIEventBuilder e, int index, ChatLine line, java.util.Set<String> answered, long now) {
+        if (!open(line, answered, now)) return;
+        String row = ChatLines.row(false,index);
+        bind(e, CustomUIEventBindingType.Activating, row + " #InviteYes", "InviteAccept", line.invite().key());
+        bind(e, CustomUIEventBindingType.Activating, row + " #InviteNo", "InviteDecline", line.invite().key());
     }
 
     private static void bind(UIEventBuilder e, CustomUIEventBindingType type, String selector, String action, String arg) {
@@ -81,11 +104,25 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
     }
 
     /** World thread. A line that arrived while the dock is open. */
-    void onLine(ChatLine line) {
+    void onLines() {
         if (isDismissed()) return;
+        var history = dock.history(playerRef.getUuid());
+        long missing = history.received() - renderedThrough;
+        if (missing == 0) return;
+        if (missing > history.lines().size()) { rebuild(); return; }
         var c = new UICommandBuilder();
-        ChatLines.append(c, "#DockLog", rows++, line, false);
-        sendUpdate(c, null, false);
+        var e = new UIEventBuilder();
+        var answered = dock.answered(playerRef.getUuid());
+        long now = System.currentTimeMillis();
+        for (var line : history.lines().subList(history.lines().size() - (int)missing, history.lines().size())) {
+            int index = rows++;
+            if (index >= ChatDock.HISTORY) c.remove(ChatLines.row(false,index-ChatDock.HISTORY));
+            ChatLines.append(c, "#DockLog", index, line, false, open(line, answered, now));
+            bindInvite(e,index,line,answered,now);
+        }
+        renderedThrough = history.received();
+        // Rebuilds send immediately on this same thread. A queued delta could otherwise arrive after a rebuild.
+        sendWorldUpdate(c,e,false);
     }
 
     void shut() { close(); }
@@ -111,6 +148,18 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
                     if (picked.isEmpty() || service == null) return;
                     service.switchFromDock(playerRef, picked.get()).thenAccept(now ->
                         ChatDock.onWorld(playerRef, (r, s) -> { channel = now; rebuild(); }));
+                }
+                case "InviteAccept", "InviteDecline" -> {
+                    java.util.UUID party;
+                    try { party = java.util.UUID.fromString(data.arg.substring(0, data.arg.indexOf('@'))); }
+                    catch (RuntimeException bad) { return; }
+                    // The service is the real guard: a used or expired invite is refused there.
+                    dock.markAnswered(playerRef.getUuid(), data.arg);
+                    var answer = data.action.equals("InviteAccept")
+                        ? com.hexvane.eterniamod.party.PartyActions.acceptParty(playerRef, party)
+                        : com.hexvane.eterniamod.party.PartyActions.decline(playerRef, party);
+                    answer.thenAccept(notice -> playerRef.sendMessage(com.hypixel.hytale.server.core.Message.raw(notice)));
+                    rebuild();
                 }
                 case "Emotes" -> { emotes = !emotes; rebuild(); }
                 case "Emote" -> { draft = ChatEmotes.add(draft, data.arg); rebuild(); }

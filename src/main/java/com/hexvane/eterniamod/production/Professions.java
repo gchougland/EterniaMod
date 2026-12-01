@@ -8,8 +8,10 @@ import java.util.Map;
 /** The professions that exist, and how a station's upgrades fold into its multipliers. */
 public final class Professions {
     /** Profession files to load, in the order they are offered. More professions are added here. */
-    private static final List<String> FILES = List.of("Miner");
+    private static final List<String> FILES = List.of("Miner", "Farmer");
     private final Map<String, Profession> byId = new LinkedHashMap<>();
+    /** Extra loads Harvest Day is worth for each rank of the luck tool (the Scarecrow): 5 becomes 7 at rank 10. */
+    static final double HARVEST_PER_FORTUNE = 0.2;
 
     public Professions(ClassLoader loader) {
         for (String file : FILES) {
@@ -42,6 +44,8 @@ public final class Professions {
         m.output = (1 + r.haulStep() * s.tools[ProductionRules.HAUL]) * boost;
         m.cap = 1 + r.storesStep() * s.tools[ProductionRules.STORES];
         m.luck = m.veinChance = 1 + r.fortuneStep() * s.tools[ProductionRules.FORTUNE];
+        // Veins do nothing at a Harvest Day station, so there the luck tool makes Harvest Day richer instead.
+        if (p.harvest()) m.harvestWorth += HARVEST_PER_FORTUNE * s.tools[ProductionRules.FORTUNE];
         for (String id : s.talents) { var card = p.card(id); if (card != null) apply(m, card.effects()); }
         for (String path : Profession.PATHS) if (held(p, s, path) >= r.setSize()) apply(m, p.sets().getOrDefault(path, Map.of()));
         m.output *= (1 + r.findBonus() * s.finds.size()) * (1 + r.renownBonus() * s.renown);
@@ -68,6 +72,9 @@ public final class Professions {
                 case "firstCollect" -> m.firstCollect *= v;
                 case "veinCycles" -> m.veinCycles += (int) v;
                 case "rushSeconds" -> m.rushSeconds += v;
+                case "harvestEvery" -> m.harvestEvery += (int) v;
+                case "harvestWorth" -> m.harvestWorth += v;
+                case "handHarvest" -> m.handHarvest += (int) v;
                 default -> throw new IllegalStateException("Unknown talent effect " + e.getKey());
             }
         }

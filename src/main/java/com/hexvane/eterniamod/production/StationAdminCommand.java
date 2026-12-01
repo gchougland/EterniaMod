@@ -27,7 +27,7 @@ public final class StationAdminCommand extends AbstractCommandCollection {
     public StationAdminCommand() {
         super("station", "Try production stations without waiting");
         setPermissionGroups("hytale:WorldEditor");
-        for (String action : new String[] {"place", "fill", "rich", "golden", "collect", "work", "open", "max", "info", "addhex", "roles", "menu"}) addSubCommand(new Do(action));
+        for (String action : new String[] {"place", "placefarm", "fill", "rich", "golden", "collect", "work", "open", "max", "info", "addhex", "roles", "menu"}) addSubCommand(new Do(action));
     }
 
     /** Hexagons that touch the plot and are not part of it, nearest the plot's first hexagon first. */
@@ -77,13 +77,14 @@ public final class StationAdminCommand extends AbstractCommandCollection {
             int x = (int) Math.floor(at.x), y = (int) Math.floor(at.y), z = (int) Math.floor(at.z);
             var plot = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin).findPlotContainingHorizontal(x, z);
             if (plot == null) { player.sendMessage(Message.raw("Stand on a plot first.")); return; }
-            if (action.equals("place")) {
-                var def = plugin.getPropCatalog().get("station_miner");
+            if (action.equals("place") || action.equals("placefarm")) {
+                String propId = action.equals("placefarm") ? "station_farmer" : "station_miner";
+                var def = plugin.getPropCatalog().get(propId);
                 var session = new PropPlacementSession(world, plot.getPlotId(),
-                    new Vector3i(x, y + com.hexvane.eterniamod.EterniaModConstants.PLOT_SIGN_BLOCK_Y_ABOVE_LOGICAL_ANCHOR, z), 0, "station_miner");
-                String refused = def == null ? "prefabMissing" : PropPlacementValidator.validate(world, plot, player.getUuid(), session.getAnchor(), session.getPrefabYaw(), def);
+                    new Vector3i(x, y + com.hexvane.eterniamod.EterniaModConstants.PLOT_SIGN_BLOCK_Y_ABOVE_LOGICAL_ANCHOR, z), 0, propId);
+                String refused = def == null ? "prefabMissing" : PropPlacementValidator.geometry(world, plot, session.getAnchor(), session.getPrefabYaw(), def);
                 if (refused != null) { player.sendMessage(Message.raw("Cannot place here: " + refused)); return; }
-                player.sendMessage(Message.raw(PropPlacementCommit.place(ref, store, session, plugin) ? "Mine Shaft placed." : "Placing did not finish."));
+                PropPlacementCommit.place(ref,store,session,plugin).thenAcceptAsync(ok -> player.sendMessage(Message.raw(ok ? def.getDisplayName() + " placed." : "Placing did not finish.")),world);
                 return;
             }
             if (action.equals("roles") || action.equals("addhex")) {
@@ -94,7 +95,9 @@ public final class StationAdminCommand extends AbstractCommandCollection {
             }
             var stations = runtime.stationsOf(plot.getPlotId());
             if (stations.isEmpty()) { player.sendMessage(Message.raw("This plot has no station. Use /e admin station place.")); return; }
+            // With more than one station on the plot, the one nearest the player.
             Station s = stations.getFirst();
+            for (Station other : stations) if (Math.hypot(other.x - x, other.z - z) < Math.hypot(s.x - x, s.z - z)) s = other;
             Profession p = runtime.profession(s);
             switch (action) {
                 case "fill" -> { synchronized (s) { s.row.progress.stockpile = ProductionMath.cap(runtime.rules, p, s.row.progress, runtime.mods(s)); s.row.progress.full = true; } }

@@ -61,6 +61,7 @@ state.reserved=Being claimed
 # Claim map page (map agent). {count} hexagons, {max} the most a plot can have, {coins} a price, {name} an owner.
 map.title=Claim Map
 map.recentre=Back to me
+map.findLand=Find free land
 map.loading=Drawing the map...
 map.legend=On the map
 map.kicker.claim=Choose your plot
@@ -131,7 +132,8 @@ map.status.confirmOneCoins=Claim this hexagon as a new plot for {coins}?
 map.status.confirmExpand=Add this hexagon to your plot for {coins}?
 map.status.confirmPacked=Set your home down on these {count} hexagons?
 map.status.working=Claiming your land. One moment.
-map.status.noneHere=There is no free land beside a road in this view. Use the arrows to look further along the roads.
+map.status.noneHere=There is no free land beside a road in this view. Press Find free land to jump to the nearest spot.
+map.status.noneAnywhere=Every spot beside a road is taken right now. Check back soon.
 map.legend.grow=Room to grow
 map.legend.house=House hexagon
 map.legend.production=Production hexagon
@@ -177,8 +179,8 @@ shape.diamond=Hall plot
 shape.flower=Keep plot
 
 # Plots engine (claim and expansion commits, placement). {shape} is a plot shape name, {coins} and {cells} numbers.
-plots.claim.done=Your {shape} is ready! Open your housing menu to place a house.
-plots.claim.paid=Your {shape} is ready! {coins} paid. Open your housing menu to place a house.
+plots.claim.done=Your {shape} is ready! Next, place your free house: stand on your plot, press O, open Home, then Houses, and press Place.
+plots.claim.paid=Your {shape} is ready! {coins} paid. Next, place your free house: stand on your plot, press O, open Home, then Houses, and press Place.
 plots.claim.retry=The land here is still loading. Try again in a moment.
 plots.expand.done=Your plot grew to {cells} hexagons.
 plots.expand.paid=Your plot grew to {cells} hexagons. {coins} paid.

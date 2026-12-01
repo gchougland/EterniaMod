@@ -95,6 +95,16 @@ public final class TutorialRuntime {
                             : Message.translation(HubDialogue.text("step.done")).param("name", HubDialogue.name(npc)).param("next", HubDialogue.name(next.npc())));
                     }
                     var pages = HubDialogue.pages(npc, meeting);
+                    if (npc.equals(TutorialService.GUIDE) && meeting.first() && meeting.state().active()) {
+                        // Prowl's first meeting offers to skip the walkthrough; the townspeople stay marked until met.
+                        NpcDialoguePage.open(ref, store, player, npc, pages, pages.isEmpty() ? open : afterDialogue, "dialogue.skip",
+                            (r, s) -> async(s, () -> services.tutorial().skip(id), (state, skipFailure) -> {
+                                if (skipFailure != null || state == null || !r.isValid()) return;
+                                changed(r, s, player, state);
+                                player.sendMessage(Message.translation(HubDialogue.text("skip.done")).param("player", player.getUsername()));
+                            }));
+                        return;
+                    }
                     NpcDialoguePage.open(ref, store, player, npc, pages, pages.isEmpty() ? open : afterDialogue);
                 });
             } catch (RuntimeException closing) { /* The world is stopping. */ }
@@ -198,7 +208,38 @@ public final class TutorialRuntime {
                 });
                 return;
             }
-            store.getExternalData().getWorld().execute(() -> { if (ref.isValid()) refresh(ref, store, player); });
+            store.getExternalData().getWorld().execute(() -> {
+                if (!ref.isValid()) return;
+                refresh(ref, store, player);
+                markUnmet(ref, store, id, now);
+            });
+        }
+    }
+
+    /** How often the exclamation marks over unmet townspeople are renewed; each mark lasts a little longer. */
+    private static final long MARK_MILLIS = 1500;
+    private static final Map<UUID, Long> MARKED = new ConcurrentHashMap<>();
+    static final String UNMET_MARK = "Eternia_Npc_Unmet";
+
+    /**
+     * Shows this player, and only them, a gold exclamation mark over every Hub NPC they have not talked to yet, so the
+     * townspeople stay easy to find even after the walkthrough is skipped. World thread.
+     */
+    static void markUnmet(Ref<EntityStore> ref, Store<EntityStore> store, UUID id, long now) {
+        Long last = MARKED.get(id);
+        if (last != null && now - last < MARK_MILLIS) return;
+        MARKED.put(id, now);
+        TutorialService.State state = STATES.get(id);
+        if (state == null) return;
+        World world = store.getExternalData().getWorld();
+        if (!inHub(world)) return;
+        var viewer = java.util.List.of(ref);
+        for (var identity : com.hexvane.eterniamod.setup.HubNpcIdentity.values()) {
+            String npc = HubDialogue.npcKey(identity);
+            if (npc == null || state.met().contains(npc)) continue;
+            com.hexvane.eterniamod.setup.ManagedHubServices.standing(world, identity.role()).ifPresent(feet ->
+                com.hypixel.hytale.server.core.universe.world.ParticleUtil.spawnParticleEffect(UNMET_MARK,
+                    new org.joml.Vector3d(feet.x(), feet.y() + 2.7, feet.z()), viewer, store));
         }
     }
 
@@ -216,6 +257,7 @@ public final class TutorialRuntime {
             if (player == null) return;
             // Moving between worlds also removes the player entity; the cached state is still right, so keep it.
             CHECKED.remove(player.getUuid());
+            MARKED.remove(player.getUuid());
         }
     }
 }

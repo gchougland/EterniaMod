@@ -282,6 +282,23 @@ public final class SeasonService extends DomainSupport {
         if(cadence==Cadence.ONCE)return null;
         var date=LocalDate.parse(period(cadence,at));return date.plusDays(cadence==Cadence.DAILY?1:7).atStartOfDay(ZoneOffset.UTC).toInstant();
     }
+    /** Legacy objective rows have hashed keys and no owner. Reconstruct only this player's keys. */
+    static void clearObjectives(TransactionalStore.Transaction tx, UUID player) {
+        var dates = new HashSet<Instant>();
+        dates.add(Instant.now());
+        for (var row : tx.scan("activity_source")) {
+            if (player.toString().equals(row.value("actor")) && !row.value("occurredAt").isEmpty())
+                dates.add(Instant.parse(row.value("occurredAt")));
+        }
+        for (var row : tx.scan("season_definition")) {
+            var season = definition(row);
+            var keys = new HashSet<String>();
+            for (var quest : season.quests()) for (var date : dates)
+                keys.add(objectiveKey(player, season.id(), quest, date));
+            for (var objective : tx.findAll("season_objective", keys).values())
+                tx.delete("season_objective", objective.key(), objective.revision());
+        }
+    }
     private static String objectiveKey(UUID actor,String season,Quest quest,Instant at){
         return quest.cadence==Cadence.ONCE?key(actor.toString(),season,quest.id):key(actor.toString(),season,quest.id,quest.cadence.name(),period(quest.cadence,at));
     }

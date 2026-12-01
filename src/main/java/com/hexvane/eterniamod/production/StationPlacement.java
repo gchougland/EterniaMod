@@ -11,8 +11,14 @@ import com.hypixel.hytale.server.core.universe.world.World;
 public final class StationPlacement {
     private StationPlacement() {}
 
-    /** True when a station anchored at this height would reach below the bottom of the world with its pit. */
-    public static boolean shallow(Profession profession, int anchorY) { return anchorY - profession.layout().depth() - 1 < 0; }
+    /**
+     * True when a station anchored at this height would reach below the bottom of the world with its pit. A station
+     * with no pit (Depth 0, the Crop Plot) is never shallow and has no _Shallow twins.
+     */
+    public static boolean shallow(Profession profession, int anchorY) {
+        int depth = profession.layout().depth();
+        return depth > 0 && anchorY - depth - 1 < 0;
+    }
 
     /**
      * The prefab a station's first tier is placed from at this height: its catalog prefab, or the twin without a pit

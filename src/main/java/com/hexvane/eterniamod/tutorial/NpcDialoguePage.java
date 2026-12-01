@@ -37,6 +37,9 @@ public final class NpcDialoguePage extends EterniaInteractiveCustomUIPage<NpcDia
     private final String npc;
     private final List<String> pages;
     private final BiConsumer<Ref<EntityStore>, Store<EntityStore>> then;
+    /** A second choice on the last page (Prowl's "skip the walkthrough"), or null. {@code alternativeText} is its lang key. */
+    private final String alternativeText;
+    private final BiConsumer<Ref<EntityStore>, Store<EntityStore>> alternative;
     private int page;
     /** The current page's line with the player's name in, or null when it could not be looked up (shown whole). */
     private String line;
@@ -44,20 +47,30 @@ public final class NpcDialoguePage extends EterniaInteractiveCustomUIPage<NpcDia
     private ScheduledFuture<?> typing;
     private final AtomicBoolean queued = new AtomicBoolean();
 
-    private NpcDialoguePage(PlayerRef player, String npc, List<String> pages, BiConsumer<Ref<EntityStore>, Store<EntityStore>> then) {
+    private NpcDialoguePage(PlayerRef player, String npc, List<String> pages, BiConsumer<Ref<EntityStore>, Store<EntityStore>> then,
+                            String alternativeText, BiConsumer<Ref<EntityStore>, Store<EntityStore>> alternative) {
         super(player, CustomPageLifetime.CanDismissOrCloseThroughInteraction, Data.CODEC);
         this.npc = npc;
         this.pages = List.copyOf(pages);
         this.then = then;
+        this.alternativeText = alternativeText;
+        this.alternative = alternative;
     }
 
     /** Shows the pages, or runs {@code then} at once when there is nothing to say. World thread. */
     public static void open(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, String npc, List<String> pages,
                             BiConsumer<Ref<EntityStore>, Store<EntityStore>> then) {
+        open(ref, store, player, npc, pages, then, null, null);
+    }
+
+    /** As above, with a second button on the last page that closes the dialogue and runs {@code alternative}. */
+    public static void open(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, String npc, List<String> pages,
+                            BiConsumer<Ref<EntityStore>, Store<EntityStore>> then,
+                            String alternativeText, BiConsumer<Ref<EntityStore>, Store<EntityStore>> alternative) {
         Player component = store.getComponent(ref, Player.getComponentType());
         if (component == null) return;
         if (pages.isEmpty()) { then.accept(ref, store); return; }
-        component.getPageManager().openCustomPage(ref, store, new NpcDialoguePage(player, npc, pages, then));
+        component.getPageManager().openCustomPage(ref, store, new NpcDialoguePage(player, npc, pages, then, alternativeText, alternative));
     }
 
     @Override
@@ -73,6 +86,14 @@ public final class NpcDialoguePage extends EterniaInteractiveCustomUIPage<NpcDia
         c.set("#PageCount.Text", pages.size() > 1 ? (page + 1) + " / " + pages.size() : "");
         c.set("#Continue.TextSpans", Message.translation(HubDialogue.text(last ? "dialogue.continue" : "dialogue.next")));
         e.addEventBinding(CustomUIEventBindingType.Activating, "#Continue", new EventData().append("Action", "Continue"), false);
+        boolean choice = last && alternative != null;
+        c.set("#SkipRow.Visible", choice);
+        // The second button takes room from the line, which is short enough on the guide's first page.
+        c.setObject("#Line.Anchor", com.hexvane.eterniamod.ui.UiAnchors.height(choice ? 132 : 186));
+        if (choice) {
+            c.set("#Skip.TextSpans", Message.translation(HubDialogue.text(alternativeText)));
+            e.addEventBinding(CustomUIEventBindingType.Activating, "#Skip", new EventData().append("Action", "Skip"), false);
+        }
     }
 
     @Override
@@ -80,6 +101,7 @@ public final class NpcDialoguePage extends EterniaInteractiveCustomUIPage<NpcDia
         if (data.action == null || isDismissed()) return;
         store.getExternalData().getWorld().execute(() -> {
             if (isDismissed() || !ref.isValid()) return;
+            if ("Skip".equals(data.action) && alternative != null) { stopTyping(); close(); alternative.accept(ref, store); return; }
             if (line != null && shown < line.length()) { shown = line.length(); stopTyping(); show(); return; }
             stopTyping();
             if (page < pages.size() - 1) { page++; rebuild(); return; }

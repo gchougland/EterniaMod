@@ -1,0 +1,76 @@
+{
+  "TranslationProperties": {
+    "Name": "eternia_production.items.Eternia_Station_Crop_Onion.name",
+    "Description": "eternia_production.items.Eternia_Station_Crop.description"
+  },
+  "Icon": "Icons/ItemsGenerated/Plant_Crop_Onion.png",
+  "Categories": [
+    "Furniture.Misc"
+  ],
+  "Set": "Eternia",
+  "Recipe": null,
+  "MaxStack": 1,
+  "Quality": "Technical",
+  "BlockType": {
+    "Material": "Empty",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Resources/Ingredients/Onion_03.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Resources/Ingredients/Onion_Texture.png",
+        "Weight": 1
+      }
+    ],
+    "CustomModelScale": 0.6,
+    "HitboxType": "Plant_Large",
+    "ParticleColor": "#376020",
+    "RandomRotation": "YawStep90",
+    "BlockParticleSetId": "Grass",
+    "BlockSoundSetId": "Plant",
+    "PhysicalMaterialId": "Foliage",
+    "State": {
+      "Definitions": {
+        "Stage1": {
+          "CustomModel": "Resources/Ingredients/Onion_01.blockymodel",
+          "CustomModelTexture": [
+            {
+              "Texture": "Resources/Ingredients/Onion_Texture.png",
+              "Weight": 1
+            }
+          ],
+          "CustomModelScale": 0.6,
+          "HitboxType": "Plant_Small",
+          "ParticleColor": "#9fc348"
+        },
+        "Stage2": {
+          "CustomModel": "Resources/Ingredients/Onion_02.blockymodel",
+          "CustomModelTexture": [
+            {
+              "Texture": "Resources/Ingredients/Onion_Texture.png",
+              "Weight": 1
+            }
+          ],
+          "CustomModelScale": 0.6,
+          "HitboxType": "Plant_Medium",
+          "ParticleColor": "#9cc247"
+        }
+      }
+    },
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Unbreakable"
+      }
+    }
+  },
+  "PlayerAnimationsId": "Block",
+  "Tags": {
+    "Type": [
+      "Furniture"
+    ],
+    "Family": [
+      "Eternia"
+    ]
+  },
+  "ItemSoundSetId": "ISS_Items_Foliage"
+}

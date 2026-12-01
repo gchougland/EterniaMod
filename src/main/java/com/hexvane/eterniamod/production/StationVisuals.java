@@ -55,6 +55,8 @@ final class StationVisuals {
     /** A sparkle that ends by itself. Never use the vanilla Dust_Sparkles systems for a moment: they run for ever. */
     static final String SPARKLE = "Eternia_Station_Sparkle";
     static final String STOCKPILE = "Eternia_Station_Stockpile", VEIN = "Eternia_Station_Vein", BOARD = "Eternia_Station_Board";
+    /** The Crop Plot's spot for work by hand, a water trough. Found like the Miner's ore face. */
+    static final String TROUGH = "Eternia_Station_Trough";
     private final ProductionRuntime runtime;
     private final Map<UUID, Shown> shown = new ConcurrentHashMap<>();
     private final Map<String, Marks> marks = new ConcurrentHashMap<>();
@@ -119,7 +121,7 @@ final class StationVisuals {
                 if (type == null) return;
                 switch (type.getId()) {
                     case STOCKPILE -> found[0] = new Vector3i(x, y, z);
-                    case VEIN -> found[1] = new Vector3i(x, y, z);
+                    case VEIN, TROUGH -> found[1] = new Vector3i(x, y, z);
                     case BOARD -> found[2] = new Vector3i(x, y, z);
                     case "Rail" -> { rail[0] = Math.min(rail[0], x); rail[1] = Math.min(rail[1], z); rail[2] = Math.max(rail[2], x); rail[3] = Math.max(rail[3], z); rail[4] = y; }
                     default -> {}
@@ -165,7 +167,7 @@ final class StationVisuals {
             catch (RuntimeException failure) { runtime.plugin.getLogger().atWarning().withCause(failure).log("Station visuals failed for %s", s.row.id); }
         }
         ProductionHud.refresh(runtime, world);
-        if (count % 4 == 0) ProductionStationPage.tickOpen();
+        if (count % 4 == 0) ProductionStationPage.tickOpen(world);
     }
 
     private void animate(World world, Store<EntityStore> store, Station s, Shown v, double seconds) {
@@ -216,14 +218,17 @@ final class StationVisuals {
         motion(store, s, v);
 
         if (s.pulse) {
-            // A load came up: a sound, no dust. Dust is kept for when the player swings the pick.
+            // A load came up: a sound, no dust. Dust is kept for when the player works it by hand.
             s.pulse = false;
-            sound(store, "SFX_Pickaxe_T2_Impact_Nice", pitAt(s));
+            sound(store, layout.workSound() != null ? layout.workSound() : "SFX_Pickaxe_T2_Impact_Nice", pitAt(s));
         }
         if (s.veinFlash) {
+            // The quirk fired: a vein struck, or Harvest Day, which also sparkles over the stockpile it fills.
             s.veinFlash = false;
-            ParticleUtil.spawnParticleEffect(StationVisuals.SPARKLE, pitAt(s).add(0, 1, 0), store);
-            sound(store, "SFX_Discovery_Z1_Short", pitAt(s));
+            // Harvest Day sparkles above head height: the farm keeps a scarecrow where its paths cross.
+            ParticleUtil.spawnParticleEffect(StationVisuals.SPARKLE, pitAt(s).add(0, p.harvest() ? 3 : 1, 0), store);
+            if (p.harvest()) ParticleUtil.spawnParticleEffect(StationVisuals.SPARKLE, heapAt(s).add(0, 0.6, 0), store);
+            sound(store, layout.quirkSound() != null ? layout.quirkSound() : "SFX_Discovery_Z1_Short", pitAt(s));
         }
         if (s.golden > 0) {
             v.sparkle -= seconds;
@@ -264,8 +269,14 @@ final class StationVisuals {
         travel = travel * travel * (3 - 2 * travel);
         double low = StationPlacement.shallow(p, s.y) ? 0.2 : layout.liftLow();
         double bucketY = s.y + low + (layout.liftHigh() - low) * travel;
-        Vector3d bucketAt = new Vector3d(s.x + 0.5, bucketY, s.z + 0.5);
-        v.bucket = move(store, v.bucket, bucketAt, () -> block(store, layout.liftBlock(), bucketAt, 0.8f, (float) Math.PI));
+        // Over the Lift cell, turned with the station (the Miner's is the anchor's own cell, the middle of the pit).
+        Vector3i liftCell = new Vector3i((int) Math.floor(layout.lift()[0]), 0, (int) Math.floor(layout.lift()[2]));
+        PrefabRotation.fromRotation(s.yaw).rotate(liftCell);
+        Vector3d bucketAt = new Vector3d(s.x + liftCell.x + 0.5, bucketY, s.z + liftCell.z + 0.5);
+        v.bucket = move(store, v.bucket, bucketAt, () -> layout.liftItem()
+            ? item(store, layout.liftBlock(), bucketAt, 1.4f, (float) Math.PI)
+            : block(store, layout.liftBlock(), bucketAt, 0.8f, (float) Math.PI));
+        if (!layout.liftRope()) { cart(store, s, v, layout, now); return; }
 
         // The rope: one piece per block from the bucket's handle up to the log of the headframe. The pieces ride with
         // the bucket, and the top one slides into the log, so the bucket always hangs from something.
@@ -284,6 +295,12 @@ final class StationVisuals {
             v.rope.set(i, move(store, piece, at, () -> block(store, line, at, 1f, 0f)));
         }
 
+        cart(store, s, v, layout, now);
+    }
+
+    /** The cart on the rail, when the prefab has one, and the good that hovers over a full stockpile. */
+    private void cart(Store<EntityStore> store, Station s, Shown v, Profession.Layout layout, long now) {
+        Profession p = runtime.profession(s);
         // The cart rolls the rail back and forth while the station works, and waits by the stockpile when it is full.
         // It faces along the rail whichever way the station was turned.
         Marks m = marks(s);
@@ -291,7 +308,7 @@ final class StationVisuals {
             double along = v.full ? 1 : 0.5 - 0.5 * Math.cos(v.clock * Math.PI / 5);
             Vector3d cartAt = new Vector3d(s.x, s.y, s.z).add(new Vector3d(m.railFrom()).lerp(m.railTo(), along));
             float yaw = (float) Math.atan2(m.railTo().x - m.railFrom().x, m.railTo().z - m.railFrom().z);
-            v.cart = move(store, v.cart, cartAt, () -> block(store, layout.cartBlock(), cartAt, 1f, yaw));
+            if (layout.cartBlock() != null) v.cart = move(store, v.cart, cartAt, () -> block(store, layout.cartBlock(), cartAt, 1f, yaw));
         }
 
         // A full stockpile calls for attention: one good hovers and bobs above it.

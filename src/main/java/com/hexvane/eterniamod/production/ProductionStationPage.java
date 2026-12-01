@@ -34,6 +34,8 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
     /** Vanilla items that picture the three paths: a full crate, a lump of gold, a pick in hand. */
     private static final String[] PATH_ITEMS = {"Furniture_Village_Crate", "Ore_Gold", "Tool_Pickaxe_Copper"};
     private static final String[] TOOL_ROLES = {"Loads come up sooner", "More in every load", "The stockpile holds more", "Better luck with veins and rare finds"};
+    /** The luck tool at a Harvest Day station, where there are no veins. */
+    private static final String HARVEST_LUCK_ROLE = "Richer Harvest Days and better luck with rare finds";
     private static final String[] ESTATE_TEXT = {
         "Every station makes 5% more and holds 10% more with each rank.",
         "Rare finds and golden moments come more often with each rank.",
@@ -78,9 +80,10 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
     }
 
     /** World thread, about once a second: open screens follow their station's numbers. */
-    static void tickOpen() {
+    static void tickOpen(com.hypixel.hytale.server.core.universe.world.World world) {
         for (var entry : OPEN.entrySet()) {
             ProductionStationPage page = entry.getValue();
+            if (!world.getWorldConfig().getUuid().equals(page.playerRef.getWorldUuid())) continue;
             if (page.isDismissed()) { OPEN.remove(entry.getKey(), page); continue; }
             var update = new UICommandBuilder();
             page.numbers(update);
@@ -143,16 +146,17 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                 boolean has = i < tier, now = i == tier - 1, next = i == tier;
                 c.set("#TierItem" + i + ".ItemId", p.goods().get(i).item());
                 c.set("#Tier" + i + ".TextSpans", Message.raw(p.goods().get(i).name()).color(now ? "#d8b66b" : has ? "#f0e8d5" : next ? "#b5c3b8" : "#6f7f78"));
-                c.set("#TierNote" + i + ".TextSpans", Message.raw(now ? "Mining now" : has ? "Unlocked" : "Level " + r.milestones()[i - 1]).color(now ? "#d8b66b" : has ? "#8fa39a" : next ? "#b5c3b8" : "#6f7f78"));
+                c.set("#TierNote" + i + ".TextSpans", Message.raw(now ? p.doing() + " now" : has ? "Unlocked" : "Level " + r.milestones()[i - 1]).color(now ? "#d8b66b" : has ? "#8fa39a" : next ? "#b5c3b8" : "#6f7f78"));
             }
             c.set("#Quirk.TextSpans", Message.raw(p.quirk()));
             c.set("#Rate.TextSpans", Message.raw(ProductionMath.format(perMinute)));
             c.set("#RateUnit.TextSpans", Message.raw(p.unit() + " each minute"));
             String status = station.golden > 0 ? "Golden moment! Touch the station before it fades."
                 : s.frenzySeconds > 0 ? "Frenzy: seven times the output for " + (int) Math.ceil(s.frenzySeconds) + " seconds."
-                : s.veinLeft > 0 ? "Vein struck: " + s.veinLeft + " rich loads still to come."
+                : s.veinLeft > 0 && !p.harvest() ? ProductionMath.quirkStatus(r, p, s, mods)
                 : s.full ? "The stockpile is full. Collect it to start work again."
-                : !station.running ? "Resting while its owner is away." : "";
+                : !station.running ? "Resting while its owner is away."
+                : ProductionMath.quirkStatus(r, p, s, mods);
             c.set("#Status.TextSpans", Message.raw(status));
             int nextAt = ProductionMath.nextMilestone(r, s.level), from = ProductionMath.previousMilestone(r, s.level);
             if (nextAt > 0) {
@@ -208,18 +212,18 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                 title = "Talents";
                 note = owed == 1 ? "A talent card is waiting for you." : owed + " talent cards are waiting for you.";
                 rows.add(new Row("Choose a talent", "A milestone was reached. Pick one of three cards.", "Choose", "Talent", true).icon("Ingredient_Bar_Gold"));
-                for (String id : s.talents) { var card = p.card(id); if (card != null) rows.add(Row.plain(card.name() + "   " + pathName(card.path()), card.text()).icon(pathItem(card.path()))); }
+                for (String id : s.talents) { var card = p.card(id); if (card != null) rows.add(Row.plain(card.name() + "   " + pathName(card.path()), card.text()).icon(p.pathItem(card.path()))); }
             } else if (tab.equals("Talents")) {
                 title = "Talents";
                 note = "Bounty " + Professions.held(p, s, "bounty") + ", Fortune " + Professions.held(p, s, "fortune") + ", Vigor " + Professions.held(p, s, "vigor")
                     + ". Three cards of one path give its set bonus.";
-                for (String id : s.talents) { var card = p.card(id); if (card != null) rows.add(Row.plain(card.name() + "   " + pathName(card.path()), card.text()).icon(pathItem(card.path()))); }
+                for (String id : s.talents) { var card = p.card(id); if (card != null) rows.add(Row.plain(card.name() + "   " + pathName(card.path()), card.text()).icon(p.pathItem(card.path()))); }
                 if (s.talents.isEmpty()) rows.add(Row.plain("No talents yet", "The first card is dealt at level " + r.milestones()[0] + "."));
                 else { double cost = runtime.reshuffleCost(station); rows.add(new Row("Reshuffle", "Hand every card back and choose again.", ProductionMath.format(cost), "Reshuffle", s.purse >= cost).icon("Rail_Kart")); }
             } else if (tab.equals("Album")) {
                 title = "Album   " + s.finds.size() + " of " + p.finds().size();
                 note = "Rare finds turn up now and then and come out when you collect. Each one adds 1% output for good.";
-                for (var find : p.finds()) rows.add(s.finds.contains(find.id()) ? Row.plain(find.name(), find.text()).icon(find.item()) : Row.plain("Not found yet", "Keep the mine working."));
+                for (var find : p.finds()) rows.add(s.finds.contains(find.id()) ? Row.plain(find.name(), find.text()).icon(find.item()) : Row.plain("Not found yet", p.harvest() ? "Keep the plot growing." : "Keep the mine working."));
             } else if (tab.equals("Orders")) {
                 var plot = runtime.plot(station.row.plot);
                 synchronized (plot) {
@@ -257,7 +261,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                     int rank = s.tools[i];
                     boolean maxed = rank >= r.toolRanks();
                     double cost = ProductionMath.toolCost(r, rank);
-                    rows.add(new Row(p.tools().get(i) + "   rank " + rank + " of " + r.toolRanks(), TOOL_ROLES[i] + ".", maxed ? "Max" : ProductionMath.format(cost) + " " + p.unit(), "Tool:" + i, !maxed && s.purse >= cost).icon(p.toolItems().get(i)));
+                    rows.add(new Row(p.tools().get(i) + "   rank " + rank + " of " + r.toolRanks(), (i == ProductionRules.FORTUNE && p.harvest() ? HARVEST_LUCK_ROLE : TOOL_ROLES[i]) + ".", maxed ? "Max" : ProductionMath.format(cost) + " " + p.unit(), "Tool:" + i, !maxed && s.purse >= cost).icon(p.toolItems().get(i)));
                 }
             }
         }
@@ -275,7 +279,6 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         c.set("#StatLabel" + slot + ".TextSpans", Message.raw(label));
     }
 
-    private static String pathItem(String path) { return PATH_ITEMS[Math.max(0, Profession.PATHS.indexOf(path))]; }
 
     private static String pathName(String path) { return PATH_NAMES[Math.max(0, Profession.PATHS.indexOf(path))]; }
 
@@ -289,33 +292,40 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             if (action.equals("Close")) { close(); return; }
             if (action.startsWith("Tab")) { tab = action.substring(3); rebuild(); return; }
             if (!manages) return;
-            if (action.startsWith("Buy")) {
-                int count = action.equals("Buy1") ? 1 : action.equals("Buy10") ? 10 : 10_000;
-                int[] bought = runtime.upgrade(station, count);
-                if (bought[0] > 0) {
-                    ProductionActions.note(playerRef, Math.min(ProductionActions.NOTES, 3 + bought[0]));
-                    if (bought[1] > 0) {
-                        milestone(world);
-                        if (ProductionTalentPage.owed(runtime, station)) { ProductionTalentPage.open(runtime, ref, store, playerRef, station); return; }
-                    }
-                }
-            } else if (action.startsWith("Tool:")) {
-                if (runtime.tool(station, Integer.parseInt(action.substring(5)))) ProductionActions.note(playerRef, 8);
-            } else if (action.equals("Talent")) {
-                if (ProductionTalentPage.owed(runtime, station)) { ProductionTalentPage.open(runtime, ref, store, playerRef, station); return; }
-            } else if (action.equals("Reshuffle")) {
-                runtime.reshuffle(station);
-            } else if (action.startsWith("Estate:")) {
-                if (runtime.estate(station.row.plot, Integer.parseInt(action.substring(7)))) ProductionActions.note(playerRef, 10);
-            } else if (action.equals("Rebuild")) {
-                if (runtime.rebuild(station)) {
-                    ProductionActions.sound(playerRef, "SFX_Discovery_Z1_Medium");
-                    ProductionHud.banner(playerRef, "RENOWN", "Rebuilt from level 1 with a new star", 4);
-                    runtime.visuals.showTier(world, station, playerRef.getUuid());
+            runtime.checkUse(world, station, playerRef, allowed -> {
+                if (allowed && !isDismissed() && ref.isValid()) manage(ref, store, action);
+            });
+        });
+    }
+
+    private void manage(Ref<EntityStore> ref, Store<EntityStore> store, String action) {
+        var world = store.getExternalData().getWorld();
+        if (action.startsWith("Buy")) {
+            int count = action.equals("Buy1") ? 1 : action.equals("Buy10") ? 10 : 10_000;
+            int[] bought = runtime.upgrade(station, count);
+            if (bought[0] > 0) {
+                ProductionActions.note(playerRef, Math.min(ProductionActions.NOTES, 3 + bought[0]));
+                if (bought[1] > 0) {
+                    milestone(world);
+                    if (ProductionTalentPage.owed(runtime, station)) { ProductionTalentPage.open(runtime, ref, store, playerRef, station); return; }
                 }
             }
-            rebuild();
-        });
+        } else if (action.startsWith("Tool:")) {
+            if (runtime.tool(station, Integer.parseInt(action.substring(5)))) ProductionActions.note(playerRef, 8);
+        } else if (action.equals("Talent")) {
+            if (ProductionTalentPage.owed(runtime, station)) { ProductionTalentPage.open(runtime, ref, store, playerRef, station); return; }
+        } else if (action.equals("Reshuffle")) {
+            runtime.reshuffle(station);
+        } else if (action.startsWith("Estate:")) {
+            if (runtime.estate(station.row.plot, Integer.parseInt(action.substring(7)))) ProductionActions.note(playerRef, 10);
+        } else if (action.equals("Rebuild")) {
+            if (runtime.rebuild(station)) {
+                ProductionActions.sound(playerRef, "SFX_Discovery_Z1_Medium");
+                ProductionHud.banner(playerRef, "RENOWN", "Rebuilt from level 1 with a new star", 4);
+                runtime.visuals.showTier(world, station, playerRef.getUuid());
+            }
+        }
+        rebuild();
     }
 
     /** A new tier: the banner, the fanfare, and the station itself rebuilt in its richer look. */

@@ -2,6 +2,8 @@ package com.hexvane.eterniamod.production;
 
 import com.hexvane.eterniamod.hub.EterniaWorldRegistries;
 import com.hexvane.eterniamod.production.ProductionRuntime.Station;
+import com.hexvane.eterniamod.housing.HousingAccess;
+import com.hexvane.eterniamod.domain.Owner;
 import com.hexvane.eterniamod.ui.UiAnchors;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.entity.entities.Player;
@@ -79,14 +81,20 @@ final class ProductionHud extends CustomUIHud {
             var plot = manager.plotAtColumn((int) Math.floor(position.x), (int) Math.floor(position.z));
             var slots = new ArrayList<Slot>();
             if (plot != null) for (Station s : runtime.stationsOf(plot.getPlotId())) {
-                if (slots.size() >= SLOTS || !runtime.manages(world, s, player.getUuid())) continue;
+                if (slots.size() >= SLOTS) break;
+                if (!Owner.player(player.getUuid()).key().equals(s.row.owner)) {
+                    var owner = HousingAccess.owner(plot);
+                    if (owner == null || !runtime.hudAccess.visible(
+                        new StationHudAccess.Visitor(owner, plot.getPlotId(), player.getUuid()))) continue;
+                }
                 Profession p = runtime.profession(s);
                 synchronized (s) {
                     var mods = runtime.mods(s);
                     double cap = ProductionMath.cap(runtime.rules, p, s.row.progress, mods);
                     double fill = cap <= 0 ? 0 : Math.clamp(s.row.progress.stockpile / cap, 0, 1);
                     boolean full = s.row.progress.full;
-                    String state = s.golden > 0 ? "Golden moment" : full ? "Full" : s.row.progress.veinLeft > 0 ? "Vein struck"
+                    String state = s.golden > 0 ? "Golden moment" : full ? "Full" : s.row.progress.veinLeft > 0 && !p.harvest() ? "Vein struck"
+                        : p.harvest() && ProductionMath.harvestIn(runtime.rules, s.row.progress, mods) <= 1 ? "Harvest Day next"
                         : (int) Math.floor(fill * 100) + "%";
                     slots.add(new Slot(p.station(), state, fill, full || s.golden > 0));
                     View v = view(player.getUuid());

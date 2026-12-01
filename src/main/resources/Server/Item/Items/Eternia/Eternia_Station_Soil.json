@@ -1,0 +1,60 @@
+{
+  "TranslationProperties": {
+    "Name": "eternia_production.items.Eternia_Station_Soil.name",
+    "Description": "eternia_production.items.Eternia_Station_Soil.description"
+  },
+  "Icon": "Icons/ItemsGenerated/Soil_Dirt_Tilled.png",
+  "Categories": [
+    "Furniture.Misc"
+  ],
+  "Set": "Eternia",
+  "Recipe": null,
+  "MaxStack": 1,
+  "Quality": "Technical",
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Cube",
+    "Group": "Dirt",
+    "Textures": [
+      {
+        "Down": "BlockTextures/Soil_Dirt_Tilled_Side.png",
+        "Sides": "BlockTextures/Soil_Dirt_Tilled_Side.png",
+        "Up": "BlockTextures/Soil_Dirt_Tilled.png",
+        "Weight": 1
+      }
+    ],
+    "State": {
+      "Definitions": {
+        "Watered": {
+          "Textures": [
+            {
+              "Down": "BlockTextures/Soil_Dirt_Tilled_Side.png",
+              "Sides": "BlockTextures/Soil_Dirt_Tilled_Side.png",
+              "Up": "BlockTextures/Soil_Dirt_Tilled_Watered.png",
+              "Weight": 1
+            }
+          ]
+        }
+      }
+    },
+    "BlockParticleSetId": "Dirt",
+    "ParticleColor": "#624220",
+    "BlockSoundSetId": "Dirt",
+    "PhysicalMaterialId": "Dirt",
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Unbreakable"
+      }
+    }
+  },
+  "PlayerAnimationsId": "Block",
+  "Tags": {
+    "Type": [
+      "Furniture"
+    ],
+    "Family": [
+      "Eternia"
+    ]
+  },
+  "ItemSoundSetId": "ISS_Blocks_Soft"
+}

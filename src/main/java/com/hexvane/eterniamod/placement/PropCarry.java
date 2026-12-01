@@ -103,6 +103,7 @@ public final class PropCarry {
 
     /** Moves the hologram under the crosshair and refreshes the outline and hints. */
     static void follow(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store, @Nonnull PlayerRef player) {
+        if (PropWork.pending(player.getUuid())) return;
         PropPlacementSession session = PropPlacementSessions.get(player.getUuid());
         if (session == null || session.getWorld() != store.getExternalData().getWorld()) {
             stop(ref, store, player);
@@ -240,9 +241,8 @@ public final class PropCarry {
         EterniaModPlugin plugin = EterniaModPlugin.get();
         HubPlotRecord plot = plot(session);
         if (plugin == null || plot == null) return "notInPlot";
-        var custody = session.getCustodyOwner() != null ? session.getCustodyOwner() : HousingAccess.owner(plot);
-        if (!HousingCustody.previewCan(plugin, plot, actor, custody, HousingCustody.PLACE)) return "notYourPlot";
-        return PropPlacementValidator.preview(session.getWorld(), plot, actor, session.getAnchor(), session.getPrefabYaw(), def);
+        if (!session.previewAllowed(plugin,plot,actor,EterniaWorldRegistries.getOrCreateHubPlotManager(session.getWorld(),plugin).getRevision(),def)) return "notYourPlot";
+        return PropPlacementValidator.geometry(session.getWorld(),plot,session.getAnchor(),session.getPrefabYaw(),def);
     }
 
     /** Rotate key: a quarter turn, keeping the prop under the crosshair. */
@@ -264,23 +264,15 @@ public final class PropCarry {
             stop(ref, store, player);
             return;
         }
-        follow(ref, store, player);
-        PropDefinition def = plugin.getPropCatalog().get(session.getPropId());
-        if (def == null) return;
-        String error = validate(session, def, player.getUuid());
-        if (error != null) {
-            Message why = PlacementText.message(error);
-            if (why != null) player.sendMessage(why);
-            return;
-        }
-        // The copies go before the real thing is placed where they stand; the next follow brings them back on failure.
-        PropCarryGhost.clear(store.getExternalData().getWorld(), player.getUuid());
-        if (!PropPlacementCommit.place(ref, store, session, plugin)) {
-            player.sendMessage(Message.translation("eterniamod_common.eterniamod.common.propPlaceFailed"));
-            return;
-        }
-        player.sendMessage(Message.translation("eterniamod_common.eterniamod.common.propPlaced"));
-        end(ref, store, player);
+        if (PropWork.pending(player.getUuid()) || !carrying(ref,store)) return;
+        follow(ref,store,player);
+        if (PropPlacementSessions.get(player.getUuid()) != session) return;
+        PropCarryGhost.clear(session.getWorld(), player.getUuid());
+        PropPlacementCommit.place(ref,store,session,plugin).thenAcceptAsync(placed -> {
+            if (!ref.isValid() || PropPlacementSessions.get(player.getUuid()) != session) return;
+            player.sendMessage(Message.translation(placed ? "eterniamod_common.eterniamod.common.propPlaced" : "eterniamod_common.eterniamod.common.propPlaceFailed"));
+            if (placed) end(ref,store,player);
+        },session.getWorld());
     }
 
     /** Put away key: ends carry mode without placing anything. */

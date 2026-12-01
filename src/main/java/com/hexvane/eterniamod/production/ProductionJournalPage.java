@@ -41,6 +41,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         "Rare finds and golden moments come more often with each rank.",
         "Hand work is 10% stronger, with 30 more energy a day, each rank."};
     private static final Map<UUID, ProductionJournalPage> OPEN = new ConcurrentHashMap<>();
+    private static final ProductionUpdates<ProductionJournalPage> updates = new ProductionUpdates<>();
 
     private final ProductionRuntime runtime;
     /** The stations shown, in the order of their rows. Fixed while the page is open so buttons keep their meaning. */
@@ -71,8 +72,8 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
             ProductionJournalPage page = entry.getValue();
             if (page.isDismissed()) { OPEN.remove(entry.getKey(), page); continue; }
             try {
-                page.world.execute(() -> {
-                    if (page.isDismissed()) return;
+                updates.submit(page, page.world, () -> page.runtime.running() && page.world.isAlive(), () -> {
+                    if (!page.world.isInThread() || page.isDismissed()) return;
                     var update = new UICommandBuilder();
                     page.numbers(update);
                     page.sendUpdate(update, null, false);
@@ -172,7 +173,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
                 c.set(row + " #SjItem.ItemId", p.good(tier).item());
                 c.set(row + " #SjName.TextSpans", Message.raw(p.station()));
                 c.set(row + " #SjRate.TextSpans", Message.raw(ProductionMath.format(perMinute) + " " + p.unit() + " each minute"));
-                c.set(row + " #SjSub.TextSpans", Message.raw("Level " + s.level + "  ·  Mining " + p.good(tier).name()
+                c.set(row + " #SjSub.TextSpans", Message.raw("Level " + s.level + "  ·  " + p.doing() + " " + p.good(tier).name()
                     + (s.renown > 0 ? "  ·  " + s.renown + " Renown" : "")));
                 c.setObject(row + " #SjFill.Anchor", UiAnchors.size((int) Math.round(BAR * fill), 18));
                 c.set(row + " #SjStock.TextSpans", Message.raw(ProductionMath.format(s.stockpile) + " of " + ProductionMath.format(cap) + " in the stockpile"
@@ -183,7 +184,8 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
                     : s.full ? "Full. Walk over and collect it."
                     : owed > 0 ? "A talent card is waiting. Press Upgrades to choose."
                     : s.frenzySeconds > 0 ? "Frenzy: seven times the output."
-                    : s.veinLeft > 0 ? "Vein struck: " + s.veinLeft + " rich loads to come."
+                    : s.veinLeft > 0 && !p.harvest() ? "Vein struck: " + s.veinLeft + " rich loads to come."
+                    : p.harvest() && ProductionMath.harvestIn(r, s, mods) <= 1 ? ProductionMath.quirkStatus(r, p, s, mods)
                     : afford > 0 ? "You can afford " + afford + (afford == 1 ? " level." : " levels.")
                     : !station.running ? "Resting." : "Working.";
                 c.set(row + " #SjStatus.TextSpans", Message.raw(status).color(station.golden > 0 || s.full || owed > 0 ? "#d8b66b" : "#85c5b3"));

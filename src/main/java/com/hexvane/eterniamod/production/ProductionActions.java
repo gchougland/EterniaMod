@@ -35,7 +35,13 @@ final class ProductionActions {
     private ProductionActions() {}
 
     static void use(ProductionRuntime runtime, World world, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, Station s, String action) {
-        boolean manages = runtime.manages(world, s, player.getUuid());
+        runtime.checkUse(world, s, player, manages -> {
+            if (ref.isValid() && ref.equals(player.getReference()) && !s.busy)
+                useChecked(runtime, world, ref, store, player, s, action, manages);
+        });
+    }
+
+    private static void useChecked(ProductionRuntime runtime, World world, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, Station s, String action, boolean manages) {
         if (s.golden > 0 && manages) { golden(runtime, world, ref, store, player, s); return; }
         switch (action) {
             case "WORK" -> { if (manages) work(runtime, ref, store, player, s); else notOwner(player); }
@@ -63,7 +69,9 @@ final class ProductionActions {
         var marks = runtime.visuals.marks(s);
         Vector3d from = marks.vein() == null ? runtime.visuals.pitAt(s) : new Vector3d(s.x + marks.vein().x + 0.5, s.y + marks.vein().y + 1.1, s.z + marks.vein().z + 0.5);
         mote(store, ref, p.good(tier).item(), from, 0.35f);
-        ParticleUtil.spawnParticleEffect("Block_Break_Dust", from, store);
+        var layout = p.layout();
+        ParticleUtil.spawnParticleEffect(layout.workParticles() != null ? layout.workParticles() : "Block_Break_Dust", from, store);
+        if (layout.handSound() != null) StationVisuals.sound(store, layout.handSound(), from);
         note(player, 1 + (int) Math.round(rush * (NOTES - 1)));
         ProductionHud.rush(player, rush, runtime.energyLeft(s));
         ProductionHud.haul(player, "+" + ProductionMath.format(goods), p.unit() + " by hand", "", 1.2);

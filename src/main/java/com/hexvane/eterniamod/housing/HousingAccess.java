@@ -30,9 +30,29 @@ public final class HousingAccess {
         boolean guest=capability.equals("housing.door.use")&&com.hexvane.eterniamod.inventory.ui.NativeShopTravel.isGuest(player,plot);
         // Doors, beds and benches change nothing a recovery depends on, so an unfinished operation never shuts you out.
         boolean use=USE_DURING_LOCK.contains(capability);
-        var services=plugin.getServices();java.util.function.Supplier<Boolean> read=()->(use||!locked(services,owner,property))
-            &&(owner.equals(Owner.player(player))||guest||owner.kind()==Owner.Kind.GUILD&&services.guilds().can(player,owner.id(),capability)
-                ||owner.kind()==Owner.Kind.PLAYER&&services.friends().allows(owner.id(),player,capability));
+        var services=plugin.getServices();java.util.function.Supplier<Boolean> read=()->allowed(services,owner,property,player,capability,use,guest);
         return preview?services.readView(new AccessKey(owner,property,player,capability,guest),java.time.Duration.ofSeconds(5),read):services.batch(read);
+    }
+
+    /** For station access reads using immutable identities captured on the world thread. */
+    public static boolean needsStationAccessCheck(Owner owner, UUID player) {
+        return owner != null && (owner.kind() == Owner.Kind.GUILD || owner.equals(Owner.player(player))
+            || owner.kind() == Owner.Kind.PLAYER && FriendService.needed("housing.prop.place") != null);
+    }
+
+    public static boolean canManageStations(EterniaServices services, Owner owner, UUID property, UUID player) {
+        return allowed(services, owner, property, player, "housing.prop.place", false, false);
+    }
+
+    public static boolean canPreviewPacking(EterniaServices services, Owner owner, UUID property, UUID player) {
+        return allowed(services, owner, property, player, HousingCustody.PACK, false, false);
+    }
+
+    private static boolean allowed(EterniaServices services, Owner owner, UUID property, UUID player,
+                                   String capability, boolean use, boolean guest) {
+        return owner != null && (use || !locked(services, owner, property))
+            && (owner.equals(Owner.player(player)) || guest
+                || owner.kind() == Owner.Kind.GUILD && services.guilds().can(player, owner.id(), capability)
+                || owner.kind() == Owner.Kind.PLAYER && services.friends().allows(owner.id(), player, capability));
     }
 }

@@ -1,0 +1,88 @@
+{
+  "TranslationProperties": {
+    "Name": "eternia_production.items.Eternia_Station_Crop_Pumpkin.name",
+    "Description": "eternia_production.items.Eternia_Station_Crop.description"
+  },
+  "Icon": "Icons/ItemsGenerated/Plant_Crop_Pumpkin.png",
+  "Categories": [
+    "Furniture.Misc"
+  ],
+  "Set": "Eternia",
+  "Recipe": null,
+  "MaxStack": 1,
+  "Quality": "Technical",
+  "BlockType": {
+    "Material": "Empty",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Resources/Ingredients/Pumpkin.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Resources/Ingredients/Pumpkin_default.png",
+        "Weight": 1
+      }
+    ],
+    "CustomModelScale": 0.8,
+    "HitboxType": "Plant_Medium",
+    "ParticleColor": "#1e951c",
+    "RandomRotation": "YawStep90",
+    "BlockParticleSetId": "Grass",
+    "BlockSoundSetId": "Plant",
+    "PhysicalMaterialId": "Foliage",
+    "State": {
+      "Definitions": {
+        "Stage1": {
+          "CustomModel": "Resources/Ingredients/Pumpkin_01.blockymodel",
+          "CustomModelTexture": [
+            {
+              "Texture": "Resources/Ingredients/Pumpkin_01_Texture.png",
+              "Weight": 1
+            }
+          ],
+          "CustomModelScale": 0.8,
+          "HitboxType": "Plant_Small",
+          "ParticleColor": "#659100"
+        },
+        "Stage2": {
+          "CustomModel": "Resources/Ingredients/Pumpkin_02.blockymodel",
+          "CustomModelTexture": [
+            {
+              "Texture": "Resources/Ingredients/Pumpkin_02_Texture.png",
+              "Weight": 1
+            }
+          ],
+          "CustomModelScale": 0.8,
+          "HitboxType": "Pumpkin_Baby",
+          "ParticleColor": "#f9cd36"
+        },
+        "Stage3": {
+          "CustomModel": "Resources/Ingredients/Pumpkin.blockymodel",
+          "CustomModelTexture": [
+            {
+              "Texture": "Resources/Ingredients/Pumpkin_03.png",
+              "Weight": 1
+            }
+          ],
+          "CustomModelScale": 0.6,
+          "HitboxType": "Pumpkin_Young",
+          "ParticleColor": "#f1951e"
+        }
+      }
+    },
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Unbreakable"
+      }
+    }
+  },
+  "PlayerAnimationsId": "Block",
+  "Tags": {
+    "Type": [
+      "Furniture"
+    ],
+    "Family": [
+      "Eternia"
+    ]
+  },
+  "ItemSoundSetId": "ISS_Items_Foliage"
+}

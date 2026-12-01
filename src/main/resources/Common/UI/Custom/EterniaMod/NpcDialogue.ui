@@ -13,5 +13,10 @@ Group {
       $T.@TextButton #Continue { Anchor: (Width: 360); Text: "Continue"; }
       Label #PageCount { FlexWeight: 1; Text: ""; Style: (...$T.@MutedStyle, HorizontalAlignment: End, VerticalAlignment: Center); }
     }
+    Group #SkipRow { LayoutMode: Left; Anchor: (Height: 44, Top: 10); Visible: false;
+      Group { FlexWeight: 1; }
+      $T.@SecondaryTextButton #Skip { Anchor: (Width: 640); Text: ""; }
+      Group { FlexWeight: 1; }
+    }
   }
 }

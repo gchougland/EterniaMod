@@ -114,6 +114,23 @@ public final class HexLandView {
     /** Not street, owned, reserved or blocked. */
     public boolean isFree(HexCoord cell) { return land().free(cell); }
 
+    /**
+     * The free hexagon beside a road closest to a point (block columns), where a new plot could start; empty when the
+     * world has none left. Reads only this in-memory view.
+     */
+    public java.util.Optional<HexCoord> nearestFreeFrontage(double x, double z) {
+        HexCoord best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (HexCoord road : street) {
+            for (HexCoord cell : road.neighbors()) {
+                if (street.contains(cell) || !isFree(cell)) continue;
+                double dx = lattice.centerX(cell) - x, dz = lattice.centerZ(cell) - z, d = dx * dx + dz * dz;
+                if (d < bestDistance) { bestDistance = d; best = cell; }
+            }
+        }
+        return java.util.Optional.ofNullable(best);
+    }
+
     /** The land as {@link HexClaimRules} sees it, for previews with the exact commit rules. */
     public HexClaimRules.Land land() {
         HexClaimRules.Land l = land;

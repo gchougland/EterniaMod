@@ -34,9 +34,15 @@ public final class PropPlacementValidator {
         if (plugin == null || !(preview?com.hexvane.eterniamod.housing.HousingAccess.previewCan(plugin,plot,playerUuid,"housing.prop.place"):com.hexvane.eterniamod.housing.HousingAccess.can(plugin,plot,playerUuid,"housing.prop.place"))) {
             return "notYourPlot";
         }
+        if(def.getId().equals("guild_waygate")&&!com.hexvane.eterniamod.runtime.GuildWaygate.canPlace(plugin,plot,com.hexvane.eterniamod.housing.HousingAccess.owner(plot),preview))return "notYourPlot";
+        if (def.getCategory().equals("addition") && !(preview?com.hexvane.eterniamod.housing.HousingAccess.previewCan(plugin,plot,playerUuid,"housing.addition"):com.hexvane.eterniamod.housing.HousingAccess.can(plugin,plot,playerUuid,"housing.addition"))) return "notYourPlot";
+        return geometry(world,plot,previewSignAnchor,prefabYaw,def);
+    }
+
+    public static String geometry(World world, HubPlotRecord plot, Vector3i previewSignAnchor, Rotation prefabYaw, PropDefinition def) {
+        var plugin = com.hexvane.eterniamod.EterniaModPlugin.get();
         String prefabKey = HexPlacement.isGenerator(def) ? com.hexvane.eterniamod.production.StationPlacement.prefab(def, previewSignAnchor.y - com.hexvane.eterniamod.EterniaModConstants.PLOT_SIGN_BLOCK_Y_ABOVE_LOGICAL_ANCHOR) : def.getPrefabPath();
         Path prefabPath = PrefabResolveUtil.resolvePrefabPath(prefabKey);
-        if(def.getId().equals("guild_waygate")&&!com.hexvane.eterniamod.runtime.GuildWaygate.canPlace(plugin,plot,com.hexvane.eterniamod.housing.HousingAccess.owner(plot),preview))return "notYourPlot";
         if (prefabPath == null) {
             return "prefabMissing";
         }
@@ -49,7 +55,6 @@ public final class PropPlacementValidator {
         HubPlotFootprint plotFp = plot.getFootprint();
         if (def.getCategory().equals("addition")) {
             if (!plot.hasBuilding()) return "needsHouse";
-            if (!(preview?com.hexvane.eterniamod.housing.HousingAccess.previewCan(plugin,plot,playerUuid,"housing.addition"):com.hexvane.eterniamod.housing.HousingAccess.can(plugin,plot,playerUuid,"housing.addition"))) return "notYourPlot";
             if (plot.isHex()) {
                 String hex = HexPlacement.structure(plot.getCells(), HexPlacement.rect(propFp), plugin.getInfrastructure().structureRoads(world.getName()), com.hexvane.eterniamod.hexplots.HexPlotSettings.current().houseSetback());
                 if (hex != null) return hex;

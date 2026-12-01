@@ -56,18 +56,41 @@ public final class ProductionStore {
     }
 
     public void save(StationRow s) {
-        var fields = fields(s);
-        s.revision = store.transaction(tx -> tx.save(STATIONS, s.id.toString(), current(tx, STATIONS, s.id.toString(), s.revision), fields)).revision();
+        s.revision = saveFields(STATIONS, s.id, fields(s));
     }
 
     public void save(PlotRow p) {
-        var fields = fields(p);
-        p.revision = store.transaction(tx -> tx.save(PLOTS, p.id.toString(), current(tx, PLOTS, p.id.toString(), p.revision), fields)).revision();
+        p.revision = saveFields(PLOTS, p.id, fields(p));
     }
 
     /** The runtime is the only writer, so a stale revision means an earlier save's answer was lost: take the stored one. */
-    private static long current(TransactionalStore.Transaction tx, String namespace, String key, long believed) {
-        return tx.find(namespace, key).map(TransactionalStore.Row::revision).orElse(0L);
+    private long saveFields(String namespace, UUID id, Map<String,String> snapshot) {
+        String key = id.toString();
+        return store.transaction(tx -> tx.save(namespace, key,
+            tx.find(namespace, key).map(TransactionalStore.Row::revision).orElse(0L), snapshot)).revision();
+    }
+
+    /** The single writer snapshots under the simulation lock and releases it before database I/O. */
+    void saveDirty(ProductionRuntime.Station station) {
+        Map<String,String> snapshot;
+        synchronized (station) {
+            if (!station.dirty) return;
+            snapshot = fields(station.row);
+            station.dirty = false;
+        }
+        try { station.row.revision = saveFields(STATIONS, station.id(), snapshot); }
+        catch (RuntimeException failure) { station.dirty = true; throw failure; }
+    }
+
+    void saveDirty(ProductionRuntime.PlotState plot) {
+        Map<String,String> snapshot;
+        synchronized (plot) {
+            if (!plot.dirty) return;
+            snapshot = fields(plot.row);
+            plot.dirty = false;
+        }
+        try { plot.row.revision = saveFields(PLOTS, plot.row.id, snapshot); }
+        catch (RuntimeException failure) { plot.dirty = true; throw failure; }
     }
 
     // ---- rows to objects and back ----
@@ -84,6 +107,7 @@ public final class ProductionStore {
         f.put("talents", String.join(",", p.talents)); f.put("reshuffles", Integer.toString(p.reshuffles));
         f.put("finds", String.join(",", p.finds)); f.put("waiting", String.join(",", p.waitingFinds));
         f.put("cycles", Long.toString(p.cycles)); f.put("vein", Integer.toString(p.veinLeft));
+        f.put("harvest", Integer.toString(p.harvestLeft));
         return f;
     }
 
@@ -105,6 +129,7 @@ public final class ProductionStore {
         p.talents.addAll(list(row.value("talents"))); p.reshuffles = (int) number(row, "reshuffles", 0);
         p.finds.addAll(list(row.value("finds"))); p.waitingFinds.addAll(list(row.value("waiting")));
         p.cycles = number(row, "cycles", 0); p.veinLeft = (int) number(row, "vein", 0);
+        p.harvestLeft = (int) number(row, "harvest", 0);
         return s;
     }
 

@@ -15,6 +15,10 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
 import java.io.*;
+import static com.hexvane.eterniamod.placement.PropWork.world;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import com.hypixel.hytale.math.util.ChunkUtil;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.bson.*;
@@ -88,9 +92,9 @@ public final class NativePlacementTransactions {
         var before=store.load(new SnapshotFiles.Saved(item.nativeData().get("before"),item.nativeData().get("beforeHash")));
         var placedAfter=store.load(new SnapshotFiles.Saved(item.nativeData().get("after"),item.nativeData().get("afterHash")));
         var mask=NativeRelocationCoordinator.difference(placedAfter.document(),before.document());
-        var captured=store.capture(world,before.bounds(),before.mask(),Set.of(),false,false);
+        var captured=world(world, () -> store.capture(world,before.bounds(),before.mask(),Set.of(),false,false));
         try{NativeRelocationCoordinator.requireSameBlocks(captured,placedAfter.document(),mask);}catch(IllegalStateException differs){return true;}
-        return !entityIds(placedAfter.document(),item.id()).equals(liveEntityIds(world,before,item.id()));
+        return !entityIds(placedAfter.document(),item.id()).equals(world(world, () -> liveEntityIds(world,before,item.id())));
     }
     /** UUIDs of an object's entities as recorded when it was placed. */
     private static Set<UUID> entityIds(org.bson.BsonDocument placed,UUID instance){
@@ -121,13 +125,14 @@ public final class NativePlacementTransactions {
         var mask=NativeRelocationCoordinator.difference(placedAfter.document(),before.document());
         store.load(new SnapshotFiles.Saved(op.snapshotRef(),op.snapshotHash()));
         var restore=store.save(op.id()+"-pickup-finish.json",b,before.cells(),NativeRelocationCoordinator.onlyCapturedCells(before.document(),mask));
-        for(var ref:NativeSnapshotStore.entities(world,b,before.mask())){
-            var link=world.getEntityStore().getStore().getComponent(ref,EterniaPlacedInstance.getComponentType());
-            if(link!=null&&link.getInstanceId().equals(item.id()))NativeDecorativeEntities.remove(world,ref);
-        }
-        store.apply(world,restore,b.origin());store.verify(world,restore,b.origin(),Set.of(),false);flush(world,b);
+        world(world, () -> restoreGround(world, store, before, restore, item.id())).join();
+        flush(world,b);
         services.provenance().acknowledgePacked(item.id(),item.revision(),NativeRelocationCoordinator.reference(new SnapshotFiles.Saved(op.snapshotRef(),op.snapshotHash())));
-        var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);plot.removeProp(item.id());manager.updatePlot(plot);manager.saveIfDirty();
+        world(world, () -> {
+            var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+            var live=manager.getPlot(plot.getPlotId());
+            live.removeProp(item.id());manager.updatePlot(live);return manager.saveAsync();
+        }).join();
         var applied=services.journal().advance(op.id(),op.revision(),JournalService.State.WORLD_APPLIED);
         services.journal().advance(op.id(),applied.revision(),JournalService.State.COMPLETED);
     }
@@ -153,19 +158,25 @@ public final class NativePlacementTransactions {
      * clears its rooms. {@code fresh} places the catalog prefab even when a packed copy exists (a station changing tier).
      */
     public static Placed place(EterniaModPlugin plugin,World world,HubPlotRecord plot,UUID actor,String catalogId,Vector3i origin,Rotation yaw,IPrefabBuffer buffer,boolean house,Owner custodyOwner,boolean carve,boolean fresh) throws IOException {
+        return place(plugin,world,plot,actor,catalogId,origin,yaw,buffer,house,custodyOwner,carve,fresh,()->{});
+    }
+    public static Placed place(EterniaModPlugin plugin,World world,HubPlotRecord plot,UUID actor,String catalogId,Vector3i origin,Rotation yaw,IPrefabBuffer buffer,boolean house,Owner custodyOwner,boolean carve,boolean fresh,Runnable validateWorld) throws IOException {
         healPickups(plugin,world,plot);
         Owner owner=owner(plot);String content=(house?"eternia:house/":"eternia:prop/")+catalogId;
         var packed=plugin.getServices().batch(()->{
         requireActive(plugin,plot);
         if(!house&&catalogId.equals("guild_waygate")&&!com.hexvane.eterniamod.runtime.GuildWaygate.canPlace(plugin,plot,custodyOwner))throw new IllegalStateException("Place this portal on its guild estate with Guild Waygate unlocked.");
         if(!com.hexvane.eterniamod.housing.HousingAccess.can(plugin,plot,actor,house?"housing.structure":"housing.prop.place"))throw new IllegalStateException("Housing permission required");
+        var definition=house?null:plugin.getPropCatalog().get(catalogId);
+        if(definition!=null && "addition".equals(definition.getCategory()) && !com.hexvane.eterniamod.housing.HousingAccess.can(plugin,plot,actor,"housing.addition"))
+            throw new IllegalStateException("You need permission to place additions.");
         if(house&&!custodyOwner.equals(owner))throw new IllegalStateException("House unlock must belong to the property owner");
         if(!house)com.hexvane.eterniamod.housing.HousingCustody.require(plugin,plot,actor,custodyOwner,com.hexvane.eterniamod.housing.HousingCustody.PLACE);
         if(house&&(!plugin.getServices().ownership().owns(owner,content)||plot.hasBuilding()))throw new IllegalStateException("House unlock required and only one house may be placed");
         return plugin.getServices().provenance().ownedInstances(custodyOwner).stream().filter(i->i.contentId().equals(content)&&i.state().equals("PACKED")).findFirst().orElse(null);
         });
         var nativeStore=snapshots(plugin);UUID operation=UUID.randomUUID(),instance=packed!=null?packed.id():UUID.randomUUID();
-        var decorativeEntities=NativeDecorativeEntities.prepare(buffer,yaw,instance,catalogId,house);
+        var decorativeEntities=world(world, () -> NativeDecorativeEntities.prepare(buffer,yaw,instance,catalogId,house));
         int[] min={Integer.MAX_VALUE,Integer.MAX_VALUE,Integer.MAX_VALUE},max={Integer.MIN_VALUE,Integer.MIN_VALUE,Integer.MIN_VALUE};
         var call=new PrefabBufferCall(new FastRandom(),PrefabRotation.fromRotation(yaw));
         buffer.forEach(IPrefabBuffer.iterateAllColumns(),(x,y,z,b,h,s,r,f,t,fluid,level)->{
@@ -185,7 +196,7 @@ public final class NativePlacementTransactions {
         // Existing entities are never overwritten as a side effect of an ordinary placement.
         // Hex plots: the object box may reach past a stair edge; only the plot's own columns are read and written.
         var cells=plot.getCells();
-        var before=nativeStore.save(operation+"-before.json",bounds,cells,nativeStore.capture(world,bounds,ColumnMask.of(cells),Set.of(),true,false));
+        var before=nativeStore.save(operation+"-before.json",bounds,cells,world(world, () -> nativeStore.capture(world,bounds,ColumnMask.of(cells),Set.of(),true,false)));
         BlockSelection desired=SelectionPrefabSerializer.deserialize(before.document());
         buffer.forEach(IPrefabBuffer.iterateAllColumns(),(x,y,z,b,h,s,r,f,t,fluid,level)->{
             if(!carve&&b==0&&f==0&&fluid==0)return;
@@ -234,14 +245,37 @@ public final class NativePlacementTransactions {
             if(!house&&packed==null)plugin.getServices().ownership().releaseReservation(source);
             var current=journal.find(operation).orElseThrow();journal.advance(operation,current.revision(),JournalService.State.CANCELLED);throw failure;
         }
+        var mutationStarted = new AtomicBoolean();
         try {
-            nativeStore.apply(world,after,bounds.origin());nativeStore.verify(world,after,bounds.origin(),Set.of(instance),true);flush(world,bounds);
+            world(world, () -> {
+                validateWorld.run();
+                if (!before.document().equals(nativeStore.capture(world,bounds,ColumnMask.of(cells),Set.of(),true,false)))
+                    throw new IllegalStateException("The placement area changed.");
+                mutationStarted.set(true);
+                nativeStore.apply(world,after,bounds.origin());
+                nativeStore.verify(world,after,bounds.origin(),Set.of(instance),true);
+                return null;
+            });
+            flush(world,bounds);
             var data=Map.of("before",before.file().reference(),"beforeHash",before.file().sha256(),"after",after.file().reference(),"afterHash",after.file().sha256(),"kind",house?"HOUSE":"PROP","catalog",catalogId,"yaw",yaw.name(),"placedAt",Long.toString(System.currentTimeMillis()));
-            if(packed==null)plugin.getServices().provenance().recordVerifiedPlacement(instance,custodyOwner,actor,plot.getPlotId(),content,source,data,"native-placement:"+operation);
-            else plugin.getServices().provenance().acknowledgeRestored(instance,packed.revision(),plot.getPlotId(),data);
-            journal.advance(operation,op.revision(),JournalService.State.WORLD_APPLIED);
+            long revision = op.revision();
+            plugin.getServices().batch(() -> {
+                if(packed==null)plugin.getServices().provenance().recordVerifiedPlacement(instance,custodyOwner,actor,plot.getPlotId(),content,source,data,"native-placement:"+operation);
+                else plugin.getServices().provenance().acknowledgeRestored(instance,packed.revision(),plot.getPlotId(),data);
+                journal.advance(operation,revision,JournalService.State.WORLD_APPLIED);
+                return null;
+            });
             return new Placed(instance,before,after,operation,custodyOwner,source);
-        } catch(Throwable failure){lock(plugin,operation);plugin.getLogger().atWarning().withCause(failure).log("Placement %s did not finish",operation);throw new IllegalStateException("Placing did not finish. Nothing was lost. Try again in a moment.",failure);}
+        } catch(Throwable failure){
+            if (!mutationStarted.get()) {
+                plugin.getServices().batch(() -> {
+                    if (!house && packed == null) plugin.getServices().ownership().releaseReservation(source);
+                    cancel(plugin,operation);
+                    return null;
+                });
+                throw failure;
+            }
+            lock(plugin,operation);plugin.getLogger().atWarning().withCause(failure).log("Placement %s did not finish",operation);throw new IllegalStateException("Placing did not finish. Nothing was lost. Try again in a moment.",failure);}
     }
     /** The house standing on the plot: the most recently placed house record. */
     public static UUID house(EterniaModPlugin plugin,HubPlotRecord plot){
@@ -255,9 +289,15 @@ public final class NativePlacementTransactions {
     public static List<ProvenanceService.Instance> inTheWay(EterniaModPlugin plugin,HubPlotRecord plot,UUID instanceId) throws IOException {
         var services=plugin.getServices();var item=services.provenance().find(instanceId).orElseThrow(()->new IllegalStateException("Unproven legacy object cannot be packaged"));
         var store=snapshots(plugin);var b=store.load(new SnapshotFiles.Saved(item.nativeData().get("before"),item.nativeData().get("beforeHash"))).bounds();
+        return obstructions(plugin, item, b, store, services.provenance().instances(plot.getPlotId()));
+    }
+
+    private static List<ProvenanceService.Instance> obstructions(EterniaModPlugin plugin, ProvenanceService.Instance item,
+            NativeSnapshotStore.Bounds b, NativeSnapshotStore store, List<ProvenanceService.Instance> placed) throws IOException {
+        UUID instanceId = item.id();
         boolean house="HOUSE".equals(item.nativeData().get("kind"));long since=Long.parseLong(item.nativeData().getOrDefault("placedAt","0"));
         var out=new ArrayList<ProvenanceService.Instance>();
-        for(var other:services.provenance().instances(plot.getPlotId())) {
+        for(var other:placed) {
             if(other.id().equals(instanceId)||!other.state().equals("PLACED")||"HOUSE".equals(other.nativeData().get("kind"))||"PATH".equals(other.nativeData().get("kind")))continue;
             if(Long.parseLong(other.nativeData().getOrDefault("placedAt","9223372036854775807"))<since)continue;
             var definition=plugin.getPropCatalog().get(other.nativeData().get("catalog"));
@@ -280,55 +320,106 @@ public final class NativePlacementTransactions {
     }
     /** Player-facing callers pass the actor and re-resolve the original inventory owner at the instant of pickup. */
     public static UUID pickup(EterniaModPlugin plugin,World world,HubPlotRecord plot,UUID actor,UUID instanceId) throws IOException {
+        return pickup(plugin,world,plot,actor,instanceId,()->{});
+    }
+    public static UUID pickup(EterniaModPlugin plugin,World world,HubPlotRecord plot,UUID actor,UUID instanceId,Runnable validateWorld) throws IOException {
         healPickups(plugin,world,plot);
-        if(instanceId.equals(plot.getPlotId()))instanceId=house(plugin,plot);
-        requireActive(plugin,plot);var services=plugin.getServices();var item=services.provenance().find(instanceId).orElseThrow(()->new IllegalStateException("Unproven legacy object cannot be packaged"));
-        if(!item.state().equals("PLACED")||!item.propertyId().equals(plot.getPlotId()))throw new IllegalStateException("Placed object provenance does not match this property");
-        if(actor==null){if(!item.owner().equals(owner(plot)))throw new IllegalStateException("Guild custody pickup requires the authorized actor");}
-        else if("HOUSE".equals(item.nativeData().get("kind"))){if(!item.owner().equals(owner(plot))||!com.hexvane.eterniamod.housing.HousingAccess.can(plugin,plot,actor,"housing.structure"))throw new IllegalStateException("House ownership and structure permission are required");}
-        else com.hexvane.eterniamod.housing.HousingCustody.require(plugin,plot,actor,item.owner(),com.hexvane.eterniamod.housing.HousingCustody.PACK);
+        var services = plugin.getServices();
+        record Pickup(ProvenanceService.Instance item, List<ProvenanceService.Instance> placed) {}
+        UUID requested = instanceId;
+        var pickup = services.batch(() -> {
+            requireActive(plugin, plot);
+            UUID target = requested.equals(plot.getPlotId()) ? house(plugin, plot) : requested;
+            var item = services.provenance().find(target).orElseThrow(() -> new IllegalStateException("Unproven legacy object cannot be packaged"));
+            if (!item.state().equals("PLACED") || !item.propertyId().equals(plot.getPlotId()))
+                throw new IllegalStateException("Placed object provenance does not match this property");
+            if (actor == null) {
+                if (!item.owner().equals(owner(plot))) throw new IllegalStateException("Guild custody pickup requires the authorized actor");
+            } else if ("HOUSE".equals(item.nativeData().get("kind"))) {
+                if (!item.owner().equals(owner(plot)) || !com.hexvane.eterniamod.housing.HousingAccess.can(plugin, plot, actor, "housing.structure"))
+                    throw new IllegalStateException("House ownership and structure permission are required");
+            } else {
+                com.hexvane.eterniamod.housing.HousingCustody.require(plugin, plot, actor, item.owner(), com.hexvane.eterniamod.housing.HousingCustody.PACK);
+            }
+            return new Pickup(item, services.provenance().instances(plot.getPlotId()));
+        });
+        var item = pickup.item();
+        instanceId = item.id();
         var store=snapshots(plugin);var before=store.load(new SnapshotFiles.Saved(item.nativeData().get("before"),item.nativeData().get("beforeHash")));var b=before.bounds();
-        var first=inTheWay(plugin,plot,instanceId);
+        var placed = pickup.placed();
+        var first=obstructions(plugin,item,b,store,placed);
         if(!first.isEmpty()){var o=first.get(0);throw new IllegalStateException(name(plugin,o)+" stands in the way and has to be packed first.");}
         var placedAfter=store.load(new SnapshotFiles.Saved(item.nativeData().get("after"),item.nativeData().get("afterHash")));
         var mask=NativeRelocationCoordinator.difference(placedAfter.document(),before.document());
         // Other placed objects on the plot may share this area (a shelf inside a house); their entities are known, not strangers.
-        var known=new HashSet<UUID>();for(var other:services.provenance().instances(plot.getPlotId()))if(other.state().equals("PLACED"))known.add(other.id());known.add(instanceId);
-        var captured=store.capture(world,b,before.mask(),known,true,false);
+        var known=new HashSet<UUID>();for(var other:placed)if(other.state().equals("PLACED"))known.add(other.id());known.add(instanceId);
+        var captured=world(world, () -> store.capture(world,b,before.mask(),known,true,false));
         try{NativeDecorativeEntities.requireIdentity(placedAfter.document(),captured,instanceId);}catch(IllegalStateException moved){plugin.getLogger().atWarning().log("Pickup of %s: %s; packing it as it is",instanceId,moved.getMessage());}
         try{NativeRelocationCoordinator.requireSameBlocks(captured,placedAfter.document(),mask,b);}catch(NativeRelocationCoordinator.ObjectEdited edited){plugin.getLogger().atWarning().log("Pickup of %s: changed %s; packing it as it is",instanceId,edited.detail());}
         if(item.owner().kind()==Owner.Kind.GUILD&&!item.owner().equals(owner(plot)))NativeRelocationCoordinator.requireEmptyGuildContainers(NativeRelocationCoordinator.onlyCapturedCells(captured,mask));
         UUID operation=UUID.randomUUID();var packed=store.save(operation+"-pickup.json",b,before.cells(),NativeRelocationCoordinator.onlyCapturedCells(captured,mask));
         var restore=store.save(operation+"-pickup-before.json",b,before.cells(),NativeRelocationCoordinator.onlyCapturedCells(before.document(),mask));
         // Recovery locks the edited property; provenance retains the distinct inventory owner.
-        var op=services.journal().prepare(operation,"PICKUP",owner(plot),plot.getPlotId().toString());op=services.journal().attachVerifiedSnapshot(operation,op.revision(),packed.file().reference(),packed.file().sha256());
+        var op = services.batch(() -> {
+            var prepared = services.journal().prepare(operation, "PICKUP", owner(plot), plot.getPlotId().toString());
+            return services.journal().attachVerifiedSnapshot(operation, prepared.revision(), packed.file().reference(), packed.file().sha256());
+        });
+        var mutationStarted = new AtomicBoolean();
         try {
-            for(var ref:NativeSnapshotStore.entities(world,b,before.mask())){
-                var link=world.getEntityStore().getStore().getComponent(ref,EterniaPlacedInstance.getComponentType());
-                if(link!=null&&link.getInstanceId().equals(instanceId))NativeDecorativeEntities.remove(world,ref);
-            }
-            store.apply(world,restore,b.origin());store.verify(world,restore,b.origin(),Set.of(),false);flush(world,b);
-            services.provenance().acknowledgePacked(instanceId,item.revision(),NativeRelocationCoordinator.reference(packed.file()));
-            services.journal().advance(operation,op.revision(),JournalService.State.WORLD_APPLIED);return operation;
-        }catch(Throwable failure){lock(plugin,operation);plugin.getLogger().atWarning().withCause(failure).log("Pickup %s did not finish",operation);throw new IllegalStateException("Packing did not finish. Your decoration and its contents are kept safe. Try again in a moment.",failure);}
+            var removals = world(world, () -> {
+                validateWorld.run();
+                var current = store.capture(world,b,before.mask(),known,true,false);
+                if (!captured.equals(current)) throw new IllegalStateException("The decoration changed while packing.");
+                mutationStarted.set(true);
+                return restoreGround(world, store, before, restore, item.id());
+            });
+            removals.join();
+            flush(world,b);
+            services.batch(() -> {
+                services.provenance().acknowledgePacked(item.id(), item.revision(), NativeRelocationCoordinator.reference(packed.file()));
+                services.journal().advance(operation, op.revision(), JournalService.State.WORLD_APPLIED);
+                return null;
+            });
+            return operation;
+        }catch(Throwable failure){
+            if (!mutationStarted.get()) { cancel(plugin,operation); throw failure; }
+            lock(plugin,operation);plugin.getLogger().atWarning().withCause(failure).log("Pickup %s did not finish",operation);throw new IllegalStateException("Packing did not finish. Your decoration and its contents are kept safe. Try again in a moment.",failure);}
+    }
+    private static void cancel(EterniaModPlugin plugin, UUID operation) {
+        var journal = plugin.getServices().journal();
+        var current = journal.find(operation).orElseThrow();
+        journal.advance(operation,current.revision(),JournalService.State.CANCELLED);
     }
     /** Must run after the native plot metadata was successfully saved. */
     public static void complete(EterniaModPlugin plugin,UUID operation){plugin.getServices().batch(()->{var op=plugin.getServices().journal().find(operation).orElseThrow();plugin.getServices().journal().advance(operation,op.revision(),JournalService.State.COMPLETED);return null;});}
     public static void lock(EterniaModPlugin plugin,UUID operation){var j=plugin.getServices().journal();var op=j.find(operation).orElse(null);if(op!=null&&op.state()!=JournalService.State.RECOVERY_REQUIRED&&op.state()!=JournalService.State.COMPLETED)j.advance(operation,op.revision(),JournalService.State.RECOVERY_REQUIRED);}
+    private static CompletableFuture<Void> restoreGround(World world, NativeSnapshotStore store,
+            NativeSnapshotStore.Snapshot before, NativeSnapshotStore.Snapshot restore, UUID instance) {
+        var removed = new ArrayList<CompletableFuture<?>>();
+        var bounds = before.bounds();
+        for (var ref : NativeSnapshotStore.entities(world,bounds,before.mask())) {
+            var link = world.getEntityStore().getStore().getComponent(ref,EterniaPlacedInstance.getComponentType());
+            if (link != null && link.getInstanceId().equals(instance)) removed.add(NativeDecorativeEntities.removeAsync(world,ref));
+        }
+        store.apply(world,restore,bounds.origin());
+        store.verify(world,restore,bounds.origin(),Set.of(),false);
+        return CompletableFuture.allOf(removed.toArray(CompletableFuture[]::new));
+    }
+
     public static void flush(World world,NativeSnapshotStore.Bounds b) throws IOException {
-        var saver=world.getChunkStore().getSaver();if(saver==null)throw new IOException("World has no durable chunk saver");
-        NativeDecorativeEntities.flushBodies(world,b);
-        Set<Long> saved=new HashSet<>();
-        for(int x=b.minX();x<b.maxX();x+=Math.min(16,b.maxX()-x))for(int z=b.minZ();z<b.maxZ();z+=Math.min(16,b.maxZ()-z)){
-            var chunk=ChunkSectionBlockUtil.worldChunkIfInMemory(world,x,z);if(chunk==null)throw new IOException("Affected chunk unloaded before flush");
-            long key=((long)chunk.getX()<<32)^(chunk.getZ()&0xffffffffL);
-            if(saved.add(key))saver.saveChunkColumn(chunk.getX(),chunk.getZ(),world.getChunkStore().getStore(),chunk.getReference(),null,null).join();
-        }
-        // Include a final partial chunk when the region starts in the middle of a column.
-        for(int x:b.minX()==b.maxX()-1?new int[]{b.minX()}:new int[]{b.minX(),b.maxX()-1})for(int z:new int[]{b.minZ(),b.maxZ()-1}) {
-            var chunk=ChunkSectionBlockUtil.worldChunkIfInMemory(world,x,z);long key=((long)chunk.getX()<<32)^(chunk.getZ()&0xffffffffL);
-            if(saved.add(key))saver.saveChunkColumn(chunk.getX(),chunk.getZ(),world.getChunkStore().getStore(),chunk.getReference(),null,null).join();
-        }
+        var saver=world.getChunkStore().getSaver();
+        if(saver==null)throw new IOException("World has no durable chunk saver");
+        world(world, () -> {
+            var saves = NativeDecorativeEntities.saveBodies(world,b);
+            for (int cx=Math.floorDiv(b.minX(),ChunkUtil.SIZE); cx <= Math.floorDiv(b.maxX()-1,ChunkUtil.SIZE); cx++) {
+                for (int cz=Math.floorDiv(b.minZ(),ChunkUtil.SIZE); cz <= Math.floorDiv(b.maxZ()-1,ChunkUtil.SIZE); cz++) {
+                    var chunk=ChunkSectionBlockUtil.worldChunkIfInMemory(world,cx * ChunkUtil.SIZE,cz * ChunkUtil.SIZE);
+                    if(chunk==null)throw new IllegalStateException("Affected chunk unloaded before flush");
+                    saves.add(saver.saveChunkColumn(cx,cz,world.getChunkStore().getStore(),chunk.getReference(),null,null));
+                }
+            }
+            return CompletableFuture.allOf(saves.toArray(CompletableFuture[]::new));
+        }).join();
         saver.flush();
     }
 }

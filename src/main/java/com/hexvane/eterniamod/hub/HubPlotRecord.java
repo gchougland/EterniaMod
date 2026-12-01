@@ -50,6 +50,18 @@ public final class HubPlotRecord {
 
     public HubPlotRecord() {}
 
+    /** Footprints, buildings and prop entries are replaced as values. Only the prop list is edited in place. */
+    public HubPlotRecord snapshot() {
+        getCells(); // Initialize the footprint's lazy index before handing it to a worker.
+        var copy = new HubPlotRecord(plotId, worldName, footprint, ownerUuid);
+        copy.guildOwnerUuid = guildOwnerUuid;
+        copy.attachedGuildUuid = attachedGuildUuid;
+        copy.terrainLevel = terrainLevel;
+        copy.building = building;
+        copy.props = props == null ? null : new ArrayList<>(props);
+        return copy;
+    }
+
     public HubPlotRecord(
         @Nonnull UUID plotId,
         @Nonnull String worldName,

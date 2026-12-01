@@ -60,6 +60,12 @@ public final class SocialUiBootstrap {
         if (registration != null && !registration.closed) registration.openFriends(ref, store, player, false);
     }
 
+    /** Opens the Party screen. */
+    public static void openParty(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
+        Registration registration = active;
+        if (registration != null && !registration.closed) registration.openParty(ref, store, player);
+    }
+
     /** Opens the guild screen: your guild if you have one, otherwise every guild to browse. */
     public static void openGuild(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
         Registration registration = active;
@@ -134,6 +140,7 @@ public final class SocialUiBootstrap {
             if (closed || !ref.isValid()) return;
             if (section == EterniaServicesPage.Section.GUILD) { openGuild(ref, store, player); return; }
             if (section == EterniaServicesPage.Section.FRIENDS) { openFriends(ref, store, player, false); return; }
+            if (section == EterniaServicesPage.Section.PARTY) { openParty(ref, store, player); return; }
             if (section == EterniaServicesPage.Section.STORE) { actions.perform(SocialUiActions.Action.STORE_OPEN, ref, store, player); return; }
             Player component = store.getComponent(ref, Player.getComponentType());
             if (component == null) return;
@@ -145,6 +152,10 @@ public final class SocialUiBootstrap {
             if(closed||!ref.isValid())return;Player component=store.getComponent(ref,Player.getComponentType());
             if(component==null)return;var page=new FriendsPage(player,this);if(requests)page.onRequests();
             component.getPageManager().openCustomPage(ref,store,page);
+        }
+        void openParty(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
+            if(closed||!ref.isValid())return;Player component=store.getComponent(ref,Player.getComponentType());
+            if(component!=null)component.getPageManager().openCustomPage(ref,store,new PartyPage(player,this));
         }
         void openGuild(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
             if(closed||!ref.isValid())return;Player component=store.getComponent(ref,Player.getComponentType());

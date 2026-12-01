@@ -46,7 +46,9 @@ public record ProductionRules(
     double pairBonus,
     double reshuffleCostCycles,
     double[] tierHours,
-    double tierSpread) {
+    double tierSpread,
+    int harvestEvery,
+    double harvestWorth) {
 
     public static final int PACE = 0, HAUL = 1, STORES = 2, FORTUNE = 3;
 
@@ -64,7 +66,10 @@ public record ProductionRules(
         // Hours of plain work each tier takes, from its first level to the next milestone. Tools, talents, the
         // Estate, veins and hand work all speed this up, more and more as a station grows, so the real hours are
         // lower: about 60 hours of play to reach the last tier, a month at two hours a day.
-        new double[] {0.4, 2.1, 7.2, 15, 28, 90, 154}, 4);
+        new double[] {0.4, 2.1, 7.2, 15, 28, 90, 154}, 4,
+        // Harvest Day (the Farmer's quirk): every 20th load is worth 5 loads, about a fifth more on average. Plain veins
+        // give the Miner about a third more, but vary; the Farmer's cards shorten and enrich Harvest Day to close it.
+        20, 5);
 
     public int tiers() { return milestones.length + 1; }
 }

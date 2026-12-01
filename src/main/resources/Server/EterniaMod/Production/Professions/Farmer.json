@@ -1,0 +1,413 @@
+{
+  "Id": "farmer",
+  "Name": "Farmer",
+  "Unit": "crops",
+  "CycleSeconds": 10,
+  "Quirk": "Harvest Day. Every so often a load is a big one, worth several ordinary loads. The station screen counts down to the next.",
+  "QuirkKind": "harvest",
+  "Doing": "Growing",
+  "Goods": [
+    {
+      "Name": "Wheat",
+      "Item": "Plant_Crop_Wheat_Item"
+    },
+    {
+      "Name": "Carrots",
+      "Item": "Plant_Crop_Carrot_Item"
+    },
+    {
+      "Name": "Potatoes",
+      "Item": "Plant_Crop_Potato_Item"
+    },
+    {
+      "Name": "Onions",
+      "Item": "Plant_Crop_Onion_Item"
+    },
+    {
+      "Name": "Corn",
+      "Item": "Plant_Crop_Corn_Item"
+    },
+    {
+      "Name": "Tomatoes",
+      "Item": "Plant_Crop_Tomato_Item"
+    },
+    {
+      "Name": "Chillies",
+      "Item": "Plant_Crop_Chilli_Item"
+    },
+    {
+      "Name": "Pumpkins",
+      "Item": "Plant_Crop_Pumpkin_Item"
+    }
+  ],
+  "Tools": [
+    "Watering Can",
+    "Hoe",
+    "Sacks",
+    "Scarecrow"
+  ],
+  "Cards": [
+    {
+      "Id": "rich_soil",
+      "Path": "bounty",
+      "Milestone": 1,
+      "Name": "Rich Soil",
+      "Text": "The plot grows 30% more crops, all the time.",
+      "Effects": {
+        "output": 1.3
+      }
+    },
+    {
+      "Id": "farmers_almanac",
+      "Path": "fortune",
+      "Milestone": 1,
+      "Name": "Farmer's Almanac",
+      "Text": "Harvest Day comes every 15 loads instead of every 20.",
+      "Effects": {
+        "harvestEvery": -5
+      }
+    },
+    {
+      "Id": "green_thumb",
+      "Path": "vigor",
+      "Milestone": 1,
+      "Name": "Green Thumb",
+      "Text": "Working the plot yourself is twice as strong.",
+      "Effects": {
+        "hand": 2
+      }
+    },
+    {
+      "Id": "big_barn",
+      "Path": "bounty",
+      "Milestone": 2,
+      "Name": "Big Barn",
+      "Text": "The stockpile holds twice as much.",
+      "Effects": {
+        "cap": 2
+      }
+    },
+    {
+      "Id": "lucky_clover",
+      "Path": "fortune",
+      "Milestone": 2,
+      "Name": "Lucky Clover",
+      "Text": "Rare finds are worth three times as much.",
+      "Effects": {
+        "rareValue": 3
+      }
+    },
+    {
+      "Id": "rain_dance",
+      "Path": "vigor",
+      "Milestone": 2,
+      "Name": "Rain Dance",
+      "Text": "Watering the plot yourself brings Harvest Day one load nearer.",
+      "Effects": {
+        "handHarvest": 1
+      }
+    },
+    {
+      "Id": "crop_rotation",
+      "Path": "bounty",
+      "Milestone": 3,
+      "Name": "Crop Rotation",
+      "Text": "The plot grows 40% more crops.",
+      "Effects": {
+        "output": 1.4
+      }
+    },
+    {
+      "Id": "golden_harvest",
+      "Path": "fortune",
+      "Milestone": 3,
+      "Name": "Golden Harvest",
+      "Text": "Harvest Day is worth 8 loads instead of 5.",
+      "Effects": {
+        "harvestWorth": 3
+      }
+    },
+    {
+      "Id": "early_riser",
+      "Path": "vigor",
+      "Milestone": 3,
+      "Name": "Early Riser",
+      "Text": "Your first collect each day is doubled.",
+      "Effects": {
+        "firstCollect": 2
+      }
+    },
+    {
+      "Id": "long_rows",
+      "Path": "bounty",
+      "Milestone": 4,
+      "Name": "Long Rows",
+      "Text": "Every load is ready 15% sooner.",
+      "Effects": {
+        "pace": 0.85
+      }
+    },
+    {
+      "Id": "keen_eye",
+      "Path": "fortune",
+      "Milestone": 4,
+      "Name": "Keen Eye",
+      "Text": "Rare finds turn up twice as often.",
+      "Effects": {
+        "luck": 2
+      }
+    },
+    {
+      "Id": "strong_back",
+      "Path": "vigor",
+      "Milestone": 4,
+      "Name": "Strong Back",
+      "Text": "Working the plot yourself is twice as strong again.",
+      "Effects": {
+        "hand": 2
+      }
+    },
+    {
+      "Id": "prize_pumpkins",
+      "Path": "bounty",
+      "Milestone": 5,
+      "Name": "Prize Pumpkins",
+      "Text": "The plot grows 60% more crops.",
+      "Effects": {
+        "output": 1.6
+      }
+    },
+    {
+      "Id": "harvest_moon",
+      "Path": "fortune",
+      "Milestone": 5,
+      "Name": "Harvest Moon",
+      "Text": "Harvest Day comes 3 loads sooner and is worth 2 loads more.",
+      "Effects": {
+        "harvestEvery": -3,
+        "harvestWorth": 2
+      }
+    },
+    {
+      "Id": "farmhand",
+      "Path": "vigor",
+      "Milestone": 5,
+      "Name": "Farmhand",
+      "Text": "Hand work is half again as strong, and the plot grows 20% more crops.",
+      "Effects": {
+        "hand": 1.5,
+        "output": 1.2
+      }
+    },
+    {
+      "Id": "double_crop",
+      "Path": "bounty",
+      "Milestone": 6,
+      "Name": "Double Crop",
+      "Text": "The plot grows 50% more crops.",
+      "Effects": {
+        "output": 1.5
+      }
+    },
+    {
+      "Id": "bumper_crop",
+      "Path": "fortune",
+      "Milestone": 6,
+      "Name": "Bumper Crop",
+      "Text": "Harvest Day is worth 3 loads more, and rare finds are worth twice as much.",
+      "Effects": {
+        "harvestWorth": 3,
+        "rareValue": 2
+      }
+    },
+    {
+      "Id": "long_summer",
+      "Path": "vigor",
+      "Milestone": 6,
+      "Name": "Long Summer",
+      "Text": "Rush lasts a minute longer, and hand work is half again as strong.",
+      "Effects": {
+        "rushSeconds": 60,
+        "hand": 1.5
+      }
+    },
+    {
+      "Id": "grand_silo",
+      "Path": "bounty",
+      "Milestone": 7,
+      "Name": "Grand Silo",
+      "Text": "The stockpile holds twice as much again.",
+      "Effects": {
+        "cap": 2
+      }
+    },
+    {
+      "Id": "blessed_fields",
+      "Path": "fortune",
+      "Milestone": 7,
+      "Name": "Blessed Fields",
+      "Text": "Rare finds turn up twice as often, and Harvest Day comes 2 loads sooner.",
+      "Effects": {
+        "luck": 2,
+        "harvestEvery": -2
+      }
+    },
+    {
+      "Id": "master_farmer",
+      "Path": "vigor",
+      "Milestone": 7,
+      "Name": "Master Farmer",
+      "Text": "Working the plot yourself is twice as strong, and every load is ready 10% sooner.",
+      "Effects": {
+        "hand": 2,
+        "pace": 0.9
+      }
+    }
+  ],
+  "Sets": {
+    "bounty": {
+      "cap": 1.5
+    },
+    "fortune": {
+      "harvestWorth": 2
+    },
+    "vigor": {
+      "firstCollect": 2
+    }
+  },
+  "Finds": [
+    {
+      "Id": "crow_feather",
+      "Name": "Crow Feather",
+      "Item": "Ingredient_Feathers_Dark",
+      "Text": "The scarecrow did its job. Mostly."
+    },
+    {
+      "Id": "rusty_sickle",
+      "Name": "Rusty Sickle",
+      "Item": "Tool_Sickle_Steel_Rusty",
+      "Text": "Left in the long grass a hundred harvests ago."
+    },
+    {
+      "Id": "old_spade",
+      "Name": "Old Spade",
+      "Item": "Tool_Shovel_Crude",
+      "Text": "The handle is worn smooth by somebody else's hands."
+    },
+    {
+      "Id": "seed_of_plenty",
+      "Name": "Seed of Plenty",
+      "Item": "Plant_Seeds_Pumpkin_Eternal",
+      "Text": "Plant it anywhere and it never stops giving."
+    },
+    {
+      "Id": "glowing_pumpkin",
+      "Name": "Glowing Pumpkin",
+      "Item": "Deco_Halloween_Pumpkin_Lamp_Orange",
+      "Text": "Nobody carved it. It was like that when it came up."
+    },
+    {
+      "Id": "perfect_apple",
+      "Name": "Perfect Apple",
+      "Item": "Plant_Fruit_Apple",
+      "Text": "Not a single mark on it. Too good to eat."
+    },
+    {
+      "Id": "lucky_sunflower",
+      "Name": "Lucky Sunflower",
+      "Item": "Plant_Sunflower_Block",
+      "Text": "It turns to follow you instead of the sun."
+    },
+    {
+      "Id": "prize_cauliflower",
+      "Name": "Prize Cauliflower",
+      "Item": "Plant_Crop_Cauliflower_Item",
+      "Text": "Big enough to win a ribbon at any fair."
+    },
+    {
+      "Id": "odd_aubergine",
+      "Name": "Odd Aubergine",
+      "Item": "Plant_Crop_Aubergine_Item",
+      "Text": "Nobody planted aubergines here. Nobody."
+    },
+    {
+      "Id": "crystal_fertilizer",
+      "Name": "Crystal Fertilizer",
+      "Item": "Tool_Fertilizer_Crystal",
+      "Text": "It hums softly when the soil is thirsty."
+    },
+    {
+      "Id": "old_milk_pail",
+      "Name": "Old Milk Pail",
+      "Item": "Container_Bucket",
+      "Text": "From the days when this plot kept a cow."
+    },
+    {
+      "Id": "picnic_basket",
+      "Name": "Picnic Basket",
+      "Item": "Halloween_Basket_Straw",
+      "Text": "Somebody had a lovely lunch here and forgot the basket."
+    }
+  ],
+  "Station": {
+    "Name": "Crop Plot",
+    "Prefabs": [
+      "EterniaMod/Stations/Station_Farm_T1",
+      "EterniaMod/Stations/Station_Farm_T2",
+      "EterniaMod/Stations/Station_Farm_T3",
+      "EterniaMod/Stations/Station_Farm_T4",
+      "EterniaMod/Stations/Station_Farm_T5",
+      "EterniaMod/Stations/Station_Farm_T6",
+      "EterniaMod/Stations/Station_Farm_T7",
+      "EterniaMod/Stations/Station_Farm_T8"
+    ],
+    "Radius": 3,
+    "Depth": 0,
+    "Height": 8,
+    "Collect": [
+      3.5,
+      1,
+      1.5
+    ],
+    "Board": [
+      3.5,
+      1,
+      -0.5
+    ],
+    "Heap": [
+      3.5,
+      1,
+      1.5
+    ],
+    "Lift": [
+      1.5,
+      0,
+      1.5
+    ],
+    "LiftLow": 1.9,
+    "LiftHigh": 2.6,
+    "LiftBlock": "Tool_Watering_Can",
+    "LiftItem": true,
+    "LiftRope": false,
+    "WorkSound": "SFX_Crops_Grow",
+    "WorkParticles": "Block_Break_Dust",
+    "HandSound": "SFX_Tool_Watering_Can_Water",
+    "QuirkSound": "SFX_Discovery_Z2_Short"
+  },
+  "ToolItems": [
+    "Tool_Watering_Can",
+    "Tool_Hoe_Iron",
+    "Furniture_Ancient_Sack",
+    "Deco_Scarecrow"
+  ],
+  "UpgradeItems": [
+    "Tool_Hoe_Crude",
+    "Tool_Sickle_Crude",
+    "Tool_Hoe_Copper",
+    "Tool_Sickle_Copper",
+    "Tool_Hoe_Iron",
+    "Tool_Sickle_Iron",
+    "Tool_Hoe_Thorium",
+    "Tool_Fertilizer_Crystal"
+  ]
+}

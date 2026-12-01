@@ -57,6 +57,7 @@ public final class NativeSnapshotStore {
     static void timing(String step,Bounds bounds,long started){
         long ms=(System.nanoTime()-started)/1_000_000;
         if(ms>=50)EterniaModPlugin.get().getLogger().atInfo().log("Plot snapshot %s took %d ms (box %d x %d x %d)",step,ms,bounds.maxX()-bounds.minX(),bounds.maxY()-bounds.minY(),bounds.maxZ()-bounds.minZ());
+        if(ms>=50)com.hexvane.eterniamod.perf.PerfLog.task("Plot snapshot "+step,ms);
     }
     private BsonDocument captureTimed(World world,Bounds bounds,ColumnMask mask,Set<UUID> allowedInstances,boolean captureEntities,boolean rejectPlayers) {
         world.getEntityStore().getStore().assertThread();

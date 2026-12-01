@@ -31,14 +31,14 @@ import javax.annotation.Nonnull;
 /** Native service UI. View state is server-owned and all domain I/O runs away from the world tick. */
 public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<EterniaServicesPage.Data> {
     public enum Section {
-        GREETER("Welcome"), HOUSING("Housing"), GUILD("Guild"), FRIENDS("Friends"), MAIL("Mailbox"), SHOP("Player shops"),
+        GREETER("Welcome"), HOUSING("Housing"), GUILD("Guild"), FRIENDS("Friends"), PARTY("Party"), MAIL("Mailbox"), SHOP("Player shops"),
         QUESTS("Quests"), SEASON("Season passes"), COLLECTION("Collection"), STORE("Crown Store"), WORLDS("Worlds"), COMING_SOON("Minigames"), RULES("Rules of the realm");
         final String title;
         Section(String title) { this.title = title; }
     }
     /** Where the page was opened: the Journal (personal sections, anywhere) or one Hub NPC's own desk. */
     public enum Desk {
-        JOURNAL(null, null, List.of(Section.COLLECTION, Section.QUESTS, Section.SEASON, Section.GUILD, Section.FRIENDS, Section.HOUSING, Section.STORE),
+        JOURNAL(null, null, List.of(Section.COLLECTION, Section.QUESTS, Section.SEASON, Section.GUILD, Section.FRIENDS, Section.PARTY, Section.HOUSING, Section.STORE),
             Set.of(SocialUiActions.Action.HOUSING_INVENTORY, SocialUiActions.Action.ITEM_DESK)),
         GUIDE(HubNpcIdentity.GREETER, "worlds", List.of(Section.GREETER), Set.of()),
         STEWARD(HubNpcIdentity.HOUSING, "housing", List.of(Section.HOUSING), Set.of(SocialUiActions.Action.HOUSING_CLAIM, SocialUiActions.Action.HOUSING_MANAGE,
@@ -303,10 +303,12 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         }
         String summary = (cells > 0 ? land + " in " : "In ") + world + " · " + houseName
             + (cells > 0 ? " · " + placed + " of " + cells * settings.propsPerCell() + " decorations placed" : "");
+        // No house yet: say where houses are placed, the step new players missed in the alpha.
+        if (house == null && !guild) rows.add(Row.card("Place your house", "Stand on your plot, then pick a house", "Choose house", "home_view:houses", "eternia:house/log_cabin"));
         if (services.journal().unfinished().stream().anyMatch(op -> op.owner().equals(owner)))
             rows.add(Row.card("Fix my plot", "Something did not finish. Nothing is lost.", "Fix", "home_fix:" + side, "eternia:guild_voucher/fix"));
         rows.add(Row.card("Go to plot", "Travel to its edge", "Go", "home_go:" + side, "eternia:plot/visit"));
-        if (cells > 0) rows.add(Row.card("Add a hexagon", productionCells == 0 ? "Place your free production hexagon on the map"
+        if (cells > 0) rows.add(Row.card("Add a hexagon", productionCells == 0 ? "Place your free production hexagon"
             : "House or production. " + settings.priceText(settings.expansionPrice(cells)), "Open map", "home_add:" + side, "eternia:plot/add"));
         if (cells > 1) rows.add(Row.card("Sell a hexagon", settings.priceText(settings.sellRefund(cells)) + " back", "Sell", "home_sell:" + side, "eternia:coins/sell"));
         long credits = services.ownership().available(owner, HousingService.MOVE_CREDIT);
@@ -459,12 +461,13 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     public static String journalTabIcon(Section entry){return sectionIcon(entry);}
     private String tabLabel(Section entry){return switch(entry){case HOUSING->"Home";case MAIL->"Mail";case SEASON->"Seasons";default->entry.title;};}
     private String sectionName(Section entry){return desk==Desk.JOURNAL?tabLabel(entry):entry.title;}
-    private static String sectionIcon(Section entry){return switch(entry){case GREETER,WORLDS->"worlds";case HOUSING->"housing";case GUILD->"guild";case FRIENDS->"members";case MAIL->"mail";case SHOP->"market";case QUESTS->"quests";case SEASON->"season";case COLLECTION->"collection";case STORE->"crown";case COMING_SOON->"games";case RULES->"charter";};}
+    private static String sectionIcon(Section entry){return switch(entry){case GREETER,WORLDS->"worlds";case HOUSING->"housing";case GUILD->"guild";case FRIENDS->"members";case PARTY->"party";case MAIL->"mail";case SHOP->"market";case QUESTS->"quests";case SEASON->"season";case COLLECTION->"collection";case STORE->"crown";case COMING_SOON->"games";case RULES->"charter";};}
     private String sectionNote(Section entry){return switch(entry){
         case GREETER->"How life in Eternia works.";
         case HOUSING->desk==Desk.JOURNAL?"Your plot and home at a glance.":"Your plot, moves and building rules.";
         case GUILD->"Your guild, its members and roles.";
         case FRIENDS->"Your friends, who is online and where.";
+        case PARTY->"Your party and who is with you.";
         case MAIL->"Letters and parcels from other players.";
         case SHOP->"Real listings from players across Eternia.";
         case QUESTS->"Goals that earn season points and coins.";
@@ -505,6 +508,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             if(route.equals("nav:WORLDS")){registration.actions.perform(SocialUiActions.Action.WORLD_SELECT,ref,store,playerRef);return;}
             if(route.equals("nav:GUILD")){registration.openGuild(ref,store,playerRef);return;}
             if(route.equals("nav:FRIENDS")){registration.openFriends(ref,store,playerRef,false);return;}
+            if(route.equals("nav:PARTY")){registration.openParty(ref,store,playerRef);return;}
             if(route.equals("nav:STORE")){var opened=registration.actions.perform(SocialUiActions.Action.STORE_OPEN,ref,store,playerRef);if(!opened.opened()){status=opened.message();generation++;rebuild();}return;}
             // Home goes straight to the housing menu; the old summary screen was an extra click.
             // An unfinished placement or claim draft is picked up again before Home opens.
@@ -722,6 +726,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             }
             case GUILD -> guildView(input);
             case FRIENDS -> new View("Friends", "Opening your friends.", List.of(), noFields(), buttons("", "", "", "", "", ""), null);
+            case PARTY -> new View("Party", "Opening your party.", List.of(), noFields(), buttons("", "", "", "", "", ""), null);
             case MAIL -> mailView(input);
             case SHOP -> {
                 var listings=services.market().search(input.one);services.accounts().findAll(listings.stream().map(MarketService.Listing::seller).toList());
@@ -811,7 +816,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 var definition = catalog.get(item.contentId());
                 String detail=item.contentId().equals("eternia:convenience/teleporter")?"\nUse Home Waygate in the Architect's Ledger while on your plot. Nothing needs placing.":"";
                 String name=definition == null ? UiPresentation.contentName(item.contentId()) : definition.name();
-                String availability=item.status()+(item.earliestExpiry()==null?"":" • Some expire on "+item.earliestExpiry());
+                String availability=item.status()+(item.earliestExpiry()==null?"":" • Some expire on "+java.time.format.DateTimeFormatter.ofPattern("d MMM",java.util.Locale.ENGLISH).withZone(java.time.ZoneOffset.UTC).format(item.earliestExpiry()));
                 // Houses and decorations are placed straight from here, on the plot the player stands on.
                 boolean house=item.contentId().startsWith("eternia:house/")&&item.unlocked();
                 boolean prop=item.contentId().startsWith("eternia:prop/")&&item.available()+item.packed()>0;
@@ -995,11 +1000,23 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             noFields(), buttons("Write a letter", "mail_compose", "Collect all", "mail_claim_all", "Deliveries", "external:ITEM_DESK"), null).document("Choose a letter to read it here.\n\nMessages and attached items stay safe while you are offline. Collect an attachment whenever your inventory has room.");
     }
 
+    /** Townspeople not met yet, as optional quests with a topic header (Guild Building: visit Garrick...). */
+    private List<Row> townspeopleQuests() {
+        var tutorial=services.tutorial().state(actor);
+        if(tutorial.finished())return List.of();
+        var rows=new ArrayList<Row>();
+        for(var quest:com.hexvane.eterniamod.tutorial.HubDialogue.optionalQuests(tutorial))
+            rows.add(new Row(quest.header()+"\n"+quest.detail(),"","",List.of(),"",0,0,0,quest.item(),-1));
+        return rows;
+    }
+
     private View questJournal() {
         var active=services.seasons().progress(actor).stream().filter(SeasonService.Progress::active).findFirst();
-        if(active.isEmpty())return new View("Quest journal","Choose an active season pass to begin earning quest XP.",List.of(),noFields(),buttons("Choose pass","nav:SEASON","","","",""),null);
+        var meet=townspeopleQuests();
+        if(active.isEmpty())return new View("Quest journal","Choose an active season pass to begin earning quest XP."+(meet.isEmpty()?"":" Meeting the townspeople below is optional."),meet,noFields(),buttons("Choose pass","nav:SEASON","","","",""),null);
         var pass=active.get();
-        var rows=services.seasons().quests(actor,pass.id()).stream().map(Row::quest).toList();
+        var rows=new ArrayList<Row>(meet);
+        rows.addAll(services.seasons().quests(actor,pass.id()).stream().map(Row::quest).toList());
         return new View("Quest journal",pass.name()+" · Daily quests reset at 00:00 UTC. Weekly quests reset Monday at 00:00 UTC. Play in Adventure mode. XP and Coins arrive automatically.",rows.isEmpty()?List.of(Row.info("No quests have been published for this pass.")):rows,noFields(),buttons("Refresh","refresh","Season passes","nav:SEASON","",""),null);
     }
 

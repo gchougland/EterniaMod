@@ -16,9 +16,13 @@ public final class ProductionMath {
         public double output = 1, cap = 1, pace = 1, luck = 1, veinChance = 1, rareValue = 1, hand = 1, firstCollect = 1;
         public int veinCycles;
         public double rushSeconds;
+        /** Harvest Day: loads added to (negative: taken off) the wait, extra loads it is worth, and hand work that moves it on. */
+        public int harvestEvery;
+        public double harvestWorth;
+        public int handHarvest;
     }
 
-    /** What happened while time passed, for the effects layer. */
+    /** What happened while time passed, for the effects layer. {@code veinStruck} is the quirk firing: a vein, or Harvest Day. */
     public record Tick(int cycles, double made, boolean veinStruck, List<String> finds, boolean becameFull) {}
 
     /** One collect: the total, how it was earned and the pieces that fly out, smallest first. */
@@ -145,7 +149,12 @@ public final class ProductionMath {
                 s.cycles++;
                 done++;
                 double goods = perCycle(r, s, m);
-                if (s.veinLeft > 0) { goods *= r.veinBoost(); s.veinLeft--; }
+                if (p.harvest()) {
+                    int every = harvestEvery(r, m);
+                    if (s.harvestLeft <= 0 || s.harvestLeft > every) s.harvestLeft = every;
+                    if (--s.harvestLeft <= 0) { goods *= harvestWorth(r, m); s.harvestLeft = every; vein = true; }
+                }
+                else if (s.veinLeft > 0) { goods *= r.veinBoost(); s.veinLeft--; }
                 else if (rng.nextDouble() < r.veinChance() * m.veinChance) { s.veinLeft = r.veinCycles() + m.veinCycles; vein = true; }
                 if (s.frenzySeconds > 0) goods *= r.frenzyBoost();
                 double room = cap - s.stockpile;
@@ -165,13 +174,44 @@ public final class ProductionMath {
         return new Tick(done, made, vein, finds, s.full && !wasFull);
     }
 
-    /** Working the station by hand: a share of a cycle straight to the purse, and Rush. Returns the goods popped. */
+    /**
+     * Working the station by hand: a share of a cycle straight to the purse, and Rush. A card with {@code handHarvest}
+     * also brings Harvest Day a load nearer, never past the last load, so the big load itself still comes from work.
+     * Returns the goods popped.
+     */
     public static double handWork(ProductionRules r, StationProgress s, Mods m) {
         double goods = Math.max(1, Math.round(perCycle(r, s, m) * r.handShare() * m.hand));
         s.purse += goods;
         s.lifetime += goods;
         s.rush = Math.min(1, s.rush + r.rushStep());
+        if (m.handHarvest > 0 && s.harvestLeft > 1) s.harvestLeft = Math.max(1, s.harvestLeft - m.handHarvest);
         return goods;
+    }
+
+    // ---- Harvest Day ----
+
+    /** Loads from one Harvest Day to the next: the rule, shortened by cards, never fewer than 2. */
+    public static int harvestEvery(ProductionRules r, Mods m) { return Math.max(2, r.harvestEvery() + m.harvestEvery); }
+
+    /** How many ordinary loads Harvest Day's load is worth. */
+    public static double harvestWorth(ProductionRules r, Mods m) { return Math.max(1, r.harvestWorth() + m.harvestWorth); }
+
+    /** Loads until Harvest Day, that load included. A countdown that has not started counts as a full wait. */
+    public static int harvestIn(ProductionRules r, StationProgress s, Mods m) {
+        int every = harvestEvery(r, m);
+        return s.harvestLeft <= 0 || s.harvestLeft > every ? every : s.harvestLeft;
+    }
+
+    /**
+     * The quirk's line on the station screen and in the Journal: how many rich loads a vein still has, or how far off
+     * Harvest Day is. Empty when a vein station has no vein running.
+     */
+    public static String quirkStatus(ProductionRules r, Profession p, StationProgress s, Mods m) {
+        if (p.harvest()) {
+            int in = harvestIn(r, s, m);
+            return in <= 1 ? "Harvest Day on the next load!" : "Harvest Day in " + in + " loads.";
+        }
+        return s.veinLeft > 0 ? "Vein struck: " + s.veinLeft + " rich loads still to come." : "";
     }
 
     // ---- collecting ----

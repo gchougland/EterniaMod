@@ -211,6 +211,44 @@ public final class NativeRelocationCoordinator {
             return restored;
         } catch(IOException e){throw new UncheckedIOException(e);}
     }
+    /** Load the original ground on the maintenance worker. Keep the pointer available for a retry. */
+    public static NativeSnapshotStore.Snapshot resetBaseline(EterniaModPlugin plugin, UUID plot) throws IOException {
+        awaitGroundSaves();
+        var store = NativePlacementTransactions.snapshots(plugin);
+        return loadPointer(store, store.files().resolve("baseline-" + plot + ".pointer"));
+    }
+
+    /** World thread. Database ownership and the original ground are supplied by the maintenance worker. */
+    public static void resetPersonalGround(EterniaModPlugin plugin, World world, UUID property, Owner owner,
+            Set<UUID> instances, NativeSnapshotStore.Snapshot baseline, boolean previouslyPrepared) {
+        var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
+        var plot = manager.getPlot(property);
+        if (plot == null && previouslyPrepared) { manager.saveIfDirty(); return; }
+        if (plot == null || !owner.equals(HousingAccess.owner(plot)) || !Objects.equals(plot.getCells(), baseline.cells())
+                || !bounds(plot).equals(baseline.bounds()))
+            throw new IllegalStateException("The personal plot no longer matches its saved ground.");
+        if (plot.getProps().stream().anyMatch(prop -> !instances.contains(prop.getInstanceId())))
+            throw new IllegalStateException("A decoration on this plot needs ownership review.");
+        var contents = baseline.document().clone();
+        contents.remove("entities");
+        for (String type : List.of("blocks", "fluids")) {
+            var kept = new BsonArray();
+            for (var cell : contents.getArray(type, new BsonArray())) {
+                var d = cell.asDocument();
+                if (!plugin.getInfrastructure().protectedColumn(world.getName(), baseline.bounds().minX() + d.getInt32("x").getValue(),
+                        baseline.bounds().minZ() + d.getInt32("z").getValue())) kept.add(cell);
+            }
+            contents.put(type, kept);
+        }
+        var ground = new NativeSnapshotStore.Snapshot(baseline.file(), baseline.bounds(), contents, baseline.cells());
+        removeEntities(world, ground.bounds(), ground.mask(), instances);
+        NativePlacementTransactions.snapshots(plugin).apply(world, ground, ground.bounds().origin());
+        try { NativePlacementTransactions.flush(world, ground.bounds()); }
+        catch (IOException failure) { throw new UncheckedIOException(failure); }
+        manager.removePlot(property);
+        manager.saveIfDirty();
+    }
+
     /**
      * Test world wipe: puts the whole plot's ground back the way it was saved when it was claimed (after levelling) (anything built on
      * it is removed) and forgets the saved ground. Columns a road protects now are left alone. Returns false when the
@@ -244,7 +282,7 @@ public final class NativeRelocationCoordinator {
     public UUID pack(World world,UUID propertyId,UUID operation,boolean forced) {
         long started=System.nanoTime();
         try{return packTimed(world,propertyId,operation,forced);}
-        finally{com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atInfo().log("Housing %s took %d ms","pack",(System.nanoTime()-started)/1_000_000);}
+        finally{long ms=(System.nanoTime()-started)/1_000_000;com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atInfo().log("Housing %s took %d ms","pack",ms);com.hexvane.eterniamod.perf.PerfLog.task("Housing pack",ms);}
     }
     private UUID packTimed(World world,UUID propertyId,UUID operation,boolean forced) {
         awaitGroundSaves();

@@ -353,6 +353,7 @@ public final class ClaimMapLogic {
         else status = null;
 
         Message sideKicker, title, body = null, shapeName = null, shapeText = null;
+        boolean bodyWarning = false;
         CellState swatch = null;
         boolean prev = false, next = false;
         List<ClaimMapScreen.Mark> picks = List.of();
@@ -362,7 +363,8 @@ public final class ClaimMapLogic {
             sideKicker = text("side.start");
             title = text("hint.title");
             HexClaimRules.Result blocked = accountReason(s);
-            body = s.account() != null && blocked != null && s.mode() == Mode.CLAIM ? HexLand.message(blocked) : text(switch (s.mode()) {
+            bodyWarning = s.account() != null && blocked != null && s.mode() == Mode.CLAIM;
+            body = bodyWarning ? HexLand.message(blocked) : text(switch (s.mode()) {
                 case CLAIM -> s.scope() == HousingRules.Scope.GUILD_MEMBER ? "hint.member" : "hint.claim";
                 case EXPAND -> "hint.expand";
                 case SELL -> "hint.sell";
@@ -421,6 +423,7 @@ public final class ClaimMapLogic {
                         if (o != null && o.result().valid()) {
                             title = text(guildSide ? "cell.frontageGuild" : "cell.frontage");
                             body = blocked != null ? HexLand.message(blocked) : text(guildSide ? "body.frontageGuild" : "body.frontage");
+                            bodyWarning = blocked != null;
                         } else {
                             Reason why = o == null ? Reason.ROAD : o.result().reason();
                             title = text(switch (why) {
@@ -430,6 +433,7 @@ public final class ClaimMapLogic {
                                 default -> "cell.open";
                             });
                             body = o == null ? text(guildSide ? "body.openGuild" : "body.open") : HexLand.message(o.result());
+                            bodyWarning = true;
                         }
                         int size = o == null ? 1 : o.cells().size();
                         if (size > 1) {
@@ -452,7 +456,8 @@ public final class ClaimMapLogic {
             sideKicker, swatch, title, body, shapeName, shapeText, prev, next, cost, ownLabel, own, status,
             claimText, claimEnabled, s.confirming() && ready ? text("back") : null,
             s.picture(), s.loading(), selected, picks, picksValid,
-            s.mode() == Mode.EXPAND ? text("legend.grow") : s.mode() == Mode.SELL ? text("legend.sell") : HexLand.stateName(CellState.FRONTAGE_FREE));
+            s.mode() == Mode.EXPAND ? text("legend.grow") : s.mode() == Mode.SELL ? text("legend.sell") : HexLand.stateName(CellState.FRONTAGE_FREE),
+            !s.working() && s.result() != null && !s.resultOk(), bodyWarning);
     }
 
     /** True when some hexagon on screen is green (claimable, or room to grow). */

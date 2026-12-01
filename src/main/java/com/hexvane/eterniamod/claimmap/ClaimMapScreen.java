@@ -27,11 +27,14 @@ public final class ClaimMapScreen {
     /** A button the page listens to: selector and the action it sends. */
     public record Binding(String selector, String action, String slot) {}
 
+    /** The colour of refusals and warnings on the map's side panel. */
+    static final String ALERT_TEXT = "#ffa36b";
+
     /** Every action button (cells come from {@link #cellBindings}). */
     public static final List<Binding> ACTIONS = List.of(
         new Binding("#PanNorth", "PanNorth", null), new Binding("#PanSouth", "PanSouth", null),
         new Binding("#PanWest", "PanWest", null), new Binding("#PanEast", "PanEast", null),
-        new Binding("#Recentre", "Recentre", null), new Binding("#ShapePrev", "ShapePrev", null),
+        new Binding("#Recentre", "Recentre", null), new Binding("#FindLand", "FindLand", null), new Binding("#ShapePrev", "ShapePrev", null),
         new Binding("#ShapeNext", "ShapeNext", null), new Binding("#Claim", "Claim", null),
         new Binding("#Back", "Back", null), new Binding("#ScopeMine", "ScopeMine", null),
         new Binding("#ScopeGuild", "ScopeGuild", null), new Binding("#Close", "Close", null),
@@ -58,6 +61,7 @@ public final class ClaimMapScreen {
         }
         c.set("#MapTitle.TextSpans", text("title"));
         c.set("#RecentreText.TextSpans", text("recentre"));
+        c.set("#FindLandText.TextSpans", text("findLand"));
         c.set("#CostLabel.TextSpans", text("cost.label"));
         c.set("#LegendTitle.TextSpans", text("legend"));
         c.set("#MapLoadingText.TextSpans", text("loading"));
@@ -90,7 +94,18 @@ public final class ClaimMapScreen {
                         Message shapeName, Message shapeText, boolean shapePrev, boolean shapeNext,
                         Message cost, Message ownLabel, Message own, Message status,
                         Message claim, boolean claimEnabled, Message back,
-                        String picture, boolean loading, Mark selected, List<Mark> picks, boolean picksValid, Message legendFree) {
+                        String picture, boolean loading, Mark selected, List<Mark> picks, boolean picksValid, Message legendFree,
+                        boolean statusError, boolean bodyWarning) {
+        /** Without error emphasis, as older callers build it. */
+        public Panel(Message kicker, boolean scopeTabs, boolean guildScope, Message scopeMine, Message scopeGuild,
+                     Message sideKicker, CellState swatch, Message title, Message body,
+                     Message shapeName, Message shapeText, boolean shapePrev, boolean shapeNext,
+                     Message cost, Message ownLabel, Message own, Message status,
+                     Message claim, boolean claimEnabled, Message back,
+                     String picture, boolean loading, Mark selected, List<Mark> picks, boolean picksValid, Message legendFree) {
+            this(kicker, scopeTabs, guildScope, scopeMine, scopeGuild, sideKicker, swatch, title, body, shapeName, shapeText, shapePrev, shapeNext,
+                cost, ownLabel, own, status, claim, claimEnabled, back, picture, loading, selected, picks, picksValid, legendFree, false, false);
+        }
         public Panel {
             Objects.requireNonNull(kicker);
             Objects.requireNonNull(title);
@@ -113,7 +128,7 @@ public final class ClaimMapScreen {
         c.set("#SideKicker.TextSpans", orBlank(p.sideKicker()));
         for (CellState state : CellState.values()) c.set("#Sw" + camel(state) + ".Visible", state == p.swatch());
         c.set("#CellTitle.TextSpans", p.title());
-        c.set("#CellBody.TextSpans", orBlank(p.body()));
+        c.set("#CellBody.TextSpans", p.bodyWarning() && p.body() != null ? p.body().color(ALERT_TEXT) : orBlank(p.body()));
         boolean shape = p.shapeName() != null;
         c.set("#ShapeBox.Visible", shape);
         if (shape) {
@@ -125,7 +140,11 @@ public final class ClaimMapScreen {
         c.set("#CostText.TextSpans", orBlank(p.cost()));
         c.set("#OwnLabel.TextSpans", orBlank(p.ownLabel()));
         c.set("#OwnText.TextSpans", orBlank(p.own()));
-        c.set("#Status.TextSpans", orBlank(p.status()));
+        // A refusal stands out: orange text on a warm box with an orange edge (alpha testers missed plain grey errors).
+        boolean alert = p.statusError() && p.status() != null;
+        c.set("#Status.TextSpans", alert ? p.status().color(ALERT_TEXT).bold(true) : orBlank(p.status()));
+        c.set("#StatusAlert.Visible", alert);
+        c.set("#StatusAlertEdge.Visible", alert);
         c.set("#Claim.TextSpans", p.claim());
         c.set("#Claim.Disabled", !p.claimEnabled());
         c.set("#Back.Visible", p.back() != null);

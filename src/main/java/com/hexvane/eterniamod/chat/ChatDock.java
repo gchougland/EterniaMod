@@ -50,6 +50,9 @@ public final class ChatDock implements AutoCloseable {
     /** One player's lines and open page. The deque is guarded by itself; the page is only touched on the world thread. */
     static final class State {
         final ArrayDeque<ChatLine> lines = new ArrayDeque<>();
+        /** Invites ({@link ChatLine.PartyInvite#key}) this player already answered from the dock, so their buttons stop showing. */
+        final Set<String> answered = ConcurrentHashMap.newKeySet();
+        long received;
         ChatDockPage page;
     }
 
@@ -66,6 +69,10 @@ public final class ChatDock implements AutoCloseable {
     public static void deliver(PlayerRef recipient, ChatLine line) {
         ChatDock dock = active;
         if (dock != null) { dock.add(recipient, line); return; }
+        if (line.isInvite()) {
+            recipient.sendMessage(Message.raw(line.invite().inviter() + " invited you to a party. Use /e party accept " + line.invite().inviter() + " within 15 minutes."));
+            return;
+        }
         recipient.sendMessage(line.isSystem() ? line.system()
             : ChatFormat.line(line.channel(), Message.raw(line.speaker()), line.speakerColor(), line.text()));
     }
@@ -94,10 +101,11 @@ public final class ChatDock implements AutoCloseable {
         State state = states.computeIfAbsent(player.getUuid(), id -> new State());
         synchronized (state.lines) {
             state.lines.addLast(line);
+            state.received++;
             while (state.lines.size() > HISTORY) state.lines.removeFirst();
         }
         onWorld(player, (ref, store) -> {
-            if (state.page != null) state.page.onLine(line);
+            if (state.page != null) state.page.onLines();
             else popup(ref, store, player, state);
         });
         try {
@@ -106,10 +114,22 @@ public final class ChatDock implements AutoCloseable {
         } catch (RejectedExecutionException closing) { /* shutting down */ }
     }
 
-    List<ChatLine> history(UUID player) {
+    record History(long received, List<ChatLine> lines) {}
+
+    History history(UUID player) {
         State state = states.get(player);
-        if (state == null) return List.of();
-        synchronized (state.lines) { return new ArrayList<>(state.lines); }
+        if (state == null) return new History(0,List.of());
+        synchronized (state.lines) { return new History(state.received,List.copyOf(state.lines)); }
+    }
+
+    /** Invites {@code player} has answered in the dock. */
+    Set<String> answered(UUID player) {
+        State state = states.get(player);
+        return state == null ? Set.of() : Set.copyOf(state.answered);
+    }
+
+    void markAnswered(UUID player, String invite) {
+        states.computeIfAbsent(player, id -> new State()).answered.add(invite);
     }
 
     /** The newest lines still young enough to pop up, oldest first. */
@@ -129,7 +149,7 @@ public final class ChatDock implements AutoCloseable {
         ChatDockHud hud;
         if (huds.getCustomHud(ChatDockHud.ID) instanceof ChatDockHud existing) hud = existing;
         else { hud = new ChatDockHud(player); huds.addCustomHud(player, hud); }
-        hud.show(state.page != null ? List.of() : recent(history(player.getUuid()), System.currentTimeMillis()));
+        hud.show(state.page != null ? List.of() : recent(history(player.getUuid()).lines(), System.currentTimeMillis()));
     }
 
     // ---- the page ----
