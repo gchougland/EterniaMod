@@ -209,7 +209,10 @@ public final class PlotTerraformer {
         for (var slice : slices(grid, settings.maxColumnsPerTick())) on(world, () -> { for (int i : slice) survey.read(world, plugin, context, request, i); return null; });
         // The road this land connects to: road or plaza columns inside the street hexagons its frontage touches.
         List<int[]> roadColumns = new ArrayList<>();
-        for (HexCoord street : context.streets) on(world, () -> { roadColumns.addAll(roadColumns(world, plugin, request, street)); return null; });
+        for (HexCoord street : context.streets) {
+            load(world, request.lattice().bounds(street));
+            on(world, () -> { roadColumns.addAll(roadColumns(world, plugin, request, street)); return null; });
+        }
 
         // Plan off the world thread.
         int level = level(request, context, survey, roadColumns);
@@ -647,15 +650,25 @@ public final class PlotTerraformer {
 
     /** Loads every chunk and section under the grid. Background thread. */
     static void load(World world, TerraformField.Grid g) {
-        int cx0 = Math.floorDiv(g.minX, ChunkUtil.SIZE), cx1 = Math.floorDiv(g.minX + g.width - 1, ChunkUtil.SIZE);
-        int cz0 = Math.floorDiv(g.minZ, ChunkUtil.SIZE), cz1 = Math.floorDiv(g.minZ + g.depth - 1, ChunkUtil.SIZE);
+        load(world, new PlotRect(g.minX, g.minZ, g.width, g.depth));
+    }
+
+    private static void load(World world, PlotRect area) {
+        if (world.isInThread()) throw new IllegalStateException("Terrain chunks must be prepared off the world thread");
+        PlotRect chunks = coveringChunks(area);
         var loads = new ArrayList<CompletableFuture<?>>();
-        for (int x = cx0; x <= cx1; x++) for (int z = cz0; z <= cz1; z++) loads.add(world.getChunkStore().getChunkReferenceAsync(ChunkUtil.indexChunk(x, z), GetChunkFlags.SET_TICKING));
+        for (int x = chunks.x(); x < chunks.endX(); x++) for (int z = chunks.z(); z < chunks.endZ(); z++) loads.add(world.getChunkStore().getChunkReferenceAsync(ChunkUtil.indexChunk(x, z), GetChunkFlags.SET_TICKING));
         CompletableFuture.allOf(loads.toArray(CompletableFuture[]::new)).join();
         loads.clear();
         int sy1 = Math.floorDiv(NativeSnapshotStore.MAX_Y - 1, ChunkUtil.SIZE);
-        for (int x = cx0; x <= cx1; x++) for (int z = cz0; z <= cz1; z++) for (int y = 0; y <= sy1; y++) loads.add(world.getChunkStore().getChunkSectionReferenceAsync(x, y, z, GetChunkFlags.SET_TICKING));
+        for (int x = chunks.x(); x < chunks.endX(); x++) for (int z = chunks.z(); z < chunks.endZ(); z++) for (int y = 0; y <= sy1; y++) loads.add(world.getChunkStore().getChunkSectionReferenceAsync(x, y, z, GetChunkFlags.SET_TICKING));
         CompletableFuture.allOf(loads.toArray(CompletableFuture[]::new)).join();
+    }
+
+    static PlotRect coveringChunks(PlotRect blocks) {
+        int x = Math.floorDiv(blocks.x(), ChunkUtil.SIZE), z = Math.floorDiv(blocks.z(), ChunkUtil.SIZE);
+        return new PlotRect(x, z, Math.floorDiv(blocks.endX() - 1, ChunkUtil.SIZE) - x + 1,
+            Math.floorDiv(blocks.endZ() - 1, ChunkUtil.SIZE) - z + 1);
     }
 
     /** Runs {@code work} on the world thread and waits for it. Background thread only. */

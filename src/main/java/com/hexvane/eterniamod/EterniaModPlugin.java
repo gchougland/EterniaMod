@@ -55,6 +55,7 @@ public final class EterniaModPlugin extends JavaPlugin {
     public com.hexvane.eterniamod.memories.PersonalMemories getMemories() { return memories; }
     public com.hexvane.eterniamod.housing.HousingInfrastructure getInfrastructure() { return infrastructure; }
     private com.hexvane.eterniamod.customization.MailboxFlags mailboxFlags;
+    private com.hexvane.eterniamod.perf.WorldStallMonitor worldStallMonitor;
     private com.hexvane.eterniamod.runtime.TelemetrySampler telemetrySampler;
     public com.hexvane.eterniamod.domain.EterniaServices getServices() { return runtime.services(); }
     public com.hexvane.eterniamod.runtime.RuntimeConfig getRuntimeConfig() { return runtime.config(); }
@@ -190,6 +191,8 @@ public final class EterniaModPlugin extends JavaPlugin {
         mailboxFlags.start();
         telemetrySampler = new com.hexvane.eterniamod.runtime.TelemetrySampler(this);
         telemetrySampler.start();
+        worldStallMonitor = new com.hexvane.eterniamod.perf.WorldStallMonitor(this);
+        worldStallMonitor.start();
         try { runtime.startBridge(gameplayAdapters.webhookHandler(),gameplayAdapters.tebexPackages()); } catch (java.io.IOException e) { runtime.close(); throw new java.io.UncheckedIOException(e); }
         com.hexvane.eterniamod.runtime.PlayerResetMaintenance.register(this);
         getLogger().atInfo().log("EterniaMod v%s loaded.", getManifest().getVersion().toString());
@@ -210,6 +213,7 @@ public final class EterniaModPlugin extends JavaPlugin {
         if (departures != null) departures.close();
         if (owedPlots != null) owedPlots.close();
         if (mailboxFlags != null) mailboxFlags.close();
+        if (worldStallMonitor != null) worldStallMonitor.close();
         if (telemetrySampler != null) telemetrySampler.close();
         if (plotMover != null) plotMover.close();
         com.hexvane.eterniamod.guildroads.GuildRoads.close();

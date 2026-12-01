@@ -44,6 +44,8 @@
 
 ### Fixed
 
+- Claiming land beside an unloaded road could freeze the housing world and leave players waiting for chunks.
+
 - The world map outlines connected land once and marks each cottage hexagon with a house and each production hexagon with a pickaxe.
 
 - Chat confirms which guild you joined, even if your request was approved while you were offline.

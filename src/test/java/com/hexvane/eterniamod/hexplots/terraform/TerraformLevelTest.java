@@ -13,6 +13,12 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class TerraformLevelTest {
+    @Test void streetSurveyPreparesEveryChunkAcrossTheNegativeBoundary() {
+        var street = new com.hexvane.eterniamod.housing.PlotRect(-33, 319, 33, 33);
+        var chunks = PlotTerraformer.coveringChunks(street);
+        assertEquals(new com.hexvane.eterniamod.housing.PlotRect(-2, 9, 2, 2), chunks);
+        assertTrue(chunks.contains(-2, 10));
+    }
     private static final HexCoord A = new HexCoord(0, 0), B = new HexCoord(1, 0), C = new HexCoord(2, 0), FAR = new HexCoord(6, 0);
     private static final UUID ALICE = UUID.randomUUID(), BOB = UUID.randomUUID(), GUILD = UUID.randomUUID();
     private static final int[] NONE = {};

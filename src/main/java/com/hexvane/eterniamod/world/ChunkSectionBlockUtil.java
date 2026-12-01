@@ -263,23 +263,14 @@ public final class ChunkSectionBlockUtil {
     }
 
     /**
-     * Loads the column if needed (without forcing ticking) and returns its {@link BlockChunk}.
+     * On the world thread reads only resident columns. Background callers may wait for a load. Returns its {@link BlockChunk}.
      */
     @Nullable
     public static BlockChunk loadBlockChunk(@Nonnull World world, int blockX, int blockZ) {
-        BlockChunk inMemory = blockChunkAt(world, blockX, blockZ);
-        if (inMemory != null) {
-            return inMemory;
-        }
-        if (!world.isInThread()) {
-            return CompletableFuture.supplyAsync(() -> loadBlockChunk(world, blockX, blockZ), world).join();
-        }
-        long chunkIndex = ChunkUtil.indexChunkFromBlock(blockX, blockZ);
-        Ref<ChunkStore> loaded = world.getChunkStore().getChunkReferenceAsync(chunkIndex).join();
-        if (loaded == null || !loaded.isValid()) {
-            return null;
-        }
-        return world.getChunkStore().getStore().getComponent(loaded, BlockChunk.getComponentType());
+        if (world.isInThread()) return blockChunkAt(world, blockX, blockZ);
+        long index = ChunkUtil.indexChunkFromBlock(blockX, blockZ);
+        return world.getChunkStore().getChunkReferenceAsync(index)
+            .thenApplyAsync(ref -> blockChunkAt(world, blockX, blockZ), world).join();
     }
 
     /**
