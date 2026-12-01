@@ -170,7 +170,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                 if (working || shown == null) return;
                 HexCoord cell = shown.cellOfSlot(parse(data.slot));
                 if (cell == null) return;
-                if (!cell.equals(selected)) { option = 0; addRole = null; }
+                if (!cell.equals(selected)) option = 0;
                 selected = cell;
                 confirming = false;
                 result = null;

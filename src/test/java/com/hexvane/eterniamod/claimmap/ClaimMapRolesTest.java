@@ -75,6 +75,20 @@ class ClaimMapRolesTest {
     }
 
     @Test
+    void aHouseChoiceCanBePreviewedOnMultipleEligibleHexes() {
+        var w = ClaimMapScenes.street();
+        var roles = roles(w);
+        int eligible = 0;
+        for (var cell : ClaimMapLogic.growth(expanding(w, null))) {
+            var view = ClaimMapRoles.view(expanding(w, cell), roles, Role.HOUSE, MAX_HOUSE);
+            assertEquals(Role.HOUSE, view.picked());
+            assertEquals(roles.canAddAs(cell, Role.HOUSE, MAX_HOUSE) != null, view.blocked());
+            if (!view.blocked()) eligible++;
+        }
+        assertTrue(eligible >= 2, "The test plot needs two places to add a house hexagon");
+    }
+
+    @Test
     void anOwnHexagonSaysWhatItIs() {
         var w = ClaimMapScenes.street();
         var roles = roles(w);
