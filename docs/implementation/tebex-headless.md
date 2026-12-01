@@ -4,6 +4,8 @@ The website uses Tebex Headless for its catalog and baskets, and Tebex.js for se
 
 ## The four configured packages
 
+The Founder rank is a separate one time package (ID `7833702`). In the Tebex Creator Panel, configure its global purchase limit to 50 across the lifetime of the package and lock quantity to one. Keep the original package ID so earlier purchases count. Tebex controls availability at payment, including purchases through existing baskets. The website displays the total allocation, not a count of remaining purchases.
+
 These IDs and prices were read from Eternia's live public Headless catalog. The website always reads current prices from Tebex rather than hardcoding this table.
 
 | Package | Package ID | Crowns delivered | Observed USD price |

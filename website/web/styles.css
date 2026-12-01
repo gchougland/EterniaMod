@@ -166,6 +166,14 @@ a.pass-banner:hover .banner-cta{background:linear-gradient(#f0d394,#cbae6d)}
 .rank-section{margin:32px 0 8px}.rank-section h2{margin:4px 0 6px}
 .rank-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:22px 0}
 .rank-card{display:flex;flex-direction:column;border-top:3px solid var(--rank,#d8b66b);padding:22px 20px}
+.rank-founder{
+ position:relative;isolation:isolate;border:0;border-radius:0;
+ --frame:polygon(14px 0,calc(100% - 14px) 0,100% 14px,100% calc(100% - 14px),calc(100% - 14px) 100%,14px 100%,0 calc(100% - 14px),0 14px);
+ clip-path:var(--frame);background:linear-gradient(135deg,#fff0bd,#ae782b 30%,#eac772 62%,#966126)
+}
+.rank-founder::before{content:"";position:absolute;z-index:-1;inset:2px;clip-path:var(--frame);background:linear-gradient(150deg,#352b1f,#15191b 50%)}
+.rank-founder .rank-name{margin-bottom:3px}
+.founder-limit{margin:0 0 16px;color:#f1d48f;font-weight:600;font-size:14px}
 .rank-name{color:var(--rank,#d8b66b);font-size:24px;margin:0 0 12px}
 .rank-perks{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:7px;color:var(--et-muted);font-size:14px}
 .rank-perks li{padding-left:18px;position:relative}.rank-perks li:before{content:'';position:absolute;left:2px;top:.5em;width:7px;height:7px;border-radius:2px;background:var(--rank,#d8b66b)}

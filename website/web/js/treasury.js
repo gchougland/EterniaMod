@@ -1,6 +1,6 @@
 import {api,el,link,notice} from './api.js';
 import {saleBadge,closedReason} from './season-sale.js';
-import {RANKS} from './ranks.js';
+import {FOUNDER_SLOTS,RANKS} from './ranks.js';
 const money=(amount,currency)=>new Intl.NumberFormat(undefined,{style:'currency',currency}).format(amount);
 export function purchaseNotice(){
  const note=el('p',undefined,'sales-final'),icon=el('img'),copy=el('span'),terms=link('Read the Tebex terms','https://checkout.tebex.io/terms','');
@@ -55,6 +55,10 @@ export async function treasury(view,state){
   for(const rank of rankData.ranks){
    const info=RANKS[rank.rank],card=el('article',undefined,'card rank-card');card.style.setProperty('--rank',info.color);
    card.append(el('h3',info.name,'rank-name'));
+   if(rank.rank==='founder'){
+    card.classList.add('rank-founder');
+    card.append(el('p',`Limited to ${FOUNDER_SLOTS} slots`,'founder-limit'));
+   }
    const perks=el('ul',undefined,'rank-perks');for(const perk of info.perks)perks.append(el('li',perk));card.append(perks);
    if(rank.owned){card.append(el('strong',rank.subscription?'Subscribed':'You have this rank','rank-owned'));rankGrid.append(card);continue;}
    if(rank.packageId===undefined){card.append(el('p','Coming soon','muted rank-price'));rankGrid.append(card);continue;}

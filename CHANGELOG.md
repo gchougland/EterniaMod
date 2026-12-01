@@ -4,6 +4,8 @@
 
 ### Added
 
+- Founder appears first in the website store with a gold frame and its 50 slot limit on the card.
+
 - Staff can see which parts of a slow join took the most time with `/e admin perf tasks`.
 
 - Staff can give one alpha tester a fresh start by username, including their personal plot and Crown Store purchases.

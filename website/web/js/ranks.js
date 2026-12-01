@@ -2,7 +2,8 @@
 // Keep in step with the game's Ranks/rewards.json and SupporterRanks (XP bonus). Ids starborn, celestial and cosmic
 // show as Settler, Steward and Elder.
 export const LADDER=['wanderer','starborn','celestial','cosmic'];
-export const RANK_IDS=[...LADDER,'founder','eternal'];
+export const RANK_IDS=['founder',...LADDER,'eternal'];
+export const FOUNDER_SLOTS=50;
 export const RANKS={
  wanderer:{name:'Wanderer',color:'#a9c8a0',perks:['Wanderer name title and colour','2 more titles','1 cosmetic','1 pet','2 decorations','A house','5% more season pass XP']},
  starborn:{name:'Settler',color:'#8fd3ff',perks:['Everything Wanderer gives','Settler name title and colour','2 more titles','1 cosmetic','1 pet','2 decorations','A house','1 free plot voucher','10% more season pass XP']},

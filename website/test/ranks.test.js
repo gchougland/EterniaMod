@@ -47,7 +47,9 @@ test('rank package configuration is checked',()=>{
 
 test('a new player sees full prices; a Starborn sees the upgrade price and what they own',async t=>{
  const {state,request}=await harness(t);
- let list=byRank(await (await request('/api/store/ranks')).json());
+ const initial=await (await request('/api/store/ranks')).json();
+ assert.deepEqual(initial.ranks.map(r=>r.rank),['founder','wanderer','starborn','celestial','cosmic','eternal']);
+ let list=byRank(initial);
  assert.equal(list.celestial.price,24.99);assert.equal(list.celestial.upgradeFrom,null);assert.equal(list.eternal.subscription,true);
  assert.equal(list.cosmic.packageId,undefined,'no package set up yet means coming soon');
  state.held={held:['wanderer','starborn'],paid:['wanderer','starborn'],ladder:'starborn'};
