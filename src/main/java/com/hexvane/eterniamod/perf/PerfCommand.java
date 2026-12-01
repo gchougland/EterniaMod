@@ -171,6 +171,14 @@ public final class PerfCommand extends AbstractCommandCollection {
             lines.add(String.format(Locale.ROOT, "Last %d: average %.1f ms, of which %.1f ms waiting for a connection or the lock; %d failed.",
                 recent.size(), sum / (double) recent.size(), waitSum / (double) recent.size(), failed));
         }
+        if (!recent.isEmpty()) {
+            // Who keeps the database busy: thread names with their numbering removed, busiest first.
+            Map<String, long[]> byThread = new HashMap<>();
+            for (var t : recent) { var c = byThread.computeIfAbsent(t.thread().replaceAll("[-#]?[0-9]+$", ""), k -> new long[2]); c[0]++; c[1] += t.totalMillis(); }
+            lines.add("By thread (count, average ms):");
+            byThread.entrySet().stream().sorted((x, y) -> Long.compare(y.getValue()[0], x.getValue()[0])).limit(10)
+                .forEach(e -> lines.add(String.format(Locale.ROOT, "  %4d  %6.0f ms  %s", e.getValue()[0], e.getValue()[1] / (double) e.getValue()[0], e.getKey())));
+        }
         var slow = PerfLog.slowestTransactions(8);
         if (!slow.isEmpty()) lines.add("Slowest recent:");
         for (var t : slow) lines.add(String.format(Locale.ROOT, "  %d ms (connection %d, lock %d)%s  %s, %s", t.totalMillis(), t.connectMillis(), t.lockMillis(),

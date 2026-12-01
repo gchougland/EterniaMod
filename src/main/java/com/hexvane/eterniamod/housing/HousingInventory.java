@@ -144,7 +144,8 @@ public final class HousingInventory {
         var transform=store.getComponent(ref,com.hypixel.hytale.server.core.modules.entity.component.TransformComponent.getComponentType());
         var position=transform==null?null:transform.getPosition();
         var plot=position==null?null:EterniaWorldRegistries.getOrCreateHubPlotManager(store.getExternalData().getWorld(),plugin).findPlotContainingHorizontal((int)Math.floor(position.x),(int)Math.floor(position.z));
-        boolean allowed=plot!=null&&(house?HousingAccess.owner(plot).equals(owner)&&HousingAccess.can(plugin,plot,player.getUuid(),"housing.structure"):HousingCustody.can(plugin,plot,player.getUuid(),owner,HousingCustody.PLACE));
+        // World thread: answered from memory. Saving the placement authorizes it again against storage.
+        boolean allowed=plot!=null&&(house?HousingAccess.owner(plot).equals(owner)&&HousingAccess.canNow(plugin,plot,player.getUuid(),"housing.structure"):HousingCustody.canNow(plugin,plot,player.getUuid(),owner,HousingCustody.PLACE));
         if(!allowed){player.sendMessage(Message.raw(owner.kind()==Owner.Kind.PLAYER?"Stand on your personal plot to place this item.":"Stand on a guild plot where your role allows this item to be placed."));return null;}
         return plot;
     }

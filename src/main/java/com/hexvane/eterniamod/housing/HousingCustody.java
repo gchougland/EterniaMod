@@ -21,6 +21,15 @@ public final class HousingCustody {
         boolean reserve=custody!=null&&custody.kind()==Owner.Kind.GUILD&&plugin.getServices().guilds().can(actor,custody.id(),RESERVE);
         return allows(HousingAccess.owner(plot),plot.getAttachedGuildUuid(),custody,HousingAccess.can(plugin,plot,actor,capability),guild,reserve);
     }
+    /** {@link #can} from committed records kept in memory: no storage, safe on a world thread. For checks before a
+     * placement starts; the placement itself is authorized again against storage when it is saved. */
+    public static boolean canNow(EterniaModPlugin plugin,HubPlotRecord plot,UUID actor,Owner custody,String capability){
+        var services=plugin.getServices();
+        var membership=services.guilds().membershipsNow(java.util.List.of(actor)).get(actor);
+        UUID guild=membership==null?null:membership.guildId();
+        boolean reserve=custody!=null&&custody.kind()==Owner.Kind.GUILD&&services.guilds().canNow(actor,custody.id(),RESERVE);
+        return allows(HousingAccess.owner(plot),plot.getAttachedGuildUuid(),custody,HousingAccess.canNow(plugin,plot,actor,capability),guild,reserve);
+    }
     private record PreviewKey(UUID property,Owner owner,UUID attached,UUID actor,Owner custody,String capability) {}
     /** Advisory positioning only. Final placement and packing use can/require. */
     public static boolean previewCan(EterniaModPlugin plugin,HubPlotRecord plot,UUID actor,Owner custody,String capability){
