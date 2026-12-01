@@ -1,0 +1,15 @@
+$T = "Theme/Citadel.ui";
+// One command suggestion under the Chat Dock's message box. Clicking it puts the suggestion in the box.
+@HintStyle = ButtonStyle(
+  Default: (Background: #000000(0)),
+  Hovered: (Background: PatchStyle(TexturePath: "Chat/DockTileHover.png", Border: 12)),
+  Pressed: (Background: PatchStyle(TexturePath: "Chat/DockTileHover.png", Border: 12))
+);
+Button {
+  Anchor: (Height: 28);
+  Padding: (Horizontal: 6);
+  LayoutMode: Left;
+  Style: @HintStyle;
+  Label #HintCommand { Anchor: (Width: 190); HitTestVisible: false; Style: (FontSize: 14, TextColor: #f0d79a, RenderBold: true, VerticalAlignment: Center); }
+  Label #HintText { FlexWeight: 1; HitTestVisible: false; Style: (FontSize: 13, TextColor: $T.@Muted, VerticalAlignment: Center); }
+}

@@ -30,6 +30,8 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
     private String draft = "";
     private int rows;
     private long renderedThrough;
+    /** What the command suggestions last showed, so typing that changes nothing sends nothing. */
+    private String hintsShown = "";
 
     ChatDockPage(ChatDock dock, PlayerRef player, ChatChannel channel) {
         super(player, CustomPageLifetime.CanDismiss, Data.CODEC);
@@ -52,6 +54,10 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
         }
         bind(e, CustomUIEventBindingType.Activating, "#DockSend", "Send", "");
         bind(e, CustomUIEventBindingType.Validating, "#DockInput", "Send", "");
+        bind(e, CustomUIEventBindingType.ValueChanged, "#DockInput", "Typed", "");
+        var hints = CommandHints.hints(playerRef, draft);
+        hintsShown = key(hints);
+        hints(c, e, hints);
         bind(e, CustomUIEventBindingType.Activating, "#EmoteToggle", "Emotes", "");
         for (int i = 0; i < ChatEmotes.NAMES.size(); i++) {
             bind(e, CustomUIEventBindingType.Activating, "#EmoteGrid[" + i + "]", "Emote", ChatEmotes.NAMES.get(i));
@@ -80,6 +86,41 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
                 new PatchStyle(Value.of(ChatLines.ART + "Emote_" + ChatEmotes.NAMES.get(i) + ".png")));
         }
         for (int i = 0; i < lines.size(); i++) ChatLines.append(c, "#DockLog", i, lines.get(i), false, open(lines.get(i), answered, now));
+    }
+
+    /** The suggestion panel under the message box: the usage line for the command so far and up to six suggestions. */
+    private static void hints(UICommandBuilder c, UIEventBuilder e, CommandHints.Result result) {
+        c.clear("#DockHintList");
+        c.set("#DockHints.Visible", !result.empty());
+        c.set("#DockUsage.Visible", result.usage() != null);
+        if (result.usage() != null) c.set("#DockUsage.TextSpans", result.usage());
+        for (int i = 0; i < result.hints().size(); i++) {
+            var hint = result.hints().get(i);
+            String row = "#DockHintList[" + i + "]";
+            c.append("#DockHintList", "EterniaMod/ChatDockHint.ui");
+            c.set(row + " #HintCommand.Text", hint.label());
+            c.set(row + " #HintText.TextSpans", hint.description());
+            bind(e, CustomUIEventBindingType.Activating, row, "Hint", hint.completion());
+        }
+    }
+
+    private String key(CommandHints.Result result) {
+        StringBuilder key = new StringBuilder();
+        for (var hint : result.hints()) key.append(hint.completion()).append('\n');
+        if (result.usage() != null) key.append('|').append(draft, 0, Math.max(0, draft.lastIndexOf(' ') + 1));
+        return key.toString();
+    }
+
+    /** World thread. Refreshes the suggestions for the text being typed, without rebuilding the page or touching the box. */
+    private void typed() {
+        var result = CommandHints.hints(playerRef, draft);
+        String key = key(result);
+        if (key.equals(hintsShown)) return;
+        hintsShown = key;
+        var c = new UICommandBuilder();
+        var e = new UIEventBuilder();
+        hints(c, e, result);
+        sendWorldUpdate(c, e, false);
     }
 
     private static boolean open(ChatLine line, java.util.Set<String> answered, long now) {
@@ -164,6 +205,8 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
                     answer.thenAccept(notice -> playerRef.sendMessage(com.hypixel.hytale.server.core.Message.raw(notice)));
                     rebuild();
                 }
+                case "Typed" -> typed();
+                case "Hint" -> { if (data.arg != null && CommandHints.commandLine(data.arg)) { draft = data.arg; rebuild(); } }
                 case "Emotes" -> { emotes = !emotes; rebuild(); }
                 case "Emote" -> { draft = ChatEmotes.add(draft, data.arg); rebuild(); }
                 default -> { }

@@ -69,6 +69,16 @@ Group #Dock {
     }
   }
 
+  Group #DockHints {
+    Visible: false;
+    Anchor: (Bottom: 4);
+    Background: PatchStyle(TexturePath: "Chat/DockPopup.png", Border: 12);
+    Padding: (Horizontal: 10, Vertical: 8);
+    LayoutMode: Top;
+    Label #DockUsage { Anchor: (Height: 22); Style: (FontSize: 13, TextColor: $T.@Muted, VerticalAlignment: Center); }
+    Group #DockHintList { LayoutMode: Top; }
+  }
+
   Group #InputRow {
     Anchor: (Height: 50);
     Background: PatchStyle(TexturePath: "Chat/DockInput.png", Border: 12);

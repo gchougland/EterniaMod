@@ -28,6 +28,7 @@
 - On the Claim Map, a claim that fails and the reason a spot cannot be claimed now show in orange, with the failure in a highlighted box, so they are hard to miss.
 - A new plot on a hillside now sits up to 3 blocks above or below the road to follow the hill, so claiming it digs out (or builds up) much less ground.
 - A Commands list in your Collection shows every command you can use, sorted into groups with a search box. Press Run to use one, or Choose to pick an online player for commands that need a name.
+- Typing a command in Eternia chat now shows suggestions as you type: commands, their options and online player names, with a short line saying what the command still needs. Click a suggestion to fill it in.
 
 ### Changed
 
@@ -38,6 +39,7 @@
 ### Fixed
 
 - Fixed a disconnect when new messages appeared in the chat window.
+- Commands typed in Eternia chat, such as /e housing, now run instead of being sent as a message.
 - The world keeps running while a decoration is being saved or returned to your build inventory.
 - The packaging wand can keep following your aim while it checks which decorations you can pick up.
 
