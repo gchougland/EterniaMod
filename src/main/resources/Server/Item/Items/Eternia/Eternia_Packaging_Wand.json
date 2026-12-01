@@ -10,7 +10,12 @@
   "Texture": "Items/Weapons/Wand/Wood_Texture.png",
   "PlayerAnimationsId": "Wand",
   "Interactions": {
+    "Secondary": {
+      "RequireNewClick": true,
+      "Interactions": [{ "Type": "EterniaPackageProp" }]
+    },
     "Primary": {
+      "RequireNewClick": true,
       "Interactions": [
         {
           "Type": "EterniaPackageProp"

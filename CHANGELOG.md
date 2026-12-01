@@ -40,6 +40,8 @@
 
 ### Changed
 
+- With the Packaging Wand, left click a decoration to move it or right click to pack it away.
+
 - Scroll through the whole Crown Store or choose a category to narrow the list.
 
 - Dialogue choices light up when the speaker finishes. Choose Show full text to read the whole line right away.

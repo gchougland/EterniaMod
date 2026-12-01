@@ -82,7 +82,7 @@ public final class PropPlacementCommit {
                 throw new IllegalStateException("The placement spot changed. Choose a spot again.");
         };
         if (!session.beginPlacement()) return java.util.concurrent.CompletableFuture.completedFuture(false);
-        return placeOnPlot(plugin,world,plotManager,plot,snapshot,actorId,def,propAnchor,yaw,buffer,source,validate).handleAsync((instance, failure) -> {
+        return placeOnPlot(plugin,world,plotManager,plot,snapshot,actorId,def,propAnchor,yaw,buffer,source,session.packedInstance,validate).handleAsync((instance, failure) -> {
             if (failure != null) {
                 session.allowRetry();
                 plugin.getLogger().atWarning().withCause(failure).log("Prop placement did not complete");
@@ -98,11 +98,11 @@ public final class PropPlacementCommit {
     public static java.util.concurrent.CompletableFuture<UUID> placeOnPlot(EterniaModPlugin plugin, World world,
             HubPlotManager plotManager, HubPlotRecord plot, HubPlotRecord snapshot, UUID actorId,
             PropDefinition def, Vector3i propAnchor, com.hypixel.hytale.server.core.asset.type.blocktype.config.Rotation yaw,
-            IPrefabBuffer buffer, com.hexvane.eterniamod.domain.Owner source, Runnable validate) {
+            IPrefabBuffer buffer, com.hexvane.eterniamod.domain.Owner source, UUID packedInstance, Runnable validate) {
         String id = def.getId();
         return PropWork.submit(actorId, plot.getPlotId(), source, () -> {
             var placed = NativePlacementTransactions.place(plugin,world,snapshot,actorId,id,propAnchor,yaw,buffer,
-                false,source,HexPlacement.isGenerator(def),false,validate);
+                false,source,HexPlacement.isGenerator(def),false,validate,packedInstance);
             try {
                 PropWork.world(world, () -> {
                     if (plotManager.getPlot(snapshot.getPlotId()) != plot) throw new IllegalStateException("The plot changed while saving.");

@@ -20,6 +20,7 @@ import com.hypixel.hytale.server.core.entity.UUIDComponent;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.inventory.InventoryComponent;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.modules.interaction.components.CarriedBlock;
 import com.hypixel.hytale.server.core.inventory.container.CombinedItemContainer;
 import com.hypixel.hytale.server.core.prefab.selection.buffer.PrefabBufferUtil;
 import com.hypixel.hytale.server.core.prefab.selection.buffer.impl.IPrefabBuffer;
@@ -37,7 +38,7 @@ public final class PropPackageCommit {
     public static boolean packageProp(
         @Nonnull Ref<EntityStore> ref,
         @Nonnull Store<EntityStore> store,
-        @Nonnull EterniaModPlugin plugin
+        @Nonnull EterniaModPlugin plugin, boolean move
     ) {
         UUIDComponent uc = store.getComponent(ref, UUIDComponent.getComponentType());
         Player player = store.getComponent(ref, Player.getComponentType());
@@ -78,8 +79,18 @@ public final class PropPackageCommit {
             var wand = InventoryComponent.getItemInHand(store,ref);
             if (ItemStack.isEmpty(wand) || !EterniaModConstants.PACKAGING_WAND_ID.equals(wand.getItemId()))
                 throw new IllegalStateException("Hold your packaging wand to pack a decoration.");
+            if (move && store.getComponent(ref, CarriedBlock.getComponentType()) != null)
+                throw new IllegalStateException("Put down what you are carrying before moving a decoration.");
         };
-        packOnPlot(plugin,world,plotManager,live,snapshot,playerUuid,prop,validate,() -> vanish(store,plugin,prop)).whenCompleteAsync((message,failure) -> {
+        packOnPlot(plugin,world,plotManager,live,snapshot,playerUuid,prop,validate,custody -> {
+            vanish(store,plugin,prop);
+            if (!move || !ref.isValid() || !ref.equals(playerRef.getReference())) return false;
+            var heldNow = InventoryComponent.getItemInHand(store,ref);
+            if (ItemStack.isEmpty(heldNow) || !EterniaModConstants.PACKAGING_WAND_ID.equals(heldNow.getItemId())) return false;
+            var session = new PropPlacementSession(world, live.getPlotId(), new Vector3i(prop.getAnchorX(),prop.getAnchorY(),prop.getAnchorZ()),
+                prop.resolveRotationYaw().getDegrees() / 90, prop.getPropId(), custody, prop.getInstanceId());
+            return PropCarry.start(ref,store,playerRef,session);
+        }).whenCompleteAsync((message,failure) -> {
             if (failure != null) plugin.getLogger().atWarning().withCause(failure).log("Prop pickup did not complete");
             if (ref.isValid()) playerRef.sendMessage(failure == null ? message : Message.raw(PropWork.message(failure)));
         },world);
@@ -89,7 +100,7 @@ public final class PropPackageCommit {
     /** Native pickup shared by the wand and the acceptance fixture. */
     public static java.util.concurrent.CompletableFuture<Message> packOnPlot(EterniaModPlugin plugin, World world,
             HubPlotManager plotManager, HubPlotRecord live, HubPlotRecord snapshot, UUID playerUuid,
-            com.hexvane.eterniamod.hub.HubPlotProp prop, Runnable validate, Runnable afterPickup) {
+            com.hexvane.eterniamod.hub.HubPlotProp prop, Runnable validate, java.util.function.Predicate<com.hexvane.eterniamod.domain.Owner> startMoving) {
         return PropWork.submit(playerUuid, snapshot.getPlotId(), () -> {
             if (com.hexvane.eterniamod.housing.HousingAccess.locked(plugin,snapshot)) {
                 NativePlacementTransactions.healPickups(plugin,world,snapshot);
@@ -115,11 +126,11 @@ public final class PropPackageCommit {
                 throw failure;
             }
             var custody = plugin.getServices().provenance().find(id).orElseThrow().owner();
-            PropWork.world(world, () -> {
+            boolean moving = PropWork.world(world, () -> {
                 com.hexvane.eterniamod.production.ProductionRuntime.packed(world,id);
-                afterPickup.run();
-                return null;
+                return startMoving.test(custody);
             });
+            if (moving) return Message.raw("Choose a spot for your decoration.");
             return custody.kind()==com.hexvane.eterniamod.domain.Owner.Kind.GUILD
                 ? Message.raw("Decoration returned to the guild build inventory.")
                 : Message.translation("eterniamod_common.eterniamod.common.propPackaged");

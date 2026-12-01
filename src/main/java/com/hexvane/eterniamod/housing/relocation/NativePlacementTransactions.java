@@ -161,6 +161,9 @@ public final class NativePlacementTransactions {
         return place(plugin,world,plot,actor,catalogId,origin,yaw,buffer,house,custodyOwner,carve,fresh,()->{});
     }
     public static Placed place(EterniaModPlugin plugin,World world,HubPlotRecord plot,UUID actor,String catalogId,Vector3i origin,Rotation yaw,IPrefabBuffer buffer,boolean house,Owner custodyOwner,boolean carve,boolean fresh,Runnable validateWorld) throws IOException {
+        return place(plugin,world,plot,actor,catalogId,origin,yaw,buffer,house,custodyOwner,carve,fresh,validateWorld,null);
+    }
+    public static Placed place(EterniaModPlugin plugin,World world,HubPlotRecord plot,UUID actor,String catalogId,Vector3i origin,Rotation yaw,IPrefabBuffer buffer,boolean house,Owner custodyOwner,boolean carve,boolean fresh,Runnable validateWorld,UUID packedInstance) throws IOException {
         healPickups(plugin,world,plot);
         Owner owner=owner(plot);String content=(house?"eternia:house/":"eternia:prop/")+catalogId;
         var packed=plugin.getServices().batch(()->{
@@ -173,6 +176,9 @@ public final class NativePlacementTransactions {
         if(house&&!custodyOwner.equals(owner))throw new IllegalStateException("House unlock must belong to the property owner");
         if(!house)com.hexvane.eterniamod.housing.HousingCustody.require(plugin,plot,actor,custodyOwner,com.hexvane.eterniamod.housing.HousingCustody.PLACE);
         if(house&&(!plugin.getServices().ownership().owns(owner,content)||plot.hasBuilding()))throw new IllegalStateException("House unlock required and only one house may be placed");
+        if (packedInstance != null) return plugin.getServices().provenance().find(packedInstance)
+            .filter(i -> custodyOwner.equals(i.owner()) && content.equals(i.contentId()) && "PACKED".equals(i.state()))
+            .orElseThrow(() -> new IllegalStateException("This decoration is no longer in your build inventory."));
         return plugin.getServices().provenance().ownedInstances(custodyOwner).stream().filter(i->i.contentId().equals(content)&&i.state().equals("PACKED")).findFirst().orElse(null);
         });
         var nativeStore=snapshots(plugin);UUID operation=UUID.randomUUID(),instance=packed!=null?packed.id():UUID.randomUUID();

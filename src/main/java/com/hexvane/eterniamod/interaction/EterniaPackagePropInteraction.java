@@ -47,7 +47,8 @@ public final class EterniaPackagePropInteraction extends SimpleBlockInteraction 
         // Packing removes entities, which the game refuses during this interaction's tick: run it right after.
         var ref = context.getEntity();
         var store = commandBuffer.getStore();
-        world.execute(() -> { if (ref.isValid()) PropPackageCommit.packageProp(ref, store, plugin); });
+        if (type != InteractionType.Primary && type != InteractionType.Secondary) return;
+        world.execute(() -> { if (ref.isValid()) PropPackageCommit.packageProp(ref, store, plugin, type == InteractionType.Primary); });
     }
 
     @Override

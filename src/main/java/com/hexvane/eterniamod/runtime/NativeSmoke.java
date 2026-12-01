@@ -115,16 +115,17 @@ public final class NativeSmoke {
         try {
             for (int i = 0; i < 3; i++) {
                 long start = System.nanoTime();
+                UUID packedInstance = original;
                 var instance = underStorageContention(plugin,world,actor,property, () ->
                     com.hexvane.eterniamod.placement.PropPlacementCommit.placeOnPlot(plugin,world,manager,plot,
                         plot.snapshot(),actor,plugin.getPropCatalog().get(id),new Vector3i(20,2,20),Rotation.None,
-                        buffer,owner,() -> world.getEntityStore().getStore().assertThread()));
+                        buffer,owner,packedInstance,() -> world.getEntityStore().getStore().assertThread()));
                 long placed = System.nanoTime();
                 if (original != null && !original.equals(instance)) throw new IllegalStateException("Repeated placement minted another shelf");
                 original = instance;
                 underStorageContention(plugin,world,actor,property, () ->
                     com.hexvane.eterniamod.placement.PropPackageCommit.packOnPlot(plugin,world,manager,plot,
-                        plot.snapshot(),actor,plot.getProps().getFirst(),() -> world.getEntityStore().getStore().assertThread(),() -> {}));
+                        plot.snapshot(),actor,plot.getProps().getFirst(),() -> world.getEntityStore().getStore().assertThread(),custody -> false));
                 long packed = System.nanoTime();
                 var items = services.provenance().instances(property);
                 if (!PropWork.world(world, () -> plot.getProps().isEmpty()) || !services.journal().unfinished().isEmpty() || items.size() != 1 || !items.getFirst().owner().equals(owner) || !items.getFirst().state().equals("PACKED"))

@@ -57,6 +57,7 @@ public final class PropPlacementSession implements PrefabPreviewCacheHolder {
     private String propId;
     /** Server-selected source; never decoded from a token, UI event or browser field. */
     @Nullable private final Owner custodyOwner;
+    @Nullable final UUID packedInstance;
 
     @Nullable
     private String clientPrefabPreviewPathKey;
@@ -76,6 +77,11 @@ public final class PropPlacementSession implements PrefabPreviewCacheHolder {
     }
 
     public PropPlacementSession(@Nonnull World world,@Nonnull UUID plotId,@Nonnull Vector3i anchor,int rotationSteps,@Nonnull String propId,@Nullable Owner custodyOwner) {
+        this(world,plotId,anchor,rotationSteps,propId,custodyOwner,null);
+    }
+
+    PropPlacementSession(World world, UUID plotId, Vector3i anchor, int rotationSteps, String propId, Owner custodyOwner, UUID packedInstance) {
+        this.packedInstance = packedInstance;
         this.world = world;
         this.plotId = plotId;
         this.anchor = new Vector3i(anchor);
