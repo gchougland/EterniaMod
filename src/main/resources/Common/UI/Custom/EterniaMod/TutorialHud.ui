@@ -1,13 +1,13 @@
 $T = "Theme/Citadel.ui";
 Group {
-  Anchor: (Top: 64, Right: 24, Width: 330, Height: 278);
+  Anchor: (Top: 64, Right: 24, Width: 330, Height: 302);
   Background: $T.@JournalPanelSurface;
   Padding: (Full: 18);
   LayoutMode: Top;
   Label #Title { Anchor: (Height: 26, Bottom: 2); Text: "WELCOME TO ETERNIA"; Style: (FontSize: 17, TextColor: #d8b66b, RenderBold: true); }
   Label #Count { Anchor: (Height: 20, Bottom: 6); Text: ""; Style: (...$T.@MutedStyle, FontSize: 13); }
   Label #Step { Anchor: (Height: 44, Bottom: 4); Text: ""; Style: (FontSize: 15, TextColor: #85c5b3, RenderBold: true, Wrap: true); }
-  Label #Why { Anchor: (Height: 40, Bottom: 8); Text: ""; Style: (FontSize: 14, TextColor: $T.@Text, Wrap: true); }
+  Label #Why { Anchor: (Height: 64, Bottom: 8); Text: ""; Style: (FontSize: 14, TextColor: $T.@Text, Wrap: true, VerticalAlignment: Start); }
   Group { Anchor: (Height: 2, Bottom: 10); Background: #45615d; }
   Group #Pointer {
     Anchor: (Height: 56);

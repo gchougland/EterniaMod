@@ -54,6 +54,8 @@
 
 ### Fixed
 
+- The tutorial tracker now shows Bramble's full housing tip above the direction arrow.
+
 - Varek Dawnmantle now wears the Outlander Hunter hood and armor at the Gatehouse.
 
 - The claim map remembers House or Production while you look at other hexagons.
