@@ -59,6 +59,8 @@ class CurrencyGrantCommandTest {
         manager.registerSystemCommand(root);
         manager.registerSystemCommand(new EterniaHubCommand());
         manager.registerSystemCommand(new EterniaHomeCommand());
+        var whisper = new WhisperCommand();
+        manager.registerSystemCommand(whisper);
         for (var command : TeleportRequestCommands.all()) manager.registerSystemCommand(command);
         var grants = manager.createVirtualPermissionGroups().get(HytalePermissionsProvider.DEFAULT_GROUP);
         CommandSender player = (CommandSender) Proxy.newProxyInstance(CommandSender.class.getClassLoader(),
@@ -69,6 +71,8 @@ class CurrencyGrantCommandTest {
             });
         for (var entry : CommandCatalog.ENTRIES)
             check(CommandCatalog.permitted(player, entry), "Default player cannot use " + entry.typed());
+        check(whisper.hasPermission(player) && whisper.getAliases().equals(Set.of("whisper")), "Whisper access or aliases changed");
+        checkWhisperRules();
         for (String name : List.of("guildchat", "party", "land", "chat"))
             check(root.getSubCommand(name).hasPermission(player), "Default player cannot use /e " + name);
         for (String name : List.of("decline", "kick", "promote", "disband"))
@@ -77,6 +81,25 @@ class CurrencyGrantCommandTest {
             check(root.getSubCommand("land").getSubCommand(name).hasPermission(player), "Missing /e land " + name);
         for (String name : List.of("admin", "mod", "build", "rank", "playground", "plots", "season", "prefab", "prop", "building"))
             check(!root.getSubCommand(name).hasPermission(player), "Default player can use staff command /e " + name);
+    }
+    private static void checkWhisperRules() {
+        var services = new com.hexvane.eterniamod.domain.EterniaServices(new com.hexvane.eterniamod.persistence.InMemoryStore(),
+            java.time.Clock.systemUTC(), UUID::randomUUID);
+        UUID from = UUID.randomUUID(), to = UUID.randomUUID();
+        services.accounts().recordAuthenticatedLogin(from, "Rowan");
+        services.accounts().recordAuthenticatedLogin(to, "Mira");
+        check(WhisperCommand.blockReason(services, from, to).isEmpty(), "Allowed whisper rejected");
+        services.friends().block(to, from);
+        check(WhisperCommand.blockReason(services, from, to).isPresent(), "Recipient's block ignored");
+        check(WhisperCommand.blockReason(services, to, from).isPresent(), "Sender's block ignored");
+        services.friends().unblock(to, from);
+        check(WhisperCommand.blockReason(services, from, to).isEmpty(), "Unblocking did not restore whispers");
+        com.hexvane.eterniamod.chat.ChatGate.install(id -> Optional.of(com.hypixel.hytale.server.core.Message.raw("Muted")));
+        try {
+            check(WhisperCommand.blockReason(services, from, to).isPresent(), "Muted sender can whisper");
+        } finally {
+            com.hexvane.eterniamod.chat.ChatGate.install(null);
+        }
     }
     private static void check(boolean pass,String message){if(!pass)throw new AssertionError(message);}
     private static CommandSender sender(boolean allowed) {

@@ -155,6 +155,7 @@ public final class EterniaModPlugin extends JavaPlugin {
         propCatalog = PropCatalog.load(getClass().getClassLoader(), dataDirectory.resolve("Props"));
         registerModCommonAssetDelivery();
         getCommandRegistry().registerCommand(new EterniaModCommand());
+        getCommandRegistry().registerCommand(new com.hexvane.eterniamod.command.WhisperCommand());
         BuildingPlacementBootstrap.register(this);
         PropPlacementBootstrap.register(this);
         com.hexvane.eterniamod.tutorial.TutorialRuntime.register(this);

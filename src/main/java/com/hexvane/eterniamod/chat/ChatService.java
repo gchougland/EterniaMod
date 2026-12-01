@@ -162,6 +162,7 @@ public final class ChatService implements AutoCloseable {
             }
             player.sendMessage(ChatFormat.note(Message.translation("eternia_chat.help.usage")));
             player.sendMessage(ChatFormat.note(Message.translation("eternia_chat.help.shortcut")));
+            player.sendMessage(ChatFormat.note(Message.raw("Whisper to one online player with /msg PlayerName message or /whisper PlayerName message.")));
         });
     }
 
