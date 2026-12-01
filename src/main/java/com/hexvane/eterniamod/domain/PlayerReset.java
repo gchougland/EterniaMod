@@ -75,8 +75,8 @@ public final class PlayerReset {
             throw new IllegalStateException("Finish the player's pending item exchange first.");
         if (tx.scan("delivery").stream().anyMatch(r -> owner.equals(r.value("recipient")) && "HANDOFF".equals(r.value("state"))))
             throw new IllegalStateException("Finish the player's pending item delivery first.");
-        if (tx.scan("commerce_purchase").stream().anyMatch(r -> owner.equals(r.value("recipient"))))
-            throw new IllegalStateException("This account has a payment provider purchase. Its paid entitlements need review first.");
+        if (tx.scan("commerce_purchase").stream().anyMatch(r -> owner.equals(r.value("recipient")) && !RankReset.rankPurchase(tx, r)))
+            throw new IllegalStateException("This account has a non-rank payment provider purchase. Its paid entitlements need review first.");
     }
 
     /** Called only after native inventory and all active personal plots were cleared. All database deletions commit together. */
@@ -94,6 +94,16 @@ public final class PlayerReset {
                 Set<String> pets = keys(tx, "pet", r -> owner.equals(r.value("owner")));
                 Set<String> claims = keys(tx, "wild_claim", r -> owner.equals(r.value("owner")));
                 Set<String> grants = keys(tx, "grant", r -> owner.equals(r.value("owner")));
+                var keep = RankReset.protectedGrants(tx, owner);
+                // Personal resets retain staff and hand assigned ranks. Keep their backing title grants too.
+                tx.find(RankService.NAMESPACE, id).ifPresent(row -> row.fields().values().forEach(receipt -> keep.add(DomainSupport.key(receipt))));
+                for (String ns : List.of("grant", "grant_receipt")) {
+                    for (Row row : tx.scan(ns)) {
+                        if (!owner.equals(row.value("owner"))) continue;
+                        if (keep.contains(row.key())) RankReset.replenish(tx, row);
+                        else tx.delete(ns, row.key(), row.revision());
+                    }
+                }
                 SeasonService.clearObjectives(tx, player);
                 for (String ns : List.of("account", "tutorial", "stats_player", "activity_stats", "active_season",
                         "premium_wallet", "collection_selection", "friend_pref", "chat_channel"))
@@ -104,7 +114,7 @@ public final class PlayerReset {
                     removeWhere(tx, ns, r -> id.equals(r.value("player")));
                 for (String ns : List.of("season_progress", "quest_notice", "activity_event", "activity_source", "activity_outbox"))
                     removeWhere(tx, ns, r -> id.equals(r.value("actor")));
-                for (String ns : List.of("grant", "grant_receipt", "quantity_reservation", "quantity_reserve_receipt",
+                for (String ns : List.of("quantity_reservation", "quantity_reserve_receipt",
                         "coin_reservation", "coin_reserve_receipt", "pet", "wild_claim", "operation", "production_station",
                         "escrow", "escrow_deposit_receipt", "local_item_issue"))
                     removeWhere(tx, ns, r -> owner.equals(r.value("owner")));

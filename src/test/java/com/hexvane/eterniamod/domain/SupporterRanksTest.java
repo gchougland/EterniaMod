@@ -55,7 +55,7 @@ class SupporterRanksTest {
 
     // ---------------------------------------------------------------------------------------------------- purchases
 
-    private record World(EterniaServices s, UUID player) {
+    private record World(EterniaServices s, UUID player, InMemoryStore raw) {
         void product(String pkg, String content, boolean subscription) {
             s.commerce().register(new CommerceService.Product(pkg, 1, pkg, List.of(new CommerceService.Benefit(content, OwnershipService.Kind.UNLOCK, 1, subscription)), subscription));
         }
@@ -66,9 +66,10 @@ class SupporterRanksTest {
     }
     private static World world() { return world(RankRewards.load()); }
     private static World world(RankRewards rewards) {
-        var s = new EterniaServices(new InMemoryStore(), java.time.Clock.systemUTC(), UUID::randomUUID, rewards); UUID p = UUID.randomUUID();
+        var raw = new InMemoryStore();
+        var s = new EterniaServices(raw, java.time.Clock.systemUTC(), UUID::randomUUID, rewards); UUID p = UUID.randomUUID();
         s.accounts().recordAuthenticatedLogin(p, "Supporter");
-        var w = new World(s, p);
+        var w = new World(s, p, raw);
         w.product("1", SupporterRanks.step("none", "starborn"), false);
         w.product("2", SupporterRanks.step("starborn", "celestial"), false);
         w.product("3", SupporterRanks.content("founder"), false);
@@ -92,6 +93,43 @@ class SupporterRanksTest {
         assertFalse(w.s().ownership().owns(Owner.player(w.player()), SupporterRanks.titleId("celestial")));
     }
 
+    @Test void founderSurvivesBothResetsAndRestoresSpentCollectionItemsOnce() {
+        for (boolean beta : List.of(false, true)) {
+            var w = world();
+            var s = w.s();
+            var me = Owner.player(w.player());
+            var purchase = w.buy("3", "founder-payment");
+            String pet = "eternia:pet/corn_buddy_crowned";
+            var spent = s.ownership().reserve(me, pet, 1, "place-pet");
+            s.ownership().consumeReservation(spent.id());
+            UUID plot = UUID.randomUUID(), operation = UUID.randomUUID(), instance = UUID.randomUUID();
+            s.housing().beginClaim(me, plot, operation, null);
+            s.journal().advance(operation, s.journal().find(operation).orElseThrow().revision(), JournalService.State.WORLD_APPLIED);
+            s.housing().activate(plot, operation);
+            s.provenance().recordVerifiedPlacement(instance, me, w.player(), plot, pet, spent.id(), Map.of(), "pet-instance");
+            assertEquals(0, s.ownership().available(me, pet));
+            if (beta) {
+                PlaytestService.wipeForBeta(w.raw(), Instant.now());
+                s = new EterniaServices(w.raw());
+                w = new World(s, me.id(), w.raw());
+            } else {
+                PlayerReset.queue(s, "Supporter", "tester");
+                PlayerReset.finish(s, w.player(), Set.of(plot));
+            }
+            s.welcomePlayer(w.player(), "Supporter");
+            s.welcomePlayer(w.player(), "Supporter");
+            assertEquals(purchase.id(), w.buy("3", "founder-payment").id());
+            assertEquals(Set.of("founder"), w.ranks());
+            assertTrue(s.ownership().owns(me, SupporterRanks.titleId("founder")));
+            assertEquals(1, s.ownership().available(me, pet));
+            assertTrue(s.provenance().find(instance).isEmpty());
+            assertEquals(2, s.ownership().available(me, RankRewards.HOUSE_HEX));
+            s.commerce().reverse(purchase.id(), "refund-after-reset", "refund");
+            assertTrue(w.ranks().isEmpty());
+            assertEquals(0, s.ownership().available(me, pet));
+        }
+    }
+
     @Test void theSyncNeverTakesAHandGivenRank() {
         var w = world();
         w.s().ranks().give(w.player(), "founder", SupporterRanks.titleId("founder"));
@@ -109,6 +147,12 @@ class SupporterRanksTest {
         assertTrue(w.ranks().contains("eternal"));
         w.s().commerce().applySubscriptionControl("tebex", "sub-1", "ENDED", Instant.now(), "end-1");
         assertFalse(w.ranks().contains("eternal"));
+        PlaytestService.wipeForBeta(w.raw(), Instant.now());
+        var beta = new EterniaServices(w.raw());
+        beta.welcomePlayer(w.player(), "Supporter");
+        assertFalse(beta.ranks().ranks(w.player()).contains("eternal"));
+        assertEquals(2, beta.ownership().available(Owner.player(w.player()), RankRewards.PLOT));
+        assertEquals(0, beta.ownership().available(Owner.player(w.player()), RankRewards.GUILD_PLOT));
     }
 
     @Test void ranksAddToSeasonPassXp() {

@@ -47,6 +47,7 @@ export async function treasury(view,state){
  // Supporter ranks: one card each, priced for the signed in player (an upgrade costs the difference).
  const rankSection=el('section',undefined,'rank-section');
  rankSection.append(el('div','Supporter ranks','eyebrow'),el('h2','Support Eternia, shine in style'),el('p','Ranks are one time purchases, except Eternal, which is monthly. Already have a rank? Upgrading only costs the difference.','muted'));
+ rankSection.append(el('p','Paid ranks carry over to beta. Your rank items and vouchers return after the reset. Some rewards are still in development.','muted'));
  const rankGrid=el('div',undefined,'rank-grid');rankSection.append(rankGrid);
  rankGrid.before(el('p','Your highest rank from Wanderer through Elder sets your base season pass XP bonus. Founder adds 20% and an active Eternal subscription adds another 50%. With Elder and both bonuses, you earn 100% more season pass XP.','rank-xp-note'));
  const money2=(amount,currency)=>money(amount,currency);
@@ -70,7 +71,7 @@ export async function treasury(view,state){
    card.append(el('strong',money2(rank.price,rank.currency)+(rank.subscription?' a month':''),'rank-price'));
    if(rank.upgradeFrom)card.append(el('p','Upgrade price from '+RANKS[rank.upgradeFrom].name,'muted rank-upgrade'));
    if(!state.user&&state.authConfigured)card.append(link('Sign in to purchase','/auth/login?returnTo=store','button primary'));
-   else{const label=rank.upgradeFrom?'Upgrade':rank.subscription?'Subscribe':'Choose rank',buy=el('button',label,'primary');buy.disabled=!rankData.checkoutEnabled||!state.user;
+   else{const label=rank.upgradeFrom?'Upgrade':rank.subscription?'Subscribe':'Choose rank',buy=el('button',label,'primary');buy.disabled=!(rank.publicPurchase||rankData.checkoutEnabled)||!state.user;
     buy.onclick=async()=>{if(loading)return;loading=true;buy.disabled=true;buy.textContent='Preparing checkout…';try{await showCheckout(await api('/api/store/checkout',{method:'POST',body:JSON.stringify({packageId:rank.packageId})}));}catch(e){notice(e.message,true);}finally{loading=false;buy.disabled=false;buy.textContent=label;}};card.append(buy);}
    rankGrid.append(card);
   }

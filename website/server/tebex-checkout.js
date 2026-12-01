@@ -33,7 +33,9 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
   const pass=(await seasons().catch(()=>[])).find(s=>s.id===mapping.season);
   return pass?{...saleWindow(pass),season:pass.name}:{state:'unknown',startsOn:null,endsOn:null,purchasable:false,season:''};
  }
- const enabled=()=>Boolean(cfg.tebexCheckoutEnabled&&headless.configured&&!cfg.fixtures&&cfg.clientId&&cfg.clientSecret&&cfg.bridgeUrl&&cfg.bridgeToken);
+ const connected=()=>Boolean(headless.configured&&!cfg.fixtures&&cfg.clientId&&cfg.clientSecret&&cfg.bridgeUrl&&cfg.bridgeToken);
+ const enabled=()=>cfg.tebexCheckoutEnabled&&connected();
+ const publicRanks=()=>cfg.publicRankSales&&Boolean(cfg.tebexPrivateKey)&&connected();
  let listing,expires=0,inflight;
  async function catalog(){
   if(!headless.configured)return [];
@@ -50,12 +52,14 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
  }));
  app.get('/api/store/ranks',route(async(req,res)=>{
   const live=await catalog(),held=await heldRanks(req.session.user);
+  const deliveryStatus=publicRanks()?await bridge.getRankProducts().catch(()=>null):null;
+  const publicReady=deliveryStatus?.source==='game'&&deliveryStatus.rankResetSafe===true;
   const list=RANK_IDS.map(rank=>{
    const choice=packageFor(rank,held,live),base={rank,name:RANKS[rank].name,owned:Boolean(choice.owned),subscription:rank==='eternal'};
    if(choice.owned||!choice.mapping)return base;
    const listing=live.find(l=>l.id===choice.mapping.id&&l.type===listingType(choice.mapping)&&!l.requiresOptions);
    if(!listing||!Number.isFinite(listing.price)||listing.price<0||!/^[A-Z]{3}$/.test(listing.currency))return base;
-   return {...base,packageId:choice.mapping.id,price:listing.price,currency:listing.currency,upgradeFrom:choice.mapping.from==='none'?null:choice.mapping.from};
+   return {...base,publicPurchase:Boolean(publicReady&&deliveryStatus.products?.some(p=>rankMatches(p,choice.mapping))),packageId:choice.mapping.id,price:listing.price,currency:listing.currency,upgradeFrom:choice.mapping.from==='none'?null:choice.mapping.from};
   });
   res.set('Cache-Control','no-store').json({ranks:list,known:Boolean(held),checkoutEnabled:enabled()&&(!cfg.tebexAdminOnly||Boolean(req.session.user?.admin))});
  }));
@@ -70,9 +74,11 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
     deliveryMapped:rankOf(p.id)?rankOffers.some(o=>o.id===p.id&&o.revision===rankOf(p.id).revision&&o.rank===rankOf(p.id).rank&&o.from===rankOf(p.id).from)
      :gameOffers.some(o=>o.id===p.id&&o.revision===packages.find(m=>m.id===p.id)?.revision&&o.crowns===packages.find(m=>m.id===p.id)?.crowns)}))});
  }));
- async function guard(req){
-  if(!enabled()||req.session.user.fixture)throw new HttpError(503,'Crown purchases are not open yet.');
-  if(cfg.tebexAdminOnly&&!req.session.user.admin)throw new HttpError(403,'Crown purchases are not open yet.');
+ function rankMatches(p,m){return p.id===m.id&&p.revision===m.revision&&p.rank===m.rank&&p.from===m.from;}
+ async function guard(req,id){
+  const publicRank=publicRanks()&&ranks.some(r=>r.id===id);
+  if((!publicRank&&!enabled())||req.session.user.fixture)throw new HttpError(503,'Crown purchases are not open yet.');
+  if(!publicRank&&cfg.tebexAdminOnly&&!req.session.user.admin)throw new HttpError(403,'Crown purchases are not open yet.');
   if(!UUID.test(req.session.user.uuid)||!req.session.user.name)throw new HttpError(401,'Sign in with Hytale again.');
   if(busy.has(req.sessionID)||busy.size>=32)throw new HttpError(429,'Your checkout is being prepared. Please wait.');
  }
@@ -93,7 +99,8 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
  async function rankDelivery(req,mapping){
   const live=(await catalog()).find(p=>p.id===mapping.id&&p.type===listingType(mapping)&&!p.requiresOptions);if(!live)throw new HttpError(409,'This rank is unavailable right now.');
   const offers=await bridge.getRankProducts();
-  if(offers.source!=='game'||!offers.products?.some(p=>p.id===mapping.id&&p.revision===mapping.revision&&p.rank===mapping.rank&&p.from===mapping.from))throw new HttpError(503,'Delivery for this rank is not ready yet.');
+  if(publicRanks() && offers.rankResetSafe!==true)throw new HttpError(503,'Rank purchases will open once the game update is ready.');
+  if(offers.source!=='game'||!offers.products?.some(p=>rankMatches(p,mapping)))throw new HttpError(503,'Delivery for this rank is not ready yet.');
   const account=await bridge.getOverview(req.session.user.uuid);
   if(account.source!=='game'||account.account?.uuid?.toLowerCase()!==req.session.user.uuid)throw new HttpError(409,'Join Eternia once with this Hytale profile before buying a rank.');
   // Checked at every start and resume; the game checks again at delivery, so a stale page can never buy an upgrade without its base.
@@ -113,7 +120,7 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
   if(account.source!=='game'||account.account?.uuid?.toLowerCase()!==req.session.user.uuid)throw new HttpError(409,'Join Eternia once with this Hytale profile before buying Crowns.');
  }
  app.post('/api/store/checkout',requireUser,route(async(req,res)=>{
-  await guard(req);
+  await guard(req,req.body?.packageId);
   if(!req.body||Object.keys(req.body).some(k=>k!=='packageId')||typeof req.body.packageId!=='string')throw new HttpError(400,'Choose one Crown package.');
   busy.add(req.sessionID);
   try{
@@ -139,7 +146,7 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
   }finally{busy.delete(req.sessionID);}
  }));
  app.post('/api/store/checkout/resume',requireUser,route(async(req,res)=>{
-  await guard(req);const pending=req.session.tebexCheckout;
+  const pending=req.session.tebexCheckout;await guard(req,pending?.packageId);
   if(!pending||pending.owner!==req.session.user.uuid||Date.now()-pending.createdAt>30*60000||!pending.authState||req.body?.state!==pending.authState)
    throw new HttpError(400,'This checkout has expired. Please choose your package again.');
   busy.add(req.sessionID);

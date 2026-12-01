@@ -4,6 +4,8 @@
 
 ### Added
 
+- Purchased ranks carry over to beta. Your rank items and vouchers return when you rejoin after a reset.
+
 - Founder appears first in the website store with a gold frame and its 50 slot limit on the card.
 - Eternal has its own border. Rank cards show which rewards carry over, and the store explains how season pass XP bonuses add together.
 

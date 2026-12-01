@@ -72,7 +72,7 @@ public final class GameBridgeServer implements AutoCloseable {
                 var products=services.readView(RankProductsKey.INSTANCE,java.time.Duration.ofSeconds(10),()->services.commerce().products()).stream()
                     .filter(p->Objects.equals(tebexPackages.get(p.packageId()),p.revision())&&p.benefits().size()==1)
                     .map(GameBridgeServer::rankProduct).filter(Objects::nonNull).toList();
-                reply(exchange,200,Map.of("source","game","products",products));return;
+                reply(exchange,200,Map.of("source","game","rankResetSafe",true,"products",products));return;
             }
             if(path.matches("/v1/players/[0-9a-fA-F-]{36}/overview")) {
                 UUID player=UUID.fromString(path.split("/")[3]);

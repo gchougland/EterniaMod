@@ -16,17 +16,17 @@ const ranks=[
 const prices={'9001':9.99,'9002':14.99,'9003':24.99,'9012':5,'9023':10,'9100':24.99,'9200':9.99};
 const listings=ranks.map(r=>({id:r.id,name:r.rank,type:r.rank==='eternal'?'subscription':'single',price:prices[r.id],currency:'USD'}));
 
-async function harness(t){
+async function harness(t,overrides={}){
  const state={held:{held:[],paid:[],ladder:'none'},products:ranks.map(r=>({...r,subscription:r.rank==='eternal'})),added:[],recurring:false};
- const cfg={tebexPackages:[],tebexRanks:ranks,tebexCheckoutEnabled:true,clientId:'c',clientSecret:'s',bridgeUrl:'https://game.example',bridgeToken:'t'};
+ const cfg={tebexPackages:[],tebexRanks:ranks,tebexCheckoutEnabled:true,clientId:'c',clientSecret:'s',bridgeUrl:'https://game.example',bridgeToken:'t',...overrides};
  const basket=()=>({ident:'basket-rank-1',username:user.name,custom:{eternia_profile_uuid:user.uuid},complete:false,
   packages:state.added.map(id=>({id:Number(id),type:state.recurring?'subscription':'single',is_recurring:state.recurring,in_basket:{quantity:1}})),total_price:1,currency:'USD',links:{checkout:'https://pay.tebex.io/basket-rank-1'}});
  const headless={configured:true,packages:async()=>listings,create:async()=>{state.added=[];return basket();},get:async()=>basket(),auth:async()=>'https://headless.tebex.io/auth',
   add:async(ident,id)=>{state.added=[id];state.recurring=id==='9200';return basket();}};
- const bridge={getCrownProducts:async()=>({source:'game',products:[]}),getRankProducts:async()=>({source:'game',products:state.products}),
+ const bridge={getCrownProducts:async()=>({source:'game',products:[]}),getRankProducts:async()=>({source:'game',rankResetSafe:state.resetSafe,products:state.products}),
   getOverview:async()=>({source:'game',account:{uuid:user.uuid},ranks:state.held})};
  const app=express();app.use(session({secret:'local-test-secret-12345678901234567890',resave:false,saveUninitialized:false}));app.use(express.json());
- app.use((req,res,next)=>{req.session.user={...user};req.session.csrf='x';next();});
+ app.use((req,res,next)=>{req.session.user={...user,admin:!overrides.publicRankSales};req.session.csrf='x';next();});
  mountTebexCheckout(app,cfg,headless,bridge);app.use(errorHandler);
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
  t.after(async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));});
@@ -85,4 +85,16 @@ test('Eternal goes through as a subscription and only a recurring basket passes'
  const one={ident:'basket-rank-1',username:user.name,custom:{eternia_profile_uuid:user.uuid},complete:false,packages:[{id:9200,type:'single',is_recurring:false,in_basket:{quantity:1}}],total_price:9.99,currency:'USD',links:{checkout:'https://pay.tebex.io/x'}};
  assert.throws(()=>checkoutView(one,pending,user),/changed/);
  assert.throws(()=>checkoutView({...one,packages:[{id:9200,type:'subscription',is_recurring:true,in_basket:{quantity:1}}]},{packageId:'9200'},user),/changed/,'a one time checkout never takes a subscription');
+});
+
+test('public rank sales require a reset-safe game and leave Crown checkout closed',async t=>{
+ const {state,request}=await harness(t,{publicRankSales:true,tebexPrivateKey:'test',tebexCheckoutEnabled:false,tebexAdminOnly:true});
+ const founder=async()=>byRank(await (await request('/api/store/ranks')).json()).founder;
+ assert.equal((await founder()).publicPurchase,false);
+ assert.equal((await request('/api/store/checkout',{packageId:'9100'})).status,503);
+ state.resetSafe=true;
+ assert.equal((await founder()).publicPurchase,true);
+ assert.equal((await request('/api/store/checkout',{packageId:'9100'})).status,200);
+ assert.equal((await (await request('/api/store')).json()).checkoutEnabled,false);
+ assert.equal((await request('/api/store/checkout',{packageId:'7704919'})).status,503);
 });

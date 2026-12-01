@@ -8,13 +8,13 @@ import java.util.function.Supplier;
 /**
  * Alpha and beta playtests: who took part in the alpha, the starting allowance, and the wipe between alpha and beta.
  *
- * <p>Everything in the database is wiped for the beta except {@link #ALPHA_TESTERS}, the list of players who joined
+ * <p>The beta wipe preserves paid rank entitlements, payment history and {@link #ALPHA_TESTERS}, the list of players who joined
  * during the alpha. That list is how they get the Alpha Tester title back in the beta. Configured content (season
  * passes, Crown Store items, products, collections) is not lost: it is loaded again from the data folder's files every
  * time the server starts.
  */
 public final class PlaytestService extends DomainSupport {
-    /** One row per player who joined during the alpha. The only thing that survives the beta wipe. */
+    /** One row per player who joined during the alpha. */
     public static final String ALPHA_TESTERS = "alpha_tester";
     public static final String ALPHA_TITLE = "eternia:title/alpha_tester";
     static final String ALLOWANCE = "starting_allowance";
@@ -67,8 +67,7 @@ public final class PlaytestService extends DomainSupport {
     /** What a wipe would remove, without changing anything. */
     public static Report preview(TransactionalStore store) {
         return store.transaction(tx -> {
-            var counts = new TreeMap<String, Integer>();
-            for (String namespace : tx.namespaces()) if (!namespace.equals(ALPHA_TESTERS)) counts.put(namespace, tx.scan(namespace).size());
+            var counts = resetRecords(tx, false);
             var testers = new HashSet<String>();
             tx.scan(ALPHA_TESTERS).forEach(row -> testers.add(row.key()));
             tx.scan("account").forEach(row -> testers.add(row.key()));
@@ -77,7 +76,7 @@ public final class PlaytestService extends DomainSupport {
     }
 
     /**
-     * Wipes every record for the beta except the alpha tester list, in one transaction. Anyone who has an account but
+     * Resets play progress while keeping purchases and the alpha tester list, in one transaction. Anyone who has an account but
      * was somehow never recorded as a tester (they joined before testers were recorded) is added to the list first, so
      * nobody who played the alpha loses the title.
      *
@@ -89,9 +88,40 @@ public final class PlaytestService extends DomainSupport {
                 if (tx.find(ALPHA_TESTERS, account.key()).isEmpty())
                     tx.save(ALPHA_TESTERS, account.key(), 0, Map.of("name", account.value("name"), "firstSeen", now.toString()));
             }
-            var cleared = new TreeMap<String, Integer>();
-            for (String namespace : tx.namespaces()) if (!namespace.equals(ALPHA_TESTERS)) cleared.put(namespace, tx.clear(namespace));
+            var cleared = resetRecords(tx, true);
             return new Report(cleared, tx.scan(ALPHA_TESTERS).size());
         });
+    }
+    private static SortedMap<String, Integer> resetRecords(TransactionalStore.Transaction tx, boolean apply) {
+        var protectedGrants = RankReset.protectedGrants(tx, null);
+        var counts = new TreeMap<String, Integer>();
+        for (String ns : tx.namespaces()) {
+            if (ns.equals("commerce_purchase")) {
+                int removed = 0;
+                for (var purchase : tx.scan(ns)) {
+                    if (RankReset.rankPurchase(tx, purchase)) continue;
+                    if (apply) tx.delete(ns, purchase.key(), purchase.revision());
+                    removed++;
+                }
+                counts.put(ns, removed);
+                continue;
+            }
+            if (RankReset.keepNamespace(ns)) continue;
+            if (!RankReset.grantTable(ns) || protectedGrants.isEmpty()) {
+                counts.put(ns, apply ? tx.clear(ns) : tx.scan(ns).size());
+                continue;
+            }
+            int removed = 0;
+            for (var row : tx.scan(ns)) {
+                if (protectedGrants.contains(row.key())) {
+                    if (apply) RankReset.replenish(tx, row);
+                } else {
+                    if (apply) tx.delete(ns, row.key(), row.revision());
+                    removed++;
+                }
+            }
+            counts.put(ns, removed);
+        }
+        return counts;
     }
 }

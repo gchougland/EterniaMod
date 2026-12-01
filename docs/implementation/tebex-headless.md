@@ -19,6 +19,8 @@ Website mappings live in `website/config/tebex-crowns.json`. Once published, a g
 
 ## 1. Prepare the website on Railway
 
+For public rank sales, set `TEBEX_PUBLIC_RANK_SALES=true` on the website service. This switch applies only to mapped rank packages. The game bridge must report beta reset support and the matching product revision before the website will start or resume a public rank checkout. The Crown checkout switches can stay at their current values. Stage the updated game jar for the planned restart and verify the public rank cards after both services are updated.
+
 Deploy the updated `website/` application with its `config/` directory. Keep the existing PostgreSQL, session, Hytale OAuth, domain and renderer settings.
 
 Add to the **website service**, not the PostgreSQL service:

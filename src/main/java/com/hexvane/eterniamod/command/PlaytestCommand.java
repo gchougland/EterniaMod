@@ -49,7 +49,7 @@ final class PlaytestCommand extends AbstractCommandCollection {
 
     private static final class Wipe extends CommandBase {
         private final RequiredArg<String> confirm = withRequiredArg("confirm", "Type " + CONFIRM + " to confirm", ArgTypes.STRING);
-        Wipe() { super("wipe", "Wipe every player record for the beta, keeping only the alpha tester list (console only)"); }
+        Wipe() { super("wipe", "Wipe every player record for the beta, keeping paid ranks and the alpha tester list (console only)"); }
         @Override protected void executeSync(CommandContext context) {
             if (context.sender() instanceof PlayerRef) { context.sendMessage(Message.raw("Run the beta wipe from the server console, not in game.")); return; }
             if (!CONFIRM.equals(confirm.get(context))) { context.sendMessage(Message.raw("Nothing was changed. Type exactly: eternia admin playtest wipe " + CONFIRM)); return; }

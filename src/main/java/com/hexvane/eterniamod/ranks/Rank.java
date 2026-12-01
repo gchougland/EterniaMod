@@ -11,7 +11,7 @@ import java.util.Optional;
  * <ul>
  *   <li>Staff ranks carry permissions and are kept as Hytale permission groups in the server's {@code permissions.json},
  *       so they survive the beta wipe; their titles are granted again at each login.</li>
- *   <li>Supporter ranks and Streamer are kept with the player's data (they reset with the beta wipe). Supporter ranks
+ *   <li>Supporter ranks and Streamer are kept with the player's data (paid supporter ranks carry over to beta). Supporter ranks
  *       are bought on Tebex ({@code domain.SupporterRanks}): Wanderer, Settler, Steward and Elder (ids starborn, celestial, cosmic) go up a ladder,
  *       Founder sits beside it, and Eternal is the monthly subscription. They can still be given by hand.</li>
  * </ul>
