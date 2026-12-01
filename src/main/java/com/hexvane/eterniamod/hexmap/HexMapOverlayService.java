@@ -8,6 +8,8 @@ import com.hexvane.eterniamod.hexplots.HexLand;
 import com.hexvane.eterniamod.hexplots.HexLandEvents;
 import com.hexvane.eterniamod.hexplots.HexLandView;
 import com.hexvane.eterniamod.housing.PlotRect;
+import com.hexvane.eterniamod.production.PlotRoles;
+import com.hexvane.eterniamod.production.ProductionRuntime;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.math.util.ChunkUtil;
@@ -116,9 +118,12 @@ public final class HexMapOverlayService implements AutoCloseable {
 
     // ---- per world --------------------------------------------------------------------------------------------
 
-    private static final class WorldState {
+    static final class WorldState {
         final HexMapLandStamps stamps = new HexMapLandStamps();
-        final Map<UUID, Integer> slots = new HashMap<>();
+        final Map<HexCoord, Integer> slots = new HashMap<>();
+        final List<Set<HexCoord>> regions = new ArrayList<>();
+        final Map<UUID, String> roleText = new HashMap<>();
+        final Map<HexCoord, PlotRoles.Role> markers = new HashMap<>();
         final List<UUID> slotPlots = new ArrayList<>();
         final Long2ObjectOpenHashMap<CachedGeometry> geometry = new Long2ObjectOpenHashMap<>();
         HexLandView view;
@@ -140,19 +145,68 @@ public final class HexMapOverlayService implements AutoCloseable {
             return HexMapPainter.NONE;
         }
 
-        void refreshLabels() {
+        void setView(HexLandView next) {
+            view = next;
+            slots.clear();
+            regions.clear();
+            slotPlots.clear();
+            geometry.clear();
+            roleText.clear();
+            markers.clear();
+            labelSignature = "";
+            labels = List.of();
+            labelVersion++;
+            for (var plot : next.plots().values()) {
+                for (var seed : plot.cells().cells()) {
+                    if (slots.containsKey(seed)) continue;
+                    int slot = regions.size();
+                    var cells = new HashSet<HexCoord>();
+                    var queue = new java.util.ArrayDeque<HexCoord>();
+                    queue.add(seed);
+                    slots.put(seed, slot);
+                    while (!queue.isEmpty()) {
+                        var cell = queue.removeFirst();
+                        cells.add(cell);
+                        for (var neighbor : cell.neighbors()) {
+                            if (slots.containsKey(neighbor)) continue;
+                            var other = next.plotAt(neighbor);
+                            if (other == null || !(plot.plotId().equals(other.plotId()) ||
+                                plot.ownerId() != null && plot.ownerId().equals(other.ownerId()) &&
+                                plot.ownerKind() == other.ownerKind() && Objects.equals(plot.guildId(), other.guildId()))) continue;
+                            slots.put(neighbor, slot);
+                            queue.add(neighbor);
+                        }
+                    }
+                    slotPlots.add(plot.plotId());
+                    regions.add(cells);
+                }
+            }
+        }
+
+        void refreshRoles(java.util.function.Function<UUID, String> savedRoles) {
+            for (var plot : view.plots().values()) {
+                String saved = savedRoles.apply(plot.plotId());
+                if (Objects.equals(roleText.put(plot.plotId(), saved), saved)) continue;
+                int max = com.hexvane.eterniamod.hexplots.PlotRules.current().tier(plot.ownerKind() == HexLandView.OwnerKind.GUILD).productionMax();
+                markers.putAll(PlotRoles.resolve(plot.cells(), saved, Set.of(), null, max).all());
+                labelVersion++;
+            }
+        }
+
+        void refreshLabels(List<com.hexvane.eterniamod.town.TownRoadNetwork.PortalTown> portalTowns) {
             List<HexMapLabels.Spec> next = new ArrayList<>();
             StringBuilder signature = new StringBuilder();
-            for (HexLandView.PlotInfo plot : view.plots().values()) {
+            for (int slot = 0; slot < regions.size(); slot++) {
+                var plot = view.plots().get(slotPlots.get(slot));
                 UUID named = plot.ownerKind() == HexLandView.OwnerKind.GUILD ? plot.guildId() != null ? plot.guildId() : plot.ownerId() : plot.ownerId();
                 String text = HexLand.nameOf(named);
                 if (text == null || text.isBlank()) continue;
-                next.add(new HexMapLabels.Spec(slot(plot.plotId()), text, middle(plot)));
+                next.add(new HexMapLabels.Spec(slot, text, middle(regions.get(slot))));
                 signature.append(plot.plotId()).append(':').append(text).append(':').append(plot.cells()).append(';');
             }
             List<HexMapLabels.Spec> towns = new ArrayList<>();
             List<com.hexvane.eterniamod.housing.PlotRect> plazas = new ArrayList<>();
-            for (var town : com.hexvane.eterniamod.town.TownRoadNetwork.portalTownsIn(view.world())) {
+            for (var town : portalTowns) {
                 towns.add(new HexMapLabels.Spec(-100 - plazas.size(), town.name(), town.centerX() + .5, town.centerZ() - 14.5));
                 plazas.add(town.plaza());
                 signature.append("town:").append(town.name()).append(':').append(town.centerX()).append(',').append(town.centerZ()).append(';');
@@ -165,14 +219,13 @@ public final class HexMapOverlayService implements AutoCloseable {
          * Spots to centre a plot's name on: the middle of its cells when that is inside the plot, every cell centre, and
          * the point between two side by side cells (the widest place in most shapes). The label painter picks the best.
          */
-        private List<double[]> middle(HexLandView.PlotInfo plot) {
+        private List<double[]> middle(Set<HexCoord> cells) {
             var lattice = view.lattice();
             List<double[]> out = new ArrayList<>();
-            Set<HexCoord> cells = plot.cells().asSet();
             double sx = 0, sz = 0;
             for (HexCoord cell : cells) { sx += lattice.centerX(cell); sz += lattice.centerZ(cell); }
             double mx = sx / cells.size(), mz = sz / cells.size();
-            if (plot.equals(view.plotAtColumn((int) Math.floor(mx), (int) Math.floor(mz)))) out.add(new double[] {mx, mz});
+            if (cells.contains(lattice.cellAt((int) Math.floor(mx), (int) Math.floor(mz)))) out.add(new double[] {mx, mz});
             List<HexCoord> sorted = new ArrayList<>(cells);
             sorted.sort(java.util.Comparator.comparingInt(HexCoord::r).thenComparingInt(HexCoord::q));
             for (HexCoord cell : sorted) {
@@ -183,16 +236,10 @@ public final class HexMapOverlayService implements AutoCloseable {
             return out;
         }
 
-        int slot(UUID plot) {
-            Integer slot = slots.get(plot);
-            if (slot == null) { slot = slotPlots.size(); slots.put(plot, slot); slotPlots.add(plot); }
-            return slot;
-        }
-
         int keyAt(int x, int z) {
             HexCoord cell = view.lattice().cellAt(x, z);
-            HexLandView.PlotInfo plot = view.plotAt(cell);
-            if (plot != null) return slot(plot.plotId());
+            Integer slot = slots.get(cell);
+            if (slot != null) return slot;
             return view.isStreet(cell) ? HexMapPainter.STREET : HexMapPainter.NONE;
         }
     }
@@ -213,11 +260,13 @@ public final class HexMapOverlayService implements AutoCloseable {
         WorldState state = worlds.computeIfAbsent(name, ignored -> new WorldState());
         if (state.view != view) {
             if (state.view != null && !state.view.lattice().equals(view.lattice())) state.stamps.apply(new HexLandEvents.Change(name, Set.of(), HexLandEvents.Cause.LATTICE), null);
-            state.view = view;
+            state.setView(view);
             state.candidates = candidateTiles(view);
             requestNames(world, state);
         }
-        state.refreshLabels();
+        var production = ProductionRuntime.get();
+        state.refreshRoles(id -> production == null ? "" : production.savedRoles(id));
+        state.refreshLabels(com.hexvane.eterniamod.town.TownRoadNetwork.portalTownsIn(view.world()));
         List<PlayerRef> refs = new ArrayList<>(world.getPlayerRefs());
         Set<UUID> here = new HashSet<>();
         for (PlayerRef ref : refs) here.add(ref.getUuid());
@@ -273,6 +322,8 @@ public final class HexMapOverlayService implements AutoCloseable {
 
     private static final class PlayerState {
         final String world;
+        int candidateOffset;
+        int lastViewerKey;
         final Long2ObjectOpenHashMap<CachedTile> tiles = new Long2ObjectOpenHashMap<>();
         final LongOpenHashSet painted = new LongOpenHashSet();
 
@@ -316,9 +367,15 @@ public final class HexMapOverlayService implements AutoCloseable {
         }
 
         var position = playerRef.getTransform().getPosition();
+        if (viewerKey != ps.lastViewerKey) {
+            ps.candidateOffset = 0;
+            ps.lastViewerKey = viewerKey;
+        }
         long[] queue = nearest(loaded, state.candidates, ChunkUtil.chunkCoordinate((int) Math.floor(position.x)), ChunkUtil.chunkCoordinate((int) Math.floor(position.z)));
-        for (long index : queue) {
-            if (send.size() >= MAX_TILES_PER_PLAYER_PER_TICK) break;
+        // Resume after the last inspected tile so a stationary viewer eventually sees every claim.
+        int inspected = 0;
+        while (inspected < Math.min(queue.length, MAX_SORTED_CANDIDATES) && send.size() < MAX_TILES_PER_PLAYER_PER_TICK) {
+            long index = queue[Math.floorMod(ps.candidateOffset + inspected++, queue.length)];
             int cx = ChunkUtil.xOfChunkIndex(index), cz = ChunkUtil.zOfChunkIndex(index);
             MapImage base = maps.getImageIfInMemory(cx, cz);
             if (base == null || !HexMapPixels.hasPixelData(base)) continue;
@@ -337,6 +394,7 @@ public final class HexMapOverlayService implements AutoCloseable {
                 count(0, 0, 1);
             }
         }
+        ps.candidateOffset = queue.length == 0 ? 0 : (ps.candidateOffset + inspected) % queue.length;
         if (!send.isEmpty()) playerRef.getPacketHandler().writeNoCache(new UpdateWorldMap(send.toArray(MapChunk[]::new), null, null));
     }
 
@@ -352,12 +410,14 @@ public final class HexMapOverlayService implements AutoCloseable {
      */
     public static MapImage render(HexLandView view, MapImage base, int chunkX, int chunkZ, HexLandView.Viewer viewer) {
         WorldState state = new WorldState();
-        state.view = view;
-        state.refreshLabels();
+        state.setView(view);
+        var production = ProductionRuntime.get();
+        state.refreshRoles(id -> production == null ? "" : production.savedRoles(id));
+        state.refreshLabels(com.hexvane.eterniamod.town.TownRoadNetwork.portalTownsIn(view.world()));
         return paintTile(state, base, chunkX, chunkZ, 0L, viewer);
     }
 
-    private static MapImage paintTile(WorldState state, MapImage base, int cx, int cz, long stamp, HexLandView.Viewer viewer) {
+    static MapImage paintTile(WorldState state, MapImage base, int cx, int cz, long stamp, HexLandView.Viewer viewer) {
         long index = ChunkUtil.indexChunk(cx, cz);
         CachedGeometry cached = state.geometry.get(index);
         if (cached == null || cached.stamp != stamp || cached.width != base.width || cached.height != base.height) {
@@ -373,12 +433,13 @@ public final class HexMapOverlayService implements AutoCloseable {
             HexLandView.PlotInfo plot = view.plots().get(state.slotPlots.get(key));
             return plot == null ? null : HexMapPainter.Style.of(HexBorderPlanner.relation(view, plot, viewer));
         });
+        HexMapRoleMarkers.draw(out, base.width, base.height, cx, cz, state.view.lattice(), state.markers);
         HexMapLabels.draw(out, base.width, base.height, cx, cz, state.labels, state::keyAt);
         HexMapLabels.draw(out, base.width, base.height, cx, cz, state.townLabels, state::townKeyAt);
         return HexMapPixels.pack(base.width, base.height, out);
     }
 
-    /** Candidate tiles the client has, nearest to the player first, at most {@link #MAX_SORTED_CANDIDATES}. */
+    /** Candidate tiles the client has, nearest to the player first, with stable ties for the bounded scan. */
     static long[] nearest(LongSet loaded, LongSet candidates, int playerChunkX, int playerChunkZ) {
         LongArrayList both = new LongArrayList();
         LongSet small = loaded.size() < candidates.size() ? loaded : candidates, big = small == loaded ? candidates : loaded;
@@ -386,11 +447,11 @@ public final class HexMapOverlayService implements AutoCloseable {
         long[] all = both.toLongArray();
         Long[] boxed = new Long[all.length];
         for (int i = 0; i < all.length; i++) boxed[i] = all[i];
-        java.util.Arrays.sort(boxed, java.util.Comparator.comparingLong(index -> {
+        java.util.Arrays.sort(boxed, java.util.Comparator.<Long>comparingLong(index -> {
             long dx = ChunkUtil.xOfChunkIndex(index) - playerChunkX, dz = ChunkUtil.zOfChunkIndex(index) - playerChunkZ;
             return dx * dx + dz * dz;
-        }));
-        int n = Math.min(MAX_SORTED_CANDIDATES, boxed.length);
+        }).thenComparingLong(Long::longValue));
+        int n = boxed.length;
         long[] out = new long[n];
         for (int i = 0; i < n; i++) out[i] = boxed[i];
         return out;

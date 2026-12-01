@@ -42,6 +42,8 @@
 
 ### Fixed
 
+- The world map outlines connected land once and marks each cottage hexagon with a house and each production hexagon with a pickaxe.
+
 - Chat confirms which guild you joined, even if your request was approved while you were offline.
 - You can accept guild invitations in chat. Guild members who can approve join requests can also accept them in chat. You also get a reminder when you sign in with an invitation or request waiting.
 

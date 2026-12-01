@@ -153,6 +153,13 @@ public final class ProductionRuntime implements AutoCloseable {
         return out;
     }
 
+    /** A map refresh only reads already loaded role data. It must never create or persist a plot. */
+    public String savedRoles(UUID plotId) {
+        var state = plots.get(plotId);
+        if (state == null) return "";
+        synchronized (state) { return state.plot().roles; }
+    }
+
     public PlotState plot(UUID plotId) {
         return plots.computeIfAbsent(plotId, id -> { var row = new PlotRow(); row.id = id; return new PlotState(row); });
     }
