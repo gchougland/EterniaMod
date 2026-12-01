@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.ui;
 
+import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.hub.EterniaWorldRegistries;
 import com.hexvane.eterniamod.hub.HubPlotFootprint;
@@ -319,7 +320,12 @@ public final class PropPlacementPage extends EterniaInteractiveCustomUIPage<Prop
                 if (!ref.isValid()) {
                     return;
                 }
-                if (tryPlace(ref, store)) {
+                var plugin = EterniaModPlugin.get();
+                if (plugin == null || com.hexvane.eterniamod.placement.PropWork.pending(playerRef.getUuid())) return;
+                PropPlacementCommit.place(ref,store,session,plugin).thenAcceptAsync(placed -> {
+                if (!ref.isValid() || store.getComponent(ref, Player.getComponentType()).getPageManager().getCustomPage() != this) return;
+                if (placed) {
+                    playerRef.sendMessage(Message.translation("eterniamod_common.eterniamod.common.propPlaced"));
                     PlayerRef pr = store.getComponent(ref, PlayerRef.getComponentType());
                     UUIDComponent uc = store.getComponent(ref, UUIDComponent.getComponentType());
                     if (pr != null && uc != null) {
@@ -332,6 +338,7 @@ public final class PropPlacementPage extends EterniaInteractiveCustomUIPage<Prop
                     refreshPreview(ref, store);
                     rebuild();
                 }
+                },session.getWorld());
             }
         );
     }
@@ -362,52 +369,14 @@ public final class PropPlacementPage extends EterniaInteractiveCustomUIPage<Prop
         if (plot == null) {
             return "notInPlot";
         }
-        var custody=session.getCustodyOwner()!=null?session.getCustodyOwner():com.hexvane.eterniamod.housing.HousingAccess.owner(plot);
-        if(!com.hexvane.eterniamod.housing.HousingCustody.previewCan(plugin,plot,uc.getUuid(),custody,com.hexvane.eterniamod.housing.HousingCustody.PLACE))return "notYourPlot";
         PropDefinition def = plugin.getPropCatalog().get(session.getPropId());
         if (def == null) {
             return "unknownProp";
         }
-        return PropPlacementValidator.preview(
-            world, plot, uc.getUuid(), session.getAnchor(), session.getPrefabYaw(), def
+        if (!session.previewAllowed(plugin,plot,uc.getUuid(),plotManager.getRevision(),def)) return "notYourPlot";
+        return PropPlacementValidator.geometry(
+            world, plot, session.getAnchor(), session.getPrefabYaw(), def
         );
-    }
-
-    private boolean tryPlace(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store) {
-        EterniaModPlugin plugin = EterniaModPlugin.get();
-        UUIDComponent uc = store.getComponent(ref, UUIDComponent.getComponentType());
-        if (plugin == null || uc == null) {
-            return false;
-        }
-        World world = store.getExternalData().getWorld();
-        HubPlotManager plotManager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
-        HubPlotRecord plot = plotManager.getPlot(session.getPlotId());
-        if (plot == null) {
-            sendError(store, ref, Message.translation("eterniamod_common.eterniamod.common.notInPlot"));
-            return false;
-        }
-        PropDefinition def = plugin.getPropCatalog().get(session.getPropId());
-        if (def == null) {
-            sendError(store, ref, Message.translation("eterniamod_common.eterniamod.common.unknownProp"));
-            return false;
-        }
-        String errKey =
-            PropPlacementValidator.preview(
-                world, plot, uc.getUuid(), session.getAnchor(), session.getPrefabYaw(), def
-            );
-        if (errKey != null) {
-            sendError(store, ref, com.hexvane.eterniamod.placement.PlacementText.message(errKey));
-            return false;
-        }
-        if (!PropPlacementCommit.place(ref, store, session, plugin)) {
-            sendError(store, ref, Message.translation("eterniamod_common.eterniamod.common.placeFailed"));
-            return false;
-        }
-        PlayerRef pr = store.getComponent(ref, PlayerRef.getComponentType());
-        if (pr != null) {
-            pr.sendMessage(Message.translation("eterniamod_common.eterniamod.common.propPlaced"));
-        }
-        return true;
     }
 
     private void refreshPreview(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store) {

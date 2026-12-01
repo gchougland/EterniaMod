@@ -33,7 +33,7 @@ public final class FailedPropRecovery {
         }).orTimeout(20,java.util.concurrent.TimeUnit.SECONDS);
     }
     public static int recover(EterniaModPlugin plugin,World world,HubPlotRecord plot,UUID actor) throws Exception {
-        world.getEntityStore().getStore().assertThread();
+
         Owner owner=HousingAccess.owner(plot);
         boolean permitted=plot.isOwnedBy(actor)||plot.getGuildOwnerUuid()!=null&&plugin.getServices().guilds().can(actor,plot.getGuildOwnerUuid(),HousingCustody.PACK);
         if(!permitted)throw new IllegalStateException("You do not have permission to package items on this plot.");
@@ -59,11 +59,14 @@ public final class FailedPropRecovery {
         for(int x=bounds.minX();x<bounds.maxX();x++)for(int z=bounds.minZ();z<bounds.maxZ();z++)
             if(before.mask().contains(x,z)&&(!plot.getFootprint().containsHorizontal(x,z)||plugin.getInfrastructure().protectedColumn(world.getName(),x,z)))return 0;
         if(!java.util.Objects.equals(before.cells(),after.cells()))return 0;
+        com.hexvane.eterniamod.placement.PropWork.world(world, () -> {
         var actual=snapshots.capture(world,bounds,before.mask(),Set.of(),true,false);
         var comparison=NativeSnapshotStore.comparisonDocument(actual);
         boolean restored=comparison.equals(NativeSnapshotStore.comparisonDocument(before.document()));
         if(!restored)snapshots.apply(world,before,bounds.origin());
         snapshots.verify(world,before,bounds.origin(),Set.of(),true);
+        return null;
+        });
         NativePlacementTransactions.flush(world,bounds);
         // Both steps are idempotent after a crash; retry sees the verified before image.
         plugin.getServices().ownership().releaseReservation(reservation.id());

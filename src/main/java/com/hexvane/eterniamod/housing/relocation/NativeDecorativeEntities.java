@@ -116,6 +116,9 @@ public final class NativeDecorativeEntities {
     }
     /** Native UNLOAD alone is not deletion: explicitly dirty membership and await the persisted body tombstone. */
     public static void remove(World world,Ref<EntityStore> ref){
+        removeAsync(world,ref).join();
+    }
+    static java.util.concurrent.CompletableFuture<?> removeAsync(World world,Ref<EntityStore> ref){
         var store=world.getEntityStore().getStore();var dirty=store.getComponent(ref,Dirty.getComponentType());
         if(dirty!=null&&dirty.isSaving())throw new IllegalStateException("Decorative entity has in-flight storage work; retry after it completes");
         UUID uuid=store.getComponent(ref,UUIDComponent.getComponentType()).getUuid();
@@ -126,16 +129,22 @@ public final class NativeDecorativeEntities {
         section.removeEntityReference(ref);
         // No second asynchronous native REMOVE tombstone may race a same-UUID restoration after this method returns.
         store.removeEntity(ref,RemoveReason.UNLOAD);
-        if(world.getChunkStore().getSaver() instanceof IChunkSaver.Cubic cubic)cubic.removeEntity(uuid).join();
+        if(world.getChunkStore().getSaver() instanceof IChunkSaver.Cubic cubic)return cubic.removeEntity(uuid);
+        return java.util.concurrent.CompletableFuture.completedFuture(null);
     }
     /** Cubic stores keep a separate UUID body row; legacy stores embed these holders in ChunkColumn/EntitySection. */
     public static void flushBodies(World world,NativeSnapshotStore.Bounds bounds){
+        java.util.concurrent.CompletableFuture.allOf(saveBodies(world,bounds).toArray(java.util.concurrent.CompletableFuture[]::new)).join();
+    }
+    static java.util.ArrayList<java.util.concurrent.CompletableFuture<?>> saveBodies(World world,NativeSnapshotStore.Bounds bounds){
+        var saves = new java.util.ArrayList<java.util.concurrent.CompletableFuture<?>>();
         var store=world.getEntityStore().getStore();
         for(var ref:NativeSnapshotStore.entities(world,bounds))if(store.getComponent(ref,EterniaPlacedInstance.getComponentType())!=null){
             var dirty=store.getComponent(ref,Dirty.getComponentType());
             if(dirty!=null&&dirty.isSaving())throw new IllegalStateException("Decorative entity storage is still in flight");
             if(dirty!=null)dirty.forceMarkDirty();
-            if(world.getChunkStore().getSaver() instanceof IChunkSaver.Cubic cubic)cubic.saveEntity(store.getComponent(ref,UUIDComponent.getComponentType()).getUuid(),store,ref).join();
+            if(world.getChunkStore().getSaver() instanceof IChunkSaver.Cubic cubic)saves.add(cubic.saveEntity(store.getComponent(ref,UUIDComponent.getComponentType()).getUuid(),store,ref));
         }
+        return saves;
     }
 }

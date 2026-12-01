@@ -81,9 +81,9 @@ public final class StationAdminCommand extends AbstractCommandCollection {
                 var def = plugin.getPropCatalog().get("station_miner");
                 var session = new PropPlacementSession(world, plot.getPlotId(),
                     new Vector3i(x, y + com.hexvane.eterniamod.EterniaModConstants.PLOT_SIGN_BLOCK_Y_ABOVE_LOGICAL_ANCHOR, z), 0, "station_miner");
-                String refused = def == null ? "prefabMissing" : PropPlacementValidator.validate(world, plot, player.getUuid(), session.getAnchor(), session.getPrefabYaw(), def);
+                String refused = def == null ? "prefabMissing" : PropPlacementValidator.geometry(world, plot, session.getAnchor(), session.getPrefabYaw(), def);
                 if (refused != null) { player.sendMessage(Message.raw("Cannot place here: " + refused)); return; }
-                player.sendMessage(Message.raw(PropPlacementCommit.place(ref, store, session, plugin) ? "Mine Shaft placed." : "Placing did not finish."));
+                PropPlacementCommit.place(ref,store,session,plugin).thenAcceptAsync(ok -> player.sendMessage(Message.raw(ok ? def.getDisplayName() + " placed." : "Placing did not finish.")),world);
                 return;
             }
             if (action.equals("roles") || action.equals("addhex")) {

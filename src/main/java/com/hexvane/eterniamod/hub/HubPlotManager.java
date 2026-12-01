@@ -83,22 +83,34 @@ public final class HubPlotManager {
         }
     }
 
+    private java.util.concurrent.CompletableFuture<Void> pendingSave = java.util.concurrent.CompletableFuture.completedFuture(null);
+    private long queuedRevision = -1;
+
+    /** Called on the world thread. Each immutable file image reaches disk in submission order. */
+    public java.util.concurrent.CompletableFuture<Void> saveAsync() {
+        if (!dirty) return pendingSave;
+        if (queuedRevision == revision && !pendingSave.isCompletedExceptionally()) return pendingSave;
+        HubPlotWorldFile file = new HubPlotWorldFile();
+        file.setPlots(byPlotId.values().stream().map(HubPlotRecord::snapshot).toList());
+        queuedRevision = revision;
+        pendingSave = pendingSave.handle((previous, failure) -> null).thenRunAsync(() -> writeImage(file));
+        return pendingSave;
+    }
+
     public void saveIfDirty() {
-        if (!dirty) {
-            return;
-        }
+        saveAsync().join();
+        dirty = false;
+    }
+
+    private void writeImage(HubPlotWorldFile file) {
         try {
-            HubPlotWorldFile file = new HubPlotWorldFile();
-            file.setPlots(new ArrayList<>(byPlotId.values()));
             Path temp = saveFile.resolveSibling(saveFile.getFileName() + ".tmp");
             file.write(temp);
             if (Files.isRegularFile(saveFile)) {
                 Files.copy(saveFile, saveFile.resolveSibling("hub_plots.json.bak"), StandardCopyOption.REPLACE_EXISTING);
             }
             Files.move(temp, saveFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            dirty = false;
         } catch (IOException e) {
-            LOGGER.atWarning().withCause(e).log("Failed to save hub plots for world %s", world.getName());
             throw new java.io.UncheckedIOException("Plot changes were not durably saved", e);
         }
     }

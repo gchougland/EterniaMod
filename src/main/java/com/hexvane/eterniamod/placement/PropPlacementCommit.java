@@ -30,7 +30,7 @@ import org.joml.Vector3i;
 public final class PropPlacementCommit {
     private PropPlacementCommit() {}
 
-    public static boolean place(
+    public static java.util.concurrent.CompletableFuture<Boolean> place(
         @Nonnull Ref<EntityStore> ref,
         @Nonnull Store<EntityStore> store,
         @Nonnull PropPlacementSession session,
@@ -40,52 +40,82 @@ public final class PropPlacementCommit {
         HubPlotManager plotManager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
         HubPlotRecord plot = plotManager.getPlot(session.getPlotId());
         if (plot == null) {
-            return false;
+            return java.util.concurrent.CompletableFuture.completedFuture(false);
         }
         PropDefinition def = plugin.getPropCatalog().get(session.getPropId());
         if (def == null) {
-            return false;
+            return java.util.concurrent.CompletableFuture.completedFuture(false);
         }
         Player player = store.getComponent(ref, Player.getComponentType());
         CombinedItemContainer inv =
             player != null ? InventoryComponent.getCombined(store, ref, InventoryComponent.EVERYTHING) : null;
         var actor = store.getComponent(ref, com.hypixel.hytale.server.core.universe.PlayerRef.getComponentType());
-        if (inv == null || actor == null || session.getWorld() != world
-            || PropPlacementValidator.validate(world, plot, actor.getUuid(), session.getAnchor(), session.getPrefabYaw(), def) != null) {
-            return false;
+        if (inv == null || actor == null || session.getWorld() != world) {
+            return java.util.concurrent.CompletableFuture.completedFuture(false);
+        }
+        String reason = PropPlacementValidator.geometry(world,plot,session.getAnchor(),session.getPrefabYaw(),def);
+        if (reason != null) {
+            actor.sendMessage(PlacementText.message(reason));
+            return java.util.concurrent.CompletableFuture.completedFuture(false);
         }
         Vector3i propAnchor = def.resolvePrefabAnchorWorld(session.getAnchor(), session.getPrefabYaw());
         Path prefabPath = PrefabResolveUtil.resolvePrefabPath(HexPlacement.isGenerator(def)
             ? com.hexvane.eterniamod.production.StationPlacement.prefab(def, propAnchor.y) : def.getPrefabPath());
         if (prefabPath == null) {
-            return false;
+            return java.util.concurrent.CompletableFuture.completedFuture(false);
         }
         IPrefabBuffer buffer = PrefabBufferUtil.getCached(prefabPath);
-        if (buffer == null) return false;
-        NativePlacementTransactions.Placed placed;
-        try {
-            var source=session.getCustodyOwner()!=null?session.getCustodyOwner():NativePlacementTransactions.owner(plot);
-            com.hexvane.eterniamod.housing.HousingCustody.require(plugin,plot,actor.getUuid(),source,com.hexvane.eterniamod.housing.HousingCustody.PLACE);
-            placed=NativePlacementTransactions.place(plugin,world,plot,actor.getUuid(),session.getPropId(),propAnchor,session.getPrefabYaw(),buffer,false,source,com.hexvane.eterniamod.placement.HexPlacement.isGenerator(def),false);
-        }
-        catch (Exception failure) { plugin.getLogger().atWarning().withCause(failure).log("Prop placement did not complete"); actor.sendMessage(com.hypixel.hytale.server.core.Message.raw(failure.getMessage())); return false; }
-        try {
-        UUID instanceId=placed.instanceId();
-        plot.addProp(
-            new HubPlotProp(
-                instanceId,
-                session.getPropId(),
-                propAnchor.x,
-                propAnchor.y,
-                propAnchor.z,
-                session.getPrefabYaw()
-            )
-        );
-        plotManager.updatePlot(plot);
-        plotManager.saveIfDirty();
-        NativePlacementTransactions.complete(plugin,placed.operation());
-        if (HexPlacement.isGenerator(def)) com.hexvane.eterniamod.production.ProductionRuntime.placed(plugin, world, plot, instanceId, def, actor);
-        return true;
-        } catch (Exception failure) { plugin.getLogger().atWarning().withCause(failure).log("Prop placement metadata did not complete"); NativePlacementTransactions.lock(plugin,placed.operation()); actor.sendMessage(com.hypixel.hytale.server.core.Message.raw("Placement metadata needs recovery; its snapshot is retained.")); return false; }
+        if (buffer == null) return java.util.concurrent.CompletableFuture.completedFuture(false);
+        var actorId = actor.getUuid();
+        var yaw = session.getPrefabYaw();
+        var anchor = new Vector3i(session.getAnchor());
+        var snapshot = plot.snapshot();
+        var source = session.getCustodyOwner() != null ? session.getCustodyOwner() : NativePlacementTransactions.owner(plot);
+        boolean tracked = PropPlacementSessions.get(actorId) == session;
+        Runnable validate = () -> {
+            if (!ref.isValid() || plotManager.getPlot(snapshot.getPlotId()) != plot
+                || !java.util.Objects.equals(plot.getOwnerUuid(),snapshot.getOwnerUuid())
+                || !java.util.Objects.equals(plot.getGuildOwnerUuid(),snapshot.getGuildOwnerUuid())
+                || !java.util.Objects.equals(plot.getAttachedGuildUuid(),snapshot.getAttachedGuildUuid())
+                || tracked && PropPlacementSessions.get(actorId) != session
+                || PropPlacementValidator.geometry(world, plot, anchor, yaw, def) != null)
+                throw new IllegalStateException("The placement spot changed. Choose a spot again.");
+        };
+        if (!session.beginPlacement()) return java.util.concurrent.CompletableFuture.completedFuture(false);
+        return placeOnPlot(plugin,world,plotManager,plot,snapshot,actorId,def,propAnchor,yaw,buffer,source,validate).handleAsync((instance, failure) -> {
+            if (failure != null) {
+                session.allowRetry();
+                plugin.getLogger().atWarning().withCause(failure).log("Prop placement did not complete");
+                if (ref.isValid()) actor.sendMessage(com.hypixel.hytale.server.core.Message.raw(PropWork.message(failure)));
+                return false;
+            }
+            if (HexPlacement.isGenerator(def)) com.hexvane.eterniamod.production.ProductionRuntime.placed(plugin, world, plot, instance, def, actor);
+            return true;
+        }, world);
+    }
+
+    /** Native placement shared by the carrying tool, placement page and acceptance fixture. */
+    public static java.util.concurrent.CompletableFuture<UUID> placeOnPlot(EterniaModPlugin plugin, World world,
+            HubPlotManager plotManager, HubPlotRecord plot, HubPlotRecord snapshot, UUID actorId,
+            PropDefinition def, Vector3i propAnchor, com.hypixel.hytale.server.core.asset.type.blocktype.config.Rotation yaw,
+            IPrefabBuffer buffer, com.hexvane.eterniamod.domain.Owner source, Runnable validate) {
+        String id = def.getId();
+        return PropWork.submit(actorId, plot.getPlotId(), source, () -> {
+            var placed = NativePlacementTransactions.place(plugin,world,snapshot,actorId,id,propAnchor,yaw,buffer,
+                false,source,HexPlacement.isGenerator(def),false,validate);
+            try {
+                PropWork.world(world, () -> {
+                    if (plotManager.getPlot(snapshot.getPlotId()) != plot) throw new IllegalStateException("The plot changed while saving.");
+                    plot.addProp(new HubPlotProp(placed.instanceId(),id,propAnchor.x,propAnchor.y,propAnchor.z,yaw));
+                    plotManager.updatePlot(plot);
+                    return plotManager.saveAsync();
+                }).join();
+                NativePlacementTransactions.complete(plugin,placed.operation());
+            } catch (RuntimeException failure) {
+                NativePlacementTransactions.lock(plugin,placed.operation());
+                throw failure;
+            }
+            return placed.instanceId();
+        });
     }
 }

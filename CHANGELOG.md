@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.2] - Unreleased
+
+### Fixed
+
+- The world keeps running while a decoration is being saved or returned to your build inventory.
+
 ## [1.2.1] - 11/25/2026
 
 ### Added
