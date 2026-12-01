@@ -15,6 +15,17 @@ public final class PartyService extends DomainSupport {
     public record Invite(UUID party,UUID leader,int members,Instant expires) {}
     PartyService(TransactionalStore store,Clock clock,Supplier<UUID> ids){super(store,clock,ids);}
     public Optional<Party> find(UUID player){return store.transaction(tx->findIn(tx,player));}
+    /** The party of each of these players who is in one, in two reads however many players there are. */
+    public Map<UUID,Party> findAll(Collection<UUID> players){
+        if(players.isEmpty())return Map.of();
+        return store.transaction(tx->{
+            var members=tx.findAll("party_member",players.stream().map(UUID::toString).distinct().toList());
+            var partyIds=members.values().stream().map(r->r.value("party")).filter(v->!v.isEmpty()).distinct().toList();
+            var rows=tx.findAll("party",partyIds);var out=new HashMap<UUID,Party>();
+            members.forEach((player,r)->{var row=rows.get(r.value("party"));if(row!=null)out.put(UUID.fromString(player),party(row));});
+            return Map.copyOf(out);
+        });
+    }
     /** A party by its id, when it still has members. */
     public Optional<Party> byId(UUID party){return store.transaction(tx->partyIn(tx,party));}
     private Optional<Party> findIn(TransactionalStore.Transaction tx,UUID player){return tx.find("party_member",player.toString()).filter(r->!r.value("party").isEmpty()).map(r->party(row(tx,"party",r.value("party"))));}

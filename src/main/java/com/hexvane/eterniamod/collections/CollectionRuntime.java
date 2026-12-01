@@ -47,8 +47,11 @@ public final class CollectionRuntime implements AutoCloseable {
     private volatile boolean closed;
     private final AtomicBoolean refreshQueued=new AtomicBoolean();
 
-    CollectionRuntime(EterniaModPlugin plugin,EterniaServices services) { this.plugin=plugin;this.services=services;executor.scheduleWithFixedDelay(this::reconcile,2,2,TimeUnit.SECONDS); }
-    public String status(UUID player) { return closed?"Collection renderer is unavailable.":statuses.getOrDefault(player,"Collection changes apply within two seconds."); }
+    CollectionRuntime(EterniaModPlugin plugin,EterniaServices services) { this.plugin=plugin;this.services=services;executor.scheduleWithFixedDelay(this::reconcile,2,RECONCILE_SECONDS,TimeUnit.SECONDS); }
+    /** The timed check catches changes made elsewhere (grants, purchases). Collection page actions and players
+     * arriving in a world ask for an update straight away, so this can run slowly and spare the database. */
+    static final long RECONCILE_SECONDS=10;
+    public String status(UUID player) { return closed?"Collection renderer is unavailable.":statuses.getOrDefault(player,"Collection changes apply in a few seconds."); }
     public String displayName(PlayerRef player) { return displayNames.getOrDefault(player.getUuid(),player.getUsername()); }
     /** The titles an online player wears and the colour they give, as text shown to players. Empty fields when none. */
     public record TitleLook(String prefix,String suffix,String colour) {

@@ -43,7 +43,8 @@ public final class GameplayAdapters implements AutoCloseable {
         worker.scheduleWithFixedDelay(() -> {
             try { plugin.getServices().trades().expire(); }
             catch (RuntimeException failure) { plugin.getLogger().atWarning().log("Trade expiry remains pending: %s", failure.getClass().getSimpleName()); }
-        }, 10, 10, TimeUnit.SECONDS);
+        // Expired trades are only tidied up here; opening or accepting a trade checks expiry itself.
+        }, 60, 60, TimeUnit.SECONDS);
         if (tebex != null) {
             tebex.registerConsole(plugin);
             worker.scheduleWithFixedDelay(() -> {

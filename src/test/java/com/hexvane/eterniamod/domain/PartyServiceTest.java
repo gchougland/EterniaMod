@@ -16,6 +16,18 @@ class PartyServiceTest {
         services.parties().leave(a);assertEquals(b,services.parties().find(b).orElseThrow().leader());
         services.parties().leave(b);assertTrue(services.parties().find(b).isEmpty());assertThrows(DomainException.class,()->services.parties().accept(b,a));
     }
+    @Test void manyPlayersPartiesComeBackTogetherAndMatchOneByOne(){
+        var services=new EterniaServices(new InMemoryStore());UUID a=UUID.randomUUID(),b=UUID.randomUUID(),c=UUID.randomUUID();
+        for(UUID id:List.of(a,b,c))services.accounts().recordAuthenticatedLogin(id,id.toString());
+        services.parties().create(a);services.parties().invite(a,b);services.parties().accept(b,a);
+        var all=services.parties().findAll(List.of(a,b,c));
+        assertEquals(Set.of(a,b),all.keySet(),"only players in a party");
+        assertEquals(services.parties().find(a).orElseThrow(),all.get(a));
+        assertEquals(all.get(a),all.get(b));
+        services.parties().leave(b);
+        assertFalse(services.parties().findAll(List.of(b)).containsKey(b),"a player who left has no party");
+        assertTrue(services.parties().findAll(List.of()).isEmpty());
+    }
     @Test void onlyLeaderInvitesAndConsumedInviteCannotRejoin(){
         var services=new EterniaServices(new InMemoryStore());UUID a=UUID.randomUUID(),b=UUID.randomUUID(),c=UUID.randomUUID();
         for(UUID id:List.of(a,b,c))services.accounts().recordAuthenticatedLogin(id,id.toString());

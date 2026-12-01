@@ -30,6 +30,10 @@ public final class CollectionBootstrap {
             @Override public void tick(float dt,int systemIndex,@Nonnull Store<EntityStore> store){runtime.tick(dt,store);}
         });
         plugin.getEventRegistry().registerGlobal(RemovedPlayerFromWorldEvent.class,runtime::departed);
+        // A player arriving in a world gets their look and following pet straight away, not at the next timed check.
+        // refresh only queues work on the collection thread; nothing here reads storage.
+        plugin.getEventRegistry().registerGlobal(com.hypixel.hytale.server.core.event.events.player.AddPlayerToWorldEvent.class,event->runtime.refresh());
+        plugin.getEventRegistry().registerGlobal(com.hypixel.hytale.server.core.event.events.player.PlayerReadyEvent.class,event->runtime.refresh());
         plugin.getEventRegistry().registerGlobal(RemoveWorldEvent.class,event->{if(!event.isCancelled())runtime.removedWorld(event.getWorld());});
         plugin.getEventRegistry().registerAsyncGlobal(EventPriority.LAST,PlayerChatEvent.class,future->future.thenApply(event->{
             if(event.getFormatter()==PlayerChatEvent.DEFAULT_FORMATTER)event.setFormatter((player,text)->Message.translation("server.chat.playerMessage").param("username",runtime.displayName(player)).param("message",text));

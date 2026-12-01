@@ -30,7 +30,9 @@ import java.util.function.Supplier;
  * thread. One call in plugin setup, one in shutdown.
  */
 public final class PartyRuntime implements AutoCloseable {
-    static final long TICK_MILLIS = 500, ROSTER_MILLIS = 3_000, STALE_MILLIS = 3_000;
+    // Every party change reloads the rosters straight away (PartyActions); the timed reload is only a backstop for
+    // changes made elsewhere, such as an admin reset, so it runs rarely.
+    static final long TICK_MILLIS = 500, ROSTER_MILLIS = 60_000, STALE_MILLIS = 3_000;
     private static volatile PartyRuntime active;
 
     /** A health reading: the real Health stat, the world the player was in, and when it was read. */
@@ -96,9 +98,9 @@ public final class PartyRuntime implements AutoCloseable {
             var online = new ArrayList<UUID>();
             for (PlayerRef p : List.copyOf(universe.getPlayers())) online.add(p.getUuid());
             Map<UUID, Roster> fresh = services.batch(() -> {
-                var parties = new HashMap<UUID, PartyService.Party>();
+                var parties = services.parties().findAll(online);
                 var everyone = new HashSet<UUID>();
-                for (UUID id : online) services.parties().find(id).ifPresent(p -> { parties.put(id, p); everyone.addAll(p.members()); });
+                parties.values().forEach(p -> everyone.addAll(p.members()));
                 var accounts = services.accounts().findAll(everyone);
                 var out = new HashMap<UUID, Roster>();
                 parties.forEach((id, p) -> {
