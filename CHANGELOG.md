@@ -4,6 +4,8 @@
 
 ### Added
 
+- Find and place production modules from the Modules tab in Home or Collection. Shared modules appear under Guild modules in Home.
+
 - Whisper to an online player with `/msg PlayerName message` or `/whisper PlayerName message`.
 
 - Type `/home` to return to your first housing world plot from anywhere. Choose a different home in My plots.

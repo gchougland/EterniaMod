@@ -1,4 +1,5 @@
 $T = "Theme/Citadel.ui";
+$C = "../Common.ui";
 Group #Journal { Anchor: (Full: 0); LayoutMode: Top; Background: "Theme/Surfaces/JournalVignette.png";
 Group #TopBar { Anchor: (Height: 104); Background: $T.@JournalTopBarSurface; Padding: (Horizontal: 40); LayoutMode: Left;
 Group #Brand { Anchor: (Width: 260); LayoutMode: Left;
@@ -28,7 +29,7 @@ Group #SectionIcon { Anchor: (Width: 44, Height: 44, Top: 4, Right: 12); }
 Label #SectionName { FlexWeight: 1; Style: (...$T.@TitleStyle, FontSize: 22); }
 }
 Label #SideNote { Anchor: (Height: 46, Bottom: 12); Style: (...$T.@MutedStyle, FontSize: 15); }
-Group #Tabs { FlexWeight: 1; LayoutMode: Top; }
+Group #Tabs { FlexWeight: 1; LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle; }
 Label #Pagination { Anchor: (Height: 24, Bottom: 6); Style: (...$T.@MutedStyle, HorizontalAlignment: Center); }
 Group #PageControls { Anchor: (Height: 44); LayoutMode: Left;
 $T.@SecondaryTextButton #Previous { FlexWeight: 1; Anchor: (Right: 6); Text: "Previous"; }

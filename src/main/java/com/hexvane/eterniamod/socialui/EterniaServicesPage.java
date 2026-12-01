@@ -237,7 +237,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         case SEASON->focus.isEmpty()?List.of():List.of(new Tab("Rewards","season_rewards","season",!mode.equals("quests")),new Tab("Quests","season_quests","quests",mode.equals("quests")),new Tab("All passes",desk==Desk.GATEHOUSE?"desk_home":"back","back",false));
         case COLLECTION->{
             String current=mode.isEmpty()?"houses":mode.equals("pet")?"pets":mode.startsWith("commands")?"commands":mode;
-            String[][] categories={{"Houses","housing"},{"Decorations","furnishing"},{"Materials","palette"},{"Titles","title"},{"Wardrobe","wardrobe"},{"Pets","pet"},{"Mounts","mount"},{"Upgrades","addition"},{"Commands","toolkit"}};
+            String[][] categories={{"Houses","housing"},{"Modules","storage"},{"Decorations","furnishing"},{"Materials","palette"},{"Titles","title"},{"Wardrobe","wardrobe"},{"Pets","pet"},{"Mounts","mount"},{"Upgrades","addition"},{"Commands","toolkit"}};
             List<Tab> list=new ArrayList<>();
             for(String[] category:categories){String id=category[0].toLowerCase(java.util.Locale.ROOT);list.add(new Tab(category[0],"collection_view:"+id,category[1],id.equals(current)));}
             yield list;
@@ -246,8 +246,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             if(desk!=Desk.JOURNAL)yield List.of();
             String current=mode.isEmpty()?"home":mode;
             List<Tab> list=new ArrayList<>(List.of(new Tab("Your home","home_view:home","housing",current.equals("home")),new Tab("Production","home_production","storage",false),new Tab("Houses","home_view:houses","housing",current.equals("houses")),
-                new Tab("Decorations","home_view:decorations","furnishing",current.equals("decorations")),new Tab("Palettes and paths","home_view:materials","palette",current.equals("materials"))));
-            if(homeGuild){list.add(new Tab("Guild estate","home_view:guild","guild",current.equals("guild")));list.add(new Tab("Guild decorations","home_view:guild_decorations","furnishing",current.equals("guild_decorations")));}
+                new Tab("Modules","home_view:modules","storage",current.equals("modules")),new Tab("Decorations","home_view:decorations","furnishing",current.equals("decorations")),new Tab("Palettes and paths","home_view:materials","palette",current.equals("materials"))));
+            if(homeGuild){list.add(new Tab("Guild estate","home_view:guild","guild",current.equals("guild")));list.add(new Tab("Guild modules","home_view:guild_modules","storage",current.equals("guild_modules")));list.add(new Tab("Guild decorations","home_view:guild_decorations","furnishing",current.equals("guild_decorations")));}
             yield list;
         }
         case SHOP->List.of(new Tab("Browse","back","market",true),new Tab("My shop","external:SHOP_MANAGE","storage",false),new Tab("Trade","external:TRADE_DESK","trade",false));
@@ -269,6 +269,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             case "decorations", "guild_decorations" -> new View(guildSide ? "Guild decorations" : "Decorations",
                 guildSide ? "Shared by your guild. Stand on the guild estate or an attached member plot to place them." : "Stand on your plot and press Place. Packed decorations keep everything stored inside them.",
                 orNothing(propCards(plugin, owner, side, false), "No decorations yet."), noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
+            case "modules", "guild_modules" -> new View(guildSide ? "Guild production modules" : "Production modules",
+                guildSide ? "Stand on a guild production hexagon to place a shared module." : "Stand on your production hexagon and choose Place.",
+                orNothing(propCards(plugin, owner, side, true), "No production modules yet."), noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
             case "materials" -> new View("Palettes and paths", "Change your house's materials or lay a garden path. Stand on your plot first; every change shows a preview.",
                 orNothing(materialCards(plugin, owner), "You do not own a palette or a path yet."), noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
             default -> plotView(plugin, owner, side, guildSide);
@@ -343,16 +346,16 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         return rows;
     }
 
-    /** Decoration cards with counts. {@code readyOnly} keeps only those that can be placed now. */
-    private List<Row> propCards(com.hexvane.eterniamod.EterniaModPlugin plugin, Owner owner, String side, boolean readyOnly) {
+    private List<Row> propCards(com.hexvane.eterniamod.EterniaModPlugin plugin, Owner owner, String side, boolean modules) {
         var owned = services.provenance().ownedInstances(owner);
         List<Row> rows = new ArrayList<>();
         for (var def : plugin.getPropCatalog().asMap().values()) {
+            if (com.hexvane.eterniamod.placement.HexPlacement.isGenerator(def) != modules) continue;
             String content = "eternia:prop/" + def.getId();
             long ready = services.ownership().available(owner, content);
             long packed = owned.stream().filter(i -> i.contentId().equals(content) && i.state().equals("PACKED")).count();
             long placed = owned.stream().filter(i -> i.contentId().equals(content) && i.state().equals("PLACED")).count();
-            if (ready + packed + placed == 0 || readyOnly && ready + packed == 0) continue;
+            if (ready + packed + placed == 0) continue;
             List<String> parts = new ArrayList<>();
             if (ready > 0) parts.add(ready + " ready");
             if (packed > 0) parts.add(packed + " packed");
@@ -383,6 +386,16 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var plugin = com.hexvane.eterniamod.EterniaModPlugin.get();
         String[] parts = route.split(":");
         String action = parts[0];
+        if (action.equals("home_place_prop")) {
+            Owner inventory = Owner.player(actor);
+            if (parts[1].equals("g")) {
+                var member = services.guilds().membershipsNow(List.of(actor)).get(actor);
+                if (member == null) { homeStatus("Join a guild to use its inventory."); return; }
+                inventory = Owner.guild(member.guildId());
+            }
+            com.hexvane.eterniamod.housing.HousingInventory.placeProp(plugin, ref, store, playerRef, inventory, parts[2]);
+            return;
+        }
         var membership = services.guilds().membership(actor).orElse(null);
         Owner owner = parts.length > 1 && parts[1].equals("g") && membership != null ? Owner.guild(membership.guildId()) : Owner.player(actor);
         var slot = services.housing().home(owner).orElse(null);
@@ -416,7 +429,6 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             case "home_fix" -> com.hexvane.eterniamod.housing.PropRecoveryMenu.open(plugin, ref, store, playerRef, owner);
             case "home_roads" -> com.hexvane.eterniamod.guildroads.GuildRoads.open(ref, store, playerRef);
             case "home_place_house" -> com.hexvane.eterniamod.housing.HousingInventory.placeHouse(plugin, ref, store, playerRef, owner, parts[2]);
-            case "home_place_prop" -> com.hexvane.eterniamod.housing.HousingInventory.placeProp(plugin, ref, store, playerRef, owner, parts[2]);
             case "home_palette" -> com.hexvane.eterniamod.customization.CustomizationMenus.palette(plugin, ref, store, playerRef, parts[1]);
             case "home_path" -> com.hexvane.eterniamod.customization.CustomizationMenus.path(plugin, ref, store, playerRef, parts[1]);
             case "home_path_remove" -> com.hexvane.eterniamod.customization.CustomizationMenus.removePath(plugin, ref, store, playerRef);
@@ -820,10 +832,12 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         Map<String, CollectionService.Definition> catalog = new HashMap<>();
         definitions.forEach(definition -> catalog.put(definition.id(), definition));
         var grants = services.ownership().grants(owner);
-        if (Set.of("", "houses", "decorations", "materials", "upgrades").contains(input.mode)) {
+        if (Set.of("", "houses", "modules", "decorations", "materials", "upgrades").contains(input.mode)) {
             List<Row> rows = new ArrayList<>();
+            var props = com.hexvane.eterniamod.EterniaModPlugin.get().getPropCatalog();
             for (var item : com.hexvane.eterniamod.ui.CollectionInventory.summarize(grants,services.provenance().ownedInstances(owner),Instant.now())) {
-                if(!com.hexvane.eterniamod.ui.CollectionCategories.matches(input.mode,item.contentId()))continue;
+                var propDef = item.contentId().startsWith("eternia:prop/") ? props.get(item.contentId().substring("eternia:prop/".length())) : null;
+                if(!com.hexvane.eterniamod.ui.CollectionCategories.matches(input.mode,item.contentId(),propDef))continue;
                 var definition = catalog.get(item.contentId());
                 String detail=item.contentId().equals("eternia:convenience/teleporter")?"\nUse Home Waygate in the Architect's Ledger while on your plot. Nothing needs placing.":"";
                 String name=definition == null ? UiPresentation.contentName(item.contentId()) : definition.name();
@@ -836,6 +850,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             String category=input.mode.isEmpty()?"houses":input.mode;
             return new View("Your "+category, switch(category){
                 case "houses"->"Homes you can build. Stand on your plot and press Place.";
+                case "modules"->"Stand on your production hexagon and choose Place.";
                 case "decorations"->"Furniture, garden treasures and additions for your home. Stand on your plot and press Place.";
                 case "materials"->"Palettes and paths to make your home your own.";
                 default->"Your plot upgrades, waygates and passes.";
