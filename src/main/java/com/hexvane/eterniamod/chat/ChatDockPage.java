@@ -28,6 +28,7 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
     private ChatChannel channel;
     private boolean emotes;
     private String draft = "";
+    private final java.util.Set<String> accepting = new java.util.HashSet<>();
     private int rows;
     private long renderedThrough;
     /** What the command suggestions last showed, so typing that changes nothing sends nothing. */
@@ -132,7 +133,7 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
         if (!open(line, answered, now)) return;
         String row = ChatLines.row(false,index);
         bind(e, CustomUIEventBindingType.Activating, row + " #InviteYes", "InviteAccept", line.invite().key());
-        bind(e, CustomUIEventBindingType.Activating, row + " #InviteNo", "InviteDecline", line.invite().key());
+        if (line.invite() instanceof ChatLine.PartyInvite) bind(e, CustomUIEventBindingType.Activating, row + " #InviteNo", "InviteDecline", line.invite().key());
     }
 
     private static void bind(UIEventBuilder e, CustomUIEventBindingType type, String selector, String action, String arg) {
@@ -194,9 +195,24 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
                         ChatDock.onWorld(playerRef, (r, s) -> { channel = now; rebuild(); }));
                 }
                 case "InviteAccept", "InviteDecline" -> {
-                    java.util.UUID party;
-                    try { party = java.util.UUID.fromString(data.arg.substring(0, data.arg.indexOf('@'))); }
-                    catch (RuntimeException bad) { return; }
+                    var actor = playerRef.getUuid();
+                    var invite = dock.history(actor).lines().stream().filter(ChatLine::isInvite).map(ChatLine::invite)
+                        .filter(i -> i.key().equals(data.arg) && i.open(System.currentTimeMillis(), dock.answered(actor)))
+                        .findFirst().orElse(null);
+                    if (invite == null) return;
+                    if (!(invite instanceof ChatLine.PartyInvite partyInvite)) {
+                        if (!data.action.equals("InviteAccept") || !accepting.add(invite.key())) return;
+                        com.hexvane.eterniamod.socialui.GuildNotices.accept(actor, invite).whenComplete((result, error) ->
+                            ChatDock.onWorld(playerRef, (r, s) -> {
+                                accepting.remove(invite.key());
+                                if (error == null && result.finished()) dock.markAnswered(actor, invite.key());
+                                String message = error == null ? result.message() : "Could not accept right now. Please try again.";
+                                if (!message.isEmpty()) playerRef.sendMessage(com.hypixel.hytale.server.core.Message.raw(message));
+                                if (!isDismissed()) rebuild();
+                            }));
+                        return;
+                    }
+                    var party = partyInvite.party();
                     // The service is the real guard: a used or expired invite is refused there.
                     dock.markAnswered(playerRef.getUuid(), data.arg);
                     var answer = data.action.equals("InviteAccept")

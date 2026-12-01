@@ -492,7 +492,7 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
             case "found" -> act(() -> { services.guilds().create(actor, name, tag, motto, banner, rule, receipt); return null; }, v -> { view = View.GUILD; tab = Tab.OVERVIEW; }, "Your guild is ready. Invite your friends!");
             case "save" -> act(() -> services.guilds().updateProfile(actor, tag, motto, banner, rule), v -> { view = View.GUILD; tab = Tab.OVERVIEW; }, "Guild settings saved.");
             case "join" -> act(() -> { services.guilds().join(actor, UUID.fromString(arg)); GuildNotices.confirmJoin(services, actor); return null; }, v -> { view = View.GUILD; tab = Tab.OVERVIEW; }, "Welcome to your new guild!");
-            case "ask" -> act(() -> { GuildNotices.requestJoin(services, actor, UUID.fromString(arg), FriendNotices::tell); return null; }, v -> {}, "Request sent. An officer will answer soon.");
+            case "ask" -> act(() -> { GuildNotices.requestJoin(services, actor, UUID.fromString(arg), GuildNotices::deliver); return null; }, v -> {}, "Request sent. An officer will answer soon.");
             case "unask" -> act(() -> { services.guilds().cancelRequest(actor, UUID.fromString(arg)); return null; }, v -> {}, "Request cancelled.");
             case "accept" -> act(() -> { services.guilds().acceptInvite(actor, arg); GuildNotices.confirmJoin(services, actor); return null; }, v -> { view = View.GUILD; tab = Tab.OVERVIEW; }, "Welcome to your new guild!");
             case "tab" -> { tab = Tab.valueOf(arg); selectedMember = null; status = ""; refresh(""); }

@@ -62,8 +62,7 @@ public final class FriendNotices {
                     if (where(friend.id()) == null || !services.friends().alerts(friend.id())) continue;
                     tell(friend.id(), name + " is online" + (world == null ? "." : " in " + world + "."));
                 }
-                String guildNotice = GuildNotices.pending(services, id);
-                if (!guildNotice.isEmpty()) tell(id, guildNotice);
+                GuildNotices.pending(services, id).forEach(invitation -> GuildNotices.deliver(id, invitation));
                 int waiting = services.friends().incoming(id).size();
                 if (waiting > 0) tell(id, waiting == 1 ? "1 player wants to be your friend. Open Friends in your Journal." : waiting + " players want to be your friend. Open Friends in your Journal.");
             } catch (RuntimeException ignored) { /* notices are a courtesy; never break joining */ }

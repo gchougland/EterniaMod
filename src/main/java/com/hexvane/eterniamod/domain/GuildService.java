@@ -38,11 +38,12 @@ public final class GuildService extends DomainSupport {
         tx.save("guild_create_receipt",rkey,0,fields("leader",leader,"name",name,"guild",guildId));seedRoles(tx,guildId);
         putMember(tx,leader,guildId,"leader");return guild;
     }
-    public String invite(UUID actor,UUID target) {
+    public String invite(UUID actor,UUID target) { return issueInvite(actor,target).id(); }
+    public Invitation issueInvite(UUID actor,UUID target) {
         return store.transaction(tx->{var member=currentMember(tx,actor);requireCapability(tx,actor,UUID.fromString(member.value("guild")),"member.invite");row(tx,"account",target.toString());
             require(!FriendService.blockedIn(tx,target,actor),FORBIDDEN,"That player is not taking guild invites from you.");
             require(tx.find("guild_member",target.toString()).filter(r->r.value("active").equals("true")).isEmpty(),CONFLICT,"Player already belongs to a guild");
-            String invite=ids.get().toString();tx.save("guild_invite",invite,0,fields("guild",member.value("guild"),"target",target,"expires",clock.instant().plus(Duration.ofDays(7)),"state","PENDING"));return invite;});
+            String invite=ids.get().toString();Instant expires=clock.instant().plus(Duration.ofDays(7));tx.save("guild_invite",invite,0,fields("guild",member.value("guild"),"target",target,"expires",expires,"state","PENDING"));return new Invitation(invite,UUID.fromString(member.value("guild")),expires);});
     }
     public Membership acceptInvite(UUID player,String inviteId) {
         return store.transaction(tx->{var invite=pendingInvite(tx,player,inviteId);require(invite.value("target").equals(player.toString()),FORBIDDEN,"Invite belongs to another player");
@@ -86,7 +87,7 @@ public final class GuildService extends DomainSupport {
         static JoinRule of(String stored){try{return stored.isEmpty()?INVITE:valueOf(stored);}catch(IllegalArgumentException old){return INVITE;}} }
     public record Profile(UUID id,String name,String tag,String motto,GuildBanner banner,JoinRule join,UUID leader) {}
     public record Listing(Profile profile,int members) {}
-    public record JoinRequest(UUID guild,UUID player,Instant at) {}
+    public record JoinRequest(UUID guild,UUID player,Instant at,long revision) {}
     public record Invitation(String id,UUID guild,Instant expires) {}
     public static final int TAG_MAX=4,MOTTO_MAX=80;
 
@@ -137,13 +138,14 @@ public final class GuildService extends DomainSupport {
     }
 
     /** Asks to join a guild whose officers accept requests. Asking twice keeps one request. */
-    public boolean requestJoin(UUID player,UUID guildId) {
+    public boolean requestJoin(UUID player,UUID guildId) { return submitRequest(player,guildId).isPresent(); }
+    public Optional<JoinRequest> submitRequest(UUID player,UUID guildId) {
         return store.transaction(tx->{var g=row(tx,"guild",guildId.toString());row(tx,"account",player.toString());
             require(JoinRule.of(g.value("join"))==JoinRule.ASK,FORBIDDEN,"This guild does not take requests.");
             require(tx.find("guild_member",player.toString()).filter(r->r.value("active").equals("true")).isEmpty(),CONFLICT,"You are already in a guild.");
             String k=guildId+":"+player;var old=tx.find("guild_request",k);
-            if(old.isPresent()&&old.get().value("state").equals("PENDING"))return false;
-            tx.save("guild_request",k,old.map(TransactionalStore.Row::revision).orElse(0L),fields("guild",guildId,"player",player,"at",clock.instant(),"state","PENDING"));return true;});
+            if(old.isPresent()&&old.get().value("state").equals("PENDING"))return Optional.empty();
+            var saved=tx.save("guild_request",k,old.map(TransactionalStore.Row::revision).orElse(0L),fields("guild",guildId,"player",player,"at",clock.instant(),"state","PENDING"));return Optional.of(joinRequest(saved));});
     }
 
     public void cancelRequest(UUID player,UUID guildId) {
@@ -161,13 +163,19 @@ public final class GuildService extends DomainSupport {
             if(me.isEmpty())return List.<JoinRequest>of();String guild=me.get().value("guild");
             if(!role(tx,UUID.fromString(guild),me.get().value("role")).capabilities.contains("member.invite"))return List.<JoinRequest>of();
             return tx.scan("guild_request").stream().filter(r->r.value("guild").equals(guild)&&r.value("state").equals("PENDING"))
-                .map(r->new JoinRequest(UUID.fromString(guild),UUID.fromString(r.value("player")),Instant.parse(r.value("at")))).sorted(Comparator.comparing(JoinRequest::at)).toList();});
+                .map(GuildService::joinRequest).sorted(Comparator.comparing(JoinRequest::at)).toList();});
+    }
+
+    private static JoinRequest joinRequest(TransactionalStore.Row row) {
+        return new JoinRequest(UUID.fromString(row.value("guild")),UUID.fromString(row.value("player")),Instant.parse(row.value("at")),row.revision());
     }
 
     /** Accepts or declines a request. Returns false when the player had already joined another guild. */
-    public boolean answerRequest(UUID actor,UUID player,boolean accept) {
+    public boolean answerRequest(UUID actor,UUID player,boolean accept) { return answerRequest(actor,player,accept,null,0); }
+    public boolean answerRequest(UUID actor,UUID player,boolean accept,UUID expectedGuild,long expectedRevision) {
         return store.transaction(tx->{var me=currentMember(tx,actor);UUID guild=UUID.fromString(me.value("guild"));requireCapability(tx,actor,guild,"member.invite");
             var request=tx.find("guild_request",guild+":"+player).filter(r->r.value("state").equals("PENDING")).orElseThrow(()->new DomainException(NOT_FOUND,"That request is no longer open."));
+            if(expectedGuild!=null)require(guild.equals(expectedGuild)&&request.revision()==expectedRevision,INVALID_STATE,"That request is no longer open.");
             if(!accept){save(tx,request,"state","DECLINED");return true;}
             if(tx.find("guild_member",player.toString()).filter(r->r.value("active").equals("true")).isPresent()){save(tx,request,"state","CLOSED");return false;}
             admit(tx,player,guild);return true;});

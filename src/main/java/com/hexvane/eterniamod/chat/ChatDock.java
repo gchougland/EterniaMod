@@ -70,7 +70,7 @@ public final class ChatDock implements AutoCloseable {
         ChatDock dock = active;
         if (dock != null) { dock.add(recipient, line); return; }
         if (line.isInvite()) {
-            recipient.sendMessage(Message.raw(line.invite().inviter() + " invited you to a party. Use /e party accept " + line.invite().inviter() + " within 15 minutes."));
+            recipient.sendMessage(Message.raw(line.invite().inviter() + line.invite().description() + (line.invite() instanceof ChatLine.PartyInvite ? " Use /e party accept " + line.invite().inviter() + " within 15 minutes." : " Open Guild in your Journal to answer.")));
             return;
         }
         recipient.sendMessage(line.isSystem() ? line.system()

@@ -22,17 +22,20 @@ final class ChatLines {
         String row = row(hud, index);
         c.appendInline(container, "Group " + row + " { LayoutMode: Top; }");
         if (line.isInvite()) {
-            Message who = Message.raw(line.invite().inviter()).bold(true).color(ChatChannel.PARTY.color());
+            boolean party = line.invite() instanceof ChatLine.PartyInvite;
+            String description = line.invite().description();
+            Message who = Message.raw(line.invite().inviter()).bold(true).color((party ? ChatChannel.PARTY : ChatChannel.GUILD).color());
             if (hud) {
                 // HUDs take no clicks, so the popup only points the way.
                 c.append(row, "EterniaMod/ChatDockHudNote.ui");
-                c.set(row + " #NoteText.TextSpans", Message.join(who, Message.raw(" invited you to a party. Open chat to answer.")));
+                c.set(row + " #NoteText.TextSpans", Message.join(who, Message.raw(description + " Open chat to answer.")));
                 return;
             }
             c.append(row, "EterniaMod/ChatDockInvite.ui");
-            c.set(row + " #InviteText.TextSpans", Message.join(who, Message.raw(open ? " invited you to a party." : " invited you to a party. This invite has ended.")));
+            c.set(row + " #InviteText.TextSpans", Message.join(who, Message.raw(description + (open ? "" : " This invitation or request has ended."))));
             c.set(row + " #InviteYes.Visible", open);
-            c.set(row + " #InviteNo.Visible", open);
+            c.set(row + " #InviteNo.Visible", open && party);
+            if (!party) c.setObject(row + " #InvitePic.Background", new PatchStyle(Value.of(ART + "Channel_guild.png")));
             return;
         }
         if (line.isSystem()) {

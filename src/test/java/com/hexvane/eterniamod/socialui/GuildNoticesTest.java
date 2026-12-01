@@ -25,12 +25,14 @@ class GuildNoticesTest {
         var delivered = new ArrayList<UUID>();
         String invite = GuildNotices.invite(services, leader, officer, (id, text) -> {
             delivered.add(id);
-            assertTrue(text.contains("Aria invited you to join Willow"));
+            assertTrue((text.inviter() + text.description()).contains("Aria invited you to join Willow"));
             assertFalse(guilds.invitations(id).isEmpty());
         });
         assertEquals(List.of(officer), delivered);
         assertFalse(GuildNotices.pending(services, officer).isEmpty());
-        guilds.acceptInvite(officer, invite);
+        var button = (com.hexvane.eterniamod.chat.ChatLine.GuildInvite) GuildNotices.pending(services, officer).getFirst();
+        assertEquals(invite, button.id());
+        guilds.acceptInvite(officer, button.id());
         assertTrue(GuildNotices.pending(services, officer).isEmpty());
         assertEquals("Willow", guilds.takeJoinNotice(officer).orElseThrow());
         assertTrue(guilds.takeJoinNotice(officer).isEmpty());
@@ -41,7 +43,7 @@ class GuildNoticesTest {
         delivered.clear();
         GuildNotices.requestJoin(services, applicant, guild.id(), (id, text) -> {
             delivered.add(id);
-            assertTrue(text.contains("Dara asked to join Willow"));
+            assertTrue((text.inviter() + text.description()).contains("Dara asked to join Willow"));
             assertEquals(applicant, guilds.requests(id).getFirst().player());
         });
         assertEquals(2, delivered.size());
@@ -50,7 +52,12 @@ class GuildNoticesTest {
         assertFalse(GuildNotices.pending(services, officer).isEmpty());
         assertTrue(GuildNotices.pending(services, member).isEmpty());
         assertTrue(guilds.takeJoinNotice(applicant).isEmpty());
-        guilds.answerRequest(officer, applicant, true);
+        var approval = (com.hexvane.eterniamod.chat.ChatLine.GuildRequest) GuildNotices.pending(services, officer).getFirst();
+        guilds.cancelRequest(applicant, guild.id());
+        guilds.requestJoin(applicant, guild.id());
+        assertThrows(DomainException.class, () -> guilds.answerRequest(officer, applicant, true, approval.guild(), approval.revision()));
+        var current = (com.hexvane.eterniamod.chat.ChatLine.GuildRequest) GuildNotices.pending(services, officer).getFirst();
+        assertTrue(guilds.answerRequest(officer, current.applicant(), true, current.guild(), current.revision()));
         assertEquals("Willow", guilds.takeJoinNotice(applicant).orElseThrow());
         assertTrue(guilds.takeJoinNotice(applicant).isEmpty());
         assertTrue(GuildNotices.pending(services, leader).isEmpty());
