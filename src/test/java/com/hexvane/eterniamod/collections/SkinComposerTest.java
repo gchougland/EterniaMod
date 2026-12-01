@@ -18,6 +18,15 @@ class SkinComposerTest {
         assertEquals(original.face,changed.face);assertEquals(original.haircut,changed.haircut);
         assertEquals(original,SkinComposer.compose(original,Map.of(),Map.of()));
     }
+    /** With nothing equipped, a full character skin must come back unchanged, or every player's own clothes would be rewritten. */
+    @Test void nothingEquippedKeepsEveryPartOfAFullSkin() throws IllegalAccessException {
+        var original=new PlayerSkin();int filled=0;
+        for(var field:PlayerSkin.class.getFields())if(field.getType()==String.class&&!java.lang.reflect.Modifier.isStatic(field.getModifiers())){field.set(original,"Part"+filled+".Tex.Var");filled++;}
+        assertTrue(filled>=20,"every skin part should be filled, found "+filled);
+        var composed=SkinComposer.compose(original,Map.of(),Map.of());
+        assertEquals(original,composed);
+        for(var field:PlayerSkin.class.getFields())if(field.getType()==String.class&&!java.lang.reflect.Modifier.isStatic(field.getModifiers()))assertEquals(field.get(original),field.get(composed),field.getName());
+    }
     @Test void shippedJacketNamesTheVariantItsSkinPartRequires() throws java.io.IOException {
         // PuffyJacket has style variants, so the native skin check refuses an id without one.
         assertEquals("PuffyJacket.Turquoise.Default",SkinComposer.outfit(data,"citadel_traveler").get("overtop"));

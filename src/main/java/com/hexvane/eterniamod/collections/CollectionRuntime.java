@@ -40,6 +40,9 @@ public final class CollectionRuntime implements AutoCloseable {
     private final Map<UUID,String> displayNames = new ConcurrentHashMap<>();
     private final Map<UUID,TitleLook> looks = new ConcurrentHashMap<>();
     private final Map<UUID,String> statuses = new ConcurrentHashMap<>();
+    private final Set<UUID> skinless = ConcurrentHashMap.newKeySet();
+    /** The last appearance problem written to the server log per player, so each one is logged once and not every two seconds. */
+    private final Map<UUID,String> logged = new ConcurrentHashMap<>();
     private final Map<String,Map<UUID,VisiblePet>> worldPets = new ConcurrentHashMap<>();
     private volatile boolean closed;
     private final AtomicBoolean refreshQueued=new AtomicBoolean();
@@ -82,7 +85,10 @@ public final class CollectionRuntime implements AutoCloseable {
                     if(outfitDefinition!=null)outfit=SkinComposer.outfit(plugin.getDataDirectory(),outfitDefinition.assetId());
                     Map<String,CollectionService.Definition> wearables=new HashMap<>();selected.wearables().forEach((slot,id)->{var definition=catalog.get(id);if(definition!=null)wearables.put(slot,definition);});
                     selections.put(actor,new Selection(prefix,suffix,TitleColors.get().forWorn(prefix.isEmpty()?null:selected.prefix(),suffix.isEmpty()?null:selected.suffix()),outfit,Map.copyOf(wearables)));
-                } catch(RuntimeException failure) {statuses.put(actor,"Collection asset unavailable: "+safe(failure.getMessage()));}
+                } catch(RuntimeException failure) {
+                    String status="Collection asset unavailable: "+safe(failure.getMessage());
+                    statuses.put(actor,status);if(!status.equals(logged.put(actor,status)))plugin.getLogger().atWarning().log("Collection look for %s could not be read: %s",actor,safe(failure.getMessage()));
+                }
             }
             var properties=snapshot.properties();
             List<PetPlan> pets=new ArrayList<>();
@@ -214,15 +220,24 @@ public final class CollectionRuntime implements AutoCloseable {
 
     private void applyAppearance(PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store,Selection selection) {
         UUID actor=player.getUuid();var component=store.getComponent(ref,PlayerSkinComponent.getComponentType());
-        if(component==null)return;
+        if(component==null){
+            // Login gave no skin, so there is nothing to dress or restore. Logged once per world stay for "missing clothes" reports.
+            if(skinless.add(actor))plugin.getLogger().atWarning().log("Player %s has no skin component; Collection appearance skipped",actor);
+            return;
+        }
         Appearance state=appearances.computeIfAbsent(actor,ignored->new Appearance(new PlayerSkin(component.getPlayerSkin()),store.getComponent(ref,DisplayNameComponent.getComponentType())));
         if(state.lastApplied!=null&&!state.lastApplied.equals(component.getPlayerSkin()))state.original=new PlayerSkin(component.getPlayerSkin());
         PlayerSkin desired=new PlayerSkin(state.original);
         String name=player.getUsername();
         if(selection!=null) {
             name=(selection.prefix+" "+player.getUsername()+" "+selection.suffix).strip().replaceAll(" {2,}"," ");
-            try {desired=SkinComposer.compose(state.original,selection.outfit,selection.wearables);CosmeticsModule.get().validateSkin(desired);statuses.put(actor,"Collection appearance and titles applied.");}
-            catch(Exception failure){statuses.put(actor,"Appearance could not be applied: "+safe(failure.getMessage()));desired=new PlayerSkin(state.original);}
+            try {desired=SkinComposer.compose(state.original,selection.outfit,selection.wearables);CosmeticsModule.get().validateSkin(desired);statuses.put(actor,"Collection appearance and titles applied.");logged.remove(actor);}
+            catch(Exception failure){
+                String status="Appearance could not be applied: "+safe(failure.getMessage());
+                // Only the status map saw these before, which left alpha reports with nothing in the server log.
+                statuses.put(actor,status);if(!status.equals(logged.put(actor,status)))plugin.getLogger().atWarning().log("Collection appearance for %s fell back to their own skin: %s",actor,safe(failure.getMessage()));
+                desired=new PlayerSkin(state.original);
+            }
         }
         if(!component.getPlayerSkin().equals(desired))store.putComponent(ref,PlayerSkinComponent.getComponentType(),new PlayerSkinComponent(desired));
         CustomWearables.apply(ref,store,selection!=null&&selection.wearables.values().stream().anyMatch(d->d.assetId().equals("Eternia_Prowl_Shirt")));
@@ -397,7 +412,7 @@ public final class CollectionRuntime implements AutoCloseable {
     void departed(RemovedPlayerFromWorldEvent event) {
         var player=event.getHolder().getComponent(PlayerRef.getComponentType());if(player==null)return;
         CustomWearables.departed(event.getHolder());
-        UUID actor=player.getUuid();Appearance state=appearances.remove(actor);displayNames.remove(actor);looks.remove(actor);statuses.remove(actor);
+        UUID actor=player.getUuid();Appearance state=appearances.remove(actor);displayNames.remove(actor);looks.remove(actor);statuses.remove(actor);skinless.remove(actor);logged.remove(actor);
         if(state!=null){event.getHolder().putComponent(PlayerSkinComponent.getComponentType(),new PlayerSkinComponent(new PlayerSkin(state.original)));
             event.getHolder().putComponent(DisplayNameComponent.getComponentType(),state.originalName==null?new DisplayNameComponent(Message.raw(player.getUsername())):state.originalName);}
         World world=event.getWorld();world.execute(()->{var pets=worldPets.get(world.getName());if(pets==null)return;var iterator=pets.values().iterator();while(iterator.hasNext()){var pet=iterator.next();if(pet.plan.property==null&&pet.plan.pet.owner().equals(Owner.player(actor))){remove(world.getEntityStore().getStore(),pet);iterator.remove();}}});
@@ -412,7 +427,7 @@ public final class CollectionRuntime implements AutoCloseable {
                 store.putComponent(ref,PlayerSkinComponent.getComponentType(),new PlayerSkinComponent(new PlayerSkin(state.original)));
                 store.putComponent(ref,DisplayNameComponent.getComponentType(),state.originalName==null?new DisplayNameComponent(Message.raw(player.getUsername())):state.originalName);}
         });
-        displayNames.clear();looks.clear();statuses.clear();
+        displayNames.clear();looks.clear();statuses.clear();skinless.clear();logged.clear();
     }
     private static String safe(String text){return text==null?"Invalid content":text.length()>180?text.substring(0,180):text;}
     private record Selection(String prefix,String suffix,String colour,Map<String,String> outfit,Map<String,CollectionService.Definition> wearables){}
