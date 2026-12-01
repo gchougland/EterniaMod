@@ -724,9 +724,10 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (request.home) return deskView(request.desk);
         return switch (request.section) {
             case GREETER -> new View("Welcome to Eternia", "I'm Prowl. Build a home, find your people, and explore at your own pace.", List.of(
-                Row.info("Your first 24 × 24 plot, starter house, mailbox and one plot move are free."),
-                Row.info("Choose a housing plot within five blocks of any public road's centerline. House paths do not count."),
-                Row.info("Walk near a plot edge to see its low, glowing boundary. Claim previews show placement reasons."),
+                Row.info("Travel to the housing world and type /e claim. Pick a green hexagon beside a road and confirm your claim. Your first house hexagon is free."),
+                Row.info("Stand on your plot and press O. Open Home, then Houses. Pick a starter house and choose Place to position it inside your house hexagon."),
+                Row.info("For your free production hexagon, open Home and choose Add a hexagon. Select Production and confirm a green hexagon beside your plot. Open Modules in Home to place your Crop Plot there."),
+                Row.info("Your starter house, mailbox and first plot move are free."),
                 Row.info("Guilds share a house and can grow a neighborhood of member plots."),
                 Row.info("Select a season pass and earn progress through normal play. Old seasons never expire."),
                 Row.info("Bramble Hearthleaf helps with plots and homes. Torren Ironbough handles guilds. Nima Quicktail runs the market. Varek Dawnmantle keeps the season passes at the Gatehouse."),
@@ -736,10 +737,14 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 if (request.desk == Desk.JOURNAL) yield homeView(input);
                 var housing = services.housing().home(Owner.player(actor)).orElse(null);
                 List<Row> rows = new ArrayList<>();
-                rows.add(Row.info(housing == null ? "Your free 24 × 24 plot is waiting for you." : "Your home · " + UiPresentation.friendlyId(housing.state().name())));
-                services.housing().homeLocation(Owner.player(actor)).ifPresent(location -> rows.add(Row.info(location.width() + " × " + location.depth() + " plot in " + com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId()) + (location.guildId()==null?"":" · Guild neighbourhood"))));
+                rows.add(Row.info(housing == null ? "Claim your free house hexagon beside a road in the housing world with /e claim." : "Your home · " + UiPresentation.friendlyId(housing.state().name())));
+                services.housing().homeLocation(Owner.player(actor)).ifPresent(location -> {
+                    int cells = location.cells() == null ? 0 : location.cells().size();
+                    String size = cells == 0 ? location.width() + " × " + location.depth() : cells + (cells == 1 ? " hexagon" : " hexagons");
+                    rows.add(Row.info(size + " in " + com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId()) + (location.guildId()==null?"":" · Guild neighbourhood")));
+                });
                 rows.add(Row.info("Move credits available: " + services.ownership().available(Owner.player(actor), HousingService.MOVE_CREDIT)));
-                rows.add(Row.info("Keep structures and additions five blocks inside the plot and five blocks away from roads."));
+                rows.add(Row.info("Stand on your plot, press O and open Home. Choose Houses to place your home or Modules to place a station on a production hexagon."));
                 if (request.desk == Desk.JOURNAL && housing == null) rows.add(Row.info("Visit Bramble Hearthleaf in the Hub to claim your free plot."));
                 yield new View("Housing Ledger", "Build and personalize your home. Purchases and placement tokens stay linked to your account.", rows, noFields(),
                     request.desk == Desk.JOURNAL
@@ -793,7 +798,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 yield View.desk(home ? "Welcome back! Want to change something about your home, or find a new view?"
                         : "Welcome! Every adventurer gets a free plot, a starter house and one free move. Shall we find you a spot?", List.of(
                     home ? new Tile("Furnish my home", "Place your house, decorations and additions.", "housing", "external:HOUSING_MANAGE", true)
-                        : new Tile("Claim a plot", "Get a Housing Deed, then use it where you want to live.", "plot", "external:HOUSING_CLAIM", true),
+                        : new Tile("Claim a plot", "In the housing world, type /e claim and pick a green hexagon beside a road.", "plot", "external:HOUSING_CLAIM", true),
                     new Tile("Architect's Ledger", "Your plots, palettes, paths and waygate.", "ledger", "external:ARCHITECT_LEDGER", false),
                     new Tile("Housing storage", "Browse your house styles and decorations.", "storage", "external:HOUSING_INVENTORY", false),
                     new Tile("Home details", "Your plot, move credits and building rules.", "plot", "nav:HOUSING", false)));

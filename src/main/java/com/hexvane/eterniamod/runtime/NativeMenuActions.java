@@ -22,7 +22,7 @@ public final class NativeMenuActions implements SocialUiActions {
             case HOUSING_CLAIM -> {
                 // Hex worlds: no walking the deed around. The Claim Map opens right here (the toolkit is still topped up).
                 if(com.hexvane.eterniamod.claimmap.ClaimMapRoutes.inHexWorld(store)){com.hexvane.eterniamod.customization.CustomizationTools.reissue(ref,store,player,true);com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claim(plugin,ref,store,player);return Result.openedPage();}
-                var notice=com.hexvane.eterniamod.customization.CustomizationTools.reissue(ref,store,player,true)+" Walk to where you want your home, then use the Housing Deed to mark your plot there.";player.sendMessage(Message.raw(notice));return Result.notice(notice);}
+                var notice=com.hexvane.eterniamod.customization.CustomizationTools.reissue(ref,store,player,true)+" To claim your free house hexagon, travel to the housing world and type /e claim.";player.sendMessage(Message.raw(notice));return Result.notice(notice);}
             case HOUSING_MANAGE -> {player.sendMessage(Message.raw(com.hexvane.eterniamod.customization.CustomizationTools.reissue(ref,store,player,true)));HousingInventory.open(plugin,ref,store,player);}
             case GUILD_HOUSING -> ChoicePage.open(ref,store,player,"Guild estate",plugin.getRuntimeConfig().local()?"Local testing: a solo guild can claim an estate. Normal placement rules still apply.":"Guild leaders claim the first guild plot once the guild has three members. More guild plots and hexagons are bought with guild Crowns.",List.of(
                 new ChoicePage.Choice("Claim an estate","Choose plot",(r,s)->com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin,r,s,player,true)),
