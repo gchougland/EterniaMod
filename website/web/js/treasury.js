@@ -1,6 +1,6 @@
 import {api,el,link,notice} from './api.js';
 import {saleBadge,closedReason} from './season-sale.js';
-import {FOUNDER_SLOTS,RANKS} from './ranks.js';
+import {FOUNDER_SLOTS,LADDER,RANKS} from './ranks.js';
 const money=(amount,currency)=>new Intl.NumberFormat(undefined,{style:'currency',currency}).format(amount);
 export function purchaseNotice(){
  const note=el('p',undefined,'sales-final'),icon=el('img'),copy=el('span'),terms=link('Read the Tebex terms','https://checkout.tebex.io/terms','');
@@ -48,6 +48,7 @@ export async function treasury(view,state){
  const rankSection=el('section',undefined,'rank-section');
  rankSection.append(el('div','Supporter ranks','eyebrow'),el('h2','Support Eternia, shine in style'),el('p','Ranks are one time purchases, except Eternal, which is monthly. Already have a rank? Upgrading only costs the difference.','muted'));
  const rankGrid=el('div',undefined,'rank-grid');rankSection.append(rankGrid);
+ rankGrid.before(el('p','Your highest rank from Wanderer through Elder sets your base season pass XP bonus. Founder adds 20% and an active Eternal subscription adds another 50%. With Elder and both bonuses, you earn 100% more season pass XP.','rank-xp-note'));
  const money2=(amount,currency)=>money(amount,currency);
  async function loadRanks(){
   try{rankData=await api('/api/store/ranks');}catch(e){rankGrid.replaceChildren(el('div',e.message,'empty'));return;}
@@ -59,6 +60,10 @@ export async function treasury(view,state){
     card.classList.add('rank-founder');
     card.append(el('p',`Limited to ${FOUNDER_SLOTS} slots`,'founder-limit'));
    }
+   if(rank.rank==='eternal')card.classList.add('rank-eternal');
+   const step=LADDER.indexOf(rank.rank);
+   if(step===0)card.append(el('p','Wanderer rewards','rank-includes'));
+   if(step>0)card.append(el('p',`All ${RANKS[LADDER[step-1]].name} rewards, plus`,'rank-includes'));
    const perks=el('ul',undefined,'rank-perks');for(const perk of info.perks)perks.append(el('li',perk));card.append(perks);
    if(rank.owned){card.append(el('strong',rank.subscription?'Subscribed':'You have this rank','rank-owned'));rankGrid.append(card);continue;}
    if(rank.packageId===undefined){card.append(el('p','Coming soon','muted rank-price'));rankGrid.append(card);continue;}
