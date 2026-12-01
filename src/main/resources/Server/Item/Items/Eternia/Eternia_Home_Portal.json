@@ -27,9 +27,7 @@
     ],
     "HitboxType": "Pad_Portal",
     "VariantRotation": "NESW",
-    "Flags": {
-      "IsUsable": true
-    },
+    "Flags": {},
     "AmbientSoundEventId": "SFX_Portal_Neutral",
     "BlockParticleSetId": "Stone",
     "BlockSoundSetId": "Stone",
