@@ -141,7 +141,10 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
                     String typed = draft;
                     draft = "";
                     close();
-                    if (service != null && !typed.isBlank()) service.sendFromDock(playerRef, typed);
+                    // A line starting with / is a command, as in the game's own chat (alpha: /e housing went out as chat).
+                    String command = ChatCommandLine.command(typed);
+                    if (command != null) com.hypixel.hytale.server.core.command.system.CommandManager.get().handleCommand(playerRef, command);
+                    else if (service != null && !typed.isBlank()) service.sendFromDock(playerRef, typed);
                 }
                 case "Channel" -> {
                     var picked = ChatChannel.parse(data.arg);
