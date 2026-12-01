@@ -1,0 +1,29 @@
+$T = "Theme/Citadel.ui";
+// The Commands category's groups, above its list. Each group has a lit and an unlit button; the page shows one of them.
+Group { Anchor: (Height: 44, Bottom: 16); LayoutMode: Left;
+  Group { Anchor: (Width: 120, Right: 10);
+    $T.@TextButton #GroupTravelOn { Anchor: (Full: 0); }
+    $T.@SecondaryTextButton #GroupTravel { Anchor: (Full: 0); }
+  }
+  Group { Anchor: (Width: 190, Right: 10);
+    $T.@TextButton #GroupHousingOn { Anchor: (Full: 0); }
+    $T.@SecondaryTextButton #GroupHousing { Anchor: (Full: 0); }
+  }
+  Group { Anchor: (Width: 120, Right: 10);
+    $T.@TextButton #GroupPartyOn { Anchor: (Full: 0); }
+    $T.@SecondaryTextButton #GroupParty { Anchor: (Full: 0); }
+  }
+  Group { Anchor: (Width: 100, Right: 10);
+    $T.@TextButton #GroupChatOn { Anchor: (Full: 0); }
+    $T.@SecondaryTextButton #GroupChat { Anchor: (Full: 0); }
+  }
+  Group { Anchor: (Width: 200, Right: 10);
+    $T.@TextButton #GroupMenusOn { Anchor: (Full: 0); }
+    $T.@SecondaryTextButton #GroupMenus { Anchor: (Full: 0); }
+  }
+  Group { Anchor: (Width: 130, Right: 10);
+    $T.@TextButton #GroupTutorialOn { Anchor: (Full: 0); }
+    $T.@SecondaryTextButton #GroupTutorial { Anchor: (Full: 0); }
+  }
+  Group { FlexWeight: 1; }
+}

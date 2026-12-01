@@ -27,6 +27,7 @@
 - After you claim your plot, the message tells you how to place your house: stand on your plot, press O, open Home, then Houses. Until you place one, your Home page shows a Place your house button that takes you to your houses.
 - On the Claim Map, a claim that fails and the reason a spot cannot be claimed now show in orange, with the failure in a highlighted box, so they are hard to miss.
 - A new plot on a hillside now sits up to 3 blocks above or below the road to follow the hill, so claiming it digs out (or builds up) much less ground.
+- A Commands list in your Collection shows every command you can use, sorted into groups with a search box. Press Run to use one, or Choose to pick an online player for commands that need a name.
 
 ### Changed
 

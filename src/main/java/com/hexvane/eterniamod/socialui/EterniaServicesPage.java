@@ -82,6 +82,10 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     /** Collection content shown in the 3D viewer beside the cards; empty when the viewer is closed. */
     private String previewContent = "";
     private String mode = "";
+    /** The Commands category: the group shown when nothing is searched. */
+    private CommandCatalog.Group commandGroup = CommandCatalog.Group.TRAVEL;
+    /** The commands this player may run, asked of the game once each time the Commands view is built. */
+    private List<CommandCatalog.Entry> allowedCommands = List.of();
     /** Pet menu: the filter (all, yours, find) and the pet shown large. */
     private String petFilter = "all", petSelected = "";
     private String focus = "";
@@ -144,6 +148,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         commands.set("#Status.TextSpans", Message.raw(busy ? "Working…" : status));
         List<Row> rows = pending == null ? view.rows : List.of();
         int start = Math.min(page * visiblePageSize(), rows.size());
+        int offset = 0;
+        if (pending == null && mode.equals("commands") && section == Section.COLLECTION) { commandGroups(commands, events); offset = 1; }
         for (int i = start; i < Math.min(rows.size(), start + visiblePageSize()); i++) {
             Row row = rows.get(i);
             if(titleList()&&row.goal.startsWith("title")){titleRow(commands,events,"#Rows["+(i-start)+"]",row);continue;}
@@ -157,13 +163,15 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 if(cardAction&&!row.route.isEmpty())bind(events,tile+" #RowAction",row.route);
                 continue;
             }
-            String selector = "#Rows[" + (i - start) + "]";
+            String selector = "#Rows[" + (i - start + offset) + "]";
             if(!row.cells.isEmpty()) {commands.append("#Rows","EterniaMod/RewardLevel.ui");commands.set(selector+" #Level.Text",row.text);
                 for(int index=0;index<2;index++){Row cell=row.cells.get(index);String track=index==0?"Free":"Paid";ContentImages.row(commands,selector+" #"+track+"Reward",cell.contentId);commands.set(selector+" #"+track+"Name.Text",cell.text);commands.set(selector+" #"+track+"Action.Text",cell.label);commands.set(selector+" #"+track+"Action.Visible",!cell.label.isEmpty());commands.set(selector+" #"+track+"Action.Disabled",busy||cell.route.isEmpty());if(!cell.route.isEmpty())bind(events,selector+" #"+track+"Action",cell.route);}continue;}
             if(row.total>0) {commands.append("#Rows","EterniaMod/QuestRow.ui");commands.set(selector+" #RowText.Text",row.text);commands.set(selector+" #QuestGoal.Text",row.goal);commands.set(selector+" #QuestReward.Text","+"+CurrencyUi.amount(row.xp)+" XP");commands.set(selector+" #QuestCoins.Text",CurrencyUi.amount(row.coins)+" Coins"+(row.count>=row.total?" received":" on completion"));commands.set(selector+" #QuestCount.Text",Math.min(row.count,row.total)+" / "+row.total+(row.count>=row.total?" · Complete":""));bar(commands,selector+" #QuestFill",selector+" #QuestRest",row.count,row.total);continue;}
             commands.append("#Rows", section==Section.MAIL?"EterniaMod/MailRow.ui":"EterniaMod/ServiceRow.ui");
             if(section!=Section.MAIL){ContentImages.row(commands,selector,row.contentId);CurrencyUi.price(commands,selector,row.coins," each");}
-            commands.set(selector + " #RowText.TextSpans", Message.raw(row.text));
+            commands.set(selector + " #RowText.TextSpans", commandsMode() && row.text.startsWith("/") && row.text.contains("\n")
+                ? Message.join(Message.raw(row.text.substring(0, row.text.indexOf('\n'))).color("#f0d79a"), Message.raw(row.text.substring(row.text.indexOf('\n'))))
+                : Message.raw(row.text));
             commands.set(selector + " #RowAction.TextSpans", Message.raw(row.label));
             boolean rowAction = !row.label.isEmpty() && (row.route.isEmpty() || allowed(row.route));
             commands.set(selector + " #RowAction.Visible", rowAction);
@@ -228,8 +236,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         case MAIL->List.of(new Tab("Inbox","back","mail",!mode.equals("compose")),new Tab("Write a letter","mail_compose","quests",mode.equals("compose")),new Tab("Deliveries","external:ITEM_DESK","parcel",false));
         case SEASON->focus.isEmpty()?List.of():List.of(new Tab("Rewards","season_rewards","season",!mode.equals("quests")),new Tab("Quests","season_quests","quests",mode.equals("quests")),new Tab("All passes",desk==Desk.GATEHOUSE?"desk_home":"back","back",false));
         case COLLECTION->{
-            String current=mode.isEmpty()?"houses":mode.equals("pet")?"pets":mode;
-            String[][] categories={{"Houses","housing"},{"Decorations","furnishing"},{"Materials","palette"},{"Titles","title"},{"Wardrobe","wardrobe"},{"Pets","pet"},{"Mounts","mount"},{"Upgrades","addition"}};
+            String current=mode.isEmpty()?"houses":mode.equals("pet")?"pets":mode.startsWith("commands")?"commands":mode;
+            String[][] categories={{"Houses","housing"},{"Decorations","furnishing"},{"Materials","palette"},{"Titles","title"},{"Wardrobe","wardrobe"},{"Pets","pet"},{"Mounts","mount"},{"Upgrades","addition"},{"Commands","toolkit"}};
             List<Tab> list=new ArrayList<>();
             for(String[] category:categories){String id=category[0].toLowerCase(java.util.Locale.ROOT);list.add(new Tab(category[0],"collection_view:"+id,category[1],id.equals(current)));}
             yield list;
@@ -558,6 +566,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (route.equals("home_production")) { if (!com.hexvane.eterniamod.production.ProductionJournalPage.open(ref, store, playerRef)) homeStatus("Production is not running right now."); return; }
         if (route.startsWith("home_view:")) { mode = route.substring(10).equals("home") ? "" : route.substring(10); focus = ""; page = 0; refresh(ref, store, ""); return; }
         if (route.startsWith("home_")) { homeAction(ref, store, route); return; }
+        if (route.startsWith("cmd_") || route.equals("collection_view:commands")) { commandRoute(route); return; }
         if (route.startsWith("collection_view:")) { mode = route.substring(16); focus = ""; previewContent = ""; petFilter = "all"; petSelected = ""; page = 0; refresh(ref, store, ""); return; }
         if (route.startsWith("collection_preview:")) { previewContent = route.substring(19); generation++; rebuild(); return; }
         if (route.equals("collection_preview_close")) { previewContent = ""; generation++; rebuild(); return; }
@@ -590,6 +599,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     private Request request() { return new Request(section, input(), desk, deskHome); }
 
     private void refresh(Ref<EntityStore> ref, Store<EntityStore> store, String notice) {
+        // The Commands category is built from the game's command list in memory; it never reads storage.
+        if (commandsMode()) { if (!busy) showCommands(notice); return; }
         Request request = request();
         view = View.empty(section.title, "Loading your latest information…");
         work(ref, store, () -> new Loaded(loadSnapshot(request), notice), false);
@@ -902,6 +913,89 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             for(var d:owned){boolean on=d.id().equals(worn);rows.add(Row.title(d.id(),d.name(),on,on?"collection_clear:"+d.kind()+":"+d.slot():"collection_equip:"+d.id()));}
         }
         return new View("Your titles","Wear one prefix and one suffix. Your name shows in the colour of your prefix, or of your suffix when you wear no prefix.",rows,noFields(),buttons("Refresh","refresh","","","",""),null);
+    }
+
+    private boolean commandsMode() { return section == Section.COLLECTION && mode.startsWith("commands"); }
+
+    private void commandRoute(String route) {
+        if (route.equals("collection_view:commands")) { mode = "commands"; focus = ""; one = ""; previewContent = ""; page = 0; showCommands(""); return; }
+        if (!commandsMode()) return;
+        if (route.startsWith("cmd_group:")) {
+            try { commandGroup = CommandCatalog.Group.valueOf(route.substring(10)); } catch (IllegalArgumentException unknown) { return; }
+            mode = "commands"; one = ""; showCommands(""); return;
+        }
+        if (route.equals("cmd_search")) { showCommands(""); return; }
+        if (route.equals("cmd_clear")) { one = ""; showCommands(""); return; }
+        if (route.startsWith("cmd_name:")) { one = route.substring(9); showCommands(""); return; }
+        CommandCatalog.Entry entry;
+        try { entry = CommandCatalog.ENTRIES.get(Integer.parseInt(route.equals("cmd_typed") ? focus : route.substring(route.indexOf(':') + 1))); }
+        catch (RuntimeException unknown) { return; }
+        // The player's permissions are asked again here, not taken from the list on screen.
+        if (!CommandCatalog.permitted(playerRef, entry)) { showCommands("You cannot use that command right now."); return; }
+        if (route.startsWith("cmd_pick:") && entry.needsName()) { mode = "commands_pick"; focus = Integer.toString(CommandCatalog.ENTRIES.indexOf(entry)); one = ""; showCommands(""); return; }
+        if (route.startsWith("cmd_run:") && !entry.needsName()) { runCommand(entry, entry.line("")); return; }
+        if (route.equals("cmd_typed") && entry.needsName()) {
+            String name = one.strip();
+            boolean online = !name.isEmpty() && name.chars().noneMatch(Character::isWhitespace) && com.hypixel.hytale.server.core.universe.Universe.get().getPlayers().stream()
+                .anyMatch(player -> player.getUsername().equalsIgnoreCase(name));
+            if (!online && !CommandCatalog.validName(name)) { showCommands("Choose a player or type a name first."); return; }
+            runCommand(entry, entry.line(name));
+        }
+    }
+
+    /**
+     * Runs a command for the player as if typed. A command that opens its own page replaces the Journal;
+     * closing first would leave that page's buttons dead, so the Journal only closes for the others.
+     */
+    private void runCommand(CommandCatalog.Entry entry, String line) {
+        if (!entry.opensPage()) close();
+        com.hypixel.hytale.server.core.command.system.CommandManager.get().handleCommand(playerRef, line);
+    }
+
+    private void showCommands(String notice) {
+        allowedCommands = CommandCatalog.ENTRIES.stream().filter(entry -> CommandCatalog.permitted(playerRef, entry)).toList();
+        view = commandView();
+        status = notice;
+        generation++; rebuild();
+    }
+
+    private View commandView() {
+        if (mode.equals("commands_pick")) {
+            CommandCatalog.Entry entry;
+            try { entry = CommandCatalog.ENTRIES.get(Integer.parseInt(focus)); } catch (RuntimeException unknown) { mode = "commands"; return commandView(); }
+            String typed = one.strip();
+            List<Row> rows = new ArrayList<>();
+            var online = com.hypixel.hytale.server.core.universe.Universe.get().getPlayers().stream()
+                .filter(player -> !player.getUuid().equals(actor)).map(PlayerRef::getUsername).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+            for (String name : online) {
+                boolean chosen = name.equalsIgnoreCase(typed);
+                rows.add(new Row(name, chosen ? "Chosen" : "Choose", chosen ? "" : "cmd_name:" + name));
+            }
+            if (rows.isEmpty()) rows.add(Row.info("Nobody else is online right now. You can still type a name."));
+            String shown = CommandCatalog.validName(typed) ? typed : "NAME";
+            return new View(entry.typed(), entry.does() + " Choose an online player, or type a name.\nWill run:  /" + entry.line(shown), rows, new String[] {"Or type a name", "", ""},
+                buttons("Run", "cmd_typed", "Back", "collection_view:commands", "", ""), null);
+        }
+        List<Row> rows = new ArrayList<>();
+        for (var entry : CommandCatalog.shown(allowedCommands, commandGroup, one))
+            rows.add(new Row(entry.typed() + "\n" + entry.does(), entry.needsName() ? "Choose" : "Run", (entry.needsName() ? "cmd_pick:" : "cmd_run:") + CommandCatalog.ENTRIES.indexOf(entry)));
+        if (rows.isEmpty()) rows.add(Row.info(one.isBlank() ? "There are no commands for you here yet." : "No command matches that search."));
+        return new View(one.isBlank() ? commandGroup.label : "Search results", "Press Run to use a command now, or type it in chat starting with a slash. /e is short for /eternia.", rows,
+            new String[] {"Search", "", ""}, buttons("Search", "cmd_search", one.isBlank() ? "" : "Show all", one.isBlank() ? "" : "cmd_clear", "", ""), null);
+    }
+
+    /** The group buttons above the command list; none is lit while a search is shown. */
+    private void commandGroups(UICommandBuilder commands, UIEventBuilder events) {
+        commands.append("#Rows", "EterniaMod/CommandGroups.ui");
+        for (var group : CommandCatalog.Group.values()) {
+            String id = "#Rows[0] #Group" + group.name().charAt(0) + group.name().substring(1).toLowerCase(java.util.Locale.ROOT);
+            boolean on = one.isBlank() && group == commandGroup;
+            String label = group.label + "  " + allowedCommands.stream().filter(entry -> entry.group() == group).count();
+            commands.set(id + "On.Visible", on); commands.set(id + ".Visible", !on);
+            commands.set(id + "On.Text", label); commands.set(id + ".Text", label);
+            commands.set(id + ".Disabled", busy);
+            if (!on) bind(events, id, "cmd_group:" + group.name());
+        }
     }
 
     private void titleRow(UICommandBuilder commands,UIEventBuilder events,String selector,Row row){

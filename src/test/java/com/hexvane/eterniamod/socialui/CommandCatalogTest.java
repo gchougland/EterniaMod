@@ -1,0 +1,48 @@
+package com.hexvane.eterniamod.socialui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.HashSet;
+import org.junit.jupiter.api.Test;
+
+class CommandCatalogTest {
+    private static CommandCatalog.Entry entry(String typed) {
+        return CommandCatalog.ENTRIES.stream().filter(entry -> entry.typed().equals(typed)).findFirst().orElseThrow();
+    }
+
+    @Test void commandLinesDropTheSlashAndFillTheName() {
+        assertEquals("hub", entry("/hub").line(""));
+        assertEquals("tpa Rowan", entry("/tpa NAME").line("Rowan"));
+        assertEquals("e party invite Mira", entry("/e party invite NAME").line("Mira"));
+        assertTrue(entry("/e stats NAME").needsName());
+        assertFalse(entry("/e stats").needsName());
+    }
+
+    @Test void namesMustBeOneSafeWord() {
+        assertTrue(CommandCatalog.validName("Rowan_42"));
+        assertTrue(CommandCatalog.validName("  Ash "));
+        assertFalse(CommandCatalog.validName(""));
+        assertFalse(CommandCatalog.validName("Rowan here"));
+        assertFalse(CommandCatalog.validName("x;/op me"));
+        assertFalse(CommandCatalog.validName(null));
+    }
+
+    @Test void aGroupShowsOnlyItsOwnCommandsAndSearchCrossesGroups() {
+        var travel = CommandCatalog.shown(CommandCatalog.ENTRIES, CommandCatalog.Group.TRAVEL, "");
+        assertTrue(travel.stream().allMatch(entry -> entry.group() == CommandCatalog.Group.TRAVEL));
+        assertEquals(6, travel.size());
+        var party = CommandCatalog.shown(CommandCatalog.ENTRIES, CommandCatalog.Group.TRAVEL, "  PARTY ");
+        assertTrue(party.stream().anyMatch(entry -> entry.group() == CommandCatalog.Group.PARTY));
+        assertTrue(party.stream().anyMatch(entry -> entry.group() == CommandCatalog.Group.CHAT));
+        assertTrue(CommandCatalog.shown(CommandCatalog.ENTRIES, CommandCatalog.Group.CHAT, "zzzz").isEmpty());
+    }
+
+    @Test void everyEntryIsListedOnceAndEveryGroupHasCommands() {
+        assertEquals(CommandCatalog.ENTRIES.size(), new HashSet<>(CommandCatalog.ENTRIES.stream().map(CommandCatalog.Entry::typed).toList()).size());
+        for (var group : CommandCatalog.Group.values())
+            assertFalse(CommandCatalog.shown(CommandCatalog.ENTRIES, group, "").isEmpty(), group.name());
+        for (var entry : CommandCatalog.ENTRIES) assertTrue(entry.typed().startsWith("/"), entry.typed());
+    }
+}
