@@ -41,6 +41,9 @@
 
 ### Fixed
 
+- Chat confirms which guild you joined, even if your request was approved while you were offline.
+- Guild invitations appear in chat, and members who can approve a request hear when someone asks to join. You also get a reminder when you sign in with an invitation or request waiting.
+
 - Fixed a disconnect when new messages appeared in the chat window.
 - Commands typed in Eternia chat, such as /e housing, now run instead of being sent as a message.
 - The world keeps running while a decoration is being saved or returned to your build inventory.

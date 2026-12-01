@@ -56,11 +56,14 @@ public final class FriendNotices {
         UUID id = player.getUuid(); String name = player.getUsername();
         WORK.execute(() -> {
             try {
+                GuildNotices.confirmJoin(services, id);
                 String world = where(id);
                 for (var friend : services.friends().friends(id)) {
                     if (where(friend.id()) == null || !services.friends().alerts(friend.id())) continue;
                     tell(friend.id(), name + " is online" + (world == null ? "." : " in " + world + "."));
                 }
+                String guildNotice = GuildNotices.pending(services, id);
+                if (!guildNotice.isEmpty()) tell(id, guildNotice);
                 int waiting = services.friends().incoming(id).size();
                 if (waiting > 0) tell(id, waiting == 1 ? "1 player wants to be your friend. Open Friends in your Journal." : waiting + " players want to be your friend. Open Friends in your Journal.");
             } catch (RuntimeException ignored) { /* notices are a courtesy; never break joining */ }

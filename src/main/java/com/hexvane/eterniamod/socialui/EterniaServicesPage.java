@@ -649,8 +649,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     private String mutate(String route, Input input, String receipt) {
         switch (route) {
             case "guild_create" -> { services.guilds().create(actor, input.one.trim(), receipt); return "Guild created. Open Guild again to manage members and permissions."; }
-            case "guild_invite" -> { services.guilds().invite(actor, account(input.one)); return "Invitation sent. They can open Guild in their Journal and press Accept invite."; }
-            case "guild_accept" -> { services.guilds().acceptInvite(actor, input.two.trim()); return "Guild invitation accepted. Open Guild to see your membership."; }
+            case "guild_invite" -> { GuildNotices.invite(services, actor, account(input.one)); return "Invitation sent. They can open Guild in their Journal and press Accept invite."; }
+            case "guild_accept" -> { services.guilds().acceptInvite(actor, input.two.trim()); GuildNotices.confirmJoin(services, actor); return "Guild invitation accepted. Open Guild to see your membership."; }
             case "guild_assign" -> { services.guilds().assignRole(actor, input.mode.equals("member")?UUID.fromString(input.focus):account(input.one), input.two.trim()); return "Member role updated."; }
             case "guild_remove" -> { services.guilds().remove(actor,UUID.fromString(input.focus));return "Member removed. Any attached-plot return deadline is now recorded."; }
             case "guild_transfer" -> { services.guilds().transferLeadership(actor,UUID.fromString(input.focus));return "Leadership transferred. Your role is now officer."; }

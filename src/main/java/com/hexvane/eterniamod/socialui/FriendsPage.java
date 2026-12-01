@@ -308,7 +308,7 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
             }
             case "invite" -> {
                 var f = current(); if (f == null) return;
-                act(() -> services.guilds().invite(actor, f.id), v -> FriendNotices.tell(f.id, playerRef.getUsername() + " invited you to their guild. Open Guild in your Journal to accept."),
+                act(() -> GuildNotices.invite(services, actor, f.id), v -> {},
                     "Invitation sent to " + f.name + ".");
             }
             default -> { }

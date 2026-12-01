@@ -61,6 +61,18 @@ public final class GuildService extends DomainSupport {
         for(var request:tx.scan("guild_request"))if(request.value("player").equals(player.toString())&&request.value("state").equals("PENDING"))save(tx,request,"state",request.value("guild").equals(guild.toString())?"ACCEPTED":"CLOSED");
         return result;
     }
+    /** Claims the confirmation once, including when a request was approved while the player was offline. */
+    public Optional<String> takeJoinNotice(UUID player) {
+        return store.transaction(tx -> {
+            var pending = tx.find("guild_member", player.toString())
+                .filter(member -> member.value("active").equals("true") && member.value("joinNoticePending").equals("true"));
+            if (pending.isEmpty()) return Optional.empty();
+            var member = pending.get();
+            String name = row(tx, "guild", member.value("guild")).value("name");
+            save(tx, member, "joinNoticePending", false);
+            return Optional.of(name);
+        });
+    }
     public Optional<Membership> membership(UUID player) { return store.transaction(tx->tx.find("guild_member",player.toString()).filter(r->r.value("active").equals("true")).map(GuildService::membership)); }
     public List<Membership> roster(UUID actor) { return store.transaction(tx->{var me=currentMember(tx,actor);return tx.scan("guild_member").stream().filter(r->r.value("active").equals("true")&&r.value("guild").equals(me.value("guild"))).map(GuildService::membership).toList();}); }
     public List<Role> roles(UUID actor) { return store.transaction(tx->{var me=currentMember(tx,actor);UUID guild=UUID.fromString(me.value("guild"));return tx.scan("guild_role").stream().filter(r->r.value("guild").equals(guild.toString())).map(r->role(tx,guild,r.value("id"))).sorted(Comparator.comparingInt(Role::rank)).toList();}); }
@@ -125,13 +137,13 @@ public final class GuildService extends DomainSupport {
     }
 
     /** Asks to join a guild whose officers accept requests. Asking twice keeps one request. */
-    public void requestJoin(UUID player,UUID guildId) {
-        store.transaction(tx->{var g=row(tx,"guild",guildId.toString());row(tx,"account",player.toString());
+    public boolean requestJoin(UUID player,UUID guildId) {
+        return store.transaction(tx->{var g=row(tx,"guild",guildId.toString());row(tx,"account",player.toString());
             require(JoinRule.of(g.value("join"))==JoinRule.ASK,FORBIDDEN,"This guild does not take requests.");
             require(tx.find("guild_member",player.toString()).filter(r->r.value("active").equals("true")).isEmpty(),CONFLICT,"You are already in a guild.");
             String k=guildId+":"+player;var old=tx.find("guild_request",k);
-            if(old.isPresent()&&old.get().value("state").equals("PENDING"))return null;
-            tx.save("guild_request",k,old.map(TransactionalStore.Row::revision).orElse(0L),fields("guild",guildId,"player",player,"at",clock.instant(),"state","PENDING"));return null;});
+            if(old.isPresent()&&old.get().value("state").equals("PENDING"))return false;
+            tx.save("guild_request",k,old.map(TransactionalStore.Row::revision).orElse(0L),fields("guild",guildId,"player",player,"at",clock.instant(),"state","PENDING"));return true;});
     }
 
     public void cancelRequest(UUID player,UUID guildId) {
@@ -278,7 +290,7 @@ public final class GuildService extends DomainSupport {
             .orElseThrow(()->new DomainException(NOT_FOUND,"You have no open guild invitation. Ask a guild member to invite you."));
     }
     private static Role role(TransactionalStore.Transaction tx,UUID guild,String id) {var r=row(tx,"guild_role",roleKey(guild,id));return new Role(id,r.value("name"),Integer.parseInt(r.value("rank")),new HashSet<>(Arrays.asList(r.value("caps").split("\n"))));}
-    private TransactionalStore.Row putMember(TransactionalStore.Transaction tx,UUID player,UUID guild,String role) {var old=tx.find("guild_member",player.toString());return tx.save("guild_member",player.toString(),old.map(TransactionalStore.Row::revision).orElse(0L),fields("guild",guild,"role",role,"active",true,"joinedAt",clock.instant()));}
+    private TransactionalStore.Row putMember(TransactionalStore.Transaction tx,UUID player,UUID guild,String role) {var old=tx.find("guild_member",player.toString());return tx.save("guild_member",player.toString(),old.map(TransactionalStore.Row::revision).orElse(0L),fields("guild",guild,"role",role,"active",true,"joinedAt",clock.instant(),"joinNoticePending",role.equals("member")));}
     /**
      * Guilds made before guild Crowns existed: gives the leader and officer roles the permission to spend them, once.
      * Returns how many roles changed.

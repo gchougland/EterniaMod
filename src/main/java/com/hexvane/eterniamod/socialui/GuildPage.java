@@ -491,10 +491,10 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
             case "emblem" -> { banner = banner.withEmblem(arg); redraw(); }
             case "found" -> act(() -> { services.guilds().create(actor, name, tag, motto, banner, rule, receipt); return null; }, v -> { view = View.GUILD; tab = Tab.OVERVIEW; }, "Your guild is ready. Invite your friends!");
             case "save" -> act(() -> services.guilds().updateProfile(actor, tag, motto, banner, rule), v -> { view = View.GUILD; tab = Tab.OVERVIEW; }, "Guild settings saved.");
-            case "join" -> act(() -> services.guilds().join(actor, UUID.fromString(arg)), v -> { view = View.GUILD; tab = Tab.OVERVIEW; }, "Welcome to your new guild!");
-            case "ask" -> act(() -> { services.guilds().requestJoin(actor, UUID.fromString(arg)); return null; }, v -> {}, "Request sent. An officer will answer soon.");
+            case "join" -> act(() -> { services.guilds().join(actor, UUID.fromString(arg)); GuildNotices.confirmJoin(services, actor); return null; }, v -> { view = View.GUILD; tab = Tab.OVERVIEW; }, "Welcome to your new guild!");
+            case "ask" -> act(() -> { GuildNotices.requestJoin(services, actor, UUID.fromString(arg), FriendNotices::tell); return null; }, v -> {}, "Request sent. An officer will answer soon.");
             case "unask" -> act(() -> { services.guilds().cancelRequest(actor, UUID.fromString(arg)); return null; }, v -> {}, "Request cancelled.");
-            case "accept" -> act(() -> services.guilds().acceptInvite(actor, arg), v -> { view = View.GUILD; tab = Tab.OVERVIEW; }, "Welcome to your new guild!");
+            case "accept" -> act(() -> { services.guilds().acceptInvite(actor, arg); GuildNotices.confirmJoin(services, actor); return null; }, v -> { view = View.GUILD; tab = Tab.OVERVIEW; }, "Welcome to your new guild!");
             case "tab" -> { tab = Tab.valueOf(arg); selectedMember = null; status = ""; refresh(""); }
             case "invite_tab" -> { tab = Tab.MEMBERS; memberFilter = MemberFilter.ALL; status = "Type a player's name, then press Send invite."; redraw(); }
             case "mf" -> { memberFilter = MemberFilter.valueOf(arg); memberPage = 0; selectedMember = null; status = ""; redraw(); }
@@ -506,15 +506,19 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
                 if (who.isEmpty()) { status = "Type a player's name first."; redraw(); return; }
                 act(() -> {
                     var account = services.accounts().findByName(who).orElseThrow(() -> new IllegalArgumentException("Nobody called " + who + " has played here yet."));
-                    services.guilds().invite(actor, account.id()); return account.displayName();
+                    return GuildNotices.invite(services, actor, account.id());
                 }, shown -> invite = "", "Invitation sent to " + who + ". They can accept it from Guilds in their Journal.");
             }
             case "finvite" -> {
                 UUID target = UUID.fromString(arg); String who = snapshot.friendsToInvite.getOrDefault(target, "your friend");
-                String me = playerRef.getUsername();
-                act(() -> services.guilds().invite(actor, target), v -> FriendNotices.tell(target, me + " invited you to their guild. Open Guild in your Journal to accept."), "Invitation sent to " + who + ".");
+                act(() -> GuildNotices.invite(services, actor, target), v -> {}, "Invitation sent to " + who + ".");
             }
-            case "req_yes" -> act(() -> services.guilds().answerRequest(actor, UUID.fromString(arg), true), ok -> { if (!ok) status = "They already joined another guild."; }, "They joined the guild.");
+            case "req_yes" -> act(() -> {
+                UUID applicant = UUID.fromString(arg);
+                boolean joined = services.guilds().answerRequest(actor, applicant, true);
+                if (joined) GuildNotices.confirmJoin(services, applicant);
+                return joined;
+            }, ok -> { if (!ok) status = "They already joined another guild."; }, "They joined the guild.");
             case "req_no" -> act(() -> services.guilds().answerRequest(actor, UUID.fromString(arg), false), ok -> {}, "Request declined.");
             case "assign" -> { UUID target = selectedMember; if (target == null) return; act(() -> { services.guilds().assignRole(actor, target, arg); return null; }, v -> {}, "Role changed."); }
             case "kick", "lead", "leave" -> {
