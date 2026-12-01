@@ -29,6 +29,7 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
     private boolean emotes;
     private String draft = "";
     private int rows;
+    private long renderedThrough;
 
     ChatDockPage(ChatDock dock, PlayerRef player, ChatChannel channel) {
         super(player, CustomPageLifetime.CanDismiss, Data.CODEC);
@@ -38,7 +39,9 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
 
     @Override
     public void build(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder c, @Nonnull UIEventBuilder e, @Nonnull Store<EntityStore> store) {
-        List<ChatLine> lines = dock.history(playerRef.getUuid());
+        var history = dock.history(playerRef.getUuid());
+        var lines = history.lines();
+        renderedThrough = history.received();
         commands(c, channel, emotes, draft, lines);
         rows = lines.size();
         for (ChatChannel option : ChatChannel.values()) {
@@ -81,11 +84,21 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
     }
 
     /** World thread. A line that arrived while the dock is open. */
-    void onLine(ChatLine line) {
+    void onLines() {
         if (isDismissed()) return;
+        var history = dock.history(playerRef.getUuid());
+        long missing = history.received() - renderedThrough;
+        if (missing == 0) return;
+        if (missing > history.lines().size()) { rebuild(); return; }
         var c = new UICommandBuilder();
-        ChatLines.append(c, "#DockLog", rows++, line, false);
-        sendUpdate(c, null, false);
+        for (var line : history.lines().subList(history.lines().size() - (int)missing, history.lines().size())) {
+            int index = rows++;
+            if (index >= ChatDock.HISTORY) c.remove(ChatLines.row(false,index-ChatDock.HISTORY));
+            ChatLines.append(c, "#DockLog", index, line, false);
+        }
+        renderedThrough = history.received();
+        // Rebuilds send immediately on this same thread. A queued delta could otherwise arrive after a rebuild.
+        sendWorldUpdate(c,null,false);
     }
 
     void shut() { close(); }

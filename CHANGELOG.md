@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Fixed a disconnect when new messages appeared in the chat window.
 - The world keeps running while a decoration is being saved or returned to your build inventory.
 
 ## [1.2.1] - 11/25/2026

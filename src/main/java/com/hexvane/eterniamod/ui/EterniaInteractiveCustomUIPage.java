@@ -124,30 +124,33 @@ public abstract class EterniaInteractiveCustomUIPage<T> extends InteractiveCusto
         }
         Store<EntityStore> store = ref.getStore();
         World world = store.getExternalData().getWorld();
-        world.execute(
-            () -> {
-                if (dismissed || !ref.isValid()) {
-                    return;
-                }
-                Player playerComponent = store.getComponent(ref, Player.getComponentType());
-                if (playerComponent == null) {
-                    return;
-                }
-                if (playerComponent.getPageManager().getCustomPage() != this) {
-                    return;
-                }
-                playerComponent.getPageManager()
-                    .updateLegacyCustomPage(
-                        new CustomPage(
-                            this.getClass().getName(),
-                            false,
-                            clear,
-                            this.lifetime,
-                            commandBuilder != null ? commandBuilder.getCommands() : UICommandBuilder.EMPTY_COMMAND_ARRAY,
-                            eventBuilder != null ? eventBuilder.getEvents() : UIEventBuilder.EMPTY_EVENT_BINDING_ARRAY
-                        )
-                    );
-            }
-        );
+        world.execute(() -> { if (ref.isValid() && ref.equals(playerRef.getReference())) sendWorldUpdate(commandBuilder,eventBuilder,clear); });
+    }
+
+    /** Send in order with page rebuilds when the caller already runs on the owning world. */
+    protected final void sendWorldUpdate(@Nullable UICommandBuilder commandBuilder, @Nullable UIEventBuilder eventBuilder, boolean clear) {
+        var ref = playerRef.getReference();
+        if (ref == null || !ref.isValid()) return;
+        var store = ref.getStore();
+        store.assertThread();
+        if (dismissed) return;
+        Player playerComponent = store.getComponent(ref, Player.getComponentType());
+        if (playerComponent == null) {
+            return;
+        }
+        if (playerComponent.getPageManager().getCustomPage() != this) {
+            return;
+        }
+        playerComponent.getPageManager()
+            .updateLegacyCustomPage(
+                new CustomPage(
+                    this.getClass().getName(),
+                    false,
+                    clear,
+                    this.lifetime,
+                    commandBuilder != null ? commandBuilder.getCommands() : UICommandBuilder.EMPTY_COMMAND_ARRAY,
+                    eventBuilder != null ? eventBuilder.getEvents() : UIEventBuilder.EMPTY_EVENT_BINDING_ARRAY
+                )
+            );
     }
 }

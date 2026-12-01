@@ -50,6 +50,7 @@ public final class ChatDock implements AutoCloseable {
     /** One player's lines and open page. The deque is guarded by itself; the page is only touched on the world thread. */
     static final class State {
         final ArrayDeque<ChatLine> lines = new ArrayDeque<>();
+        long received;
         ChatDockPage page;
     }
 
@@ -94,10 +95,11 @@ public final class ChatDock implements AutoCloseable {
         State state = states.computeIfAbsent(player.getUuid(), id -> new State());
         synchronized (state.lines) {
             state.lines.addLast(line);
+            state.received++;
             while (state.lines.size() > HISTORY) state.lines.removeFirst();
         }
         onWorld(player, (ref, store) -> {
-            if (state.page != null) state.page.onLine(line);
+            if (state.page != null) state.page.onLines();
             else popup(ref, store, player, state);
         });
         try {
@@ -106,10 +108,12 @@ public final class ChatDock implements AutoCloseable {
         } catch (RejectedExecutionException closing) { /* shutting down */ }
     }
 
-    List<ChatLine> history(UUID player) {
+    record History(long received, List<ChatLine> lines) {}
+
+    History history(UUID player) {
         State state = states.get(player);
-        if (state == null) return List.of();
-        synchronized (state.lines) { return new ArrayList<>(state.lines); }
+        if (state == null) return new History(0,List.of());
+        synchronized (state.lines) { return new History(state.received,List.copyOf(state.lines)); }
     }
 
     /** The newest lines still young enough to pop up, oldest first. */
@@ -129,7 +133,7 @@ public final class ChatDock implements AutoCloseable {
         ChatDockHud hud;
         if (huds.getCustomHud(ChatDockHud.ID) instanceof ChatDockHud existing) hud = existing;
         else { hud = new ChatDockHud(player); huds.addCustomHud(player, hud); }
-        hud.show(state.page != null ? List.of() : recent(history(player.getUuid()), System.currentTimeMillis()));
+        hud.show(state.page != null ? List.of() : recent(history(player.getUuid()).lines(), System.currentTimeMillis()));
     }
 
     // ---- the page ----
