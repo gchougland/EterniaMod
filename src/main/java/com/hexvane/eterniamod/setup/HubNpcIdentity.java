@@ -12,7 +12,7 @@ public enum HubNpcIdentity {
     MINIGAME("Eternia_Minigame","Pip Coppercap","Games Master","Eternia_Games_Master","minigame"),
     GATEHOUSE("Eternia_Gatehouse","Varek Dawnmantle","Gate Warden","Eternia_Gatehouse_Warden","gatehouse"){@Override public String hint(){return "eternia_gatehouse.interact";}},
     RULES("Eternia_Rules","Hexvane","Master of Arms","Eternia_Master_Of_Arms","rules");
-    public static final int REVISION=2;
+    public static final int REVISION=3;
     private final String role,name,profession,model,key;
     HubNpcIdentity(String role,String name,String profession,String model,String key){this.role=role;this.name=name;this.profession=profession;this.model=model;this.key=key;}
     public String role(){return role;} public String characterName(){return name;} public String profession(){return profession;} public String model(){return model;}

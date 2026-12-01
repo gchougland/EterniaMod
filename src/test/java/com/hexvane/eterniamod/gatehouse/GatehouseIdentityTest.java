@@ -36,7 +36,9 @@ class GatehouseIdentityTest {
         assertEquals(EterniaServicesPage.Desk.GATEHOUSE, EterniaServicesPage.Desk.forNpc(section), "talking to Varek opens his desk, not the Journal");
 
         var model = read("Server/Models/Eternia/Eternia_Gatehouse_Warden.json");
-        assertTrue(model.get("Parent").getAsString().startsWith("Outlander"));
+        assertEquals("Outlander_Hunter", model.get("Parent").getAsString());
+        for (String inherited : List.of("Model", "Texture", "DefaultAttachments"))
+            assertFalse(model.has(inherited), "Varek inherits the Hunter's " + inherited);
         assertTrue(model.getAsJsonObject("RandomAttachmentSets").isEmpty(), "a named character always looks the same");
 
         var text = lang("eternia_gatehouse.lang");

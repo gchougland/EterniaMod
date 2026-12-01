@@ -50,6 +50,8 @@
 
 ### Fixed
 
+- Varek Dawnmantle now wears the Outlander Hunter hood and armor at the Gatehouse.
+
 - The claim map remembers House or Production while you look at other hexagons.
 
 - Regular players can use /hub and the teleport request commands after a server restart.
