@@ -1,3 +1,7 @@
+# Working together
+
+- Use separate Git worktrees for concurrent Claude and Codex work. Commit each task when it is finished and verified, and leave another agent’s in-progress changes to that agent.
+
 # Database access on Hytale servers
 
 - Never run JDBC, a store transaction, or a service that might query storage on a world thread or the server tick thread. This includes UI builds, HUD refreshes, ECS systems, commands and interaction callbacks. A cache miss is a database call. Never wait on a database future from these threads.
