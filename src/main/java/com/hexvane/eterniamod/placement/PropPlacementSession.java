@@ -46,7 +46,7 @@ public final class PropPlacementSession implements PrefabPreviewCacheHolder {
     private final World world;
 
     @Nonnull
-    private final UUID plotId;
+    private UUID plotId;
 
     @Nonnull
     private Vector3i anchor;
@@ -92,6 +92,18 @@ public final class PropPlacementSession implements PrefabPreviewCacheHolder {
     @Nonnull
     public UUID getPlotId() {
         return plotId;
+    }
+
+    /** Carry previews may cross between the same owner's plots. Commit checks the selected plot again. */
+    void targetStationPlot(com.hexvane.eterniamod.hub.HubPlotRecord current,
+                           com.hexvane.eterniamod.hub.HubPlotRecord aimed) {
+        if (placementPending || current == null || aimed == null || !plotId.equals(current.getPlotId())
+            || plotId.equals(aimed.getPlotId())) return;
+        var owner = com.hexvane.eterniamod.housing.HousingAccess.owner(current);
+        if (owner == null || !owner.equals(com.hexvane.eterniamod.housing.HousingAccess.owner(aimed))) return;
+        plotId = aimed.getPlotId();
+        // Let any in-flight read finish, then fetch permissions for the new plot before showing green.
+        previewRevision = -1;
     }
 
     @Nonnull

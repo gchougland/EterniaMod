@@ -124,7 +124,16 @@ public final class PropCarry {
         Aim aim = aim(ref, store);
         if (aim != null) {
             Vector3i sign = new Vector3i(aim.floor.x, aim.floor.y + com.hexvane.eterniamod.EterniaModConstants.PLOT_SIGN_BLOCK_Y_ABOVE_LOGICAL_ANCHOR, aim.floor.z);
-            session.setAnchor(clearOfWall(centred(sign, session, def, buffer), aim, session, def, buffer));
+            var anchor = clearOfWall(centred(sign, session, def, buffer), aim, session, def, buffer);
+            session.setAnchor(anchor);
+            if (HexPlacement.isGenerator(def)) {
+                var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(session.getWorld(), plugin);
+                var origin = def.resolvePrefabAnchorWorld(anchor, session.getPrefabYaw());
+                var bounds = PlotFootprintUtil.computePropFootprint(origin, session.getPrefabYaw(), buffer);
+                int x = bounds.getMinX() + (bounds.getMaxX() - bounds.getMinX() + 1) / 2;
+                int z = bounds.getMinZ() + (bounds.getMaxZ() - bounds.getMinZ() + 1) / 2;
+                session.targetStationPlot(manager.getPlot(session.getPlotId()), manager.findPlotContainingHorizontal(x, z));
+            }
         }
         refresh(ref, store, player, session, def, buffer);
     }

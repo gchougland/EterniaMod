@@ -16,7 +16,7 @@
 
 - Staff can give one alpha tester a fresh start by username, including their personal plot and Crown Store purchases.
 
-- A new production station for Farmers, the Crop Plot. It grows crops on its own, and every 20th load is Harvest Day, worth five ordinary loads. It grows from a little patch of wheat into a golden greenhouse as you upgrade it. Every player gets one for free.
+- A new production station for Farmers, the Crop Plot. It grows crops on its own, and every 20th load is Harvest Day, worth five ordinary loads. It grows from a little patch of wheat into a golden greenhouse as you upgrade it. Every player gets one for free. Aim at the ground on your production hexagon to set the soil level with the grass.
 - A Party page in your Journal. See who is in your party, who leads, who is online and how much health they have. Create a party, leave it, and invite online friends or players near you. Invites waiting for you show there with Accept and Decline.
 - Party leaders can remove a member, make someone else the leader or disband the party, from the Party page or with `/e party kick`, `/e party promote` and `/e party disband`.
 - You can turn down a party invite with Decline or `/e party decline`.
