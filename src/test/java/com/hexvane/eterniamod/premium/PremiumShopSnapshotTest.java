@@ -29,6 +29,29 @@ class PremiumShopSnapshotTest {
         PremiumShopSnapshot.checkout(services,actor,item(),"lamp");var snapshot=PremiumShopSnapshot.checkout(services,actor,unlock,"title").snapshot();
         assertTrue(snapshot.owned().contains(unlock.id()));assertFalse(snapshot.owned().contains(item().id()));
     }
+    @Test void buyingTheSameCompanionTwiceOnlyChargesOnce() {
+        var services = new EterniaServices(new InMemoryStore());
+        UUID actor = UUID.randomUUID();
+        services.accounts().recordAuthenticatedLogin(actor, "Collector");
+        var benefit = new CommerceService.Benefit("eternia:pet/rootling", OwnershipService.Kind.QUANTITY, 1, false);
+        var pet = new PremiumService.Item("eternia:store/rootling", 1, "Rootling", "A companion.", "Companions", 100, List.of(benefit));
+        services.premium().register(pet);
+        services.premium().creditLocalExample(actor, 500, "local-playground:pet");
+        var first = PremiumShopSnapshot.checkout(services, actor, pet, "first");
+        assertTrue(first.snapshot().owned().contains(pet.id()));
+        assertEquals(first.order(), services.premium().purchase(actor, pet.id(), 1, 100, "first"));
+        var rejection = assertThrows(DomainException.class,
+            () -> services.premium().purchase(actor, pet.id(), 1, 100, "second"));
+        assertEquals(DomainException.Code.INVALID_STATE, rejection.code());
+        assertEquals(400, services.premium().balance(actor).available());
+        assertEquals(1, services.ownership().available(Owner.player(actor), benefit.contentId()));
+
+        UUID rankOwner = UUID.randomUUID();
+        services.accounts().recordAuthenticatedLogin(rankOwner, "Founder");
+        services.ownership().grant(new OwnershipService.GrantRequest("rank-reward", Owner.player(rankOwner),
+            benefit.contentId(), benefit.kind(), 1, null));
+        assertTrue(PremiumShopSnapshot.load(services, rankOwner).owned().contains(pet.id()));
+    }
     private static final class RefreshFailureStore implements TransactionalStore {
         private final InMemoryStore delegate=new InMemoryStore();private final AtomicBoolean failNextCatalogRead=new AtomicBoolean();boolean failAfterOrder;
         @Override public <T>T transaction(Function<Transaction,T> work){

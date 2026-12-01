@@ -71,7 +71,15 @@ public final class PremiumService extends DomainSupport {
     public List<Item> items(){return store.transaction(PremiumService::latestIn);}
     private static List<Item> latestIn(TransactionalStore.Transaction tx){var latest=new TreeMap<String,Item>();for(var r:tx.scan("premium_item")){Item i=decode(r);latest.merge(i.id(),i,(a,b)->a.revision()>b.revision()?a:b);}return List.copyOf(latest.values());}
     public boolean alreadyOwned(UUID player,Item item){return store.transaction(tx->owned(tx,player,item));}
-    private boolean owned(TransactionalStore.Transaction tx,UUID player,Item item){return item.benefits().stream().allMatch(b->b.kind()!=OwnershipService.Kind.QUANTITY&&ownership.ownsIn(tx,Owner.player(player),b.contentId()));}
+    private boolean owned(TransactionalStore.Transaction tx, UUID player, Item item) {
+        Owner owner = Owner.player(player);
+        return item.benefits().stream().allMatch(benefit -> {
+            // Companions use quantity grants to create individual pets in the collection.
+            boolean repeatable = benefit.kind() == OwnershipService.Kind.QUANTITY
+                && !benefit.contentId().startsWith("eternia:pet/");
+            return !repeatable && ownership.ownsIn(tx, owner, benefit.contentId());
+        });
+    }
     /** Expected price/revision comes from the server-rendered confirmation; never from a client price field. */
     public Order purchase(UUID player,String itemId,int revision,long expectedPrice,String requestId){
         Objects.requireNonNull(player);content(itemId);text(requestId,"purchase request",160);
