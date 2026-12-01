@@ -87,7 +87,16 @@ public final class BatchedStore implements TransactionalStore {
         if(!scope.writes.isEmpty())synchronized(views){generation++;scope.writes.forEach(ns->versions.merge(ns,1L,Long::sum));}
         scope.savedRows.forEach((namespace,rows)->{var index=committed.get(namespace);if(index!=null)index.merge(rows.values());});
         scope.deletedKeys.forEach((namespace,keys)->{var index=committed.get(namespace);if(index!=null)index.remove(keys);});
+        for(Runnable action:scope.afterCommit){try{action.run();}catch(RuntimeException ignored){/* the commit stands; a listener's fault is its own */}}
         return result;
+    }
+
+    /** Runs {@code action} once the enclosing batch has committed, or now when no batch is open. A batch that rolls back
+     * drops it. For quick in-memory bookkeeping only: never storage, world or network work. */
+    public void afterCommit(Runnable action) {
+        Objects.requireNonNull(action);Scope scope=current.get();
+        if(scope==null){action.run();return;}
+        scope.afterCommit.add(action);
     }
 
     @Override public <T> T transaction(Function<Transaction,T> work) {
@@ -122,6 +131,7 @@ public final class BatchedStore implements TransactionalStore {
         final Map<String,Map<String,Row>> savedRows=new HashMap<>();
         final Map<String,Set<String>> deletedKeys=new HashMap<>();
         boolean inCallback, failed;
+        final List<Runnable> afterCommit=new ArrayList<>();
         Scope(Transaction tx,boolean readOnly) { this.tx = tx;this.readOnly=readOnly; }
         Optional<Row> find(String ns,String key) {
             RecordCodec.validateKey(ns,key);reads.add(ns);
