@@ -223,7 +223,7 @@ public final class NativeSnapshotStore {
         var keep=new BsonArray();
         for(var value:doc.getArray("blocks",new BsonArray())){
             var cell=value.asDocument();
-            if(fluidCells.contains(cellKey(cell))||!same(world,cell,destination))keep.add(cell);
+            if((!fluidCells.isEmpty() && fluidCells.contains(cellKey(cell))) || !same(world,cell,destination))keep.add(cell);
         }
         var out=doc.clone();out.put("blocks",keep);return out;
     }
@@ -251,9 +251,32 @@ public final class NativeSnapshotStore {
     }
     /** Empty fluids at captured block cells are represented by the envelope's explicit clear-every-block contract. */
     static BsonDocument canonicalEmptyFluids(BsonDocument source){
-        var result=source.clone();var cells=new HashSet<String>();for(var block:result.getArray("blocks",new BsonArray()))cells.add(cellKey(block.asDocument()));
-        var fluids=new BsonArray();for(var value:result.getArray("fluids",new BsonArray())){var fluid=value.asDocument();if("Empty".equals(fluid.getString("name").getValue())){if(fluid.getNumber("level").intValue()!=0||!cells.contains(cellKey(fluid)))throw new IllegalStateException("Empty fluid snapshot requires a captured block cell and zero level");}else fluids.add(value);}
-        result.put("fluids",fluids);return result;
+        var emptyCells = new HashSet<String>();
+        var fluids = new BsonArray();
+        for (var value : source.getArray("fluids", new BsonArray())) {
+            var fluid = value.asDocument();
+            if ("Empty".equals(fluid.getString("name").getValue())) {
+                if (fluid.getNumber("level").intValue() != 0)
+                    throw new IllegalStateException("Empty fluid snapshot requires zero level");
+                emptyCells.add(cellKey(fluid));
+            } else {
+                fluids.add(value);
+            }
+        }
+        for (var value : source.getArray("blocks", new BsonArray())) {
+            var block = value.asDocument();
+            // Also validate the coordinates of legacy snapshots without a hex mask.
+            int x = block.getInt32("x").getValue();
+            int y = block.getInt32("y").getValue();
+            int z = block.getInt32("z").getValue();
+            if (!emptyCells.isEmpty()) emptyCells.remove(x + "," + y + "," + z);
+        }
+        if (!emptyCells.isEmpty()) throw new IllegalStateException("Empty fluid snapshot requires a captured block cell");
+        // Each caller supplies a freshly parsed or serialized prefab. Only its fluid list changes.
+        var result = new BsonDocument();
+        result.putAll(source);
+        result.put("fluids", fluids);
+        return result;
     }
     private static String cellKey(BsonDocument cell){return cell.getInt32("x").getValue()+","+cell.getInt32("y").getValue()+","+cell.getInt32("z").getValue();}
     public void verify(World world,Snapshot snapshot,Vector3i destination,Set<UUID> instances,boolean entities) {
