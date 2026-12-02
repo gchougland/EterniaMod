@@ -58,6 +58,8 @@
 
 ### Fixed
 
+- Portals offer random travel only within the survival world you are visiting.
+
 - Hitting a target no longer repeats the damage number in each nameplate style.
 
 - Items you pick up after returning to a survival world now go into that world's inventory.

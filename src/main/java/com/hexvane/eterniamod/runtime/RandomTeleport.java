@@ -54,11 +54,14 @@ public final class RandomTeleport {
 
     /** Called from a portal's travel menu, on the player's world thread. */
     public static void go(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, String worldId) {
+        World world = store.getExternalData().getWorld();
+        if (!world.getName().equals(worldId) || !available(plugin, worldId)) {
+            player.sendMessage(Message.raw("Use a portal in that survival world to find a random spot there."));
+            return;
+        }
         if (!plugin.getTravel().canUseTravel(ref, store, player.getUuid())) { player.sendMessage(Message.raw("Stand at a public portal to use random teleport.")); return; }
-        if (!available(plugin, worldId)) { player.sendMessage(Message.raw("Random teleport only works in adventure worlds.")); return; }
         UUID id = player.getUuid();
         if (!SEARCHING.add(id)) { player.sendMessage(Message.raw("Still looking for a spot for you.")); return; }
-        World world = Universe.get().getWorld(worldId);
         var area = area(plugin, worldId);
         String name = WorldDisplayNames.name(worldId);
         // Refuse before searching when the player cannot pay, so nobody makes the server explore for nothing.
@@ -74,7 +77,7 @@ public final class RandomTeleport {
             if (spot == null) throw new CompletionException(new IllegalStateException("No dry land turned up this time. Try again."));
             String attempt = UUID.randomUUID().toString();
             return CompletableFuture.supplyAsync(() -> plugin.getServices().travel().chargeRandom(id, attempt), WORK.get())
-                .thenCompose(paid -> plugin.getTravel().place(player, world, spot).orTimeout(30, TimeUnit.SECONDS)
+                .thenCompose(paid -> plugin.getTravel().placeInSameWorld(player, ref, world, spot).orTimeout(30, TimeUnit.SECONDS)
                     .handle((ok, error) -> {
                         if (error != null || !Boolean.TRUE.equals(ok)) {
                             WORK.get().execute(() -> { try { plugin.getServices().travel().refundRandom(id, attempt); } catch (RuntimeException ignored) {} });

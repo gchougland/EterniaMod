@@ -84,11 +84,17 @@ public final class NativeTravelService {
     public CompletableFuture<Boolean> place(PlayerRef player,World world,Transform transform){return teleport(player,world,transform);}
     /** Exact placement for a spot the player already stood on; only the chunks are prepared. */
     private CompletableFuture<Boolean> teleport(PlayerRef player,World world,Transform transform) {
+        return teleport(player, world, transform, null);
+    }
+    CompletableFuture<Boolean> placeInSameWorld(PlayerRef player, Ref<EntityStore> original, World world, Vector3d point) {
+        return teleport(player, world, new Transform(point, new Rotation3f()), original);
+    }
+    private CompletableFuture<Boolean> teleport(PlayerRef player,World world,Transform transform,Ref<EntityStore> original) {
         return TravelLanding.load(world,transform.getPosition(),1).thenCompose(loaded->{
             var result=new CompletableFuture<Boolean>();var ref=player.getReference();
             if(ref==null||!ref.isValid()){result.complete(false);return result;}
             var source=ref.getStore();source.getExternalData().getWorld().execute(()->{
-                if(!ref.isValid()){result.complete(false);return;}
+                if(!ref.isValid() || original != null && (!original.equals(ref) || source.getExternalData().getWorld() != world)){result.complete(false);return;}
                 source.putComponent(ref,Teleport.getComponentType(),Teleport.createForPlayer(world,transform));result.complete(true);
             });return result;
         }).exceptionally(error->{plugin.getLogger().atWarning().withCause(error).log("Could not return to the last position");return false;});

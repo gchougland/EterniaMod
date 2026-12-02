@@ -56,6 +56,10 @@ public final class NativeSmoke {
             com.hexvane.eterniamod.loot.NativeLootChestSmoke.run(plugin);
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_LOOT_CHEST_PASS: marked chests stay empty, plain and stocked chests stay shared, stored copies are separate per player and never roll twice");
             World world=com.hexvane.eterniamod.localplayground.LocalPlayground.createFlatWorld("eternia_smoke").join();
+            if ("random-portal".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                verifyRandomPortal(plugin, world);
+                return;
+            }
             if ("survival-pickup".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 CompletableFuture.runAsync(() -> com.hexvane.eterniamod.inventory.NativeInventorySmoke.survivalPickup(world), world).join();
                 return;
@@ -111,6 +115,21 @@ public final class NativeSmoke {
             NativeProwlSmoke.validate(plugin);
         } catch(Exception failure) { throw new CompletionException(failure); }
     }
+    private static void verifyRandomPortal(EterniaModPlugin plugin, World first) throws java.io.IOException {
+        var second = com.hexvane.eterniamod.localplayground.LocalPlayground.createFlatWorld("second_survival").join();
+        var infra = plugin.getInfrastructure();
+        var survival = new HousingInfrastructure.WorldPlan("adventure", List.of(), List.of(), null);
+        infra.saveWorld(infra.snapshot().revision(), second.getName(), survival);
+        for (String role : List.of("hub", "housing", "adventure")) {
+            infra.saveWorld(infra.snapshot().revision(), first.getName(), survival.withRole(role, role.equals("housing")));
+            var cards = new ArrayList<com.hexvane.eterniamod.ui.IllustratedMenuPage.Card>();
+            WorldDestinationsMenu.addRandomSpot(plugin, first.getName(), null, (r,s) -> {}, cards);
+            var expected = role.equals("adventure") ? List.of("Random spot in " + WorldDisplayNames.name(first.getName())) : List.of();
+            if (!cards.stream().map(card -> card.title()).toList().equals(expected))
+                throw new IllegalStateException("Wrong random destinations for " + role);
+        }
+    }
+
     private static void propRoundTrip(EterniaModPlugin plugin, World world) {
         CompletableFuture.runAsync(() -> verifyGrassPlacementSurface(world), world).join();
         var actor = UUID.randomUUID();

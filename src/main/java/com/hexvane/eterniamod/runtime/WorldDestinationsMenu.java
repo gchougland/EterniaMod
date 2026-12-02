@@ -37,23 +37,7 @@ public final class WorldDestinationsMenu {
                 if (component != null) component.getPageManager().setPage(r, s, Page.None);
             }));
         });
-        // Random teleport: a random spot on land inside each adventure world's border, this world included.
-        long price;
-        try { price = plugin.getServices().travel().randomPrice(player.getUuid()); } catch (RuntimeException unavailable) { price = -1; }
-        if (price >= 0) {
-            String cost = price == 0 ? "Your first trip is free, then " + com.hexvane.eterniamod.domain.TravelService.RANDOM_PRICE + " Coins each." : price + " Coins.";
-            plugin.getInfrastructure().worlds().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
-                String id = entry.getKey();
-                if (!RandomTeleport.available(plugin, id)) return;
-                choices.add(new IllustratedMenuPage.Card("Random spot in " + WorldDisplayNames.name(id), "Land somewhere new on the surface of " + WorldDisplayNames.name(id) + ". " + cost,
-                    image("adventure"), "Go", (r, s) -> {
-                        guard.accept(r, s);
-                        var c = s.getComponent(r, Player.getComponentType());
-                        if (c != null) c.getPageManager().setPage(r, s, Page.None);
-                        RandomTeleport.go(plugin, r, s, player, id);
-                    }));
-            });
-        }
+        addRandomSpot(plugin, current, player, guard, choices);
         // Portal towns, in this world and others, except the one the player is standing in; and this world's own square.
         var here = store.getComponent(ref, com.hypixel.hytale.server.core.modules.entity.component.TransformComponent.getComponentType());
         double hx = here == null ? 0 : here.getPosition().x, hz = here == null ? 0 : here.getPosition().z;
@@ -84,6 +68,21 @@ public final class WorldDestinationsMenu {
         var component = store.getComponent(ref, Player.getComponentType());
         if (component != null) IllustratedMenuPage.open(ref,store,player,"Travel","WHERE WILL YOU GO NEXT?","You are in " + WorldDisplayNames.name(current) + ". Choose a destination to step through the Waygate.",choices);
     }
+    static void addRandomSpot(EterniaModPlugin plugin, String current, PlayerRef player,
+            java.util.function.BiConsumer<Ref<EntityStore>, Store<EntityStore>> guard, List<IllustratedMenuPage.Card> choices) {
+        if (RandomTeleport.available(plugin, current)) {
+            String name = WorldDisplayNames.name(current);
+            choices.add(new IllustratedMenuPage.Card("Random spot in " + name,
+                "Land somewhere new on the surface of " + name + ". First trip free, then " + com.hexvane.eterniamod.domain.TravelService.RANDOM_PRICE + " Coins per trip.",
+                image("adventure"), "Go", (r, s) -> {
+                    guard.accept(r, s);
+                    var c = s.getComponent(r, Player.getComponentType());
+                    if (c != null) c.getPageManager().setPage(r, s, Page.None);
+                    RandomTeleport.go(plugin, r, s, player, current);
+                }));
+        }
+    }
+
     static String description(com.hexvane.eterniamod.housing.HousingInfrastructure.WorldPlan plan){
         if (!plan.description().isBlank()) return plan.description();
         return switch(plan.role().toLowerCase(java.util.Locale.ROOT)){
