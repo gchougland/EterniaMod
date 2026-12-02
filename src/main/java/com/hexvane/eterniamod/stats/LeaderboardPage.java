@@ -1,0 +1,96 @@
+package com.hexvane.eterniamod.stats;
+
+import com.hexvane.eterniamod.ui.ChoicePage;
+import com.hexvane.eterniamod.ui.EterniaInteractiveCustomUIPage;
+import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.component.Store;
+import com.hypixel.hytale.protocol.packets.interface_.CustomPageLifetime;
+import com.hypixel.hytale.protocol.packets.interface_.CustomUIEventBindingType;
+import com.hypixel.hytale.server.core.entity.entities.Player;
+import com.hypixel.hytale.server.core.ui.builder.*;
+import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import java.util.List;
+import java.util.function.BiConsumer;
+
+public final class LeaderboardPage extends EterniaInteractiveCustomUIPage<ChoicePage.Data> {
+    private record Board(String key, String title) {}
+    private static final List<Board> RECORDS = List.of(new Board(StatsFields.BLOCKS, "Blocks travelled"),
+        new Board(StatsFields.KILLS, "Creatures defeated"), new Board(StatsFields.BOSSES, "Boss victories"),
+        new Board(StatsFields.CHESTS, "Chests opened"), new Board(StatsFields.LOOT_CHESTS, "Loot chests opened"),
+        new Board(StatsFields.DEATHS, "Deaths"), new Board(StatsFields.PLAYTIME, "Time played"));
+    private static final List<Board> STATIONS = List.of(new Board("miner", "Mine Shaft ore"), new Board("farmer", "Crop Plot harvest"));
+    private final List<Board> boards;
+    private final BiConsumer<Ref<EntityStore>, Store<EntityStore>> back;
+    private int index, request;
+
+    private LeaderboardPage(PlayerRef player, boolean production, BiConsumer<Ref<EntityStore>, Store<EntityStore>> back) {
+        super(player, CustomPageLifetime.CanDismissOrCloseThroughInteraction, ChoicePage.Data.CODEC);
+        this.boards = production ? STATIONS : RECORDS;
+        this.back = back;
+    }
+
+    public static void open(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef viewer, boolean production,
+                            BiConsumer<Ref<EntityStore>, Store<EntityStore>> back) {
+        var player = store.getComponent(ref, Player.getComponentType());
+        if (player == null) return;
+        var page = new LeaderboardPage(viewer, production, back);
+        player.getPageManager().openCustomPage(ref, store, page);
+        page.load(ref, store);
+    }
+
+    @Override public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
+        c.append("EterniaMod/ChoicePage.ui");
+        bindHome(e);
+        showWallet(c, ref, store);
+        c.set("#Title.Text", "Leaderboards");
+        c.set("#Description.Text", boards == STATIONS ? "The top 10 stations by goods earned this season." : "The top 10 players in each record.");
+        c.set("#Back.Visible", true);
+        c.set("#SinglePageSpacer.Visible", false);
+        for (String action : List.of("Previous", "Next", "Back", "Close"))
+            e.addEventBinding(CustomUIEventBindingType.Activating, "#" + action, new EventData().append("Action", action), false);
+        controls(c);
+    }
+
+    private void controls(UICommandBuilder c) {
+        c.set("#Pagination.Text", boards.get(index).title());
+        c.set("#Previous.Disabled", index == 0);
+        c.set("#Next.Disabled", index == boards.size() - 1);
+    }
+
+    private void rows(List<String> lines) {
+        var c = new UICommandBuilder();
+        controls(c);
+        c.clear("#Rows");
+        for (int i = 0; i < lines.size(); i++) {
+            c.append("#Rows", "EterniaMod/LeaderboardRow.ui");
+            c.set("#Rows[" + i + "].Text", lines.get(i));
+        }
+        sendUpdate(c, null, false);
+    }
+
+    private void load(Ref<EntityStore> ref, Store<EntityStore> store) {
+        int generation = ++request;
+        var runtime = StatsRuntime.active();
+        if (runtime == null) { rows(List.of("Scores are unavailable right now.")); return; }
+        rows(List.of("Loading scores…"));
+        var world = store.getExternalData().getWorld();
+        runtime.leaderboard(boards.get(index).key()).whenCompleteAsync((scores, error) -> {
+            if (!ref.isValid() || isDismissed() || generation != request) return;
+            rows(error != null ? List.of("Scores could not be loaded.") : scores.isEmpty() ? List.of("No scores yet.") : scores);
+        }, world);
+    }
+
+    @Override public void handleDataEvent(Ref<EntityStore> ref, Store<EntityStore> store, ChoicePage.Data data) {
+        if (data.action == null) return;
+        store.getExternalData().getWorld().execute(() -> {
+            if (!ref.isValid() || isDismissed()) return;
+            switch (data.action) {
+                case "Back" -> back.accept(ref, store);
+                case "Close" -> close();
+                case "Previous" -> { if (index > 0) { index--; load(ref, store); } }
+                case "Next" -> { if (index + 1 < boards.size()) { index++; load(ref, store); } }
+            }
+        });
+    }
+}

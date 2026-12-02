@@ -112,6 +112,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         shownOrders = Math.max(1, orders);
         numbers(c);
         bindHome(e);
+        e.addEventBinding(CustomUIEventBindingType.Activating, "#Leaders", new EventData().append("Action", "leaders"), false);
         // The same tabs as the Journal across the top, with Production lit.
         var sections = com.hexvane.eterniamod.socialui.EterniaServicesPage.journalSections();
         for (int i = 0; i < sections.size(); i++) {
@@ -247,6 +248,10 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
                 return;
             }
             if (action.equals("records")) { com.hexvane.eterniamod.stats.StatsPage.open(ref, store, playerRef, playerRef.getUuid(), playerRef.getUsername()); return; }
+            if (action.equals("leaders")) {
+                com.hexvane.eterniamod.stats.LeaderboardPage.open(ref, store, playerRef, true, (r,s) -> open(r,s,playerRef));
+                return;
+            }
             if (!action.startsWith("Open:")) return;
             int index;
             try { index = Integer.parseInt(action.substring("Open:".length())); } catch (NumberFormatException bad) { return; }

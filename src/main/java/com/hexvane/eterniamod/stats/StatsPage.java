@@ -62,6 +62,7 @@ public final class StatsPage extends EterniaInteractiveCustomUIPage<ChoicePage.D
     @Override public void build(Ref<EntityStore> ref, UICommandBuilder commands, UIEventBuilder events, Store<EntityStore> store) {
         commands.append(StatsView.DOCUMENT);
         bindHome(events);
+        events.addEventBinding(CustomUIEventBindingType.Activating, "#Leaders", new EventData().append("Action", "leaders"), false);
         apply(commands, StatsView.commands(model, catalog, WorldDisplayNames::name));
         events.addEventBinding(CustomUIEventBindingType.Activating, "#Close", new EventData().append("Action", "Close"), false);
         // The same tabs as the Journal, with Records selected.
@@ -82,6 +83,10 @@ public final class StatsPage extends EterniaInteractiveCustomUIPage<ChoicePage.D
         store.getExternalData().getWorld().execute(() -> {
             if (isDismissed() || !ref.isValid()) return;
             if ("Close".equals(data.action)) { close(); return; }
+            if ("leaders".equals(data.action)) {
+                LeaderboardPage.open(ref, store, playerRef, false, (r,s) -> open(r, s, playerRef, target, name));
+                return;
+            }
             if ("production".equals(data.action)) { com.hexvane.eterniamod.production.ProductionJournalPage.open(ref, store, playerRef); return; }
             if (data.action.startsWith("nav:")) {
                 try { com.hexvane.eterniamod.socialui.SocialUiBootstrap.openJournal(ref, store, playerRef, com.hexvane.eterniamod.socialui.EterniaServicesPage.Section.valueOf(data.action.substring(4))); }

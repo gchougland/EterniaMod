@@ -17,6 +17,37 @@ public final class ProductionStore {
 
     public ProductionStore(TransactionalStore store) { this.store = store; }
 
+    /** Top individual stations by earned goods, including packed stations. Run on the records worker. */
+    public List<String> leaderboard(String profession) {
+        record Score(String station, String owner, double goods) {}
+        return store.transaction(tx -> {
+            var top = tx.scan(STATIONS).stream().filter(r -> profession.equals(r.value("profession")))
+                .map(r -> new Score(r.key(), r.value("owner"), real(r, "lifetime")))
+                .filter(s -> Double.isFinite(s.goods()) && s.goods() > 0
+                    && (s.owner().startsWith("PLAYER:") || s.owner().startsWith("GUILD:")))
+                .sorted(java.util.Comparator.comparingDouble(Score::goods).reversed().thenComparing(Score::station))
+                .limit(10).toList();
+            var names = new java.util.HashMap<String,String>();
+            for (String kind : List.of("PLAYER:", "GUILD:")) {
+                var ids = top.stream().map(Score::owner).filter(k -> k.startsWith(kind))
+                    .map(k -> k.substring(kind.length())).distinct().toList();
+                if (!ids.isEmpty()) tx.findAll(kind.equals("PLAYER:") ? "account" : "guild", ids)
+                    .forEach((id,row) -> names.put(kind + id, row.value("name")));
+            }
+            var lines = new ArrayList<String>();
+            int rank = 0;
+            double previous = -1;
+            for (var score : top) {
+                if (score.goods() != previous) rank = lines.size() + 1;
+                previous = score.goods();
+                String owner = names.getOrDefault(score.owner(), "Unknown owner");
+                if (score.owner().startsWith("GUILD:")) owner += " (guild)";
+                lines.add(rank + ".  " + owner + "     " + ProductionMath.format(score.goods()));
+            }
+            return List.copyOf(lines);
+        });
+    }
+
     /** A station row: who and where it is, and its progress. {@code revision} is 0 until it has been saved once. */
     public static final class StationRow {
         public UUID id;

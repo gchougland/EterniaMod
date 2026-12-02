@@ -66,6 +66,7 @@ $T.@CodexScreen {
         }
       }
       Label #Intro { Anchor: (Height: 46, Bottom: 16); Style: (...$T.@MutedStyle, FontSize: 15); }
+      $T.@SecondaryTextButton #Leaders { Anchor: (Height: 46, Bottom: 12); Text: "Leaderboards"; }
       Group #PlaytimeCard { Anchor: (Height: 104, Bottom: 22); Background: $T.@CodexCardSurface; Padding: (Horizontal: 18); LayoutMode: Left;
         Group { Anchor: (Width: 64, Height: 64, Right: 16); Background: "Icons/StatsTime.png"; }
         Group { FlexWeight: 1; LayoutMode: Middle;

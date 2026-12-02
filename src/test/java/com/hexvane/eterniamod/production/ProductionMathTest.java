@@ -14,6 +14,25 @@ class ProductionMathTest {
     private static final Profession MINER = Profession.load(ProductionMathTest.class.getClassLoader(), "Miner");
 
     @Test
+    void stationBoardsSeparateGoodsAndKeepTiesAndPackedScores() {
+        var database = new com.hexvane.eterniamod.persistence.InMemoryStore();
+        var owners = java.util.List.of("PLAYER:a", "GUILD:b", "PLAYER:c");
+        database.transaction(tx -> {
+            for (String owner : owners) {
+                String id = owner.substring(owner.indexOf(':') + 1);
+                tx.save(owner.startsWith("GUILD") ? "guild" : "account", id, 0, java.util.Map.of("name", id));
+                tx.save(ProductionStore.STATIONS, id, 0, java.util.Map.of("owner", owner, "profession", "miner",
+                    "lifetime", id.equals("c") ? "9" : "20", "placed", "false"));
+            }
+            tx.save(ProductionStore.STATIONS, "farm", 0, java.util.Map.of("owner", "PLAYER:a", "profession", "farmer", "lifetime", "100"));
+            return null;
+        });
+        var scores = new ProductionStore(database);
+        assertEquals(java.util.List.of("1.  a     20", "1.  b (guild)     20", "3.  c     9"), scores.leaderboard("miner"));
+        assertEquals(java.util.List.of("1.  a     100"), scores.leaderboard("farmer"));
+    }
+
+    @Test
     void mineRecoveryCoversThePitButLeavesTheRimAndGroundBelowAlone() {
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
             assertTrue(StationVisuals.insideShaft(x + 0.5, -5, z + 0.5));

@@ -91,6 +91,26 @@ public final class StatsRuntime implements AutoCloseable {
     public BossCatalog bosses() { return bosses; }
     StatsService servicesStats() { return services.stats(); }
 
+    private record BoardRead(long started, CompletableFuture<List<String>> rows) {}
+    private final Map<String, BoardRead> boards = new ConcurrentHashMap<>();
+
+    CompletableFuture<List<String>> leaderboard(String key) {
+        return boards.compute(key, this::readBoard).rows();
+    }
+
+    private BoardRead readBoard(String key, BoardRead cached) {
+        long now = System.nanoTime();
+        if (cached != null && !cached.rows.isCompletedExceptionally()
+            && (!cached.rows.isDone() || now - cached.started < TimeUnit.SECONDS.toNanos(30))) return cached;
+        var rows = read(() -> {
+            if (key.equals("miner") || key.equals("farmer"))
+                return new com.hexvane.eterniamod.production.ProductionStore(services.store()).leaderboard(key);
+            return services.stats().top(key, 10).stream().map(r -> r.rank() + ".  " + r.name() + "     "
+                + (key.equals(StatsFields.PLAYTIME) ? StatsText.duration(r.value()) : StatsText.number(r.value()))).toList();
+        });
+        return new BoardRead(now, rows);
+    }
+
     /** Saves what is pending, then reads a player's stats, off the world thread. */
     public CompletableFuture<Optional<StatsService.PlayerStats>> load(UUID player) {
         return CompletableFuture.supplyAsync(() -> { flushQuietly(); return services.stats().player(player); }, worker);
