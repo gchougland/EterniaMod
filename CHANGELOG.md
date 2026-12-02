@@ -128,6 +128,8 @@
 
 ### Fixed
 
+- Packing a house now loads its land first, so you can pack it from the Journal after traveling away.
+
 - Returning home can find the ground on steep plots where the land rises above the planned height.
 
 - Confirming a house placement now saves the house in the background.

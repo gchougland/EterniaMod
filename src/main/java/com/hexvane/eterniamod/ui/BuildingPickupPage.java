@@ -49,7 +49,7 @@ public final class BuildingPickupPage extends EterniaInteractiveCustomUIPage<Bui
 
     @Override
     public void handleDataEvent(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store, @Nonnull PageData data) {
-        if (data.action == null) {
+        if (packing || data.action == null) {
             return;
         }
         if ("Cancel".equalsIgnoreCase(data.action)) {
@@ -65,26 +65,35 @@ public final class BuildingPickupPage extends EterniaInteractiveCustomUIPage<Bui
             close();
             return;
         }
-        store.getExternalData().getWorld().execute(
-            () -> {
-                if (!ref.isValid()) {
+        packing = true;
+        var world = store.getExternalData().getWorld();
+        world.execute(() -> {
+            if (!ref.isValid()) return;
+            BuildingPickupCommit.pickup(ref, store, plotId, plugin).whenCompleteAsync((count, failure) -> {
+                packing = false;
+                if (failure != null) {
+                    plugin.getLogger().atWarning().withCause(failure).log("Could not pack the house on plot %s", plotId);
+                    if (ref.isValid()) {
+                        Throwable cause = failure instanceof java.util.concurrent.CompletionException && failure.getCause()!=null ? failure.getCause() : failure;
+                        sendError(store, ref, cause instanceof IllegalStateException && cause.getMessage()!=null
+                            ? Message.raw(cause.getMessage()) : Message.translation(MSG_COMMON + ".pickupFailed"));
+                    }
                     return;
                 }
-                BuildingPickupCommit.Result result = BuildingPickupCommit.pickup(ref, store, plotId, plugin);
-                switch (result) {
-                    case SUCCESS -> {
-                        PlayerRef pr = store.getComponent(ref, PlayerRef.getComponentType());
-                        if (pr != null) {
-                            pr.sendMessage(Message.translation(MSG_COMMON + ".buildingPickedUp"));
-                        }
-                        close();
-                    }
-                    case INVENTORY_FULL -> sendError(store, ref, Message.translation(MSG_COMMON + ".inventoryFull"));
-                    case FAILED -> sendError(store, ref, Message.translation(MSG_COMMON + ".pickupFailed"));
+                if (!ref.isValid()) return;
+                var player = store.getComponent(ref, PlayerRef.getComponentType());
+                if (player != null) {
+                    if (count > 0) player.sendMessage(Message.raw(count == 1 ? "Packed 1 decoration from your house first."
+                        : "Packed " + count + " decorations from your house first."));
+                    player.sendMessage(Message.translation(MSG_COMMON + ".buildingPickedUp"));
+                    com.hexvane.eterniamod.hub.HubPlotVisibilityOverlay.refreshIfEnabled(player, world, plugin);
                 }
-            }
-        );
+                if (!isDismissed()) close();
+            }, world);
+        });
     }
+
+    private boolean packing;
 
     private void sendError(@Nonnull Store<EntityStore> store, @Nonnull Ref<EntityStore> ref, @Nonnull Message message) {
         PlayerRef pr = store.getComponent(ref, PlayerRef.getComponentType());

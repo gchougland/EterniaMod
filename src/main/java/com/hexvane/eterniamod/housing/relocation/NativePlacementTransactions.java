@@ -355,6 +355,10 @@ public final class NativePlacementTransactions {
         instanceId = item.id();
         var store=snapshots(plugin);var before=store.load(new SnapshotFiles.Saved(item.nativeData().get("before"),item.nativeData().get("beforeHash")));var b=before.bounds();
         var placed = pickup.placed();
+        if (!world.isInThread()) {
+            var area = new com.hexvane.eterniamod.housing.PlotRect(b.minX(), b.minZ(), b.maxX()-b.minX(), b.maxZ()-b.minZ());
+            com.hexvane.eterniamod.housing.NativeClaimCoordinator.loadSections(world,area,b.minY(),b.maxY()).join();
+        }
         var first=obstructions(plugin,item,b,store,placed);
         if(!first.isEmpty()){var o=first.get(0);throw new IllegalStateException(name(plugin,o)+" stands in the way and has to be packed first.");}
         var placedAfter=store.load(new SnapshotFiles.Saved(item.nativeData().get("after"),item.nativeData().get("afterHash")));

@@ -731,8 +731,12 @@ public final class NativeClaimCoordinator {
     /** Loads every chunk section under {@code box} so its ground can be read and restored. Call on the world thread. */
     public static CompletableFuture<Void> loadGroundFor(World world,PlotRect box) { return loadGround(world,box); }
     private static CompletableFuture<Void> loadGround(World world,PlotRect box) {
+        return loadSections(world,box,ChunkUtil.MIN_Y,com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MAX_Y);
+    }
+    /** Loads columns first, then just the sections intersecting the requested vertical interval. */
+    public static CompletableFuture<Void> loadSections(World world,PlotRect box,int bottom,int topExclusive) {
         int minX=Math.floorDiv(box.x(),32),maxX=Math.floorDiv(box.endX()-1,32),minZ=Math.floorDiv(box.z(),32),maxZ=Math.floorDiv(box.endZ()-1,32);
-        int minY=Math.floorDiv(ChunkUtil.MIN_Y,32),maxY=Math.floorDiv(com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MAX_Y-1,32);
+        int minY=Math.floorDiv(bottom,32),maxY=Math.floorDiv(topExclusive-1,32);
         var columns=new ArrayList<CompletableFuture<?>>();
         for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++)columns.add(world.getChunkStore().getChunkReferenceAsync(ChunkUtil.indexChunk(x,z),GetChunkFlags.SET_TICKING));
         return CompletableFuture.allOf(columns.toArray(CompletableFuture[]::new)).thenCompose(v->{
