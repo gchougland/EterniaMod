@@ -81,8 +81,16 @@ for code,title,slot,armor,hide,mesh,texture,base in items:
   draw.polygon([(8,27),(10,29),(7,30),(6,29)],fill=(170,103,210))
   draw.line((7,28,8,27),fill=(255,215,239))
  if code=='Starweaver_Hat':
-  for x,y,r in [(88,115,3),(100,116,2),(112,19,2),(115,37,1),(20,28,2),(49,49,1)]:
-   thread([(x-r,y),(x+r,y)]);thread([(x,y-r),(x,y+r)])
+  # Stepped five-point embroidery with raised gold on the lit edge.
+  star=['....1....','....1....','...121...','111222111','.1222221.','..22222..','..22122..','.21...12.','.1.....1.']
+  small=['...1...','...1...','1112111','.12221.','..222..','..2.2..','.1...1.']
+  # An off-centre constellation on the exposed front panel, clear of crown folds.
+  for x,y,pattern in [(88,117,star),(98,113,small),(104,119,small)]:
+   for dy,row in enumerate(pattern):
+    for dx,stitch in enumerate(row):
+     pos=(x+dx-len(row)//2,y+dy-len(pattern)//2)
+     if stitch!='.' and im.getpixel(pos)[3]:
+      draw.point(pos,fill=color('brass',.96 if stitch=='1' and dy<5 else .70 if stitch=='2' else .49))
  if code=='Eclipse_Court_Trousers':
   # Braided piping down the outer thigh and a diamond clasp at the knee.
   thread([(2,13),(4,17),(2,21),(4,25),(2,29)])
