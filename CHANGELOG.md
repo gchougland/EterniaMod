@@ -126,6 +126,8 @@
 
 ### Fixed
 
+- Decoration and station previews stay ready while you aim at a valid spot on your plot.
+
 - The world portal shows which key opens its destination list.
 
 - If an item transfer cannot be confirmed when you join, its receipts are kept for the next recovery attempt.

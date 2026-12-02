@@ -1,6 +1,7 @@
 package com.hexvane.eterniamod.placement;
 
 import com.hexvane.eterniamod.housing.HousingCustody;
+import com.hexvane.eterniamod.housing.HousingAccess;
 import com.hexvane.eterniamod.domain.Owner;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.Rotation;
 import com.hypixel.hytale.server.core.universe.world.World;
@@ -28,16 +29,19 @@ public final class PropPlacementSession implements PrefabPreviewCacheHolder {
     public boolean previewAllowed(com.hexvane.eterniamod.EterniaModPlugin plugin,
             com.hexvane.eterniamod.hub.HubPlotRecord plot, java.util.UUID actor, long revision,
             com.hexvane.eterniamod.prop.PropDefinition definition) {
+        Owner owner = getCustodyOwner() == null ? HousingAccess.owner(plot) : getCustodyOwner();
+        if (!"guild_waygate".equals(definition.getId())) {
+            return HousingCustody.canNow(plugin, plot, actor, owner, HousingCustody.placementCapability(definition))
+                && (!"addition".equals(definition.getCategory()) || HousingAccess.canNow(plugin, plot, actor, "housing.addition"));
+        }
         if (previewAccess != null && !previewAccess.isDone()) return false;
         if (previewAccess == null || previewRevision != revision || System.nanoTime() >= previewExpires) {
             var snapshot = plot.snapshot();
-            var owner = getCustodyOwner() == null ? com.hexvane.eterniamod.housing.HousingAccess.owner(plot) : getCustodyOwner();
             previewRevision = revision;
             previewExpires = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
             previewAccess = com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(plugin.getServices(), () ->
                 plugin.getServices().batch(() -> HousingCustody.can(plugin,snapshot,actor,owner,HousingCustody.placementCapability(definition))
-                    && (!"addition".equals(definition.getCategory()) || com.hexvane.eterniamod.housing.HousingAccess.can(plugin,snapshot,actor,"housing.addition"))
-                    && (!"guild_waygate".equals(definition.getId()) || com.hexvane.eterniamod.runtime.GuildWaygate.canPlace(plugin,snapshot,owner))))
+                    && com.hexvane.eterniamod.runtime.GuildWaygate.canPlace(plugin,snapshot,owner)))
                 .exceptionally(failure -> false);
         }
         return previewAccess.getNow(false);
