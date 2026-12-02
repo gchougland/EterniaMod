@@ -347,7 +347,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             rows.add(Row.card("Fix my plot", "Something did not finish. Nothing is lost.", "Fix", "home_fix:" + side, "eternia:guild_voucher/fix"));
         rows.add(Row.card(guild ? "Go to plot" : "Go home", guild ? "Travel to its edge" : "Travel to your default plot", "Go", "home_go:" + side, "eternia:plot/visit"));
         if (cells > 0) rows.add(Row.card("Add a hexagon", productionCells == 0 ? "Place your free production hexagon"
-            : "House or production. " + settings.priceText(settings.expansionPrice(cells)), "Open map", "home_add:" + side, "eternia:plot/add"));
+            : "Choose a hexagon to see its price", "Open map", "home_add:" + side, "eternia:plot/add"));
         if (cells > 0) rows.add(Row.card("Sell a hexagon", "Choose a hexagon to see its refund", "Sell", "home_sell:" + side, "eternia:coins/sell"));
         rows.add(Row.card("Move plot", "Uses one move credit", "Move", "home_move:" + side, "eternia:move/plot"));
         rows.add(Row.card("Pack plot", "Uses one move credit", "Pack", "home_packplot:" + side, "eternia:move/pack"));
@@ -781,7 +781,21 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 rows.add(Row.info("Press O any time to reopen your Journal. Choose Home, then Houses to place your starter house."));
                 rows.add(Row.info("To grow crops, open Home and choose Add a hexagon. Select Production and claim a green hexagon beside your plot. Your first production hexagon is free."));
                 rows.add(Row.info("Stand on your production hexagon. In Home, choose Modules, find the Crop Plot and choose Place. Use the station to work by hand and collect what it makes."));
-                rows.add(Row.info("Working by hand gives you extra goods. Each station has its own daily limit. Once you reach it, come back tomorrow for more."));
+                rows.add(Row.info("Your Crop Plot grows crops and your Mine Shaft produces ore while you are online in any world. When a station fills up, collect its goods to make room for more."));
+                rows.add(Row.info("Each time you work a station by hand, you get extra goods and it produces 1% more for the rest of the day. Each station has its own daily limit."));
+                var rules = com.hexvane.eterniamod.hexplots.PlotRules.current();
+                var personal = rules.player();
+                rows.add(Row.info(String.format(java.util.Locale.US,
+                    "You can own up to %d personal plots. Your first is free. Each extra plot costs %,d Crowns, or you can use a plot voucher.",
+                    personal.maxPlots(),personal.extraPlotCrowns())));
+                rows.add(Row.info(String.format(java.util.Locale.US,
+                    "Each plot has room for %d house hexagons and %d production hexagons. After your free hexagons, each house hexagon costs %,d Crowns and each production hexagon costs %,d.",
+                    personal.houseMax(),personal.productionMax(),personal.houseCrowns(),personal.productionCrowns())));
+                rows.add(Row.info("Claim the level 10 reward on the free Foundations pass for one more free production hexagon on each personal plot."));
+                rows.add(Row.info(String.format(java.util.Locale.US,
+                    "Each production hexagon has room for %d stations. On each personal plot, you can place up to %d of each kind.",
+                    personal.unitsPerHexagon(),personal.samePerPlot())));
+                rows.add(Row.info("Open Production in your Journal and choose Leaderboards to see how your Mine Shaft or Crop Plot ranks."));
                 if (request.desk == Desk.JOURNAL && housing == null) rows.add(Row.info("Visit Bramble Hearthleaf in the Hub to claim your free plot."));
                 yield new View("Housing Ledger", "Build and personalize your home. Purchases and placement tokens stay linked to your account.", rows, noFields(),
                     request.desk == Desk.JOURNAL

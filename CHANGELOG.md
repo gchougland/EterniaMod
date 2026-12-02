@@ -10,7 +10,7 @@
 
 - Earn free titles by defeating their listed creatures. Kills already in your Records count when you sign in.
 
-- Bramble now walks you through placing your first Crop Plot and explains how to work it by hand.
+- Bramble walks you through placing your first Crop Plot. Her housing guide explains land prices, station limits, the daily work bonus and the free season reward.
 
 - During beta, approved creators can receive extra play Crowns when they sign in.
 
