@@ -33,6 +33,7 @@ public final class DiscoveryBootstrap implements AutoCloseable {
     private final HousingInfrastructure infrastructure;
     private final DiscoveryRegistry registry;
     private final LocalDiscoveryRegistry localExamples;
+    private final Set<UUID> collecting = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private volatile boolean closed;
     public DiscoveryBootstrap(EterniaModPlugin plugin,EterniaServices services,HousingInfrastructure infrastructure,Path definitionsFile)throws IOException {
         this.plugin=Objects.requireNonNull(plugin);this.services=Objects.requireNonNull(services);this.infrastructure=Objects.requireNonNull(infrastructure);registry=DiscoveryRegistry.load(definitionsFile);
@@ -66,12 +67,43 @@ public final class DiscoveryBootstrap implements AutoCloseable {
         String nativeBlock=blockId(world,position);if(nativeBlock==null)throw new IllegalStateException("The discovery block is not loaded");
         double distance=transform.getPosition().distanceSquared(position.x+.5,position.y+.5,position.z+.5);
         var evidence=new DiscoveryService.Evidence(world.getWorldConfig().getUuid(),world.getName(),position.x,position.y,position.z,nativeBlock,entity.getGameMode()==GameMode.Adventure,adventureWorld(world.getName()),distance);
-        var result=services.discoveries().redeem(player.getUuid(),definition,evidence);
+        UUID actor = player.getUuid();
+        if (!collecting.add(actor)) {
+            player.sendMessage(Message.raw("Your discovery is still being saved."));
+            return;
+        }
+        var originalPage = entity.getPageManager().getCustomPage();
+        try {
+            com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(services,
+                () -> services.discoveries().redeem(actor,definition,evidence)).whenComplete((result,failure) -> {
+                    collecting.remove(actor);
+                    if (closed || !world.isAlive()) return;
+                    world.execute(() -> {
+                        if (closed || !ref.isValid() || !ref.equals(player.getReference())
+                            || !world.getWorldConfig().getUuid().equals(player.getWorldUuid())) return;
+                        if (failure != null) {
+                            Throwable cause = failure;
+                            while (cause.getCause() != null) cause = cause.getCause();
+                            if (!(cause instanceof DomainException)) plugin.getLogger().atWarning().withCause(cause).log("Discovery could not be saved");
+                            player.sendMessage(Message.raw(cause instanceof DomainException ? cause.getMessage() : "Your discovery could not be saved. Try again."));
+                            return;
+                        }
+                        var current = ref.getStore().getComponent(ref,Player.getComponentType());
+                        if (current != null) showResult(ref,player,result,current.getPageManager().getCustomPage()==originalPage);
+                    });
+                });
+        } catch (RuntimeException unavailable) {
+            collecting.remove(actor);
+            throw unavailable;
+        }
+    }
+    private void showResult(Ref<EntityStore> ref,PlayerRef player,DiscoveryService.Result result,boolean showPage) {
         String label=label(result.reward().contentId());boolean quantity=result.reward().kind()==OwnershipService.Kind.QUANTITY;
         String title=result.firstCollection()?(quantity?"Housing token collected":"Content unlocked"):"Discovery already collected";
         String description=result.firstCollection()?(quantity?result.reward().quantity()+" × "+label+" was added to your owned collection.":label+" is now unlocked."):"You have already collected this discovery. Your reward remains recorded on your account.";
         player.sendMessage(Message.raw(title+". "+description));
-        ChoicePage.open(ref,buffer.getStore(),player,title,description,List.of(new ChoicePage.Choice(label,"Continue exploring",(r,s)->{
+        if (!showPage) return;
+        ChoicePage.open(ref,ref.getStore(),player,title,description,List.of(new ChoicePage.Choice(label,"Continue exploring",(r,s)->{
             var component=s.getComponent(r,Player.getComponentType());if(component!=null)component.getPageManager().setPage(r,s,Page.None);
         })));
     }
