@@ -36,7 +36,7 @@ public final class PropPlacementValidator {
             return "notYourPlot";
         }
         if(def.getId().equals("guild_waygate")&&!com.hexvane.eterniamod.runtime.GuildWaygate.canPlace(plugin,plot,com.hexvane.eterniamod.housing.HousingAccess.owner(plot),preview))return "notYourPlot";
-        if (def.getCategory().equals("addition") && !(preview?com.hexvane.eterniamod.housing.HousingAccess.previewCan(plugin,plot,playerUuid,"housing.addition"):com.hexvane.eterniamod.housing.HousingAccess.can(plugin,plot,playerUuid,"housing.addition"))) return "notYourPlot";
+        if (def.getCategory().equals("addition") && !(preview?com.hexvane.eterniamod.housing.HousingAccess.canNow(plugin,plot,playerUuid,"housing.addition"):com.hexvane.eterniamod.housing.HousingAccess.can(plugin,plot,playerUuid,"housing.addition"))) return "notYourPlot";
         return geometry(world,plot,previewSignAnchor,prefabYaw,def);
     }
 

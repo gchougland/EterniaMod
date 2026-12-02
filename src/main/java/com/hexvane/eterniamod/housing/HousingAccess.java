@@ -21,17 +21,13 @@ public final class HousingAccess {
         return services.journal().unfinished().stream().anyMatch(op->op.owner().equals(owner)&&op.blocksHousing());
     }
     private static final java.util.Set<String> USE_DURING_LOCK=java.util.Set.of("housing.door.use","housing.bed.use","housing.bench.use");
-    private record AccessKey(Owner owner,UUID property,UUID player,String capability,boolean guest){}
-    public static boolean can(EterniaModPlugin plugin,HubPlotRecord plot,UUID player,String capability){return check(plugin,plot,player,capability,false);}
-    /** Advisory grid/overlay only. Every native mutation still calls can with fresh records. */
-    public static boolean previewCan(EterniaModPlugin plugin,HubPlotRecord plot,UUID player,String capability){return check(plugin,plot,player,capability,true);}
-    private static boolean check(EterniaModPlugin plugin,HubPlotRecord plot,UUID player,String capability,boolean preview){
+    public static boolean can(EterniaModPlugin plugin,HubPlotRecord plot,UUID player,String capability){
         Owner owner=owner(plot);var property=plot.getPlotId();
         boolean guest=capability.equals("housing.door.use")&&com.hexvane.eterniamod.inventory.ui.NativeShopTravel.isGuest(player,plot);
         // Doors, beds and benches change nothing a recovery depends on, so an unfinished operation never shuts you out.
         boolean use=USE_DURING_LOCK.contains(capability);
-        var services=plugin.getServices();java.util.function.Supplier<Boolean> read=()->allowed(services,owner,property,player,capability,use,guest);
-        return preview?services.readView(new AccessKey(owner,property,player,capability,guest),java.time.Duration.ofSeconds(5),read):services.batch(read);
+        var services=plugin.getServices();
+        return services.batch(()->allowed(services,owner,property,player,capability,use,guest));
     }
 
     /**

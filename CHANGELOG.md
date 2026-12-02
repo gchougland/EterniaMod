@@ -128,6 +128,8 @@
 
 ### Fixed
 
+- House and addition previews now use your current plot permissions as you move them.
+
 - Opening a house preview now lets play continue while your house styles are checked.
 
 - Selling a housing hexagon causes a shorter pause for other players, especially when the plot has several hexagons.

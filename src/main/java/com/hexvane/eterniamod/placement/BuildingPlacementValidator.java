@@ -75,7 +75,7 @@ public final class BuildingPlacementValidator {
     }
     public static String preview(World world,HubPlotManager plotManager,HubPlotRecord plot,UUID playerUuid,Vector3i previewSignAnchor,Rotation prefabYaw,BuildingDefinition def,EterniaModPlugin plugin){return validateInternal(world,plotManager,plot,playerUuid,previewSignAnchor,prefabYaw,def,plugin,true);}
     private static String validateInternal(World world,HubPlotManager plotManager,HubPlotRecord plot,UUID playerUuid,Vector3i previewSignAnchor,Rotation prefabYaw,BuildingDefinition def,EterniaModPlugin plugin,boolean preview){
-        if (!(preview?com.hexvane.eterniamod.housing.HousingAccess.previewCan(plugin,plot,playerUuid,"housing.structure"):com.hexvane.eterniamod.housing.HousingAccess.can(plugin,plot,playerUuid,"housing.structure"))) {
+        if (!(preview?com.hexvane.eterniamod.housing.HousingAccess.canNow(plugin,plot,playerUuid,"housing.structure"):com.hexvane.eterniamod.housing.HousingAccess.can(plugin,plot,playerUuid,"housing.structure"))) {
             return "notYourPlot";
         }
         if (plot.hasBuilding()) {
