@@ -112,6 +112,24 @@ public final class PropPackageCommit {
             }
             if (prop == null) return Message.translation("eterniamod_common.eterniamod.common.noPropHere");
             UUID id = prop.getInstanceId();
+            if (com.hexvane.eterniamod.production.ProductionRuntime.professionOf(prop.getPropId()) != null) {
+                var alreadyPacked = plugin.getServices().provenance().find(id)
+                    .filter(item -> item.state().equals("PACKED") && item.propertyId().equals(snapshot.getPlotId())
+                        && item.contentId().equals("eternia:prop/" + prop.getPropId()));
+                if (alreadyPacked.isPresent()) {
+                    // An older failed tier upgrade could leave only the plot entry after a completed pickup.
+                    com.hexvane.eterniamod.housing.HousingCustody.require(plugin,snapshot,playerUuid,alreadyPacked.get().owner(),
+                        com.hexvane.eterniamod.housing.HousingCustody.PACK);
+                    PropWork.world(world, () -> {
+                        validate.run();
+                        if (plotManager.getPlot(snapshot.getPlotId()) != live || !live.getProps().contains(prop))
+                            throw new IllegalStateException("The station has moved.");
+                        plotManager.removeProp(live,id);
+                        return plotManager.saveAsync();
+                    }).join();
+                    return Message.raw("Your station is already packed. You can place it again from your Collection.");
+                }
+            }
             var operation = NativePlacementTransactions.pickup(plugin,world,snapshot,playerUuid,id,validate);
             try {
                 PropWork.world(world, () -> {

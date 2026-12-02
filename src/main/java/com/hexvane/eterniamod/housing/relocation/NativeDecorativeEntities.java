@@ -34,7 +34,7 @@ public final class NativeDecorativeEntities {
     private NativeDecorativeEntities() {}
     private static final Set<String> REQUIRED=Set.of("PreventItemMerging","Prop","Transform","UUID","PreventPickup","EntityScale","Item","PrefabCopyable");
     /** BlockEntity shows a block model; HeadRotation is how an item display faces; Frozen keeps either from moving. */
-    private static final Set<String> OPTIONAL=Set.of("BlockEntity","HeadRotation","Frozen");
+    private static final Set<String> OPTIONAL=Set.of("BlockEntity","HeadRotation","Frozen","Invulnerable");
     private static final Set<String> PERSISTENT;
     static {var keys=new HashSet<>(REQUIRED);keys.addAll(OPTIONAL);keys.add("EterniaPlacedInstance");PERSISTENT=Set.copyOf(keys);}
 
@@ -51,6 +51,7 @@ public final class NativeDecorativeEntities {
         for(var key:List.of("X","Y","Z"))if(!Double.isFinite(transform.getDocument("Position").getNumber(key).doubleValue()))throw new IllegalStateException("Invalid decorative entity position");
         for(var key:List.of("Pitch","Yaw","Roll"))if(!Double.isFinite(transform.getDocument("Rotation").getNumber(key).doubleValue()))throw new IllegalStateException("Invalid decorative entity rotation");
         if(components.containsKey("HeadRotation"))for(var key:List.of("Pitch","Yaw","Roll"))if(!Double.isFinite(components.getDocument("HeadRotation").getDocument("Rotation").getNumber(key).doubleValue()))throw new IllegalStateException("Invalid decorative entity rotation");
+        if(components.containsKey("Invulnerable")&&!components.getDocument("Invulnerable").isEmpty())throw new IllegalStateException("Invulnerable is a tag with no data");
         if(components.containsKey("Frozen")&&!components.getDocument("Frozen").isEmpty())throw new IllegalStateException("Frozen is a tag with no data");
     }
 

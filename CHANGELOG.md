@@ -64,6 +64,8 @@
 
 ### Fixed
 
+- Production stations keep their identity when upgraded. If an old upgrade left an empty station on your plot, use the packing wand to clear its spot.
+
 - Packing a production station stops it immediately, including when you pack the whole plot or sell its hexagon.
 
 - The Rush bar follows the station you are working, even when other stations are nearby.

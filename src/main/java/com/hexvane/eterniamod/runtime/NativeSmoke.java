@@ -176,11 +176,19 @@ public final class NativeSmoke {
                 if (previous != null && !previous.equals(instance)) throw new IllegalStateException("Station identity changed on replacement");
                 previous = instance;
                 var runtime = com.hexvane.eterniamod.production.ProductionRuntime.get();
-                PropWork.world(world, () -> {
-                    com.hexvane.eterniamod.production.ProductionRuntime.placed(plugin,world,plot,instance,farm,null);
-                    return null;
-                });
+                PropWork.world(world, () -> com.hexvane.eterniamod.production.ProductionRuntime.placed(plugin,world,plot,instance,farm,null)).join();
                 var station = runtime.stationsOf(property).stream().filter(s -> instance.equals(s.id())).findFirst().orElseThrow();
+                if (i == 0) {
+                    synchronized (station) { station.progress().level = 25; }
+                    if (!underStorageContention(plugin,world,actor,property, () -> runtime.showTier(world,station,actor))
+                            || station.row.tierShown != 3 || !services.provenance().find(instance).orElseThrow().state().equals("PLACED"))
+                        throw new IllegalStateException("Level 25 Crop Plot lost its building or its identity");
+                } else {
+                    // Reproduce an old interrupted upgrade: custody is packed, but its plot entry survived.
+                    var snapshot = PropWork.world(world,plot::snapshot);
+                    var op = NativePlacementTransactions.pickup(plugin,world,snapshot,actor,instance);
+                    NativePlacementTransactions.complete(plugin,op);
+                }
                 underStorageContention(plugin,world,actor,property, () ->
                     com.hexvane.eterniamod.placement.PropPackageCommit.packOnPlot(plugin,world,manager,plot,
                         plot.snapshot(),actor,plot.getProps().getFirst(),() -> {},custody -> false));

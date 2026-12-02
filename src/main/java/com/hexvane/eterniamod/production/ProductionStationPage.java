@@ -323,7 +323,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             if (runtime.rebuild(station)) {
                 ProductionActions.sound(playerRef, "SFX_Discovery_Z1_Medium");
                 ProductionHud.banner(playerRef, "RENOWN", "Rebuilt from level 1 with a new star", 4);
-                runtime.visuals.showTier(world, station, playerRef.getUuid());
+                runtime.showTier(world, station, playerRef.getUuid());
             }
         }
         rebuild();
@@ -336,7 +336,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         synchronized (station) { tier = ProductionMath.tier(runtime.rules, station.row.progress.level); }
         ProductionActions.sound(playerRef, "SFX_Discovery_Z1_Medium");
         ProductionHud.banner(playerRef, p.station().toUpperCase() + " REACHED TIER " + tier, p.good(tier).name() + " unlocked. Output doubled", 5);
-        runtime.visuals.showTier(world, station, playerRef.getUuid());
+        runtime.showTier(world, station, playerRef.getUuid());
     }
 
     @Override

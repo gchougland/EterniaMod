@@ -226,10 +226,10 @@ public final class ProductionRuntime implements AutoCloseable {
     // ---- placing and packing ----
 
     /** World thread, from the placement code once a station stands. */
-    public static void placed(EterniaModPlugin plugin, World world, HubPlotRecord plot, UUID instanceId, PropDefinition def, PlayerRef actor) {
+    public static java.util.concurrent.CompletableFuture<Boolean> placed(EterniaModPlugin plugin, World world, HubPlotRecord plot, UUID instanceId, PropDefinition def, PlayerRef actor) {
         ProductionRuntime runtime = active;
         String profession = professionOf(def.getId());
-        if (runtime == null || profession == null || runtime.professions.get(profession) == null) return;
+        if (runtime == null || profession == null || runtime.professions.get(profession) == null) return java.util.concurrent.CompletableFuture.completedFuture(false);
         Station s = runtime.stations.computeIfAbsent(instanceId, id -> { var row = new StationRow(); row.id = id; row.progress.profession = profession; return new Station(row); });
         synchronized (s) {
             s.row.owner = HousingAccess.owner(plot) == null ? "" : HousingAccess.owner(plot).key();
@@ -243,8 +243,8 @@ public final class ProductionRuntime implements AutoCloseable {
         runtime.visuals.locate(world, s);
         runtime.save(s);
         // A station that was packed at a higher tier and placed turned comes back as the first look: put its own back.
-        runtime.visuals.showTier(world, s, actor == null ? null : actor.getUuid());
         runtime.visuals.placedEffect(world, s);
+        return runtime.showTier(world, s, actor == null ? null : actor.getUuid());
     }
 
     /** World thread, once a station has been packed away. Its progress is kept for when it is placed again. */
@@ -393,6 +393,11 @@ public final class ProductionRuntime implements AutoCloseable {
     public int energyLeft(Station s) {
         PlotState plot = plot(s.row.plot);
         synchronized (plot) { return plot.row.plot.energyLeft(rules, today()); }
+    }
+
+    /** Apply a changed station tier from its owning world, completing after the saved replacement. */
+    public java.util.concurrent.CompletableFuture<Boolean> showTier(World world, Station station, UUID actor) {
+        return visuals.showTier(world,station,actor);
     }
 
     /** Buys levels. Returns {levels bought, milestones crossed}. */

@@ -39,6 +39,13 @@ public final class PropWork {
         }
     }
 
+    /** Hold custody across pickup and replacement when the source inventory is only known on the worker. */
+    public static <T> T withInventory(com.hexvane.eterniamod.domain.Owner owner, Callable<T> action) throws Exception {
+        if (!inventories.add(owner)) throw new IllegalStateException("A decoration change is in progress. Try again in a moment.");
+        try { return action.call(); }
+        finally { inventories.remove(owner); }
+    }
+
     static String message(Throwable error) {
         while (error instanceof CompletionException && error.getCause() != null) error = error.getCause();
         return error.getMessage() == null ? "The decoration change did not finish." : error.getMessage();

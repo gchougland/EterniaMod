@@ -5,6 +5,9 @@ import com.hexvane.eterniamod.hub.HubPlotProp;
 import com.hexvane.eterniamod.hub.HubPlotRecord;
 import com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions;
 import com.hexvane.eterniamod.placement.PropPackHighlight;
+import com.hexvane.eterniamod.placement.PropWork;
+import com.hexvane.eterniamod.housing.relocation.NativeDecorativeEntities;
+import java.util.concurrent.CompletableFuture;
 import com.hexvane.eterniamod.prefab.PrefabResolveUtil;
 import com.hexvane.eterniamod.production.ProductionRuntime.Station;
 import com.hypixel.hytale.component.AddReason;
@@ -348,40 +351,84 @@ final class StationVisuals {
      * new one in the same spot, through the same safe steps as any decoration. If something stands in the way the old
      * look stays and the player is told what to move.
      */
-    boolean showTier(World world, Station s, UUID actor) {
+    CompletableFuture<Boolean> showTier(World world, Station s, UUID actor) {
         int want;
         synchronized (s) { want = ProductionMath.tier(runtime.rules, s.row.progress.level); }
-        if (want == s.row.tierShown || !s.located) return false;
+        if (want == s.row.tierShown || !s.located || s.busy) return CompletableFuture.completedFuture(false);
         var plugin = runtime.plugin;
-        HubPlotRecord plot = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin).getPlot(s.row.plot);
+        var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
+        HubPlotRecord plot = manager.getPlot(s.row.plot);
         HubPlotProp prop = prop(world, s);
-        IPrefabBuffer buffer = PrefabResolveUtil.resolvePrefabBuffer(runtime.profession(s).prefabFile(want, StationPlacement.shallow(runtime.profession(s), s.y)));
-        if (plot == null || prop == null || buffer == null) return false;
+        boolean shallow = StationPlacement.shallow(runtime.profession(s), s.y);
+        var profession = runtime.profession(s);
+        var buffer = PrefabResolveUtil.resolvePrefabBuffer(profession.prefabFile(want, shallow));
+        var previous = PrefabResolveUtil.resolvePrefabBuffer(profession.prefabFile(s.row.tierShown, shallow));
+        if (plot == null || prop == null || buffer == null || previous == null) return CompletableFuture.completedFuture(false);
         UUID who = actor != null ? actor : plot.getOwnerUuid();
-        if (who == null) return false;
+        if (who == null) return CompletableFuture.completedFuture(false);
+        var snapshot = plot.snapshot();
+        var origin = new Vector3i(prop.getAnchorX(), prop.getAnchorY(), prop.getAnchorZ());
+        var yaw = prop.resolveRotationYaw();
+        Runnable validate = () -> {
+            if (manager.getPlot(snapshot.getPlotId()) != plot || !plot.getProps().contains(prop)
+                    || !java.util.Objects.equals(plot.getOwnerUuid(),snapshot.getOwnerUuid())
+                    || !java.util.Objects.equals(plot.getGuildOwnerUuid(),snapshot.getGuildOwnerUuid())
+                    || !java.util.Objects.equals(plot.getAttachedGuildUuid(),snapshot.getAttachedGuildUuid()))
+                throw new IllegalStateException("The station or plot changed. Try again.");
+        };
         s.busy = true;
         hide(world, s);
-        try {
-            var custody = plugin.getServices().provenance().find(s.row.id).orElseThrow().owner();
-            UUID packed = NativePlacementTransactions.pickup(plugin, world, plot, null, s.row.id);
-            NativePlacementTransactions.complete(plugin, packed);
-            var placed = NativePlacementTransactions.place(plugin, world, plot, who, prop.getPropId(),
-                new Vector3i(prop.getAnchorX(), prop.getAnchorY(), prop.getAnchorZ()), prop.resolveRotationYaw(), buffer, false, custody, true, true);
-            NativePlacementTransactions.complete(plugin, placed.operation());
-            if (!placed.instanceId().equals(s.row.id)) plugin.getLogger().atWarning().log("Station %s came back as %s after a tier change", s.row.id, placed.instanceId());
+        return PropWork.submit(who, snapshot.getPlotId(), () -> {
+            var custody = plugin.getServices().provenance().find(s.id()).orElseThrow().owner();
+            return PropWork.withInventory(custody, () -> {
+                PropWork.world(world, () -> {
+                    validate.run();
+                    NativeDecorativeEntities.prepare(buffer,yaw,s.id(),prop.getPropId(),false);
+                    return null;
+                });
+                UUID pickup = NativePlacementTransactions.pickup(plugin, world, snapshot, who, s.id(),validate);
+                NativePlacementTransactions.complete(plugin, pickup);
+                NativePlacementTransactions.Placed replacement;
+                try {
+                    replacement = NativePlacementTransactions.place(plugin,world,snapshot,who,prop.getPropId(),
+                        origin,yaw,buffer,false,custody,true,true,validate,s.id());
+                } catch (Exception refused) {
+                    try {
+                        var restored = NativePlacementTransactions.place(plugin,world,snapshot,who,prop.getPropId(),
+                            origin,yaw,previous,false,custody,true,false,validate,s.id());
+                        NativePlacementTransactions.complete(plugin,restored.operation());
+                    } catch (Exception rollback) {
+                        refused.addSuppressed(rollback);
+                        // When replacement failed before any world write the instance really is packed.
+                        // Remove the stale plot entry so the player can place their saved copy again.
+                        var authority = plugin.getServices().provenance().find(s.id()).orElseThrow();
+                        if ("PACKED".equals(authority.state()) && !com.hexvane.eterniamod.housing.HousingAccess.locked(plugin,snapshot)) {
+                            PropWork.world(world, () -> {
+                                validate.run();
+                                manager.removeProp(plot,s.id());
+                                return manager.saveAsync();
+                            }).join();
+                        }
+                    }
+                    throw refused;
+                }
+                NativePlacementTransactions.complete(plugin,replacement.operation());
+                return true;
+            });
+        }).handleAsync((changed, failure) -> {
+            s.busy = false;
+            if (failure != null) {
+                plugin.getLogger().atWarning().withCause(failure).log("Could not rebuild station %s",s.id());
+                ProductionFeedback.lookKept(runtime,s,s.row.placed ? "Check the space around your station and try again." : "Place the station again from your Collection.");
+                return false;
+            }
             synchronized (s) { s.row.tierShown = want; s.dirty = true; }
             runtime.save(s);
             Store<EntityStore> store = world.getEntityStore().getStore();
             ParticleUtil.spawnParticleEffect("Teleport", pitAt(s).add(0, 1.5, 0), store);
             ParticleUtil.spawnParticleEffect("Block_Break_Dust", pitAt(s), store);
             return true;
-        } catch (Exception refused) {
-            plugin.getLogger().atInfo().log("Station %s keeps its old look: %s", s.row.id, refused.getMessage());
-            ProductionFeedback.lookKept(runtime, s, refused.getMessage());
-            return false;
-        } finally {
-            s.busy = false;
-        }
+        },world);
     }
 
     // ---- copies ----

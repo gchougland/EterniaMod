@@ -108,7 +108,7 @@ public final class StationAdminCommand extends AbstractCommandCollection {
                 case "open" -> ProductionActions.use(runtime, world, ref, store, player, s, "OPEN");
                 case "max" -> {
                     int[] bought = runtime.upgrade(s, 10_000);
-                    if (bought[1] > 0) runtime.visuals.showTier(world, s, player.getUuid());
+                    if (bought[1] > 0) runtime.showTier(world, s, player.getUuid());
                 }
                 default -> {}
             }
