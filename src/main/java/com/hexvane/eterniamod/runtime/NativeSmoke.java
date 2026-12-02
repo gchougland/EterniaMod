@@ -57,6 +57,23 @@ public final class NativeSmoke {
                 if(com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSystem.getAssetMap().getAsset(id)==null||com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSpawner.getAssetMap().getAsset(id+"_Spawner")==null)throw new IllegalStateException("Mote boundary assets failed native loading: "+id);
             }
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_BORDER_ASSETS_PASS: all mote systems and spawners loaded");
+            if ("boss-prize".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                var services=plugin.getServices();
+                var winner=UUID.randomUUID();
+                services.welcomePlayer(winner,"ContestWinner");
+                var tally=new com.hexvane.eterniamod.stats.StatsTally();
+                tally.boss(new com.hexvane.eterniamod.stats.StatsTally.BossKill(winner,"arena","gobliterator","hard",java.time.Instant.now()));
+                services.stats().apply(tally.drain());
+                var commands=com.hypixel.hytale.server.core.command.system.CommandManager.get();
+                var sender=com.hypixel.hytale.server.core.console.ConsoleSender.INSTANCE;
+                for(String mode:List.of("preview","award","award")){
+                    commands.handleCommand(sender,"e admin bossprize "+mode+" gobliterator hard 100").join();
+                    long balance=services.premium().balance(winner).available();
+                    if(balance!=(mode.equals("preview")?0:100))throw new AssertionError("Unexpected Crown balance after "+mode+": "+balance);
+                }
+                plugin.getLogger().atInfo().log("ETERNIA_BOSS_PRIZE_PASS");
+                return;
+            }
             if ("hub-signs".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 for (var npc : com.hexvane.eterniamod.setup.HubNpcIdentity.values()) {
                     String id = npc.role() + "_BuildingSign";
