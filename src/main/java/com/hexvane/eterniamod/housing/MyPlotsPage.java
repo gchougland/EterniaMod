@@ -149,7 +149,10 @@ public final class MyPlotsPage {
                         actions.add(new ChoicePage.Choice("Save this plot for later using one move credit", "Pack plot",
                             (rr,ss) -> confirmMove(plugin,rr,ss,player,entry,name,credits,false)));
                     }
-                }else if(slot.state()==HousingService.State.PACKED)actions.add(new ChoicePage.Choice("Restore your saved plot in a new location","Place packed plot",(rr,ss)->com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin,rr,ss,player,owner.kind()==Owner.Kind.GUILD)));
+                }else if(slot.state()==HousingService.State.PACKED)actions.add(new ChoicePage.Choice("Restore your saved plot in a new location","Place packed plot",(rr,ss)->{
+                    if(location!=null && location.isHex())com.hexvane.eterniamod.claimmap.ClaimMapRoutes.restore(plugin,rr,ss,player,guild,slot.operationId());
+                    else com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin,rr,ss,player,guild);
+                }));
                 actions.add(new ChoicePage.Choice("Update the saved state of this property","Refresh",(rr,ss)->open(plugin,rr,ss,player)));
                 ChoicePage.open(r,s,player,name,where+"\n"+(slot.state()==HousingService.State.ACTIVE?"The land is already claimed, even if a house has not been placed yet.":"State: "+slot.state()+". Unfinished operations retain your belongings; an administrator can inspect operation "+slot.operationId()+"."),actions);
             }));

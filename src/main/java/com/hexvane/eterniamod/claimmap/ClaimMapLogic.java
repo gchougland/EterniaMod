@@ -45,7 +45,13 @@ public final class ClaimMapLogic {
      */
     public record Account(UUID player, UUID guild, boolean mayClaimEstate, int members, boolean upgradedPersonal, boolean upgradedEstate,
                           HousingService.State personal, HousingService.State estate, PlotCells packedPersonal, PlotCells packedEstate,
-                          int personalPlots, int estatePlots) {
+                          int personalPlots, int estatePlots, UUID personalOperation, UUID estateOperation) {
+        public Account(UUID player, UUID guild, boolean mayClaimEstate, int members, boolean upgradedPersonal, boolean upgradedEstate,
+                       HousingService.State personal, HousingService.State estate, PlotCells packedPersonal, PlotCells packedEstate,
+                       int personalPlots, int estatePlots) {
+            this(player, guild, mayClaimEstate, members, upgradedPersonal, upgradedEstate, personal, estate, packedPersonal, packedEstate,
+                personalPlots, estatePlots, null, null);
+        }
         public Account(UUID player, UUID guild, boolean mayClaimEstate, int members, boolean upgradedPersonal, boolean upgradedEstate,
                        HousingService.State personal, HousingService.State estate, PlotCells packedPersonal, PlotCells packedEstate) {
             this(player, guild, mayClaimEstate, members, upgradedPersonal, upgradedEstate, personal, estate, packedPersonal, packedEstate,

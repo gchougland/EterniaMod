@@ -10,20 +10,23 @@ import java.util.UUID;
  */
 record ClaimEligibility(UUID actor,HousingRules.Scope scope,boolean paid,UUID guild,Owner owner,
                         HousingService.Slot slot,HousingService.ClaimLocation location,
-                        boolean canClaim,boolean hasUpgrade,int members,int plots,boolean busy) {
+                        boolean canClaim,boolean hasUpgrade,int members,int plots,boolean busy, java.util.Set<UUID> propertyIds) {
     static ClaimEligibility load(EterniaServices services,UUID actor,HousingRules.Scope scope,boolean paid){
+        return load(services,actor,scope,paid,null);
+    }
+    static ClaimEligibility load(EterniaServices services,UUID actor,HousingRules.Scope scope,boolean paid,UUID packedOperation){
         return services.batch(()->{
             UUID guild=scope==HousingRules.Scope.PUBLIC?null:services.guilds().membership(actor).map(GuildService.Membership::guildId).orElse(null);
             Owner owner=scope==HousingRules.Scope.GUILD_ROOT&&guild!=null?Owner.guild(guild):Owner.player(actor);
             var all=services.housing().slots(owner);
-            var slot=all.stream().filter(s->s.state()==HousingService.State.PACKED).findFirst().orElse(null);
+            var slot=HousingService.packedSlot(all,packedOperation).orElse(null);
             boolean busy=all.stream().anyMatch(s->s.state()!=HousingService.State.PACKED&&s.state()!=HousingService.State.ACTIVE);
             var location=slot==null?null:services.housing().property(slot.propertyId()).map(HousingService.Property::location).orElse(null);
             // The guild's first plot is claimed by whoever may claim for it; later ones are bought with guild Crowns.
             boolean canClaim=scope!=HousingRules.Scope.GUILD_ROOT||guild!=null&&(services.guilds().can(actor,guild,"housing.claim")||!all.isEmpty()&&services.guilds().can(actor,guild,GuildCrownService.SPEND));
             boolean upgraded=!paid||services.ownership().owns(owner,scope==HousingRules.Scope.GUILD_ROOT?"eternia:plot/guild_64":"eternia:plot/personal_32");
             int members=scope==HousingRules.Scope.GUILD_ROOT&&guild!=null?services.guilds().roster(actor).size():0;
-            return new ClaimEligibility(actor,scope,paid,guild,owner,slot,location,canClaim,upgraded,members,all.size(),busy);
+            return new ClaimEligibility(actor,scope,paid,guild,owner,slot,location,canClaim,upgraded,members,all.size(),busy,all.stream().map(HousingService.Slot::propertyId).collect(java.util.stream.Collectors.toUnmodifiableSet()));
         });
     }
     boolean matches(HousingRules.Scope wantedScope,boolean wantedPaid){return scope==wantedScope&&paid==wantedPaid;}

@@ -41,8 +41,18 @@ class ClaimEligibilityTest {
     }
     @Test void packedPlotsStillRejectShrinkingAndIncompatibleShapes(){
         var actor=UUID.randomUUID();var owner=Owner.player(actor);var slot=new HousingService.Slot(owner,UUID.randomUUID(),HousingService.State.PACKED,UUID.randomUUID(),1,"snapshot",null);var location=new HousingService.ClaimLocation("Hub",0,0,32,32,HousingService.ClaimScope.PUBLIC,null,true);
-        var snapshot=new ClaimEligibility(actor,HousingRules.Scope.PUBLIC,true,null,owner,slot,location,true,true,0,1,false);
+        var snapshot=new ClaimEligibility(actor,HousingRules.Scope.PUBLIC,true,null,owner,slot,location,true,true,0,1,false,Set.of(slot.propertyId()));
         assertEquals("restoreSize",snapshot.check(new PlotRect(0,0,24,24)).code());assertEquals("restoreSize",snapshot.check(new PlotRect(0,0,33,32)).code());assertNull(snapshot.check(new PlotRect(0,0,32,32)));
+    }
+    @Test void choosingAPackedPlotUsesItsOwnOperationAndRejectsStaleSelections(){
+        var owner = Owner.player(UUID.randomUUID());
+        var first = new HousingService.Slot(owner,UUID.randomUUID(),HousingService.State.PACKED,UUID.randomUUID(),1,"",null);
+        var second = new HousingService.Slot(owner,UUID.randomUUID(),HousingService.State.PACKED,UUID.randomUUID(),1,"",null);
+        var active = new HousingService.Slot(owner,second.propertyId(),HousingService.State.ACTIVE,second.operationId(),2,"",null);
+        assertEquals(first,HousingService.packedSlot(List.of(first,second),null).orElseThrow());
+        assertEquals(second,HousingService.packedSlot(List.of(first,second),second.operationId()).orElseThrow());
+        assertTrue(HousingService.packedSlot(List.of(first,active),second.operationId()).isEmpty());
+        assertTrue(HousingService.packedSlot(List.of(first),second.operationId()).isEmpty());
     }
     private static final class CountingStore implements TransactionalStore {
         private final InMemoryStore delegate=new InMemoryStore();int transactions;final List<String> reads=new ArrayList<>();

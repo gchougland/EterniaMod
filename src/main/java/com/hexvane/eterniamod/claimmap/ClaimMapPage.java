@@ -62,6 +62,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private Mode mode;
     private HousingRules.Scope scope;
     private UUID plotId;
+    private UUID packedOperation;
     private Account account;
     private ClaimMapGeometry wanted;
     private ClaimMapGeometry shown;
@@ -86,7 +87,8 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         this.world = world;
         this.mode = mode;
         this.scope = scope;
-        this.plotId = plotId;
+        this.plotId = mode == Mode.PACKED ? null : plotId;
+        this.packedOperation = mode == Mode.PACKED ? plotId : null;
         this.wanted = window;
     }
 
@@ -100,7 +102,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         Player component = store.getComponent(ref, Player.getComponentType());
         if (view == null || component == null) return false;
         ClaimMapGeometry window;
-        HexLandView.PlotInfo plot = plotId == null ? null : view.plots().get(plotId);
+        HexLandView.PlotInfo plot = plotId == null || mode == Mode.PACKED ? null : view.plots().get(plotId);
         if (plot != null) {
             var b = plot.cells().bounds();
             window = ClaimMapGeometry.centredOn(view.lattice(), b.x() + b.width() / 2.0, b.z() + b.depth() / 2.0);
@@ -265,6 +267,9 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             ? commits.expandPlot(playerRef, world, plotId.toString(), cells.iterator().next())
             : mode == Mode.SELL
             ? commits.sellCell(playerRef, world, plotId.toString(), cells.iterator().next())
+            : packedOperation != null && mode == Mode.PACKED
+            ? plugin.getClaims().claimCells(playerRef, world, PlotCells.of(view.lattice(), cells), ClaimMapLogic.kind(scope), packedOperation)
+                .thenApply(r -> new HexClaimCommits.Result(r.ok(), r.message(), r.plotId(), r.reason()))
             : commits.claimCells(playerRef, world, PlotCells.of(view.lattice(), cells), ClaimMapLogic.kind(scope));
         future.whenComplete((done, failure) -> world.execute(() -> {
             if (isDismissed() || !ref.isValid()) return;
@@ -278,6 +283,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             }
             if (!resultOk && adding != null) com.hexvane.eterniamod.production.HexRoles.forget(addingTo, adding);
             if (resultOk) {
+                packedOperation = null;
                 addRole = null;
                 // The land is theirs now: reload what they own (a new plot turns the map into "add a hexagon").
                 selected = null;
@@ -324,11 +330,12 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private void loadAccount(Ref<EntityStore> ref, Store<EntityStore> store, HexLandView view) {
         EterniaServices services = plugin.getServices();
         UUID player = playerRef.getUuid();
+        UUID operation = packedOperation;
         List<UUID> owners = new ArrayList<>();
         if (view != null) for (var plot : view.plots().values()) owners.add(plot.ownerId());
         com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(services, () -> {
             HexLand.loadNames(services, owners);
-            return loadAccount(services, player);
+            return loadAccount(services, player, operation);
         }).whenComplete((loaded, failure) -> world.execute(() -> {
             if (isDismissed() || !ref.isValid()) return;
             if (failure != null) {
@@ -344,6 +351,10 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     }
 
     static Account loadAccount(EterniaServices services, UUID player) {
+        return loadAccount(services, player, null);
+    }
+
+    static Account loadAccount(EterniaServices services, UUID player, UUID operation) {
         return services.batch(() -> {
             UUID guild = services.guilds().membership(player).map(GuildService.Membership::guildId).orElse(null);
             Owner me = Owner.player(player);
@@ -356,17 +367,17 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             int members = guild == null ? 0 : services.guilds().roster(player).size();
             boolean upPersonal = services.ownership().owns(me, "eternia:plot/personal_32");
             boolean upEstate = guild != null && services.ownership().owns(Owner.guild(guild), "eternia:plot/guild_64");
-            PlotCells packedPersonal = packed(services, personal);
-            PlotCells packedEstate = packed(services, estate);
+            var packedPersonal = HousingService.packedSlot(personal, operation).orElse(null);
+            var packedEstate = HousingService.packedSlot(estate, operation).orElse(null);
             return new Account(player, guild, mayClaim, members, upPersonal, upEstate,
                 Account.summary(personal, rules.player().maxPlots()), guild == null ? null : Account.summary(estate, rules.guild().maxPlots()),
-                packedPersonal, packedEstate, personal.size(), estate.size());
+                packed(services, packedPersonal), packed(services, packedEstate), personal.size(), estate.size(),
+                packedPersonal == null ? null : packedPersonal.operationId(), packedEstate == null ? null : packedEstate.operationId());
         });
     }
 
-    /** The cells of the owner's oldest packed plot, the one a claim sets down again, or null. */
-    private static PlotCells packed(EterniaServices services, java.util.List<HousingService.Slot> slots) {
-        var slot = slots.stream().filter(s -> s.state() == HousingService.State.PACKED).findFirst().orElse(null);
+    /** Geometry loaded alongside the packing operation for this preview. */
+    private static PlotCells packed(EterniaServices services, HousingService.Slot slot) {
         if (slot == null) return null;
         return services.housing().property(slot.propertyId()).map(HousingService.Property::location).map(HousingService.ClaimLocation::cells).orElse(null);
     }
@@ -377,7 +388,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
      */
     private void settleMode() {
         HexLandView view = view();
-        if (view == null || account == null || mode == Mode.EXPAND || mode == Mode.SELL) return;
+        if (view == null || account == null || packedOperation != null || mode == Mode.EXPAND || mode == Mode.SELL) return;
         var reason = ClaimMapLogic.accountReason(account, scope);
         if (reason == null) { if (mode == Mode.PACKED) mode = Mode.CLAIM; return; }
         switch (reason.reason()) {
@@ -393,6 +404,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                 // Setting a packed home down: claimCells routes a packed owner to the move engine's restore (integration
                 // branch); previews use ClaimMapRestore when wired.
                 mode = Mode.PACKED;
+                packedOperation = scope == HousingRules.Scope.GUILD_ROOT ? account.estateOperation() : account.personalOperation();
                 selected = null;
             }
             default -> { }
@@ -412,7 +424,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         paintAgain = false;
         long request = ++pictureRequest;
         ClaimMapGeometry g = wanted;
-        findPackedSpots(g);
+        findPackedSpots(g, view);
         var plan = plugin.getInfrastructure().world(world.getName()).orElse(null);
         List<PlotRect> roads = new ArrayList<>();
         if (plan != null) { roads.addAll(plan.roads()); roads.addAll(plan.portals()); }
@@ -501,7 +513,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         boolean loading = shown == null || painting && wanted != shown && !wanted.equals(shown);
         return new ClaimMapLogic.Situation(mode, scope, plotId, account, view, HexLand.names(), shown, selected, option,
             confirming, working, result, resultOk, picture, loading, HexPlotSettings.current(), plugin.getRuntimeConfig().local(),
-            packedRule(), packedSpots, knownPrice());
+            packedRule(view), packedSpots, knownPrice());
     }
 
     /**
@@ -594,28 +606,32 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         return out;
     }
 
-    /** The packed home's owner: the guild for an estate, else the player. */
-    private Owner packedOwner() {
-        return scope == HousingRules.Scope.GUILD_ROOT && account != null && account.guild() != null ? Owner.guild(account.guild()) : Owner.player(playerRef.getUuid());
+    private PlotCells packedCells() {
+        if (account == null) return null;
+        return scope == HousingRules.Scope.GUILD_ROOT ? account.packedEstate() : account.packedPersonal();
     }
 
-    private java.util.function.Function<Set<HexCoord>, com.hexvane.eterniamod.hexplots.HexClaimRules.Result> packedRule() {
-        ClaimMapRestore restore = ClaimMapRestore.current();
-        if (mode != Mode.PACKED || restore == null) return null;
-        Owner owner = packedOwner();
-        return cells -> restore.check(world, owner, playerRef.getUuid(), scope, cells);
+    private Set<HexCoord> packedAnchors(HexLandView view) {
+        return scope == HousingRules.Scope.GUILD_MEMBER && account != null ? view.guildLand(account.guild()) : Set.of();
     }
 
-    /** Packed mode: every cell of every place the home fits near the window's middle (move engine), for the picture. */
-    private void findPackedSpots(ClaimMapGeometry g) {
+    private java.util.function.Function<Set<HexCoord>, com.hexvane.eterniamod.hexplots.HexClaimRules.Result> packedRule(HexLandView view) {
+        if (mode != Mode.PACKED || packedCells() == null) return null;
+        if (!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty())
+            return cells -> com.hexvane.eterniamod.hexplots.HexClaimRules.Result.of(com.hexvane.eterniamod.hexplots.HexClaimRules.Reason.ROAD_WORK);
+        var packed = packedCells();
+        var anchors = packedAnchors(view);
+        return cells -> com.hexvane.eterniamod.housing.relocation.HexRelocation.check(view.land(), ClaimMapLogic.kind(scope), packed, cells, anchors);
+    }
+
+    private void findPackedSpots(ClaimMapGeometry g, HexLandView view) {
         packedSpots = Set.of();
-        ClaimMapRestore restore = ClaimMapRestore.current();
-        if (mode != Mode.PACKED || restore == null) return;
+        var packed = packedCells();
+        if (mode != Mode.PACKED || packed == null || !com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty()) return;
         var middle = g.cellAtPixel(g.pixelWidth() / 2.0, g.pixelHeight() / 2.0);
-        var lattice = g.lattice();
         Set<HexCoord> cells = new HashSet<>();
-        for (PlotCells spot : restore.destinations(world, packedOwner(), playerRef.getUuid(), scope,
-                (int) Math.floor(lattice.centerX(middle)), (int) Math.floor(lattice.centerZ(middle)), PACKED_RADIUS, PACKED_LIMIT))
+        for (PlotCells spot : com.hexvane.eterniamod.housing.relocation.HexRelocation.destinations(view.land(), ClaimMapLogic.kind(scope),
+                packed, packedAnchors(view), middle, PACKED_RADIUS, PACKED_LIMIT))
             cells.addAll(spot.cells());
         packedSpots = Set.copyOf(cells);
     }

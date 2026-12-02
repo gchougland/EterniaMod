@@ -53,7 +53,9 @@ public final class VoluntaryPlotMover implements AutoCloseable {
             if(thenPlace){
                 actor.sendMessage(Message.raw("Your plot is packed. Pick the hexagons to set it down on."));
                 var ref=actor.getReference();
-                if(ref!=null&&ref.isValid()){var store=ref.getStore();store.getExternalData().getWorld().execute(()->{if(ref.isValid())com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin,ref,store,actor,packedOwner.kind()==Owner.Kind.GUILD);});}
+                if(ref!=null&&ref.isValid()){var store=ref.getStore();store.getExternalData().getWorld().execute(()->{if(!ref.isValid())return;
+                    if(plot.isHex())com.hexvane.eterniamod.claimmap.ClaimMapRoutes.restore(plugin,ref,store,actor,packedOwner.kind()==Owner.Kind.GUILD,operation);
+                    else com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin,ref,store,actor,packedOwner.kind()==Owner.Kind.GUILD);});}
             } else actor.sendMessage(Message.raw("Your plot is packed with everything on it. Set it down again from Home in your Journal."));
         }catch(RuntimeException failure){pending.remove(propertyId);actor.sendMessage(Message.raw(failure.getMessage()==null?"The plot could not be moved.":failure.getMessage()));}
     }

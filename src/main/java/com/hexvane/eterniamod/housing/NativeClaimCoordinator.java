@@ -141,16 +141,22 @@ public final class NativeClaimCoordinator {
      * as a result with a friendly message). Safe to call from any thread.
      */
     public CompletableFuture<HexCommitResult> claimCells(PlayerRef player,World world,PlotCells cells,HexClaimRules.Kind kind) {
+        return claimCells(player,world,cells,kind,null);
+    }
+    public CompletableFuture<HexCommitResult> claimCells(PlayerRef player,World world,PlotCells cells,HexClaimRules.Kind kind,UUID packedOperation) {
         Objects.requireNonNull(player);Objects.requireNonNull(world);Objects.requireNonNull(cells);Objects.requireNonNull(kind);
         UUID operation=UUID.randomUUID();UUID actor=player.getUuid();
         // The land is shaped before the claim commits, so the terrain baseline the claim saves is the shaped ground.
         // A claim that does not go through puts the land back as it was before the shaping.
         var request=new com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.Request(world.getName(),cells.lattice(),cells.asSet(),()->claimGroup(actor,kind),null);
-        return onWorld(world,()->loadGround(world,cells.bounds())).thenCompose(f->f)
-            .thenCompose(v->terraformer.shapeThen(world,request,()->HexClaimCheck.validate(plugin,world,actor,cells.cells(),scope(kind),paidFor(kind,cells.size())).valid(),
+        return com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(plugin.getServices(),
+            ()->ClaimEligibility.load(plugin.getServices(),actor,scope(kind),paidFor(kind,cells.size()),packedOperation))
+            .thenCompose(account->onWorld(world,()->loadGround(world,cells.bounds())).thenCompose(f->f)
+            .thenCompose(v->terraformer.shapeThen(world,request,()->(packedOperation==null || account.slot()!=null)
+                && HexClaimCheck.validate(plugin,world,cells.cells(),account).valid(),
             // World thread: read the shaped ground of the new plot (quick).
             outcome->{
-                try{return new PreparedClaim(outcome,prepareGround(world,player,actor,cells,kind),groundY(world,player,cells));}
+                try{return new PreparedClaim(outcome,account.slot()==null ? prepareGround(world,player,cells,account) : null,groundY(world,player,cells));}
                 catch(com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.StorageBusy busy){throw new com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.RetryLater(busy);}
                 catch(RuntimeException unreadable){plugin.getLogger().atWarning().withCause(unreadable).log("Claim ground could not be read early; it is read with the claim");return new PreparedClaim(outcome,null,groundY(world,player,cells));}
             },
@@ -165,7 +171,7 @@ public final class NativeClaimCoordinator {
             prepared->{
                 var outcome=prepared.outcome();
                 HexCommitResult done;
-                try{done=claimCellsNow(world,actor,cells,kind,prepared.groundY(),operation,prepared.ground()==null?null:prepared.ground().plotId());if(done.ok())recordLevel(world,done.plotId(),outcome,true);}
+                try{done=claimCellsNow(world,actor,cells,kind,prepared.groundY(),operation,prepared.ground()==null?null:prepared.ground().plotId(),packedOperation);if(done.ok())recordLevel(world,done.plotId(),outcome,true);}
                 // The ground copy found chunks the shaping just wrote still being saved; nothing was reserved, so try again shortly.
                 catch(com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.StorageBusy busy){throw new com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.RetryLater(busy);}
                 catch(RuntimeException failure){
@@ -175,7 +181,7 @@ public final class NativeClaimCoordinator {
                     done=HexCommitResult.failed(HexPlotText.plots("claim.failed","Your claim could not finish. Open My Plots to check it before you try again."),reserved);
                 }
                 tell(player,done);return done;
-            },NativeClaimCoordinator::keepsShapedLand))
+            },NativeClaimCoordinator::keepsShapedLand)))
             .exceptionallyAsync(error->{
                 plugin.getLogger().atWarning().withCause(error).log("Hex claim could not load its ground");
                 var done=HexCommitResult.failed(HexPlotText.plots("claim.retry","The land here is still loading. Try again in a moment."),null);
@@ -221,11 +227,9 @@ public final class NativeClaimCoordinator {
      * World thread: reads the ground a new plot will save, under a fresh plot id the claim then uses. Null when the claim
      * would not make a new plot (it is refused, or a packed plot is set down instead).
      */
-    private com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.CapturedGround prepareGround(World world,PlayerRef player,UUID actor,PlotCells cells,HexClaimRules.Kind kind) {
-        var verdict=HexClaimCheck.validate(plugin,world,actor,cells.cells(),scope(kind),paidFor(kind,cells.size()));
+    private com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.CapturedGround prepareGround(World world,PlayerRef player,PlotCells cells,ClaimEligibility account) {
+        var verdict=HexClaimCheck.validate(plugin,world,cells.cells(),account);
         if(!verdict.valid())return null;
-        var eligibility=ClaimEligibility.load(plugin.getServices(),actor,scope(kind),paidFor(kind,cells.size()));
-        if(eligibility.slot()!=null)return null;
         var probe=new HubPlotRecord(UUID.randomUUID(),world.getName(),HubPlotFootprint.forCells(cells,groundY(world,player,cells)),null);
         return com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.readBaseline(plugin,world,probe);
     }
@@ -237,6 +241,9 @@ public final class NativeClaimCoordinator {
 
     /** As above; {@code preferred} is the plot id whose ground was already saved ahead of the claim. */
     public synchronized HexCommitResult claimCellsNow(World world,UUID actor,PlotCells cells,HexClaimRules.Kind kind,int groundY,UUID operation,UUID preferred) {
+        return claimCellsNow(world,actor,cells,kind,groundY,operation,preferred,null);
+    }
+    private synchronized HexCommitResult claimCellsNow(World world,UUID actor,PlotCells cells,HexClaimRules.Kind kind,int groundY,UUID operation,UUID preferred,UUID packedOperation) {
         var plan=plugin.getInfrastructure().world(world.getName()).orElse(null);
         if(plan==null||!plan.supportsHousing())return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.WORLD));
         if(!plan.hexPlots()||plan.hexLattice().isEmpty())return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_LATTICE));
@@ -247,10 +254,12 @@ public final class NativeClaimCoordinator {
         var replay=services.housing().properties().stream().filter(p->p.slot().operationId().equals(operation)&&p.location()!=null&&p.location().isHex()).findFirst();
         UUID property=replay.map(p->p.slot().propertyId()).orElseGet(()->preferred!=null?preferred:UUID.randomUUID());
         if(replay.isEmpty()) {
-            var verdict=HexClaimCheck.validate(plugin,world,actor,cells.cells(),scope,paid);
+            var eligibility=ClaimEligibility.load(services,actor,scope,paid,packedOperation);
+            if(packedOperation!=null && eligibility.slot()==null)return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.CHANGED));
+            var verdict=HexClaimCheck.validate(plugin,world,cells.cells(),eligibility);
             if(!verdict.valid())return HexCommitResult.refused(verdict);
             // A packed home is set down whole on a same shape placement through the relocation journal.
-            var eligibility=ClaimEligibility.load(services,actor,scope,paid);var packed=eligibility.slot();
+            var packed=eligibility.slot();
             if(packed!=null&&packed.state()==HousingService.State.PACKED) {
                 try{plugin.getRelocation().restoreCells(world,actor,eligibility.owner(),packed.operationId(),cells,groundY,scope);}
                 catch(RuntimeException e){return HexCommitResult.failed(HexPlotText.plots("claim.restoreFailed","Your home could not be set down here: {reason}","reason",String.valueOf(e.getMessage())),packed.propertyId().toString());}

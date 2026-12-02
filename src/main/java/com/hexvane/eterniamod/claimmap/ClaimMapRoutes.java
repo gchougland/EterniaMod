@@ -38,6 +38,13 @@ public final class ClaimMapRoutes {
         PlotClaimPage.openNew(ref, store, player, plugin, guild);
     }
 
+    /** Restore the selected packing operation, including when the owner has several packed plots. */
+    public static void restore(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, boolean guild, UUID operation) {
+        HousingRules.Scope scope = guild ? HousingRules.Scope.GUILD_ROOT : HousingRules.Scope.PUBLIC;
+        if (inHexWorld(store) && ClaimMapPage.open(plugin, ref, store, player, ClaimMapLogic.Mode.PACKED, scope, operation)) return;
+        player.sendMessage(com.hypixel.hytale.server.core.Message.raw("Go to a housing world and open My Plots to place this hexagon plot."));
+    }
+
     /** "Sell a hexagon" of a plot in the player's current world. Returns false when that is not possible here. */
     public static boolean sell(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, UUID plotId) {
         return inHexWorld(store) && ClaimMapPage.open(plugin, ref, store, player, ClaimMapLogic.Mode.SELL, HousingRules.Scope.PUBLIC, plotId);

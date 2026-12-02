@@ -135,7 +135,9 @@ public final class HousingService extends DomainSupport {
     /** The owner's plot that operation {@code operationId} works on (a move, pack or restore). */
     public Optional<Slot> byOperation(Owner owner,UUID operationId){return slots(owner).stream().filter(s->s.operationId().equals(operationId)).findFirst();}
     /** The owner's oldest packed plot, the one the next claim sets down again. */
-    public Optional<Slot> packed(Owner owner){return slots(owner).stream().filter(s->s.state()==State.PACKED).findFirst();}
+    public Optional<Slot> packed(Owner owner){return packedSlot(slots(owner), null);}
+    public static Optional<Slot> packedSlot(List<Slot> slots, UUID operation) {
+        return slots.stream().filter(s -> s.state() == State.PACKED && (operation == null || operation.equals(s.operationId()))).findFirst();}
     /** What one hexagon of a plot was bought for (0 for a free one): what selling it gives back. */
     public long paidPrice(UUID propertyId,HexCoord cell){return store.transaction(tx->tx.find("housing_slot",propertyId.toString()).map(r->paidFor(r.value("paid"),cell)).orElse(0L));}
     /** How many plots the owner holds, packed ones included. */

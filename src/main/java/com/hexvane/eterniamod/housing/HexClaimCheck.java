@@ -62,8 +62,7 @@ public final class HexClaimCheck {
         var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
         // A plot in the world with no saved record (made before records existed) must be moved first.
         if (eligibility.scope() != HousingRules.Scope.GUILD_ROOT) {
-            var known = new java.util.HashSet<UUID>();
-            for (var slot : plugin.getServices().housing().slots(eligibility.owner())) known.add(slot.propertyId());
+            var known = eligibility.propertyIds();
             if (manager.listPlotsForOwner(eligibility.actor()).stream().anyMatch(p -> !known.contains(p.getPlotId())))
                 return HexClaimRules.Result.of(HexClaimRules.Reason.LEGACY);
         }
