@@ -20,6 +20,48 @@ public final class BatchedStore implements TransactionalStore {
     private long generation;
     private final Map<String,CommittedRows> committed = new ConcurrentHashMap<>();
 
+    // Take this while the storage transaction is still serialized. Release after publishing or rollback.
+    // Readers of the index never acquire it. A late commit callback cannot resurrect a deleted grant.
+    private final java.util.concurrent.locks.ReentrantLock groupPublisher=new java.util.concurrent.locks.ReentrantLock();
+    private final Map<String,List<GroupedRows>> groups = new ConcurrentHashMap<>();
+
+    /** Register during bootstrap. A null group excludes the row. Readers only visit one committed group. */
+    public synchronized Function<String,List<Row>> groupCommittedRows(String namespace, Function<Row,String> group) {
+        if(current.get()!=null)throw new IllegalStateException("Indexes must initialize outside a transaction");
+        var index=new GroupedRows(group);
+        for(var row:transaction(tx->tx.scan(namespace)))index.put(row);
+        groups.computeIfAbsent(namespace,ignored->new CopyOnWriteArrayList<>()).add(index);
+        return key->index.rows.getOrDefault(key,List.of());
+    }
+
+    private static final class GroupedRows {
+        private final Function<Row,String> group;
+        private final Map<String,String> keys=new HashMap<>();
+        private final Map<String,List<Row>> rows=new ConcurrentHashMap<>();
+        GroupedRows(Function<Row,String> group){this.group=group;}
+        synchronized void remove(String key){
+            var previous=keys.remove(key);
+            if(previous!=null) rows.computeIfPresent(previous,(k,old)->{
+                var kept=old.stream().filter(r->!r.key().equals(key)).toList();
+                return kept.isEmpty()?null:kept;
+            });
+        }
+        synchronized void put(Row row){
+            String next=group.apply(row), previous=keys.get(row.key());
+            if(previous!=null && !previous.equals(next))remove(row.key());
+            if(next==null)return;
+            keys.put(row.key(),next);
+            rows.compute(next,(key,old)->{
+                var result=new ArrayList<Row>(old==null?List.of():old);
+                for(int i=0;i<result.size();i++)if(result.get(i).key().equals(row.key())){
+                    if(result.get(i).revision()>=row.revision())return old;
+                    result.set(i,row);return List.copyOf(result);
+                }
+                result.add(row);return List.copyOf(result);
+            });
+        }
+    }
+
     /** Single-authority world protection index in ascending row key order. Seed at startup, then publish only committed writes.
      * Unlike display read views, this has no TTL, background refresh, or database access on a hit.
      * External writers to eternia_records are unsupported by the store's single-server contract. */
@@ -80,19 +122,31 @@ public final class BatchedStore implements TransactionalStore {
         }
         com.hexvane.eterniamod.perf.PerfLog.storageBatchStarted();
         Scope[] completed=new Scope[1];
-        T result=delegate.transaction(tx -> {
-            Scope scope = new Scope(tx,reading.get()!=null);completed[0]=scope;
-            current.set(scope);
-            try {
-                T value = work.get();
-                if (scope.failed) throw new IllegalStateException("A failed service call aborted this batch");
-                return value;
-            } finally { current.remove(); }
-        });
-        var scope=completed[0];var capture=reading.get();if(capture!=null)capture.namespaces.addAll(scope.reads);
-        if(!scope.writes.isEmpty())synchronized(views){generation++;scope.writes.forEach(ns->versions.merge(ns,1L,Long::sum));}
-        scope.savedRows.forEach((namespace,rows)->{var index=committed.get(namespace);if(index!=null)index.merge(rows.values());});
-        scope.deletedKeys.forEach((namespace,keys)->{var index=committed.get(namespace);if(index!=null)index.remove(keys);});
+        T result;
+        try {
+            result=delegate.transaction(tx -> {
+                Scope scope = new Scope(tx,reading.get()!=null);completed[0]=scope;
+                current.set(scope);
+                try {
+                    T value = work.get();
+                    if (scope.failed) throw new IllegalStateException("A failed service call aborted this batch");
+                    if(scope.writes.stream().anyMatch(groups::containsKey)) {
+                        groupPublisher.lock();
+                        scope.publishingGroups=true;
+                    }
+                    return value;
+                } finally { current.remove(); }
+            });
+            var scope=completed[0];var capture=reading.get();if(capture!=null)capture.namespaces.addAll(scope.reads);
+            if(!scope.writes.isEmpty())synchronized(views){generation++;scope.writes.forEach(ns->versions.merge(ns,1L,Long::sum));}
+            scope.savedRows.forEach((namespace,rows)->{var index=committed.get(namespace);if(index!=null)index.merge(rows.values());});
+            scope.deletedKeys.forEach((namespace,keys)->{var index=committed.get(namespace);if(index!=null)index.remove(keys);});
+            scope.savedRows.forEach((ns,rows)->groups.getOrDefault(ns,List.of()).forEach(index->rows.values().forEach(index::put)));
+            scope.deletedKeys.forEach((ns,keys)->groups.getOrDefault(ns,List.of()).forEach(index->keys.forEach(index::remove)));
+        } finally {
+            if(completed[0]!=null && completed[0].publishingGroups)groupPublisher.unlock();
+        }
+        var scope=completed[0];
         for(Runnable action:scope.afterCommit){try{action.run();}catch(RuntimeException ignored){/* the commit stands; a listener's fault is its own */}}
         return result;
     }
@@ -136,7 +190,7 @@ public final class BatchedStore implements TransactionalStore {
         final Set<String> reads=new HashSet<>(),writes=new HashSet<>();final boolean readOnly;
         final Map<String,Map<String,Row>> savedRows=new HashMap<>();
         final Map<String,Set<String>> deletedKeys=new HashMap<>();
-        boolean inCallback, failed;
+        boolean inCallback, failed, publishingGroups;
         final List<Runnable> afterCommit=new ArrayList<>();
         Scope(Transaction tx,boolean readOnly) { this.tx = tx;this.readOnly=readOnly; }
         Optional<Row> find(String ns,String key) {

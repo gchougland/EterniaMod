@@ -36,7 +36,11 @@ public final class NativeTravelService {
     private final EterniaModPlugin plugin;
     public NativeTravelService(EterniaModPlugin plugin){this.plugin=plugin;}
     public boolean canUseTravel(Ref<EntityStore> ref,Store<EntityStore> store,UUID player) {
-        return permitsTravel(travelOrigin(ref, store, player), player);
+        var origin=travelOrigin(ref,store,player);
+        if(origin==null || origin.publicPortal())return origin!=null;
+        var owner=origin.owner();
+        return (owner.kind()!=Owner.Kind.GUILD || plugin.getServices().guilds().canNow(player,owner.id(),"convenience.use"))
+            && plugin.getServices().ownership().ownsWaygateNow(owner);
     }
 
     private record TravelOrigin(boolean publicPortal, Owner owner) {}

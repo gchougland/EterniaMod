@@ -11,8 +11,6 @@ import javax.annotation.Nullable;
 import org.joml.Vector3i;
 
 public final class PropPlacementSession implements PrefabPreviewCacheHolder {
-    private java.util.concurrent.CompletableFuture<Boolean> previewAccess;
-    private long previewExpires;
     private boolean placementPending;
 
     boolean beginPlacement() {
@@ -23,28 +21,15 @@ public final class PropPlacementSession implements PrefabPreviewCacheHolder {
 
     void allowRetry() { placementPending = false; }
 
-    private long previewRevision = -1;
 
     /** Advisory only. A click always checks current custody again on the storage worker. */
     public boolean previewAllowed(com.hexvane.eterniamod.EterniaModPlugin plugin,
-            com.hexvane.eterniamod.hub.HubPlotRecord plot, java.util.UUID actor, long revision,
+            com.hexvane.eterniamod.hub.HubPlotRecord plot, java.util.UUID actor,
             com.hexvane.eterniamod.prop.PropDefinition definition) {
         Owner owner = getCustodyOwner() == null ? HousingAccess.owner(plot) : getCustodyOwner();
-        if (!"guild_waygate".equals(definition.getId())) {
-            return HousingCustody.canNow(plugin, plot, actor, owner, HousingCustody.placementCapability(definition))
-                && (!"addition".equals(definition.getCategory()) || HousingAccess.canNow(plugin, plot, actor, "housing.addition"));
-        }
-        if (previewAccess != null && !previewAccess.isDone()) return false;
-        if (previewAccess == null || previewRevision != revision || System.nanoTime() >= previewExpires) {
-            var snapshot = plot.snapshot();
-            previewRevision = revision;
-            previewExpires = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
-            previewAccess = com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(plugin.getServices(), () ->
-                plugin.getServices().batch(() -> HousingCustody.can(plugin,snapshot,actor,owner,HousingCustody.placementCapability(definition))
-                    && com.hexvane.eterniamod.runtime.GuildWaygate.canPlace(plugin,snapshot,owner)))
-                .exceptionally(failure -> false);
-        }
-        return previewAccess.getNow(false);
+        return HousingCustody.canNow(plugin, plot, actor, owner, HousingCustody.placementCapability(definition))
+            && (!"addition".equals(definition.getCategory()) || HousingAccess.canNow(plugin, plot, actor, "housing.addition"))
+            && (!"guild_waygate".equals(definition.getId()) || com.hexvane.eterniamod.runtime.GuildWaygate.canPlaceNow(plugin,plot,owner));
     }
 
     @Nonnull
@@ -114,7 +99,6 @@ public final class PropPlacementSession implements PrefabPreviewCacheHolder {
         if (owner == null || !owner.equals(com.hexvane.eterniamod.housing.HousingAccess.owner(aimed))) return;
         plotId = aimed.getPlotId();
         // Let any in-flight read finish, then fetch permissions for the new plot before showing green.
-        previewRevision = -1;
     }
 
     @Nonnull

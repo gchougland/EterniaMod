@@ -27,16 +27,16 @@ public final class PropPlacementValidator {
         @Nonnull Rotation prefabYaw,
         @Nonnull PropDefinition def
     ) {
-        return validateInternal(world,plot,playerUuid,previewSignAnchor,prefabYaw,def,false);
+        return validateInternal(world,plot,playerUuid,previewSignAnchor,prefabYaw,def);
     }
-    public static String preview(World world,HubPlotRecord plot,UUID playerUuid,Vector3i previewSignAnchor,Rotation prefabYaw,PropDefinition def){return validateInternal(world,plot,playerUuid,previewSignAnchor,prefabYaw,def,true);}
-    private static String validateInternal(World world,HubPlotRecord plot,UUID playerUuid,Vector3i previewSignAnchor,Rotation prefabYaw,PropDefinition def,boolean preview){
+    public static String preview(World world,HubPlotRecord plot,UUID playerUuid,Vector3i previewSignAnchor,Rotation prefabYaw,PropDefinition def){return validateInternal(world,plot,playerUuid,previewSignAnchor,prefabYaw,def);}
+    private static String validateInternal(World world,HubPlotRecord plot,UUID playerUuid,Vector3i previewSignAnchor,Rotation prefabYaw,PropDefinition def){
         var plugin = com.hexvane.eterniamod.EterniaModPlugin.get();
         if (plugin == null || !com.hexvane.eterniamod.housing.HousingAccess.canNow(plugin,plot,playerUuid,HousingCustody.placementCapability(def))) {
             return "notYourPlot";
         }
-        if(def.getId().equals("guild_waygate")&&!com.hexvane.eterniamod.runtime.GuildWaygate.canPlace(plugin,plot,com.hexvane.eterniamod.housing.HousingAccess.owner(plot),preview))return "notYourPlot";
-        if (def.getCategory().equals("addition") && !(preview?com.hexvane.eterniamod.housing.HousingAccess.canNow(plugin,plot,playerUuid,"housing.addition"):com.hexvane.eterniamod.housing.HousingAccess.can(plugin,plot,playerUuid,"housing.addition"))) return "notYourPlot";
+        if(def.getId().equals("guild_waygate")&&!com.hexvane.eterniamod.runtime.GuildWaygate.canPlaceNow(plugin,plot,com.hexvane.eterniamod.housing.HousingAccess.owner(plot)))return "notYourPlot";
+        if (def.getCategory().equals("addition") && !com.hexvane.eterniamod.housing.HousingAccess.canNow(plugin,plot,playerUuid,"housing.addition")) return "notYourPlot";
         return geometry(world,plot,previewSignAnchor,prefabYaw,def);
     }
 

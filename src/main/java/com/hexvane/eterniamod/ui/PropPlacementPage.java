@@ -374,7 +374,7 @@ public final class PropPlacementPage extends EterniaInteractiveCustomUIPage<Prop
         if (def == null) {
             return "unknownProp";
         }
-        if (!session.previewAllowed(plugin,plot,uc.getUuid(),plotManager.getRevision(),def)) return "notYourPlot";
+        if (!session.previewAllowed(plugin,plot,uc.getUuid(),def)) return "notYourPlot";
         return PropPlacementValidator.geometry(
             world, plot, session.getAnchor(), session.getPrefabYaw(), def
         );

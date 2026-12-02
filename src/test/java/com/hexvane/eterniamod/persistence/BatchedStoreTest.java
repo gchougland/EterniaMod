@@ -9,6 +9,38 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BatchedStoreTest {
+    @Test void groupedReadersDoNotWaitOnDelayedPublicationOrResurrectDeletedAccess()throws Exception {
+        var durable=new InMemoryStore();
+        var committed=new java.util.concurrent.CountDownLatch(1);
+        var deleting=new java.util.concurrent.CountDownLatch(1);
+        var release=new java.util.concurrent.CountDownLatch(1);
+        var delay=new java.util.concurrent.atomic.AtomicBoolean(false);
+        var store=new BatchedStore(new TransactionalStore(){
+            public <T>T transaction(Function<Transaction,T> work){
+                T result=durable.transaction(work);
+                if(delay.compareAndSet(true,false)){
+                    committed.countDown();
+                    try{if(!release.await(10,java.util.concurrent.TimeUnit.SECONDS))throw new AssertionError("Timed out");}
+                    catch(InterruptedException e){throw new AssertionError(e);}
+                }
+                return result;
+            }
+        });
+        var groups=store.groupCommittedRows("test",row->row.value("owner"));delay.set(true);
+        try(var pool=java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()){
+            var insert=pool.submit(()->store.transaction(tx->tx.save("test","x",0,Map.of("owner","guild"))));
+            try{
+                assertTrue(committed.await(5,java.util.concurrent.TimeUnit.SECONDS));
+                var delete=pool.submit(()->store.transaction(tx->{tx.delete("test","x",1);deleting.countDown();return null;}));
+                assertTrue(deleting.await(5,java.util.concurrent.TimeUnit.SECONDS));
+                assertTrue(pool.submit(()->groups.apply("guild").isEmpty()).get(2,java.util.concurrent.TimeUnit.SECONDS));
+                release.countDown();
+                delete.get(5,java.util.concurrent.TimeUnit.SECONDS);
+                insert.get(5,java.util.concurrent.TimeUnit.SECONDS);
+                assertTrue(groups.apply("guild").isEmpty());
+            }finally{release.countDown();}
+        }
+    }
     @Test void delayedCommitPublicationCannotOverwriteANewerReservation()throws Exception {
         var durable=new InMemoryStore();
         var committed=new java.util.concurrent.CountDownLatch(1);var release=new java.util.concurrent.CountDownLatch(1);

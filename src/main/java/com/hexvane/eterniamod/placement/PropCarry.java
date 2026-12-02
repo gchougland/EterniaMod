@@ -263,7 +263,7 @@ public final class PropCarry {
         EterniaModPlugin plugin = EterniaModPlugin.get();
         HubPlotRecord plot = plot(session);
         if (plugin == null || plot == null) return "notInPlot";
-        if (!session.previewAllowed(plugin,plot,actor,EterniaWorldRegistries.getOrCreateHubPlotManager(session.getWorld(),plugin).getRevision(),def)) return "notYourPlot";
+        if (!session.previewAllowed(plugin,plot,actor,def)) return "notYourPlot";
         return PropPlacementValidator.geometry(session.getWorld(),plot,session.getAnchor(),session.getPrefabYaw(),def);
     }
 

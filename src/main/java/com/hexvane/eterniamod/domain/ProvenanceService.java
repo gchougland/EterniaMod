@@ -12,7 +12,9 @@ import static com.hexvane.eterniamod.domain.DomainException.Code.*;
 public final class ProvenanceService extends DomainSupport {
     public record Instance(UUID id,Owner owner,UUID placedBy,UUID propertyId,String contentId,String sourceReference,Map<String,String> nativeData,String state,long revision,String snapshotRef){public Instance{nativeData=Map.copyOf(nativeData);}}
     private final BatchedStore batched;
-    ProvenanceService(BatchedStore s,Clock c,Supplier<UUID> i){super(s,c,i);batched=s;}
+    ProvenanceService(BatchedStore s,Clock c,Supplier<UUID> i){super(s,c,i);batched=s;waygates=s.groupCommittedRows("placed_instance",r->GuildBenefitService.WAYGATE_PROP.equals(r.value("content"))?r.key():null);}
+    private final java.util.function.Function<String,List<TransactionalStore.Row>> waygates;
+    public Optional<Instance> waygateNow(UUID id){return waygates.apply(id.toString()).stream().findFirst().map(ProvenanceService::instance);}
     public long instancesVersion(){return batched.committedVersion("placed_instance");}
     public Instance recordVerifiedPlacement(UUID instanceId,Owner owner,UUID placedBy,UUID propertyId,String contentId,String sourceReference,Map<String,String> nativeData,String receiptId){
         Objects.requireNonNull(instanceId);Objects.requireNonNull(owner);Objects.requireNonNull(placedBy);Objects.requireNonNull(propertyId);text(contentId,"placed content id",200);text(sourceReference,"source reference",300);

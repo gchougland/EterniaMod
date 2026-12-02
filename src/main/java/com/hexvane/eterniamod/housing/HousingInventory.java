@@ -157,7 +157,7 @@ public final class HousingInventory {
     public static void placeProp(EterniaModPlugin p,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,Owner owner,String id){
         var def=p.getPropCatalog().get(id);if(def==null)return;
         var current=placementPlot(p,ref,store,player,owner,def);if(current==null)return;
-        if(id.equals("guild_waygate")&&!com.hexvane.eterniamod.runtime.GuildWaygate.canPlace(p,current,owner)){player.sendMessage(Message.raw("Place one Guild Waygate on your guild estate after unlocking guild travel."));return;}
+        if(id.equals("guild_waygate")&&!com.hexvane.eterniamod.runtime.GuildWaygate.canPlaceNow(p,current,owner)){player.sendMessage(Message.raw("Place one Guild Waygate on your guild estate after unlocking guild travel."));return;}
         Vector3i anchor=BuildingPlacementSnapUtil.anchorInFrontOfPlayer(ref,store);if(anchor==null)return;
         PropCarry.start(ref,store,player,new PropPlacementSession(store.getExternalData().getWorld(),current.getPlotId(),anchor,0,id,owner));
     }

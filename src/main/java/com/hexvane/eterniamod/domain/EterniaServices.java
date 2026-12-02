@@ -51,7 +51,7 @@ public final class EterniaServices {
     public EterniaServices(TransactionalStore store,Clock clock,Supplier<UUID> ids,RankRewards rankRewards) {
         batched=new com.hexvane.eterniamod.persistence.BatchedStore(store);
         store=batched;
-        accounts=new AccountService(store,clock,ids);ownership=new OwnershipService(store,clock,ids);
+        accounts=new AccountService(store,clock,ids);ownership=new OwnershipService(batched,clock,ids);
         creatorCodes=new CreatorCodes(store,clock,ids,ownership);
         economy=new EconomyService(store,clock,ids);journal=new JournalService(store,clock,ids);
         guilds=new GuildService(store,clock,ids);housing=new HousingService(batched,clock,ids,ownership,journal,economy);

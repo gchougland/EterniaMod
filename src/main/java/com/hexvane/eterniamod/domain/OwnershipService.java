@@ -17,7 +17,12 @@ public final class OwnershipService extends DomainSupport {
     public record Grant(String id,Owner owner,String contentId,Kind kind,long quantity,long available,Instant validUntil,boolean revoked) {}
     public record Reservation(String id,Owner owner,String contentId,long quantity,String state) {}
     public Optional<Reservation> findReservation(String id) { return store.transaction(tx->tx.find("quantity_reservation",id).map(OwnershipService::reservation)); }
-    OwnershipService(TransactionalStore s,Clock c,Supplier<UUID> i) { super(s,c,i); }
+    private final java.util.function.Function<String,List<TransactionalStore.Row>> waygates;
+    OwnershipService(com.hexvane.eterniamod.persistence.BatchedStore s,Clock c,Supplier<UUID> i) {
+        super(s,c,i);
+        waygates=s.groupCommittedRows("grant",r->GuildBenefitService.WAYGATE.equals(r.value("content"))?r.value("owner"):null);
+    }
+    public boolean ownsWaygateNow(Owner owner){return waygates.apply(owner.key()).stream().anyMatch(this::usable);}
     public Grant grant(GrantRequest request) { return store.transaction(tx->grantIn(tx,request)); }
     public Grant grantCreatorTitle(UUID player) {
         Owner owner = Owner.player(player);

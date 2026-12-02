@@ -8,6 +8,32 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DatabaseWorkloadTest {
+    @Test void waygateChecksReadOnlyCommittedGrantsAndInstancesWithoutStorage() {
+        var db=new Counted();var services=new EterniaServices(db);var placer=UUID.randomUUID();
+        var owner=Owner.guild(UUID.randomUUID());var property=UUID.randomUUID();var id=UUID.randomUUID();
+        services.ownership().grant(new OwnershipService.GrantRequest("gate",owner,GuildBenefitService.WAYGATE,OwnershipService.Kind.UNLOCK,1,null));
+        var placed=services.provenance().recordVerifiedPlacement(id,owner,placer,property,GuildBenefitService.WAYGATE_PROP,"test",Map.of(),"place");
+        // Restart seeds committed records, including portals placed before the server started.
+        var live=new EterniaServices(db);
+        assertThrows(IllegalStateException.class,()->live.batch(()->{
+            live.ownership().revokeSource("gate");
+            assertTrue(live.ownership().ownsWaygateNow(owner));
+            throw new IllegalStateException("roll back");
+        }));
+        int before=db.transactions;
+        for(int i=0;i<100;i++){
+            assertTrue(live.ownership().ownsWaygateNow(owner));
+            assertFalse(live.ownership().ownsWaygateNow(Owner.player(placer)));
+            assertEquals(placed,live.provenance().waygateNow(id).orElseThrow());
+        }
+        assertEquals(before,db.transactions);
+        live.provenance().acknowledgePacked(id,placed.revision(),"packed");
+        live.ownership().revokeSource("gate");
+        before=db.transactions;
+        assertFalse(live.ownership().ownsWaygateNow(owner));
+        assertEquals("PACKED",live.provenance().waygateNow(id).orElseThrow().state());
+        assertEquals(before,db.transactions);
+    }
     static class Counted implements TransactionalStore {
         final InMemoryStore inner=new InMemoryStore();int transactions;
         public <T>T transaction(Function<Transaction,T> work){transactions++;return inner.transaction(work);}

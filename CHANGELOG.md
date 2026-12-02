@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- Waygates now recognize a new guild unlock or a revoked unlock as soon as the change is saved, including while you are carrying the portal.
+
 - Housing recovery now recognizes an empty chest even after it has been opened.
 
 - Torren now explains that you can start a guild on your own. His estate menu shows how many members you need to claim land.
