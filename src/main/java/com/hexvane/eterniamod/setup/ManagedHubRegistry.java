@@ -33,13 +33,20 @@ final class ManagedHubRegistry {
     private final SnapshotFiles snapshots;
     private final Path pointer;
     private volatile Map<UUID,Entry> entries=Map.of();
+    private volatile Map<String,List<Entry>> activeNpcs=Map.of();
+    List<Entry> activeNpcs(String world){return activeNpcs.getOrDefault(world,List.of());}
+    private void publish(Map<UUID,Entry> next){
+        entries=Map.copyOf(next);
+        activeNpcs=entries.values().stream().filter(e->e.kind()==Kind.NPC&&e.state()==State.ACTIVE)
+            .collect(java.util.stream.Collectors.groupingBy(Entry::world,java.util.stream.Collectors.toUnmodifiableList()));
+    }
     ManagedHubRegistry(Path directory)throws IOException{
         snapshots=new SnapshotFiles(directory);pointer=snapshots.resolve("current.pointer");Files.createDirectories(pointer.getParent());
         if(Files.exists(pointer)){
             if(Files.size(pointer)>4096)throw new IOException("Managed hub pointer is invalid");
             var saved=JSON.fromJson(Files.readString(pointer),SnapshotFiles.Saved.class);var doc=JSON.fromJson(new String(snapshots.read(saved),StandardCharsets.UTF_8),Document.class);
             if(doc==null||doc.version()!=1||doc.entries()==null||doc.entries().size()>10000)throw new IOException("Managed hub registry is invalid");
-            var loaded=new HashMap<UUID,Entry>();for(var entry:doc.entries())if(loaded.put(entry.id(),entry)!=null)throw new IOException("Duplicate managed service identity");entries=Map.copyOf(loaded);
+            var loaded=new HashMap<UUID,Entry>();for(var entry:doc.entries())if(loaded.put(entry.id(),entry)!=null)throw new IOException("Duplicate managed service identity");publish(loaded);
         }else try(var files=Files.list(pointer.getParent())){if(files.findAny().isPresent())throw new IOException("Managed hub registry pointer is missing. Retain files for recovery.");}
     }
     List<Entry> entries(){return entries.values().stream().sorted(Comparator.comparing(Entry::world).thenComparing(Entry::name).thenComparing(Entry::id)).toList();}
@@ -64,6 +71,6 @@ final class ManagedHubRegistry {
         byte[] bytes=JSON.toJson(saved).getBytes(StandardCharsets.UTF_8);Path pending=snapshots.resolve("head-"+UUID.randomUUID()+".pending");
         try(var channel=FileChannel.open(pending,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)){var buffer=ByteBuffer.wrap(bytes);while(buffer.hasRemaining())channel.write(buffer);channel.force(true);}
         Files.move(pending,pointer,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
-        if(!Arrays.equals(bytes,Files.readAllBytes(pointer)))throw new IOException("Managed hub registry readback failed");snapshots.read(saved);entries=Map.copyOf(next);
+        if(!Arrays.equals(bytes,Files.readAllBytes(pointer)))throw new IOException("Managed hub registry readback failed");snapshots.read(saved);publish(next);
     }
 }

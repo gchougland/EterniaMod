@@ -53,6 +53,22 @@ public final class ManagedHubServices implements AutoCloseable {
         return result;
     }
     @Override public void close(){closed=true;if(active==this)active=null;}
+
+    public static void installMapMarkers(World world) {
+        world.getWorldMapManager().addMarkerProvider("eterniaHubServices", (current, player, collector) -> {
+            var service = active;
+            if (service == null || service.closed) return;
+            for (var npc : service.registry.activeNpcs(current.getName())) {
+                var pose = npc.pose();
+                String icon = npc.role() + ".png";
+                var at = new com.hypixel.hytale.math.vector.Transform(
+                    new Vector3d(pose.x() + 0.5, pose.y() + 2.5, pose.z() + 0.5), new Rotation3f());
+                var marker = new com.hypixel.hytale.server.core.universe.world.worldmap.markers.MapMarkerBuilder(
+                    "EterniaHubNpc-" + npc.id(), icon, at).withCustomName(npc.name()).withCompassImage(icon).build();
+                collector.addIgnoreViewDistance(marker);
+            }
+        });
+    }
     public static boolean intersectsManaged(String world,PlotRect rectangle){var service=active;return service!=null&&service.registry.entries().stream().filter(e->e.live()&&e.world().equals(world)).flatMap(e->e.footprints().stream()).anyMatch(r->r.overlaps(rectangle));}
     public static void validateInfrastructure(World world,HousingInfrastructure.WorldPlan proposed){
         var service=active;if(service==null)return;

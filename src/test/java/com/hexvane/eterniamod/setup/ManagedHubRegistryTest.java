@@ -19,15 +19,20 @@ class ManagedHubRegistryTest {
     @Test void interruptedNpcMovesRetainBothFootprintsAndStableIdentityAcrossRestart()throws Exception {
         var registry=new ManagedHubRegistry(directory);
         var placing=registry.create(Kind.NPC,"hub","Eternia_Greeter",start,builder);
+        assertTrue(registry.activeNpcs("hub").isEmpty());
         assertEquals(placing,new ManagedHubRegistry(directory).find(placing.id()).orElseThrow());
         var active=registry.complete(placing.id(),placing.revision());
+        assertEquals(List.of(active),registry.activeNpcs("hub"));
+        assertTrue(registry.activeNpcs("housing").isEmpty());
         var destination=new Pose(20,70,16,1.5f);
         var moving=registry.begin(active.id(),active.revision(),State.MOVING,destination,builder);
         var restarted=new ManagedHubRegistry(directory);
         var pending=restarted.find(active.id()).orElseThrow();
+        assertTrue(restarted.activeNpcs("hub").isEmpty());
         assertEquals(moving,pending);
         assertEquals(List.of(destination.footprint(),start.footprint()),pending.footprints());
         var moved=restarted.complete(pending.id(),pending.revision());
+        assertEquals(List.of(moved),new ManagedHubRegistry(directory).activeNpcs("hub"));
         assertEquals(active.id(),moved.id());
         assertEquals("Eternia_Greeter",moved.role());
         assertEquals(State.ACTIVE,moved.state());
@@ -37,8 +42,21 @@ class ManagedHubRegistryTest {
         var afterRemovalRestart=new ManagedHubRegistry(directory);
         assertEquals(removing,afterRemovalRestart.find(moved.id()).orElseThrow());
         var removed=afterRemovalRestart.complete(removing.id(),removing.revision());
+        assertTrue(afterRemovalRestart.activeNpcs("hub").isEmpty());
         assertFalse(removed.live());
         assertEquals(removed,new ManagedHubRegistry(directory).find(removed.id()).orElseThrow());
+    }
+
+    @Test void everyHubServiceHasItsOwnPackagedMapIcon() throws IOException {
+        var icons = new HashSet<String>();
+        for (var npc : HubNpcIdentity.values()) {
+            try (var stream = getClass().getResourceAsStream("/Common/UI/WorldMap/MapMarkers/" + npc.role() + ".png")) {
+                assertNotNull(stream, npc.role());
+                byte[] bytes = stream.readAllBytes();
+                assertNotNull(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes)));
+                assertTrue(icons.add(Base64.getEncoder().encodeToString(bytes)), npc.role());
+            }
+        }
     }
 
     @Test void staleOrRepeatedConfirmationsCannotReplacePendingWorkOrReviveRemovedServices()throws Exception {

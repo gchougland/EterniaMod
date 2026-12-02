@@ -35,6 +35,7 @@ final class PersonalMapMarkers {
     private PersonalMapMarkers() {}
 
     static void install(World world, PortalIndex index) {
+        com.hexvane.eterniamod.setup.ManagedHubServices.installMapMarkers(world);
         var map = world.getWorldMapManager();
         map.addMarkerProvider(PORTALS, new Portals(index));
         map.addMarkerProvider("shared", OwnSharedMarkers.INSTANCE);

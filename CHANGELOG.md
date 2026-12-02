@@ -4,6 +4,8 @@
 
 ### Added
 
+- Find Hub townspeople on the map and compass. Each service has its own icon, with the character's name and job on the map.
+
 - Search for an item or pet by name in your Journal Collection.
 
 - Search the Crown Store by item name or description.
