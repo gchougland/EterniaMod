@@ -43,7 +43,22 @@ final class GuildRoadService {
         }
     }
     private NativeSnapshotStore files(){return NativePlacementTransactions.snapshots(plugin);}
-    List<Road> roads(){return RoadRecovery.protectedRoads(registry.all(),emergency);}
+    private record ProtectedRoads(List<Road> source,Map<UUID,Road> overrides,List<Road> roads,Map<String,List<PlotRect>> byWorld) {}
+    private volatile ProtectedRoads protection;
+    private ProtectedRoads protection() {
+        var source=registry.all();
+        var overrides=emergency;
+        var previous=protection;
+        if(previous!=null && previous.source()==source && previous.overrides()==overrides)return previous;
+        var roads=RoadRecovery.protectedRoads(source,overrides);
+        var byWorld=roads.stream().collect(java.util.stream.Collectors.groupingBy(Road::world,
+            java.util.stream.Collectors.mapping(Road::rectangle,java.util.stream.Collectors.toUnmodifiableList())));
+        var current=new ProtectedRoads(source,overrides,roads,Map.copyOf(byWorld));
+        protection=current;
+        return current;
+    }
+    List<Road> roads(){return protection().roads();}
+    List<PlotRect> roadRects(String world){return protection().byWorld().getOrDefault(world,List.of());}
     private Road find(UUID id){return emergency.containsKey(id)?emergency.get(id):registry.find(id).orElseThrow();}
     UUID membership(UUID actor){return plugin.getServices().guilds().membership(actor).map(GuildService.Membership::guildId).orElse(null);}
     boolean canManage(UUID actor,UUID guild){return guild!=null&&plugin.getServices().guilds().can(actor,guild,CAPABILITY);}

@@ -13,9 +13,14 @@ public final class NativeGuildRoadSmoke {
         var service=GuildRoads.service();var files=NativePlacementTransactions.snapshots(plugin);
         var root=service.preview(world,leader,new GuildRoadPlanner.Cell(50,10),new GuildRoadPlanner.Cell(55,10),0,"cobblestone");
         service.confirm(world,root);check(GuildRoads.protectedColumn(world.getName(),52,10),"Built road must protect its full column");
+        var protectedRects=GuildRoads.roadRects(world.getName());
+        check(protectedRects.contains(root.road().rectangle()) && protectedRects==GuildRoads.roadRects(world.getName()),
+            "Housing checks must reuse the current world's protected guild roads");
+        check(GuildRoads.roadRects("other_world").isEmpty(),"Guild road protection must stay in its world");
         service.confirm(world,service.previewRemoval(world,leader,root.road().id()));
         var original=files.load(root.road().before());files.verifyExact(world,original,original.bounds().origin(),Set.of(),false);
         check(!GuildRoads.protectedColumn(world.getName(),52,10),"Removing road must release its protection");
+        check(!GuildRoads.roadRects(world.getName()).contains(root.road().rectangle()),"Housing checks must release removed roads");
         var rebuilt=service.preview(world,leader,new GuildRoadPlanner.Cell(55,10),new GuildRoadPlanner.Cell(50,10),0,"cobblestone");
         service.confirm(world,rebuilt);service.confirm(world,service.previewRemoval(world,leader,rebuilt.road().id()));
         var plot=service.personalPlot(world,member,100,9);check(plot!=null,"Expected fixture member plot");

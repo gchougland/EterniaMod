@@ -29,7 +29,7 @@ public final class GuildRoads {
     }
     public static synchronized void close(){if(timer!=null)timer.shutdownNow();timer=null;service=null;starts.clear();}
     public static boolean protectedColumn(String world,int x,int z){var current=service;return current!=null&&current.roads().stream().anyMatch(r->r.world().equals(world)&&r.rectangle().contains(x,z));}
-    public static List<PlotRect> roadRects(String world){var current=service;return current==null?List.of():current.roads().stream().filter(r->r.world().equals(world)).map(GuildRoadRegistry.Road::rectangle).toList();}
+    public static List<PlotRect> roadRects(String world){var current=service;return current==null?List.of():current.roadRects(world);}
     public static void beforePack(World world,HubPlotRecord plot)throws Exception{var current=service;if(current!=null)current.beforePack(world,plot);}
     static GuildRoadService service(){return Objects.requireNonNull(service,"Guild roads are unavailable");}
     static ScheduledFuture<?> previewTimer(Runnable action){return timer.scheduleWithFixedDelay(action,0,600,TimeUnit.MILLISECONDS);}

@@ -203,7 +203,9 @@ public final class HousingInfrastructure {
             if (e.rect().contains(x,z) && (e.kind() == AreaKind.PORTAL || !com.hexvane.eterniamod.pathtool.SplineRoadTool.mayWriteArea(world,e.name(),x,z))) return true;
         RoadWrite scope = roadWrite.get();
         if (scope != null && scope.world.equals(world) && scope.exactRect.contains(x,z)) return false;
-        return guildRoads.apply(world).stream().anyMatch(r -> r.contains(x,z));
+        var roads=guildRoads.apply(world);
+        for(int i=0;i<roads.size();i++)if(roads.get(i).contains(x,z))return true;
+        return false;
     }
     public boolean intersectsProtected(String world, PlotRect rect) {
         if (com.hexvane.eterniamod.setup.paving.RoadPaving.protectedRects(world).stream().anyMatch(rect::overlaps)) return true;
