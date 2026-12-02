@@ -101,7 +101,7 @@ public record GatehouseBoard(String greeting, List<SeasonHall.Banner> passes, Bo
             return "Good to see you back. You have " + ready + (ready == 1 ? " reward" : " rewards") + " waiting. Claim them below, or open a banner to see every level.";
         var active = board.active();
         if (active.isEmpty())
-            return "Welcome to the Gatehouse. One day this gate will open on the road to Castle Aeterna. Until then I keep the season passes. Choose one to start earning XP.";
+            return "Welcome to the Gatehouse. One day this gate will open on the road to Castle Aeterna. Until then I keep the Season Passes. Choose one to start earning XP.";
         return "Everything you do out there counts toward " + active.get().name() + ". Take a bounty from the board, or switch passes whenever you like.";
     }
 

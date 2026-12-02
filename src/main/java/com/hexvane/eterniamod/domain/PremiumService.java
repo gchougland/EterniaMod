@@ -10,6 +10,10 @@ import static com.hexvane.eterniamod.domain.DomainException.Code.*;
 public final class PremiumService extends DomainSupport {
     public static final String CROWNS="eternia:currency/crowns";
     public record Balance(long available,long owed) {}
+    public static String categoryLabel(String category) {
+        return "Season passes".equals(category) ? "Season Passes" : category;
+    }
+
     /** {@code season} ties an item to a season's sale window (empty for ordinary items). A paid pass
      * entitlement benefit ties the item to its season automatically. */
     public record Item(String id,int revision,String name,String description,String category,long price,

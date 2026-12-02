@@ -102,6 +102,8 @@
 
 ### Fixed
 
+- Season Pass names now use consistent capitalization in menus and dialogue.
+
 - The Claim Map and placement preview now use your plot’s station limit for each production hexagon.
 
 - Discovery caches now save rewards in the background. Opening another menu while a reward saves keeps that menu open.

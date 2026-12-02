@@ -47,7 +47,7 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
         var cats=new ArrayList<String>();cats.add("All");snapshot.items().stream().map(PremiumService.Item::category).filter(name->!name.equals("All")).distinct().sorted().forEach(cats::add);categories=List.copyOf(cats);
         for(int n=0;n<categories.size();n++){
             String name=categories.get(n);
-            bind(e,com.hexvane.eterniamod.ui.JournalChrome.sideTab(c,"#Categories",n,name,categoryIcon(name),category.equals(name),busy),"Category:"+n);
+            bind(e,com.hexvane.eterniamod.ui.JournalChrome.sideTab(c,"#Categories",n,PremiumService.categoryLabel(name),categoryIcon(name),category.equals(name),busy),"Category:"+n);
         }
         c.set("#Catalog.Visible",selected==null);c.set("#ConfirmView.Visible",selected!=null);
         if(selected==null){
@@ -68,7 +68,7 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
                 }
                 String s=row+" #Card"+(n%CARDS_PER_ROW);
                 com.hexvane.eterniamod.ui.ContentImages.show(c,s+" #ItemImage",item.benefits().getFirst().contentId(),false);
-                c.set(s+" #ItemName.Text",item.name());c.set(s+" #ItemDescription.Text",item.description());c.set(s+" #ItemCategory.Text",item.category());
+                c.set(s+" #ItemName.Text",item.name());c.set(s+" #ItemDescription.Text",item.description());c.set(s+" #ItemCategory.Text",PremiumService.categoryLabel(item.category()));
                 c.set(s+" #Price.Text",String.format(Locale.US,"%,d",item.price()));boolean owned=snapshot.owned().contains(item.id());
                 c.set(s+" #SaleBadge.Text",owned?"":SeasonSaleText.badge(snapshot.sale(item),snapshot.at()));
                 c.set(s+" #Review.Text",owned?"Owned":"View");c.set(s+" #Review.Disabled",busy);bind(e,s+" #Review","Select:"+n);
@@ -126,7 +126,7 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
             else if(action.equals("Purchase")&&selected!=null&&requestId!=null){
                 var reviewed=selected;String receipt=requestId;
                 work(ref,store,()->{
-                    try{var purchase=PremiumShopSnapshot.checkout(plugin.getServices(),actor,reviewed,receipt);return new Loaded(purchase.snapshot(),purchase.order().name()+" is yours. Find it in housing inventory, Collection, a season pass, or guild upgrades.",true);}
+                    try{var purchase=PremiumShopSnapshot.checkout(plugin.getServices(),actor,reviewed,receipt);return new Loaded(purchase.snapshot(),purchase.order().name()+" is yours. Find it in housing inventory, Collection, a Season Pass, or guild upgrades.",true);}
                     catch(DomainException rejected){
                         // A page left open past a season's end: keep the review open, explain, and show the current state.
                         if(rejected.code()!=DomainException.Code.INVALID_STATE)throw rejected;

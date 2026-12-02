@@ -73,7 +73,7 @@ public final class HubDialogue {
             String[] about = switch (npc) {
                 case "rules" -> new String[] {"Realm Rules", "Learn the rules of the realm.", "Deco_Book_Pile_Small"};
                 case "housing" -> new String[] {"Housing", "Get your free plot of land and a house. Plots sit beside a road; pick a green spot on the Claim Map.", "Furniture_Ancient_Bed"};
-                case "gatehouse" -> new String[] {"Season Passes", "Pick up a season pass and earn rewards as you play.", "Furniture_Human_Ruins_Banner"};
+                case "gatehouse" -> new String[] {"Season Passes", "Pick up a Season Pass and earn rewards as you play.", "Furniture_Human_Ruins_Banner"};
                 case "store" -> new String[] {"Crown Store", "See the outfits, pets and decorations in the Crown Store.", "Halloween_Basket_Straw"};
                 case "shop" -> new String[] {"Player Market", "Buy from and sell to other players.", "Furniture_Ancient_Sack"};
                 case "guild" -> new String[] {"Guild Building", "Find out how to start or join a guild.", "Furniture_Outlander_Banner"};

@@ -56,7 +56,7 @@ public final class ContentEntryPage extends EterniaInteractiveCustomUIPage<Conte
         c.set("#EntryId.Value",draft.id);c.set("#EntryName.Value",draft.displayName);c.set("#Details.Value",draft.description);
         c.set("#Sold.Text",draft.sold?"Sold in the Crown store: Yes":"Sold in the Crown store: No");
         c.set("#Price.Value",draft.crowns>0?Long.toString(draft.crowns):"");c.set("#Price.IsReadOnly",!draft.sold);
-        c.set("#Category.Text","Category: "+draft.category);c.set("#Category.Disabled",!draft.sold);
+        c.set("#Category.Text","Category: "+com.hexvane.eterniamod.domain.PremiumService.categoryLabel(draft.category));c.set("#Category.Disabled",!draft.sold);
         var pass=passes.stream().filter(p->p.id().equals(draft.passId)).findFirst();
         c.set("#Pass.Text","Pass: "+(draft.passId.isBlank()?"None":pass.map(Pass::name).orElse(draft.passId)));
         c.set("#Track.Text",draft.track.equals("PAID")?"Paid track":"Free track");c.set("#Track.Disabled",draft.passId.isBlank());

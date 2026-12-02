@@ -32,7 +32,7 @@ import javax.annotation.Nonnull;
 public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<EterniaServicesPage.Data> {
     public enum Section {
         GREETER("Welcome"), HOUSING("Housing"), GUILD("Guild"), FRIENDS("Friends"), PARTY("Party"), MAIL("Mailbox"), SHOP("Player shops"),
-        QUESTS("Quests"), SEASON("Season passes"), COLLECTION("Collection"), STORE("Crown Store"), WORLDS("Worlds"), COMING_SOON("Minigames"), RULES("Rules of the realm");
+        QUESTS("Quests"), SEASON("Season Passes"), COLLECTION("Collection"), STORE("Crown Store"), WORLDS("Worlds"), COMING_SOON("Minigames"), RULES("Rules of the realm");
         final String title;
         Section(String title) { this.title = title; }
     }
@@ -763,8 +763,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 Row.info("For your free production hexagon, open Home and choose Add a hexagon. Select Production and confirm a green hexagon beside your plot. Open Modules in Home to place your Crop Plot there."),
                 Row.info("Your starter house, mailbox and first plot move are free."),
                 Row.info("Guilds share a house and can grow a neighborhood of member plots."),
-                Row.info("Select a season pass and earn progress through normal play. Old seasons never expire."),
-                Row.info("Bramble Hearthleaf helps with plots and homes. Torren Ironbough handles guilds. Nima Quicktail runs the market. Varek Dawnmantle keeps the season passes at the Gatehouse."),
+                Row.info("Select a Season Pass and earn progress through normal play. Old seasons never expire."),
+                Row.info("Bramble Hearthleaf helps with plots and homes. Torren Ironbough handles guilds. Nima Quicktail runs the market. Varek Dawnmantle keeps the Season Passes at the Gatehouse."),
                 Row.info("Press O any time to open your Journal: guild, quests, seasons and your collection. Read mail at the mailbox on your plot.")),
                 noFields(), buttons("Starter toolkit", "intro_toolkit", "", "", "", ""), null);
             case HOUSING -> {
@@ -874,7 +874,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 var board = com.hexvane.eterniamod.gatehouse.GatehouseBoard.load(services.seasons(), id -> names.getOrDefault(id, UiPresentation.contentName(id)), actor, Instant.now());
                 yield View.desk(board.greeting(), List.of()).gate(board);
             }
-            case GAMES -> View.desk("Minigames are on their way! Until then, your home and season pass are ready for you.", List.of(
+            case GAMES -> View.desk("Minigames are on their way! Until then, your home and Season Pass are ready for you.", List.of(
                 new Tile("Minigames", "Coming soon.", "games", "", true)));
             case ARMS -> View.desk("Welcome back. There have been no changes to our laws.", List.of(
                 new Tile("Rules of the realm", "Read the rules every adventurer agrees to.", "charter", "nav:RULES", true)));
@@ -979,7 +979,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         for(var kind:List.of(CollectionService.Kind.PREFIX_TITLE,CollectionService.Kind.SUFFIX_TITLE)){
             var owned=definitions.stream().filter(d->d.kind()==kind&&services.ownership().owns(owner,d.id())).sorted(Comparator.comparing(d->d.name().toLowerCase(Locale.ROOT))).toList();
             rows.add(Row.titleHeading(kind==CollectionService.Kind.PREFIX_TITLE?"Prefix titles · before your name":"Suffix titles · after your name",owned.size()));
-            if(owned.isEmpty())rows.add(Row.titleEmpty(kind==CollectionService.Kind.PREFIX_TITLE?"No prefix titles yet. Earn them from bosses, season passes and the Crown Store.":"No suffix titles yet. Earn them from bosses, season passes and the Crown Store."));
+            if(owned.isEmpty())rows.add(Row.titleEmpty(kind==CollectionService.Kind.PREFIX_TITLE?"No prefix titles yet. Earn them from bosses, Season Passes and the Crown Store.":"No suffix titles yet. Earn them from bosses, Season Passes and the Crown Store."));
             String worn=kind==CollectionService.Kind.PREFIX_TITLE?prefix:suffix;
             for(var d:owned){boolean on=d.id().equals(worn);rows.add(Row.title(d.id(),d.name(),on,on?"collection_clear:"+d.kind()+":"+d.slot():"collection_equip:"+d.id()));}
         }
@@ -1178,11 +1178,11 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     private View questJournal() {
         var active=services.seasons().progress(actor).stream().filter(SeasonService.Progress::active).findFirst();
         var meet=townspeopleQuests();
-        if(active.isEmpty())return new View("Quest journal","Choose an active season pass to begin earning quest XP."+(meet.isEmpty()?"":" Meeting the townspeople below is optional."),meet,noFields(),buttons("Choose pass","nav:SEASON","","","",""),null);
+        if(active.isEmpty())return new View("Quest journal","Choose an active Season Pass to begin earning quest XP."+(meet.isEmpty()?"":" Meeting the townspeople below is optional."),meet,noFields(),buttons("Choose pass","nav:SEASON","","","",""),null);
         var pass=active.get();
         var rows=new ArrayList<Row>(meet);
         rows.addAll(questRows(pass.id(), true));
-        return new View("Quest journal",pass.name()+" · Daily quests reset at 00:00 UTC. Weekly quests reset Monday at 00:00 UTC. Play in Adventure mode. XP and Coins arrive automatically.",rows.isEmpty()?List.of(Row.info("No quests have been published for this pass.")):rows,noFields(),buttons("Refresh","refresh","Season passes","nav:SEASON","",""),null);
+        return new View("Quest journal",pass.name()+" · Daily quests reset at 00:00 UTC. Weekly quests reset Monday at 00:00 UTC. Play in Adventure mode. XP and Coins arrive automatically.",rows.isEmpty()?List.of(Row.info("No quests have been published for this pass.")):rows,noFields(),buttons("Refresh","refresh","Season Passes","nav:SEASON","",""),null);
     }
 
     private List<Row> questRows(String season, boolean active) {
@@ -1206,7 +1206,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         java.util.function.Function<String,String> name = id -> names.getOrDefault(id, UiPresentation.contentName(id));
         if (input.focus.isEmpty()) {
             var banners = progress.stream().filter(p -> definitions.containsKey(p.id())).map(p -> SeasonHall.banner(definitions.get(p.id()), p, services.seasons().claimedRewards(actor, definitions.get(p.id())), name)).toList();
-            return new View("Season passes", "Choose a banner to see every reward. Your active pass earns XP while you play, and every pass stays yours forever.", banners.isEmpty() ? List.of(Row.info("No season has been published yet.")) : List.of(),
+            return new View("Season Passes", "Choose a banner to see every reward. Your active pass earns XP while you play, and every pass stays yours forever.", banners.isEmpty() ? List.of(Row.info("No season has been published yet.")) : List.of(),
                 noFields(), buttons("", "", "", "", "", ""), null).season(banners.isEmpty() ? null : SeasonHall.Screen.hall(banners));
         }
         var current = progress.stream().filter(p -> p.id().equals(input.focus)).findFirst().orElseThrow(() -> new IllegalArgumentException("Season is not available."));

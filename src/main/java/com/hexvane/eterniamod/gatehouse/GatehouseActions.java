@@ -18,7 +18,7 @@ public final class GatehouseActions {
     public static String claimAll(SeasonService seasons, UUID actor, String seasonId) {
         var pass = definition(seasons, seasonId);
         var progress = seasons.progress(actor).stream().filter(p -> p.id().equals(seasonId)).findFirst()
-            .orElseThrow(() -> new IllegalArgumentException("That season pass is no longer available."));
+            .orElseThrow(() -> new IllegalArgumentException("That Season Pass is no longer available."));
         var claimed = seasons.claimedRewards(actor, pass);
         int count = 0;
         for (var reward : pass.rewards()) {
@@ -33,6 +33,6 @@ public final class GatehouseActions {
 
     private static SeasonService.Definition definition(SeasonService seasons, String seasonId) {
         return seasons.definitions().stream().filter(d -> d.id().equals(seasonId)).findFirst()
-            .orElseThrow(() -> new IllegalArgumentException("That season pass is no longer available."));
+            .orElseThrow(() -> new IllegalArgumentException("That Season Pass is no longer available."));
     }
 }
