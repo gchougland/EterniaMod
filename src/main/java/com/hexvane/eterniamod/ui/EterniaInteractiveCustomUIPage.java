@@ -24,6 +24,7 @@ public abstract class EterniaInteractiveCustomUIPage<T> extends InteractiveCusto
     private record WalletKey(java.util.UUID actor) {}
     private record Wallet(long coins,long crowns) {}
     private volatile boolean dismissed;
+    private final PageUpdateQueue updates = new PageUpdateQueue();
     private final String homeEvent = java.util.UUID.randomUUID().toString();
     private long walletRequest;
     private Long walletCoins,walletCrowns;
@@ -98,10 +99,9 @@ public abstract class EterniaInteractiveCustomUIPage<T> extends InteractiveCusto
             return;
         }
         Ref<EntityStore> ref = this.playerRef.getReference();
-        if (ref == null) {
-            return;
-        }
+        if (ref == null || !ref.isValid()) return;
         Store<EntityStore> store = ref.getStore();
+        if (!store.getExternalData().getWorld().isInThread()) return;
         Player playerComponent = store.getComponent(ref, Player.getComponentType());
         if (playerComponent == null) {
             return;
@@ -110,6 +110,7 @@ public abstract class EterniaInteractiveCustomUIPage<T> extends InteractiveCusto
         if (active != this) {
             return;
         }
+        updates.rebuilt();
         super.rebuild();
     }
 
@@ -119,18 +120,20 @@ public abstract class EterniaInteractiveCustomUIPage<T> extends InteractiveCusto
             return;
         }
         Ref<EntityStore> ref = this.playerRef.getReference();
-        if (ref == null) {
-            return;
-        }
-        Store<EntityStore> store = ref.getStore();
-        World world = store.getExternalData().getWorld();
-        world.execute(() -> sendWorldUpdate(commandBuilder,eventBuilder,clear));
+        if (ref == null || !ref.isValid()) return;
+        World world = ref.getStore().getExternalData().getWorld();
+        updates.enqueue(world, () -> !dismissed && ref == playerRef.getReference() && ref.isValid(),
+            () -> sendTo(ref,commandBuilder,eventBuilder,clear));
     }
 
     /** Send in order with page rebuilds when the caller already runs on the owning world. */
     protected final void sendWorldUpdate(@Nullable UICommandBuilder commandBuilder, @Nullable UIEventBuilder eventBuilder, boolean clear) {
         var ref = playerRef.getReference();
-        if (ref == null || !ref.isValid()) return;
+        if (ref == null || !ref.isValid() || !ref.getStore().getExternalData().getWorld().isInThread()) return;
+        sendTo(ref,commandBuilder,eventBuilder,clear);
+    }
+
+    private void sendTo(Ref<EntityStore> ref, UICommandBuilder commandBuilder, UIEventBuilder eventBuilder, boolean clear) {
         var store = ref.getStore();
         store.assertThread();
         if (dismissed || !ref.isValid()) {

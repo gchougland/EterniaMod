@@ -209,7 +209,7 @@ public final class ChatDock implements AutoCloseable {
         if (ref == null || !ref.isValid()) return;
         var store = ref.getStore();
         try {
-            store.getExternalData().getWorld().execute(() -> { if (ref.isValid()) work.accept(ref, store); });
+            store.getExternalData().getWorld().execute(() -> { if (ref == player.getReference() && ref.isValid()) work.accept(ref, store); });
         } catch (RuntimeException closing) { /* the world is going away */ }
     }
 }
