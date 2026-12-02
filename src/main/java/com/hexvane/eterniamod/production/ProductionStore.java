@@ -17,15 +17,43 @@ public final class ProductionStore {
 
     public ProductionStore(TransactionalStore store) { this.store = store; }
 
-    /** Top individual stations by earned goods, including packed stations. Run on the records worker. */
+    private record PlotScore(String owner, String plot) {
+        String field() { return "score." + owner + "/" + plot; }
+    }
+
+    private static void addScore(Map<PlotScore, Double> totals, PlotScore plot, double value) {
+        if (Double.isFinite(value) && value > 0 && (plot.owner().startsWith("PLAYER:") || plot.owner().startsWith("GUILD:")))
+            totals.merge(plot, value, Double::sum);
+    }
+
+    /** A legacy station without a recorded plot keeps a separate score until its first known placement. */
+    private static PlotScore scoringPlot(String owner, String plot, String station) {
+        return new PlotScore(owner, plot.isEmpty() ? "station:" + station : plot);
+    }
+
+    private static Map<PlotScore, Double> pastScores(TransactionalStore.Row row) {
+        var scores = new java.util.HashMap<PlotScore, Double>();
+        for (var field : row.fields().keySet()) {
+            if (!field.startsWith("score.")) continue;
+            int split = field.indexOf('/', 6);
+            if (split > 6) addScore(scores, new PlotScore(field.substring(6, split), field.substring(split + 1)), real(row, field));
+        }
+        return scores;
+    }
+
+    /** Highest scoring plots for this profession, including what their packed or relocated stations earned there. */
     public List<String> leaderboard(String profession) {
-        record Score(String station, String owner, String plot, double goods) {}
+        record Score(String owner, String plot, double goods) {}
         return store.transaction(tx -> {
-            var top = tx.scan(STATIONS).stream().filter(r -> profession.equals(r.value("profession")))
-                .map(r -> new Score(r.key(), r.value("owner"), r.value("plot"), real(r, "lifetime")))
-                .filter(s -> Double.isFinite(s.goods()) && s.goods() > 0
-                    && (s.owner().startsWith("PLAYER:") || s.owner().startsWith("GUILD:")))
-                .sorted(java.util.Comparator.comparingDouble(Score::goods).reversed().thenComparing(Score::station))
+            var totals = new java.util.HashMap<PlotScore, Double>();
+            for (var row : tx.scan(STATIONS)) {
+                if (!profession.equals(row.value("profession"))) continue;
+                pastScores(row).forEach((plot, goods) -> addScore(totals, plot, goods));
+                addScore(totals, scoringPlot(row.value("owner"), row.value("plot"), row.key()),
+                    real(row, "lifetime") - real(row, "scoreAtPlacement"));
+            }
+            var top = totals.entrySet().stream().map(e -> new Score(e.getKey().owner(), e.getKey().plot(), e.getValue()))
+                .sorted(java.util.Comparator.comparingDouble(Score::goods).reversed().thenComparing(Score::plot).thenComparing(Score::owner))
                 .limit(10).toList();
             var names = new java.util.HashMap<String,String>();
             for (String kind : List.of("PLAYER:", "GUILD:")) {
@@ -62,6 +90,19 @@ public final class ProductionStore {
         public volatile boolean placed;
         public int tierShown = 1;
         public final StationProgress progress = new StationProgress();
+        private final Map<PlotScore, Double> past = new java.util.HashMap<>();
+        private double scoreAtPlacement;
+
+        void placeOn(String newOwner, UUID newPlot) {
+            if (newOwner.equals(owner) && newPlot.equals(plot)) return;
+            if (!owner.isEmpty()) {
+                addScore(past, scoringPlot(owner, plot == null ? "" : plot.toString(), id.toString()), progress.lifetime - scoreAtPlacement);
+                scoreAtPlacement = progress.lifetime;
+            }
+            owner = newOwner;
+            plot = newPlot;
+        }
+
         long revision;
     }
 
@@ -137,6 +178,8 @@ public final class ProductionStore {
         f.put("owner", s.owner); f.put("plot", s.plot == null ? "" : s.plot.toString()); f.put("world", s.world);
         f.put("placed", Boolean.toString(s.placed)); f.put("tierShown", Integer.toString(s.tierShown));
         f.put("profession", p.profession); f.put("level", Integer.toString(p.level)); f.put("peak", Integer.toString(p.peakLevel));
+        s.past.forEach((plot, goods) -> f.put(plot.field(), Double.toString(goods)));
+        f.put("scoreAtPlacement", Double.toString(s.scoreAtPlacement));
         f.put("renown", Integer.toString(p.renown)); f.put("purse", Double.toString(p.purse)); f.put("stockpile", Double.toString(p.stockpile));
         f.put("lifetime", Double.toString(p.lifetime)); f.put("best", Double.toString(p.bestHaul));
         if ("miner".equals(p.profession)) {
@@ -159,6 +202,8 @@ public final class ProductionStore {
         var p = s.progress;
         s.id = UUID.fromString(row.key());
         s.revision = row.revision();
+        s.past.putAll(pastScores(row));
+        s.scoreAtPlacement = real(row, "scoreAtPlacement");
         s.owner = row.value("owner");
         s.plot = row.value("plot").isEmpty() ? null : UUID.fromString(row.value("plot"));
         s.world = row.value("world");

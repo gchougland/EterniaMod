@@ -237,8 +237,7 @@ public final class ProductionRuntime implements AutoCloseable {
         if (runtime == null || profession == null || runtime.professions.get(profession) == null) return java.util.concurrent.CompletableFuture.completedFuture(false);
         Station s = runtime.stations.computeIfAbsent(instanceId, id -> { var row = new StationRow(); row.id = id; row.progress.profession = profession; return new Station(row); });
         synchronized (s) {
-            s.row.owner = HousingAccess.owner(plot) == null ? "" : HousingAccess.owner(plot).key();
-            s.row.plot = plot.getPlotId();
+            s.row.placeOn(HousingAccess.owner(plot) == null ? "" : HousingAccess.owner(plot).key(), plot.getPlotId());
             s.row.world = world.getName();
             s.row.placed = true;
             s.row.tierShown = 1;
@@ -589,8 +588,8 @@ public final class ProductionRuntime implements AutoCloseable {
                 Station s = stations.computeIfAbsent(prop.getInstanceId(), id -> { var row = new StationRow(); row.id = id; row.progress.profession = profession; return new Station(row); });
                 if (!s.row.placed || !world.getName().equals(s.row.world) || !plot.getPlotId().equals(s.row.plot)) {
                     synchronized (s) {
-                        s.row.placed = true; s.row.world = world.getName(); s.row.plot = plot.getPlotId();
-                        s.row.owner = HousingAccess.owner(plot) == null ? "" : HousingAccess.owner(plot).key();
+                        s.row.placed = true; s.row.world = world.getName();
+                        s.row.placeOn(HousingAccess.owner(plot) == null ? "" : HousingAccess.owner(plot).key(), plot.getPlotId());
                         s.located = false; s.dirty = true;
                     }
                 }

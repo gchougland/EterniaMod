@@ -71,6 +71,38 @@ class ProductionMathTest {
     }
 
     @Test
+    void scoresStayWhereTheyWereEarnedAcrossMovingPackingAndRestart() {
+        var database = new com.hexvane.eterniamod.persistence.InMemoryStore();
+        var scores = new ProductionStore(database);
+        var first = java.util.UUID.randomUUID();
+        var second = java.util.UUID.randomUUID();
+        String owner = "GUILD:builders";
+        database.transaction(tx -> {
+            tx.save("guild", "builders", 0, java.util.Map.of("name", "Builders"));
+            tx.save("housing_slot", first.toString(), 0, java.util.Map.of("owner", owner, "plotName", "North"));
+            tx.save("housing_slot", second.toString(), 0, java.util.Map.of("owner", owner, "plotName", "South"));
+            return null;
+        });
+        var moved = new ProductionStore.StationRow();
+        moved.id = java.util.UUID.randomUUID();
+        moved.placeOn(owner, first);
+        moved.progress.lifetime = 30;
+        moved.placeOn(owner, second);
+        moved.progress.lifetime += 12;
+        scores.save(moved);
+        var restored = scores.stations().getFirst();
+        restored.placeOn(owner, first);
+        restored.progress.lifetime += 3;
+        scores.save(restored);
+        var other = new ProductionStore.StationRow();
+        other.id = java.util.UUID.randomUUID();
+        other.placeOn(owner, first);
+        other.progress.lifetime = 7;
+        scores.save(other);
+        assertEquals(java.util.List.of("1.  North (Builders (guild))     40", "2.  South (Builders (guild))     12"), scores.leaderboard("miner"));
+    }
+
+    @Test
     void mineRecoveryCoversThePitButLeavesTheRimAndGroundBelowAlone() {
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
             assertTrue(StationVisuals.insideShaft(x + 0.5, -5, z + 0.5));

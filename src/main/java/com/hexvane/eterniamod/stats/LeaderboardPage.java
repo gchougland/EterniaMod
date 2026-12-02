@@ -44,7 +44,7 @@ public final class LeaderboardPage extends EterniaInteractiveCustomUIPage<Choice
         bindHome(e);
         showWallet(c, ref, store);
         c.set("#Title.Text", "Leaderboards");
-        c.set("#Description.Text", boards == STATIONS ? "The top 10 stations by goods earned this season." : "The top 10 players in each record.");
+        c.set("#Description.Text", boards == STATIONS ? "The top 10 plots by goods collected in this profession." : "The top 10 players in each record.");
         c.set("#Back.Visible", true);
         c.set("#SinglePageSpacer.Visible", false);
         for (String action : List.of("Previous", "Next", "Back", "Close"))
