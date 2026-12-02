@@ -29,7 +29,7 @@ $T.@CodexScreen {
       Group { Anchor: (Height: 44, Bottom: 14); LayoutMode: Left;
         $T.@SecondaryTextButton #CatStations { Anchor: (Width: 150, Height: 44, Right: 6); Text: "Stations"; }
         $T.@SecondaryTextButton #CatDecorations { Anchor: (Width: 170, Height: 44, Right: 6); Text: "Decorations"; }
-        $T.@SecondaryTextButton #CatHouses { Anchor: (Width: 150, Height: 44, Right: 6); Text: "Houses"; }
+        $T.@SecondaryTextButton #CatHousing { Anchor: (Width: 150, Height: 44, Right: 6); Text: "Housing"; }
         $T.@SecondaryTextButton #CatCollection { Anchor: (Width: 170, Height: 44, Right: 6); Text: "Collection"; }
         Group { FlexWeight: 1; }
         Label #GrantCount { Anchor: (Width: 220); Text: ""; Style: (...$T.@MutedStyle, FontSize: 14, HorizontalAlignment: End, VerticalAlignment: Center); }

@@ -31,7 +31,7 @@ public final class EterniaAdminCommand extends AbstractCommandCollection {
     }
     /** Opens the give screen: pick a player by name and press Give. The typed form is {@code grant}. */
     private static final class Give extends AbstractPlayerCommand {
-        Give(){super("give","Give houses, decorations, stations and collection items to a player by name");setPermissionGroups("hytale:WorldEditor");}
+        Give(){super("give","Give plot move credits, houses, decorations, stations and collection items to a player by name");setPermissionGroups("hytale:WorldEditor");}
         @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world){GrantPage.open(ref,store,player);}
     }
     /** Opens the starter and shop screen: which houses and decorations are free at the start and which are sold. */

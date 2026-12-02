@@ -4,6 +4,8 @@
 
 ### Added
 
+- Admins can give a player a plot move credit from Housing in `/e admin give`.
+
 - Choose Walk around while placing a house to inspect it from the ground. Open your Journal to return to placement.
 
 - Find and place production modules from the Modules tab in Home or Collection. Shared modules appear under Guild modules in Home.

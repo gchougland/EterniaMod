@@ -36,7 +36,7 @@ import java.util.UUID;
  * audited grant as {@code /e admin grant}, without ids, kinds or receipts to type.
  */
 final class GrantPage extends EterniaInteractiveCustomUIPage<GrantPage.Data> {
-    private static final String[] CATEGORIES = {"Stations", "Decorations", "Houses", "Collection"};
+    private static final String[] CATEGORIES = {"Stations", "Decorations", "Housing", "Collection"};
     private static final int ONLINE_SLOTS = 6;
 
     /** One thing that can be given. */
@@ -60,7 +60,7 @@ final class GrantPage extends EterniaInteractiveCustomUIPage<GrantPage.Data> {
         var plugin = EterniaModPlugin.get();
         var out = new ArrayList<Entry>();
         switch (category) {
-            case "Houses" -> plugin.getBuildingCatalog().asMap().keySet().forEach(id -> out.add(entry("eternia:house/" + id, OwnershipService.Kind.UNLOCK)));
+            case "Housing" -> plugin.getBuildingCatalog().asMap().keySet().forEach(id -> out.add(entry("eternia:house/" + id, OwnershipService.Kind.UNLOCK)));
             case "Collection" -> {
                 for (var def : plugin.getServices().collection().definitions())
                     out.add(new Entry(def.id(), def.name(), def.kind() == CollectionService.Kind.PET ? OwnershipService.Kind.QUANTITY : OwnershipService.Kind.UNLOCK));
@@ -75,6 +75,8 @@ final class GrantPage extends EterniaInteractiveCustomUIPage<GrantPage.Data> {
             }
         }
         out.sort(Comparator.comparing(Entry::name, String.CASE_INSENSITIVE_ORDER));
+        if (category.equals("Housing")) out.addFirst(new Entry(com.hexvane.eterniamod.domain.HousingService.MOVE_CREDIT,
+            "Plot move credit", OwnershipService.Kind.QUANTITY));
         return out;
     }
 
