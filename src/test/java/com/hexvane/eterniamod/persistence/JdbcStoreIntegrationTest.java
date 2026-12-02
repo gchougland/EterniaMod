@@ -25,6 +25,21 @@ class JdbcStoreIntegrationTest {
         new JdbcStore(source).migrate();
     }
 
+    @Test void firstKeyReadsOnlyTheFirstKeyAndReflectsWritesInTheTransaction() {
+        var store=new JdbcStore(source);
+        var namespace="season_test_"+UUID.randomUUID().toString().replace("-","");
+        store.transaction(tx->{
+            assertEquals(Optional.empty(),tx.firstKey(namespace));
+            tx.save(namespace,"eternia:z",0,Map.of("payload","z"));
+            tx.save(namespace,"eternia:a",0,Map.of("payload","a"));
+            assertEquals(Optional.of("eternia:a"),tx.firstKey(namespace));
+            tx.delete(namespace,"eternia:a",1);
+            assertEquals(Optional.of("eternia:z"),tx.firstKey(namespace));
+            tx.delete(namespace,"eternia:z",1);
+            return null;
+        });
+    }
+
     @Test void migrationRestartAndRollbackUseRealPostgres() {
         var store=new JdbcStore(source);store.migrate();store.migrate();
         UUID player=UUID.randomUUID();var first=new EterniaServices(store);

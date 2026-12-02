@@ -171,6 +171,11 @@ public final class BatchedStore implements TransactionalStore {
             void check() { if (!open) throw new IllegalStateException("Transaction has ended"); }
             public Optional<Row> find(String ns, String key) { check(); return scope.find(ns,key); }
             public List<Row> scan(String ns) { check(); return scope.scan(ns); }
+            public Optional<String> firstKey(String ns) {
+                check(); RecordCodec.validateKey(ns,"firstKey"); scope.reads.add(ns);
+                var known=scope.scans.get(ns);
+                return known==null ? scope.tx.firstKey(ns) : known.keySet().stream().findFirst();
+            }
             public Map<String,Row> findAll(String ns,Collection<String> keys) { check();return scope.findAll(ns,keys); }
             public Row save(String ns,String key,long revision,Map<String,String> fields) {
                 check(); return scope.save(ns,key,revision,fields);

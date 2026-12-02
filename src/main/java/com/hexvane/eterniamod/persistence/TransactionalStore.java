@@ -23,6 +23,10 @@ public interface TransactionalStore {
             return Map.copyOf(rows);
         }
         List<Row> scan(String namespace);
+        /** First key in ascending order. The database can answer without fetching any record payload. */
+        default Optional<String> firstKey(String namespace) {
+            return scan(namespace).stream().map(Row::key).min(String::compareTo);
+        }
         /** expectedRevision 0 inserts. Existing records require their exact current revision. */
         Row save(String namespace, String key, long expectedRevision, Map<String, String> fields);
         /** Removes a record at its exact current revision. Admin resets only. */

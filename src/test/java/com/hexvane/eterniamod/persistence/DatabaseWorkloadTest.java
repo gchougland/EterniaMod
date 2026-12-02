@@ -8,6 +8,38 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DatabaseWorkloadTest {
+    @Test void returningPlayersKeepTheirSelectedSeasonWithoutLoadingEveryPassOrCheckingPaidGrants() {
+        var calls=new ArrayList<String>();
+        var db=new InMemoryStore();
+        var services=new EterniaServices(new TransactionalStore(){
+            public <T>T transaction(Function<Transaction,T> work){return db.transaction(tx->work.apply(new Transaction(){
+                public Optional<Row> find(String ns,String key){calls.add("find "+ns);return tx.find(ns,key);}
+                public List<Row> scan(String ns){calls.add("scan "+ns);return tx.scan(ns);}
+                public Optional<String> firstKey(String ns){calls.add("first "+ns);return tx.firstKey(ns);}
+                public Row save(String ns,String key,long rev,Map<String,String> fields){calls.add("save "+ns);return tx.save(ns,key,rev,fields);}
+            }));}
+        });
+        UUID actor=UUID.randomUUID();String account=actor.toString();
+        services.accounts().recordAuthenticatedLogin(actor,"Traveler");
+        services.seasons().ensureSelected(actor);
+        assertTrue(db.transaction(tx->tx.find("active_season",account)).isEmpty());
+        for(String id:List.of("eternia:zz","eternia:aa"))
+            services.seasons().register(new SeasonService.Definition(id,id,List.of(100L),List.of(),List.of()));
+        calls.clear();services.seasons().ensureSelected(actor);
+        assertTrue(calls.contains("first season_definition"));assertFalse(calls.contains("scan season_definition"));
+        assertEquals("eternia:aa",db.transaction(tx->tx.find("active_season",account)).orElseThrow().value("season"));
+        services.seasons().select(actor,"eternia:zz");
+        var pinned=db.transaction(tx->{var r=tx.find("active_season",account).orElseThrow();
+            return tx.save(r.namespace(),account,r.revision(),Map.of("season","eternia:zz","pinQuest","quest"));});
+        calls.clear();services.seasons().ensureSelected(actor);
+        assertEquals(List.of("find active_season","find season_definition"),calls);
+        assertEquals(pinned,db.transaction(tx->tx.find("active_season",account)).orElseThrow());
+        // Repair a stale selection without looking at any other player's records.
+        db.transaction(tx->{tx.delete("season_definition","eternia:zz",1);return null;});
+        services.seasons().ensureSelected(actor);
+        var repaired=db.transaction(tx->tx.find("active_season",account)).orElseThrow();
+        assertEquals("eternia:aa",repaired.value("season"));assertEquals("",repaired.value("pinQuest"));
+    }
     @Test void waygateChecksReadOnlyCommittedGrantsAndInstancesWithoutStorage() {
         var db=new Counted();var services=new EterniaServices(db);var placer=UUID.randomUUID();
         var owner=Owner.guild(UUID.randomUUID());var property=UUID.randomUUID();var id=UUID.randomUUID();

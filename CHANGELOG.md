@@ -104,6 +104,8 @@
 
 ### Changed
 
+- Signing in now checks only your chosen season pass when you already have one.
+
 - Four housing catalog icons now use less texture space.
 
 - Joining the server now checks your unfinished item deliveries without searching through everyone's delivery history.

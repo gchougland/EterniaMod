@@ -209,6 +209,20 @@ public final class SeasonService extends DomainSupport {
         return out;
     }
     public List<Definition> definitions(){return store.transaction(tx->tx.scan("season_definition").stream().map(SeasonService::definition).toList());}
+    /** On login, keep a valid selection (including pinned quests) or choose the first published pass. */
+    public void ensureSelected(UUID actor) {
+        store.transaction(tx -> {
+            String player=actor.toString();
+            var active=tx.find("active_season",player);
+            if(active.isPresent() && tx.find("season_definition",active.get().value("season")).isPresent()) return null;
+            tx.firstKey("season_definition").ifPresent(id -> {
+                row(tx,"account",player);
+                tx.save("active_season",player,active.map(TransactionalStore.Row::revision).orElse(0L),fields("season",id));
+                progressRow(tx,actor,id);
+            });
+            return null;
+        });
+    }
     public void select(UUID actor,String seasonId){
         store.transaction(tx->{row(tx,"account",actor.toString());row(tx,"season_definition",seasonId);var existing=tx.find("active_season",actor.toString());
             if (existing.isEmpty() || !seasonId.equals(existing.get().value("season")))

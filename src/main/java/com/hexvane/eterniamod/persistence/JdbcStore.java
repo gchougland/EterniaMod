@@ -61,6 +61,13 @@ public final class JdbcStore implements TransactionalStore, AutoCloseable {
                 try (var rs=q.executeQuery()) { return rs.next() ? Optional.of(new Row(ns,key,rs.getLong(1),RecordCodec.decode(rs.getBytes(2)))) : Optional.empty(); }
             } catch (SQLException e) { throw storage(e); }
         }
+        public Optional<String> firstKey(String ns) {
+            check(); RecordCodec.validateKey(ns,"firstKey");
+            try (var q = connection.prepareStatement("SELECT record_key FROM eternia_records WHERE namespace=? ORDER BY record_key COLLATE \"C\" LIMIT 1")) {
+                q.setString(1,ns);
+                try (var rs=q.executeQuery()) { return rs.next() ? Optional.of(rs.getString(1)) : Optional.empty(); }
+            } catch(SQLException e) { throw storage(e); }
+        }
         public List<Row> scan(String ns) {
             check(); RecordCodec.validateKey(ns,"scan");
             try (var q = connection.prepareStatement("SELECT record_key, revision, payload FROM eternia_records WHERE namespace=? ORDER BY record_key")) {

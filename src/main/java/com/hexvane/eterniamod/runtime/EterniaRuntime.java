@@ -82,8 +82,7 @@ public final class EterniaRuntime implements AutoCloseable {
         if (settings.earnsCreatorBonus(player))
             services.playtest().grantCreatorBonus(player, settings.creatorBonus(),
                 settings.creatorAllowance() == PlaytestSettings.CreatorAllowance.WEEKLY);
-        if(services.seasons().progress(player).stream().noneMatch(SeasonService.Progress::active))
-            services.seasons().definitions().stream().findFirst().ifPresent(def->services.seasons().select(player,def.id()));
+        services.seasons().ensureSelected(player);
         return account;
     }
     private void grant(Owner owner,String content,OwnershipService.Kind kind) {
