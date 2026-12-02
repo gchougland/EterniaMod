@@ -69,18 +69,40 @@ public final class NativeSnapshotStore {
         if(ms>=50)com.hexvane.eterniamod.perf.PerfLog.task("Plot snapshot "+step,ms);
     }
     /** Copies the baseline on its owning thread. The writer can then encode those detached blocks and holders. */
-    java.util.function.Supplier<BsonDocument> readGround(World world, Bounds bounds, ColumnMask mask) {
+    GroundCapture readGround(World world, Bounds bounds, ColumnMask mask) {
         return readGround(world, bounds, mask, false);
     }
-    java.util.function.Supplier<BsonDocument> readGround(World world, Bounds bounds, ColumnMask mask, boolean rejectPlayers) {
+    GroundCapture readGround(World world, Bounds bounds, ColumnMask mask, boolean rejectPlayers) {
         long started = System.nanoTime();
         try {
             var selection = readSelection(world, bounds, mask, Set.of(), true, rejectPlayers);
-            return () -> encode(selection);
+            return new GroundCapture(selection);
         } finally {
             timing("read ground", bounds, started);
         }
     }
+    record GroundCapture(BlockSelection selection) implements java.util.function.Supplier<BsonDocument> {
+        public BsonDocument get() { return encode(selection); }
+
+        // Ground reads share the same origin and anchor and omit entities and tints. A holder can
+        // contain arbitrary component data, so let the canonical serializer compare it.
+        boolean sameGround(GroundCapture previous) {
+            var old = previous.selection;
+            if (selection.getX() != old.getX() || selection.getY() != old.getY() || selection.getZ() != old.getZ()
+                || selection.getBlockCount() != old.getBlockCount() || selection.getFluidCount() != old.getFluidCount())
+                return false;
+            int ox = old.getX(), oy = old.getY(), oz = old.getZ();
+            if (!selection.compare((x, y, z, block) -> block.holder() == null &&
+                block.equals(old.getBlockHolderAtWorldPos(ox + x, oy + y, oz + z)))) return false;
+            boolean[] same = {true};
+            selection.forEachFluid((x, y, z, fluid, level) -> {
+                if (old.getFluidAtWorldPos(ox + x, oy + y, oz + z) != fluid ||
+                    old.getFluidLevelAtWorldPos(ox + x, oy + y, oz + z) != level) same[0] = false;
+            });
+            return same[0];
+        }
+    }
+
     private BlockSelection readSelection(World world,Bounds bounds,ColumnMask mask,Set<UUID> allowedInstances,boolean captureEntities,boolean rejectPlayers) {
         world.getEntityStore().getStore().assertThread();
         if(world.getChunkStore().supportsCubicSections()||bounds.minY()<ChunkUtil.MIN_Y||bounds.maxY()>MAX_Y) throw new IllegalStateException("Cubic or out-of-band sections need a dedicated snapshot adapter");

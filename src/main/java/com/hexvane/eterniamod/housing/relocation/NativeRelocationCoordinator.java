@@ -573,7 +573,7 @@ public final class NativeRelocationCoordinator {
     }
 
     public record PreparedRestore(PackedImages images, NativeSnapshotStore.Bounds bounds, PlotCells cells,
-                                  BsonDocument captured, BsonDocument edits, NativeSnapshotStore.EncodedSnapshot baseline,
+                                  NativeSnapshotStore.GroundCapture originalGround, BsonDocument captured, BsonDocument edits, NativeSnapshotStore.EncodedSnapshot baseline,
                                   NativeSnapshotStore.EncodedSnapshot after, BsonDocument writes,
                                   Map<ProvenanceService.Instance, ObjectEdits> objects) {
         RestoreBlockChanges.Images destinationImages(NativeSnapshotStore.Bounds currentBounds, PlotCells currentCells,
@@ -617,7 +617,7 @@ public final class NativeRelocationCoordinator {
                 if (ids.contains(item.id())) objects.put(item, readObjectEdits(store, images.baseline(), item));
             }
             loadRestoreSections(world, destination, bounds);
-            return new PreparedRestore(images, bounds, destination, captured, edits, baseline, after, writes, Map.copyOf(objects));
+            return new PreparedRestore(images, bounds, destination, read, captured, edits, baseline, after, writes, Map.copyOf(objects));
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         }
@@ -720,7 +720,9 @@ public final class NativeRelocationCoordinator {
             // A full-height translated snapshot must never carve a protected road/portal column.
             // Columns a road or portal protects at the destination are left as they are; the rest of the plot is set down.
             excludeProtected(world, movedBounds, movedPersonal);
-            var ground = store.capture(world, movedBounds, mask, Set.of(), true, true);
+            var currentGround = store.readGround(world, movedBounds, mask, true);
+            var ground = prepared != null && currentGround.sameGround(prepared.originalGround())
+                ? prepared.captured() : currentGround.get();
             NativeSnapshotStore.Snapshot newBaseline, after;
             var updated = prepared == null ? null : prepared.destinationImages(movedBounds, destination, ground, movedPersonal);
             if (updated != null) {

@@ -16,6 +16,7 @@ final class RestoreBlockChanges {
     record Images(NativeSnapshotStore.EncodedSnapshot baseline, NativeSnapshotStore.EncodedSnapshot after) {}
 
     static Images update(BsonDocument previous, BsonDocument current, BsonDocument edits, Images saved) {
+        if (previous == current) return saved;
         if (!previous.keySet().equals(current.keySet())) return null;
         for (var field : previous.entrySet())
             if (!field.getKey().equals("blocks") && !field.getValue().equals(current.get(field.getKey()))) return null;

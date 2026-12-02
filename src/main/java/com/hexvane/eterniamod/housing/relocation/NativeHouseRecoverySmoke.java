@@ -14,7 +14,28 @@ import org.joml.Vector3i;
 /** Runs only in the isolated native acceptance server. */
 public final class NativeHouseRecoverySmoke {
     private NativeHouseRecoverySmoke() {}
+    private static void verifyGroundComparison() {
+        var previous = new com.hypixel.hytale.server.core.prefab.selection.standard.BlockSelection();
+        previous.setPosition(-30, 50, 90);
+        previous.addBlockAtWorldPos(-29, 51, 91, 5, 1, 0, 2);
+        previous.addFluidAtWorldPos(-29, 51, 91, 3, (byte) 4);
+        var saved = new NativeSnapshotStore.GroundCapture(previous);
+        var current = previous.cloneSelection();
+        var capture = new NativeSnapshotStore.GroundCapture(current);
+        if (!capture.sameGround(saved)) throw new IllegalStateException("Identical ground differs");
+        current.addFluidAtWorldPos(-29, 51, 91, 3, (byte) 2);
+        if (capture.sameGround(saved)) throw new IllegalStateException("Changed fluid level missed");
+        current.addFluidAtWorldPos(-29, 51, 91, 3, (byte) 4);
+        current.addBlockAtWorldPos(-29, 51, 91, 5, 1, 0, 3);
+        if (capture.sameGround(saved)) throw new IllegalStateException("Changed block support missed");
+        current.addBlockAtWorldPos(-29, 51, 91, 5, 1, 0, 2);
+        if (!capture.sameGround(saved)) throw new IllegalStateException("Restored ground differs");
+        current.setPosition(30, 50, 90);
+        if (capture.sameGround(saved)) throw new IllegalStateException("Different ground origin missed");
+    }
+
     public static void exercise(EterniaModPlugin plugin,World world,HubPlotRecord plot,UUID actor) throws Exception {
+        verifyGroundComparison();
         var owner=NativePlacementTransactions.owner(plot);
         plugin.getServices().ownership().grant(new OwnershipService.GrantRequest("native-manor",owner,"eternia:house/hearthstone_manor",OwnershipService.Kind.UNLOCK,1,null));
         var definition=plugin.getBuildingCatalog().get("hearthstone_manor");

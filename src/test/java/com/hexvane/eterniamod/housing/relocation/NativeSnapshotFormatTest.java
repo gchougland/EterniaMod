@@ -51,7 +51,7 @@ final class NativeSnapshotFormatTest {
         var bounds = new NativeSnapshotStore.Bounds(0, 0, 0, 1, 1, 1);
         var ground = BsonDocument.parse("{blocks:[{x:0,y:0,z:0,name:'Soil_Grass'}]}");
         var edits = BsonDocument.parse("{blocks:[{x:0,y:0,z:0,name:'Rock_Stone'}]}");
-        var prepared = new NativeRelocationCoordinator.PreparedRestore(null, bounds, cells, ground, edits, null, null, null, java.util.Map.of());
+        var prepared = new NativeRelocationCoordinator.PreparedRestore(null, bounds, cells, null, ground, edits, null, null, null, java.util.Map.of());
         assertNotNull(prepared.destinationImages(bounds, cells, ground.clone(), edits.clone()));
         assertNull(prepared.destinationImages(bounds, cells, BsonDocument.parse("{blocks:[],entities:[]}"), edits));
         assertNull(prepared.destinationImages(bounds, cells, ground, BsonDocument.parse("{blocks:[]}")));
