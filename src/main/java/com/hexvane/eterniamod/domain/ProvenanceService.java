@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.domain;
 
+import com.hexvane.eterniamod.persistence.BatchedStore;
 import com.hexvane.eterniamod.persistence.TransactionalStore;
 import java.time.Clock;
 import java.util.*;
@@ -10,7 +11,9 @@ import static com.hexvane.eterniamod.domain.DomainException.Code.*;
  * a plot's location and never mints grants on pack/restore. Unknown legacy objects require review. */
 public final class ProvenanceService extends DomainSupport {
     public record Instance(UUID id,Owner owner,UUID placedBy,UUID propertyId,String contentId,String sourceReference,Map<String,String> nativeData,String state,long revision,String snapshotRef){public Instance{nativeData=Map.copyOf(nativeData);}}
-    ProvenanceService(TransactionalStore s,Clock c,Supplier<UUID> i){super(s,c,i);}
+    private final BatchedStore batched;
+    ProvenanceService(BatchedStore s,Clock c,Supplier<UUID> i){super(s,c,i);batched=s;}
+    public long instancesVersion(){return batched.committedVersion("placed_instance");}
     public Instance recordVerifiedPlacement(UUID instanceId,Owner owner,UUID placedBy,UUID propertyId,String contentId,String sourceReference,Map<String,String> nativeData,String receiptId){
         Objects.requireNonNull(instanceId);Objects.requireNonNull(owner);Objects.requireNonNull(placedBy);Objects.requireNonNull(propertyId);text(contentId,"placed content id",200);text(sourceReference,"source reference",300);
         var data=fields("instance",instanceId,"owner",owner.key(),"placedBy",placedBy,"property",propertyId,"content",contentId,"source",sourceReference);

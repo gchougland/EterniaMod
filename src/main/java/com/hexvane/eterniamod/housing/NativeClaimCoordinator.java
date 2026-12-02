@@ -4,6 +4,8 @@ import com.hexvane.eterniamod.runtime.WorkerPools;
 import com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer;
 import com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator;
 import com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore;
+import com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions;
+import com.hexvane.eterniamod.housing.relocation.SnapshotFiles;
 import java.util.function.Supplier;
 import java.util.concurrent.ExecutorService;
 import com.hexvane.eterniamod.EterniaModPlugin;
@@ -510,7 +512,16 @@ public final class NativeClaimCoordinator {
                     var loading=PropWork.world(world,()->loadGround(world,lattice.bounds(cell)));
                     var ground=NativeRelocationCoordinator.readSaleBaseline(plugin,plot,location.cells(),cell);
                     loading.join();
-                    return PropWork.world(world,()->sellCellNow(world,actor,plot,cell,operation,quotedRevision,checks::add,ground));
+                    for(int attempt=0;attempt<3;attempt++) {
+                        var footprints=readSaleFootprints(plot);
+                        if(footprints==null)return refusedExpansion(HexClaimRules.Reason.RECOVERY);
+                        var result=PropWork.world(world,()->{
+                            if(footprints.version()!=plugin.getServices().provenance().instancesVersion())return null;
+                            return sellCellNow(world,actor,plot,cell,operation,quotedRevision,checks::add,ground,footprints);
+                        });
+                        if(result!=null)return result;
+                    }
+                    return refusedExpansion(HexClaimRules.Reason.CHANGED);
                 }
                 catch(RuntimeException failure){
                     plugin.getLogger().atWarning().withCause(failure).log("Selling hexagon %s of plot %s did not finish",cell,plotId);
@@ -529,20 +540,45 @@ public final class NativeClaimCoordinator {
             },world);
     }
 
+    private record SaleFootprints(long version,List<ProvenanceService.Instance> instances,Map<SnapshotFiles.Saved,NativeSnapshotStore.Bounds> bounds) {}
+
+    /** Load verified footprint files on the placement worker. Their content hashes identify the bounds. */
+    private SaleFootprints readSaleFootprints(UUID plot) {
+        var result=new HashMap<SnapshotFiles.Saved,NativeSnapshotStore.Bounds>();
+        var store=NativePlacementTransactions.snapshots(plugin);
+        var provenance=plugin.getServices().provenance();
+        long version=provenance.instancesVersion();
+        var instances=provenance.instances(plot);
+        for(var item:instances) {
+            if(!item.state().equals("PLACED"))continue;
+            var file=beforeFile(item);
+            if(result.containsKey(file))continue;
+            try { result.put(file,store.load(file).bounds()); }
+            catch(java.io.IOException|RuntimeException failure) {
+                plugin.getLogger().atWarning().withCause(failure).log("Could not read where %s stands",item.id());
+                return null;
+            }
+        }
+        return new SaleFootprints(version,instances,Map.copyOf(result));
+    }
+
+    private static SnapshotFiles.Saved beforeFile(ProvenanceService.Instance item) {
+        return new SnapshotFiles.Saved(item.nativeData().get("before"),item.nativeData().get("beforeHash"));
+    }
     private static HexCommitResult guildSaleDenied(UUID plot) {
         return HexCommitResult.failed(HexPlotText.plots("sell.guildRole","Only your guild leader can sell hexagons of the guild estate."),plot.toString());
     }
 
     /** World thread. The synchronous sale: who may shrink the plot, pack what stands on the hexagon, restore its ground, commit. */
     public HexCommitResult sellCellNow(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation,long quotedRevision) {
-        return sellCellNow(world,actor,plotId,cell,operation,quotedRevision,Runnable::run,null);
+        return sellCellNow(world,actor,plotId,cell,operation,quotedRevision,Runnable::run,null,null);
     }
-    private synchronized HexCommitResult sellCellNow(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation,long quotedRevision,java.util.function.Consumer<Runnable> verify,NativeRelocationCoordinator.SaleBaseline ground) {
+    private synchronized HexCommitResult sellCellNow(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation,long quotedRevision,java.util.function.Consumer<Runnable> verify,NativeRelocationCoordinator.SaleBaseline ground,SaleFootprints footprints) {
         long started=System.nanoTime();
-        try{return sellCellNowTimed(world,actor,plotId,cell,operation,quotedRevision,verify,ground);}
+        try{return sellCellNowTimed(world,actor,plotId,cell,operation,quotedRevision,verify,ground,footprints);}
         finally{long ms=(System.nanoTime()-started)/1_000_000;com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atInfo().log("Housing %s took %d ms","sellCellNow",ms);com.hexvane.eterniamod.perf.PerfLog.task("Housing sellCellNow",ms);}
     }
-    private HexCommitResult sellCellNowTimed(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation,long quotedRevision,java.util.function.Consumer<Runnable> verify,NativeRelocationCoordinator.SaleBaseline ground) {
+    private HexCommitResult sellCellNowTimed(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation,long quotedRevision,java.util.function.Consumer<Runnable> verify,NativeRelocationCoordinator.SaleBaseline ground,SaleFootprints footprints) {
         var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
         var plot=plotId==null?null:manager.getPlot(plotId);
         if(plot==null||!plot.isHex())return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_PLOT));
@@ -563,11 +599,13 @@ public final class NativeClaimCoordinator {
         // What stands where: the house and a garden path block the sale; decorations on the hexagon are packed first.
         Set<HexCoord> houseCells=new HashSet<>(),pathCells=new HashSet<>();var onCell=new ArrayList<ProvenanceService.Instance>();
         var snapshots=com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.snapshots(plugin);
-        for(var item:services.provenance().instances(plotId)) {
+        var items=footprints!=null?footprints.instances():services.provenance().instances(plotId);
+        for(var item:items) {
             if(!item.state().equals("PLACED"))continue;
             com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.Bounds b;
-            try{b=snapshots.load(new com.hexvane.eterniamod.housing.relocation.SnapshotFiles.Saved(item.nativeData().get("before"),item.nativeData().get("beforeHash"))).bounds();}
+            try{b=footprints==null?snapshots.load(beforeFile(item)).bounds():footprints.bounds().get(beforeFile(item));}
             catch(java.io.IOException|RuntimeException unreadable){plugin.getLogger().atWarning().withCause(unreadable).log("Could not read where %s stands",item.id());return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.RECOVERY));}
+            if(b==null)return refusedExpansion(HexClaimRules.Reason.CHANGED);
             var touched=lattice.cellsTouching(new PlotRect(b.minX(),b.minZ(),b.maxX()-b.minX(),b.maxZ()-b.minZ()));
             if(plot.getCells().size()==1 && !touched.contains(cell))return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.RECOVERY));
             String what=item.nativeData().getOrDefault("kind","PROP");

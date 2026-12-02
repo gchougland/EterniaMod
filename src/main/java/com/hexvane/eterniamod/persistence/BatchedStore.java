@@ -62,6 +62,11 @@ public final class BatchedStore implements TransactionalStore {
 
     public BatchedStore(TransactionalStore delegate) { this.delegate = Objects.requireNonNull(delegate); }
 
+    /** Changes when this server commits a write to the namespace. No database access. */
+    public long committedVersion(String namespace) {
+        synchronized(views){return versions.getOrDefault(namespace,0L);}
+    }
+
     /** Related service calls share one commit and memoize repeated reads, including empty results.
      * Callers must not do world, network or other external work inside this callback.
      * Any failed service call aborts the batch, even when its exception is caught by the caller.
