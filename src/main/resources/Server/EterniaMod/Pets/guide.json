@@ -25,6 +25,9 @@
     { "id": "eternia:pet/hatworm", "moves": "Slithers",
       "description": "A little green Hatworm in a top hat. It slithers after you and curls up when you stop for a rest.",
       "moods": ["Happy", "Curious", "Wiggly", "Sleepy"] },
+    { "id": "eternia:pet/red_cactee", "rewardSource": "Beta Playtest", "moves": "Walks",
+      "description": "A tiny red cactus that trots beside you. Stop for a while and it settles down for a nap.",
+      "moods": ["Happy", "Curious", "Wiggly", "Sleepy"] },
     { "id": "eternia:pet/rootling", "moves": "Floats",
       "description": "A little woodland sprout that drifts along beside you.",
       "moods": [] }

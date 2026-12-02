@@ -4,6 +4,8 @@
 
 ### Added
 
+- Added the Red Cactee companion for the free beta reward pool.
+
 - The Titles page lists locked titles and how to earn them. Your own titles appear first in each group.
 
 - Wearing the Founder title shows its badge beside your name in chat and in the Journal name preview.

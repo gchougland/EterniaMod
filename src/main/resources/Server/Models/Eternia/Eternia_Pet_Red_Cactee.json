@@ -1,0 +1,101 @@
+{
+  "Model": "NPC/Beast/Cactee/Models/Model.blockymodel",
+  "Texture": "NPC/Eternia/Pets/Red_Cactee/Texture.png",
+  "EyeHeight": 0.65,
+  "HitBox": {
+    "Min": {
+      "X": -0.3,
+      "Y": 0,
+      "Z": -0.3
+    },
+    "Max": {
+      "X": 0.3,
+      "Y": 1.5,
+      "Z": 0.3
+    }
+  },
+  "MinScale": 0.5,
+  "MaxScale": 0.5,
+  "AnimationSets": {
+    "Idle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Cactee/Animations/Default/Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Walk": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Cactee/Animations/Default/Walk.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Run": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Cactee/Animations/Default/Run.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Sleep": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Cactee/Animations/Default/Sleep.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Happy": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Cactee/Animations/Default/Jump.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "LookAround": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Cactee/Animations/Default/Alerted.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Wiggle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Cactee/Animations/Default/Crouch_Walk.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Surprised": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Cactee/Animations/Default/Alerted.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Wake": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Cactee/Animations/Default/Wake.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Pet": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Cactee/Animations/Default/Crouch.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    }
+  }
+}

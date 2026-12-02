@@ -37,10 +37,10 @@ final class PetMenu {
 
     /** One pet. {@code petId} is set once the pet has been welcomed; a pet owned but never summoned has only its grant. */
     record Card(String contentId, String name, State state, UUID petId, String rank, String colour, boolean membership,
-                String moves, String description, List<String> moods, long price) {
+                String moves, String description, List<String> moods, long price, String rewardSource) {
         boolean owned() { return state != State.LOCKED; }
-        boolean store() { return rank.isEmpty(); }
-        String source() { return store() ? "Crown Store" : rank + " rank"; }
+        boolean store() { return rank.isEmpty() && rewardSource.isEmpty() && price >= 0; }
+        String source() { return !rewardSource.isEmpty() ? rewardSource : !rank.isEmpty() ? rank + " rank" : store() ? "Crown Store" : "Special reward"; }
         String sourceColour() { return store() ? GOLD : colour; }
     }
 
@@ -52,8 +52,8 @@ final class PetMenu {
         }
     }
 
-    private record Guide(String rank, String colour, boolean membership, String moves, String description, List<String> moods) {
-        static final Guide NONE = new Guide("", MUTED, false, "", "", List.of());
+    private record Guide(String rank, String colour, boolean membership, String moves, String description, List<String> moods, String rewardSource) {
+        static final Guide NONE = new Guide("", MUTED, false, "", "", List.of(), "");
     }
 
     private static volatile Map<String, Guide> guide;
@@ -78,7 +78,7 @@ final class PetMenu {
             var moods = new ArrayList<String>();
             if (pet.has("moods")) pet.getAsJsonArray("moods").forEach(m -> moods.add(m.getAsString()));
             out.put(pet.get("id").getAsString(), new Guide(text(pet, "rank"), pet.has("colour") ? text(pet, "colour") : MUTED,
-                pet.has("membership") && pet.get("membership").getAsBoolean(), text(pet, "moves"), text(pet, "description"), List.copyOf(moods)));
+                pet.has("membership") && pet.get("membership").getAsBoolean(), text(pet, "moves"), text(pet, "description"), List.copyOf(moods), text(pet, "rewardSource")));
         }
         return out;
     }
@@ -110,7 +110,7 @@ final class PetMenu {
             else if (!mine.isEmpty()) { state = State.READY; petId = mine.getFirst().id(); }
             else state = freeSlot(grants, pets, definition.id()).isPresent() ? State.READY : State.LOCKED;
             cards.add(new Card(definition.id(), definition.name(), state, petId, info.rank(), info.colour(), info.membership(), info.moves(),
-                info.description(), info.moods(), prices.getOrDefault(definition.id(), -1L)));
+                info.description(), info.moods(), prices.getOrDefault(definition.id(), -1L), info.rewardSource()));
         }
         boolean home = services.housing().home(owner).filter(slot -> slot.state() == HousingService.State.ACTIVE).isPresent();
         return new Screen(List.copyOf(cards), home);
@@ -255,7 +255,9 @@ final class PetMenu {
     }
 
     private static String unlock(Card pet) {
-        if (pet.store()) return pet.price >= 0 ? "Find it in the Crown Store for " + CurrencyUi.amount(pet.price) + " Crowns." : "This pet is not in the Crown Store right now.";
+        if (!pet.rewardSource.isEmpty()) return "A free reward from " + pet.rewardSource + ".";
+        if (!pet.store() && pet.rank.isEmpty()) return "This special pet is not for sale.";
+        if (pet.store()) return "Find it in the Crown Store for " + CurrencyUi.amount(pet.price) + " Crowns.";
         if (pet.membership) return "Comes with the " + pet.rank + " membership. It stays with you for as long as your membership is active.";
         return "Become a " + pet.rank + " supporter to welcome this pet. You keep it for good.";
     }
