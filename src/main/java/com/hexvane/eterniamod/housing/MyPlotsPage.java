@@ -24,16 +24,60 @@ public final class MyPlotsPage {
     private static String hexagons(int count){return count==1?"1 hexagon":count+" hexagons";}
     /** World thread. Reads the player's plots on the page worker, then opens the page back on this world. */
     public static void open(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player) {
+        loadPage(plugin, ref, store, player, null, false);
+    }
+
+    public static void chooseForMove(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store,
+                                     PlayerRef player, boolean guild, boolean move) {
+        loadPage(plugin, ref, store, player, guild, move);
+    }
+
+    private static void loadPage(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,
+                                 Boolean guild, boolean move) {
         var world=store.getExternalData().getWorld();
+        var originalPage=store.getComponent(ref,com.hypixel.hytale.server.core.entity.entities.Player.getComponentType()).getPageManager().getCustomPage();
         boolean hexWorld=com.hexvane.eterniamod.claimmap.ClaimMapRoutes.inHexWorld(store);
         UUID id=player.getUuid();
         java.util.concurrent.CompletableFuture.supplyAsync(()->load(plugin,id),WORK.get()).whenComplete((loaded,failure)->{
             try{world.execute(()->{
                 if(!ref.isValid()||!world.isAlive())return;
+                var component=ref.getStore().getComponent(ref,com.hypixel.hytale.server.core.entity.entities.Player.getComponentType());
+                if(component==null||guild!=null&&component.getPageManager().getCustomPage()!=originalPage)return;
                 if(failure!=null){plugin.getLogger().atWarning().withCause(failure).log("My plots could not load");player.sendMessage(Message.raw("Your plots could not be loaded. Try again in a moment."));return;}
-                show(plugin,ref,ref.getStore(),player,loaded,hexWorld);
+                if(guild==null)show(plugin,ref,ref.getStore(),player,loaded,hexWorld);
+                else chooseForMove(plugin,ref,ref.getStore(),player,loaded,guild,move);
             });}catch(RuntimeException closing){/* the world is going away */}
         });
+    }
+
+    private static void chooseForMove(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store,
+                                      PlayerRef player, Loaded loaded, boolean guild, boolean move) {
+        var choices = new ArrayList<ChoicePage.Choice>();
+        for (var entry : loaded.directory()) {
+            if ((entry.owner().kind() == Owner.Kind.GUILD) != guild || entry.slot() == null
+                || entry.slot().state() != HousingService.State.ACTIVE || entry.location() == null) continue;
+            String name = (guild ? "Guild plot " : "Plot ") + entry.number();
+            var place = entry.location();
+            String label = name + " · " + com.hexvane.eterniamod.runtime.WorldDisplayNames.name(place.worldId())
+                + " · X " + place.minX() + ", Z " + place.minZ();
+            choices.add(new ChoicePage.Choice(label, "Choose", (r,s) ->
+                confirmMove(plugin, r, s, player, entry, name, loaded.moveCredits().getOrDefault(entry.owner(),0L), move)));
+        }
+        ChoicePage.open(ref, store, player, move ? "Choose a plot to move" : "Choose a plot to pack",
+            choices.isEmpty() ? "You have no placed plots here." : "Choose the plot you want. Each " + (move ? "move" : "pack") + " uses one move credit.", choices);
+    }
+
+    private static void confirmMove(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player,
+                                    Property entry, String name, long credits, boolean move) {
+        String action = move ? "Move" : "Pack";
+        ChoicePage.open(ref, store, player, action + " " + name + "?",
+            "This uses one move credit. You have " + credits + ". Your house and belongings are saved. "
+                + (move ? "Choose a new site after packing." : "Open Home in your Journal to place it again."),
+            List.of(new ChoicePage.Choice(name + " · Use one move credit", "Confirm", (r,s) -> {
+                var world = Universe.get().getWorld(entry.location().worldId());
+                if (world == null) { player.sendMessage(Message.raw("This plot's world is unavailable.")); return; }
+                world.execute(() -> plugin.getPlotMover().request(world, entry.slot().propertyId(), player, move));
+            })));
     }
 
     /** Page worker. One transaction for everything the page and its buttons show. */
@@ -98,11 +142,13 @@ public final class MyPlotsPage {
                         if(!ss.getExternalData().getWorld().getName().equals(location.worldId())||!com.hexvane.eterniamod.claimmap.ClaimMapRoutes.sell(plugin,rr,ss,player,slot.propertyId()))
                             player.sendMessage(Message.raw("Go to "+com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId())+" to sell a hexagon of this plot."));
                     }));
-                    actions.add(new ChoicePage.Choice("Save the plot, house and belongings, then choose a new site","Move plot",(rr,ss)->ChoicePage.open(rr,ss,player,"Move "+name.toLowerCase()+"?","This uses one move credit. You have "+loaded.moveCredits().getOrDefault(owner,0L)+". After packing, use your Plot Deed or /e claim to restore it. No separate move tool is needed.",List.of(new ChoicePage.Choice("Pack the entire plot and reserve one move credit","Confirm move",(rrr,sss)->{
-                        var current=java.util.Objects.requireNonNull(location);var world=Universe.get().getWorld(current.worldId());
-                        if(world==null){player.sendMessage(Message.raw("This plot’s world is not loaded."));return;}
-                        world.execute(()->plugin.getPlotMover().request(world,slot.propertyId(),player,false));
-                    })))));
+                    if (location != null) {
+                        long credits = loaded.moveCredits().getOrDefault(owner, 0L);
+                        actions.add(new ChoicePage.Choice("Choose a new site using one move credit", "Move plot",
+                            (rr,ss) -> confirmMove(plugin,rr,ss,player,entry,name,credits,true)));
+                        actions.add(new ChoicePage.Choice("Save this plot for later using one move credit", "Pack plot",
+                            (rr,ss) -> confirmMove(plugin,rr,ss,player,entry,name,credits,false)));
+                    }
                 }else if(slot.state()==HousingService.State.PACKED)actions.add(new ChoicePage.Choice("Restore your saved plot in a new location","Place packed plot",(rr,ss)->com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin,rr,ss,player,owner.kind()==Owner.Kind.GUILD)));
                 actions.add(new ChoicePage.Choice("Update the saved state of this property","Refresh",(rr,ss)->open(plugin,rr,ss,player)));
                 ChoicePage.open(r,s,player,name,where+"\n"+(slot.state()==HousingService.State.ACTIVE?"The land is already claimed, even if a house has not been placed yet.":"State: "+slot.state()+". Unfinished operations retain your belongings; an administrator can inspect operation "+slot.operationId()+"."),actions);
