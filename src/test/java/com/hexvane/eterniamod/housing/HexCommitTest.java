@@ -14,6 +14,7 @@ import com.hexvane.eterniamod.hexplots.PlotCells;
 import com.hexvane.eterniamod.hub.HubPlotFootprint;
 import com.hexvane.eterniamod.hub.HubPlotRecord;
 import com.hexvane.eterniamod.persistence.InMemoryStore;
+import com.hexvane.eterniamod.production.PlotRoles;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -80,13 +81,16 @@ class HexCommitTest {
 
         // Paid, then the server stops before the world shows the new hexagon.
         HexCoord added = new HexCoord(0, 2);
-        var paid = services.housing().expandPlot(owner, slot.propertyId(), added, slot.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CONTEXT, owner);
+        var layout = PlotRoles.resolve(claimed.cells(), "", Set.of(), null).withAddedCell(added, PlotRoles.Role.PRODUCTION);
+        var paid = services.housing().expandPlot(owner, slot.propertyId(), added, slot.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CONTEXT, owner,
+            -1, mira, null, layout.text());
         assertTrue(paid.ok());
         assertEquals(500, services.economy().balance(owner).available());
         assertFalse(plot.containsColumn((int) L.centerX(added), (int) L.centerZ(added)), "not on the world record yet");
 
         var pending = services.housing().pendingExpansions("housing");
         assertEquals(1, pending.size());
+        assertEquals(layout.all(), PlotRoles.resolve(pending.getFirst().location().cells(), pending.getFirst().roles(), Set.of(), null).all());
         assertTrue(NativeClaimCoordinator.showExpansion(pending.getFirst(), world::get, saved::add));
         assertEquals(pending.getFirst(), services.housing().pendingExpansion("housing", plot.getPlotId()).orElseThrow());
         assertTrue(services.housing().pendingExpansion("anotherWorld", plot.getPlotId()).isEmpty());

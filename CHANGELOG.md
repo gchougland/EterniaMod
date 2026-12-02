@@ -122,7 +122,7 @@
 
 ### Fixed
 
-- Adding a hexagon now handles payment in the background. An interrupted expansion can finish saving without charging twice.
+- Adding a hexagon now handles payment in the background. An interrupted expansion keeps your choice of house or production hexagon when it finishes saving.
 
 - The Claim Map shows the selected hexagon's price with your vouchers and free production bonus applied.
 

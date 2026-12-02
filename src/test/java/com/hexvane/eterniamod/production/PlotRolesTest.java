@@ -51,6 +51,8 @@ class PlotRolesTest {
         // Read again later, with nothing chosen: every hexagon keeps its kind.
         var again = PlotRoles.resolve(cells(HOME, EAST, WEST), three.text(), Set.of(), null);
         assertEquals(three.all(), again.all());
+        var recovered = PlotRoles.resolve(three.cells(), two.withAddedCell(WEST, Role.HOUSE).text(), Set.of(), null);
+        assertEquals(three.all(), recovered.all());
     }
 
     @Test

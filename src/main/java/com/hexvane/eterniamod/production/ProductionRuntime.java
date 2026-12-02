@@ -553,6 +553,16 @@ public final class ProductionRuntime implements AutoCloseable {
         if (queuedPlots.add(plot)) worker.execute(() -> { queuedPlots.remove(plot); persist(plot); });
     }
 
+    /** Install the paid layout before the world publishes the new hexagon. The journal waits for its save. */
+    public java.util.concurrent.CompletableFuture<Void> saveExpansionRoles(UUID plotId, String roles) {
+        var state = plot(plotId);
+        synchronized (state) {
+            state.plot().roles = roles;
+            state.dirty = true;
+        }
+        return java.util.concurrent.CompletableFuture.runAsync(() -> store.saveDirty(state), worker);
+    }
+
     private void persist(Station station) {
         if (stations.get(station.id()) != station) return;
         try { store.saveDirty(station); }

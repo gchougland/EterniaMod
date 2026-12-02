@@ -7,6 +7,8 @@ import com.hexvane.eterniamod.domain.*;
 import com.hexvane.eterniamod.hub.*;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hexvane.eterniamod.hexplots.*;
+import com.hexvane.eterniamod.production.PlotRoles;
+import com.hexvane.eterniamod.production.ProductionRuntime;
 import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
 import com.hypixel.hytale.math.util.ChunkUtil;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
@@ -77,7 +79,8 @@ public final class NativeClaimCoordinator {
         Thread.ofPlatform().daemon(true).name("eternia-claim-recovery").factory()));
 
     private record DurableClaims(List<HousingService.Property> properties,List<HousingService.PendingExpansion> expansions,List<HousingService.FinalSale> sales) {}
-    private record ClaimFixes(Set<UUID> guilds,List<UUID[]> claims,List<HousingService.PendingExpansion> expansions) {}
+    private record RecoveredExpansion(HousingService.PendingExpansion pending, CompletableFuture<Void> saved) {}
+    private record ClaimFixes(Set<UUID> guilds,List<UUID[]> claims,List<RecoveredExpansion> expansions) {}
 
     /**
      * A crash after saving the native claim projection is safe to acknowledge on world load, and paid hexagons whose
@@ -108,16 +111,17 @@ public final class NativeClaimCoordinator {
             if(!HousingAccess.owner(plot).equals(slot.owner())||!Objects.equals(plot.getAttachedGuildUuid(),slot.attachedGuild()))throw new IllegalStateException("Claim projection ownership does not match reservation");
             claims.add(new UUID[]{slot.propertyId(),slot.operationId()});
         }
-        var shown=new ArrayList<HousingService.PendingExpansion>();
+        var shown=new ArrayList<RecoveredExpansion>();
         for(var pending:durable.expansions()) {
             try{
                 var plot=manager.getPlot(pending.propertyId());
                 if(plot==null||pending.location()==null||!pending.location().isHex())continue;
+                var rolesSaved = saveRoles(pending.propertyId(), pending.roles());
                 showExpansion(pending,manager::getPlot,manager::updatePlot);
                 manager.saveIfDirty();
                 // Record the new hexagons' ground so a grown plot can still be packed (idempotent).
                 com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.extendBaseline(plugin,world,plot);
-                shown.add(pending);
+                shown.add(new RecoveredExpansion(pending,rolesSaved));
             }catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Paid hexagon %s for plot %s is still waiting",pending.cell(),pending.propertyId());}
         }
         return new ClaimFixes(Set.copyOf(guilds),List.copyOf(claims),List.copyOf(shown));
@@ -140,7 +144,15 @@ public final class NativeClaimCoordinator {
         var services=plugin.getServices();
         for(UUID guild:fixes.guilds()){try{plugin.getRuntime().welcomeGuild(guild);}catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Guild %s welcome is still waiting",guild);}}
         for(UUID[] claim:fixes.claims()){try{finishClaimJournal(claim[0],claim[1]);}catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Claim %s is still waiting",claim[0]);}}
-        for(var pending:fixes.expansions()){try{services.housing().completeExpansion(pending.propertyId(),pending.operationId());}catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Paid hexagon %s for plot %s is still waiting",pending.cell(),pending.propertyId());}}
+        for (var recovered : fixes.expansions()) {
+            var pending = recovered.pending();
+            try {
+                recovered.saved().join();
+                services.housing().completeExpansion(pending.propertyId(), pending.operationId());
+            } catch (RuntimeException failure) {
+                plugin.getLogger().atWarning().withCause(failure).log("Paid hexagon %s for plot %s is still waiting",pending.cell(),pending.propertyId());
+            }
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -315,7 +327,7 @@ public final class NativeClaimCoordinator {
         var housing = services.housing();
         var pending = housing.pendingExpansion(world.getName(), plotId).orElse(null);
         if (pending != null) {
-            onWorld(world, () -> saveExpandedPlot(world, plotId, pending.owner(), pending.location().cells(), pending.cell(), null)).thenCompose(saved -> saved).join();
+            onWorld(world, () -> saveExpandedPlot(world, plotId, pending.owner(), pending.location().cells(), pending.cell(), pending.roles(), null)).thenCompose(saved -> saved).join();
             housing.completeExpansion(plotId, pending.operationId());
         }
         var property = housing.property(plotId).orElse(null);
@@ -327,12 +339,14 @@ public final class NativeClaimCoordinator {
             com.hexvane.eterniamod.production.HexRoles.forget(plotId, cell);
             return payment.result();
         }
-        onWorld(world, () -> saveExpandedPlot(world, plotId, property.slot().owner(), payment.cells(), cell, terrain)).thenCompose(saved -> saved).join();
+        onWorld(world, () -> saveExpandedPlot(world, plotId, property.slot().owner(), payment.cells(), cell, payment.roles(), terrain)).thenCompose(saved -> saved).join();
         housing.completeExpansion(plotId, operation);
         return payment.result();
     }
 
-    private record ExpansionPayment(HexCommitResult result, PlotCells cells) {}
+    private record ExpansionPayment(HexCommitResult result, PlotCells cells, String roles) {
+        ExpansionPayment(HexCommitResult refusal, PlotCells cells) { this(refusal, cells, ""); }
+    }
 
     private static HexCommitResult refusedExpansion(HexClaimRules.Reason reason) {
         return HexCommitResult.refused(HexClaimRules.Result.of(reason));
@@ -365,8 +379,12 @@ public final class NativeClaimCoordinator {
             return () -> new ExpansionPayment(failure, null);
         }
         var before = com.hexvane.eterniamod.production.HexRoles.of(plugin, plot);
-        boolean production = com.hexvane.eterniamod.production.HexRoles.chosen(plotId,cell) != com.hexvane.eterniamod.production.PlotRoles.Role.HOUSE;
-        int have = before == null ? 0 : before.count(production ? com.hexvane.eterniamod.production.PlotRoles.Role.PRODUCTION : com.hexvane.eterniamod.production.PlotRoles.Role.HOUSE);
+        var chosen = com.hexvane.eterniamod.production.HexRoles.chosen(plotId,cell);
+        if (before == null || chosen == null || before.cells().contains(cell))
+            return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.CHANGED), null);
+        boolean production = chosen == PlotRoles.Role.PRODUCTION;
+        int have = before.count(chosen);
+        String roles = before.withAddedCell(cell, chosen).text();
         var kind = guildPlot ? HexClaimRules.Kind.GUILD_ESTATE : plot.getAttachedGuildUuid() == null ? HexClaimRules.Kind.PUBLIC : HexClaimRules.Kind.GUILD_MEMBER;
         var rules = PlotRules.current();
         var services = plugin.getServices();
@@ -379,27 +397,35 @@ public final class NativeClaimCoordinator {
                 return new ExpansionPayment(HexCommitResult.failed(message,plotId.toString()), null);
             }
             String voucher = guildPlot ? null : production ? RankRewards.PRODUCTION_HEX : RankRewards.HOUSE_HEX;
-            var out = services.housing().expandPlot(owner, plotId, cell, slot.revision(), operation, kind, context, owner, price, actor, voucher);
+            var out = services.housing().expandPlot(owner, plotId, cell, slot.revision(), operation, kind, context, owner, price, actor, voucher, roles);
             if (!out.ok()) return new ExpansionPayment(HexCommitResult.refused(out.result()), null);
             var message = out.charged() > 0
                 ? HexPlotText.plots("expand.paid","Your plot grew to {cells} hexagons. {coins} paid.","cells",out.cells().size(),"coins",HexPlotSettings.current().priceText(out.charged()))
                 : HexPlotText.plots("expand.done","Your plot grew to {cells} hexagons.","cells",out.cells().size());
-            return new ExpansionPayment(HexCommitResult.success(message,plotId.toString(),out.result()), out.cells());
+            return new ExpansionPayment(HexCommitResult.success(message,plotId.toString(),out.result()), out.cells(), roles);
         };
     }
 
     /** World thread. Snapshot the changed footprint and ground, then let the worker wait for both saves. */
-    private CompletableFuture<Void> saveExpandedPlot(World world, UUID plotId, Owner owner, PlotCells cells, HexCoord added,
+    private static CompletableFuture<Void> saveRoles(UUID plotId, String roles) {
+        if (roles.isEmpty()) return CompletableFuture.completedFuture(null); // Older pending claims have no recorded roles.
+        var runtime = ProductionRuntime.get();
+        if (runtime == null) throw new IllegalStateException("Production roles are not ready");
+        return runtime.saveExpansionRoles(plotId, roles);
+    }
+
+    private CompletableFuture<Void> saveExpandedPlot(World world, UUID plotId, Owner owner, PlotCells cells, HexCoord added, String roles,
             com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.Outcome terrain) {
         var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
         var plot = manager.getPlot(plotId);
         if (plot == null || !owner.equals(HousingAccess.owner(plot))) throw new IllegalStateException("Expanded plot is awaiting recovery");
+        var rolesSaved = saveRoles(plotId, roles);
         if (!cells.equals(plot.getCells()) || terrain != null && terrain.shaped() && plot.getTerrainLevel() == null) {
             plot.setFootprint(plot.getFootprint().withCells(cells));
             if (terrain != null && terrain.shaped() && plot.getTerrainLevel() == null) plot.setTerrainLevel(terrain.level());
             manager.updatePlot(plot);
         }
-        return CompletableFuture.allOf(manager.saveAsync(),
+        return CompletableFuture.allOf(rolesSaved, manager.saveAsync(),
             com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.extendBaselineLater(plugin, world, plot, added));
     }
 

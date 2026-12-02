@@ -352,7 +352,7 @@ public final class HousingService extends DomainSupport {
         static HexOutcome rejected(HexClaimRules.Reason reason){return rejected(HexClaimRules.Result.of(reason));}
     }
     /** A paid expansion the world has not applied yet (see {@link #completeExpansion}). */
-    public record PendingExpansion(Owner owner,UUID propertyId,UUID operationId,HexCoord cell,ClaimLocation location) {}
+    public record PendingExpansion(Owner owner,UUID propertyId,UUID operationId,HexCoord cell,ClaimLocation location,String roles) {}
 
     /**
      * Reserves a new hex plot: validates {@code location.cells()} with {@link HexClaimRules#claim} against every
@@ -454,6 +454,10 @@ public final class HousingService extends DomainSupport {
 
     /** As above; a paid hexagon is free when the paying player holds a {@code voucher} ({@link RankRewards#HOUSE_HEX} or {@link RankRewards#PRODUCTION_HEX}), which is spent. */
     public HexOutcome expandPlot(Owner owner,UUID propertyId,HexCoord cell,long expectedRevision,UUID operationId,HexClaimRules.Kind kind,HexContext context,Owner payer,long hexagonPrice,UUID actor,String voucher) {
+        return expandPlot(owner,propertyId,cell,expectedRevision,operationId,kind,context,payer,hexagonPrice,actor,voucher,"");
+    }
+
+    public HexOutcome expandPlot(Owner owner,UUID propertyId,HexCoord cell,long expectedRevision,UUID operationId,HexClaimRules.Kind kind,HexContext context,Owner payer,long hexagonPrice,UUID actor,String voucher,String roles) {
         Objects.requireNonNull(cell);Objects.requireNonNull(kind);Objects.requireNonNull(context);
         var outcome=store.transaction(tx->{
             var found=tx.find("housing_slot",propertyId.toString());
@@ -486,7 +490,7 @@ public final class HousingService extends DomainSupport {
             }
             journal.prepareIn(tx,operationId,"EXPAND",owner,expansionDetail(propertyId,cell));
             var next=location.withCells(location.cells().with(cell));
-            var data=changed(r,"expansion",operationId,"expansionCell",cell,"paid",paidWith(r.value("paid"),cell,price));data.putAll(locationFields(next));
+            var data=changed(r,"expansion",operationId,"expansionCell",cell,"expansionRoles",roles,"paid",paidWith(r.value("paid"),cell,price));data.putAll(locationFields(next));
             return new HexOutcome(verdict,slot(tx.save(r.namespace(),r.key(),r.revision(),data)),next.cells(),price,next.worldId());
         });
         if(outcome.ok())((com.hexvane.eterniamod.persistence.BatchedStore)store).afterCommit(
@@ -575,7 +579,7 @@ public final class HousingService extends DomainSupport {
             require(r.value("expansion").equals(operationId.toString()),CONFLICT,"Housing operation changed");
             var applied=journal.advanceIn(tx,operationId,op.revision(),JournalService.State.WORLD_APPLIED);
             journal.advanceIn(tx,operationId,applied.revision(),JournalService.State.COMPLETED);
-            return slot(save(tx,r,"expansion","","expansionCell",""));
+            return slot(save(tx,r,"expansion","","expansionCell","","expansionRoles",""));
         });
     }
 
@@ -590,7 +594,7 @@ public final class HousingService extends DomainSupport {
     }
     private static PendingExpansion pendingExpansion(TransactionalStore.Row row) {
         return new PendingExpansion(Owner.parse(ownerKey(row)),UUID.fromString(row.value("property")),UUID.fromString(row.value("expansion")),
-            HexCoord.parse(row.value("expansionCell")),location(row));
+            HexCoord.parse(row.value("expansionCell")),location(row),row.value("expansionRoles"));
     }
 
     private static String expansionDetail(UUID propertyId,HexCoord cell){return propertyId+" "+cell;}

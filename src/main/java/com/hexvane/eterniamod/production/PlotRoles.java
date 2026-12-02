@@ -40,6 +40,14 @@ public final class PlotRoles {
 
     public PlotCells cells() { return cells; }
 
+    public PlotRoles withAddedCell(HexCoord cell, Role role) {
+        if (cells.contains(cell)) throw new IllegalArgumentException("Hexagon already belongs to the plot");
+        var next = new TreeSet<HexCoord>(HexCoord.READING_ORDER);
+        next.addAll(production);
+        if (role == Role.PRODUCTION) next.add(cell);
+        return new PlotRoles(cells.with(cell), next, maxProduction);
+    }
+
     public Role of(HexCoord cell) { return production.contains(cell) ? Role.PRODUCTION : Role.HOUSE; }
 
     public int count(Role role) {
