@@ -15,7 +15,7 @@ A first-time setup sequence:
 1. Choose **Hub with player and guild housing** and confirm the world role. Use `/e admin build on` to prepare level ground and build the public plaza, then `/e admin build off` when finished.
 2. Stand on a clear public arrival pad and select **Set arrival**. Review and confirm the coordinates. The pad needs solid ground and two empty, dry blocks above it.
 3. Reserve a public services plaza: stand at its first corner and choose **Plaza start**, then walk to the opposite corner and choose **Plaza end**. Open setup and choose **Register plaza**, then confirm. Select enough space for six NPCs, the portal, and walking room; each managed service needs a clear 3×3 footprint entirely inside the plaza and off any road.
-4. Choose **Hub services** to place the six NPCs and a physical world-select portal. Aim at the desired level ground. NPCs face you, and the portal faces your position at the nearest quarter turn. Each placement shows the location before confirmation. Existing portals keep their direction; use **Manage** to remove and place one again if you want it to face another way.
+4. Choose **Hub services** to place the eight NPCs and a physical world-select portal. Aim at the desired level ground. NPCs face you, and the portal faces your position at the nearest quarter turn. Each placement shows the location before confirmation. Existing portals keep their direction; use **Manage** to remove and place one again if you want it to face another way.
 5. Choose **Road Designer**, equip the item, and add spline nodes on the ground outside the plaza toward the residential area. Select and move node diamonds to adjust the curve. A grounded width preview shows valid and blocked cells. Use reviews the road; a second Use confirms physical construction and registration together. The native key legend follows remapped controls; Ability 2 opens the compact width/style selector.
 6. Aim at a saved spline road and use the item's Manage action to reopen its nodes or review undo. Use **Manage areas** in setup to inspect, resize, or unregister public plazas and legacy registrations. Changes that would strand a claim, damage a retained road junction, or remove a managed service's plaza are refused.
 7. Test `/e claim` outside the plaza, within five blocks of any registered public road centerline. The road does not need a portal connection. Personal house paths do not count. Review the red/green plot preview and confirm. `/e housing` opens house placement and management.
@@ -24,6 +24,14 @@ A first-time setup sequence:
 Plaza corner selection includes both marked blocks horizontally and applies protection at every height; registration does not alter its physical blocks. Spline roads protect only their exact swept columns, leaving curved interiors clear. Roads can cross claimed plot footprints only when they were already registered before the claim; setup refuses to change protection inside an existing claim. Portal plazas cannot be claimed, so they keep public services clear.
 
 In a Hub with housing enabled, public world travel works near registered portal/plaza areas. Farther from those areas, personal and guild teleporter entitlements still apply. The Hub role remains the return/fallback destination. A player who already owns a plot in another world uses the normal furnished move flow to relocate; changing a world role does not move existing houses or create another property slot.
+
+## Houses for Hub streets
+
+The [Hub prefab kit](../../src/main/resources/Server/Prefabs/EterniaMod/Hub/Kit) includes ten reusable house designs. Choose a narrow house for a 9 by 12 block lot, a wide house or shop for 11 by 13, or a corner house for 13 by 13. These measurements cover the footprint. Leave the street in front of the door clear.
+
+![Ten Hub house designs, including the mirrored corner house, the narrow houses, the shops and the wide houses](hub-filler-houses.png)
+
+The town builder places these designs on 57 lots. Files in the kit's `Turned` folder already face their intended street. Paste those files without an additional turn when reproducing the town layout. A house can be reused on multiple lots, including its furnishings.
 
 ## Commands for repeatable setup
 
@@ -84,6 +92,8 @@ Open **Hub services** on the first setup page. The available services are:
 | Player shop directory | `Eternia_Shop` |
 | Real-money store link | `Eternia_Store` |
 | Minigames: Coming Soon | `Eternia_Minigame` |
+| Season passes and bounties | `Eternia_Gatehouse` |
+| Realm rules | `Eternia_Rules` |
 
 Each service has its own named character and appearance; only the welcome greeter is Prowl. Names and professions appear above them, and the native Use prompt respects key rebinding. They are stationary, invulnerable, and wired to the correct menus. Managed placements are persisted and tagged with stable identities. Use **Hub services → Manage** to list, move, remove, or finish interrupted setup. NPC moves preserve identity; move a portal by removing and placing it again. Managed service footprints must remain inside registered public plazas, so setup will refuse to unregister a plaza they still use. See the [character roster and managed service guide](managed-hub-services.md).
 
