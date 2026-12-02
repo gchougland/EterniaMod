@@ -314,6 +314,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var slot = services.housing().home(owner).orElse(null);
         var location = services.housing().homeLocation(owner).orElse(null);
         List<Row> rows = new ArrayList<>();
+        if (!guild && slot != null) rows.add(Row.card("My plots", "Choose a plot to visit or manage", "Open", "home_directory", "eternia:plot/free"));
         if (slot == null || slot.state() == HousingService.State.PACKED) {
             boolean packed = slot != null;
             rows.add(Row.card(packed ? "Set down your plot" : "Choose a plot", packed ? "Pick new hexagons on the map" : "Pick your hexagons beside a road", packed ? "Set down" : "Choose", "home_claim:" + side, "eternia:plot/claim"));
@@ -344,7 +345,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (house == null && !guild) rows.add(Row.card("Place your house", "Stand on your plot, then pick a house", "Choose house", "home_view:houses", "eternia:house/log_cabin"));
         if (services.journal().unfinished().stream().anyMatch(op -> op.owner().equals(owner)))
             rows.add(Row.card("Fix my plot", "Something did not finish. Nothing is lost.", "Fix", "home_fix:" + side, "eternia:guild_voucher/fix"));
-        rows.add(Row.card("Go to plot", "Travel to its edge", "Go", "home_go:" + side, "eternia:plot/visit"));
+        rows.add(Row.card(guild ? "Go to plot" : "Go home", guild ? "Travel to its edge" : "Travel to your default plot", "Go", "home_go:" + side, "eternia:plot/visit"));
         if (cells > 0) rows.add(Row.card("Add a hexagon", productionCells == 0 ? "Place your free production hexagon"
             : "House or production. " + settings.priceText(settings.expansionPrice(cells)), "Open map", "home_add:" + side, "eternia:plot/add"));
         if (cells > 0) rows.add(Row.card("Sell a hexagon", "Choose a hexagon to see its refund", "Sell", "home_sell:" + side, "eternia:coins/sell"));
@@ -411,6 +412,15 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var plugin = com.hexvane.eterniamod.EterniaModPlugin.get();
         String[] parts = route.split(":");
         String action = parts[0];
+        if (action.equals("home_directory")) {
+            com.hexvane.eterniamod.housing.MyPlotsPage.open(plugin, ref, store, playerRef);
+            return;
+        }
+        if (route.equals("home_go:p")) {
+            close();
+            plugin.getTravel().goToOwnPlot(playerRef);
+            return;
+        }
         if (action.equals("home_packplot") || action.equals("home_move")) {
             com.hexvane.eterniamod.housing.MyPlotsPage.chooseForMove(plugin, ref, store, playerRef,
                 parts[1].equals("g"), action.equals("home_move"));

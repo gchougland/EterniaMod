@@ -97,9 +97,14 @@ public final class HousingService extends DomainSupport {
 
     /** Travel reads the committed plot snapshot, including claims made before players could choose a default. */
     public Optional<Property> travelHome(UUID player, Set<String> housingWorlds) {
+        return travelHome(player, housingWorlds, null);
+    }
+
+    public Optional<Property> travelHome(UUID player, Set<String> housingWorlds, UUID selectedPlot) {
         String owner = Owner.player(player).key();
         return reservedGround.get().stream()
             .filter(row -> ownerKey(row).equals(owner) && row.value("state").equals("ACTIVE") && housingWorlds.contains(row.value("world")))
+            .filter(row -> selectedPlot == null || row.value("property").equals(selectedPlot.toString()))
             .min(Comparator.comparing((TransactionalStore.Row row) -> !row.value("travelHome").equals("true"))
                 .thenComparingLong(row -> row.value("since").isEmpty() ? 0 : Long.parseLong(row.value("since")))
                 .thenComparing(row -> row.value("property")))

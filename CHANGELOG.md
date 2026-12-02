@@ -38,7 +38,7 @@
 
 - Whisper to an online player with `/msg PlayerName message` or `/whisper PlayerName message`.
 
-- Type `/home` to return to your first housing world plot from anywhere. Choose a different home in My plots.
+- Type `/home` to return to your default plot from anywhere. Open Home in your Journal and choose My plots to visit another housing plot or make it your default.
 
 - You can read the store's rank cards while prices and availability load.
 

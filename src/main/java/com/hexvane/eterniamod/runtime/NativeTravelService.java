@@ -148,10 +148,15 @@ public final class NativeTravelService {
     }
 
     public void goToOwnPlot(PlayerRef player) {
+        goToOwnPlot(player, null);
+    }
+
+    public void goToOwnPlot(PlayerRef player, UUID selectedPlot) {
         UUID id = player.getUuid();
-        var property = plugin.getServices().housing().travelHome(id, housingWorlds());
+        var property = plugin.getServices().housing().travelHome(id, housingWorlds(), selectedPlot);
         if (property.isEmpty()) {
-            player.sendMessage(Message.raw("Claim a plot in a housing world first with /e claim."));
+            player.sendMessage(Message.raw(selectedPlot == null ? "Claim a plot in a housing world first with /e claim."
+                : "That plot is no longer available for travel."));
             return;
         }
         if (!pendingHome.add(id)) return;

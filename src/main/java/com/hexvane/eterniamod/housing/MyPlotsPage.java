@@ -133,7 +133,9 @@ public final class MyPlotsPage {
                 if(slot.state()==HousingService.State.ACTIVE){
                     if(!guild && !isHome && location!=null && worlds.contains(location.worldId()))
                         actions.add(new ChoicePage.Choice("Return here when you type /home","Set as home",(rr,ss)->plugin.getTravel().setTravelHome(player,slot.propertyId())));
-                    actions.add(new ChoicePage.Choice("Travel to the edge of this plot from a public travel point","Locate plot",(rr,ss)->plugin.getTravel().visitPlot(player,slot.propertyId())));
+                    if (!guild && location != null && worlds.contains(location.worldId()))
+                        actions.add(new ChoicePage.Choice("Travel to this plot from anywhere","Go to plot",(rr,ss)->plugin.getTravel().goToOwnPlot(player,slot.propertyId())));
+                    else actions.add(new ChoicePage.Choice("Travel to the edge of this plot from a public travel point","Locate plot",(rr,ss)->plugin.getTravel().visitPlot(player,slot.propertyId())));
                     if(location!=null&&location.cells()!=null)actions.add(new ChoicePage.Choice("Grow your plot by one hexagon beside it. Your first hexagons of each kind are free; more cost Crowns.","Add a hexagon",(rr,ss)->{
                         if(!ss.getExternalData().getWorld().getName().equals(location.worldId())||!com.hexvane.eterniamod.claimmap.ClaimMapRoutes.expand(plugin,rr,ss,player,slot.propertyId()))
                             player.sendMessage(Message.raw("Go to "+com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId())+" to add a hexagon to this plot."));

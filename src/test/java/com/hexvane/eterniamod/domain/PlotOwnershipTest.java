@@ -95,6 +95,11 @@ class PlotOwnershipTest {
         assertFalse(housing.setTravelHome(mira, second, Set.of("anotherWorld")));
         assertTrue(housing.setTravelHome(mira, second, worlds));
         assertEquals(second, housing.travelHome(mira, worlds).orElseThrow().slot().propertyId());
+        assertEquals(first, housing.travelHome(mira, worlds, first).orElseThrow().slot().propertyId());
+        assertTrue(housing.travelHome(lee, worlds, first).isEmpty());
+        assertTrue(housing.travelHome(mira, Set.of("anotherWorld"), first).isEmpty());
+        assertTrue(housing.travelHome(mira, worlds, UUID.randomUUID()).isEmpty());
+        assertEquals(second, housing.travelHome(mira, worlds).orElseThrow().slot().propertyId());
         assertTrue(housing.travelHome(mira, Set.of("anotherWorld")).isEmpty());
         assertTrue(housing.travelHome(lee, worlds).isEmpty());
         assertTrue(housing.setTravelHome(mira, first, worlds));
