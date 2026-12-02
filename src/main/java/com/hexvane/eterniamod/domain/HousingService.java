@@ -440,6 +440,10 @@ public final class HousingService extends DomainSupport {
      * hold the spend permission for.
      */
     public HexOutcome claimCells(Owner owner,UUID propertyId,UUID operationId,UUID attachedGuild,ClaimLocation location,HexClaimRules.Candidate candidate,HexContext context,Owner payer,UUID actor) {
+        return claimCells(owner,propertyId,operationId,attachedGuild,location,candidate,context,payer,actor,Long.MAX_VALUE);
+    }
+    public HexOutcome claimCells(Owner owner,UUID propertyId,UUID operationId,UUID attachedGuild,ClaimLocation location,HexClaimRules.Candidate candidate,HexContext context,Owner payer,UUID actor,long maxCrowns) {
+        require(maxCrowns>=0,INVALID_INPUT,"A confirmed price is required.");
         Objects.requireNonNull(location);Objects.requireNonNull(candidate);Objects.requireNonNull(context);
         require(location.cells()!=null,INVALID_INPUT,"Hex claim needs cells");
         if(!location.cells().lattice().equals(context.lattice()))return HexOutcome.rejected(HexClaimRules.Reason.CHANGED);
@@ -464,7 +468,6 @@ public final class HousingService extends DomainSupport {
             if(price>0) {
                 require(payer!=null,INVALID_INPUT,"A paid claim needs a payer");
                 if(economy.balanceIn(tx,payer).available()<price)return HexOutcome.rejected(HexClaimRules.Result.of(HexClaimRules.Reason.COINS,price));
-                economy.spendIn(tx,payer,price,"hexplot-claim:"+operationId);
             }
             long crowns=rules.plotPrice(guildPlot,held);String voucherSpent=null;
             if(crowns>0) {
@@ -477,9 +480,11 @@ public final class HousingService extends DomainSupport {
             }
             if(crowns>0) {
                 Owner wallet=payer==null?owner:payer;
+                if(crowns>maxCrowns)return HexOutcome.rejected(HexClaimRules.Reason.PRICE_CHANGED);
                 if(GuildCrownService.availableIn(tx,wallet)<crowns)return HexOutcome.rejected(HexClaimRules.Result.of(wallet.kind()==Owner.Kind.GUILD?HexClaimRules.Reason.GUILD_CROWNS:HexClaimRules.Reason.PLOT_CROWNS,crowns));
                 GuildCrownService.spendIn(tx,wallet,actor,crowns,"hexplot-claim:"+operationId);
             }
+            if(price>0)economy.spendIn(tx,payer,price,"hexplot-claim:"+operationId);
             journal.prepareIn(tx,operationId,"CLAIM",owner,propertyId.toString());
             var data=fields("property",propertyId,"owner",owner.key(),"since",nextSince(tx,owner),"state",State.CLAIMING,"operation",operationId,"snapshotRef","","moveReservation","","attachedGuild",attachedGuild);
             // Which voucher paid for a guild plot: one still on trial (Eternal's) can be owed back later (RankService).

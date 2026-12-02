@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- Claiming another plot now honors the Crown price you confirmed. A refused purchase keeps your Coins.
+
 - Packing a plot from the Journal or setting it down on the Claim Map keeps terrain checks in the background when another move is already being checked.
 
 - If another claim blocks a packed home, you can choose another spot and keep your guild plot voucher or Crowns.

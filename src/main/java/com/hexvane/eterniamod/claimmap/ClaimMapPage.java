@@ -67,7 +67,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private long salePriceRequest;
     private long quotedRevision = -1;
     private long confirmedRevision = -1;
-    private long confirmedExpansionPrice = -1;
+    private long confirmedCrownPrice = -1;
     private Account account;
     private long accountRequest;
     private ClaimMapGeometry wanted;
@@ -267,9 +267,9 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                     return;
                 }
                 if (!confirming) {
-                    if (mode == Mode.EXPAND) {
-                        confirmedExpansionPrice = situation.knownPrice();
-                        if (confirmedExpansionPrice < 0) return;
+                    if (mode == Mode.EXPAND || mode == Mode.CLAIM) {
+                        confirmedCrownPrice = situation.knownPrice();
+                        if (confirmedCrownPrice < 0) return;
                     }
                     if (mode == Mode.SELL) {
                         if (view.plots().get(plotId).cells().size() != salePrices.size()) { loadSalePrices(); return; }
@@ -278,9 +278,9 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                     confirming = true;
                     result = null;
                 } else {
-                    if (mode == Mode.EXPAND) {
+                    if (mode == Mode.EXPAND || mode == Mode.CLAIM) {
                         if (situation.knownPrice() < 0) return;
-                        confirmedExpansionPrice = Math.min(confirmedExpansionPrice, situation.knownPrice());
+                        confirmedCrownPrice = Math.min(confirmedCrownPrice, situation.knownPrice());
                     }
                     commit(ref, store, view, cells);
                 }
@@ -315,13 +315,13 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             if (roles != null) com.hexvane.eterniamod.production.HexRoles.want(addingTo, adding, ClaimMapRoles.picked(roles, adding, addRole, maxHouse()));
         }
         var future = mode == Mode.EXPAND
-            ? commits.expandPlot(playerRef, world, plotId.toString(), cells.iterator().next(), confirmedExpansionPrice)
+            ? commits.expandPlot(playerRef, world, plotId.toString(), cells.iterator().next(), confirmedCrownPrice)
             : mode == Mode.SELL
             ? commits.sellCell(playerRef, world, plotId.toString(), cells.iterator().next(), confirmedRevision)
             : packedOperation != null && mode == Mode.PACKED
             ? plugin.getClaims().claimCells(playerRef, world, PlotCells.of(view.lattice(), cells), ClaimMapLogic.kind(scope), packedOperation)
                 .thenApply(r -> new HexClaimCommits.Result(r.ok(), r.message(), r.plotId(), r.reason()))
-            : commits.claimCells(playerRef, world, PlotCells.of(view.lattice(), cells), ClaimMapLogic.kind(scope));
+            : commits.claimCells(playerRef, world, PlotCells.of(view.lattice(), cells), ClaimMapLogic.kind(scope),mode==Mode.CLAIM?confirmedCrownPrice:Long.MAX_VALUE);
         future.whenComplete((done, failure) -> world.execute(() -> {
             if (isDismissed() || !ref.isValid()) return;
             working = false;
@@ -333,7 +333,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                 resultOk = done.ok();
             }
             if (!resultOk && adding != null) com.hexvane.eterniamod.production.HexRoles.forget(addingTo, adding);
-            if (adding != null && done != null && done.reason() != null && done.reason().reason() == HexClaimRules.Reason.PRICE_CHANGED)
+            if (done != null && done.reason() != null && done.reason().reason() == HexClaimRules.Reason.PRICE_CHANGED)
                 loadAccount(ref, store, view());
             if (mode == Mode.SELL && !resultOk) loadSalePrices();
             if (resultOk && mode == Mode.SELL && view().plots().get(plotId) == null) { close(); return; }

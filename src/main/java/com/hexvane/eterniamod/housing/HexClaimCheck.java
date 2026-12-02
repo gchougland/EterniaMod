@@ -101,11 +101,11 @@ public final class HexClaimCheck {
         if (eligibility.slot() != null) return new HousingService.HexOutcome(HexClaimRules.Result.of(HexClaimRules.Reason.PACKED), null, null, 0, world.getName());
         var context = HexLand.context(plugin, world).orElseThrow();
         var plotCells = PlotCells.of(context.lattice(), cells);
-        return reserve(plugin, world.getName(), eligibility, plotCells, context, propertyId, operationId);
+        return reserve(plugin, world.getName(), eligibility, plotCells, context, propertyId, operationId, Long.MAX_VALUE);
     }
 
     static HousingService.HexOutcome reserve(EterniaModPlugin plugin, String worldName, ClaimEligibility eligibility,
-            PlotCells plotCells, HousingService.HexContext context, UUID propertyId, UUID operationId) {
+            PlotCells plotCells, HousingService.HexContext context, UUID propertyId, UUID operationId,long maxCrowns) {
         var scope = eligibility.scope();
         UUID actor = eligibility.actor();
         UUID guild = eligibility.guild();
@@ -115,6 +115,6 @@ public final class HexClaimCheck {
         boolean guildHasEstate = false;
         var candidate = new HexClaimRules.Candidate(kind(scope), eligibility.paid(), eligibility.members(), guildHasEstate, plugin.getRuntimeConfig().local());
         Owner payer = scope == HousingRules.Scope.GUILD_ROOT ? eligibility.owner() : Owner.player(actor);
-        return plugin.getServices().housing().claimCells(eligibility.owner(), propertyId, operationId, attachment, location, candidate, context, payer, actor);
+        return plugin.getServices().housing().claimCells(eligibility.owner(), propertyId, operationId, attachment, location, candidate, context, payer, actor,maxCrowns);
     }
 }

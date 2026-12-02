@@ -25,7 +25,7 @@ import java.util.function.Function;
  */
 public interface HexClaimCommits {
     /** Validates again at commit, reserves, runs the native world tail, completes on the world thread. */
-    CompletableFuture<Result> claimCells(PlayerRef player, World world, PlotCells cells, HexClaimRules.Kind kind);
+    CompletableFuture<Result> claimCells(PlayerRef player, World world, PlotCells cells, HexClaimRules.Kind kind,long maxCrowns);
 
     /** Adds one side sharing cell to the player's plot (or their guild estate when allowed), charging the price. */
     default CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell) {
@@ -61,8 +61,8 @@ public interface HexClaimCommits {
      */
     static <R> HexClaimCommits adapt(Claim<R> claim, Expand<R> expand, Function<R, Result> result) {
         return new HexClaimCommits() {
-            @Override public CompletableFuture<Result> claimCells(PlayerRef player, World world, PlotCells cells, HexClaimRules.Kind kind) {
-                return claim.apply(player, world, cells, kind).thenApply(result);
+            @Override public CompletableFuture<Result> claimCells(PlayerRef player, World world, PlotCells cells, HexClaimRules.Kind kind,long maxCrowns) {
+                return claim.apply(player, world, cells, kind,maxCrowns).thenApply(result);
             }
 
             @Override public CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge) {
@@ -75,13 +75,13 @@ public interface HexClaimCommits {
     static <R> HexClaimCommits adapt(Claim<R> claim, Expand<R> expand, Sell<R> sell, Function<R, Result> result) {
         HexClaimCommits base = adapt(claim, expand, result);
         return new HexClaimCommits() {
-            @Override public CompletableFuture<Result> claimCells(PlayerRef player, World world, PlotCells cells, HexClaimRules.Kind kind) { return base.claimCells(player, world, cells, kind); }
+            @Override public CompletableFuture<Result> claimCells(PlayerRef player, World world, PlotCells cells, HexClaimRules.Kind kind,long maxCrowns) { return base.claimCells(player, world, cells, kind,maxCrowns); }
             @Override public CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge) { return base.expandPlot(player, world, plotId, cell, maxCharge); }
             @Override public CompletableFuture<Result> sellCell(PlayerRef player, World world, String plotId, HexCoord cell, long revision) { return sell.apply(player, world, plotId, cell, revision).thenApply(result); }
         };
     }
 
-    @FunctionalInterface interface Claim<R> { CompletableFuture<R> apply(PlayerRef player, World world, PlotCells cells, HexClaimRules.Kind kind); }
+    @FunctionalInterface interface Claim<R> { CompletableFuture<R> apply(PlayerRef player, World world, PlotCells cells, HexClaimRules.Kind kind,long maxCrowns); }
 
     @FunctionalInterface interface Sell<R> { CompletableFuture<R> apply(PlayerRef player, World world, String plotId, HexCoord cell, long revision); }
 
@@ -100,7 +100,7 @@ public interface HexClaimCommits {
     final class Development implements HexClaimCommits {
         static final String FINISHING = "eternia_hexplots.map.dev.finishing";
 
-        @Override public CompletableFuture<Result> claimCells(PlayerRef player, World world, PlotCells cells, HexClaimRules.Kind kind) {
+        @Override public CompletableFuture<Result> claimCells(PlayerRef player, World world, PlotCells cells, HexClaimRules.Kind kind,long maxCrowns) {
             return onWorld(world, () -> {
                 EterniaModPlugin plugin = EterniaModPlugin.get();
                 if (plugin == null) return refused(HexClaimRules.Result.of(HexClaimRules.Reason.WORLD));

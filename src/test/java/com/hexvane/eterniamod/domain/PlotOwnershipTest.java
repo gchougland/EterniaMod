@@ -85,6 +85,32 @@ class PlotOwnershipTest {
         assertEquals(5, services.housing().properties(me).size());
     }
 
+    @Test void anotherPlotCannotChargeMoreCrownsThanConfirmedOrKeepCoinsForARefusal() {
+        UUID player=account("Mira",0);
+        Owner owner=Owner.player(player);
+        activate(claim(owner,freeCell(),owner,player));
+        var settings=new HexPlotSettings(44,28,singles(),10,22,75,0,0,24,2,5,3,500);
+        var context=new HousingService.HexContext(L,STREET,Set.of(),settings);
+        var destination=HousingService.ClaimLocation.ofCells("housing",PlotCells.of(L,List.of(freeCell())),HousingService.ClaimScope.PUBLIC,null,false);
+        var candidate=HexClaimRules.Candidate.of(HexClaimRules.Kind.PUBLIC,false);
+        UUID property=UUID.randomUUID(),operation=UUID.randomUUID();
+        services.economy().credit(owner,100,"plot-coins");
+        java.util.function.LongFunction<HousingService.HexOutcome> buy=cap->services.housing().claimCells(owner,property,operation,null,destination,candidate,context,owner,player,cap);
+        assertEquals(HexClaimRules.Reason.PLOT_CROWNS,buy.apply(1500).result().reason());
+        assertEquals(100,services.economy().balance(owner).available());
+        services.premium().creditLocalExample(player,1500,"local-playground:plot-price");
+        assertEquals(HexClaimRules.Reason.PRICE_CHANGED,buy.apply(0).result().reason());
+        assertTrue(services.housing().property(property).isEmpty());
+        assertEquals(1500,services.premium().balance(player).available());
+        assertEquals(100,services.economy().balance(owner).available());
+        voucher(player,RankRewards.PLOT,1);
+        assertTrue(buy.apply(0).ok());
+        assertTrue(buy.apply(0).ok());
+        assertEquals(25,services.economy().balance(owner).available());
+        assertEquals(1500,services.premium().balance(player).available());
+        assertEquals(0,services.ownership().available(owner,RankRewards.PLOT));
+    }
+
     @Test void plotNamesArePersonalAndRefreshBothDirectoryAndMap() {
         UUID mira = account("Mira",3000), lee = account("Lee",0);
         Owner owner = Owner.player(mira);

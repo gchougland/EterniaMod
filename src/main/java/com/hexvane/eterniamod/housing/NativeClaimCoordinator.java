@@ -180,6 +180,12 @@ public final class NativeClaimCoordinator {
         return claimCells(player,world,cells,kind,null);
     }
     public CompletableFuture<HexCommitResult> claimCells(PlayerRef player,World world,PlotCells cells,HexClaimRules.Kind kind,UUID packedOperation) {
+        return claimCells(player,world,cells,kind,packedOperation,Long.MAX_VALUE);
+    }
+    public CompletableFuture<HexCommitResult> claimCells(PlayerRef player,World world,PlotCells cells,HexClaimRules.Kind kind,long maxCrowns) {
+        return claimCells(player,world,cells,kind,null,maxCrowns);
+    }
+    private CompletableFuture<HexCommitResult> claimCells(PlayerRef player,World world,PlotCells cells,HexClaimRules.Kind kind,UUID packedOperation,long maxCrowns) {
         Objects.requireNonNull(player);Objects.requireNonNull(world);Objects.requireNonNull(cells);Objects.requireNonNull(kind);
         UUID operation=UUID.randomUUID();UUID actor=player.getUuid();
         // The land is shaped before the claim commits, so the terrain baseline the claim saves is the shaped ground.
@@ -189,10 +195,11 @@ public final class NativeClaimCoordinator {
             ()->ClaimEligibility.load(plugin.getServices(),actor,scope(kind),paidFor(kind,cells.size()),packedOperation))
             .thenCompose(account->onWorld(world,()->loadGround(world,cells.bounds())).thenCompose(f->f)
             .thenCompose(v -> {
+                if (maxCrowns!=Long.MAX_VALUE && account.slot()!=null) return CompletableFuture.completedFuture(refusedExpansion(HexClaimRules.Reason.CHANGED));
                 if (packedOperation == null && account.slot() == null) {
                     return terraformer.shapeThen(world, request,
                         () -> HexClaimCheck.validate(plugin, world, cells.cells(), account).valid(),
-                        outcome -> prepareNewClaim(world, player, cells, account, operation, outcome),
+                        outcome -> prepareNewClaim(world, player, cells, account, operation, outcome,maxCrowns),
                         Supplier::get, result -> result, NativeClaimCoordinator::keepsShapedLand);
                 }
                 record Check(HexClaimRules.Result verdict, int groundY) {}
@@ -289,7 +296,7 @@ public final class NativeClaimCoordinator {
     static boolean keepsShapedLand(HexCommitResult result) { return result.ok() || result.plotId() != null; }
 
     private Supplier<HexCommitResult> prepareNewClaim(World world, PlayerRef player, PlotCells cells,
-            ClaimEligibility account, UUID operation, PlotTerraformer.Outcome terrain) {
+            ClaimEligibility account, UUID operation, PlotTerraformer.Outcome terrain,long maxCrowns) {
         var verdict = HexClaimCheck.validate(plugin, world, cells.cells(), account);
         if (!verdict.valid()) return () -> HexCommitResult.refused(verdict);
         var context = HexLand.context(plugin, world).orElseThrow();
@@ -312,7 +319,7 @@ public final class NativeClaimCoordinator {
                     var current = ClaimEligibility.load(services, account.actor(), account.scope(), account.paid());
                     if (!current.equals(account)) return new HousingService.HexOutcome(
                         HexClaimRules.Result.of(HexClaimRules.Reason.CHANGED), null, null, 0, world.getName());
-                    return HexClaimCheck.reserve(plugin, world.getName(), current, cells, context, property, operation);
+                    return HexClaimCheck.reserve(plugin, world.getName(), current, cells, context, property, operation,maxCrowns);
                 });
                 if (!out.ok()) return HexCommitResult.refused(out.result());
                 reserved = true;
