@@ -154,14 +154,7 @@ public final class NativeTravelService {
      * That avoids a visible hop after loading in.
      */
     public CompletableFuture<Landing> joinLanding(UUID player) {
-        boolean introduced=plugin.getServices().accounts().find(player).map(AccountService.Account::introduced).orElse(false);
-        var property=plugin.getServices().housing().homeProperty(Owner.player(player)).orElse(null);
-        boolean active=property!=null&&property.slot()!=null&&property.slot().state()==HousingService.State.ACTIVE&&property.location()!=null;
-        return switch(joinTarget(introduced,active)){
-            case HOME->homeLanding(player);
-            case NEWCOMER->newcomerLanding();
-            case FIRST_JOIN->firstJoinLanding();
-        };
+        return homeLanding(player);
     }
     /** Home first, then the empty plot, then wherever a player without a plot belongs. */
     public void returnHome(PlayerRef player){travel(player,homeLanding(player.getUuid()));}
@@ -169,7 +162,7 @@ public final class NativeTravelService {
     /** Steps a player to the nearest safe spot by {@code point} in {@code world} (no world change). */
     public CompletableFuture<Boolean> stepTo(PlayerRef player,World world,Vector3d point){return arrive(player,world,point,null);}
     private CompletableFuture<Landing> homeLanding(UUID player) {
-        var property=plugin.getServices().housing().homeProperty(Owner.player(player)).orElse(null);
+        var property=plugin.getServices().housing().journalHome(Owner.player(player), housingWorlds()).orElse(null);
         return or(propertyLanding(player, property), () -> withoutHomeLanding(player));
     }
 
@@ -287,8 +280,13 @@ public final class NativeTravelService {
             },world);
     }
     private CompletableFuture<Landing> withoutHomeLanding(UUID player) {
-        boolean introduced=plugin.getServices().accounts().find(player).map(AccountService.Account::introduced).orElse(false);
-        return introduced?newcomerLanding():firstJoinLanding();
+        try {
+            return CompletableFuture.supplyAsync(() -> plugin.getServices().accounts().find(player)
+                .map(AccountService.Account::introduced).orElse(false), HOME_LOOKUPS.get())
+                .thenCompose(introduced -> introduced ? newcomerLanding() : firstJoinLanding());
+        } catch (RejectedExecutionException busy) {
+            return CompletableFuture.failedFuture(busy);
+        }
     }
     private CompletableFuture<Landing> firstJoinLanding(){return or(spotLanding(JoinSpawns.Kind.FIRST_JOIN),this::hubLanding);}
     private CompletableFuture<Landing> newcomerLanding() {
