@@ -204,6 +204,7 @@ public final class NameplateRuntime {
         var wearer = store.addEntity(holder, AddReason.SPAWN);
         if (!java.util.Arrays.equals(expected, store.getComponent(wearer, UIComponentList.getComponentType()).getComponentIds()))
             throw new IllegalStateException("Damage target received the wrong combat styles");
+        verifyDamageStyleChanges(store, expected);
         var lines = NameplateLines.of("xxMinotaurxx", "", "", null, "");
         var shown = reconcile(wearer, store, new Shown(wearer, List.of(), List.of()), lines);
         try {
@@ -226,6 +227,29 @@ public final class NameplateRuntime {
             despawn(store, shown);
             store.removeEntity(wearer, RemoveReason.REMOVE);
         }
+    }
+
+    /** Loading, adding and replacing styles all happen independently of spawning a fresh creature. */
+    private static void verifyDamageStyleChanges(Store<EntityStore> store, int[] expected) {
+        var type = UIComponentList.getComponentType();
+        var holder = EntityStore.REGISTRY.newHolder();
+        holder.addComponent(type,new UIComponentList((String[]) null));
+        var target = store.addEntity(holder,AddReason.LOAD);
+        try {
+            if (!java.util.Arrays.equals(expected,store.getComponent(target,type).getComponentIds()))
+                throw new IllegalStateException("Loaded target inherited nameplate styles");
+            store.removeComponent(target,type);
+            store.addComponent(target,type,new UIComponentList(new String[]{"Healthbar",NameplateLines.NAME_STYLE + "_Far"}));
+            var healthOnly = new UIComponentList(new String[]{"Healthbar"}).getComponentIds();
+            if (healthOnly.length != 1 || !java.util.Arrays.equals(healthOnly,store.getComponent(target,type).getComponentIds()))
+                throw new IllegalStateException("Adding a health bar restored unwanted combat text");
+            store.putComponent(target,type,new UIComponentList(new String[]{NameplateLines.TITLE_STYLE,NameplateLines.GUILD_STYLE + "_Distant"}));
+            if (store.getComponent(target,type).getComponentIds().length != 0)
+                throw new IllegalStateException("Private-only list on a damage target must be empty");
+            store.putComponent(target,type,new UIComponentList((String[]) null));
+            if (!java.util.Arrays.equals(expected,store.getComponent(target,type).getComponentIds()))
+                throw new IllegalStateException("Replacing a target's UI restored extra damage numbers");
+        } finally { store.removeEntity(target,RemoveReason.REMOVE); }
     }
 
     /**
