@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.production;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -86,6 +87,9 @@ class ProductionMathTest {
         mine.placed = true;
         mine.world = "housing";
         mine.progress.level = 15;
+        mine.progress.oreRanks[1] = 12;
+        mine.progress.oreValue[1] = 85;
+        mine.progress.stockpile = 85;
         mine.progress.lifetime = 600;
         mine.progress.talents.add("bounty");
         mine.progress.finds.add("lost_lantern");
@@ -101,6 +105,9 @@ class ProductionMathTest {
         assertEquals("housing", fresh.world);
         assertEquals(1, fresh.progress.level);
         assertEquals(0, fresh.progress.lifetime);
+        assertEquals(0, fresh.progress.stockpile);
+        assertArrayEquals(new double[8], fresh.progress.oreValue, 0.0);
+        assertArrayEquals(new int[8], fresh.progress.oreRanks);
         assertTrue(fresh.progress.talents.isEmpty());
         assertTrue(fresh.progress.finds.contains("lost_lantern"));
         assertTrue(scores.leaderboard("miner").isEmpty());
@@ -111,6 +118,8 @@ class ProductionMathTest {
         database.transaction(tx -> {
             var archived = tx.find("production_station_archive", "1/" + mine.id).orElseThrow();
             assertEquals("600.0", archived.value("lifetime"));
+            assertEquals("12", archived.value("oreRank1"));
+            assertEquals("85.0", archived.value("oreValue1"));
             assertEquals("7", tx.find("production_plot_archive", "1/" + plot.id).orElseThrow().value("seals"));
             return null;
         });

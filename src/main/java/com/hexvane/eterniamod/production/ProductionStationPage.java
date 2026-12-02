@@ -120,7 +120,9 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             if (row.button().isEmpty()) continue;
             c.set(selector + " #PRowAction.Text", row.button());
             c.set(selector + " #PRowAction.Disabled", !row.enabled() || !(row.action().equals("SellOre") ? collects : manages));
-            e.addEventBinding(CustomUIEventBindingType.Activating, selector + " #PRowAction", new EventData().append("Action", row.action()), false);
+            var event = new EventData().append("Action", row.action());
+            if (tab.equals("Ore")) event.append("Ore", Integer.toString(selectedOre));
+            e.addEventBinding(CustomUIEventBindingType.Activating, selector + " #PRowAction", event, false);
         }
         updateOreButtons(c);
         if ("miner".equals(station.progress().profession)) {
@@ -332,10 +334,10 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             String action = data.action;
             if (action.equals("Close")) { close(); return; }
             if (action.length() == 4 && action.startsWith("Ore") && "miner".equals(station.progress().profession)) {
-                int index = action.charAt(3) - '0';
+                int index = oreIndex(action.substring(3));
                 synchronized (station) {
                     var progress = station.progress();
-                    if (index < 0 || index >= TIER_ROWS || (index >= ProductionMath.openOres(runtime.rules, progress) && progress.oreValue[index] < 1)) return;
+                    if (index < 0 || (index >= ProductionMath.openOres(runtime.rules, progress) && progress.oreValue[index] < 1)) return;
                 }
                 selectedOre = index;
                 tab = "Ore";
@@ -344,22 +346,30 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             }
             if (action.startsWith("Tab") && java.util.Set.of("TabTools","TabAlbum","TabOrders","TabEstate","TabTalents").contains(action)) { tab = action.substring(3); rebuild(); return; }
             boolean selling = action.equals("SellOre");
+            int ore = oreIndex(data.ore);
+            if ((selling || action.equals("RaiseOre")) && (!tab.equals("Ore") || ore < 0 || ore != selectedOre)) return;
             if (!(selling ? collects : manages)) return;
             String capability = selling ? GuildService.COLLECT_STATIONS : "housing.prop.place";
             runtime.checkUse(world, station, playerRef, capability, allowed -> {
-                if (allowed && !isDismissed() && ref.isValid()) manage(ref, store, action);
+                if (allowed && !isDismissed() && ref.isValid()) manage(ref, store, action, ore);
             });
         });
     }
 
-    private void manage(Ref<EntityStore> ref, Store<EntityStore> store, String action) {
+    private static int oreIndex(String value) {
+        if (value == null || value.length() != 1) return -1;
+        int index = value.charAt(0) - '0';
+        return index >= 0 && index < TIER_ROWS ? index : -1;
+    }
+
+    private void manage(Ref<EntityStore> ref, Store<EntityStore> store, String action, int ore) {
         var world = store.getExternalData().getWorld();
-        if (tab.equals("Ore") && action.equals("RaiseOre")) {
-            if (runtime.upgradeOre(station, selectedOre)) ProductionActions.note(playerRef, 8);
-        } else if (tab.equals("Ore") && action.equals("SellOre")) {
-            var sold = runtime.collect(station, selectedOre);
+        if (action.equals("RaiseOre")) {
+            if (runtime.upgradeOre(station, ore)) ProductionActions.note(playerRef, 8);
+        } else if (action.equals("SellOre")) {
+            var sold = runtime.collect(station, ore);
             playerRef.sendMessage(Message.raw(sold == null ? "There is nothing ready to sell yet." :
-                "Sold " + runtime.profession(station).goods().get(selectedOre).name() + " for " + ProductionMath.format(sold.haul().amount()) + " in the mine purse."));
+                "Sold " + runtime.profession(station).goods().get(ore).name() + " for " + ProductionMath.format(sold.haul().amount()) + " in the mine purse."));
         } else if (action.startsWith("Buy")) {
             int count = action.equals("Buy1") ? 1 : action.equals("Buy10") ? 10 : 10_000;
             int[] bought = runtime.upgrade(station, count);
@@ -406,7 +416,9 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
 
     public static final class Data {
         public String action;
+        public String ore;
         public static final BuilderCodec<Data> CODEC = BuilderCodec.builder(Data.class, Data::new)
-            .append(new KeyedCodec<>("Action", Codec.STRING), (d, v) -> d.action = v, d -> d.action).add().build();
+            .append(new KeyedCodec<>("Action", Codec.STRING), (d, v) -> d.action = v, d -> d.action).add()
+            .append(new KeyedCodec<>("Ore", Codec.STRING), (d, v) -> d.ore = v, d -> d.ore).add().build();
     }
 }
