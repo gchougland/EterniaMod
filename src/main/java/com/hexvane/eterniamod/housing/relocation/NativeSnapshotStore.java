@@ -105,6 +105,11 @@ public final class NativeSnapshotStore {
         }
     }
     GroundCapture readPackedProperty(World world, Bounds bounds, ColumnMask mask, Set<UUID> instances) {
+        wakeFurnishings(world,bounds);
+        return new GroundCapture(readSelection(world,bounds,mask,instances,true,true));
+    }
+
+    static void wakeFurnishings(World world, Bounds bounds) {
         var chunks = world.getChunkStore().getStore();
         for (int cx=ChunkUtil.chunkCoordinate(bounds.minX()); cx<=ChunkUtil.chunkCoordinate(bounds.maxX()-1); cx++)
             for (int cz=ChunkUtil.chunkCoordinate(bounds.minZ()); cz<=ChunkUtil.chunkCoordinate(bounds.maxZ()-1); cz++)
@@ -118,7 +123,6 @@ public final class NativeSnapshotStore {
                         if (!section.getEntityHolders().isEmpty()) throw new StorageBusy("Waiting for the plot furnishings to load");
                     }
                 }
-        return new GroundCapture(readSelection(world, bounds, mask, instances, true, true));
     }
 
     record GroundCapture(BlockSelection selection) implements java.util.function.Supplier<BsonDocument> {

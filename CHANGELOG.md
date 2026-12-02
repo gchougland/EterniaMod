@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- Houses and decorations can be packed when nearby furnishings have gone idle.
+
 - Claiming or restoring a rectangular plot no longer makes the world wait for your account or plot file to save.
 
 - The adventure land map now highlights why a hexagon cannot be claimed or given up.

@@ -387,7 +387,10 @@ public final class NativePlacementTransactions {
         var mask=NativeRelocationCoordinator.difference(placedAfter.document(),before.document());
         // Other placed objects on the plot may share this area (a shelf inside a house); their entities are known, not strangers.
         var known=new HashSet<UUID>();for(var other:placed)if(other.state().equals("PLACED"))known.add(other.id());known.add(instanceId);
-        java.util.function.Supplier<BsonDocument> read = () -> store.capture(world,b,before.mask(),known,true,false);
+        java.util.function.Supplier<BsonDocument> read = () -> {
+            NativeSnapshotStore.wakeFurnishings(world,b);
+            return store.capture(world,b,before.mask(),known,true,false);
+        };
         var captured = world.isInThread() ? read.get()
             : com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,read);
         try{NativeDecorativeEntities.requireIdentity(placedAfter.document(),captured,instanceId);}catch(IllegalStateException moved){plugin.getLogger().atWarning().log("Pickup of %s: %s; packing it as it is",instanceId,moved.getMessage());}
@@ -404,7 +407,7 @@ public final class NativePlacementTransactions {
         try {
             java.util.function.Supplier<CompletableFuture<Void>> apply = () -> {
                 validateWorld.run();
-                var current = store.capture(world,b,before.mask(),known,true,false);
+                var current = read.get();
                 if (!captured.equals(current)) throw new IllegalStateException("The decoration changed while packing.");
                 mutationStarted.set(true);
                 try { return restoreGround(world, store, before, restore, item.id()); }

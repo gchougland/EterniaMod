@@ -124,7 +124,16 @@ final class NativeHouseGroundSmoke {
                 }))
                 throw new AssertionError("Rectangle restore lost the plot or did not translate its edited terrain");
             var movedPlot=PropWork.world(world,()->EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property));
-            var packHouse=NativePlacementTransactions.pickup(plugin,world,movedPlot,actor,property);
+            var parked=new java.util.concurrent.atomic.AtomicBoolean();
+            var packHouse=NativePlacementTransactions.pickup(plugin,world,movedPlot,actor,property,()->{
+                if(!parked.compareAndSet(false,true))return;
+                var ref=ChunkSectionBlockUtil.sectionRefAt(world,x,1,newZ);
+                var chunks=world.getChunkStore().getStore();
+                chunks.ensureComponent(ref,com.hypixel.hytale.server.core.universe.world.storage.ChunkStore.REGISTRY.getNonTickingComponentType());
+                var section=chunks.getComponent(ref,com.hypixel.hytale.server.core.universe.world.chunk.section.EntitySection.getComponentType());
+                if(section==null || section.getEntityHolders().isEmpty())
+                    throw new AssertionError("No furnishings went idle before the pickup recheck");
+            });
             if(PropWork.world(world,()->ChunkSectionBlockUtil.blockId(world,x+1,floor+1,newZ))!=oldMark)
                 throw new AssertionError("Packing the translated house did not restore the moved ridge");
             PropWork.world(world,()->{
