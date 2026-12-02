@@ -553,7 +553,7 @@ public final class NativeRelocationCoordinator {
         if(slot.state()!=HousingService.State.PACKED||!slot.operationId().equals(operation))throw new IllegalStateException("No matching packed plot");
         if(!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty())throw new IllegalStateException("Recover the interrupted public road before restoring a plot in this world");
         if(com.hexvane.eterniamod.guildroads.GuildRoads.roadRects(world.getName()).stream().anyMatch(r->r.overlaps(destination)))throw new IllegalStateException("Remove the intersecting guild road segment before restoring a plot here; rebuild it after the claim");
-        if(owner.kind()==Owner.Kind.PLAYER&&!owner.id().equals(actor)||owner.kind()==Owner.Kind.GUILD&&!services.guilds().can(actor,owner.id(),"housing.claim"))throw new IllegalStateException("Owner permission required");
+        if(owner.kind()==Owner.Kind.PLAYER&&!owner.id().equals(actor)||owner.kind()==Owner.Kind.GUILD&&!services.guilds().canNow(actor,owner.id(),"housing.claim"))throw new IllegalStateException("Owner permission required");
         var store=snapshots();boolean started=false;
         try {
             var op=services.journal().find(operation).orElseThrow();
@@ -567,7 +567,7 @@ public final class NativeRelocationCoordinator {
             var inset=PlotSnapshotTransform.centeredInset(original.bounds().maxX()-original.bounds().minX(),original.bounds().maxZ()-original.bounds().minZ(),destination.width(),destination.depth());
             var movedPersonal=PlotSnapshotTransform.translate(personal.document(),inset.x(),dy,inset.z(),0,ChunkUtil.MIN_Y,0,destination.width(),NativeSnapshotStore.MAX_Y,destination.depth());
             var infra=plugin.getInfrastructure().world(world.getName()).orElseThrow();if(!infra.supportsHousing())throw new IllegalStateException("Use a world with housing enabled");
-            UUID guild=scope==HousingRules.Scope.PUBLIC?null:services.guilds().membership(actor).orElseThrow().guildId();
+            UUID guild=scope==HousingRules.Scope.PUBLIC?null:services.guilds().membershipNow(actor).orElseThrow().guildId();
             if(owner.kind()==Owner.Kind.GUILD&&(scope!=HousingRules.Scope.GUILD_ROOT||!owner.id().equals(guild)))throw new IllegalStateException("Guild property owner cannot change");
             if(owner.kind()==Owner.Kind.PLAYER&&scope==HousingRules.Scope.GUILD_ROOT)throw new IllegalStateException("Player plot cannot become guild property");
             if(paid&&!services.ownership().owns(owner,owner.kind()==Owner.Kind.GUILD?"eternia:plot/guild_64":"eternia:plot/personal_32"))throw new IllegalStateException("Plot size entitlement required");
@@ -640,7 +640,7 @@ public final class NativeRelocationCoordinator {
     }
     private Set<HexCoord> anchors(com.hexvane.eterniamod.hexplots.HexLandView view,UUID actor,HousingRules.Scope scope){
         if(scope!=HousingRules.Scope.GUILD_MEMBER)return Set.of();
-        var membership=plugin.getServices().guilds().membership(actor).orElse(null);
+        var membership=plugin.getServices().guilds().membershipNow(actor).orElse(null);
         return membership==null?Set.of():view.guildLand(membership.guildId());
     }
     public record PackedImages(UUID operation, SnapshotFiles.Saved manifestFile, BsonDocument manifest,
@@ -878,7 +878,7 @@ public final class NativeRelocationCoordinator {
         var biome = com.hexvane.eterniamod.housing.HousingBiomes.refusal(world, lattice, destination.cells());
         if (biome != null) throw new IllegalStateException(biome.message());
         if(com.hexvane.eterniamod.guildroads.GuildRoads.roadRects(world.getName()).stream().anyMatch(r->lattice.cellsTouching(r).stream().anyMatch(destination::contains)))throw new IllegalStateException("Remove the intersecting guild road segment before restoring a plot here; rebuild it after the claim");
-        if(owner.kind()==Owner.Kind.PLAYER&&!owner.id().equals(actor)||owner.kind()==Owner.Kind.GUILD&&!services.guilds().can(actor,owner.id(),"housing.claim"))throw new IllegalStateException("Owner permission required");
+        if(owner.kind()==Owner.Kind.PLAYER&&!owner.id().equals(actor)||owner.kind()==Owner.Kind.GUILD&&!services.guilds().canNow(actor,owner.id(),"housing.claim"))throw new IllegalStateException("Owner permission required");
         var store=snapshots();boolean started=false;
         try {
             var images = prepared == null ? readPackedImages(operation) : prepared.images();
@@ -898,7 +898,7 @@ public final class NativeRelocationCoordinator {
             int dy=Math.subtractExact(groundY,oldPlot.getFootprint().resolveVisualCenterY());
             // Coordinates in the snapshot are relative to its box; the box follows the ground vertically.
             var movedPersonal=layout.moveSnapshot(personal.document());
-            UUID guild=scope==HousingRules.Scope.PUBLIC?null:services.guilds().membership(actor).orElseThrow().guildId();
+            UUID guild=scope==HousingRules.Scope.PUBLIC?null:services.guilds().membershipNow(actor).orElseThrow().guildId();
             if(owner.kind()==Owner.Kind.GUILD&&(scope!=HousingRules.Scope.GUILD_ROOT||!owner.id().equals(guild)))throw new IllegalStateException("Guild property owner cannot change");
             if(owner.kind()==Owner.Kind.PLAYER&&scope==HousingRules.Scope.GUILD_ROOT)throw new IllegalStateException("Player plot cannot become guild property");
             var view=HexLand.view(plugin,world).orElseThrow(()->new IllegalStateException("This world has no hexagon grid"));

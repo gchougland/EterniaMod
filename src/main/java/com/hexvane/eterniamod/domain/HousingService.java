@@ -321,9 +321,12 @@ public final class HousingService extends DomainSupport {
     /** As {@link #beginRestore(UUID,UUID)}; an owed guild plot is paid for first by {@code actor}: their guild plot voucher, else the guild's Crowns. */
     public Slot beginRestore(UUID propertyId,UUID operationId,UUID actor) {
         return store.transaction(tx->{var r=matching(tx,propertyId,operationId);
+            Owner owner=Owner.parse(ownerKey(r));
+            require(actor!=null,FORBIDDEN,"Owner permission required");
+            if (owner.kind()==Owner.Kind.GUILD) GuildService.requireCapability(tx,actor,owner.id(),"housing.claim");
+            else require(owner.id().equals(actor),FORBIDDEN,"Owner permission required");
             if(!r.value(OWED).isEmpty()&&r.value("state").equals("PACKED")) {
-                Owner owner=Owner.parse(ownerKey(r));
-                String spent=actor==null?null:spendVoucherIn(tx,Owner.player(actor),RankRewards.GUILD_PLOT,"owed-restore:"+operationId);
+                String spent=spendVoucherIn(tx,Owner.player(actor),RankRewards.GUILD_PLOT,"owed-restore:"+operationId);
                 if(spent==null) {
                     long crowns=PlotRules.current().tier(owner.kind()==Owner.Kind.GUILD).extraPlotCrowns();
                     if(crowns>0) {

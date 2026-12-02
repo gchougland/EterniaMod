@@ -84,6 +84,19 @@ class EternalGuildPlotTrialTest {
         assertEquals(List.of(), owed());
     }
 
+    @Test void restoreChecksTheCurrentGuildRoleBeforeReservingThePlot() {
+        UUID member = UUID.randomUUID();
+        s.accounts().recordAuthenticatedLogin(member, "Builder");
+        s.guilds().acceptInvite(member, s.guilds().invite(leader, member));
+        var packed = pack(claim());
+        assertTrue(s.guilds().canNow(leader, estate.id(), "housing.claim"));
+        s.guilds().transferLeadership(leader, member);
+        assertFalse(s.guilds().canNow(leader, estate.id(), "housing.claim"));
+        assertThrows(DomainException.class, () -> s.housing().beginRestore(packed.propertyId(), packed.operationId(), leader));
+        assertEquals(HousingService.State.PACKED, s.housing().byOperationNow(estate, packed.operationId()).orElseThrow().state());
+        assertEquals(HousingService.State.RESTORING, s.housing().beginRestore(packed.propertyId(), packed.operationId(), member).state());
+    }
+
     @Test void aGuildPlotItPaidForIsPackedUpAndSettingItDownCostsAgain() {
         claim(); // the guild's first plot is free
         pay("sub-1", 0);

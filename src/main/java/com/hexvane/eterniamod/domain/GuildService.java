@@ -104,6 +104,11 @@ public final class GuildService extends DomainSupport {
         if(member.isEmpty())return false;
         return roleRows.find(roleKey(guildId,member.get().value("role"))).map(r->Arrays.asList(r.value("caps").split("\n")).contains(capability)).orElse(false);
     }
+    /** Committed membership for a world-thread preview. Recheck authority in the write transaction. */
+    public Optional<Membership> membershipNow(UUID player) {
+        if (memberRows == null) return membership(player);
+        return memberRows.find(player.toString()).filter(row -> "true".equals(row.value("active"))).map(GuildService::membership);
+    }
     /** {@link #memberships}, read from memory: no storage, any thread. For display only. */
     public Map<UUID,Membership> membershipsNow(Collection<UUID> players){
         if(memberRows==null)return memberships(players);

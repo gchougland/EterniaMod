@@ -130,6 +130,8 @@
 
 ### Fixed
 
+- Setting down a packed guild plot checks your current guild role before reserving the land.
+
 - The Journal shows the correct entry range when you turn the page.
 
 - Changing a guild permission keeps the role name and priority you entered.
