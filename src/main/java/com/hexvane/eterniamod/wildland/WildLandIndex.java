@@ -6,6 +6,8 @@ import com.hexvane.eterniamod.domain.Owner;
 import com.hexvane.eterniamod.domain.WildLandService;
 import com.hexvane.eterniamod.hexplots.HexCoord;
 import com.hexvane.eterniamod.hexplots.HexLattice;
+import com.hexvane.eterniamod.hexplots.HexLandView;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,9 +27,9 @@ public final class WildLandIndex {
         public Land { cells = Set.copyOf(cells); trust = Map.copyOf(trust); paid = Map.copyOf(paid); }
     }
 
-    private record Snapshot(HexLattice lattice, Map<String, Map<HexCoord, Land>> byWorld, Map<UUID, Land> byId) {}
+    private record Snapshot(HexLattice lattice, Map<String, Map<HexCoord, Land>> byWorld, Map<UUID, Land> byId, Map<String, HexLandView> maps) {}
 
-    private static volatile Snapshot snapshot = new Snapshot(WildLandSettings.DEFAULTS.lattice(), Map.of(), Map.of());
+    private static volatile Snapshot snapshot = new Snapshot(WildLandSettings.DEFAULTS.lattice(), Map.of(), Map.of(), Map.of());
     private static final Map<UUID, Cached> GUILDS = new ConcurrentHashMap<>();
     private static final long GUILD_TTL_MILLIS = 10_000;
 
@@ -45,6 +47,7 @@ public final class WildLandIndex {
         List<WildLandService.Claim> claims = services.wildLand().all();
         var accounts = services.accounts().findAll(claims.stream().filter(c -> c.owner().kind() == Owner.Kind.PLAYER).map(c -> c.owner().id()).toList());
         accounts.forEach((id, account) -> playerNames.put(id, account.displayName()));
+        Map<String, List<HexLandView.PlotInfo>> plots = new HashMap<>();
         for (var claim : claims) {
             // Claims drawn on another hexagon size stay saved but are not shown or protected until the size matches again.
             if (!claim.cells().latticeId().equals(lattice.id())) continue;
@@ -53,12 +56,18 @@ public final class WildLandIndex {
                 : playerNames.getOrDefault(claim.owner().id(), "Someone");
             Land land = new Land(claim.id(), claim.world(), claim.owner(), name, claim.cells().asSet(), trusts.getOrDefault(claim.id(), Map.of()), claim.paid());
             byId.put(claim.id(), land);
+            boolean guild = claim.owner().kind() == Owner.Kind.GUILD;
+            plots.computeIfAbsent(claim.world(), w -> new ArrayList<>()).add(new HexLandView.PlotInfo(
+                claim.id(), guild ? HexLandView.OwnerKind.GUILD : HexLandView.OwnerKind.PLAYER,
+                claim.owner().id(), guild ? claim.owner().id() : null, claim.cells()));
             var cells = byWorld.computeIfAbsent(claim.world(), w -> new HashMap<>());
             for (HexCoord cell : land.cells()) cells.put(cell, land);
         }
         Map<String, Map<HexCoord, Land>> frozen = new HashMap<>();
         byWorld.forEach((w, m) -> frozen.put(w, Map.copyOf(m)));
-        snapshot = new Snapshot(lattice, Map.copyOf(frozen), Map.copyOf(byId));
+        Map<String, HexLandView> maps = new HashMap<>();
+        plots.forEach((world, land) -> maps.put(world,new HexLandView(world,lattice,Set.of(),Set.of(),Set.of(),land)));
+        snapshot = new Snapshot(lattice, Map.copyOf(frozen), Map.copyOf(byId), Map.copyOf(maps));
         GUILDS.clear();
     }
 
@@ -75,6 +84,8 @@ public final class WildLandIndex {
         var cells = snapshot.byWorld().get(world);
         return cells == null ? null : cells.get(cell);
     }
+
+    public static HexLandView mapView(String world) { return snapshot.maps().get(world); }
 
     public static Land byId(UUID id) { return snapshot.byId().get(id); }
 

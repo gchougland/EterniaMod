@@ -8,6 +8,8 @@ import com.hexvane.eterniamod.hexplots.HexLand;
 import com.hexvane.eterniamod.hexplots.HexLandEvents;
 import com.hexvane.eterniamod.hexplots.HexLandView;
 import com.hexvane.eterniamod.housing.PlotRect;
+import com.hexvane.eterniamod.wildland.WildLandIndex;
+import com.hexvane.eterniamod.wildland.WildProtection;
 import com.hexvane.eterniamod.production.PlotRoles;
 import com.hexvane.eterniamod.production.ProductionRuntime;
 import com.hypixel.hytale.component.Ref;
@@ -109,7 +111,7 @@ public final class HexMapOverlayService implements AutoCloseable {
             for (World world : Universe.get().getWorlds().values()) {
                 if (!world.isAlive()) { worlds.remove(world.getName()); continue; }
                 String name = world.getName();
-                if (HexLand.isHexWorld(name) || worlds.containsKey(name)) world.execute(() -> tick(world));
+                if (HexLand.isHexWorld(name) || WildLandIndex.mapView(name) != null && WildProtection.covered(plugin,world) || worlds.containsKey(name)) world.execute(() -> tick(world));
             }
         } catch (RuntimeException failure) {
             LOG.log(Level.WARNING, "Hex map overlay pass failed", failure);
@@ -193,13 +195,24 @@ public final class HexMapOverlayService implements AutoCloseable {
             }
         }
 
+        void refreshAdventureLabels() {
+            refreshLabels(List.of(), plot -> {
+                var land = WildLandIndex.byId(plot.plotId());
+                return land == null ? null : land.ownerName();
+            });
+        }
+
         void refreshLabels(List<com.hexvane.eterniamod.town.TownRoadNetwork.PortalTown> portalTowns) {
+            refreshLabels(portalTowns, plot -> HexLand.nameOf(plot.ownerKind() == HexLandView.OwnerKind.GUILD && plot.guildId() != null ? plot.guildId() : plot.ownerId()));
+        }
+
+        void refreshLabels(List<com.hexvane.eterniamod.town.TownRoadNetwork.PortalTown> portalTowns,
+                           java.util.function.Function<HexLandView.PlotInfo,String> ownerName) {
             List<HexMapLabels.Spec> next = new ArrayList<>();
             StringBuilder signature = new StringBuilder();
             for (int slot = 0; slot < regions.size(); slot++) {
                 var plot = view.plots().get(slotPlots.get(slot));
-                UUID named = plot.ownerKind() == HexLandView.OwnerKind.GUILD ? plot.guildId() != null ? plot.guildId() : plot.ownerId() : plot.ownerId();
-                String text = HexLand.nameOf(named);
+                String text = ownerName.apply(plot);
                 if (text == null || text.isBlank()) continue;
                 next.add(new HexMapLabels.Spec(slot, text, middle(regions.get(slot))));
                 signature.append(plot.plotId()).append(':').append(text).append(':').append(plot.cells()).append(';');
@@ -250,11 +263,13 @@ public final class HexMapOverlayService implements AutoCloseable {
         if (closed) return;
         long start = System.nanoTime();
         String name = world.getName();
-        HexLandView view = HexLand.isHexWorld(name) ? HexLand.view(plugin, world).orElse(null) : null;
+        boolean adventure = WildProtection.covered(plugin,world);
+        HexLandView view = adventure ? WildLandIndex.mapView(name) : HexLand.isHexWorld(name) ? HexLand.view(plugin, world).orElse(null) : null;
         if (view == null) {
             // Not (or no longer) a hex world: give everyone their plain map back.
-            WorldState gone = worlds.remove(name);
-            if (gone != null) for (PlayerRef ref : world.getPlayerRefs()) restoreAll(world, ref);
+            boolean restored = true;
+            for (PlayerRef ref : world.getPlayerRefs()) restored &= restoreAll(world,ref);
+            if (restored) worlds.remove(name);
             return;
         }
         WorldState state = worlds.computeIfAbsent(name, ignored -> new WorldState());
@@ -262,11 +277,14 @@ public final class HexMapOverlayService implements AutoCloseable {
             if (state.view != null && !state.view.lattice().equals(view.lattice())) state.stamps.apply(new HexLandEvents.Change(name, Set.of(), HexLandEvents.Cause.LATTICE), null);
             state.setView(view);
             state.candidates = candidateTiles(view);
-            requestNames(world, state);
+            if (adventure) state.refreshAdventureLabels();
+            else requestNames(world,state);
         }
-        var production = ProductionRuntime.get();
-        state.refreshRoles(id -> production == null ? "" : production.savedRoles(id));
-        state.refreshLabels(com.hexvane.eterniamod.town.TownRoadNetwork.portalTownsIn(view.world()));
+        if (!adventure) {
+            var production = ProductionRuntime.get();
+            state.refreshRoles(id -> production == null ? "" : production.savedRoles(id));
+            state.refreshLabels(com.hexvane.eterniamod.town.TownRoadNetwork.portalTownsIn(view.world()));
+        }
         List<PlayerRef> refs = new ArrayList<>(world.getPlayerRefs());
         Set<UUID> here = new HashSet<>();
         for (PlayerRef ref : refs) here.add(ref.getUuid());
@@ -358,9 +376,9 @@ public final class HexMapOverlayService implements AutoCloseable {
         for (long index : stale) {
             if (send.size() >= MAX_TILES_PER_PLAYER_PER_TICK) break;
             MapImage base = maps.getImageIfInMemory(index);
-            ps.painted.remove(index);
-            ps.tiles.remove(index);
             if (base != null && HexMapPixels.hasPixelData(base)) {
+                ps.painted.remove(index);
+                ps.tiles.remove(index);
                 send.add(new MapChunk(ChunkUtil.xOfChunkIndex(index), ChunkUtil.zOfChunkIndex(index), HexMapPixels.cloneImage(base)));
                 count(0, 0, 1);
             }
@@ -457,17 +475,32 @@ public final class HexMapOverlayService implements AutoCloseable {
         return out;
     }
 
-    private void restoreAll(World world, PlayerRef playerRef) {
-        PlayerState ps = players.remove(playerRef.getUuid());
-        if (ps == null || ps.painted.isEmpty() || !playerRef.getPacketHandler().getChannel(NetworkChannel.WorldMap).isWritable()) return;
+    private boolean restoreAll(World world, PlayerRef playerRef) {
+        PlayerState ps = players.get(playerRef.getUuid());
+        if (ps == null || !ps.world.equals(world.getName())) return true;
+        if (!playerRef.getPacketHandler().getChannel(NetworkChannel.WorldMap).isWritable()) return false;
+        var ref = playerRef.getReference();
+        if (ref == null || !ref.isValid()) return false;
+        var player = ref.getStore().getComponent(ref,Player.getComponentType());
+        if (player == null) return false;
+        var loaded = MapTilesOnClient.of(player);
+        ps.painted.removeIf(index -> !loaded.contains(index));
         WorldMapManager maps = world.getWorldMapManager();
         List<MapChunk> send = new ArrayList<>();
-        for (long index : ps.painted) {
+        var remaining = ps.painted.iterator();
+        while (remaining.hasNext() && send.size() < MAX_TILES_PER_PLAYER_PER_TICK) {
+            long index = remaining.nextLong();
             MapImage base = maps.getImageIfInMemory(index);
-            if (base != null && HexMapPixels.hasPixelData(base))
+            if (base != null && HexMapPixels.hasPixelData(base)) {
                 send.add(new MapChunk(ChunkUtil.xOfChunkIndex(index), ChunkUtil.zOfChunkIndex(index), HexMapPixels.cloneImage(base)));
+                remaining.remove();
+                ps.tiles.remove(index);
+            }
         }
         if (!send.isEmpty()) playerRef.getPacketHandler().writeNoCache(new UpdateWorldMap(send.toArray(MapChunk[]::new), null, null));
         count(0, 0, send.size());
+        if (!ps.painted.isEmpty()) return false;
+        players.remove(playerRef.getUuid(),ps);
+        return true;
     }
 }

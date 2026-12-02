@@ -70,6 +70,8 @@
 
 ### Fixed
 
+- Claimed adventure land now shows its borders and owner on the world map.
+
 - Production stations keep their identity when upgraded. If an old upgrade left an empty station on your plot, use the packing wand to clear its spot.
 
 - Packing a production station stops it immediately, including when you pack the whole plot or sell its hexagon.

@@ -11,6 +11,36 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HexMapRoleMarkersTest {
+    @Test void adventureClaimsPaintForOwnersAndVisitorsThenDisappearOnAbandon() {
+        var services = new com.hexvane.eterniamod.domain.EterniaServices(new com.hexvane.eterniamod.persistence.InMemoryStore());
+        UUID player = UUID.randomUUID();
+        var owner = com.hexvane.eterniamod.domain.Owner.player(player);
+        var settings = com.hexvane.eterniamod.wildland.WildLandSettings.current();
+        services.accounts().recordAuthenticatedLogin(player,"Mira");
+        String world = "adventure_map_test";
+        var result = services.wildLand().add(world,owner,player,HexCoord.ORIGIN,settings,c -> false);
+        assertTrue(result.ok());
+        com.hexvane.eterniamod.wildland.WildLandIndex.reload(services);
+        var view = com.hexvane.eterniamod.wildland.WildLandIndex.mapView(world);
+        var plot = view.plotAt(HexCoord.ORIGIN);
+        assertEquals(player,plot.ownerId());
+        var state = new HexMapOverlayService.WorldState();
+        state.setView(view);
+        state.refreshAdventureLabels();
+        assertEquals(1,state.labels.size());
+        assertTrue(state.markers.isEmpty());
+        var base = HexMapPixels.pack(16,16,new int[256]);
+        int x = (int)Math.floor(view.lattice().centerX(HexCoord.ORIGIN)/32);
+        int z = (int)Math.floor(view.lattice().centerZ(HexCoord.ORIGIN)/32);
+        var own = HexMapOverlayService.paintTile(state,base,x,z,0,HexLandView.Viewer.browsing(player,null));
+        var other = HexMapOverlayService.paintTile(state,base,x,z,0,HexLandView.Viewer.browsing(UUID.randomUUID(),null));
+        assertNotNull(own); assertNotNull(other);
+        assertFalse(Arrays.equals(HexMapPixels.unpack(own), HexMapPixels.unpack(other)));
+        assertTrue(services.wildLand().abandon(plot.plotId(),player,settings).ok());
+        com.hexvane.eterniamod.wildland.WildLandIndex.reload(services);
+        assertNull(com.hexvane.eterniamod.wildland.WildLandIndex.mapView(world));
+    }
+
     @Test void twoCottagesAndANorthernProductionCellShareOneOutline() throws Exception {
         var lattice = HexLattice.DEFAULT;
         var right = HexCoord.ORIGIN;
