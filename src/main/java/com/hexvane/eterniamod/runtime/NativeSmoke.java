@@ -112,6 +112,7 @@ public final class NativeSmoke {
         var property = PropWork.world(world, () -> plugin.getClaims().claim(world, actor, new PlotRect(8,8,24,24), 0, HousingRules.Scope.PUBLIC, false, UUID.randomUUID()));
         var manager = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin));
         var plot = PropWork.world(world, () -> manager.getPlot(property));
+        CompletableFuture.runAsync(() -> com.hexvane.eterniamod.customization.HubBuildMode.nativeClaimBreakSmoke(plugin, world, 20, 20), world).join();
         var id = "potion_shelf";
         services.ownership().grant(new OwnershipService.GrantRequest("fixture-shelf", owner, "eternia:prop/" + id, OwnershipService.Kind.QUANTITY, 1, null));
         var buffer = PrefabResolveUtil.resolvePrefabBuffer(plugin.getPropCatalog().get(id).getPrefabPath());

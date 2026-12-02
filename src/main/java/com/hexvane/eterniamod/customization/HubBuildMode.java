@@ -2,6 +2,8 @@ package com.hexvane.eterniamod.customization;
 
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.housing.PlotRect;
+import com.hexvane.eterniamod.domain.HousingService;
+import com.hexvane.eterniamod.ranks.RankPermissions;
 import com.hexvane.eterniamod.hub.EterniaWorldRegistries;
 import com.hexvane.eterniamod.setup.ManagedHubServices;
 import com.hexvane.eterniamod.setup.SetupAccess;
@@ -14,8 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
 /**
- * Session-only terrain editing on the public ground of the Hub and housing worlds, for builders (the Builder rank) and
- * world editors. This never grants rights over owned or journalled structures.
+ * Session-only terrain editing in Hub and housing worlds. Admins can also break blocks in active claims.
  */
 public final class HubBuildMode {
     static final Sessions SESSIONS = new Sessions(HubBuildMode::mayBuild);
@@ -81,17 +82,48 @@ public final class HubBuildMode {
     }
 
     public static boolean canEdit(EterniaModPlugin plugin, UUID player, World world, int x, int z) {
+        return canEdit(plugin, player, world, x, z, false);
+    }
+
+    public static boolean canEdit(EterniaModPlugin plugin, UUID player, World world, int x, int z, boolean breaking) {
         if (!enabled(plugin, player, world)) return false;
         var cell = new PlotRect(x, z, 1, 1);
         if (plugin.getInfrastructure().structureRoads(world.getName()).stream().anyMatch(r -> r.contains(x, z))
                 || com.hexvane.eterniamod.setup.paving.RoadPaving.protectedColumn(world.getName(), x, z)
                 || com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingColumn(world.getName(), x, z)
                 || ManagedHubServices.intersectsManaged(world.getName(), cell)) return false;
-        if (EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin).findPlotContainingHorizontal(x, z) != null) return false;
+        var plot = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin).findPlotContainingHorizontal(x, z);
+        if (plot != null) {
+            return breaking && RankPermissions.has(player, RankPermissions.BREAK_CLAIMED)
+                && plugin.getServices().housing().slotNow(plot.getPlotId()).filter(slot -> slot.state() == HousingService.State.ACTIVE).isPresent();
+        }
         return !plugin.getServices().housing().hasReservedGround(world.getName(),x,z);
     }
 
     /** Runs only inside the disposable native acceptance server, on its world thread. */
+    public static void nativeClaimBreakSmoke(EterniaModPlugin plugin, World world, int x, int z) {
+        if (!"1".equals(System.getenv("ETERNIA_NATIVE_SMOKE")) || !plugin.getRuntimeConfig().local()
+                || !world.getName().equals("eternia_smoke")) throw new IllegalStateException("Isolated housing fixture required");
+        var actor = UUID.randomUUID();
+        var permissions = com.hypixel.hytale.server.core.permissions.PermissionsModule.get();
+        var builder = java.util.Set.of(RankPermissions.BUILD);
+        var admin = com.hypixel.hytale.server.core.permissions.provider.HytalePermissionsProvider.GROUP_ADMIN;
+        try {
+            permissions.addUserPermission(actor, builder);
+            SESSIONS.enable(actor, world.getWorldConfig().getUuid());
+            check(!canEdit(plugin, actor, world, x, z, true), "Builder could break inside another player's claim");
+            permissions.addUserToGroup(actor, admin);
+            check(canEdit(plugin, actor, world, x, z, true), "Admin could not break inside another player's claim");
+            check(!canEdit(plugin, actor, world, x, z), "Breaking permission also allowed placement");
+            SESSIONS.forget(actor);
+            check(!canEdit(plugin, actor, world, x, z, true), "Admin could break with build mode off");
+        } finally {
+            SESSIONS.forget(actor);
+            permissions.removeUserFromGroup(actor, admin);
+            permissions.removeUserPermission(actor, builder);
+        }
+    }
+
     public static void nativeSmoke(EterniaModPlugin plugin, World world) throws Exception {
         if (!"1".equals(System.getenv("ETERNIA_NATIVE_SMOKE")) || !plugin.getRuntimeConfig().local()
                 || !world.getName().equals("eternia_smoke")) throw new IllegalStateException("Isolated Hub building fixture required");

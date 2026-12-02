@@ -26,7 +26,10 @@ final class HubBuildCommand extends AbstractPlayerCommand {
             boolean enabled=mode!=null?mode:!HubBuildMode.enabled(plugin,player.getUuid(),world);
             HubBuildMode.set(plugin,player,world,enabled);
             context.sendMessage(Message.raw(enabled
-                ?"Building is on for you. Place and break blocks on unclaimed ground and in public plazas. Homes, roads and service areas stay protected. Leaving the world or signing out turns it off."
+                ?"Building is on for you. Place and break blocks on unclaimed ground and in public plazas."
+                    + (com.hexvane.eterniamod.ranks.RankPermissions.has(player.getUuid(), com.hexvane.eterniamod.ranks.RankPermissions.BREAK_CLAIMED)
+                        ? " You can also break ordinary blocks in claimed plots." : "")
+                    + " Leaving the world or signing out turns it off."
                 :"Building is off for you."));
         } catch (RuntimeException failure) { context.sendMessage(Message.raw(failure.getMessage())); }
     }

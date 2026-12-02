@@ -24,7 +24,7 @@ public final class HousingProtection {
         var infrastructure=plugin.getInfrastructure();
         if (!use) {
             var actor=chunk.getComponent(index,PlayerRef.getComponentType());
-            if (actor!=null&&com.hexvane.eterniamod.customization.HubBuildMode.canEdit(plugin,actor.getUuid(),world,pos.x,pos.z)) return false;
+            if (actor!=null&&com.hexvane.eterniamod.customization.HubBuildMode.canEdit(plugin,actor.getUuid(),world,pos.x,pos.z,capability.equals("housing.block.break"))) return false;
             // Native placement can be enabled for an administrator's session, never for ordinary residents.
             if (infrastructure.isHousing(world.getName())) return true;
         }

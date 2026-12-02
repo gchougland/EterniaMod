@@ -58,6 +58,8 @@
 
 ### Fixed
 
+- Admins can break ordinary blocks in another player's plot with `/e admin build on`.
+
 - Grass blades no longer lift decorations or production stations above the ground when you place them.
 
 - Custom player nameplates stay visible from farther away in the Hub. The name, title and guild appear smaller as you step back.

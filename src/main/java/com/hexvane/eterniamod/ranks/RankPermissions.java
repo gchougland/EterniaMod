@@ -27,6 +27,8 @@ public final class RankPermissions {
     public static final String GRANT_ANY = "eternia.ranks.manage";
     /** Turn building on in the Hub and housing worlds' public ground ({@code /e build}). */
     public static final String BUILD = "eternia.build";
+    /** Break ordinary blocks inside an active claim while building. Admins inherit this permission. */
+    public static final String BREAK_CLAIMED = "eternia.build.claimed.break";
 
     private RankPermissions() {}
 
