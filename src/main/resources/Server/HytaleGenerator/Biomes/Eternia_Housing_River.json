@@ -1,0 +1,2226 @@
+{
+  "Name": "Eternia_Housing_River",
+  "Terrain": {
+    "Type": "DAOTerrain",
+    "Density": {
+      "Type": "Min",
+      "Skip": false,
+      "Inputs": [
+        {
+          "Type": "Mix",
+          "Skip": false,
+          "Inputs": [
+            {
+              "Type": "Max",
+              "Skip": false,
+              "Inputs": [
+                {
+                  "Type": "YSampled",
+                  "Skip": false,
+                  "SampleDistance": 4,
+                  "SampleOffset": 0,
+                  "Interpolate": true,
+                  "Inputs": [
+                    {
+                      "Type": "Sum",
+                      "Skip": false,
+                      "Inputs": [
+                        {
+                          "Type": "Normalizer",
+                          "Skip": false,
+                          "FromMin": -1,
+                          "FromMax": 1,
+                          "ToMin": 0,
+                          "ToMax": 0.1,
+                          "Inputs": [
+                            {
+                              "Type": "SimplexNoise2D",
+                              "Skip": false,
+                              "Lacunarity": 4,
+                              "Persistence": 0.3,
+                              "Octaves": 2,
+                              "Scale": 65,
+                              "Seed": "Plains1_Rivers_Banks_Random"
+                            }
+                          ]
+                        },
+                        {
+                          "Type": "Normalizer",
+                          "Skip": false,
+                          "FromMin": -1,
+                          "FromMax": 1,
+                          "ToMin": -1,
+                          "ToMax": 0.9,
+                          "Inputs": [
+                            {
+                              "Type": "Inverter",
+                              "Skip": false,
+                              "Inputs": [
+                                {
+                                  "Type": "Imported",
+                                  "Skip": false,
+                                  "Name": "World-River-Map"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "Type": "CurveMapper",
+                          "Skip": false,
+                          "Curve": {
+                            "Type": "Manual",
+                            "Points": [
+                              {
+                                "In": 0,
+                                "Out": 0.83
+                              },
+                              {
+                                "In": 10,
+                                "Out": 0.62
+                              },
+                              {
+                                "In": 30,
+                                "Out": -1
+                              }
+                            ]
+                          },
+                          "Inputs": [
+                            {
+                              "Type": "BaseHeight",
+                              "Skip": false,
+                              "BaseHeightName": "Water",
+                              "Distance": true
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "Type": "YSampled",
+                  "Skip": false,
+                  "SampleDistance": 4,
+                  "SampleOffset": 0,
+                  "Interpolate": true,
+                  "Inputs": [
+                    {
+                      "Type": "Sum",
+                      "Skip": false,
+                      "Inputs": [
+                        {
+                          "Type": "Normalizer",
+                          "Skip": false,
+                          "FromMin": -1,
+                          "FromMax": 1,
+                          "ToMin": 0,
+                          "ToMax": 0.02,
+                          "Inputs": [
+                            {
+                              "Type": "SimplexNoise2D",
+                              "Skip": false,
+                              "Lacunarity": 3,
+                              "Persistence": 0.3,
+                              "Octaves": 2,
+                              "Scale": 22,
+                              "Seed": "Plains_River_Random"
+                            }
+                          ]
+                        },
+                        {
+                          "Type": "Normalizer",
+                          "Skip": false,
+                          "FromMin": -1,
+                          "FromMax": 1,
+                          "ToMin": -1,
+                          "ToMax": 0.98,
+                          "Inputs": [
+                            {
+                              "Type": "Inverter",
+                              "Skip": false,
+                              "Inputs": [
+                                {
+                                  "Type": "Imported",
+                                  "Skip": false,
+                                  "Name": "World-River-Map"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "Type": "CurveMapper",
+                          "Skip": false,
+                          "Curve": {
+                            "Type": "Manual",
+                            "Points": [
+                              {
+                                "In": -6,
+                                "Out": 0.98
+                              },
+                              {
+                                "In": 0,
+                                "Out": 0.93
+                              },
+                              {
+                                "In": 40,
+                                "Out": -1
+                              }
+                            ]
+                          },
+                          "Inputs": [
+                            {
+                              "Type": "BaseHeight",
+                              "Skip": false,
+                              "BaseHeightName": "Water",
+                              "Distance": true
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "Type": "Sum",
+                  "Skip": false,
+                  "Inputs": [
+                    {
+                      "Type": "SimplexNoise2D",
+                      "Skip": false,
+                      "Lacunarity": 2,
+                      "Persistence": 0.1,
+                      "Octaves": 1,
+                      "Scale": 40,
+                      "Seed": "Plains1_River_Bed"
+                    },
+                    {
+                      "Type": "CurveMapper",
+                      "Skip": false,
+                      "Curve": {
+                        "Type": "Manual",
+                        "Points": [
+                          {
+                            "In": -8,
+                            "Out": 1
+                          },
+                          {
+                            "In": -3,
+                            "Out": 0
+                          },
+                          {
+                            "In": -1,
+                            "Out": -1
+                          }
+                        ]
+                      },
+                      "Inputs": [
+                        {
+                          "Type": "BaseHeight",
+                          "Skip": false,
+                          "BaseHeightName": "Water",
+                          "Distance": true
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "Type": "CurveMapper",
+              "Skip": false,
+              "Curve": {
+                "Type": "Manual",
+                "Points": [
+                  {
+                    "In": 0,
+                    "Out": 1
+                  },
+                  {
+                    "In": 1,
+                    "Out": -1
+                  }
+                ]
+              },
+              "Inputs": [
+                {
+                  "Type": "BaseHeight",
+                  "Skip": false,
+                  "BaseHeightName": "Water",
+                  "Distance": true
+                }
+              ]
+            },
+            {
+              "Type": "CurveMapper",
+              "Skip": false,
+              "Curve": {
+                "Type": "Manual",
+                "Points": [
+                  {
+                    "In": -10,
+                    "Out": 1
+                  },
+                  {
+                    "In": -5,
+                    "Out": 0
+                  },
+                  {
+                    "In": 10,
+                    "Out": 0
+                  },
+                  {
+                    "In": 20,
+                    "Out": 1
+                  }
+                ]
+              },
+              "Inputs": [
+                {
+                  "Type": "BaseHeight",
+                  "Skip": false,
+                  "BaseHeightName": "Water",
+                  "Distance": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Type": "YSampled",
+          "Skip": false,
+          "SampleDistance": 3,
+          "SampleOffset": 0,
+          "Interpolate": true,
+          "Inputs": [
+            {
+              "Type": "Mix",
+              "Skip": false,
+              "Inputs": [
+                {
+                  "Type": "Constant",
+                  "Skip": false,
+                  "Value": 1
+                },
+                {
+                  "Type": "Graph",
+                  "Skip": false,
+                  "ContentLayer": "Priority0",
+                  "BackgroundValue": 1,
+                  "TransitionSlope": 2.5,
+                  "TransitionOffset": 0,
+                  "TransitionSmooth": 0.2,
+                  "QueryBufferCapacity": 3,
+                  "GraphGenerator": {
+                    "ImportName": "Plains1_Caves",
+                    "ExportName": "",
+                    "CacheCapacity": 50,
+                    "PrintStats": false,
+                    "StatsPrintInterval": 50,
+                    "StatsLabel": "UNNAMED",
+                    "Passes": []
+                  }
+                },
+                {
+                  "Type": "CurveMapper",
+                  "Skip": false,
+                  "Curve": {
+                    "Type": "Manual",
+                    "Points": [
+                      {
+                        "In": -90,
+                        "Out": 0
+                      },
+                      {
+                        "In": -80,
+                        "Out": 1
+                      },
+                      {
+                        "In": 20,
+                        "Out": 1
+                      },
+                      {
+                        "In": 30,
+                        "Out": 0
+                      }
+                    ]
+                  },
+                  "Inputs": [
+                    {
+                      "Type": "BaseHeight",
+                      "Skip": false,
+                      "BaseHeightName": "Base",
+                      "Distance": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "MaterialProvider": {
+    "Type": "Queue",
+    "Skip": false,
+    "Queue": [
+      {
+        "Type": "Graph",
+        "Skip": false,
+        "ContentLayer": "Priority0",
+        "QueryBufferCapacity": 3,
+        "GraphGenerator": {
+          "ImportName": "Plains1_Caves",
+          "CacheCapacity": 50,
+          "PrintStats": false,
+          "StatsPrintInterval": 50,
+          "StatsLabel": "UNNAMED",
+          "Passes": []
+        }
+      },
+      {
+        "Type": "Solidity",
+        "Skip": false,
+        "Solid": {
+          "Type": "Queue",
+          "Skip": false,
+          "Queue": [
+            {
+              "Type": "SimpleHorizontal",
+              "Skip": false,
+              "TopY": 5,
+              "TopBaseHeight": "Water",
+              "BottomY": -20,
+              "BottomBaseHeight": "Water",
+              "Material": {
+                "Type": "SpaceAndDepth",
+                "Skip": false,
+                "LayerContext": "DEPTH_INTO_FLOOR",
+                "MaxExpectedDepth": 2,
+                "Layers": [
+                  {
+                    "Type": "ConstantThickness",
+                    "Thickness": 2,
+                    "Material": {
+                      "Type": "Queue",
+                      "Skip": false,
+                      "Queue": [
+                        {
+                          "Type": "FieldFunction",
+                          "Skip": false,
+                          "FieldFunction": {
+                            "Type": "Sum",
+                            "Skip": false,
+                            "Inputs": [
+                              {
+                                "Type": "Normalizer",
+                                "Skip": false,
+                                "FromMin": -1,
+                                "FromMax": 1,
+                                "ToMin": -0.04,
+                                "ToMax": 0.04,
+                                "Inputs": [
+                                  {
+                                    "Type": "SimplexNoise2D",
+                                    "Skip": false,
+                                    "Lacunarity": 3,
+                                    "Persistence": 0.4,
+                                    "Octaves": 2,
+                                    "Scale": 40,
+                                    "Seed": "A"
+                                  }
+                                ]
+                              },
+                              {
+                                "Type": "Normalizer",
+                                "Skip": false,
+                                "FromMin": -1,
+                                "FromMax": 1,
+                                "ToMin": -0.96,
+                                "ToMax": 0.96,
+                                "Inputs": [
+                                  {
+                                    "Type": "Imported",
+                                    "Skip": false,
+                                    "Name": "World-River-Map"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "Delimiters": [
+                            {
+                              "From": 0.88,
+                              "To": 0.9,
+                              "Material": {
+                                "Type": "FieldFunction",
+                                "Skip": false,
+                                "FieldFunction": {
+                                  "Type": "SimplexNoise2D",
+                                  "Skip": false,
+                                  "Lacunarity": 2,
+                                  "Persistence": 0.5,
+                                  "Octaves": 1,
+                                  "Scale": 50,
+                                  "Seed": "Plains1_River_Pathway"
+                                },
+                                "Delimiters": [
+                                  {
+                                    "From": 0,
+                                    "To": 1,
+                                    "Material": {
+                                      "Type": "Constant",
+                                      "Skip": false,
+                                      "Material": {
+                                        "Solid": "Soil_Pathway",
+                                        "SolidBottomUp": false
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "From": 0.9,
+                              "To": 1,
+                              "Material": {
+                                "Type": "Queue",
+                                "Skip": false,
+                                "Queue": [
+                                  {
+                                    "Type": "FieldFunction",
+                                    "Skip": false,
+                                    "FieldFunction": {
+                                      "Type": "SimplexNoise2D",
+                                      "Skip": false,
+                                      "Lacunarity": 4,
+                                      "Persistence": 0.3,
+                                      "Octaves": 2,
+                                      "Scale": 40,
+                                      "Seed": "Plains1_River_Mud"
+                                    },
+                                    "Delimiters": [
+                                      {
+                                        "From": -0.2,
+                                        "To": 0.4,
+                                        "Material": {
+                                          "Type": "Constant",
+                                          "Skip": false,
+                                          "Material": {
+                                            "Solid": "Soil_Gravel",
+                                            "SolidBottomUp": false
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "From": 0.4,
+                                        "To": 1,
+                                        "Material": {
+                                          "Type": "Constant",
+                                          "Skip": false,
+                                          "Material": {
+                                            "Solid": "Soil_Mud",
+                                            "SolidBottomUp": false
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "Type": "Constant",
+                                    "Skip": false,
+                                    "Material": {
+                                      "Solid": "Soil_Clay",
+                                      "SolidBottomUp": false
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "Type": "SimpleHorizontal",
+              "Skip": false,
+              "TopY": 30,
+              "TopBaseHeight": "Base",
+              "BottomY": 0,
+              "BottomBaseHeight": "Water",
+              "Material": {
+                "Type": "SpaceAndDepth",
+                "Skip": false,
+                "LayerContext": "DEPTH_INTO_FLOOR",
+                "MaxExpectedDepth": 3,
+                "Layers": [
+                  {
+                    "Type": "ConstantThickness",
+                    "Thickness": 3,
+                    "Material": {
+                      "Type": "Queue",
+                      "Skip": false,
+                      "Queue": [
+                        {
+                          "Type": "SpaceAndDepth",
+                          "Skip": false,
+                          "LayerContext": "DEPTH_INTO_FLOOR",
+                          "MaxExpectedDepth": 6,
+                          "Layers": [
+                            {
+                              "Type": "ConstantThickness",
+                              "Thickness": 1,
+                              "Material": {
+                                "Type": "Queue",
+                                "Skip": false,
+                                "Queue": [
+                                  {
+                                    "Type": "FieldFunction",
+                                    "Skip": false,
+                                    "FieldFunction": {
+                                      "Type": "Imported",
+                                      "Skip": false,
+                                      "Name": "World-River-Map"
+                                    },
+                                    "Delimiters": [
+                                      {
+                                        "From": 0.8,
+                                        "To": 1,
+                                        "Material": {
+                                          "Type": "FieldFunction",
+                                          "Skip": false,
+                                          "FieldFunction": {
+                                            "Type": "SimplexNoise2D",
+                                            "Skip": false,
+                                            "Lacunarity": 6,
+                                            "Persistence": 0.2,
+                                            "Octaves": 2,
+                                            "Scale": 45,
+                                            "Seed": "Plains1_River_Trees"
+                                          },
+                                          "Delimiters": [
+                                            {
+                                              "From": 0.4,
+                                              "To": 1,
+                                              "Material": {
+                                                "Type": "Queue",
+                                                "Skip": false,
+                                                "Queue": [
+                                                  {
+                                                    "Type": "FieldFunction",
+                                                    "Skip": false,
+                                                    "FieldFunction": {
+                                                      "Type": "SimplexNoise2D",
+                                                      "Skip": false,
+                                                      "Lacunarity": 6,
+                                                      "Persistence": 0.3,
+                                                      "Octaves": 1,
+                                                      "Scale": 45,
+                                                      "Seed": "Plains1_River_Pathway"
+                                                    },
+                                                    "Delimiters": [
+                                                      {
+                                                        "From": 0,
+                                                        "To": 1,
+                                                        "Material": {
+                                                          "Type": "Constant",
+                                                          "Skip": false,
+                                                          "Material": {
+                                                            "Solid": "Soil_Pathway",
+                                                            "SolidBottomUp": false
+                                                          }
+                                                        }
+                                                      }
+                                                    ]
+                                                  },
+                                                  {
+                                                    "Type": "Constant",
+                                                    "Skip": false,
+                                                    "Material": {
+                                                      "Solid": "Soil_Leaves",
+                                                      "SolidBottomUp": false
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "Type": "Constant",
+                                    "Skip": false,
+                                    "Material": {
+                                      "Solid": "Soil_Grass",
+                                      "SolidBottomUp": false
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "Type": "NoiseThickness",
+                              "Material": {
+                                "Type": "Constant",
+                                "Skip": false,
+                                "Material": {
+                                  "Solid": "Soil_Dirt",
+                                  "SolidBottomUp": false
+                                }
+                              },
+                              "ThicknessFunctionXZ": {
+                                "Type": "Normalizer",
+                                "Skip": false,
+                                "FromMin": -1,
+                                "FromMax": 1,
+                                "ToMin": 1,
+                                "ToMax": 6,
+                                "Inputs": [
+                                  {
+                                    "Type": "SimplexNoise2D",
+                                    "Skip": false,
+                                    "Lacunarity": 2,
+                                    "Persistence": 0.5,
+                                    "Octaves": 1,
+                                    "Scale": 20,
+                                    "Seed": "Plains1_Dirt"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "Type": "SimpleHorizontal",
+              "Skip": false,
+              "TopY": 0,
+              "TopBaseHeight": "Base",
+              "BottomY": -10,
+              "BottomBaseHeight": "Water",
+              "Material": {
+                "Type": "SpaceAndDepth",
+                "Skip": false,
+                "LayerContext": "DEPTH_INTO_FLOOR",
+                "MaxExpectedDepth": 1,
+                "Condition": {
+                  "Type": "GreaterThanCondition",
+                  "ContextToCheck": "SPACE_ABOVE_FLOOR",
+                  "Threshold": 100
+                },
+                "Layers": [
+                  {
+                    "Type": "ConstantThickness",
+                    "Thickness": 1,
+                    "Material": {
+                      "Type": "Constant",
+                      "Skip": false,
+                      "Material": {
+                        "Solid": "Soil_Mud",
+                        "SolidBottomUp": false
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "Type": "Imported",
+              "Skip": false,
+              "Name": "Plains1_Strata"
+            },
+            {
+              "Type": "Constant",
+              "Skip": false,
+              "Material": {
+                "Solid": "Rock_Stone",
+                "SolidBottomUp": false
+              }
+            }
+          ]
+        },
+        "Empty": {
+          "Type": "Queue",
+          "Skip": false,
+          "Queue": [
+            {
+              "Type": "SimpleHorizontal",
+              "Skip": false,
+              "TopY": 0,
+              "TopBaseHeight": "Water",
+              "BottomY": -8,
+              "BottomBaseHeight": "Water",
+              "Material": {
+                "Type": "FieldFunction",
+                "Skip": false,
+                "FieldFunction": {
+                  "Type": "Imported",
+                  "Skip": false,
+                  "Name": "World-River-Map"
+                },
+                "Delimiters": [
+                  {
+                    "From": 0.9,
+                    "To": 1,
+                    "Material": {
+                      "Type": "Constant",
+                      "Skip": false,
+                      "Material": {
+                        "Fluid": "Water_Source",
+                        "SolidBottomUp": false
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "Type": "Constant",
+              "Skip": false,
+              "Material": {
+                "Solid": "Empty",
+                "SolidBottomUp": false
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Props": [
+    {
+      "Skip": false,
+      "Runtime": 0,
+      "ContextPrecision": "Biome",
+      "PropDistribution": {
+        "Type": "Union",
+        "Skip": false,
+        "PropDistributions": [
+          {
+            "Type": "Assigned",
+            "Skip": false,
+            "OverrideAllProps": false,
+            "PropDistribution": {
+              "Type": "Positions",
+              "Skip": false,
+              "Positions": {
+                "Type": "Occurrence",
+                "Skip": false,
+                "FieldFunction": {
+                  "Type": "Min",
+                  "Skip": false,
+                  "Inputs": [
+                    {
+                      "Type": "CurveMapper",
+                      "Skip": false,
+                      "Curve": {
+                        "Type": "Manual",
+                        "Points": [
+                          {
+                            "In": 20,
+                            "Out": 0
+                          },
+                          {
+                            "In": 0,
+                            "Out": 1
+                          }
+                        ]
+                      },
+                      "Inputs": [
+                        {
+                          "Type": "BaseHeight",
+                          "Skip": false,
+                          "BaseHeightName": "Base",
+                          "Distance": true
+                        }
+                      ]
+                    },
+                    {
+                      "Type": "CurveMapper",
+                      "Skip": false,
+                      "Curve": {
+                        "Type": "Manual",
+                        "Points": [
+                          {
+                            "In": 20,
+                            "Out": 1
+                          },
+                          {
+                            "In": 0,
+                            "Out": 0
+                          }
+                        ]
+                      },
+                      "Inputs": [
+                        {
+                          "Type": "BaseHeight",
+                          "Skip": false,
+                          "BaseHeightName": "Bedrock",
+                          "Distance": true
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "Positions": {
+                  "Type": "Occurrence",
+                  "Skip": false,
+                  "FieldFunction": {
+                    "Type": "Max",
+                    "Skip": false,
+                    "Inputs": [
+                      {
+                        "Type": "Multiplier",
+                        "Skip": false,
+                        "Inputs": [
+                          {
+                            "Type": "BaseHeight",
+                            "Skip": false,
+                            "BaseHeightName": "Copper_Count",
+                            "Distance": false
+                          },
+                          {
+                            "Type": "Constant",
+                            "Skip": false,
+                            "Value": 0.01
+                          }
+                        ]
+                      },
+                      {
+                        "Type": "LessOrEqual",
+                        "Skip": false,
+                        "Inputs": [
+                          {
+                            "Type": "BaseHeight",
+                            "Skip": false,
+                            "BaseHeightName": "Copper_Count",
+                            "Distance": false
+                          },
+                          {
+                            "Type": "Constant",
+                            "Skip": false,
+                            "Value": 0
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "Positions": {
+                    "Type": "Jitter3d",
+                    "Skip": false,
+                    "Magnitude": 5,
+                    "Positions": {
+                      "Type": "Scaler",
+                      "Skip": false,
+                      "Scale": {
+                        "X": 8,
+                        "Y": 8,
+                        "Z": 8
+                      },
+                      "Positions": {
+                        "Type": "SquareGrid3d",
+                        "Skip": false
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "Assignments": {
+              "Type": "Imported",
+              "Skip": false,
+              "Name": "Plains1_Copper"
+            }
+          },
+          {
+            "Type": "Assigned",
+            "Skip": false,
+            "OverrideAllProps": false,
+            "PropDistribution": {
+              "Type": "Positions",
+              "Skip": false,
+              "Positions": {
+                "Type": "Occurrence",
+                "Skip": false,
+                "FieldFunction": {
+                  "Type": "CurveMapper",
+                  "Skip": false,
+                  "Curve": {
+                    "Type": "Manual",
+                    "Points": [
+                      {
+                        "In": 70,
+                        "Out": 0
+                      },
+                      {
+                        "In": 60,
+                        "Out": 1
+                      },
+                      {
+                        "In": 20,
+                        "Out": 1
+                      },
+                      {
+                        "In": 0,
+                        "Out": 0
+                      }
+                    ]
+                  },
+                  "Inputs": [
+                    {
+                      "Type": "BaseHeight",
+                      "Skip": false,
+                      "BaseHeightName": "Bedrock",
+                      "Distance": true
+                    }
+                  ]
+                },
+                "Positions": {
+                  "Type": "Occurrence",
+                  "Skip": false,
+                  "FieldFunction": {
+                    "Type": "Max",
+                    "Skip": false,
+                    "Inputs": [
+                      {
+                        "Type": "Multiplier",
+                        "Skip": false,
+                        "Inputs": [
+                          {
+                            "Type": "BaseHeight",
+                            "Skip": false,
+                            "BaseHeightName": "Iron_Count",
+                            "Distance": false
+                          },
+                          {
+                            "Type": "Constant",
+                            "Skip": false,
+                            "Value": 0.01
+                          }
+                        ]
+                      },
+                      {
+                        "Type": "LessOrEqual",
+                        "Skip": false,
+                        "Inputs": [
+                          {
+                            "Type": "BaseHeight",
+                            "Skip": false,
+                            "BaseHeightName": "Iron_Count",
+                            "Distance": false
+                          },
+                          {
+                            "Type": "Constant",
+                            "Skip": false,
+                            "Value": 0
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "Positions": {
+                    "Type": "Jitter3d",
+                    "Skip": false,
+                    "Magnitude": 5,
+                    "Positions": {
+                      "Type": "Scaler",
+                      "Skip": false,
+                      "Scale": {
+                        "X": 8,
+                        "Y": 8,
+                        "Z": 8
+                      },
+                      "Positions": {
+                        "Type": "SquareGrid3d",
+                        "Skip": false
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "Assignments": {
+              "Type": "Imported",
+              "Skip": false,
+              "Name": "Plains1_Iron"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "Skip": false,
+      "Runtime": 1,
+      "ContextPrecision": "Biome",
+      "PropDistribution": {
+        "Type": "Union",
+        "Skip": false,
+        "PropDistributions": [
+          {
+            "Type": "Assigned",
+            "Skip": false,
+            "OverrideAllProps": false,
+            "PropDistribution": {
+              "Type": "Positions",
+              "Skip": false,
+              "Positions": {
+                "Type": "BaseHeight",
+                "Skip": false,
+                "BedName": "Water",
+                "Positions": {
+                  "Type": "Occurrence",
+                  "Skip": false,
+                  "Seed": "A",
+                  "FieldFunction": {
+                    "Type": "Normalizer",
+                    "Skip": false,
+                    "FromMin": 0.4,
+                    "FromMax": 0.6,
+                    "ToMin": 0,
+                    "ToMax": 1,
+                    "Inputs": [
+                      {
+                        "Type": "SimplexNoise2D",
+                        "Skip": false,
+                        "Lacunarity": 2,
+                        "Persistence": 0.5,
+                        "Octaves": 1,
+                        "Scale": 40,
+                        "Seed": "Plains1_River_Boulders"
+                      }
+                    ]
+                  },
+                  "Positions": {
+                    "Type": "Jitter2d",
+                    "Skip": false,
+                    "Magnitude": 3,
+                    "Seed": "Plains1_River_Boulders",
+                    "Positions": {
+                      "Type": "Scaler",
+                      "Skip": false,
+                      "Scale": {
+                        "X": 6,
+                        "Y": 6,
+                        "Z": 6
+                      },
+                      "Positions": {
+                        "Type": "SquareGrid2d",
+                        "Skip": false
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "Assignments": {
+              "Type": "Imported",
+              "Skip": false,
+              "Name": "Plains1_River_Boulders"
+            }
+          },
+          {
+            "Type": "Assigned",
+            "Skip": false,
+            "OverrideAllProps": false,
+            "PropDistribution": {
+              "Type": "Positions",
+              "Skip": false,
+              "Positions": {
+                "Type": "BaseHeight",
+                "Skip": false,
+                "BedName": "Water",
+                "Positions": {
+                  "Type": "FieldFunction",
+                  "Skip": false,
+                  "FieldFunction": {
+                    "Type": "Imported",
+                    "Skip": false,
+                    "Name": "Plains1_River_Trees"
+                  },
+                  "Delimiters": [
+                    {
+                      "Min": -1,
+                      "Max": 0
+                    }
+                  ],
+                  "Positions": {
+                    "Type": "FieldFunction",
+                    "Skip": false,
+                    "FieldFunction": {
+                      "Type": "Imported",
+                      "Skip": false,
+                      "Name": "World-River-Map"
+                    },
+                    "Delimiters": [
+                      {
+                        "Min": 0.89,
+                        "Max": 1
+                      }
+                    ],
+                    "Positions": {
+                      "Type": "Jitter2d",
+                      "Skip": false,
+                      "Magnitude": 15,
+                      "Seed": "Plains1_Hills_Trees_Oak",
+                      "Positions": {
+                        "Type": "Scaler",
+                        "Skip": false,
+                        "Scale": {
+                          "X": 35,
+                          "Y": 35,
+                          "Z": 35
+                        },
+                        "Positions": {
+                          "Type": "SquareGrid2d",
+                          "Skip": false
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "Assignments": {
+              "Type": "Imported",
+              "Skip": false,
+              "Name": "Plains1_Hills_Trees_Oak"
+            }
+          },
+          {
+            "Type": "Assigned",
+            "Skip": false,
+            "OverrideAllProps": false,
+            "PropDistribution": {
+              "Type": "Positions",
+              "Skip": false,
+              "Positions": {
+                "Type": "BaseHeight",
+                "Skip": false,
+                "BedName": "Water",
+                "Positions": {
+                  "Type": "Occurrence",
+                  "Skip": false,
+                  "Seed": "A",
+                  "FieldFunction": {
+                    "Type": "Normalizer",
+                    "Skip": false,
+                    "FromMin": 0,
+                    "FromMax": 0.2,
+                    "ToMin": 0,
+                    "ToMax": 1,
+                    "Inputs": [
+                      {
+                        "Type": "Imported",
+                        "Skip": false,
+                        "Name": "Plains1_River_Trees"
+                      }
+                    ]
+                  },
+                  "Positions": {
+                    "Type": "Occurrence",
+                    "Skip": false,
+                    "Seed": "A",
+                    "FieldFunction": {
+                      "Type": "CurveMapper",
+                      "Skip": false,
+                      "Curve": {
+                        "Type": "Manual",
+                        "Points": [
+                          {
+                            "In": 0.9,
+                            "Out": 1
+                          },
+                          {
+                            "In": 0.7,
+                            "Out": 0
+                          }
+                        ]
+                      },
+                      "Inputs": [
+                        {
+                          "Type": "Imported",
+                          "Skip": false,
+                          "Name": "World-River-Map"
+                        }
+                      ]
+                    },
+                    "Positions": {
+                      "Type": "Jitter2d",
+                      "Skip": false,
+                      "Magnitude": 3,
+                      "Seed": "Plains1_River_Trees",
+                      "Positions": {
+                        "Type": "Scaler",
+                        "Skip": false,
+                        "Scale": {
+                          "X": 7,
+                          "Y": 7,
+                          "Z": 7
+                        },
+                        "Positions": {
+                          "Type": "SquareGrid2d",
+                          "Skip": false
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "Assignments": {
+              "Type": "Imported",
+              "Skip": false,
+              "Name": "Plains1_River_Trees"
+            }
+          },
+          {
+            "Type": "Graph",
+            "Skip": false,
+            "ContentLayer": "Priority0",
+            "GraphGenerator": {
+              "ImportName": "Plains1_Caves",
+              "CacheCapacity": 50,
+              "PrintStats": false,
+              "StatsPrintInterval": 50,
+              "StatsLabel": "UNNAMED",
+              "Passes": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "Skip": false,
+      "Runtime": 2,
+      "ContextPrecision": "Biome",
+      "PropDistribution": {
+        "Type": "Union",
+        "Skip": false,
+        "PropDistributions": [
+          {
+            "Type": "Assigned",
+            "Skip": false,
+            "OverrideAllProps": false,
+            "PropDistribution": {
+              "Type": "Positions",
+              "Skip": false,
+              "Positions": {
+                "Type": "BaseHeight",
+                "Skip": false,
+                "BedName": "Water",
+                "Positions": {
+                  "Type": "Clusters",
+                  "Skip": false,
+                  "Cluster": {
+                    "Type": "Occurrence",
+                    "Skip": false,
+                    "Seed": "A",
+                    "FieldFunction": {
+                      "Type": "Anchor",
+                      "Skip": false,
+                      "Reversed": false,
+                      "Inputs": [
+                        {
+                          "Type": "YOverride",
+                          "Skip": false,
+                          "Value": 0,
+                          "Inputs": [
+                            {
+                              "Type": "Cache",
+                              "Skip": false,
+                              "Capacity": 1,
+                              "Inputs": [
+                                {
+                                  "Type": "Distance",
+                                  "Skip": false,
+                                  "Curve": {
+                                    "Type": "Manual",
+                                    "Points": [
+                                      {
+                                        "In": 0,
+                                        "Out": 0.2
+                                      },
+                                      {
+                                        "In": 3,
+                                        "Out": 0
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "Positions": {
+                      "Type": "Scaler",
+                      "Skip": false,
+                      "Scale": {
+                        "X": 1,
+                        "Y": 1,
+                        "Z": 1
+                      },
+                      "Positions": {
+                        "Type": "SquareGrid2d",
+                        "Skip": false
+                      }
+                    }
+                  },
+                  "Distributor": {
+                    "Type": "Union",
+                    "Skip": false,
+                    "OffsetX": "OffsetX",
+                    "OffsetY": "OffsetY",
+                    "OffsetZ": "OffsetZ",
+                    "Positions": [
+                      {
+                        "Type": "Imported",
+                        "Name": "Plains1_River_Trees",
+                        "Skip": false
+                      },
+                      {
+                        "Type": "Imported",
+                        "Name": "Plains1_River_Trees_Oak",
+                        "Skip": false
+                      }
+                    ]
+                  },
+                  "ClusterBounds": {
+                    "PointA": {
+                      "X": 3,
+                      "Y": 3,
+                      "Z": 3
+                    },
+                    "PointB": {
+                      "X": -3,
+                      "Y": -3,
+                      "Z": -3
+                    }
+                  }
+                }
+              }
+            },
+            "Assignments": {
+              "Type": "Imported",
+              "Skip": false,
+              "Name": "Plains1_Oak_Sticks"
+            }
+          },
+          {
+            "Type": "Assigned",
+            "Skip": false,
+            "OverrideAllProps": false,
+            "PropDistribution": {
+              "Type": "Positions",
+              "Skip": false,
+              "Positions": {
+                "Type": "BaseHeight",
+                "Skip": false,
+                "BedName": "Water",
+                "Positions": {
+                  "Type": "Clusters",
+                  "Skip": false,
+                  "Cluster": {
+                    "Type": "Occurrence",
+                    "Skip": false,
+                    "Seed": "A",
+                    "FieldFunction": {
+                      "Type": "Anchor",
+                      "Skip": false,
+                      "Reversed": false,
+                      "Inputs": [
+                        {
+                          "Type": "YOverride",
+                          "Skip": false,
+                          "Value": 0,
+                          "Inputs": [
+                            {
+                              "Type": "Cache",
+                              "Skip": false,
+                              "Capacity": 1,
+                              "Inputs": [
+                                {
+                                  "Type": "Distance",
+                                  "Skip": false,
+                                  "Curve": {
+                                    "Type": "Manual",
+                                    "Points": [
+                                      {
+                                        "In": 0,
+                                        "Out": 0.75
+                                      },
+                                      {
+                                        "In": 2,
+                                        "Out": 0
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "Positions": {
+                      "Type": "Scaler",
+                      "Skip": false,
+                      "Scale": {
+                        "X": 1,
+                        "Y": 1,
+                        "Z": 1
+                      },
+                      "Positions": {
+                        "Type": "SquareGrid2d",
+                        "Skip": false
+                      }
+                    }
+                  },
+                  "Distributor": {
+                    "Type": "Jitter2d",
+                    "Skip": false,
+                    "Magnitude": 4,
+                    "Seed": "Plains1_River_Rubble",
+                    "Positions": {
+                      "Type": "Scaler",
+                      "Skip": false,
+                      "Scale": {
+                        "X": 7,
+                        "Y": 7,
+                        "Z": 7
+                      },
+                      "Positions": {
+                        "Type": "SquareGrid2d",
+                        "Skip": false
+                      }
+                    }
+                  },
+                  "ClusterBounds": {
+                    "PointA": {
+                      "X": 2,
+                      "Y": 2,
+                      "Z": 2
+                    },
+                    "PointB": {
+                      "X": -2,
+                      "Y": -2,
+                      "Z": -2
+                    }
+                  }
+                }
+              }
+            },
+            "Assignments": {
+              "Type": "Imported",
+              "Skip": false,
+              "Name": "Plains1_River_Rubble"
+            }
+          },
+          {
+            "Type": "Assigned",
+            "Skip": false,
+            "OverrideAllProps": false,
+            "PropDistribution": {
+              "Type": "Positions",
+              "Skip": false,
+              "Positions": {
+                "Type": "BaseHeight",
+                "Skip": false,
+                "BedName": "Water",
+                "Positions": {
+                  "Type": "Clusters",
+                  "Skip": false,
+                  "Cluster": {
+                    "Type": "Occurrence",
+                    "Skip": false,
+                    "Seed": "A",
+                    "FieldFunction": {
+                      "Type": "Anchor",
+                      "Skip": false,
+                      "Reversed": false,
+                      "Inputs": [
+                        {
+                          "Type": "YOverride",
+                          "Skip": false,
+                          "Value": 0,
+                          "Inputs": [
+                            {
+                              "Type": "Cache",
+                              "Skip": false,
+                              "Capacity": 1,
+                              "Inputs": [
+                                {
+                                  "Type": "Distance",
+                                  "Skip": false,
+                                  "Curve": {
+                                    "Type": "Manual",
+                                    "Points": [
+                                      {
+                                        "In": 0,
+                                        "Out": 0.75
+                                      },
+                                      {
+                                        "In": 3,
+                                        "Out": 0
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "Positions": {
+                      "Type": "Scaler",
+                      "Skip": false,
+                      "Scale": {
+                        "X": 1,
+                        "Y": 1,
+                        "Z": 1
+                      },
+                      "Positions": {
+                        "Type": "SquareGrid2d",
+                        "Skip": false
+                      }
+                    }
+                  },
+                  "Distributor": {
+                    "Type": "Jitter2d",
+                    "Skip": false,
+                    "Magnitude": 2.5,
+                    "Seed": "Plains1_Hills_Ferns",
+                    "Positions": {
+                      "Type": "Scaler",
+                      "Skip": false,
+                      "Scale": {
+                        "X": 9,
+                        "Y": 9,
+                        "Z": 9
+                      },
+                      "Positions": {
+                        "Type": "SquareGrid2d",
+                        "Skip": false
+                      }
+                    }
+                  },
+                  "ClusterBounds": {
+                    "PointA": {
+                      "X": 3,
+                      "Y": 3,
+                      "Z": 3
+                    },
+                    "PointB": {
+                      "X": -3,
+                      "Y": -3,
+                      "Z": -3
+                    }
+                  }
+                }
+              }
+            },
+            "Assignments": {
+              "Type": "Imported",
+              "Skip": false,
+              "Name": "Plains1_Hills_Ferns"
+            }
+          },
+          {
+            "Type": "Assigned",
+            "Skip": false,
+            "OverrideAllProps": false,
+            "PropDistribution": {
+              "Type": "Positions",
+              "Skip": false,
+              "Positions": {
+                "Type": "BaseHeight",
+                "Skip": false,
+                "BedName": "Water",
+                "Positions": {
+                  "Type": "Clusters",
+                  "Skip": false,
+                  "Cluster": {
+                    "Type": "Occurrence",
+                    "Skip": false,
+                    "Seed": "A",
+                    "FieldFunction": {
+                      "Type": "Anchor",
+                      "Skip": false,
+                      "Reversed": false,
+                      "Inputs": [
+                        {
+                          "Type": "YOverride",
+                          "Skip": false,
+                          "Value": 0,
+                          "Inputs": [
+                            {
+                              "Type": "Cache",
+                              "Skip": false,
+                              "Capacity": 1,
+                              "Inputs": [
+                                {
+                                  "Type": "Distance",
+                                  "Skip": false,
+                                  "Curve": {
+                                    "Type": "Manual",
+                                    "Points": [
+                                      {
+                                        "In": 2,
+                                        "Out": 1
+                                      },
+                                      {
+                                        "In": 4,
+                                        "Out": 0
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "Positions": {
+                      "Type": "Scaler",
+                      "Skip": false,
+                      "Scale": {
+                        "X": 1,
+                        "Y": 1,
+                        "Z": 1
+                      },
+                      "Positions": {
+                        "Type": "SquareGrid2d",
+                        "Skip": false
+                      }
+                    }
+                  },
+                  "Distributor": {
+                    "Type": "Jitter2d",
+                    "Skip": false,
+                    "Magnitude": 2.5,
+                    "Seed": "Plains1_River_Nettles",
+                    "Positions": {
+                      "Type": "Scaler",
+                      "Skip": false,
+                      "Scale": {
+                        "X": 12,
+                        "Y": 12,
+                        "Z": 12
+                      },
+                      "Positions": {
+                        "Type": "SquareGrid2d",
+                        "Skip": false
+                      }
+                    }
+                  },
+                  "ClusterBounds": {
+                    "PointA": {
+                      "X": 4,
+                      "Y": 4,
+                      "Z": 4
+                    },
+                    "PointB": {
+                      "X": -4,
+                      "Y": -4,
+                      "Z": -4
+                    }
+                  }
+                }
+              }
+            },
+            "Assignments": {
+              "Type": "Imported",
+              "Skip": false,
+              "Name": "Plains1_River_Nettles"
+            }
+          },
+          {
+            "Type": "Assigned",
+            "Skip": false,
+            "OverrideAllProps": false,
+            "PropDistribution": {
+              "Type": "Positions",
+              "Skip": false,
+              "Positions": {
+                "Type": "BaseHeight",
+                "Skip": false,
+                "BedName": "Water",
+                "Positions": {
+                  "Type": "Clusters",
+                  "Skip": false,
+                  "Cluster": {
+                    "Type": "Occurrence",
+                    "Skip": false,
+                    "Seed": "A",
+                    "FieldFunction": {
+                      "Type": "Anchor",
+                      "Skip": false,
+                      "Reversed": false,
+                      "Inputs": [
+                        {
+                          "Type": "YOverride",
+                          "Skip": false,
+                          "Value": 0,
+                          "Inputs": [
+                            {
+                              "Type": "Cache",
+                              "Skip": false,
+                              "Capacity": 1,
+                              "Inputs": [
+                                {
+                                  "Type": "Distance",
+                                  "Skip": false,
+                                  "Curve": {
+                                    "Type": "Manual",
+                                    "Points": [
+                                      {
+                                        "In": 2,
+                                        "Out": 1
+                                      },
+                                      {
+                                        "In": 4,
+                                        "Out": 0
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "Positions": {
+                      "Type": "Scaler",
+                      "Skip": false,
+                      "Scale": {
+                        "X": 1,
+                        "Y": 1,
+                        "Z": 1
+                      },
+                      "Positions": {
+                        "Type": "SquareGrid2d",
+                        "Skip": false
+                      }
+                    }
+                  },
+                  "Distributor": {
+                    "Type": "Jitter2d",
+                    "Skip": false,
+                    "Magnitude": 2.5,
+                    "Seed": "Plains1_River_Bushes",
+                    "Positions": {
+                      "Type": "Scaler",
+                      "Skip": false,
+                      "Scale": {
+                        "X": 12,
+                        "Y": 12,
+                        "Z": 12
+                      },
+                      "Positions": {
+                        "Type": "SquareGrid2d",
+                        "Skip": false
+                      }
+                    }
+                  },
+                  "ClusterBounds": {
+                    "PointA": {
+                      "X": 4,
+                      "Y": 4,
+                      "Z": 4
+                    },
+                    "PointB": {
+                      "X": -4,
+                      "Y": -4,
+                      "Z": -4
+                    }
+                  }
+                }
+              }
+            },
+            "Assignments": {
+              "Type": "Imported",
+              "Skip": false,
+              "Name": "Plains1_River_Bushes"
+            }
+          },
+          {
+            "Type": "Assigned",
+            "Skip": false,
+            "OverrideAllProps": false,
+            "PropDistribution": {
+              "Type": "Positions",
+              "Skip": false,
+              "Positions": {
+                "Type": "BaseHeight",
+                "Skip": false,
+                "BedName": "Water",
+                "Positions": {
+                  "Type": "Occurrence",
+                  "Skip": false,
+                  "Seed": "A",
+                  "FieldFunction": {
+                    "Type": "Normalizer",
+                    "Skip": false,
+                    "FromMin": 0,
+                    "FromMax": 0.3,
+                    "ToMin": 0,
+                    "ToMax": 1,
+                    "Inputs": [
+                      {
+                        "Type": "SimplexNoise2D",
+                        "Skip": false,
+                        "Lacunarity": 2,
+                        "Persistence": 0.5,
+                        "Octaves": 1,
+                        "Scale": 15,
+                        "Seed": "Plains1_River_Seaweed"
+                      }
+                    ]
+                  },
+                  "Positions": {
+                    "Type": "Scaler",
+                    "Skip": false,
+                    "Scale": {
+                      "X": 1,
+                      "Y": 1,
+                      "Z": 1
+                    },
+                    "Positions": {
+                      "Type": "SquareGrid2d",
+                      "Skip": false
+                    }
+                  }
+                }
+              }
+            },
+            "Assignments": {
+              "Type": "Imported",
+              "Skip": false,
+              "Name": "Plains1_River_Seaweed"
+            }
+          },
+          {
+            "Type": "Assigned",
+            "Skip": false,
+            "OverrideAllProps": false,
+            "PropDistribution": {
+              "Type": "Positions",
+              "Skip": false,
+              "Positions": {
+                "Type": "BaseHeight",
+                "Skip": false,
+                "BedName": "Water",
+                "Positions": {
+                  "Type": "Scaler",
+                  "Skip": false,
+                  "Scale": {
+                    "X": 1,
+                    "Y": 1,
+                    "Z": 1
+                  },
+                  "Positions": {
+                    "Type": "SquareGrid2d",
+                    "Skip": false
+                  }
+                }
+              }
+            },
+            "Assignments": {
+              "Type": "Imported",
+              "Skip": false,
+              "Name": "Plains1_Oak_Grasses"
+            }
+          },
+          {
+            "Type": "Assigned",
+            "Skip": false,
+            "OverrideAllProps": false,
+            "PropDistribution": {
+              "Type": "Positions",
+              "Skip": false,
+              "Positions": {
+                "Type": "BaseHeight",
+                "Skip": false,
+                "BedName": "Water",
+                "Positions": {
+                  "Type": "Clusters",
+                  "Skip": false,
+                  "Cluster": {
+                    "Type": "Occurrence",
+                    "Skip": false,
+                    "Seed": "A",
+                    "FieldFunction": {
+                      "Type": "Anchor",
+                      "Skip": false,
+                      "Reversed": false,
+                      "Inputs": [
+                        {
+                          "Type": "YOverride",
+                          "Skip": false,
+                          "Value": 0,
+                          "Inputs": [
+                            {
+                              "Type": "Cache",
+                              "Skip": false,
+                              "Capacity": 1,
+                              "Inputs": [
+                                {
+                                  "Type": "Distance",
+                                  "Skip": false,
+                                  "Curve": {
+                                    "Type": "Manual",
+                                    "Points": [
+                                      {
+                                        "In": 2,
+                                        "Out": 1
+                                      },
+                                      {
+                                        "In": 4,
+                                        "Out": 0
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "Positions": {
+                      "Type": "Scaler",
+                      "Skip": false,
+                      "Scale": {
+                        "X": 1,
+                        "Y": 1,
+                        "Z": 1
+                      },
+                      "Positions": {
+                        "Type": "SquareGrid2d",
+                        "Skip": false
+                      }
+                    }
+                  },
+                  "Distributor": {
+                    "Type": "Jitter2d",
+                    "Skip": false,
+                    "Magnitude": 2.5,
+                    "Positions": {
+                      "Type": "Scaler",
+                      "Skip": false,
+                      "Scale": {
+                        "X": 7,
+                        "Y": 7,
+                        "Z": 7
+                      },
+                      "Positions": {
+                        "Type": "SquareGrid2d",
+                        "Skip": false
+                      }
+                    }
+                  },
+                  "ClusterBounds": {
+                    "PointA": {
+                      "X": 4,
+                      "Y": 4,
+                      "Z": 4
+                    },
+                    "PointB": {
+                      "X": -4,
+                      "Y": -4,
+                      "Z": -4
+                    }
+                  }
+                }
+              }
+            },
+            "Assignments": {
+              "Type": "Imported",
+              "Skip": false,
+              "Name": "Plains1_River_Reeds"
+            }
+          },
+          {
+            "Type": "Assigned",
+            "Skip": false,
+            "OverrideAllProps": false,
+            "PropDistribution": {
+              "Type": "Positions",
+              "Skip": false,
+              "Positions": {
+                "Type": "BaseHeight",
+                "Skip": false,
+                "BedName": "Water",
+                "Positions": {
+                  "Type": "Occurrence",
+                  "Skip": false,
+                  "Seed": "A",
+                  "FieldFunction": {
+                    "Type": "Normalizer",
+                    "Skip": false,
+                    "FromMin": 0.4,
+                    "FromMax": 0.9,
+                    "ToMin": 0,
+                    "ToMax": 1,
+                    "Inputs": [
+                      {
+                        "Type": "Inverter",
+                        "Skip": false,
+                        "Inputs": [
+                          {
+                            "Type": "Imported",
+                            "Skip": false,
+                            "Name": "Plains1_River_Mud"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "Positions": {
+                    "Type": "Scaler",
+                    "Skip": false,
+                    "Scale": {
+                      "X": 1,
+                      "Y": 1,
+                      "Z": 1
+                    },
+                    "Positions": {
+                      "Type": "SquareGrid2d",
+                      "Skip": false
+                    }
+                  }
+                }
+              }
+            },
+            "Assignments": {
+              "Type": "Imported",
+              "Skip": false,
+              "Name": "Plains1_River_Duckweed"
+            }
+          },
+          {
+            "Type": "Graph",
+            "Skip": false,
+            "ContentLayer": "Priority1",
+            "GraphGenerator": {
+              "ImportName": "Plains1_Caves",
+              "CacheCapacity": 50,
+              "PrintStats": false,
+              "StatsPrintInterval": 50,
+              "StatsLabel": "UNNAMED",
+              "Passes": []
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "EnvironmentProvider": {
+    "Type": "DensityDelimited",
+    "Skip": false,
+    "Density": {
+      "Type": "CurveMapper",
+      "Skip": false,
+      "Curve": {
+        "Type": "Manual",
+        "Points": [
+          {
+            "In": -10,
+            "Out": 1
+          },
+          {
+            "In": -10.1,
+            "Out": 0
+          }
+        ]
+      },
+      "Inputs": [
+        {
+          "Type": "BaseHeight",
+          "Skip": false,
+          "BaseHeightName": "Base",
+          "Distance": true
+        }
+      ]
+    },
+    "Delimiters": [
+      {
+        "Environment": {
+          "Type": "Constant",
+          "Skip": false,
+          "Environment": "Eternia_Housing_River_Surface"
+        },
+        "Range": {
+          "MinInclusive": 0,
+          "MaxExclusive": 2
+        }
+      },
+      {
+        "Environment": {
+          "Type": "Constant",
+          "Skip": false,
+          "Environment": "Eternia_Housing_River_Caves"
+        },
+        "Range": {
+          "MinInclusive": -2,
+          "MaxExclusive": 0
+        }
+      }
+    ]
+  },
+  "TintProvider": {
+    "Type": "DensityDelimited",
+    "Skip": false,
+    "Density": {
+      "Type": "SimplexNoise2D",
+      "Skip": false,
+      "Lacunarity": 5,
+      "Persistence": 0.2,
+      "Octaves": 1,
+      "Scale": 20,
+      "Seed": "tints"
+    },
+    "Delimiters": [
+      {
+        "Tint": {
+          "Type": "Constant",
+          "Skip": false,
+          "Color": "#78a12d"
+        },
+        "Range": {
+          "MinInclusive": -1,
+          "MaxExclusive": 0
+        }
+      },
+      {
+        "Tint": {
+          "Type": "Constant",
+          "Skip": false,
+          "Color": "#719d2f"
+        },
+        "Range": {
+          "MinInclusive": 0,
+          "MaxExclusive": 1
+        }
+      }
+    ]
+  }
+}

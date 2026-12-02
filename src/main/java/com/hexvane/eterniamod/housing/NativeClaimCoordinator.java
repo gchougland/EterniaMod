@@ -385,6 +385,14 @@ public final class NativeClaimCoordinator {
         var property = housing.property(plotId).orElse(null);
         if (property == null) return refusedExpansion(HexClaimRules.Reason.NO_PLOT);
         if (property.slot().state() != HousingService.State.ACTIVE) return refusedExpansion(HexClaimRules.Reason.RECOVERY);
+        if (HousingBiomes.applies(world) && property.location() != null && property.location().isHex()) {
+            var owned = property.location().cells();
+            if (owned.cells().stream().noneMatch(cell::adjacent)) return refusedExpansion(HexClaimRules.Reason.TOUCH);
+            var lattice = owned.lattice();
+            int x = (int) Math.floor(lattice.centerX(cell)), z = (int) Math.floor(lattice.centerZ(cell));
+            onWorld(world, () -> loadSections(world, new PlotRect(x, z, 1, 1),
+                HousingBiomes.SAMPLE_Y, HousingBiomes.SAMPLE_Y + 1)).thenCompose(loading -> loading).join();
+        }
         var charge = onWorld(world, () -> prepareExpansion(world, actor, property, cell, operation, maxCharge)).join();
         var payment = services.batch(charge);
         if (!payment.result().ok()) {
@@ -420,6 +428,8 @@ public final class NativeClaimCoordinator {
             return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.OUTSIDE), null);
         var context = HexLand.context(plugin, world).orElse(null);
         if (context == null) return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.NO_LATTICE), null);
+        var biome = HousingBiomes.refusal(world, context.lattice(), Set.of(cell));
+        if (biome != null) return () -> new ExpansionPayment(refusedExpansion(biome), null);
         if (!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty())
             return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.ROAD_WORK), null);
         String role = com.hexvane.eterniamod.production.HexRoles.addRefusal(plugin, plot, cell);

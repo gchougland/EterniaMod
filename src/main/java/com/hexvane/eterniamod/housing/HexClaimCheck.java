@@ -59,6 +59,8 @@ public final class HexClaimCheck {
         PlotCells plotCells = PlotCells.of(view.lattice(), cells);
         HexClaimRules.Result denied = eligibility.checkCells(plotCells);
         if (denied != null) return denied;
+        var biome = HousingBiomes.refusal(world, view.lattice(), cells);
+        if (biome != null) return HexClaimRules.Result.of(biome);
         var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
         // A plot in the world with no saved record (made before records existed) must be moved first.
         if (eligibility.scope() != HousingRules.Scope.GUILD_ROOT) {

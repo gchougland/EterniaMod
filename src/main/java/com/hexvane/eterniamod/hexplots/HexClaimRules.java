@@ -37,6 +37,8 @@ public final class HexClaimRules {
         PLACE_ALLOWED("placeAllowed", "There is room here."),
         NO_LATTICE("lattice", "This world does not use hexagon plots."),
         WORLD("world", "Use your plot deed in a world with housing."),
+        WILDERNESS("wilderness", "This hexagon is wilderness. Choose land in the oak woods or hills."),
+        BIOME_LOADING("biomeLoading", "This land is still loading. Try again in a moment."),
         HAS_PLOT("hasPlot", "You already have a plot. Open My Plots to find it or move it."),
         PLOT_LIMIT("plotLimit", "You already have {count} plots, the most you can have."),
         GUILD_PLOT_LIMIT("guildPlotLimit", "Your guild already has {count} plots, the most it can have."),

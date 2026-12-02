@@ -250,6 +250,14 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                 if (view == null) return;
                 var situation = situation(view);
                 Set<HexCoord> cells = ClaimMapLogic.chosen(situation);
+                if (mode != Mode.SELL && !cells.isEmpty() && com.hexvane.eterniamod.housing.HousingBiomes.refusal(world, view.lattice(), cells)
+                        == HexClaimRules.Reason.WILDERNESS) {
+                    confirming = false;
+                    result = HexLand.message(HexClaimRules.Result.of(HexClaimRules.Reason.WILDERNESS));
+                    resultOk = false;
+                    refreshPanel();
+                    return;
+                }
                 // Adding a hexagon: the kind the panel shows must be one this plot may still add.
                 if (cells.isEmpty() || mode == Mode.EXPAND && roleView(view, situation).blocked()) {
                     if (confirming) {
