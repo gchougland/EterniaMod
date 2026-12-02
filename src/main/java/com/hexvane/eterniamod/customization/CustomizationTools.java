@@ -20,7 +20,7 @@ public final class CustomizationTools {
             if(exists)continue;var item=new ItemStack(id,1);if(!inventory.canAddItemStack(item)||!inventory.addItemStack(item,true,false,true).succeeded()){full=true;continue;}given++;
         }
         if(!includeServices)return full?"Free an inventory slot for your plot deed.":given>0?"Your plot deed is ready. Use it to choose a plot.":"You already have a plot deed.";
-        return full?"Free some inventory space, then ask for your remaining tools.":given>0?"Your housing toolkit is ready. Use the deed to choose a plot and the wand to pack decorations. Bramble Hearthleaf can help with everything else.":"You already have your housing toolkit. Come back if you lose a tool.";
+        return full?"Free some inventory space, then ask for your remaining tools.":given>0?"Your housing toolkit is ready. Use the deed to choose a plot. With the wand, left click a decoration to move it or right click to pack it away. Bramble Hearthleaf can help with everything else.":"You already have your housing toolkit. Come back if you lose a tool.";
     }
     public static void ledger(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player) {
         if(HousingInventory.resume(plugin,ref,store,player))return;
