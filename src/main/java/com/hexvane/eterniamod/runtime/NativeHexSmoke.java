@@ -128,7 +128,7 @@ final class NativeHexSmoke {
         }
         var prepared = plugin.getRelocation().prepareRestore(packedOperation, world, move.cells(), 0);
         var attempts = new java.util.concurrent.atomic.AtomicInteger();
-        plugin.getRelocation().commitPrepared(world, prepared, ready -> {
+        Runnable finish = plugin.getRelocation().commitPrepared(world, prepared, ready -> {
             int attempt = attempts.getAndIncrement();
             if (changeGround && attempt < 2 && !ChunkSectionBlockUtil.setBlock(world, marker.x, marker.y + attempt, marker.z,
                 BlockType.getAssetMap().getAsset("Rock_Stone_Brick"), 0)) throw new IllegalStateException("Could not change destination ground");
@@ -138,10 +138,26 @@ final class NativeHexSmoke {
                 world.getChunkStore().getStore().ensureAndGetComponent(section,
                     com.hypixel.hytale.server.core.universe.world.storage.ChunkStore.REGISTRY.getNonTickingComponentType());
             }
-            plugin.getRelocation().restoreCells(world, MIRA, Owner.player(MIRA), packedOperation, move.cells(), 0, HousingRules.Scope.PUBLIC, ready);
-            move.verify().run();
-            return null;
+            return plugin.getRelocation().applyRestoreCells(world,MIRA,Owner.player(MIRA),packedOperation,move.cells(),0,HousingRules.Scope.PUBLIC,ready,null);
         });
+        if ("restore-save-failure".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            var files = NativePlacementTransactions.snapshots(plugin).files();
+            java.nio.file.Files.createDirectory(files.resolve("baseline-"+move.plot()+".pointer.pending"));
+            try {
+                finish.run();
+                throw new AssertionError("A failed baseline save reported a successful restore");
+            } catch (IllegalStateException expected) {
+                var services = plugin.getServices();
+                if (!(expected.getCause() instanceof java.io.IOException)
+                    || services.housing().slot(move.plot()).orElseThrow().state()!=HousingService.State.RESTORING
+                    || services.journal().find(packedOperation).orElseThrow().state()!=com.hexvane.eterniamod.domain.JournalService.State.RECOVERY_REQUIRED
+                    || !"PACKED".equals(services.provenance().find(move.shelf()).orElseThrow().state())) throw expected;
+            }
+            plugin.getLogger().atInfo().log("ETERNIA_NATIVE_RESTORE_SAVE_FAILURE_PASS");
+            return;
+        }
+        finish.run();
+        PropWork.world(world, () -> { move.verify().run(); return null; });
         if (changeGround && attempts.get() < 3) throw new IllegalStateException("Both destination edits must trigger revalidation");
         var manager = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin));
         var home = PropWork.world(world, () -> manager.getPlot(move.plot()));
