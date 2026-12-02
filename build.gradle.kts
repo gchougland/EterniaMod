@@ -47,10 +47,28 @@ tasks.named<Jar>("jar") {
     exclude("**/*.ingame-edit")
 }
 
+val atlasVanilla = providers.gradleProperty("atlasAssets").orElse(providers.environmentVariable("APPDATA")
+    .map { "$it/Hytale/install/release/package/game/latest/Assets.zip" })
+val verifyCustomUiAtlas = tasks.register<Exec>("verifyCustomUiAtlas") {
+    group = "verification"
+    description = "Predicts the minimum GPU Custom UI atlas from vanilla and the release JAR."
+    dependsOn(tasks.jar)
+    val releaseJar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
+    val checker = layout.projectDirectory.file("scripts/VerifyCustomUiAtlas.java")
+    doFirst {
+        val vanilla = atlasVanilla.orNull ?: error("Set -PatlasAssets to the installed Assets.zip.")
+        commandLine(File(System.getProperty("java.home"), "bin/java").absolutePath, checker.asFile.absolutePath,
+            file(vanilla).absolutePath, releaseJar.get().asFile.absolutePath)
+    }
+}
+
 tasks.register("verifyReleaseJar") {
     group = "verification"
     description = "Fails if the release jar accidentally bundles HytaleServer or other blocked packages."
     dependsOn(tasks.jar)
+    if (providers.gradleProperty("atlasAssets").isPresent || atlasVanilla.orNull?.let { file(it).isFile } == true)
+        dependsOn(verifyCustomUiAtlas)
+    else logger.lifecycle("verifyReleaseJar: vanilla atlas check unavailable. Supply -PatlasAssets=/path/to/Assets.zip to include it.")
     val releaseJar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
     inputs.file(releaseJar)
     doLast {

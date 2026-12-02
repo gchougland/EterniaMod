@@ -13,6 +13,8 @@ Builders and admins: see [in-game Hub, housing and NPC setup](docs/implementatio
 .\gradlew.bat runServerLocal
 ```
 
+Release verification checks the Custom UI atlas against the 8192 pixel minimum GPU limit when the standard Windows installation is available. On other installations, pass `-PatlasAssets=/path/to/Assets.zip`. Use `verifyCustomUiAtlas` to require this check explicitly. To include additional hosted packs in the prediction, run `java scripts/VerifyCustomUiAtlas.java Assets.zip EterniaMod.jar OtherPack.zip` with archives in load order. Run `/atlasaudit` on the actual server to confirm its loaded pack set.
+
 Connect to **`127.0.0.1:5523`** when using `runServerLocal`; plain `localhost` uses the game's default port instead. This task uses normal Hytale authentication, durable local storage in `run-local/`, and never copies test assets back into source. Existing server authentication saved in that directory is reused.
 
 The regular `runServer` and `runServerNoSync` tasks also default to local file storage, while preserving an explicitly set `ETERNIA_MODE`. They keep their existing `run/` world and normal game port (5520 by default, so `localhost` works). The packaged plugin still defaults to production and requires PostgreSQL when launched outside these development tasks.
