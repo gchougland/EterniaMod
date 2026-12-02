@@ -126,6 +126,8 @@
 
 ### Fixed
 
+- The housing world can keep running while a new plot reservation is saved.
+
 - Decoration and station previews stay ready while you aim at a valid spot on your plot.
 
 - The world portal shows which key opens its destination list.

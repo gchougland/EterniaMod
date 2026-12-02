@@ -99,13 +99,19 @@ public final class HexClaimCheck {
         if (eligibility.slot() != null) return new HousingService.HexOutcome(HexClaimRules.Result.of(HexClaimRules.Reason.PACKED), null, null, 0, world.getName());
         var context = HexLand.context(plugin, world).orElseThrow();
         var plotCells = PlotCells.of(context.lattice(), cells);
+        return reserve(plugin, world.getName(), eligibility, plotCells, context, propertyId, operationId);
+    }
+
+    static HousingService.HexOutcome reserve(EterniaModPlugin plugin, String worldName, ClaimEligibility eligibility,
+            PlotCells plotCells, HousingService.HexContext context, UUID propertyId, UUID operationId) {
+        var scope = eligibility.scope();
+        UUID actor = eligibility.actor();
         UUID guild = eligibility.guild();
         UUID attachment = scope == HousingRules.Scope.GUILD_MEMBER ? guild : null;
-        var location = HousingService.ClaimLocation.ofCells(world.getName(), plotCells, guild == null ? HousingService.ClaimScope.PUBLIC : HousingService.ClaimScope.GUILD, guild, false);
-        var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
+        var location = HousingService.ClaimLocation.ofCells(worldName, plotCells, guild == null ? HousingService.ClaimScope.PUBLIC : HousingService.ClaimScope.GUILD, guild, false);
         // A guild may hold several plots now; how many is checked against PlotRules when the claim is saved.
         boolean guildHasEstate = false;
-        var candidate = new HexClaimRules.Candidate(kind(scope), paid, eligibility.members(), guildHasEstate, plugin.getRuntimeConfig().local());
+        var candidate = new HexClaimRules.Candidate(kind(scope), eligibility.paid(), eligibility.members(), guildHasEstate, plugin.getRuntimeConfig().local());
         Owner payer = scope == HousingRules.Scope.GUILD_ROOT ? eligibility.owner() : Owner.player(actor);
         return plugin.getServices().housing().claimCells(eligibility.owner(), propertyId, operationId, attachment, location, candidate, context, payer, actor);
     }
