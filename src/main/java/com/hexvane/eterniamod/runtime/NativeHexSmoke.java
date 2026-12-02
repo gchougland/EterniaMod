@@ -151,7 +151,7 @@ final class NativeHexSmoke {
         var options = plugin.getRelocation().restoreDestinations(world, mira, MIRA, HousingRules.Scope.PUBLIC, (int) lattice.centerX(destination.cells().getFirst()), (int) lattice.centerZ(destination.cells().getFirst()), 2, 40);
         if (!options.contains(destination) || options.stream().anyMatch(o -> !HexClaimRules.sameShape(o.cells(), MANOR))) throw new IllegalStateException("Destination list missed the free spot or listed another shape");
         var turned = List.of(new HexCoord(6, 1), new HexCoord(5, 2), new HexCoord(6, 2));
-        if (plugin.getRelocation().restoreCheck(world, mira, MIRA, HousingRules.Scope.PUBLIC, turned).reason() != HexClaimRules.Reason.RESTORE_SHAPE) throw new IllegalStateException("A turned shape was offered");
+        if (plugin.getRelocation().restoreCheck(world, mira, MIRA, HousingRules.Scope.PUBLIC, turned).reason() == HexClaimRules.Reason.RESTORE_SHAPE) throw new IllegalStateException("Equal sized layout refused for its shape");
         if (!plugin.getRelocation().restoreCheck(world, mira, MIRA, HousingRules.Scope.PUBLIC, destination.cells()).valid()) throw new IllegalStateException("A valid destination was refused");
 
         // Restore three hexagons east: everything moves by exactly the lattice offset.

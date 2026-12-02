@@ -82,6 +82,8 @@
 
 ### Fixed
 
+- Choose Change layout on the map to set down a packed plot in a new shape. Keep hexagons under the same building together.
+
 - House and production hexagons keep their roles when you move a packed plot onto part of its old site.
 
 - Selling your last hexagon gives up the plot. The map asks you to confirm before selling.

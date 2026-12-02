@@ -18,7 +18,7 @@ import java.util.Objects;
 public final class ClaimMapScreen {
     public static final String DOCUMENT = "EterniaMod/ClaimMapPage.ui";
     static final String CELLS = "#Cells";
-    static final int PICKS = 7;
+    static final int PICKS = 22;
     static final int MARK_WIDTH = 92, MARK_HEIGHT = 102;
     static final String KEY = "eternia_hexplots.map.";
 

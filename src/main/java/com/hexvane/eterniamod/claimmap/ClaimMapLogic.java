@@ -73,9 +73,10 @@ public final class ClaimMapLogic {
                             Function<UUID, String> names, ClaimMapGeometry shown, HexCoord selected, int option,
                             boolean confirming, boolean working, Message result, boolean resultOk,
                             String picture, boolean loading, HexPlotSettings settings, boolean localTesting,
-                            Function<Set<HexCoord>, HexClaimRules.Result> packedRule, Set<HexCoord> packedSpots, long knownPrice) {
+                            Function<Set<HexCoord>, HexClaimRules.Result> packedRule, Set<HexCoord> packedSpots, long knownPrice, Set<HexCoord> customLayout) {
         /** Packed mode: the move engine's check when wired, else the map's own same shape, same turn check. */
         public Situation {
+            customLayout = customLayout == null ? null : Set.copyOf(customLayout);
             packedSpots = packedSpots == null ? Set.of() : Set.copyOf(packedSpots);
         }
         /** Without a price worked out by the page (tests): the plain settings price. */
@@ -85,7 +86,7 @@ public final class ClaimMapLogic {
                          String picture, boolean loading, HexPlotSettings settings, boolean localTesting,
                          Function<Set<HexCoord>, HexClaimRules.Result> packedRule, Set<HexCoord> packedSpots) {
             this(mode, scope, plotId, account, view, names, shown, selected, option, confirming, working, result, resultOk,
-                picture, loading, settings, localTesting, packedRule, packedSpots, -1);
+                picture, loading, settings, localTesting, packedRule, packedSpots, -1, null);
         }
     }
 
@@ -219,7 +220,16 @@ public final class ClaimMapLogic {
         if (s.mode() == Mode.PACKED) {
             PlotCells packed = packedCells(s);
             if (packed == null) return List.of();
-            // A packed home keeps its exact shape and turn: only slide it so one of its cells sits on the click.
+            if (s.customLayout() != null) {
+                var picked = s.customLayout();
+                if (picked.isEmpty()) return List.of();
+                var rule = picked.size() != packed.size() ? HexClaimRules.Result.of(Reason.SIZE, packed.size())
+                    : s.packedRule() != null ? s.packedRule().apply(picked)
+                    : com.hexvane.eterniamod.housing.relocation.HexRelocation.check(view.land(),kind(s.scope()),packed,picked,
+                        s.scope() == HousingRules.Scope.GUILD_MEMBER ? view.guildLand(s.account().guild()) : Set.of());
+                return List.of(new Option(picked, rule));
+            }
+            // The original layout keeps its exact shape and turn: only slide it so one of its cells sits on the click.
             for (HexCoord member : packed.cells()) {
                 HexCoord shift = cell.minus(member);
                 Set<HexCoord> placed = new LinkedHashSet<>();
@@ -454,6 +464,24 @@ public final class ClaimMapLogic {
                     }
                 }
             }
+        }
+        if (s.customLayout() != null && g != null && packedCells(s) != null) {
+            int need = packedCells(s).size();
+            title = text("layout.count").param("picked", s.customLayout().size()).param("total", need);
+            body = text("layout.pick");
+            bodyWarning = false;
+            if (s.customLayout().size() == need && !ready && !s.working()) {
+                var options = options(s);
+                if (!options.isEmpty() && !options.getFirst().result().valid()) {
+                    body = HexLand.message(options.getFirst().result());
+                    bodyWarning = true;
+                }
+            }
+            picks = ClaimMapScreen.marks(g, s.customLayout());
+            picksValid = !bodyWarning;
+            shapeName = null;
+            shapeText = null;
+            prev = next = false;
         }
         boolean claimEnabled = ready && (s.result() == null || !s.resultOk());
         return new ClaimMapScreen.Panel(kicker, tabs, s.scope() == HousingRules.Scope.GUILD_MEMBER, text("scope.mine"), text("scope.guild"),

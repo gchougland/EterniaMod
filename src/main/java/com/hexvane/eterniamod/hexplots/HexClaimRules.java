@@ -51,7 +51,7 @@ public final class HexClaimRules {
         SIZE_ONE("sizeOne", "Choose one hexagon for your plot."),
         SIZE("size", "Choose {count} hexagons that touch each other."),
         SHAPE("shape", "Your hexagons need to make the shape your plot allows."),
-        RESTORE_SHAPE("restoreShape", "Your packed plot needs the same shape it had before. Pick hexagons in that shape."),
+        RESTORE_SHAPE("restoreShape", "Choose the same number of hexagons as your packed plot on a matching grid."),
         CONTIGUOUS("contiguous", "Your hexagons must all touch each other."),
         STREET("street", "Streets and plazas stay open to everyone. Pick a hexagon beside the road."),
         TAKEN("taken", "Someone already lives on this hexagon."),

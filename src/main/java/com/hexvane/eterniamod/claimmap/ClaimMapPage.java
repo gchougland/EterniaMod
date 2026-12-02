@@ -80,6 +80,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private boolean painting, paintAgain;
     private ClaimMapGeometry tilesAsked;
     private Runnable stopListening;
+    private Set<HexCoord> customLayout;
     private Set<HexCoord> packedSpots = Set.of();
     /** The kind the player picked for the hexagon they are adding; null takes the suggested one. */
     private com.hexvane.eterniamod.production.PlotRoles.Role addRole;
@@ -125,7 +126,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     @Override
     public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         ClaimMapScreen.open(c, wanted);
-        c.set("#FindLand.Visible", mode == Mode.CLAIM);
+        showLayoutButton(c);
         bindHome(e);
         showWallet(c, ref, store);
         for (ClaimMapScreen.Binding b : ClaimMapScreen.ACTIONS) e.addEventBinding(CustomUIEventBindingType.Activating, b.selector(), new EventData().append("Action", b.action()), false);
@@ -178,6 +179,12 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                 HexCoord cell = shown.cellOfSlot(parse(data.slot));
                 if (cell == null) return;
                 if (!cell.equals(selected)) option = 0;
+                if (mode == Mode.PACKED && customLayout != null) {
+                    if (!customLayout.remove(cell)) {
+                        if (packedCells() == null || customLayout.size() >= packedCells().size()) return;
+                        customLayout.add(cell);
+                    }
+                }
                 selected = cell;
                 confirming = false;
                 result = null;
@@ -187,6 +194,16 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             case "PanWest" -> pan(ref, store, -ClaimMapGeometry.PAN_COLUMNS, 0);
             case "PanEast" -> pan(ref, store, ClaimMapGeometry.PAN_COLUMNS, 0);
             case "FindLand" -> {
+                if (mode == Mode.PACKED) {
+                    if (working || packedCells() == null) return;
+                    customLayout = customLayout == null ? new java.util.LinkedHashSet<>() : null;
+                    selected = null;
+                    option = 0;
+                    confirming = false;
+                    result = null;
+                    paint(ref, store);
+                    break;
+                }
                 HexLandView view = view();
                 if (view == null) return;
                 double[] at = position(ref, store);
@@ -295,6 +312,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             if (resultOk && mode == Mode.SELL && view().plots().get(plotId) == null) { close(); return; }
             if (resultOk) {
                 packedOperation = null;
+                customLayout = null;
                 addRole = null;
                 // The land is theirs now: reload what they own (a new plot turns the map into "add a hexagon").
                 selected = null;
@@ -508,11 +526,18 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         sendUpdate(c, null, false);
     }
 
+    private void showLayoutButton(UICommandBuilder c) {
+        c.set("#FindLand.Visible", mode == Mode.CLAIM || mode == Mode.PACKED && packedCells() != null && packedCells().size() > 1);
+        c.set("#FindLandText.TextSpans", ClaimMapScreen.text(mode != Mode.PACKED ? "findLand" :
+            customLayout == null ? "layout.change" : "layout.original"));
+    }
+
     private void refreshPanel() {
         HexLandView view = view();
         if (view == null || isDismissed()) return;
         var situation = situation(view);
         var c = new UICommandBuilder();
+        showLayoutButton(c);
         ClaimMapScreen.show(c, ClaimMapLogic.panel(situation));
         ClaimMapRoles.show(c, roleView(view, situation));
         sendUpdate(c, null, false);
@@ -530,7 +555,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         boolean loading = shown == null || painting && wanted != shown && !wanted.equals(shown);
         return new ClaimMapLogic.Situation(mode, scope, plotId, account, view, HexLand.names(), shown, selected, option,
             confirming, working, result, resultOk, picture, loading, HexPlotSettings.current(), plugin.getRuntimeConfig().local(),
-            packedRule(view), packedSpots, knownPrice());
+            packedRule(view), packedSpots, knownPrice(), customLayout);
     }
 
     /**
@@ -662,7 +687,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private void findPackedSpots(ClaimMapGeometry g, HexLandView view) {
         packedSpots = Set.of();
         var packed = packedCells();
-        if (mode != Mode.PACKED || packed == null || !com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty()) return;
+        if (mode != Mode.PACKED || customLayout != null || packed == null || !com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty()) return;
         var middle = g.cellAtPixel(g.pixelWidth() / 2.0, g.pixelHeight() / 2.0);
         Set<HexCoord> cells = new HashSet<>();
         for (PlotCells spot : com.hexvane.eterniamod.housing.relocation.HexRelocation.destinations(view.land(), ClaimMapLogic.kind(scope),

@@ -488,8 +488,7 @@ public final class NativeRelocationCoordinator {
         return membership==null?Set.of():view.guildLand(membership.guildId());
     }
     /**
-     * Sets a packed hex plot down on {@code destination}, which must be its own shape in the same turn
-     * ({@link HexRelocation#move}). Everything is checked before the first world write. The destination is captured,
+     * Sets a packed hex plot down on an equal number of destination hexagons. Everything is checked before the first world write. The destination is captured,
      * written and verified only inside its cells, so neighbouring plots whose boxes overlap this one are never read or
      * touched. Same journal as {@link #restore}: an error after the first write locks the property for recovery and
      * keeps every snapshot. World thread.
@@ -509,15 +508,15 @@ public final class NativeRelocationCoordinator {
             var packed=oldPlot.getCells();if(packed==null)throw new IllegalStateException("This packed plot is a rectangle; set it down in a world with rectangle plots");
             var infra=plugin.getInfrastructure().world(world.getName()).orElseThrow();if(!infra.supportsHousing())throw new IllegalStateException("Use a world with housing enabled");
             if(!infra.hexPlots()||!infra.hexLattice().map(lattice::equals).orElse(false))throw new IllegalStateException("Pick hexagons in a world that uses this hexagon grid");
-            var move=HexRelocation.move(packed,destination);
+            var layout=new PackedLayout(packed,destination);
             var original=store.load(parseReference(manifest.getString("original").getValue()));
             var personal=store.load(parseReference(manifest.getString("personal").getValue()));
             if(!Objects.equals(original.cells(),packed)||!Objects.equals(personal.cells(),packed))throw new IllegalStateException("Packed snapshots do not match the plot's hexagons");
             var box=destination.bounds();int width=original.bounds().maxX()-original.bounds().minX(),depth=original.bounds().maxZ()-original.bounds().minZ();
-            if(box.width()!=width||box.depth()!=depth)throw new IllegalStateException("Packed snapshot box does not match its hexagons");
+            if(packed.bounds().width()!=width||packed.bounds().depth()!=depth||original.bounds().minX()!=packed.bounds().x()||original.bounds().minZ()!=packed.bounds().z()||!personal.bounds().equals(original.bounds()))throw new IllegalStateException("Packed snapshot box does not match its hexagons");
             int dy=Math.subtractExact(groundY,oldPlot.getFootprint().resolveVisualCenterY());
-            // The snapshot box moves up or down with the ground; its cells keep their places inside it.
-            var movedPersonal=personal.document().clone();
+            // Coordinates in the snapshot are relative to its box; the box follows the ground vertically.
+            var movedPersonal=layout.moveSnapshot(personal.document());
             if(original.bounds().minY()+dy<ChunkUtil.MIN_Y||original.bounds().maxY()+dy>NativeSnapshotStore.MAX_Y)throw new IllegalStateException("This spot is too high or too low for your plot");
             UUID guild=scope==HousingRules.Scope.PUBLIC?null:services.guilds().membership(actor).orElseThrow().guildId();
             if(owner.kind()==Owner.Kind.GUILD&&(scope!=HousingRules.Scope.GUILD_ROOT||!owner.id().equals(guild)))throw new IllegalStateException("Guild property owner cannot change");
@@ -529,10 +528,9 @@ public final class NativeRelocationCoordinator {
             var movedBounds=new NativeSnapshotStore.Bounds(target.x,target.y,target.z,box.endX(),original.bounds().maxY()+dy,box.endZ());
             var mask=ColumnMask.of(destination);
             HexRelocation.requireInside(movedPersonal,mask,target.x,target.z);
-            int dx=move.dx(),dz=move.dz();
             var settings=com.hexvane.eterniamod.hexplots.HexPlotSettings.current();var roads=plugin.getInfrastructure().structureRoads(world.getName());
-            if(oldPlot.getBuilding()!=null){var h=oldPlot.getBuilding();var definition=plugin.getBuildingCatalog().get(h.getBuildingId());if(definition==null)throw new IllegalStateException("House catalog revision is missing");var prefab=com.hexvane.eterniamod.prefab.PrefabResolveUtil.resolvePrefabBuffer(definition.getPrefabPath());if(prefab==null)throw new IllegalStateException("House prefab is missing");var footprint=com.hexvane.eterniamod.placement.PlotFootprintUtil.computeFootprint(new Vector3i(h.getAnchorX()+dx,h.getAnchorY()+dy,h.getAnchorZ()+dz),h.resolveRotationYaw(),prefab);var structure=HexClaimRules.structure(destination,NativeHousingChecks.rect(footprint),roads,settings);if(!structure.valid())plugin.getLogger().atInfo().log("Plot %s set down closer to a road than a new house may stand: %s",oldPlot.getPlotId(),structure.message());}
-            for(var prop:oldPlot.getProps()){var definition=plugin.getPropCatalog().get(prop.getPropId());if(definition!=null&&definition.getCategory().equals("addition")){var prefab=com.hexvane.eterniamod.prefab.PrefabResolveUtil.resolvePrefabBuffer(definition.getPrefabPath());if(prefab==null)throw new IllegalStateException("Addition prefab is missing");var footprint=com.hexvane.eterniamod.placement.PlotFootprintUtil.computeFootprint(new Vector3i(prop.getAnchorX()+dx,prop.getAnchorY()+dy,prop.getAnchorZ()+dz),prop.resolveRotationYaw(),prefab);var structure=HexClaimRules.structure(destination,NativeHousingChecks.rect(footprint),roads,settings);if(!structure.valid())plugin.getLogger().atInfo().log("Plot %s addition set down closer to a road than usual: %s",oldPlot.getPlotId(),structure.message());}}
+            if(oldPlot.getBuilding()!=null){var h=oldPlot.getBuilding();var offset=layout.at(h.getAnchorX(),h.getAnchorZ());var definition=plugin.getBuildingCatalog().get(h.getBuildingId());if(definition==null)throw new IllegalStateException("House catalog revision is missing");var prefab=com.hexvane.eterniamod.prefab.PrefabResolveUtil.resolvePrefabBuffer(definition.getPrefabPath());if(prefab==null)throw new IllegalStateException("House prefab is missing");var footprint=com.hexvane.eterniamod.placement.PlotFootprintUtil.computeFootprint(new Vector3i(h.getAnchorX()+offset.dx(),h.getAnchorY()+dy,h.getAnchorZ()+offset.dz()),h.resolveRotationYaw(),prefab);var structure=HexClaimRules.structure(destination,NativeHousingChecks.rect(footprint),roads,settings);if(!structure.valid())plugin.getLogger().atInfo().log("Plot %s set down closer to a road than a new house may stand: %s",oldPlot.getPlotId(),structure.message());}
+            for(var prop:oldPlot.getProps()){var definition=plugin.getPropCatalog().get(prop.getPropId());if(definition!=null&&definition.getCategory().equals("addition")){var offset=layout.at(prop.getAnchorX(),prop.getAnchorZ());var prefab=com.hexvane.eterniamod.prefab.PrefabResolveUtil.resolvePrefabBuffer(definition.getPrefabPath());if(prefab==null)throw new IllegalStateException("Addition prefab is missing");var footprint=com.hexvane.eterniamod.placement.PlotFootprintUtil.computeFootprint(new Vector3i(prop.getAnchorX()+offset.dx(),prop.getAnchorY()+dy,prop.getAnchorZ()+offset.dz()),prop.resolveRotationYaw(),prefab);var structure=HexClaimRules.structure(destination,NativeHousingChecks.rect(footprint),roads,settings);if(!structure.valid())plugin.getLogger().atInfo().log("Plot %s addition set down closer to a road than usual: %s",oldPlot.getPlotId(),structure.message());}}
             // A full-height translated snapshot must never carve a protected road/portal column.
             // Columns a road or portal protects at the destination are left as they are; the rest of the plot is set down.
             for(String type:List.of("blocks","fluids")){var kept=new BsonArray();for(var value:movedPersonal.getArray(type,new BsonArray())){var cell=value.asDocument();int x=target.x+cell.getInt32("x").getValue(),z=target.z+cell.getInt32("z").getValue();if(!plugin.getInfrastructure().protectedColumn(world.getName(),x,z))kept.add(cell);}movedPersonal.put(type,kept);}
@@ -545,6 +543,8 @@ public final class NativeRelocationCoordinator {
             var rebased=new ArrayList<Map.Entry<ProvenanceService.Instance,Map<String,String>>>();
             for(var item:services.provenance().instances(slot.propertyId()))if(ids.contains(item.id())) {
                 var oldBefore=store.load(new SnapshotFiles.Saved(item.nativeData().get("before"),item.nativeData().get("beforeHash")));var oldBounds=oldBefore.bounds();
+                var offset=layout.forObject(new PlotRect(oldBounds.minX(),oldBounds.minZ(),oldBounds.maxX()-oldBounds.minX(),oldBounds.maxZ()-oldBounds.minZ()));
+                int dx=offset.dx(),dz=offset.dz();
                 var moved=new NativeSnapshotStore.Bounds(oldBounds.minX()+dx,oldBounds.minY()+dy,oldBounds.minZ()+dz,oldBounds.maxX()+dx,oldBounds.maxY()+dy,oldBounds.maxZ()+dz);
                 var beforeDocument=boundsIn(newBaseline,moved);overlay(beforeDocument,difference(oldBefore.document(),boundsIn(oldBaseline,oldBounds)));
                 var before=store.save(operation+"-"+item.id()+"-before.json",moved,destination,HexRelocation.keepInside(beforeDocument,mask,moved.minX(),moved.minZ()));
@@ -554,13 +554,13 @@ public final class NativeRelocationCoordinator {
                 var data=new HashMap<>(item.nativeData());data.put("before",before.file().reference());data.put("beforeHash",before.file().sha256());data.put("after",afterInstance.file().reference());data.put("afterHash",afterInstance.file().sha256());
                 rebased.add(Map.entry(item,data));
             }
+            var projection=new HubPlotRecord(oldPlot.getPlotId(),world.getName(),HubPlotFootprint.forCells(destination,groundY),owner.kind()==Owner.Kind.PLAYER?owner.id():null);
+            projection.setGuildOwnerUuid(owner.kind()==Owner.Kind.GUILD?owner.id():null);projection.setAttachedGuildUuid(owner.kind()==Owner.Kind.PLAYER?guild:null);
+            if(oldPlot.getBuilding()!=null&&services.provenance().instances(slot.propertyId()).stream().anyMatch(i->ids.contains(i.id())&&"HOUSE".equals(i.nativeData().get("kind")))){var h=oldPlot.getBuilding();var offset=layout.at(h.getAnchorX(),h.getAnchorZ());projection.setBuilding(new HubPlotBuilding(h.getBuildingId(),h.getAnchorX()+offset.dx(),h.getAnchorY()+dy,h.getAnchorZ()+offset.dz(),h.resolveRotationYaw(),List.of()));}
+            for(var p:oldPlot.getProps())if(ids.contains(p.getInstanceId())){var offset=layout.at(p.getAnchorX(),p.getAnchorZ());projection.addProp(new HubPlotProp(p.getInstanceId(),p.getPropId(),p.getAnchorX()+offset.dx(),p.getAnchorY()+dy,p.getAnchorZ()+offset.dz(),p.resolveRotationYaw()));}
             services.housing().beginRestore(slot.propertyId(),operation,actor);started=true;
             services.housing().updateRestoreLocation(slot.propertyId(),operation,HousingService.ClaimLocation.ofCells(world.getName(),destination,guild==null?HousingService.ClaimScope.PUBLIC:HousingService.ClaimScope.GUILD,guild,oldPlot.hasBuilding()));
             store.apply(world,after,target);store.verify(world,after,target,ids,true);NativePlacementTransactions.flush(world,movedBounds);
-            var projection=new HubPlotRecord(oldPlot.getPlotId(),world.getName(),HubPlotFootprint.forCells(destination,groundY),owner.kind()==Owner.Kind.PLAYER?owner.id():null);
-            projection.setGuildOwnerUuid(owner.kind()==Owner.Kind.GUILD?owner.id():null);projection.setAttachedGuildUuid(owner.kind()==Owner.Kind.PLAYER?guild:null);
-            if(oldPlot.getBuilding()!=null&&services.provenance().instances(slot.propertyId()).stream().anyMatch(i->ids.contains(i.id())&&"HOUSE".equals(i.nativeData().get("kind")))){var h=oldPlot.getBuilding();projection.setBuilding(new HubPlotBuilding(h.getBuildingId(),h.getAnchorX()+dx,h.getAnchorY()+dy,h.getAnchorZ()+dz,h.resolveRotationYaw(),List.of()));}
-            for(var p:oldPlot.getProps())if(ids.contains(p.getInstanceId()))projection.addProp(new HubPlotProp(p.getInstanceId(),p.getPropId(),p.getAnchorX()+dx,p.getAnchorY()+dy,p.getAnchorZ()+dz,p.resolveRotationYaw()));
             var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
             com.hexvane.eterniamod.production.HexRoles.restore(projection,packed,manifest.containsKey("roles")?manifest.getString("roles").getValue():null);
             manager.addPlot(projection);manager.saveIfDirty();writePointer(store.files().resolve("baseline-"+projection.getPlotId()+".pointer"),newBaseline.file());

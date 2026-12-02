@@ -42,9 +42,25 @@ $T.@CodexScreen {
         Group #MarksClip { Anchor: (Full: 0); LayoutMode: TopScrolling; ScrollbarStyle: (Spacing: 0, Size: 0); HitTestVisible: false;
         Group #Marks { Anchor: (Height: @MapHeight); HitTestVisible: false;
           @Mark #Pick0 {} @Mark #Pick1 {} @Mark #Pick2 {} @Mark #Pick3 {} @Mark #Pick4 {} @Mark #Pick5 {} @Mark #Pick6 {}
+          @Mark #Pick7 {} @Mark #Pick8 {} @Mark #Pick9 {} @Mark #Pick10 {} @Mark #Pick11 {} @Mark #Pick12 {} @Mark #Pick13 {} @Mark #Pick14 {} @Mark #Pick15 {} @Mark #Pick16 {} @Mark #Pick17 {} @Mark #Pick18 {} @Mark #Pick19 {} @Mark #Pick20 {} @Mark #Pick21 {}
           @Mark #Bad0 { Background: "ClaimMap/HexPickBad.png"; } @Mark #Bad1 { Background: "ClaimMap/HexPickBad.png"; } @Mark #Bad2 { Background: "ClaimMap/HexPickBad.png"; }
           @Mark #Bad3 { Background: "ClaimMap/HexPickBad.png"; } @Mark #Bad4 { Background: "ClaimMap/HexPickBad.png"; } @Mark #Bad5 { Background: "ClaimMap/HexPickBad.png"; }
           @Mark #Bad6 { Background: "ClaimMap/HexPickBad.png"; }
+          @Mark #Bad7 { Background: "ClaimMap/HexPickBad.png"; }
+          @Mark #Bad8 { Background: "ClaimMap/HexPickBad.png"; }
+          @Mark #Bad9 { Background: "ClaimMap/HexPickBad.png"; }
+          @Mark #Bad10 { Background: "ClaimMap/HexPickBad.png"; }
+          @Mark #Bad11 { Background: "ClaimMap/HexPickBad.png"; }
+          @Mark #Bad12 { Background: "ClaimMap/HexPickBad.png"; }
+          @Mark #Bad13 { Background: "ClaimMap/HexPickBad.png"; }
+          @Mark #Bad14 { Background: "ClaimMap/HexPickBad.png"; }
+          @Mark #Bad15 { Background: "ClaimMap/HexPickBad.png"; }
+          @Mark #Bad16 { Background: "ClaimMap/HexPickBad.png"; }
+          @Mark #Bad17 { Background: "ClaimMap/HexPickBad.png"; }
+          @Mark #Bad18 { Background: "ClaimMap/HexPickBad.png"; }
+          @Mark #Bad19 { Background: "ClaimMap/HexPickBad.png"; }
+          @Mark #Bad20 { Background: "ClaimMap/HexPickBad.png"; }
+          @Mark #Bad21 { Background: "ClaimMap/HexPickBad.png"; }
           @Mark #Hover { Background: "ClaimMap/HexHoverFull.png"; }
           @Mark #Selected { Background: "ClaimMap/HexSelected.png"; }
         }

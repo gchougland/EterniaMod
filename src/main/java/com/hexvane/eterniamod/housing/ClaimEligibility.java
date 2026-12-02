@@ -36,9 +36,9 @@ record ClaimEligibility(UUID actor,HousingRules.Scope scope,boolean paid,UUID gu
         if(scope==HousingRules.Scope.GUILD_MEMBER)return com.hexvane.eterniamod.hexplots.HexClaimRules.Result.of(com.hexvane.eterniamod.hexplots.HexClaimRules.Reason.ANCHOR);
         var tier=com.hexvane.eterniamod.hexplots.PlotRules.current().tier(owner.kind()==Owner.Kind.GUILD);
         if(slot==null&&plots>=tier.maxPlots())return com.hexvane.eterniamod.hexplots.HexClaimRules.Result.of(owner.kind()==Owner.Kind.GUILD?com.hexvane.eterniamod.hexplots.HexClaimRules.Reason.GUILD_PLOT_LIMIT:com.hexvane.eterniamod.hexplots.HexClaimRules.Reason.PLOT_LIMIT,tier.maxPlots());
-        if(location!=null&&(location.cells()==null||!com.hexvane.eterniamod.hexplots.HexClaimRules.sameShape(location.cells().cells(),cells.cells())))return com.hexvane.eterniamod.hexplots.HexClaimRules.Result.of(com.hexvane.eterniamod.hexplots.HexClaimRules.Reason.RESTORE_SHAPE);
+        if(location!=null&&(location.cells()==null||location.cells().size()!=cells.size() || !location.cells().lattice().equals(cells.lattice())))return com.hexvane.eterniamod.hexplots.HexClaimRules.Result.of(com.hexvane.eterniamod.hexplots.HexClaimRules.Reason.RESTORE_SHAPE);
         if(!canClaim)return com.hexvane.eterniamod.hexplots.HexClaimRules.Result.of(com.hexvane.eterniamod.hexplots.HexClaimRules.Reason.PERMISSION);
-        if(!hasUpgrade)return com.hexvane.eterniamod.hexplots.HexClaimRules.Result.of(com.hexvane.eterniamod.hexplots.HexClaimRules.Reason.UPGRADE);
+        if(slot==null&&!hasUpgrade)return com.hexvane.eterniamod.hexplots.HexClaimRules.Result.of(com.hexvane.eterniamod.hexplots.HexClaimRules.Reason.UPGRADE);
         return null;
     }
     /** The hex rule kind for this claim scope. */

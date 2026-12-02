@@ -217,6 +217,26 @@ class ClaimMapTest {
         assertFalse(ClaimMapLogic.chosen(s).isEmpty(), "the packed slot itself does not block setting the home down");
     }
 
+    @Test void customRestoreConfirmsOnlyTheCompleteSelectedLayout() {
+        var w = ClaimMapScenes.street();
+        var me = Account.newcomer(w.me());
+        var near = ClaimMapScenes.roomy(w,new Account(w.me(),null,false,0,true,false,null,null,null,null));
+        var candidate = near.neighbors().stream().filter(w.view()::isFree).findFirst().orElseThrow();
+        var third = near.neighbors().stream().filter(w.view()::isFree).filter(c -> !c.equals(candidate) && c.adjacent(candidate)).findFirst().orElseThrow();
+        var source = PlotCells.of(L,List.of(new HexCoord(40,40), new HexCoord(41,40), new HexCoord(42,40)));
+        var account = new Account(me.player(),null,false,0,false,false,HousingService.State.PACKED,null,source,null);
+        var s = ClaimMapScenes.situation(w,Mode.PACKED,HousingRules.Scope.PUBLIC,null,account,near,0);
+        var shape = Set.of(near,candidate,third);
+        assertFalse(HexClaimRules.sameShape(source.cells(),shape));
+        for (var pick : List.of(Set.of(near),shape)) {
+            var custom = new ClaimMapLogic.Situation(s.mode(),s.scope(),null,account,s.view(),s.names(),s.shown(),near,0,
+                false,false,null,false,s.picture(),false,s.settings(),s.localTesting(),null,Set.of(),0,pick);
+            assertEquals(pick.size()==3 ? shape : Set.of(),ClaimMapLogic.chosen(custom));
+            assertEquals(pick.size()==3,ClaimMapLogic.panel(custom).claimEnabled());
+            assertEquals(pick.size(),ClaimMapLogic.panel(custom).picks().size());
+        }
+    }
+
     @Test void takenAndStreetCellsCannotBeClaimed() {
         var w = ClaimMapScenes.street();
         var me = Account.newcomer(UUID.randomUUID());

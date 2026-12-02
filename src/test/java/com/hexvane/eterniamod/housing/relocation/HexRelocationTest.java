@@ -53,7 +53,7 @@ class HexRelocationTest {
         assertThrows(IllegalStateException.class, () -> HexRelocation.move(from, turned));
         assertThrows(IllegalStateException.class, () -> HexRelocation.move(from, PlotCells.of(L.withOrigin(4, 0), TRIANGLE)));
         assertThrows(IllegalStateException.class, () -> HexRelocation.move(from, cells(List.of(new HexCoord(0, 1)))));
-        assertEquals(HexClaimRules.Reason.RESTORE_SHAPE, HexRelocation.check(land(Map.of()), HexClaimRules.Kind.PUBLIC, from, turned.cells(), Set.of()).reason());
+        assertTrue(HexRelocation.check(land(Map.of()), HexClaimRules.Kind.PUBLIC, from, turned.cells(), Set.of()).valid());
     }
 
     @Test void destinationCellsMustBeFreeAndKeepTheRoadOrGuildRule() {
@@ -128,6 +128,43 @@ class HexRelocationTest {
         assertDoesNotThrow(() -> HexRelocation.requireInside(kept, ColumnMask.of(plot), box.x(), box.z()));
         assertDoesNotThrow(() -> HexRelocation.requireInside(doc, ColumnMask.ALL, box.x(), box.z()), "rectangle snapshots keep their whole box");
         assertEquals(2, doc.getArray("blocks").size(), "input unchanged");
+    }
+
+    @Test void reshapingMovesTerrainFluidsAndEntitiesWithoutSplittingDecorations() {
+        var source = cells(List.of(new HexCoord(0,0), new HexCoord(1,0), new HexCoord(2,0)));
+        var destination = cells(List.of(new HexCoord(5,3), new HexCoord(6,3), new HexCoord(5,4)));
+        var layout = new PackedLayout(source,destination);
+        var original = source.cells().getLast();
+        var target = destination.cells().getLast();
+        int x = (int)L.centerX(original), z = (int)L.centerZ(original);
+        int localX = x-source.bounds().x(), localZ = z-source.bounds().z();
+        var stone = block(localX,7,localZ);
+        var fluid = stone.clone();
+        var position = new BsonDocument("X",new org.bson.BsonDouble(localX+.25))
+            .append("Y",new org.bson.BsonDouble(7.5)).append("Z",new org.bson.BsonDouble(localZ+.75));
+        var entity = new BsonDocument("Components",new BsonDocument("Transform",new BsonDocument("Position",position)));
+        var sourceImage = new BsonDocument("blocks",new BsonArray(List.of(stone)))
+            .append("fluids",new BsonArray(List.of(fluid))).append("entities",new BsonArray(List.of(entity)));
+        var moved = layout.moveSnapshot(sourceImage);
+        int expectedX = x + L.minX(target) - L.minX(original) - destination.bounds().x();
+        int expectedZ = z + L.minZ(target) - L.minZ(original) - destination.bounds().z();
+        for (String type : List.of("blocks","fluids")) {
+            var cell = moved.getArray(type).get(0).asDocument();
+            assertEquals(expectedX,cell.getInt32("x").getValue());
+            assertEquals(expectedZ,cell.getInt32("z").getValue());
+            assertEquals(7,cell.getInt32("y").getValue());
+        }
+        var movedEntity = moved.getArray("entities").get(0).asDocument().getDocument("Components").getDocument("Transform").getDocument("Position");
+        assertEquals(expectedX+.25,movedEntity.getDouble("X").getValue());
+        assertEquals(expectedZ+.75,movedEntity.getDouble("Z").getValue());
+        assertEquals(localX,stone.getInt32("x").getValue());
+        assertEquals(localZ+.75,position.getDouble("Z").getValue());
+        assertDoesNotThrow(() -> HexRelocation.requireInside(moved,ColumnMask.of(destination),destination.bounds().x(),destination.bounds().z()));
+        assertEquals(layout.at(x,z),layout.forObject(new PlotRect(x,z,2,2)));
+        assertThrows(IllegalStateException.class,() -> layout.forObject(source.bounds()));
+        var rigid = new PackedLayout(source,source.translate(new HexCoord(2,-3)));
+        assertDoesNotThrow(() -> rigid.forObject(source.bounds()));
+        assertEquals(sourceImage,rigid.moveSnapshot(sourceImage));
     }
 
     @Test void grownBaselineKeepsOldGroundAndAddsTheNewHexagon() {

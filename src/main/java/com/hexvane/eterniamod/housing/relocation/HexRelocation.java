@@ -56,8 +56,10 @@ public final class HexRelocation {
      */
     public static HexClaimRules.Result check(HexClaimRules.Land land, HexClaimRules.Kind kind, PlotCells packed, Collection<HexCoord> destination, Set<HexCoord> anchors) {
         Set<HexCoord> set = Set.copyOf(destination);
-        if (!packed.lattice().equals(land.lattice()) || !HexClaimRules.sameShape(packed.cells(), set))
+        if (!packed.lattice().equals(land.lattice()) || packed.size() != set.size())
             return HexClaimRules.Result.of(HexClaimRules.Reason.RESTORE_SHAPE);
+        if (!HexClaimRules.sameShape(packed.cells(), set) && !com.hexvane.eterniamod.hexplots.HexContiguity.isConnected(set))
+            return HexClaimRules.Result.of(HexClaimRules.Reason.CONTIGUOUS);
         for (HexCoord c : set) {
             if (land.street().contains(c)) return HexClaimRules.Result.of(HexClaimRules.Reason.STREET);
             if (land.owners().containsKey(c)) return HexClaimRules.Result.of(HexClaimRules.Reason.TAKEN);
