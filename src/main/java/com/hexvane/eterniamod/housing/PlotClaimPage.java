@@ -36,7 +36,7 @@ public final class PlotClaimPage extends EterniaInteractiveCustomUIPage<PlotClai
     }
     private static final WorkerPools.Key<ScheduledExecutorService> TIMER =
         new WorkerPools.Key<>("PlotClaimPage", () -> Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon(true).name("eternia-claim-preview").factory()));
-    private final EterniaModPlugin plugin;private final NativeClaimCoordinator claims;private final UUID operation=UUID.randomUUID();
+    private final EterniaModPlugin plugin;private final NativeClaimCoordinator claims;
     private PlotRect rect;private int centerX,centerZ,groundY;private boolean paid,bird,review,submitted;
     /** Guild estate shape: 0 square, 1 long from north to south, 2 long from east to west. Other plots are square. */
     private int shape;
@@ -153,14 +153,19 @@ public final class PlotClaimPage extends EterniaInteractiveCustomUIPage<PlotClai
     }
     private void finishClaim(Ref<EntityStore> ref,Store<EntityStore> store){
         if(!ref.isValid()){submitted=false;return;}
-        try{
-            if(redirectHex(ref,store))return;
-            claims.claim(store.getExternalData().getWorld(),playerRef.getUuid(),rect,groundY,scope,paid,operation);
-            DRAFTS.remove(playerRef.getUuid());playerRef.sendMessage(Message.raw("Land claimed at X "+rect.x()+", Z "+rect.z()+". Open /e housing to place a house. My plots shows its location and lets you move it."));if(!isDismissed())close();
-        }catch(RuntimeException error){
+        if(redirectHex(ref,store))return;
+        var world=store.getExternalData().getWorld();
+        claims.submitRectangle(world,playerRef.getUuid(),rect,groundY,scope,paid,UUID.randomUUID()).whenCompleteAsync((property,error)->{
+            if(error==null){
+                DRAFTS.remove(playerRef.getUuid());
+                if(ref.isValid()){playerRef.sendMessage(Message.raw("Land claimed at X "+rect.x()+", Z "+rect.z()+". Type /e housing to place a house or /e myplots to manage your plot."));if(!isDismissed())close();}
+                return;
+            }
+            while(error instanceof CompletionException && error.getCause()!=null)error=error.getCause();
             submitted=false;review=false;reviewRequest=null;eligibility=null;status=new HousingRules.Result(false,"failed",error instanceof com.hexvane.eterniamod.domain.DomainException||error instanceof IllegalStateException?error.getMessage():"The claim could not finish. Type /e myplots to check its status before trying again.");
-            playerRef.sendMessage(Message.raw(status.message()));if(!isDismissed()){var c=new UICommandBuilder();updateText(c);sendUpdate(c,null,false);drawGrid(true);}plugin.getLogger().atWarning().withCause(error).log("Plot claim did not finish");
-        }
+            if(ref.isValid()){playerRef.sendMessage(Message.raw(status.message()));if(!isDismissed()){var c=new UICommandBuilder();updateText(c);sendUpdate(c,null,false);drawGrid(true);}}
+            plugin.getLogger().atWarning().withCause(error).log("Plot claim did not finish");
+        },world);
     }
     private boolean redirectHex(Ref<EntityStore> ref, Store<EntityStore> store) {
         if (!com.hexvane.eterniamod.claimmap.ClaimMapRoutes.inHexWorld(store)) return false;

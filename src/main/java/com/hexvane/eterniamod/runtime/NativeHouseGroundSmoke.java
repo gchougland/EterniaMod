@@ -34,26 +34,30 @@ final class NativeHouseGroundSmoke {
     private static void verify(EterniaModPlugin plugin, World world, UUID actor, Owner owner, String id,
                                int x, int z, int floor, PlotRect rect) throws Exception {
         var service = plugin.getServices();
-        var property = UUID.randomUUID();
-        var op = UUID.randomUUID();
-        boolean guild = owner.kind() == Owner.Kind.GUILD;
-        var location = new HousingService.ClaimLocation(world.getName(), rect.x(), rect.z(), rect.width(), rect.depth(),
-            guild ? HousingService.ClaimScope.GUILD : HousingService.ClaimScope.PUBLIC, guild ? owner.id() : null, false);
-        service.housing().beginClaim(owner, property, op, null, location);
-        var plot = PropWork.world(world, () -> {
-            var lot = HubPlotFootprint.forCreate(rect.x(),rect.endX()-1,rect.z(),rect.endZ()-1,0);
-            var projection = new HubPlotRecord(property, world.getName(), lot, guild ? null : actor);
-            if (guild) projection.setGuildOwnerUuid(owner.id());
-            var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
-            manager.addPlot(projection); manager.saveIfDirty();
-            return projection;
-        });
-        service.batch(() -> {
-            var record = service.journal().find(op).orElseThrow();
-            service.journal().advance(op, record.revision(), JournalService.State.WORLD_APPLIED);
-            service.housing().activate(property, op);
+        var scope = owner.kind()==Owner.Kind.GUILD ? HousingRules.Scope.GUILD_ROOT : HousingRules.Scope.PUBLIC;
+        var held = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var holder = java.util.concurrent.CompletableFuture.runAsync(() -> service.batch(() -> {
+            held.countDown();
+            try {
+                if (!release.await(10,java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("Claim blocked the world");
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
             return null;
-        });
+        }));
+        UUID property;
+        try {
+            if (!held.await(5,java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("Storage lock unavailable");
+            var submitted = java.util.concurrent.CompletableFuture.supplyAsync(() ->
+                plugin.getClaims().submitRectangle(world,actor,rect,0,scope,false,UUID.randomUUID()),world)
+                .get(3,java.util.concurrent.TimeUnit.SECONDS);
+            java.util.concurrent.CompletableFuture.runAsync(() -> {}, world).get(3,java.util.concurrent.TimeUnit.SECONDS);
+            if (submitted.isDone()) throw new AssertionError("Rectangle claim did not wait for storage");
+            release.countDown();
+            property = submitted.get(60,java.util.concurrent.TimeUnit.SECONDS);
+        } finally { release.countDown(); holder.join(); }
+        var plot = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property));
+        if (!NativePlacementTransactions.owner(plot).equals(owner) || service.housing().slot(property).orElseThrow().state()!=HousingService.State.ACTIVE)
+            throw new AssertionError("Rectangle claim did not publish and activate for the requested owner");
         service.ownership().grant(new OwnershipService.GrantRequest("floor:"+id,owner,"eternia:house/"+id,OwnershipService.Kind.UNLOCK,1,null));
         var buffer = PrefabResolveUtil.resolvePrefabBuffer(plugin.getBuildingCatalog().get(id).getPrefabPath());
         var origin = new Vector3i(x,1,z);

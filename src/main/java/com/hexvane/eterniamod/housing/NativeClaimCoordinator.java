@@ -75,6 +75,77 @@ public final class NativeClaimCoordinator {
         if(scope==HousingRules.Scope.GUILD_ROOT)plugin.getRuntime().welcomeGuild(guild);
         return property;
     }
+    private static final WorkerPools.Key<ExecutorService> RECT_CLAIMS = new WorkerPools.Key<>("RectangleClaims",
+        () -> new java.util.concurrent.ThreadPoolExecutor(1,1,0,java.util.concurrent.TimeUnit.SECONDS,
+            new java.util.concurrent.ArrayBlockingQueue<>(32),Thread.ofPlatform().daemon().name("eternia-rectangle-claims").factory()));
+
+    /** Serializes rectangle submissions without making the world wait for account storage or the plot file. */
+    public CompletableFuture<UUID> submitRectangle(World world, UUID actor, PlotRect rect, int groundY,
+            HousingRules.Scope scope, boolean paid, UUID operation) {
+        if (hexWorld(world)) return CompletableFuture.failedFuture(new IllegalStateException("Open the Claim Map to claim a hexagon plot."));
+        try {
+            return CompletableFuture.supplyAsync(() -> {
+                var services = plugin.getServices();
+                var account = ClaimEligibility.load(services,actor,scope,paid);
+                if (account.slot() != null) {
+                    // Packed rectangles have their own world-bound restoration transaction.
+                    return PropWork.world(world, () -> {
+                        requireRectangle(world,rect,account);
+                        plugin.getRelocation().restore(world,actor,account.owner(),account.slot().operationId(),rect,groundY,scope,paid);
+                        return account.slot().propertyId();
+                    });
+                }
+                var property = UUID.randomUUID();
+                var owner = account.owner();
+                var attachment = scope==HousingRules.Scope.GUILD_MEMBER ? account.guild() : null;
+                var plot = new HubPlotRecord(property,world.getName(),HubPlotFootprint.forCreate(
+                    rect.x(),rect.endX()-1,rect.z(),rect.endZ()-1,groundY),scope==HousingRules.Scope.GUILD_ROOT ? null : actor);
+                plot.setGuildOwnerUuid(scope==HousingRules.Scope.GUILD_ROOT ? account.guild() : null);
+                plot.setAttachedGuildUuid(attachment);
+                var ground = PlotTerraformer.readWhenReady(world, () -> {
+                    requireRectangle(world,rect,account);
+                    return NativeRelocationCoordinator.readBaseline(plugin,world,plot);
+                });
+                NativeRelocationCoordinator.saveBaseline(plugin,ground);
+                var location = new HousingService.ClaimLocation(world.getName(),rect.x(),rect.z(),rect.width(),rect.depth(),
+                    account.guild()==null ? HousingService.ClaimScope.PUBLIC : HousingService.ClaimScope.GUILD,account.guild(),false);
+                services.batch(() -> {
+                    if (!account.equals(ClaimEligibility.load(services,actor,scope,paid)))
+                        throw new IllegalStateException("Your plot access changed. Review the claim again.");
+                    services.housing().beginClaim(owner,property,operation,attachment,location);
+                    return null;
+                });
+                var publishing = new java.util.concurrent.atomic.AtomicBoolean();
+                try {
+                    PlotTerraformer.readWhenReady(world, () -> {
+                        requireRectangle(world,rect,account);
+                        if (!NativeRelocationCoordinator.sameBaseline(plugin,world,ground))
+                            throw new IllegalStateException("The ground changed. Review the claim again.");
+                        var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+                        publishing.set(true);
+                        manager.addPlot(plot);
+                        return manager.saveAsync();
+                    }).join();
+                } catch (RuntimeException failed) {
+                    // No world mutation was attempted. A save failure after addPlot must remain recoverable.
+                    if (!publishing.get()) services.housing().cancelUnpublishedRectangle(property,operation);
+                    throw failed;
+                }
+                finishClaimJournal(property,operation);
+                if(scope==HousingRules.Scope.GUILD_ROOT)plugin.getRuntime().welcomeGuild(account.guild());
+                return property;
+            }, RECT_CLAIMS.get());
+        } catch (java.util.concurrent.RejectedExecutionException busy) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Plot claims are busy. Try again in a moment."));
+        }
+    }
+
+    private void requireRectangle(World world, PlotRect rect, ClaimEligibility account) {
+        if (hexWorld(world)) throw new IllegalStateException("Open the Claim Map to claim a hexagon plot.");
+        var result=validate(world,rect,account);
+        if (!result.valid()) throw new IllegalStateException(result.message());
+    }
+
     /** Storage work for world start recovery. One thread, so recoveries of several starting worlds queue instead of
      * crowding the shared database lock; never a world thread. */
     private static final WorkerPools.Key<ExecutorService> RECOVERY =

@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- Claiming a new rectangular plot no longer makes the world wait for your account or plot file to save.
+
 - The adventure land map now highlights why a hexagon cannot be claimed or given up.
 
 - The adventure land map now lets your guild claim open land beside a guild member’s personal claim.

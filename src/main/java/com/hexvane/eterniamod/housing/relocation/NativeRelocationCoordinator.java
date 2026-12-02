@@ -89,7 +89,7 @@ public final class NativeRelocationCoordinator {
         if(ground!=null)saveBaseline(plugin,ground);
     }
     /** A plot's ground as read from the world, not saved yet. */
-    public record CapturedGround(UUID plotId,NativeSnapshotStore.Bounds bounds,PlotCells cells,java.util.function.Supplier<BsonDocument> encode){}
+    public record CapturedGround(UUID plotId,NativeSnapshotStore.Bounds bounds,PlotCells cells,NativeSnapshotStore.GroundCapture encode){}
 
 
     /**
@@ -104,6 +104,11 @@ public final class NativeRelocationCoordinator {
         if(plot.hasBuilding()||!plot.getProps().isEmpty())throw new IllegalStateException("Cannot invent original terrain for an existing house");
         var cells=plot.getCells();
         return new CapturedGround(plot.getPlotId(),b,cells,store.readGround(world,b,ColumnMask.of(cells)));
+    }
+    /** Recheck the exact detached terrain on the world thread before publishing a new rectangle claim. */
+    public static boolean sameBaseline(EterniaModPlugin plugin,World world,CapturedGround prior) {
+        var store=NativePlacementTransactions.snapshots(plugin);
+        return store.readGround(world,prior.bounds(),ColumnMask.of(prior.cells())).sameGround(prior.encode());
     }
     /** Any thread: saves ground read by {@link #readBaseline} as the plot's saved ground. */
     public static void saveBaseline(EterniaModPlugin plugin,CapturedGround ground) {

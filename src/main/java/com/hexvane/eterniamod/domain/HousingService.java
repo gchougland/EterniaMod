@@ -301,6 +301,19 @@ public final class HousingService extends DomainSupport {
             return slot(tx.save("housing_slot",propertyId.toString(),0,data));
         });
     }
+    /** The world rejected this fresh rectangle before adding its projection. Never release an applied or paid hex claim. */
+    public void cancelUnpublishedRectangle(UUID property, UUID operation) {
+        store.transaction(tx -> {
+            var slot = matching(tx,property,operation);
+            var op = row(tx,"operation",operation.toString());
+            require("CLAIMING".equals(slot.value("state")) && !slot.value("world").isEmpty() && slot.value("cells").isEmpty()
+                && "CLAIM".equals(op.value("kind")) && "PREPARED".equals(op.value("state"))
+                && property.toString().equals(op.value("detail")), CONFLICT,"Claim is no longer awaiting placement");
+            journal.advanceIn(tx,operation,op.revision(),JournalService.State.CANCELLED);
+            tx.delete(slot.namespace(),slot.key(),slot.revision());
+            return null;
+        });
+    }
     public Slot beginRelocation(UUID propertyId,UUID operationId,boolean forced) {
         return store.transaction(tx->{var r=row(tx,"housing_slot",propertyId.toString());Owner owner=Owner.parse(ownerKey(r));
             if(r.value("operation").equals(operationId.toString())&&Set.of("MOVING","PACKED","RESTORING").contains(r.value("state")))return slot(r);

@@ -42,6 +42,31 @@ class PlotOwnershipTest {
         return id;
     }
 
+    @Test void onlyUnpublishedRectangleReservationsMayBeCancelled() {
+        var owner=Owner.player(account("RectangleTester",0));
+        var housing=services.housing();
+        var site=new HousingService.ClaimLocation("housing",1,2,24,24,HousingService.ClaimScope.PUBLIC,null,false);
+        UUID plot=UUID.randomUUID(), op=UUID.randomUUID();
+        housing.beginClaim(owner,plot,op,null,site);
+        assertThrows(DomainException.class,()->housing.cancelUnpublishedRectangle(plot,UUID.randomUUID()));
+        housing.cancelUnpublishedRectangle(plot,op);
+        assertTrue(housing.slot(plot).isEmpty());
+        assertEquals(JournalService.State.CANCELLED,services.journal().find(op).orElseThrow().state());
+        var next=UUID.randomUUID();
+        housing.beginClaim(owner,plot,next,null,site);
+        var j=services.journal().find(next).orElseThrow();
+        services.journal().advance(next,j.revision(),JournalService.State.WORLD_APPLIED);
+        assertThrows(DomainException.class,()->housing.cancelUnpublishedRectangle(plot,next));
+        housing.activate(plot,next);
+        assertThrows(DomainException.class,()->housing.cancelUnpublishedRectangle(plot,next));
+        assertEquals(HousingService.State.ACTIVE,housing.slot(plot).orElseThrow().state());
+        var hexOp=UUID.randomUUID();var hexId=UUID.randomUUID();
+        housing.beginClaim(owner,hexId,hexOp,null,HousingService.ClaimLocation.ofCells("other",
+            PlotCells.of(L,List.of(HexCoord.ORIGIN)),HousingService.ClaimScope.PUBLIC,null,false));
+        assertThrows(DomainException.class,()->housing.cancelUnpublishedRectangle(hexId,hexOp));
+        assertTrue(housing.slot(hexId).isPresent());
+    }
+
     /** A fresh road-side cell nobody has claimed yet. */
     private HexCoord freeCell() {
         int q = (next++) * 3;
