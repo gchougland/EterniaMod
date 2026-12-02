@@ -70,9 +70,12 @@ public final class NativeSnapshotStore {
     }
     /** Copies the baseline on its owning thread. The writer can then encode those detached blocks and holders. */
     java.util.function.Supplier<BsonDocument> readGround(World world, Bounds bounds, ColumnMask mask) {
+        return readGround(world, bounds, mask, false);
+    }
+    java.util.function.Supplier<BsonDocument> readGround(World world, Bounds bounds, ColumnMask mask, boolean rejectPlayers) {
         long started = System.nanoTime();
         try {
-            var selection = readSelection(world, bounds, mask, Set.of(), true, false);
+            var selection = readSelection(world, bounds, mask, Set.of(), true, rejectPlayers);
             return () -> encode(selection);
         } finally {
             timing("read ground", bounds, started);
@@ -146,6 +149,9 @@ public final class NativeSnapshotStore {
     }
     private Snapshot saveTimed(String name,Bounds bounds,com.hexvane.eterniamod.hexplots.PlotCells cells,BsonDocument document) throws IOException {
         var encoded=encodeSnapshot(bounds,cells,document);
+        return saveEncoded(name,bounds,cells,encoded);
+    }
+    Snapshot saveEncoded(String name,Bounds bounds,com.hexvane.eterniamod.hexplots.PlotCells cells,EncodedSnapshot encoded) throws IOException {
         return new Snapshot(files.write(name,encoded.bytes()),bounds,encoded.document(),cells);
     }
     record EncodedSnapshot(BsonDocument document,byte[] bytes) {}

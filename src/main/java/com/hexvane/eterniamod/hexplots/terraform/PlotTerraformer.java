@@ -160,6 +160,14 @@ public final class PlotTerraformer {
     }
 
 
+    /** Called by a worker to capture live ground. The worker waits between attempts while a chunk is saving. */
+    public static <T> T readWhenReady(World world, Supplier<T> read) {
+        return commitWhenReady(world, () -> {
+            try { return read.get(); }
+            catch (NativeSnapshotStore.StorageBusy busy) { throw new RetryLater(busy); }
+        });
+    }
+
     /** Runs the commit on the world thread; a commit that asks to wait ({@link RetryLater}) is tried again, for up to a minute. */
     private static <T> T commitWhenReady(World world, Supplier<T> commit) {
         for (int attempt = 1; ; attempt++) {

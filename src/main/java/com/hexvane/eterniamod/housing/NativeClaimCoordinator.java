@@ -22,6 +22,7 @@ import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.GetChunkFlags;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 /** Called on the owning world thread. Domain transactions additionally serialize reservations across worlds. */
 public final class NativeClaimCoordinator {
@@ -192,22 +193,26 @@ public final class NativeClaimCoordinator {
                         outcome -> prepareNewClaim(world, player, cells, account, operation, outcome),
                         Supplier::get, result -> result, NativeClaimCoordinator::keepsShapedLand);
                 }
-                record Check(PlotTerraformer.Outcome terrain, HexClaimRules.Result verdict) {}
-                record Prepared(Check check, NativeRelocationCoordinator.PackedImages images) {}
+                record Check(PlotTerraformer.Outcome terrain, HexClaimRules.Result verdict, int groundY) {}
+                record Prepared(Check check, NativeRelocationCoordinator.PreparedRestore images, String reason) {}
                 return terraformer.shapeThen(world, request, () -> account.slot() != null
                     && HexClaimCheck.validate(plugin, world, cells.cells(), account).valid(),
                     outcome -> new Check(outcome, account.slot() == null ? HexClaimRules.Result.of(HexClaimRules.Reason.CHANGED)
-                        : HexClaimCheck.validate(plugin, world, cells.cells(), account)),
+                        : HexClaimCheck.validate(plugin, world, cells.cells(), account), groundY(world, player, cells)),
                     check -> {
-                        if (!check.verdict().valid()) return new Prepared(check, null);
+                        if (!check.verdict().valid()) return new Prepared(check, null, null);
                         try {
-                            return new Prepared(check, plugin.getRelocation().readPackedImages(account.slot().operationId()));
+                            return new Prepared(check, plugin.getRelocation().prepareRestore(account.slot().operationId(),
+                                world, cells, check.groundY()), null);
                         } catch (RuntimeException failure) {
-                            plugin.getLogger().atWarning().withCause(failure).log("Could not read packed plot %s", account.slot().propertyId());
-                            return new Prepared(check, null);
+                            plugin.getLogger().atWarning().withCause(failure).log("Could not prepare packed plot %s", account.slot().propertyId());
+                            var cause = failure instanceof CompletionException ? failure.getCause() : failure;
+                            return new Prepared(check, null, cause instanceof IllegalStateException ? cause.getMessage() : null);
                         }
                     }, prepared -> {
                     if (!prepared.check().verdict().valid()) return HexCommitResult.refused(prepared.check().verdict());
+                    if (prepared.reason() != null) return HexCommitResult.failed(HexPlotText.plots("claim.restoreFailed",
+                        "Your home could not be set down here: {reason}", "reason", prepared.reason()), null);
                     if (prepared.images() == null) return HexCommitResult.failed(HexPlotText.plots("claim.packedReadFailed",
                         "Your packed plot could not be loaded. It is still packed."), null);
                     try {
@@ -330,7 +335,7 @@ public final class NativeClaimCoordinator {
     public synchronized HexCommitResult claimCellsNow(World world,UUID actor,PlotCells cells,HexClaimRules.Kind kind,int groundY,UUID operation,UUID preferred) {
         return claimCellsNow(world,actor,cells,kind,groundY,operation,preferred,null,null);
     }
-    private synchronized HexCommitResult claimCellsNow(World world,UUID actor,PlotCells cells,HexClaimRules.Kind kind,int groundY,UUID operation,UUID preferred,UUID packedOperation,NativeRelocationCoordinator.PackedImages images) {
+    private synchronized HexCommitResult claimCellsNow(World world,UUID actor,PlotCells cells,HexClaimRules.Kind kind,int groundY,UUID operation,UUID preferred,UUID packedOperation,NativeRelocationCoordinator.PreparedRestore images) {
         var plan=plugin.getInfrastructure().world(world.getName()).orElse(null);
         if(plan==null||!plan.supportsHousing())return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.WORLD));
         if(!plan.hexPlots()||plan.hexLattice().isEmpty())return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_LATTICE));

@@ -558,16 +558,68 @@ public final class NativeRelocationCoordinator {
         return membership==null?Set.of():view.guildLand(membership.guildId());
     }
     public record PackedImages(UUID operation, SnapshotFiles.Saved manifestFile, BsonDocument manifest,
-                               NativeSnapshotStore.Snapshot original, NativeSnapshotStore.Snapshot personal,
+                               NativeSnapshotStore.Bounds originalBounds, PlotCells originalCells, NativeSnapshotStore.Snapshot personal,
                                NativeSnapshotStore.Snapshot baseline) {}
 
-    public PackedImages readPackedImages(UUID operation) {
+    public record PreparedRestore(PackedImages images, NativeSnapshotStore.Bounds bounds, PlotCells cells,
+                                  BsonDocument captured, BsonDocument edits, NativeSnapshotStore.EncodedSnapshot baseline,
+                                  NativeSnapshotStore.EncodedSnapshot after) {
+        boolean matches(NativeSnapshotStore.Bounds currentBounds, PlotCells currentCells,
+                        BsonDocument ground, BsonDocument currentEdits) {
+            return bounds.equals(currentBounds) && cells.equals(currentCells)
+                && edits.equals(currentEdits) && captured.equals(ground);
+        }
+    }
+
+    /** Terraform worker. The world supplies detached ground and its protected columns before the worker encodes either image. */
+    public PreparedRestore prepareRestore(UUID operation, World world, PlotCells destination, int groundY) {
         var op = plugin.getServices().journal().find(operation).orElseThrow();
         var file = new SnapshotFiles.Saved(op.snapshotRef(), op.snapshotHash());
         try {
-            return readPackedImages(operation, file);
+            var images = readPackedImages(operation, file);
+            var oldPlot = JSON.fromJson(images.manifest().getDocument("plot").toJson(), HubPlotRecord.class);
+            if (oldPlot.getCells() == null) throw new IllegalStateException("This packed plot needs a world with rectangle plots.");
+            var layout = new PackedLayout(oldPlot.getCells(), destination);
+            int dy = Math.subtractExact(groundY, oldPlot.getFootprint().resolveVisualCenterY());
+            var bounds = destinationBounds(images.originalBounds(), destination, dy);
+            var edits = layout.moveSnapshot(images.personal().document());
+            var mask = ColumnMask.of(destination);
+            HexRelocation.requireInside(edits, mask, bounds.minX(), bounds.minZ());
+            var store = snapshots();
+            var read = com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, () -> {
+                var ground = store.readGround(world, bounds, mask, true);
+                excludeProtected(world, bounds, edits);
+                return ground;
+            });
+            var captured = read.get();
+            var baseline = NativeSnapshotStore.encodeSnapshot(bounds, destination, captured);
+            var merged = new BsonDocument();
+            merged.putAll(baseline.document()); // overlay replaces the tables without editing their entries
+            overlay(merged, edits);
+            var after = NativeSnapshotStore.encodeSnapshot(bounds, destination, merged);
+            return new PreparedRestore(images, bounds, destination, captured, edits, baseline, after);
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
+        }
+    }
+
+    private static NativeSnapshotStore.Bounds destinationBounds(NativeSnapshotStore.Bounds original, PlotCells destination, int dy) {
+        int bottom = Math.addExact(original.minY(), dy), top = Math.addExact(original.maxY(), dy);
+        if (bottom < ChunkUtil.MIN_Y || top > NativeSnapshotStore.MAX_Y)
+            throw new IllegalStateException("This spot is too high or too low for your plot");
+        var box = destination.bounds();
+        return new NativeSnapshotStore.Bounds(box.x(), bottom, box.z(), box.endX(), top, box.endZ());
+    }
+
+    private void excludeProtected(World world, NativeSnapshotStore.Bounds bounds, BsonDocument edits) {
+        for (String type : List.of("blocks", "fluids")) {
+            var kept = new BsonArray();
+            for (var value : edits.getArray(type, new BsonArray())) {
+                var cell = value.asDocument();
+                int x = bounds.minX() + cell.getInt32("x").getValue(), z = bounds.minZ() + cell.getInt32("z").getValue();
+                if (!plugin.getInfrastructure().protectedColumn(world.getName(), x, z)) kept.add(cell);
+            }
+            edits.put(type, kept);
         }
     }
 
@@ -577,7 +629,7 @@ public final class NativeRelocationCoordinator {
         var original = store.load(parseReference(manifest.getString("original").getValue()));
         var personal = store.load(parseReference(manifest.getString("personal").getValue()));
         var baseline = store.load(parseReference(manifest.getString("baseline").getValue()));
-        return new PackedImages(operation, file, manifest, original, personal, baseline);
+        return new PackedImages(operation, file, manifest, original.bounds(), original.cells(), personal, baseline);
     }
 
     /**
@@ -591,7 +643,7 @@ public final class NativeRelocationCoordinator {
     }
 
     public void restoreCells(World world, UUID actor, Owner owner, UUID operation, PlotCells destination,
-                             int groundY, HousingRules.Scope scope, PackedImages prepared) {
+                             int groundY, HousingRules.Scope scope, PreparedRestore prepared) {
         var services=plugin.getServices();var slot=services.housing().byOperationNow(owner,operation).orElseThrow();
         if(slot.state()!=HousingService.State.PACKED||!slot.operationId().equals(operation))throw new IllegalStateException("No matching packed plot");
         if(!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty())throw new IllegalStateException("Recover the interrupted public road before restoring a plot in this world");
@@ -604,7 +656,7 @@ public final class NativeRelocationCoordinator {
         try {
             var op=services.journal().find(operation).orElseThrow();
             var manifestFile = new SnapshotFiles.Saved(op.snapshotRef(), op.snapshotHash());
-            var images = prepared == null ? readPackedImages(operation, manifestFile) : prepared;
+            var images = prepared == null ? readPackedImages(operation, manifestFile) : prepared.images();
             if (!images.operation().equals(operation) || !images.manifestFile().equals(manifestFile))
                 throw new IllegalStateException("Your packed plot changed. Open My Plots to try again.");
             var manifest = images.manifest();
@@ -613,23 +665,22 @@ public final class NativeRelocationCoordinator {
             var infra=plugin.getInfrastructure().world(world.getName()).orElseThrow();if(!infra.supportsHousing())throw new IllegalStateException("Use a world with housing enabled");
             if(!infra.hexPlots()||!infra.hexLattice().map(lattice::equals).orElse(false))throw new IllegalStateException("Pick hexagons in a world that uses this hexagon grid");
             var layout=new PackedLayout(packed,destination);
-            var original=images.original();
+            var original=images.originalBounds();
             var personal=images.personal();
-            if(!Objects.equals(original.cells(),packed)||!Objects.equals(personal.cells(),packed))throw new IllegalStateException("Packed snapshots do not match the plot's hexagons");
-            var box=destination.bounds();int width=original.bounds().maxX()-original.bounds().minX(),depth=original.bounds().maxZ()-original.bounds().minZ();
-            if(packed.bounds().width()!=width||packed.bounds().depth()!=depth||original.bounds().minX()!=packed.bounds().x()||original.bounds().minZ()!=packed.bounds().z()||!personal.bounds().equals(original.bounds()))throw new IllegalStateException("Packed snapshot box does not match its hexagons");
+            if(!Objects.equals(images.originalCells(),packed)||!Objects.equals(personal.cells(),packed))throw new IllegalStateException("Packed snapshots do not match the plot's hexagons");
+            int width=original.maxX()-original.minX(),depth=original.maxZ()-original.minZ();
+            if(packed.bounds().width()!=width||packed.bounds().depth()!=depth||original.minX()!=packed.bounds().x()||original.minZ()!=packed.bounds().z()||!personal.bounds().equals(original))throw new IllegalStateException("Packed snapshot box does not match its hexagons");
             int dy=Math.subtractExact(groundY,oldPlot.getFootprint().resolveVisualCenterY());
             // Coordinates in the snapshot are relative to its box; the box follows the ground vertically.
             var movedPersonal=layout.moveSnapshot(personal.document());
-            if(original.bounds().minY()+dy<ChunkUtil.MIN_Y||original.bounds().maxY()+dy>NativeSnapshotStore.MAX_Y)throw new IllegalStateException("This spot is too high or too low for your plot");
             UUID guild=scope==HousingRules.Scope.PUBLIC?null:services.guilds().membership(actor).orElseThrow().guildId();
             if(owner.kind()==Owner.Kind.GUILD&&(scope!=HousingRules.Scope.GUILD_ROOT||!owner.id().equals(guild)))throw new IllegalStateException("Guild property owner cannot change");
             if(owner.kind()==Owner.Kind.PLAYER&&scope==HousingRules.Scope.GUILD_ROOT)throw new IllegalStateException("Player plot cannot become guild property");
             var view=HexLand.view(plugin,world).orElseThrow(()->new IllegalStateException("This world has no hexagon grid"));
             var verdict=HexRelocation.check(view.land(),HexClaimCheck.kind(scope),packed,destination.cells(),anchors(view,actor,scope));
             if(!verdict.valid())throw new IllegalStateException(verdict.message());
-            Vector3i target=new Vector3i(box.x(),original.bounds().minY()+dy,box.z());
-            var movedBounds=new NativeSnapshotStore.Bounds(target.x,target.y,target.z,box.endX(),original.bounds().maxY()+dy,box.endZ());
+            var movedBounds=destinationBounds(original,destination,dy);
+            var target=movedBounds.origin();
             var mask=ColumnMask.of(destination);
             HexRelocation.requireInside(movedPersonal,mask,target.x,target.z);
             var settings=com.hexvane.eterniamod.hexplots.HexPlotSettings.current();var roads=plugin.getInfrastructure().structureRoads(world.getName());
@@ -637,10 +688,19 @@ public final class NativeRelocationCoordinator {
             for(var prop:oldPlot.getProps()){var definition=plugin.getPropCatalog().get(prop.getPropId());if(definition!=null&&definition.getCategory().equals("addition")){var offset=layout.at(prop.getAnchorX(),prop.getAnchorZ());var prefab=com.hexvane.eterniamod.prefab.PrefabResolveUtil.resolvePrefabBuffer(definition.getPrefabPath());if(prefab==null)throw new IllegalStateException("Addition prefab is missing");var footprint=com.hexvane.eterniamod.placement.PlotFootprintUtil.computeFootprint(new Vector3i(prop.getAnchorX()+offset.dx(),prop.getAnchorY()+dy,prop.getAnchorZ()+offset.dz()),prop.resolveRotationYaw(),prefab);var structure=HexClaimRules.structure(destination,NativeHousingChecks.rect(footprint),roads,settings);if(!structure.valid())plugin.getLogger().atInfo().log("Plot %s addition set down closer to a road than usual: %s",oldPlot.getPlotId(),structure.message());}}
             // A full-height translated snapshot must never carve a protected road/portal column.
             // Columns a road or portal protects at the destination are left as they are; the rest of the plot is set down.
-            for(String type:List.of("blocks","fluids")){var kept=new BsonArray();for(var value:movedPersonal.getArray(type,new BsonArray())){var cell=value.asDocument();int x=target.x+cell.getInt32("x").getValue(),z=target.z+cell.getInt32("z").getValue();if(!plugin.getInfrastructure().protectedColumn(world.getName(),x,z))kept.add(cell);}movedPersonal.put(type,kept);}
-            var newBaseline=store.save(operation+"-destination-baseline.json",movedBounds,destination,store.capture(world,movedBounds,mask,Set.of(),true,true));
-            var merged=newBaseline.document().clone();overlay(merged,movedPersonal);
-            var after=store.save(operation+"-destination.json",movedBounds,destination,merged);
+            excludeProtected(world, movedBounds, movedPersonal);
+            var ground = store.capture(world, movedBounds, mask, Set.of(), true, true);
+            NativeSnapshotStore.Snapshot newBaseline, after;
+            if (prepared != null && prepared.matches(movedBounds, destination, ground, movedPersonal)) {
+                newBaseline = store.saveEncoded(operation+"-destination-baseline.json", movedBounds, destination, prepared.baseline());
+                after = store.saveEncoded(operation+"-destination.json", movedBounds, destination, prepared.after());
+            } else {
+                newBaseline = store.save(operation+"-destination-baseline.json", movedBounds, destination, ground);
+                var merged = new BsonDocument();
+                merged.putAll(newBaseline.document());
+                overlay(merged, movedPersonal);
+                after = store.save(operation+"-destination.json", movedBounds, destination, merged);
+            }
             Set<UUID> ids=new HashSet<>();for(var value:manifest.getArray("instances"))ids.add(UUID.fromString(value.asString().getValue()));
             // Object before/after images are written before the first world change, so a bad image refuses instead of locking.
             var oldBaseline=images.baseline();
