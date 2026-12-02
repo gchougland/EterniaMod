@@ -43,7 +43,9 @@ public final class LeaderboardPage extends EterniaInteractiveCustomUIPage<Choice
         c.append("EterniaMod/ChoicePage.ui");
         bindHome(e);
         showWallet(c, ref, store);
-        c.set("#Title.Text", "Leaderboards");
+        c.set("#Title.Text", boards == STATIONS ? "Production leaderboards" : "Player leaderboards");
+        c.set("#BoardHeader.Visible", true);
+        c.set("#BoardScope.Text", boards == STATIONS ? "TOP 10 PLOTS" : "TOP 10 PLAYERS");
         c.set("#Description.Text", boards == STATIONS ? "The top 10 plots by goods collected in this profession." : "The top 10 players in each record.");
         c.set("#Back.Visible", true);
         c.set("#SinglePageSpacer.Visible", false);
@@ -53,7 +55,8 @@ public final class LeaderboardPage extends EterniaInteractiveCustomUIPage<Choice
     }
 
     private void controls(UICommandBuilder c) {
-        c.set("#Pagination.Text", boards.get(index).title());
+        c.set("#BoardTitle.Text", boards.get(index).title());
+        c.set("#Pagination.Text", "Board " + (index + 1) + " of " + boards.size());
         c.set("#Previous.Disabled", index == 0);
         c.set("#Next.Disabled", index == boards.size() - 1);
     }

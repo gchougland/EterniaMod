@@ -18,6 +18,11 @@ $T.@CodexScreen {
       $T.@SecondaryTextButton #Back { Anchor: (Height: 48); Text: "Back"; Visible: false; }
     }
     $T.@CodexPanel { FlexWeight: 1;
+      Group #BoardHeader { Visible: false; LayoutMode: Top; Anchor: (Height: 90, Bottom: 12);
+        Label #BoardScope { Anchor: (Height: 22); Style: $T.@CodexKickerStyle; }
+        Label #BoardTitle { FlexWeight: 1; Style: (...$T.@TitleStyle, FontSize: 36); }
+        Group { Anchor: (Height: 2); Background: $T.@Primary; }
+      }
       Group #Rows { FlexWeight: 1; Anchor: (Bottom: 12); LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle; }
       Group { LayoutMode: Left; Anchor: (Height: 48);
         $T.@SecondaryTextButton #Previous { Anchor: (Width: 160); Text: "Previous"; }
