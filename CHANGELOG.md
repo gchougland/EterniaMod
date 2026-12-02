@@ -142,6 +142,8 @@
 
 ### Fixed
 
+- Guild emblems use less texture space in the Guild and Friends menus.
+
 - Menus discard pending updates when the layout changes or you travel to another world.
 
 - Placement previews now check water and any space a building would clear against the plot limits.

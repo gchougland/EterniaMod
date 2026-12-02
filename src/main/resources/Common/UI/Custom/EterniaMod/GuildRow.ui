@@ -3,7 +3,7 @@ Button #Row { Anchor: (Height: 96, Bottom: 6); Padding: (Horizontal: 16); Layout
 Group #RBanner { Anchor: (Width: 56, Height: 70, Top: 13, Right: 16);
   Group #RField { Anchor: (Full: 0); }
   Group #RPat { Anchor: (Full: 0); }
-  Group #REmb { Anchor: (Full: 0); }
+  Group #REmb { Anchor: (Left: 10, Right: 10, Top: 18, Bottom: 18); }
   Group { Anchor: (Full: 0); Background: "Guild/Banner/Shade.png"; }
   Group { Anchor: (Full: 0); Background: "Guild/Banner/Trim.png"; }
 }

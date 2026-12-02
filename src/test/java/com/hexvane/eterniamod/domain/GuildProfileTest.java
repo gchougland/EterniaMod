@@ -127,10 +127,14 @@ class GuildProfileTest {
         assertTrue(GuildBanner.COLOURS.size() >= 24 && GuildBanner.PATTERNS.size() >= 25 && GuildBanner.EMBLEMS.size() >= 50);
     }
 
-    @Test void everyBannerPartHasItsPicture() {
+    @Test void everyBannerPartHasItsPicture() throws java.io.IOException {
         Path art = Path.of("src/main/resources/Common/UI/Custom/EterniaMod/Guild/Banner");
         for (String base : List.of("Field", "Shade", "Trim")) assertTrue(Files.exists(art.resolve(base + "@2x.png")), base);
         for (var p : GuildBanner.PATTERNS) if (!p.id().equals("plain")) assertTrue(Files.exists(art.resolve("Pattern_" + p.id() + "@2x.png")), p.id());
-        for (var e : GuildBanner.EMBLEMS) assertTrue(Files.exists(art.resolve("Emblem_" + e.id() + "@2x.png")), e.id());
+        for (var e : GuildBanner.EMBLEMS) for (int density : List.of(1,2)) {
+            var image = javax.imageio.ImageIO.read(art.resolve("Emblem_" + e.id() + (density == 2 ? "@2x.png" : ".png")).toFile());
+            assertEquals(80 * density, image.getWidth(), "Run scripts/TrimGuildEmblems.java after generating " + e.id());
+            assertEquals(80 * density, image.getHeight(), e.id());
+        }
     }
 }

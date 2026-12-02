@@ -63,7 +63,7 @@ $T.@CodexScreen {
             Group #DGBanner { Anchor: (Width: 36, Height: 45, Top: 9, Right: 12);
               Group #DGField { Anchor: (Full: 0); }
               Group #DGPat { Anchor: (Full: 0); }
-              Group #DGEmb { Anchor: (Full: 0); }
+              Group #DGEmb { Anchor: (Left: 7, Right: 7, Top: 11, Bottom: 11); }
               Group { Anchor: (Full: 0); Background: "Guild/Banner/Shade.png"; }
               Group { Anchor: (Full: 0); Background: "Guild/Banner/Trim.png"; }
             }

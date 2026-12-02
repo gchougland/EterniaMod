@@ -48,7 +48,7 @@ $T.@CodexScreen {
           Group #DBanner { Anchor: (Width: 128, Height: 160, Right: 20);
             Group #DField { Anchor: (Full: 0); }
             Group #DPat { Anchor: (Full: 0); }
-            Group #DEmb { Anchor: (Full: 0); }
+            Group #DEmb { Anchor: (Left: 24, Right: 24, Top: 40, Bottom: 40); }
             Group { Anchor: (Full: 0); Background: "Guild/Banner/Shade.png"; }
             Group { Anchor: (Full: 0); Background: "Guild/Banner/Trim.png"; }
           }
@@ -107,7 +107,7 @@ $T.@CodexScreen {
             Group #PBanner { Anchor: (Width: 256, Height: 320);
               Group #PField { Anchor: (Full: 0); }
               Group #PPat { Anchor: (Full: 0); }
-              Group #PEmb { Anchor: (Full: 0); }
+              Group #PEmb { Anchor: (Left: 48, Right: 48, Top: 80, Bottom: 80); }
               Group { Anchor: (Full: 0); Background: "Guild/Banner/Shade.png"; }
               Group { Anchor: (Full: 0); Background: "Guild/Banner/Trim.png"; }
             }
@@ -131,7 +131,7 @@ $T.@CodexScreen {
           Group #SBanner { Anchor: (Width: 96, Height: 120);
             Group #SField { Anchor: (Full: 0); }
             Group #SPat { Anchor: (Full: 0); }
-            Group #SEmb { Anchor: (Full: 0); }
+            Group #SEmb { Anchor: (Left: 18, Right: 18, Top: 30, Bottom: 30); }
             Group { Anchor: (Full: 0); Background: "Guild/Banner/Shade.png"; }
             Group { Anchor: (Full: 0); Background: "Guild/Banner/Trim.png"; }
           }

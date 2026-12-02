@@ -9,7 +9,7 @@ Button #FRow { Anchor: (Height: 56, Bottom: 4); Padding: (Horizontal: 14); Layou
     Group #RGBanner { Anchor: (Width: 22, Height: 28, Top: 14, Right: 8);
       Group #RGField { Anchor: (Full: 0); }
       Group #RGPat { Anchor: (Full: 0); }
-      Group #RGEmb { Anchor: (Full: 0); }
+      Group #RGEmb { Anchor: (Left: 4, Right: 4, Top: 7, Bottom: 7); }
       Group { Anchor: (Full: 0); Background: "Guild/Banner/Trim.png"; }
     }
     Label #RGuild { FlexWeight: 1; Style: (FontSize: 14, TextColor: #b5c3b8, VerticalAlignment: Center); }
