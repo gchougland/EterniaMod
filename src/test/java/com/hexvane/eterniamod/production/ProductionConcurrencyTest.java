@@ -139,6 +139,31 @@ class ProductionConcurrencyTest {
         hud.refresh(null); // An empty refresh must not obtain a connection.
     }
 
+    @Test void guildTrackerRefreshSeesHousingLocksWithoutOpeningStorage() {
+        var offline = new AtomicBoolean();
+        var memory = new InMemoryStore();
+        var services = new EterniaServices(new TransactionalStore() {
+            public <T> T transaction(java.util.function.Function<Transaction, T> work) {
+                assertFalse(offline.get(), "The production tracker opened storage");
+                return memory.transaction(work);
+            }
+        });
+        var player = UUID.randomUUID();
+        services.accounts().recordAuthenticatedLogin(player, "StationTester");
+        var guild = services.guilds().create(player, "Station Guild", "tracker-regression");
+        var visitor = new StationHudAccess.Visitor(Owner.guild(guild.id()), UUID.randomUUID(), player);
+        var hud = new StationHudAccess();
+        offline.set(true);
+        assertFalse(hud.visible(visitor));
+        hud.refresh(services);
+        assertTrue(hud.visible(visitor));
+        offline.set(false);
+        services.journal().prepare(UUID.randomUUID(), "MOVE", visitor.owner(), visitor.plot().toString());
+        offline.set(true);
+        hud.refresh(services);
+        assertFalse(hud.visible(visitor));
+    }
+
     @Test void waitingForPostgresDoesNotBlockWorldReadsOrStationChanges() throws Exception {
         String url = System.getenv("ETERNIA_TEST_DATABASE_URL");
         assumeTrue(url != null && "true".equals(System.getenv("ETERNIA_TEST_DATABASE_ALLOW_WRITES")));
@@ -179,9 +204,9 @@ class ProductionConcurrencyTest {
                 while (station.dirty && System.nanoTime() < until) Thread.sleep(1);
                 assertFalse(station.dirty);
                 assertFalse(save.isDone());
-                assertFalse(refresh.isDone());
+                refresh.get(2, TimeUnit.SECONDS);
                 pool.submit(() -> {
-                    assertFalse(hud.visible(visitor));
+                    assertTrue(hud.visible(visitor));
                     synchronized (station) { row.progress.level = 7; station.dirty = true; }
                 }).get(2, TimeUnit.SECONDS);
                 release.countDown();

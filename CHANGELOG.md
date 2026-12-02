@@ -132,6 +132,8 @@
 
 ### Fixed
 
+- The production tracker now reflects changes to guild station access on its next refresh.
+
 - Joining the server or using a Home Portal now takes you to your chosen home plot.
 
 - Visiting a friend from the Journal now takes you to their chosen home plot. Travel stops if their plot moves or they withdraw access before you leave.

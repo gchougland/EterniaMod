@@ -67,6 +67,14 @@ public final class HousingAccess {
         return canUseStation(services, owner, property, player, "housing.prop.place");
     }
 
+    /** Display-only check for the tracker, using the latest committed roles and housing locks. */
+    public static boolean canTrackStationsNow(EterniaServices services, Owner owner, UUID property, UUID player) {
+        if (!needsStationAccessCheck(owner, player) || lockedNow(services, owner, property)) return false;
+        return permittedNow(services, owner, player, "housing.prop.place")
+            || owner.kind() == Owner.Kind.GUILD && (permittedNow(services, owner, player, GuildService.BOOST_STATIONS)
+                || permittedNow(services, owner, player, GuildService.COLLECT_STATIONS));
+    }
+
     public static boolean canUseStation(EterniaServices services, Owner owner, UUID property, UUID player, String guildCapability) {
         String capability = owner != null && owner.kind() == Owner.Kind.GUILD ? guildCapability : "housing.prop.place";
         return allowed(services, owner, property, player, capability, false, false);
