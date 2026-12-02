@@ -156,6 +156,9 @@ class PlaytestServiceTest {
         var expected=new PlaytestService.LaunchPreview(400,100,80,10,25,1,1);
         assertEquals(expected,PlaytestService.previewLaunch(store));
         assertEquals(expected,PlaytestService.previewLaunch(store));
+        assertEquals(DomainException.Code.INVALID_STATE,
+            assertThrows(DomainException.class, () -> PlaytestService.wipeForBeta(store, Instant.now())).code());
+        assertEquals(expected,PlaytestService.previewLaunch(store));
         assertEquals(100,services.economy().balance(Owner.player(tester)).reserved());
         assertFalse(services.playtest().isAlphaTester(tester));
     }
@@ -178,6 +181,7 @@ class PlaytestServiceTest {
         var preview = PlaytestService.previewLaunch(store);
         assertEquals(changes.size(), preview.betaClaims());
         assertEquals(changes.size(), preview.incompleteClaims());
+        assertThrows(DomainException.class, () -> PlaytestService.wipeForBeta(store, Instant.now()));
         assertEquals(preview, PlaytestService.previewLaunch(store));
     }
 

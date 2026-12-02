@@ -21,6 +21,8 @@ The regular `runServer` and `runServerNoSync` tasks also default to local file s
 
 Server shutdown never copies build resources back into source. `syncAssets` is manual only, for deliberately importing in-game asset edits; it can overwrite newer source changes. Compare and preserve those edits before running it.
 
+Before rehearsing the alpha reset, back up both the database and the world files. Run `/e admin playtest launchpreview` to check beta reward claims. The wipe checks those records again and refuses to clear progress if a grant or receipt is missing or inconsistent. A placed decoration can legitimately have zero copies available. The alpha wipe adds existing accounts to the alpha tester list, so it must not be used for the beta to launch transition.
+
 `runServerLocal -PnativeSmoke` uses offline authentication in a fresh directory under `build/native-smoke/` and runs headless native housing acceptance checks before shutting down; it is not a client playtest server. Both tasks require the installed Hytale server and Java 25. See the guide for the existing Gradle cache override on this machine.
 
 The website has an admin-only prefab workshop with a native 3D viewer, screenshot/transparent-icon rendering, and native catalog export. Local fixtures work before registering Eternia's new Hytale OAuth client. Production needs its own OAuth credentials, PostgreSQL, a private game bridge, and configured Tebex products.

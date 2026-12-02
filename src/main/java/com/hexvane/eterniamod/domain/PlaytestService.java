@@ -44,17 +44,19 @@ public final class PlaytestService extends DomainSupport {
             }
             for(var wallet:tx.scan(GuildCrownService.WALLET))guild=Math.addExact(guild,wallet.number("balance"));
             var claims=tx.scan(SeasonService.BETA_CLAIMS);
-            var ids=claims.stream().map(TransactionalStore.Row::key).toList();
-            var grants=tx.findAll("grant",ids);
-            var receipts=tx.findAll("grant_receipt",ids);
-            int incomplete=0;
-            for(var claim:claims){
-                var grant=grants.get(claim.key());
-                var receipt=receipts.get(claim.key());
-                if (!matchingRewardRecords(claim, grant, receipt)) incomplete++;
-            }
-            return new LaunchPreview(coins,reserved,crowns,owed,guild,claims.size(),incomplete);
+            return new LaunchPreview(coins,reserved,crowns,owed,guild,claims.size(),incompleteClaims(tx,claims));
         });
+    }
+
+    private static int incompleteClaims(TransactionalStore.Transaction tx, List<TransactionalStore.Row> claims) {
+        if (claims.isEmpty()) return 0;
+        var ids = claims.stream().map(TransactionalStore.Row::key).toList();
+        var grants = tx.findAll("grant",ids);
+        var receipts = tx.findAll("grant_receipt",ids);
+        int incomplete = 0;
+        for (var claim : claims)
+            if (!matchingRewardRecords(claim, grants.get(claim.key()), receipts.get(claim.key()))) incomplete++;
+        return incomplete;
     }
 
     private static boolean matchingRewardRecords(TransactionalStore.Row claim, TransactionalStore.Row grant,
@@ -147,6 +149,10 @@ public final class PlaytestService extends DomainSupport {
      */
     public static Report wipeForBeta(TransactionalStore store, java.time.Instant now) {
         return store.transaction(tx -> {
+            var claims = tx.scan(SeasonService.BETA_CLAIMS);
+            if (incompleteClaims(tx, claims) != 0)
+                throw new DomainException(DomainException.Code.INVALID_STATE,
+                    "Beta reward records are missing or inconsistent. Restore the records before resetting.");
             for (var account : tx.scan("account")) {
                 if (tx.find(ALPHA_TESTERS, account.key()).isEmpty())
                     tx.save(ALPHA_TESTERS, account.key(), 0, Map.of("name", account.value("name"), "firstSeen", now.toString()));
