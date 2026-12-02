@@ -121,6 +121,246 @@
       "contentId": "eternia:currency/crowns",
       "kind": "QUANTITY",
       "quantity": 75
+    },
+    {
+      "track": "FREE",
+      "level": 3,
+      "index": 0,
+      "contentId": "eternia:prop/welcome_mat",
+      "kind": "QUANTITY",
+      "quantity": 1
+    },
+    {
+      "track": "FREE",
+      "level": 8,
+      "index": 0,
+      "contentId": "eternia:prop/plant_pot",
+      "kind": "QUANTITY",
+      "quantity": 1
+    },
+    {
+      "track": "FREE",
+      "level": 20,
+      "index": 0,
+      "contentId": "eternia:prop/short_bookshelf",
+      "kind": "QUANTITY",
+      "quantity": 1
+    },
+    {
+      "track": "FREE",
+      "level": 25,
+      "index": 0,
+      "contentId": "eternia:title/kweebec_friend",
+      "kind": "UNLOCK",
+      "quantity": 1
+    },
+    {
+      "track": "PAID",
+      "level": 2,
+      "index": 0,
+      "contentId": "eternia:prop/crates",
+      "kind": "QUANTITY",
+      "quantity": 1
+    },
+    {
+      "track": "PAID",
+      "level": 3,
+      "index": 0,
+      "contentId": "eternia:prop/hanging_backpack",
+      "kind": "QUANTITY",
+      "quantity": 1
+    },
+    {
+      "track": "PAID",
+      "level": 4,
+      "index": 0,
+      "contentId": "eternia:prop/cleaning_supplies",
+      "kind": "QUANTITY",
+      "quantity": 1
+    },
+    {
+      "track": "PAID",
+      "level": 5,
+      "index": 0,
+      "contentId": "eternia:prop/corner_table",
+      "kind": "QUANTITY",
+      "quantity": 1
+    },
+    {
+      "track": "PAID",
+      "level": 6,
+      "index": 0,
+      "contentId": "eternia:prop/cozy_counter",
+      "kind": "QUANTITY",
+      "quantity": 1
+    },
+    {
+      "track": "PAID",
+      "level": 7,
+      "index": 0,
+      "contentId": "eternia:prop/kweebec_nightstand",
+      "kind": "QUANTITY",
+      "quantity": 1
+    },
+    {
+      "track": "PAID",
+      "level": 8,
+      "index": 0,
+      "contentId": "eternia:prop/stone_counter",
+      "kind": "QUANTITY",
+      "quantity": 1
+    },
+    {
+      "track": "PAID",
+      "level": 9,
+      "index": 0,
+      "contentId": "eternia:prop/cozy_table",
+      "kind": "QUANTITY",
+      "quantity": 1
+    },
+    {
+      "track": "PAID",
+      "level": 11,
+      "index": 0,
+      "contentId": "eternia:prop/cozy_bookshelf",
+      "kind": "QUANTITY",
+      "quantity": 1
+    },
+    {
+      "track": "PAID",
+      "level": 12,
+      "index": 0,
+      "contentId": "eternia:prop/cozy_desk",
+      "kind": "QUANTITY",
+      "quantity": 1
+    },
+    {
+      "track": "PAID",
+      "level": 13,
+      "index": 0,
+      "contentId": "eternia:prop/crates",
+      "kind": "QUANTITY",
+      "quantity": 2
+    },
+    {
+      "track": "PAID",
+      "level": 14,
+      "index": 0,
+      "contentId": "eternia:prop/wall_axes",
+      "kind": "QUANTITY",
+      "quantity": 1
+    },
+    {
+      "track": "PAID",
+      "level": 15,
+      "index": 0,
+      "contentId": "eternia:prop/cozy_kitchen",
+      "kind": "QUANTITY",
+      "quantity": 1
+    },
+    {
+      "track": "PAID",
+      "level": 16,
+      "index": 0,
+      "contentId": "eternia:prop/cozy_counter",
+      "kind": "QUANTITY",
+      "quantity": 2
+    },
+    {
+      "track": "PAID",
+      "level": 17,
+      "index": 0,
+      "contentId": "eternia:prop/hanging_backpack",
+      "kind": "QUANTITY",
+      "quantity": 2
+    },
+    {
+      "track": "PAID",
+      "level": 18,
+      "index": 0,
+      "contentId": "eternia:prop/corner_table",
+      "kind": "QUANTITY",
+      "quantity": 2
+    },
+    {
+      "track": "PAID",
+      "level": 19,
+      "index": 0,
+      "contentId": "eternia:prop/stone_kitchen",
+      "kind": "QUANTITY",
+      "quantity": 1
+    },
+    {
+      "track": "PAID",
+      "level": 21,
+      "index": 0,
+      "contentId": "eternia:prop/kweebec_nightstand",
+      "kind": "QUANTITY",
+      "quantity": 2
+    },
+    {
+      "track": "PAID",
+      "level": 22,
+      "index": 0,
+      "contentId": "eternia:prop/stone_counter",
+      "kind": "QUANTITY",
+      "quantity": 2
+    },
+    {
+      "track": "PAID",
+      "level": 23,
+      "index": 0,
+      "contentId": "eternia:prop/cozy_bookshelf",
+      "kind": "QUANTITY",
+      "quantity": 2
+    },
+    {
+      "track": "PAID",
+      "level": 24,
+      "index": 0,
+      "contentId": "eternia:prop/cozy_table",
+      "kind": "QUANTITY",
+      "quantity": 2
+    },
+    {
+      "track": "PAID",
+      "level": 25,
+      "index": 0,
+      "contentId": "eternia:title/of_the_trork_warband",
+      "kind": "UNLOCK",
+      "quantity": 1
+    },
+    {
+      "track": "PAID",
+      "level": 26,
+      "index": 0,
+      "contentId": "eternia:prop/cleaning_supplies",
+      "kind": "QUANTITY",
+      "quantity": 2
+    },
+    {
+      "track": "PAID",
+      "level": 27,
+      "index": 0,
+      "contentId": "eternia:prop/wall_axes",
+      "kind": "QUANTITY",
+      "quantity": 2
+    },
+    {
+      "track": "PAID",
+      "level": 28,
+      "index": 0,
+      "contentId": "eternia:prop/cozy_desk",
+      "kind": "QUANTITY",
+      "quantity": 2
+    },
+    {
+      "track": "PAID",
+      "level": 29,
+      "index": 0,
+      "contentId": "eternia:prop/cozy_furniture_bench",
+      "kind": "QUANTITY",
+      "quantity": 1
     }
   ],
   "quests": [

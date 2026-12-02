@@ -93,18 +93,21 @@ public final class SeasonHall {
         fillBanner(c, "#PassBanner[0]", focus);
         int levels = Math.max(1, focus.maxLevel());
         c.set("#TrackTitle.Text", "All " + levels + " levels");
-        c.set("#TrackHint.Text", SeasonService.BETA_PASS.equals(focus.id()) ? "Every beta reward is free and yours to keep." : "Free rewards above the line, premium below");
-        int markerCenter = center(Math.max(1, focus.level()), levels);
-        bar(c, "#TrackFill", "#TrackRest", focus.level() == 0 ? 0 : markerCenter + 14, TRACK_WIDTH);
+        int width = trackWidth(screen.tiles());
+        String hint = SeasonService.BETA_PASS.equals(focus.id()) ? "Every beta reward is free and yours to keep." : "Free above, premium below.";
+        c.set("#TrackHint.Text", width > TRACK_WIDTH ? hint + " Scroll across to see more rewards." : hint);
+        c.setObject("#TrackArea.Anchor", UiAnchors.size(width, 290));
+        int markerCenter = center(Math.max(1, focus.level()), levels, width);
+        bar(c, "#TrackFill", "#TrackRest", focus.level() == 0 ? 0 : markerCenter + 14, width);
         c.setObject("#TrackMarker.Anchor", box(markerCenter - 14, 125, 28, 28));
         c.set("#TrackMarker.Visible", focus.level() > 0);
         for (int level = 1; level <= levels; level++) {
             if (level != 1 && level % 5 != 0 && level != levels) continue;
             String color = level <= focus.level() ? "#f0e8d5" : "#b5c3b8";
-            c.appendInline("#TrackMarks", "Label { Anchor: (Left: " + (center(level, levels) - 20) + ", Top: 150, Width: 40, Height: 18); Text: \"" + level
+            c.appendInline("#TrackMarks", "Label { Anchor: (Left: " + (center(level, levels, width) - 20) + ", Top: 150, Width: 40, Height: 18); Text: \"" + level
                 + "\"; Style: (FontSize: 12, TextColor: " + color + ", RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center); }");
         }
-        int[] free = place(screen.tiles(), true, levels), paid = place(screen.tiles(), false, levels);
+        int[] free = place(screen.tiles(), true, levels, width), paid = place(screen.tiles(), false, levels, width);
         int freeIndex = 0, paidIndex = 0;
         Tile spotlight = null, upcoming = null;
         for (int i = 0; i < screen.tiles().size(); i++) {
@@ -169,21 +172,27 @@ public final class SeasonHall {
         c.set(selector + " #BanBadge.Text", banner.ready() + " to claim");
     }
 
+    static int trackWidth(List<Tile> tiles) {
+        int free = (int) tiles.stream().filter(Tile::free).count();
+        int largestRow = Math.max(free, tiles.size() - free);
+        return Math.max(TRACK_WIDTH, largestRow * (TILE_WIDTH + 4) - 4);
+    }
+
     /** Where each tile of one track sits: under its level, nudged apart so tiles never overlap. */
-    static int[] place(List<Tile> tiles, boolean free, int levels) {
+    static int[] place(List<Tile> tiles, boolean free, int levels, int width) {
         var lefts = new ArrayList<Integer>();
-        for (Tile tile : tiles) if (tile.free() == free) lefts.add(Math.max(0, Math.min(TRACK_WIDTH - TILE_WIDTH, center(tile.level(), levels) - TILE_WIDTH / 2)));
+        for (Tile tile : tiles) if (tile.free() == free) lefts.add(Math.max(0, Math.min(width - TILE_WIDTH, center(tile.level(), levels, width) - TILE_WIDTH / 2)));
         int[] result = lefts.stream().mapToInt(Integer::intValue).toArray();
         for (int i = 1; i < result.length; i++) result[i] = Math.max(result[i], result[i - 1] + TILE_WIDTH + 4);
         for (int i = result.length - 1; i >= 0; i--) {
-            int limit = i == result.length - 1 ? TRACK_WIDTH - TILE_WIDTH : result[i + 1] - TILE_WIDTH - 4;
+            int limit = i == result.length - 1 ? width - TILE_WIDTH : result[i + 1] - TILE_WIDTH - 4;
             result[i] = Math.max(0, Math.min(result[i], limit));
         }
         return result;
     }
 
-    static int center(int level, int levels) {
-        return levels <= 1 ? TRACK_WIDTH / 2 : 14 + Math.round((level - 1) * (TRACK_WIDTH - 28f) / (levels - 1));
+    static int center(int level, int levels, int width) {
+        return levels <= 1 ? width / 2 : 14 + Math.round((level - 1) * (width - 28f) / (levels - 1));
     }
 
     private static Anchor box(int left, int top, int width, int height) {

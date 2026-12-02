@@ -39,7 +39,7 @@ class SeasonCatalogCompatibilityTest {
             services.seasons().register(released);services.accounts().recordAuthenticatedLogin(actor,"SeasonTest");
             services.seasons().select(actor,SEASON);
             services.seasons().recordActivity(new SeasonService.Activity(UUID.randomUUID(),actor,
-                SeasonService.ActivityKind.KILL,"Skeleton",1,2000,"test-kill",true));
+                SeasonService.ActivityKind.KILL,"Skeleton",1,6000,"test-kill",true));
             services.seasons().claimReward(actor,SEASON,reward.track(),reward.level(),reward.index());
             progress=services.seasons().progress(actor);quests=services.seasons().quests(actor,SEASON);
             definition=season(store);balance=services.economy().balance(Owner.player(actor)).available();
@@ -47,7 +47,7 @@ class SeasonCatalogCompatibilityTest {
         try(var store=new LocalFileStore(file)) {
             var services=new EterniaServices(store,clock,UUID::randomUUID);
             GameplayContent.load(services,data);GameplayContent.load(services,data);
-            // Startup may only add the planned Foundations rewards (the extra production hexagon, 2026-11-19); every
+            // Startup may only add the published Foundations rewards; every
             // released field (thresholds, quests and the rewards already claimable) stays as it was.
             var after=season(store);
             var before=new java.util.TreeMap<>(definition.fields());var now=new java.util.TreeMap<>(after.fields());
@@ -59,6 +59,9 @@ class SeasonCatalogCompatibilityTest {
             assertEquals(balance,services.economy().balance(Owner.player(actor)).available());
             services.seasons().claimReward(actor,SEASON,reward.track(),reward.level(),reward.index());
             assertEquals(reward.quantity(),services.ownership().available(Owner.player(actor),reward.contentId()));
+            var newReward = services.seasons().claimReward(actor, SEASON, SeasonService.Track.FREE, 3, 0);
+            assertEquals("eternia:prop/welcome_mat", newReward.contentId());
+            assertEquals(1, services.ownership().available(Owner.player(actor), newReward.contentId()));
         }
     }
 

@@ -166,16 +166,32 @@ public final class SeasonService extends DomainSupport {
         String escaped=value.replace("\r","\\r").replace("\n","\\n").replace("\t","\\t");
         return escaped.length()>240?escaped.substring(0,240)+"...":escaped;
     }
-    /** Additions with independent claim receipts. Previously released rewards must still match exactly. */
-    private static final List<Reward> FOUNDATIONS_ADDITIONS=List.of(
-        new Reward(Track.PAID,1,1,"eternia:wearable/prowl_shirt",OwnershipService.Kind.UNLOCK,1),
-        new Reward(Track.FREE,10,0,"eternia:plot/production_bonus",OwnershipService.Kind.CAPABILITY,1),
-        new Reward(Track.FREE,15,1,PremiumService.CROWNS,OwnershipService.Kind.QUANTITY,25),
-        new Reward(Track.PAID,20,1,PremiumService.CROWNS,OwnershipService.Kind.QUANTITY,75));
+    /** Only the shipped reward schedule can upgrade existing Foundations claims. */
+    private static final class Foundations {
+        static final Set<Reward> REWARDS = bundledRewards();
+        private static final Set<Integer> ORIGINAL_FREE = Set.of(1, 5, 15, 30);
+        private static final Set<Integer> ORIGINAL_PAID = Set.of(1, 10, 30);
+
+        private static Set<Reward> bundledRewards() {
+            try (var input = Objects.requireNonNull(SeasonService.class.getResourceAsStream(
+                    "/Server/EterniaMod/Seasons/foundations.json"));
+                 var reader = new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8)) {
+                return Set.copyOf(new com.google.gson.Gson().fromJson(reader, Definition.class).rewards());
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+
+        // These seven slots existed before the first additive migration.
+        static boolean originalSlot(Reward reward) {
+            if (reward.index() != 0) return false;
+            return (reward.track() == Track.FREE ? ORIGINAL_FREE : ORIGINAL_PAID).contains(reward.level());
+        }
+    }
     private static void addFoundationsRewards(Definition definition,Map<String,String> old,Map<String,String> next){
         if(!definition.id.equals("eternia:foundations"))return;
-        if(FOUNDATIONS_ADDITIONS.stream().anyMatch(a->definition.rewards.stream().filter(a::equals).count()!=1))return;
-        var base=definition.rewards.stream().filter(r->!FOUNDATIONS_ADDITIONS.contains(r)).toList();
+        if(!Foundations.REWARDS.equals(Set.copyOf(definition.rewards)))return;
+        var base=definition.rewards.stream().filter(Foundations::originalSlot).toList();
         var stored=rewardSet(old);
         var required=rewardSet(encode(new Definition(definition.id,definition.name,definition.thresholds,base,definition.quests)));
         if(!stored.containsAll(required)||!rewardSet(next).containsAll(stored))return;

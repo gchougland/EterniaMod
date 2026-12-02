@@ -9,19 +9,25 @@ class SeasonHallTest {
     private static SeasonHall.Tile tile(int level, boolean free) { return new SeasonHall.Tile(level, free, "Reward", "", "locked", ""); }
 
     @Test void tilesOnOneTrackNeverOverlapAndStayOnTheTrack() {
-        var tiles = List.of(tile(1, false), tile(1, false), tile(2, false), tile(10, true), tile(29, false), tile(30, false), tile(30, false));
-        int[] paid = SeasonHall.place(tiles, false, 30);
-        assertEquals(6, paid.length);
+        var tiles = new ArrayList<SeasonHall.Tile>();
+        tiles.add(tile(1, false));
+        for (int level = 1; level <= 30; level++) {
+            tiles.add(tile(level, false));
+            if (level % 5 == 0) tiles.add(tile(level, true));
+        }
+        int width = SeasonHall.trackWidth(tiles);
+        int[] paid = SeasonHall.place(tiles, false, 30, width);
+        assertEquals(31, paid.length);
         for (int i = 0; i < paid.length; i++) {
-            assertTrue(paid[i] >= 0 && paid[i] + SeasonHall.TILE_WIDTH <= SeasonHall.TRACK_WIDTH, "tile " + i + " left the track");
+            assertTrue(paid[i] >= 0 && paid[i] + SeasonHall.TILE_WIDTH <= width, "tile " + i + " left the track");
             if (i > 0) assertTrue(paid[i] >= paid[i - 1] + SeasonHall.TILE_WIDTH, "tiles " + (i - 1) + " and " + i + " overlap");
         }
     }
 
     @Test void levelsSpanTheWholeTrack() {
-        assertEquals(14, SeasonHall.center(1, 30));
-        assertEquals(SeasonHall.TRACK_WIDTH - 14, SeasonHall.center(30, 30));
-        assertEquals(SeasonHall.TRACK_WIDTH / 2, SeasonHall.center(1, 1));
+        assertEquals(14, SeasonHall.center(1, 30, SeasonHall.TRACK_WIDTH));
+        assertEquals(SeasonHall.TRACK_WIDTH - 14, SeasonHall.center(30, 30, SeasonHall.TRACK_WIDTH));
+        assertEquals(SeasonHall.TRACK_WIDTH / 2, SeasonHall.center(1, 1, SeasonHall.TRACK_WIDTH));
     }
 
     @Test void everyPassStyleHasItsBannerArt() {

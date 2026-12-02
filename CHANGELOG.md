@@ -4,6 +4,8 @@
 
 ### Added
 
+- Foundations now has a reward at every paid level and new free rewards, including the Kweebec Friend title.
+
 - Houses, additions and production buildings can reach up to 49 blocks above your plot's ground.
 
 - Claim 25 Crowns at level 15 on the free Foundations pass track and 75 at level 20 on the paid track.

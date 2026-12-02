@@ -17,7 +17,8 @@ Group { Anchor: (Height: 30, Bottom: 6); LayoutMode: Left;
 Label #TrackTitle { FlexWeight: 1; Style: @CardTitle; }
 Label #TrackHint { Anchor: (Width: 520); Style: (...$T.@MutedStyle, HorizontalAlignment: End, VerticalAlignment: Center); }
 }
-Group #TrackArea { FlexWeight: 1; Anchor: (Width: 900);
+Group { FlexWeight: 1; LayoutMode: LeftScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle;
+Group #TrackArea { Anchor: (Width: 900, Height: 290);
 Group #TrackMarks { Anchor: (Full: 0); }
 Group { Anchor: (Left: 0, Right: 0, Top: 132, Height: 14); Padding: (Full: 1); LayoutMode: Left; Background: #45615d;
 Group #TrackFill { FlexWeight: 1; Background: $T.@Primary; }
@@ -25,6 +26,7 @@ Group #TrackRest { FlexWeight: 1; Background: #101e22; }
 }
 Group #TrackMarker { Anchor: (Left: 0, Top: 125, Width: 28, Height: 28); Background: "SeasonArt/Marker.png"; }
 Group #TrackTiles { Anchor: (Full: 0); }
+}
 }
 }
 Group { FlexWeight: 1; LayoutMode: Left;
