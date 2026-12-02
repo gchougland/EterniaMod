@@ -1,0 +1,9 @@
+$T = "Theme/Citadel.ui";
+Group {
+  Anchor: (Bottom: 168, Width: 442, Height: 72);
+  Background: $T.@JournalPanelSurface;
+  Padding: (Horizontal: 16, Vertical: 8);
+  LayoutMode: Top;
+  Label { Anchor: (Height: 24); Text: "Return to house placement"; Style: (FontSize: 17, TextColor: #d8b66b, RenderBold: true, HorizontalAlignment: Center); }
+  Label #ReturnHint { FlexWeight: 1; Style: (FontSize: 15, TextColor: #f0e8d5, HorizontalAlignment: Center, VerticalAlignment: Center); }
+}

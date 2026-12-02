@@ -17,6 +17,10 @@ public final class BuildingPlacementSession implements PrefabPreviewCacheHolder 
     private Vector3i anchor;
 
     private int rotationSteps;
+    private volatile boolean walkingPreview;
+
+    public boolean isWalkingPreview() { return walkingPreview; }
+    public void setWalkingPreview(boolean walking) { walkingPreview = walking; }
 
     @Nonnull
     private String buildingId;

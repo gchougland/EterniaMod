@@ -25,7 +25,9 @@ final class JournalKey implements AutoCloseable {
 
     JournalKey() { filter = PacketAdapters.registerInbound((PlayerPacketFilter) this::intercept); }
 
-    static boolean opensJournal(boolean mayChangeGameMode, boolean crouching) { return !mayChangeGameMode || crouching; }
+    static boolean opensJournal(boolean mayChangeGameMode, boolean crouching, boolean walkingPreview) {
+        return walkingPreview || !mayChangeGameMode || crouching;
+    }
 
     /** Runs on the network thread, where the store cannot be read, so crouching is followed from the movement packets. The page itself opens on the player's world thread. */
     private boolean intercept(PlayerRef player, Packet packet) {
@@ -35,7 +37,9 @@ final class JournalKey implements AutoCloseable {
         }
         if (!(packet instanceof ChatMessage chat) || chat.message == null || !KEY_COMMANDS.contains(chat.message)) return false;
         AbstractCommand gameMode = CommandManager.get().resolveCommand("gm");
-        if (!opensJournal(gameMode != null && gameMode.hasPermission(player), crouching.contains(player.getUuid()))) return false;
+        var placement = com.hexvane.eterniamod.placement.BuildingPlacementSessions.get(player.getUuid());
+        if (!opensJournal(gameMode != null && gameMode.hasPermission(player), crouching.contains(player.getUuid()),
+                placement != null && placement.isWalkingPreview())) return false;
         var ref = player.getReference();
         if (ref == null || !ref.isValid()) return true;
         var store = ref.getStore();

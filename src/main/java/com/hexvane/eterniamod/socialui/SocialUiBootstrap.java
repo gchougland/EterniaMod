@@ -88,6 +88,10 @@ public final class SocialUiBootstrap {
     /** The game mode key: opens the Journal, or closes it when it is already open. */
     static void toggleJournal(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
         Player component = store.getComponent(ref, Player.getComponentType());
+        var placement = com.hexvane.eterniamod.placement.BuildingPlacementSessions.get(player.getUuid());
+        if (component != null && component.getPageManager().getCustomPage() == null
+                && placement != null && placement.isWalkingPreview() && placement.getWorld() == store.getExternalData().getWorld()
+                && com.hexvane.eterniamod.housing.HousingInventory.resume(EterniaModPlugin.get(), ref, store, player)) return;
         if (component != null && component.getPageManager().getCustomPage() instanceof EterniaServicesPage page && page.isJournal()) { page.closeJournal(); return; }
         openJournal(ref, store, player);
     }

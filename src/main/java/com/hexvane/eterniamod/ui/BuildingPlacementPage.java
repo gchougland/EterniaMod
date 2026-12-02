@@ -19,6 +19,7 @@ import com.hexvane.eterniamod.placement.BuildingPlacementSnapUtil;
 import com.hexvane.eterniamod.placement.BuildingPlacementValidator;
 import com.hexvane.eterniamod.placement.BuildingPlacementWireframeOverlay;
 import com.hexvane.eterniamod.placement.PlotFootprintUtil;
+import com.hexvane.eterniamod.placement.HousePreviewHud;
 import com.hexvane.eterniamod.prefab.PrefabResolveUtil;
 import com.hypixel.hytale.codec.Codec;
 import com.hypixel.hytale.codec.KeyedCodec;
@@ -29,6 +30,7 @@ import com.hypixel.hytale.protocol.packets.interface_.CustomPageLifetime;
 import com.hypixel.hytale.protocol.packets.interface_.CustomUIEventBindingType;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.entity.UUIDComponent;
+import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.prefab.selection.buffer.PrefabBufferUtil;
 import com.hypixel.hytale.server.core.prefab.selection.buffer.impl.IPrefabBuffer;
@@ -102,6 +104,10 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
         @Nonnull Store<EntityStore> store
     ) {
         commandBuilder.append("EterniaMod/BuildingPlacementPage.ui");bindHome(eventBuilder);
+        session.setWalkingPreview(false);
+        HousePreviewHud.hide(store.getComponent(ref, Player.getComponentType()), playerRef);
+        commandBuilder.set("#WalkAround.TextSpans", Message.translation(MSG_UI + ".walkAround"));
+        commandBuilder.set("#WalkMenuHint.TextSpans", Message.translation(MSG_UI + ".walkMenuHint"));
         applyLocalization(commandBuilder);
         EterniaModPlugin plugin = EterniaModPlugin.get();
         BuildingDefinition def =
@@ -118,6 +124,7 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
         String problem=plot==null||def==null?"unavailable":BuildingPlacementValidator.preview(store.getExternalData().getWorld(),manager,plot,playerRef.getUuid(),sign,session.getPrefabYaw(),def,plugin);
         commandBuilder.set("#Details.TextSpans",problem==null?Message.raw("Ready to place. You can adjust the position or rotate the house before confirming."):com.hexvane.eterniamod.placement.PlacementText.message(problem));
         bind(eventBuilder,"#FindValidPosition","FindValidPosition");
+        bind(eventBuilder, "#WalkAround", "WalkAround");
         commandBuilder.set("#PlotTypeDropdown.Visible", false);
         commandBuilder.set("#PlotTypeLabel.Visible", false);
         commandBuilder.set("#MoveConfirmGroup.Visible", false);
@@ -211,6 +218,19 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
         }
         float yawRad = BuildingPlacementNudgeUtil.getPlayerYawRadians(ref, store);
         switch (data.action) {
+            case "WalkAround" -> {
+                store.getExternalData().getWorld().execute(() -> {
+                    if (!ref.isValid() || isDismissed() || BuildingPlacementSessions.get(playerRef.getUuid()) != session) return;
+                    // Closing just the controls gives movement and mouse look back to the client.
+                    // The client prefab and its world-space anchor belong to the unfinished placement.
+                    session.setWalkingPreview(true);
+                    BuildingPlacementCameraUtil.resetToPlayerCamera(playerRef);
+                    close();
+                    HousePreviewHud.show(store.getComponent(ref, Player.getComponentType()), playerRef);
+                    playerRef.sendMessage(Message.translation(MSG_UI + ".walkHint"));
+                });
+                return;
+            }
             case "MoveXm" ->
                 BuildingPlacementNudgeUtil.nudgeHorizontal(
                     session, birdsEyeEnabled, yawRad, BuildingPlacementNudgeUtil.Horizontal.NEG_X

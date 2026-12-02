@@ -122,6 +122,8 @@ public final class BuildingPlacementOpenHelper {
     public static void cancelActive(@Nonnull PlayerRef playerRef, @Nonnull UUID playerUuid) {
         BuildingPlacementSession session = BuildingPlacementSessions.get(playerUuid);
         BuildingPlacementSessions.remove(playerUuid);
+        var ref = playerRef.getReference();
+        if (ref != null && ref.isValid()) HousePreviewHud.hide(ref.getStore().getComponent(ref, Player.getComponentType()), playerRef);
         BuildingPlacementClientPrefabPreview.hide(playerRef);
         BuildingPlacementWireframeOverlay.clearFor(playerRef);
         if (session != null) {

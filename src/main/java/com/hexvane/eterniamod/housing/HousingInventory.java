@@ -61,7 +61,7 @@ public final class HousingInventory {
         var building=BuildingPlacementSessions.get(player.getUuid());
         if(building!=null&&building.getWorld()==store.getExternalData().getWorld()) {
             var plot=plot(plugin,store,building.getPlotId());
-            if(plot!=null&&!plot.hasBuilding()&&HousingAccess.can(plugin,plot,player.getUuid(),"housing.structure")) {
+            if(plot!=null&&!plot.hasBuilding()&&HousingAccess.canNow(plugin,plot,player.getUuid(),"housing.structure")) {
                 store.getComponent(ref,Player.getComponentType()).getPageManager().openCustomPage(ref,store,new BuildingPlacementPage(player,building));return true;
             }
             BuildingPlacementOpenHelper.cancelActive(player,player.getUuid());

@@ -47,6 +47,7 @@ public final class BuildingPlacementPlayerRemoveSystem extends RefSystem<EntityS
         }
         PlayerRef pr = store.getComponent(ref, PlayerRef.getComponentType());
         if (pr != null) {
+            HousePreviewHud.hide(store.getComponent(ref, Player.getComponentType()), pr);
             BuildingPlacementClientPrefabPreview.hide(pr);
             BuildingPlacementWireframeOverlay.clearFor(pr);
         }

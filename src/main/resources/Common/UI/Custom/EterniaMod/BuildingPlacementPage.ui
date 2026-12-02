@@ -152,8 +152,13 @@ $T.@PageOverlay {
           Anchor: (Right: 30, Left: 11);
           Style: (...$T.@DefaultLabelStyle, VerticalAlignment: Center);
         }
+        $T.@SecondaryTextButton #WalkAround {
+          Anchor: (Width: 156, Height: 34);
+          Text: "Walk around";
+        }
       }
 
+      Label #WalkMenuHint { Anchor: (Height: 34, Bottom: 4, Width: 448); Style: (...@MutedBodyStyle); }
       Group #BirdsEyeZoomRow {
         LayoutMode: Left;
         Anchor: (Bottom: 10);
