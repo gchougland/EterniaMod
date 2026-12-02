@@ -4,6 +4,8 @@
 
 ### Added
 
+- Production seasons can now start with fresh station upgrades, Seals, and plot scores. Your stations stay on your land and your rare finds stay in your album.
+
 - Open Discoveries in your Journal Records to see the adventure caches you found and the rewards you collected.
 
 - Name your plot in My plots. Its name appears on the housing map and production leaderboards.

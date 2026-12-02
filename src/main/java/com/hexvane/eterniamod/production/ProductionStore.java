@@ -17,6 +17,40 @@ public final class ProductionStore {
 
     public ProductionStore(TransactionalStore store) { this.store = store; }
 
+    /** Called at startup, before the simulation loads its rows. Existing databases begin in season one. */
+    void startSeason(int requested) {
+        store.transaction(tx -> {
+            var marker = tx.find("production_season", "current");
+            long current = marker.map(row -> row.number("season")).orElse(1L);
+            if (requested == current) return null;
+            if (requested != current + 1) throw new IllegalArgumentException("Production season must be " + current + " or " + (current + 1));
+            for (var row : tx.scan(STATIONS)) {
+                var old = station(row);
+                var fresh = new StationRow();
+                fresh.id = old.id;
+                fresh.owner = old.owner;
+                fresh.plot = old.plot;
+                fresh.world = old.world;
+                fresh.placed = old.placed;
+                fresh.tierShown = old.tierShown;
+                fresh.progress.profession = old.progress.profession;
+                fresh.progress.finds.addAll(old.progress.finds);
+                tx.save("production_station_archive", current + "/" + row.key(), 0, row.fields());
+                tx.save(STATIONS, row.key(), row.revision(), fields(fresh));
+            }
+            for (var row : tx.scan(PLOTS)) {
+                var fresh = new PlotRow();
+                fresh.id = UUID.fromString(row.key());
+                fresh.plot.roles = row.value("roles");
+                tx.save("production_plot_archive", current + "/" + row.key(), 0, row.fields());
+                tx.save(PLOTS, row.key(), row.revision(), fields(fresh));
+            }
+            tx.save("production_season", "current", marker.map(TransactionalStore.Row::revision).orElse(0L),
+                Map.of("season", Integer.toString(requested)));
+            return null;
+        });
+    }
+
     private record PlotScore(String owner, String plot) {
         String field() { return "score." + owner + "/" + plot; }
     }

@@ -2,6 +2,12 @@
 
 The plugin and website have separate responsibilities. The Java plugin owns accounts, property slots, guild membership, entitlements, money, inventory custody, and season progress. The Express website reads account data through the authenticated private bridge and owns its admin content revisions and rendering jobs. Browser requests cannot grant game items. Aetherhaven supplies reference techniques and the requested Prowl/viewer assets; Eternia has its own packages, data, identity, and Citadel interface.
 
+## Production season rollover
+
+The first production season is 1. To advance it at a planned restart, set `ETERNIA_PRODUCTION_SEASON` to the next integer on the server. For example, set it to `2` to close season 1. Leaving the setting blank continues the saved season. Repeating the same value preserves progress. A skipped or earlier number fails startup.
+
+Before loading the production simulation, the server archives station and estate rows under the closing season and starts the next season in one database transaction. The archive keys are `<season>/<station UUID>` and `<season>/<plot UUID>` in `production_station_archive` and `production_plot_archive`. Stations keep their identity, placement and rare find albums. Plots keep their hexagon roles. Levels, tools, talents, Renown, goods, scores, Seals, estate ranks and orders start fresh. Season Pass selection and purchase windows run independently.
+
 ## Run locally
 
 For live server currency grants and the first join Coin gift, see [Admin currency commands](admin-currency.md).

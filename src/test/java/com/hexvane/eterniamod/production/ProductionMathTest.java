@@ -71,6 +71,81 @@ class ProductionMathTest {
     }
 
     @Test
+    void seasonAdvanceArchivesScoresAndKeepsAlbumsAndLandOnRepeatedBoots() {
+        var database = new com.hexvane.eterniamod.persistence.InMemoryStore();
+        var scores = new ProductionStore(database);
+        var plot = new ProductionStore.PlotRow();
+        plot.id = java.util.UUID.randomUUID();
+        plot.plot.roles = "0:0=HOUSE";
+        plot.plot.seals = 7;
+        plot.plot.estate[0] = 2;
+        scores.save(plot);
+        var mine = new ProductionStore.StationRow();
+        mine.id = java.util.UUID.randomUUID();
+        mine.placeOn("PLAYER:miner", plot.id);
+        mine.placed = true;
+        mine.world = "housing";
+        mine.progress.level = 15;
+        mine.progress.lifetime = 600;
+        mine.progress.talents.add("bounty");
+        mine.progress.finds.add("lost_lantern");
+        scores.save(mine);
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> scores.startSeason(3));
+        scores.startSeason(1);
+        assertEquals(600, scores.stations().getFirst().progress.lifetime);
+        scores.startSeason(2);
+        var fresh = scores.stations().getFirst();
+        assertTrue(fresh.placed);
+        assertEquals(plot.id, fresh.plot);
+        assertEquals("housing", fresh.world);
+        assertEquals(1, fresh.progress.level);
+        assertEquals(0, fresh.progress.lifetime);
+        assertTrue(fresh.progress.talents.isEmpty());
+        assertTrue(fresh.progress.finds.contains("lost_lantern"));
+        assertTrue(scores.leaderboard("miner").isEmpty());
+        var estate = scores.plots().getFirst().plot;
+        assertEquals(plot.plot.roles, estate.roles);
+        assertEquals(0, estate.estate[0]);
+        assertEquals(0, estate.seals);
+        database.transaction(tx -> {
+            var archived = tx.find("production_station_archive", "1/" + mine.id).orElseThrow();
+            assertEquals("600.0", archived.value("lifetime"));
+            assertEquals("7", tx.find("production_plot_archive", "1/" + plot.id).orElseThrow().value("seals"));
+            return null;
+        });
+        fresh.progress.lifetime = 23;
+        scores.save(fresh);
+        new ProductionStore(database).startSeason(2);
+        assertEquals(23, scores.stations().getFirst().progress.lifetime);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> scores.startSeason(1));
+    }
+
+    @Test
+    void seasonArchiveConflictRollsBackStationAndPlotChangesTogether() {
+        var database = new com.hexvane.eterniamod.persistence.InMemoryStore();
+        var scores = new ProductionStore(database);
+        var mine = new ProductionStore.StationRow();
+        mine.id = java.util.UUID.randomUUID();
+        mine.progress.level = 9;
+        scores.save(mine);
+        var plot = new ProductionStore.PlotRow();
+        plot.id = java.util.UUID.randomUUID();
+        plot.plot.seals = 3;
+        scores.save(plot);
+        database.transaction(tx -> tx.save("production_plot_archive", "1/" + plot.id, 0, java.util.Map.of("seals","8")));
+        org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, () -> scores.startSeason(2));
+        assertEquals(9, scores.stations().getFirst().progress.level);
+        assertEquals(3, scores.plots().getFirst().plot.seals);
+        database.transaction(tx -> {
+            assertTrue(tx.scan("production_station_archive").isEmpty());
+            assertTrue(tx.scan("production_season").isEmpty());
+            assertEquals("8", tx.find("production_plot_archive", "1/" + plot.id).orElseThrow().value("seals"));
+            return null;
+        });
+    }
+
+    @Test
     void scoresStayWhereTheyWereEarnedAcrossMovingPackingAndRestart() {
         var database = new com.hexvane.eterniamod.persistence.InMemoryStore();
         var scores = new ProductionStore(database);
