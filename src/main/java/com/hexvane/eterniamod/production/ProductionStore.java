@@ -134,6 +134,12 @@ public final class ProductionStore {
         f.put("profession", p.profession); f.put("level", Integer.toString(p.level)); f.put("peak", Integer.toString(p.peakLevel));
         f.put("renown", Integer.toString(p.renown)); f.put("purse", Double.toString(p.purse)); f.put("stockpile", Double.toString(p.stockpile));
         f.put("lifetime", Double.toString(p.lifetime)); f.put("best", Double.toString(p.bestHaul));
+        if ("miner".equals(p.profession)) {
+            for (int i = 0; i < p.oreValue.length; i++) {
+                f.put("oreValue" + i, Double.toString(p.oreValue[i]));
+                f.put("oreRank" + i, Integer.toString(p.oreRanks[i]));
+            }
+        }
         f.put("tools", p.tools[0] + "," + p.tools[1] + "," + p.tools[2] + "," + p.tools[3]);
         f.put("talents", String.join(",", p.talents)); f.put("reshuffles", Integer.toString(p.reshuffles));
         f.put("finds", String.join(",", p.finds)); f.put("waiting", String.join(",", p.waitingFinds));
@@ -156,6 +162,13 @@ public final class ProductionStore {
         p.profession = row.value("profession");
         p.level = (int) number(row, "level", 1); p.peakLevel = (int) number(row, "peak", p.level); p.renown = (int) number(row, "renown", 0);
         p.purse = real(row, "purse"); p.stockpile = real(row, "stockpile"); p.lifetime = real(row, "lifetime"); p.bestHaul = real(row, "best");
+        if ("miner".equals(p.profession)) {
+            for (int i = 0; i < p.oreValue.length; i++) {
+                p.oreValue[i] = real(row, "oreValue" + i);
+                p.oreRanks[i] = (int) number(row, "oreRank" + i, 0);
+            }
+            if (row.value("oreValue0").isEmpty()) p.oreValue[0] = p.stockpile;
+        }
         String[] tools = row.value("tools").split(",");
         for (int i = 0; i < 4 && i < tools.length; i++) if (!tools[i].isEmpty()) p.tools[i] = Integer.parseInt(tools[i]);
         p.talents.addAll(list(row.value("talents"))); p.reshuffles = (int) number(row, "reshuffles", 0);

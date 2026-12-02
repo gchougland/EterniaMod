@@ -353,7 +353,9 @@ public final class ProductionRuntime implements AutoCloseable {
 
     public record Collected(Haul haul, int streak, int sealsPaid) {}
 
-    public Collected collect(Station s) {
+    public Collected collect(Station s) { return collect(s, -1); }
+
+    Collected collect(Station s, int ore) {
         PlotState plot = plot(s.row.plot);
         boolean first;
         int streak, seals;
@@ -361,10 +363,12 @@ public final class ProductionRuntime implements AutoCloseable {
         synchronized (plot) {
             synchronized (s) {
                 if (s.row.progress.stockpile < 1 && s.row.progress.waitingFinds.isEmpty()) return null;
+                if (ore != -1 && (!"miner".equals(s.row.progress.profession) || ore < 0 ||
+                    ore >= s.row.progress.oreValue.length || s.row.progress.oreValue[ore] < 1)) return null;
                 first = plot.row.plot.lastCollectDay != today();
                 if (first) plot.row.plot.countCollect(today());
                 streak = plot.row.plot.streak;
-                haul = ProductionMath.collect(rules, profession(s), s.row.progress, mods(s), streak, first);
+                haul = ProductionMath.collect(rules, profession(s), s.row.progress, mods(s), streak, first, ore);
                 s.toldFull = false;
                 s.dirty = true;
             }
@@ -426,6 +430,15 @@ public final class ProductionRuntime implements AutoCloseable {
     private void award(Station s, int seals) {
         PlotState plot = plot(s.row.plot);
         synchronized (plot) { plot.row.plot.seals += seals; plot.dirty = true; }
+    }
+
+    boolean upgradeOre(Station s, int index) {
+        synchronized (s) {
+            if (!ProductionMath.upgradeOre(rules, s.progress(), index)) return false;
+            s.dirty = true;
+        }
+        save(s);
+        return true;
     }
 
     public boolean tool(Station s, int tool) {
@@ -491,7 +504,7 @@ public final class ProductionRuntime implements AutoCloseable {
         synchronized (s) {
             int roll = random.nextInt(3);
             if (roll == 0) {
-                s.row.progress.stockpile += ProductionMath.perMinute(rules, p, s.row.progress, mods(s)) * rules.windfallMinutes();
+                ProductionMath.addStock(rules, s.row.progress, ProductionMath.perMinute(rules, p, s.row.progress, mods(s)) * rules.windfallMinutes());
                 kind = "windfall";
             } else if (roll == 1 || p.finds().isEmpty()) {
                 s.row.progress.frenzySeconds = rules.frenzySeconds();

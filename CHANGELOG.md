@@ -4,6 +4,8 @@
 
 ### Added
 
+- Mine Shafts store each unlocked ore separately. Select an ore to sell it or upgrade its output, or collect everything at the mine cart.
+
 - Paint your garden path on a map. Click each bend, undo a point, and review the path before paving it.
 
 - Pin a season quest from your Journal to see its goal and progress while you play. Open Quests again to unpin it.

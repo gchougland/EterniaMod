@@ -46,6 +46,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
     private final Station station;
     private final boolean manages;
     private String tab = "Tools";
+    private int selectedOre;
     private boolean firstBuild = true;
 
     /** A row on the right: text, and a button when there is something to buy or choose. */
@@ -88,6 +89,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             if (!page.station.row.placed) { page.close(); continue; }
             var update = new UICommandBuilder();
             page.numbers(update);
+            page.updateOreButtons(update);
             page.sendUpdate(update, null, false);
         }
     }
@@ -111,6 +113,11 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             c.set(selector + " #PRowAction.Text", row.button());
             c.set(selector + " #PRowAction.Disabled", !row.enabled() || !manages);
             e.addEventBinding(CustomUIEventBindingType.Activating, selector + " #PRowAction", new EventData().append("Action", row.action()), false);
+        }
+        updateOreButtons(c);
+        if ("miner".equals(station.progress().profession)) {
+            for (int i = 0; i < TIER_ROWS; i++)
+                e.addEventBinding(CustomUIEventBindingType.Activating, "#TierRow" + i, new EventData().append("Action", "Ore" + i), false);
         }
         for (String action : new String[] {"Close", "Buy1", "Buy10", "BuyMax", "TabTools", "TabTalents", "TabAlbum", "TabOrders", "TabEstate"})
             e.addEventBinding(CustomUIEventBindingType.Activating, "#" + action, new EventData().append("Action", action), false);
@@ -147,7 +154,10 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                 boolean has = i < tier, now = i == tier - 1, next = i == tier;
                 c.set("#TierItem" + i + ".ItemId", p.goods().get(i).item());
                 c.set("#Tier" + i + ".TextSpans", Message.raw(p.goods().get(i).name()).color(now ? "#d8b66b" : has ? "#f0e8d5" : next ? "#b5c3b8" : "#6f7f78"));
-                c.set("#TierNote" + i + ".TextSpans", Message.raw(now ? p.doing() + " now" : has ? "Unlocked" : "Level " + r.milestones()[i - 1]).color(now ? "#d8b66b" : has ? "#8fa39a" : next ? "#b5c3b8" : "#6f7f78"));
+                boolean mine = "miner".equals(s.profession);
+                c.set("#TierRow" + i + ".Disabled", !mine || (!has && s.oreValue[i] < 1));
+                String oreNote = ProductionMath.format(s.oreValue[i] / ProductionMath.orePrice(i)) + " stored  ›";
+                c.set("#TierNote" + i + ".TextSpans", Message.raw(mine && (has || s.oreValue[i] >= 1) ? oreNote : now ? p.doing() + " now" : has ? "Unlocked" : "Level " + r.milestones()[i - 1]).color(now ? "#d8b66b" : has ? "#8fa39a" : next ? "#b5c3b8" : "#6f7f78"));
             }
             c.set("#Quirk.TextSpans", Message.raw(p.quirk()));
             c.set("#Rate.TextSpans", Message.raw(ProductionMath.format(perMinute)));
@@ -209,7 +219,15 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             int owed = manages ? ProductionMath.talentPicksOwed(r, s) : 0;
             if (owed > 0 && firstBuild) tab = "Talents";
             firstBuild = false;
-            if (owed > 0 && tab.equals("Talents")) {
+            if (tab.equals("Ore")) {
+                var good = p.goods().get(selectedOre);
+                int rank = s.oreRanks[selectedOre];
+                title = good.name();
+                note = "Each unit is worth " + ProductionMath.orePrice(selectedOre) + " in the mine purse. Select another ore on the left to compare.";
+                rows.add(new Row("Collect " + good.name(), "Sell this stock separately. Collect at the mine cart to sell everything and claim rare finds.", "Collect", "SellOre", true).icon(good.item()));
+                double cost = Math.ceil(ProductionMath.toolCost(r, rank));
+                rows.add(new Row("Output rank " + rank, "Each rank adds 25% of this ore’s base output.", "Upgrade " + ProductionMath.format(cost), "RaiseOre", selectedOre < ProductionMath.openOres(r, s) && s.purse >= cost).icon(good.item()));
+            } else if (owed > 0 && tab.equals("Talents")) {
                 title = "Talents";
                 note = owed == 1 ? "A talent card is waiting for you." : owed + " talent cards are waiting for you.";
                 rows.add(new Row("Choose a talent", "A milestone was reached. Pick one of three cards.", "Choose", "Talent", true).icon("Ingredient_Bar_Gold"));
@@ -271,6 +289,21 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         return rows;
     }
 
+    private void updateOreButtons(UICommandBuilder ui) {
+        if (!tab.equals("Ore")) return;
+        synchronized (station) {
+            var s = station.progress();
+            double value = s.oreValue[selectedOre];
+            String amount = ProductionMath.format(value / ProductionMath.orePrice(selectedOre));
+            ui.set("#TabRows[0] #PRowTitle.TextSpans", Message.raw(amount + " stored, worth " + ProductionMath.format(value)));
+            ui.set("#TabRows[0] #PRowAction.Disabled", !manages || value < 1);
+            double cost = Math.ceil(ProductionMath.toolCost(runtime.rules, s.oreRanks[selectedOre]));
+            ui.set("#TabRows[1] #PRowAction.Text", "Upgrade " + ProductionMath.format(cost));
+            ui.set("#TabRows[1] #PRowTitle.TextSpans", Message.raw("Output rank " + s.oreRanks[selectedOre]));
+            ui.set("#TabRows[1] #PRowAction.Disabled", !manages || selectedOre >= ProductionMath.openOres(runtime.rules, s) || s.purse < cost);
+        }
+    }
+
     /** Rows the goods ladder has room for. */
     private static final int TIER_ROWS = 8;
 
@@ -291,7 +324,18 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             if (isDismissed() || !ref.isValid()) return;
             String action = data.action;
             if (action.equals("Close")) { close(); return; }
-            if (action.startsWith("Tab")) { tab = action.substring(3); rebuild(); return; }
+            if (action.length() == 4 && action.startsWith("Ore") && "miner".equals(station.progress().profession)) {
+                int index = action.charAt(3) - '0';
+                synchronized (station) {
+                    var progress = station.progress();
+                    if (index < 0 || index >= TIER_ROWS || (index >= ProductionMath.openOres(runtime.rules, progress) && progress.oreValue[index] < 1)) return;
+                }
+                selectedOre = index;
+                tab = "Ore";
+                rebuild();
+                return;
+            }
+            if (action.startsWith("Tab") && java.util.Set.of("TabTools","TabAlbum","TabOrders","TabEstate","TabTalents").contains(action)) { tab = action.substring(3); rebuild(); return; }
             if (!manages) return;
             runtime.checkUse(world, station, playerRef, allowed -> {
                 if (allowed && !isDismissed() && ref.isValid()) manage(ref, store, action);
@@ -301,7 +345,13 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
 
     private void manage(Ref<EntityStore> ref, Store<EntityStore> store, String action) {
         var world = store.getExternalData().getWorld();
-        if (action.startsWith("Buy")) {
+        if (tab.equals("Ore") && action.equals("RaiseOre")) {
+            if (runtime.upgradeOre(station, selectedOre)) ProductionActions.note(playerRef, 8);
+        } else if (tab.equals("Ore") && action.equals("SellOre")) {
+            var sold = runtime.collect(station, selectedOre);
+            playerRef.sendMessage(Message.raw(sold == null ? "There is nothing ready to sell yet." :
+                "Sold " + runtime.profession(station).goods().get(selectedOre).name() + " for " + ProductionMath.format(sold.haul().amount()) + " in the mine purse."));
+        } else if (action.startsWith("Buy")) {
             int count = action.equals("Buy1") ? 1 : action.equals("Buy10") ? 10 : 10_000;
             int[] bought = runtime.upgrade(station, count);
             if (bought[0] > 0) {

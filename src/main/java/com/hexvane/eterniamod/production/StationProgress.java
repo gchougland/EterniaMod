@@ -17,6 +17,9 @@ public final class StationProgress {
     public int renown;
     public double purse;
     public double stockpile;
+    /** Stored sale value by mine tier. The purse and leaderboard use the same unit. */
+    public final double[] oreValue = new double[8];
+    public final int[] oreRanks = new int[8];
     /** Total value ever collected this season: the leaderboard score. Spending never lowers it. */
     public double lifetime;
     public double bestHaul;
@@ -56,6 +59,8 @@ public final class StationProgress {
         var c = new StationProgress();
         c.profession = profession; c.level = level; c.peakLevel = peakLevel; c.renown = renown; c.purse = purse;
         c.stockpile = stockpile; c.lifetime = lifetime; c.bestHaul = bestHaul;
+        System.arraycopy(oreValue, 0, c.oreValue, 0, oreValue.length);
+        System.arraycopy(oreRanks, 0, c.oreRanks, 0, oreRanks.length);
         System.arraycopy(tools, 0, c.tools, 0, 4);
         c.talents.addAll(talents); c.reshuffles = reshuffles; c.finds.addAll(finds); c.waitingFinds.addAll(waitingFinds);
         c.cycles = cycles; c.cycleSeconds = cycleSeconds; c.veinLeft = veinLeft; c.harvestLeft = harvestLeft; c.rush = rush;

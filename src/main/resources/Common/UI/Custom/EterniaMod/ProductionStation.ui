@@ -31,42 +31,42 @@ $T.@CodexScreen {
       Label #Level { Anchor: (Height: 76); Text: ""; Style: (FontName: "Secondary", FontSize: 72, TextColor: $T.@Primary, RenderBold: true, VerticalAlignment: Center); }
       Label #Renown { Anchor: (Height: 22, Bottom: 8); Text: ""; Style: (FontSize: 15, TextColor: $T.@Primary); }
       Label { Anchor: (Height: 22, Bottom: 6); Text: "GOODS LADDER"; Style: $T.@CodexKickerStyle; }
-      Group #TierRow0 { Anchor: (Height: 44, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 8); LayoutMode: Left;
+      Button #TierRow0 { Anchor: (Height: 44, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 8); LayoutMode: Left;
         ItemIcon #TierItem0 { Anchor: (Width: 36, Height: 36, Top: 4, Right: 10); }
         Label #Tier0 { FlexWeight: 1; Text: ""; Style: @TierText; }
         Label #TierNote0 { Anchor: (Width: 120); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End, VerticalAlignment: Center); }
       }
-      Group #TierRow1 { Anchor: (Height: 44, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 8); LayoutMode: Left;
+      Button #TierRow1 { Anchor: (Height: 44, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 8); LayoutMode: Left;
         ItemIcon #TierItem1 { Anchor: (Width: 36, Height: 36, Top: 4, Right: 10); }
         Label #Tier1 { FlexWeight: 1; Text: ""; Style: @TierText; }
         Label #TierNote1 { Anchor: (Width: 120); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End, VerticalAlignment: Center); }
       }
-      Group #TierRow2 { Anchor: (Height: 44, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 8); LayoutMode: Left;
+      Button #TierRow2 { Anchor: (Height: 44, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 8); LayoutMode: Left;
         ItemIcon #TierItem2 { Anchor: (Width: 36, Height: 36, Top: 4, Right: 10); }
         Label #Tier2 { FlexWeight: 1; Text: ""; Style: @TierText; }
         Label #TierNote2 { Anchor: (Width: 120); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End, VerticalAlignment: Center); }
       }
-      Group #TierRow3 { Anchor: (Height: 44, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 8); LayoutMode: Left;
+      Button #TierRow3 { Anchor: (Height: 44, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 8); LayoutMode: Left;
         ItemIcon #TierItem3 { Anchor: (Width: 36, Height: 36, Top: 4, Right: 10); }
         Label #Tier3 { FlexWeight: 1; Text: ""; Style: @TierText; }
         Label #TierNote3 { Anchor: (Width: 120); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End, VerticalAlignment: Center); }
       }
-      Group #TierRow4 { Anchor: (Height: 44, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 8); LayoutMode: Left;
+      Button #TierRow4 { Anchor: (Height: 44, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 8); LayoutMode: Left;
         ItemIcon #TierItem4 { Anchor: (Width: 36, Height: 36, Top: 4, Right: 10); }
         Label #Tier4 { FlexWeight: 1; Text: ""; Style: @TierText; }
         Label #TierNote4 { Anchor: (Width: 120); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End, VerticalAlignment: Center); }
       }
-      Group #TierRow5 { Anchor: (Height: 44, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 8); LayoutMode: Left;
+      Button #TierRow5 { Anchor: (Height: 44, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 8); LayoutMode: Left;
         ItemIcon #TierItem5 { Anchor: (Width: 36, Height: 36, Top: 4, Right: 10); }
         Label #Tier5 { FlexWeight: 1; Text: ""; Style: @TierText; }
         Label #TierNote5 { Anchor: (Width: 120); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End, VerticalAlignment: Center); }
       }
-      Group #TierRow6 { Anchor: (Height: 44, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 8); LayoutMode: Left;
+      Button #TierRow6 { Anchor: (Height: 44, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 8); LayoutMode: Left;
         ItemIcon #TierItem6 { Anchor: (Width: 36, Height: 36, Top: 4, Right: 10); }
         Label #Tier6 { FlexWeight: 1; Text: ""; Style: @TierText; }
         Label #TierNote6 { Anchor: (Width: 120); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End, VerticalAlignment: Center); }
       }
-      Group #TierRow7 { Anchor: (Height: 44, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 8); LayoutMode: Left;
+      Button #TierRow7 { Anchor: (Height: 44, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 8); LayoutMode: Left;
         ItemIcon #TierItem7 { Anchor: (Width: 36, Height: 36, Top: 4, Right: 10); }
         Label #Tier7 { FlexWeight: 1; Text: ""; Style: @TierText; }
         Label #TierNote7 { Anchor: (Width: 120); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End, VerticalAlignment: Center); }

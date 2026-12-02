@@ -116,7 +116,49 @@ public final class ProductionMath {
 
     /** Goods from one ordinary cycle: the level, doubled per milestone, times every multiplier. */
     public static double perCycle(ProductionRules r, StationProgress s, Mods m) {
-        return s.level * Math.pow(2, milestonesPassed(r, s.level)) * m.output;
+        double base = s.level * Math.pow(2, milestonesPassed(r, s.level)) * m.output;
+        if (!"miner".equals(s.profession)) return base;
+        double total = 0, standard = 0;
+        for (int i = 0; i < openOres(r, s); i++) {
+            total += oreWeight(s, i);
+            standard += orePrice(i);
+        }
+        return base * (total / standard);
+    }
+
+    static int openOres(ProductionRules r, StationProgress s) {
+        return Math.min(s.oreRanks.length, tier(r, s.level));
+    }
+
+    static int orePrice(int index) { return Math.max(1, index); }
+
+    private static double oreWeight(StationProgress s, int index) {
+        return orePrice(index) * (1 + 0.25 * s.oreRanks[index]);
+    }
+
+    static boolean upgradeOre(ProductionRules r, StationProgress s, int index) {
+        if (!"miner".equals(s.profession) || index < 0 || index >= openOres(r, s)) return false;
+        double cost = Math.ceil(toolCost(r, s.oreRanks[index]));
+        if (!Double.isFinite(cost) || s.purse < cost) return false;
+        s.purse -= cost;
+        s.oreRanks[index]++;
+        return true;
+    }
+
+    static void addStock(ProductionRules r, StationProgress s, double value) {
+        if (value <= 0) return;
+        if ("miner".equals(s.profession)) {
+            int count = openOres(r, s);
+            double weights = 0;
+            for (int i = 0; i < count; i++) weights += oreWeight(s, i);
+            double left = value;
+            for (int i = 0; i < count; i++) {
+                double share = i == count - 1 ? left : value * (oreWeight(s, i) / weights);
+                s.oreValue[i] += share;
+                left -= share;
+            }
+        }
+        s.stockpile += value;
     }
 
     public static double perMinute(ProductionRules r, Profession p, StationProgress s, Mods m) {
@@ -159,7 +201,7 @@ public final class ProductionMath {
                 if (s.frenzySeconds > 0) goods *= r.frenzyBoost();
                 double room = cap - s.stockpile;
                 goods = Math.min(goods, room);
-                s.stockpile += goods;
+                addStock(r, s, goods);
                 made += goods;
                 if (!p.finds().isEmpty() && rng.nextDouble() < r.findsPerHour() * m.luck * cycle / 3600) {
                     finds.add(p.finds().get(rng.nextInt(p.finds().size())).id());
@@ -221,18 +263,29 @@ public final class ProductionMath {
      * {@code firstToday} is true for the plot's first collect of the day.
      */
     public static Haul collect(ProductionRules r, Profession p, StationProgress s, Mods m, int streakDays, boolean firstToday) {
-        double cap = cap(r, p, s, m), base = Math.floor(s.stockpile);
+        return collect(r, p, s, m, streakDays, firstToday, -1);
+    }
+
+    static Haul collect(ProductionRules r, Profession p, StationProgress s, Mods m, int streakDays, boolean firstToday, int ore) {
+        double cap = cap(r, p, s, m);
+        double base = Math.floor(ore < 0 ? s.stockpile : s.oreValue[ore]);
         double fill = cap <= 0 ? 0 : Math.clamp(s.stockpile / cap, 0, 1);
         double fullCart = r.fullCartBonus() * fill;
         double streak = r.streakStep() * Math.clamp(streakDays, 0, r.streakDays());
         boolean doubled = firstToday && m.firstCollect > 1;
         double amount = Math.floor(base * (1 + fullCart) * (1 + streak) * (doubled ? m.firstCollect : 1));
-        var finds = new ArrayList<>(s.waitingFinds);
+        var finds = ore < 0 ? new ArrayList<>(s.waitingFinds) : List.<String>of();
         for (String find : finds) amount += Math.floor(perCycle(r, s, m) * 30 * m.rareValue);
         boolean record = amount > s.bestHaul && s.bestHaul > 0;
-        s.stockpile = 0;
-        s.full = false;
-        s.waitingFinds.clear();
+        if (ore < 0) {
+            java.util.Arrays.fill(s.oreValue, 0);
+            s.stockpile = 0;
+            s.waitingFinds.clear();
+        } else {
+            s.oreValue[ore] -= base;
+            s.stockpile = Math.max(0, s.stockpile - base);
+        }
+        s.full = s.stockpile >= cap;
         s.finds.addAll(finds);
         s.purse += amount;
         s.lifetime += amount;

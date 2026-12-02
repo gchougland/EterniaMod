@@ -14,6 +14,43 @@ class ProductionMathTest {
     private static final Profession MINER = Profession.load(ProductionMathTest.class.getClassLoader(), "Miner");
 
     @Test
+    void legacyMineValueSurvivesSplitSalesAndNewRanksSurviveReload() {
+        var mine = new ProductionStore.StationRow();
+        mine.id = java.util.UUID.randomUUID();
+        mine.progress.stockpile = 150;
+        mine.progress.level = R.milestones()[1];
+        mine.progress.purse = 1e12;
+        var fields = ProductionStore.fields(mine);
+        fields.keySet().removeIf(name -> name.startsWith("ore"));
+        var restored = ProductionStore.station(new com.hexvane.eterniamod.persistence.TransactionalStore.Row(
+            ProductionStore.STATIONS, mine.id.toString(), 1, fields));
+        var s = restored.progress;
+        assertEquals(150, s.oreValue[0]);
+        for (int rank = 0; rank < 11; rank++) assertTrue(ProductionMath.upgradeOre(R, s, 1));
+        assertFalse(ProductionMath.upgradeOre(R, s, 3));
+        assertEquals(0, s.oreRanks[2]);
+        ProductionMath.addStock(R, s, 270);
+        assertEquals(420, java.util.Arrays.stream(s.oreValue).sum(), 1e-8);
+        assertTrue(s.oreValue[1] > s.oreValue[2]);
+        double other = s.oreValue[2];
+        s.waitingFinds.add("lost_lantern");
+        var part = ProductionMath.collect(R, MINER, s, new Mods(), 1, false, 1);
+        assertTrue(part.base() > 0);
+        assertEquals(other, s.oreValue[2]);
+        assertEquals(420 - part.base(), s.stockpile, 1e-8);
+        assertTrue(part.finds().isEmpty());
+        var reload = ProductionStore.station(new com.hexvane.eterniamod.persistence.TransactionalStore.Row(
+            ProductionStore.STATIONS, mine.id.toString(), 2, ProductionStore.fields(restored))).progress;
+        assertEquals(11, reload.oreRanks[1]);
+        assertEquals(s.oreValue[1], reload.oreValue[1]);
+        assertEquals(other, reload.oreValue[2]);
+        var rest = ProductionMath.collect(R, MINER, reload, new Mods(), 1, false);
+        assertEquals(java.util.List.of("lost_lantern"), rest.finds());
+        assertEquals(420, part.base() + rest.base());
+        assertEquals(0, java.util.Arrays.stream(reload.oreValue).sum());
+    }
+
+    @Test
     void stationBoardsSeparateGoodsAndKeepTiesAndPackedScores() {
         var database = new com.hexvane.eterniamod.persistence.InMemoryStore();
         var owners = java.util.List.of("PLAYER:a", "GUILD:b", "PLAYER:c");
