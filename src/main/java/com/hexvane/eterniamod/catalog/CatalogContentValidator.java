@@ -33,6 +33,18 @@ public final class CatalogContentValidator {
         if (building) vector(definition, "managementBlockLocalPos", false, false, errors);
         if (building) {
             vector(definition, "spawnLocalPos", false, false, errors);
+            if (definition.has("additionSockets")) {
+                var sockets = definition.get("additionSockets");
+                if (!sockets.isJsonArray() || sockets.getAsJsonArray().size() > 64) errors.add("additionSockets must contain at most 64 entries");
+                else for (var entry : sockets.getAsJsonArray()) {
+                    if (!entry.isJsonObject()) { errors.add("Each addition socket must be an object"); continue; }
+                    var socket = entry.getAsJsonObject();
+                    String addition = string(socket,"addition"), yaw = string(socket,"rotationYaw");
+                    if (addition == null || !addition.matches("[a-z0-9][a-z0-9_-]{0,95}")) errors.add("Each socket needs an addition id");
+                    if (yaw == null || !ROTATIONS.contains(yaw)) errors.add("Each socket needs a valid rotationYaw");
+                    vector(socket,"origin",true,false,errors);
+                }
+            }
             if (definition.has("housingKind") && !Set.of("personal","guild").contains(String.valueOf(string(definition,"housingKind")))) errors.add("housingKind must be personal or guild");
         } else if (definition.has("category") && !Set.of("prop","addition","generator").contains(String.valueOf(string(definition,"category")))) errors.add("category must be prop, addition or generator");
         vector(definition, "dimensions", false, true, errors);

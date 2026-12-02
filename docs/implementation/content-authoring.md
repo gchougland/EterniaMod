@@ -32,6 +32,12 @@ As a WorldEditor, run `/eternia prefab browse`, preview a prefab and choose **Se
 
 Uploads use `ETERNIA_WEBSITE_URL` and `ETERNIA_BRIDGE_TOKEN`, sent as `Authorization: Bearer` to the website's `POST /api/server/content` and `POST /api/server/seasons`. The website must have the same value in `GAME_BRIDGE_TOKEN`. Without both, entries are saved in game and the page says the website is not connected. Every action checks WorldEditor permission again on the server; the uploaded author is the admin's verified game profile.
 
+### House attachment points
+
+A native house definition can include an optional `additionSockets` array. Each entry names an addition by its prop catalog ID, gives the addition prefab's origin in the unrotated house's local block coordinates, and sets its rotation relative to the house. For example, `{"addition":"front_porch","origin":[0,0,6],"rotationYaw":"None"}` accepts that porch at the given origin. Use coordinates measured on the actual house and addition prefabs. The example does not define a bundled porch.
+
+Rotating or relocating the house rotates or moves its attachment points with it. The placed addition must meet the house footprint, clear obstacles, and fit the plot. Only one addition may occupy a point. List compatible alternatives at the same origin if players may choose between them. An empty array disallows additions. Omitting the field preserves free placement against the house. The current placement tool requires the player to aim and rotate into position.
+
 ### Website workshop
 
 Use the website **Content workshop** as an admin: import a definition and native prefab JSON, inspect the 3D preview, render a screenshot and transparent icon, and download the native catalog archive. This workflow supports only admins; there are no community submissions. The export preserves the prefab source, emits game definitions/indexes and a hash manifest, and does not publish or grant anything. [Exact authoring/export fields](../../website/README.md).

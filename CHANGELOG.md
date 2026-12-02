@@ -4,6 +4,8 @@
 
 ### Added
 
+- Houses can have fixed spots for matching additions. Placement explains when an addition needs a house or a different spot.
+
 - Added the Red Cactee companion for the free beta reward pool.
 
 - The Titles page lists locked titles and how to earn them. Your own titles appear first in each group.

@@ -40,6 +40,16 @@ public final class PropPlacementValidator {
         return geometry(world,plot,previewSignAnchor,prefabYaw,def);
     }
 
+    /** Inclusive block bounds must overlap or share a face. Touching only at a corner is detached. */
+    static boolean additionTouches(HubPlotFootprint a, HubPlotFootprint b) {
+        return separation(a.getMinX(),a.getMaxX(),b.getMinX(),b.getMaxX())
+            + separation(a.getMinY(),a.getMaxY(),b.getMinY(),b.getMaxY())
+            + separation(a.getMinZ(),a.getMaxZ(),b.getMinZ(),b.getMaxZ()) <= 1;
+    }
+    private static long separation(int amin,int amax,int bmin,int bmax) {
+        return Math.max(0L, Math.max((long)amin-bmax,(long)bmin-amax));
+    }
+
     public static String geometry(World world, HubPlotRecord plot, Vector3i previewSignAnchor, Rotation prefabYaw, PropDefinition def) {
         var plugin = com.hexvane.eterniamod.EterniaModPlugin.get();
         String prefabKey = HexPlacement.isGenerator(def) ? com.hexvane.eterniamod.production.StationPlacement.prefab(def, previewSignAnchor.y - com.hexvane.eterniamod.EterniaModConstants.PLOT_SIGN_BLOCK_Y_ABOVE_LOGICAL_ANCHOR) : def.getPrefabPath();
@@ -73,7 +83,17 @@ public final class PropPlacementValidator {
             var houseBuffer = houseDef == null ? null : PrefabResolveUtil.resolvePrefabBuffer(houseDef.getPrefabPath());
             if (houseBuffer == null) return "prefabMissing";
             var houseFp = PlotFootprintUtil.computeFootprint(new Vector3i(house.getAnchorX(),house.getAnchorY(),house.getAnchorZ()),house.resolveRotationYaw(),houseBuffer);
-            if (com.hexvane.eterniamod.housing.NativeHousingChecks.rect(houseFp).gap(com.hexvane.eterniamod.housing.NativeHousingChecks.rect(propFp)) > 0) return "additionDetached";
+            if (!additionTouches(houseFp, propFp)) return "additionDetached";
+            String socket = houseDef.socketProblem(def.getId(), new Vector3i(house.getAnchorX(),house.getAnchorY(),house.getAnchorZ()),
+                house.resolveRotationYaw(), propAnchor, prefabYaw);
+            if (socket != null) return socket;
+            if (houseDef.hasAdditionSockets()) {
+                for (var placed : plot.getProps()) {
+                    if (placed.getAnchorX() != propAnchor.x || placed.getAnchorY() != propAnchor.y || placed.getAnchorZ() != propAnchor.z) continue;
+                    var other = plugin.getPropCatalog().get(placed.getPropId());
+                    if (other != null && "addition".equals(other.getCategory())) return "additionOccupied";
+                }
+            }
         }
         if (plot.isHex()) {
             if (!def.getCategory().equals("addition")) {

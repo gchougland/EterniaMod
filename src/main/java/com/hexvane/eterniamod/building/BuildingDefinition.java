@@ -27,6 +27,27 @@ public final class BuildingDefinition {
 
     @SerializedName("rotationYaw")
     private String rotationYaw = "None";
+    /** Exact prefab origins, relative to the placed house, for compatible additions. */
+    private record AdditionSocket(String addition, int[] origin, Rotation rotationYaw) {}
+    private AdditionSocket[] additionSockets;
+    public boolean hasAdditionSockets() { return additionSockets != null; }
+
+    @Nullable
+    public String socketProblem(String addition, Vector3i house, Rotation houseYaw, Vector3i anchor, Rotation additionYaw) {
+        if (additionSockets == null) return null; // Older houses use the contact rule alone.
+        boolean compatible = false;
+        for (var socket : additionSockets) {
+            if (!addition.equals(socket.addition())) continue;
+            compatible = true;
+            int[] p = socket.origin();
+            var worldOffset = new Vector3i(p[0], p[1], p[2]);
+            PrefabRotation.fromRotation(houseYaw).rotate(worldOffset);
+            if (!worldOffset.add(house).equals(anchor)) continue;
+            if ((houseYaw.getDegrees() + socket.rotationYaw().getDegrees()) % 360 == additionYaw.getDegrees()) return null;
+        }
+        return compatible ? "additionSocket" : "additionIncompatible";
+    }
+
     private int[] spawnLocalPos;
     private String housingKind = "personal";
     public String getHousingKind() { return housingKind == null ? "personal" : housingKind; }
@@ -81,6 +102,7 @@ public final class BuildingDefinition {
         def.rotationYaw = rotationYaw;
         def.spawnLocalPos = spawnLocalPos == null ? null : spawnLocalPos.clone();
         def.housingKind = housingKind;
+        def.additionSockets = additionSockets == null ? null : additionSockets.clone();
         return def;
     }
 
