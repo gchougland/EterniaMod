@@ -6,6 +6,7 @@ import com.hexvane.eterniamod.ui.EterniaInteractiveCustomUIPage;
 import com.hexvane.eterniamod.ui.UiPresentation;
 import com.hexvane.eterniamod.ui.UiAnchors;
 import com.hexvane.eterniamod.ui.ContentImages;
+import com.hexvane.eterniamod.ui.CollectionInventory;
 import com.hexvane.eterniamod.ui.CurrencyUi;
 import com.hexvane.eterniamod.ui.JournalChrome;
 import com.hexvane.eterniamod.setup.HubNpcIdentity;
@@ -362,10 +363,11 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var slot = services.housing().journalHome(owner, plugin.getTravel().housingWorlds()).map(HousingService.Property::slot).orElse(null);
         String standing = slot == null ? null : services.provenance().instances(slot.propertyId()).stream()
             .filter(i -> i.state().equals("PLACED") && "HOUSE".equals(i.nativeData().get("kind"))).map(ProvenanceService.Instance::contentId).findFirst().orElse(null);
+        var owned = services.ownership().ownedContent(owner);
         List<Row> rows = new ArrayList<>();
         for (var def : plugin.getBuildingCatalog().asMap().values()) {
             String content = "eternia:house/" + def.getId();
-            if (!services.ownership().owns(owner, content)) continue;
+            if (!owned.contains(content)) continue;
             String name = def.getDisplayName() == null ? UiPresentation.friendlyId(def.getId()) : def.getDisplayName();
             if (content.equals(standing)) { if (all) rows.add(Row.card(name, "On your plot", "Pack", "home_pack:" + side + ":" + slot.propertyId(), content)); continue; }
             rows.add(Row.card(name, standing == null ? "Ready to place" : "Pack your house to switch", standing == null ? "Place" : "", standing == null ? "home_place_house:" + side + ":" + def.getId() : "", content));
@@ -374,21 +376,25 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     }
 
     private List<Row> propCards(com.hexvane.eterniamod.EterniaModPlugin plugin, Owner owner, String side, boolean modules) {
-        var owned = services.provenance().ownedInstances(owner);
+        var stock = new HashMap<String, CollectionInventory.Entry>();
+        var grants = services.ownership().grants(owner);
+        var instances = services.provenance().ownedInstances(owner);
+        for (var entry : CollectionInventory.summarize(grants, instances, Instant.now()))
+            stock.put(entry.contentId(), entry);
         List<Row> rows = new ArrayList<>();
         for (var def : plugin.getPropCatalog().asMap().values()) {
             if (com.hexvane.eterniamod.placement.HexPlacement.isGenerator(def) != modules) continue;
             String content = "eternia:prop/" + def.getId();
-            long ready = services.ownership().available(owner, content);
-            long packed = owned.stream().filter(i -> i.contentId().equals(content) && i.state().equals("PACKED")).count();
-            long placed = owned.stream().filter(i -> i.contentId().equals(content) && i.state().equals("PLACED")).count();
-            if (ready + packed + placed == 0) continue;
+            var entry = stock.get(content);
+            if (entry == null) continue;
+            long ready = entry.available(), packed = entry.packed(), placed = entry.placed();
+            if (ready == 0 && packed == 0 && placed == 0) continue;
             List<String> parts = new ArrayList<>();
             if (ready > 0) parts.add(ready + " ready");
             if (packed > 0) parts.add(packed + " packed");
             if (placed > 0) parts.add(placed + " placed");
             String name = def.getDisplayName() == null ? UiPresentation.friendlyId(def.getId()) : def.getDisplayName();
-            boolean can = ready + packed > 0;
+            boolean can = ready > 0 || packed > 0;
             rows.add(Row.card(name, String.join(" · ", parts), can ? "Place" : "", can ? "home_place_prop:" + side + ":" + def.getId() : "", content));
         }
         return rows;
