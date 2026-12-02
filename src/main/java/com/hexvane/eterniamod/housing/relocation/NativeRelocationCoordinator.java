@@ -582,11 +582,25 @@ public final class NativeRelocationCoordinator {
             for(var prop:oldPlot.getProps()){var definition=plugin.getPropCatalog().get(prop.getPropId());if(definition!=null&&definition.getCategory().equals("addition")){var prefab=com.hexvane.eterniamod.prefab.PrefabResolveUtil.resolvePrefabBuffer(definition.getPrefabPath());if(prefab==null)throw new IllegalStateException("Addition prefab is missing");var footprint=com.hexvane.eterniamod.placement.PlotFootprintUtil.computeFootprint(new Vector3i(prop.getAnchorX()+horizontalX,prop.getAnchorY()+dy,prop.getAnchorZ()+horizontalZ),prop.resolveRotationYaw(),prefab);var structure=HousingRules.structure(destination,NativeHousingChecks.rect(footprint),plugin.getInfrastructure().structureRoads(world.getName()));if(!structure.valid())throw new IllegalStateException(structure.message());}}
             // A full-height translated snapshot must never carve a protected road/portal column.
             for(var value:movedPersonal.getArray("blocks")){var cell=value.asDocument();int x=target.x+cell.getInt32("x").getValue(),z=target.z+cell.getInt32("z").getValue();if(plugin.getInfrastructure().protectedColumn(world.getName(),x,z))throw new IllegalStateException("Packed content intersects a protected road or portal");}
-            var newBaseline=store.save(operation+"-destination-baseline.json",movedBounds,store.capture(world,movedBounds,Set.of(),true,true));
-            var merged=newBaseline.document().clone();overlay(merged,movedPersonal);
-            var after=store.save(operation+"-destination.json",movedBounds,merged);
-            services.housing().beginRestore(slot.propertyId(),operation,actor);started=true;
-            services.housing().updateRestoreLocation(slot.propertyId(),operation,new HousingService.ClaimLocation(world.getName(),destination.x(),destination.z(),destination.width(),destination.depth(),guild==null?HousingService.ClaimScope.PUBLIC:HousingService.ClaimScope.GUILD,guild,oldPlot.hasBuilding()));
+            var baselineImage=NativeSnapshotStore.encodeSnapshot(movedBounds,null,store.capture(world,movedBounds,Set.of(),true,true));
+            var merged=baselineImage.document().clone();overlay(merged,movedPersonal);
+            var afterImage=NativeSnapshotStore.encodeSnapshot(movedBounds,null,merged);
+            var location=new HousingService.ClaimLocation(world.getName(),destination.x(),destination.z(),destination.width(),destination.depth(),
+                guild==null?HousingService.ClaimScope.PUBLIC:HousingService.ClaimScope.GUILD,guild,oldPlot.hasBuilding());
+            NativeSnapshotStore.Snapshot newBaseline,after;
+            String attempt=operation+"-"+UUID.randomUUID();
+            try(var groundFile=store.files().stage(attempt+"-destination-baseline.json",baselineImage.bytes());
+                var afterFile=store.files().stage(attempt+"-destination.json",afterImage.bytes())) {
+                newBaseline=new NativeSnapshotStore.Snapshot(groundFile.publishForAttempt(),movedBounds,baselineImage.document());
+                after=new NativeSnapshotStore.Snapshot(afterFile.publishForAttempt(),movedBounds,afterImage.document());
+                services.batch(()->{
+                    services.housing().reserveRestore(slot.propertyId(),operation,actor,location);
+                    groundFile.retainPublication();
+                    afterFile.retainPublication();
+                    return null;
+                });
+                started=true;
+            }
             Set<UUID> ids=new HashSet<>();for(var value:manifest.getArray("instances"))ids.add(UUID.fromString(value.asString().getValue()));
             store.applyRestore(world,after,target,movedPersonal);store.verifyMove(world,after,target,ids);
             NativePlacementTransactions.flush(world,movedBounds);
@@ -990,8 +1004,7 @@ public final class NativeRelocationCoordinator {
                     throw new IllegalStateException("Your packed plot changed. Open My Plots to check it.");
                 if (!services.provenance().findAll(ids).equals(instances))
                     throw new IllegalStateException("Your packed items changed. Open My Plots to check them.");
-                services.housing().beginRestore(slot.propertyId(),operation,actor);
-                services.housing().updateRestoreLocation(slot.propertyId(),operation,location);
+                services.housing().reserveRestore(slot.propertyId(),operation,actor,location);
                 // A lost commit reply can leave the reservation durable. Keep the verified files
                 // once all checks and writes have succeeded, before the database attempts commit.
                 if (prepared != null) prepared.retainPublishedFiles();

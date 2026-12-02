@@ -330,12 +330,24 @@ public final class HousingService extends DomainSupport {
     public boolean owed(UUID propertyId){return store.transaction(tx->tx.find("housing_slot",propertyId.toString()).map(r->!r.value(OWED).isEmpty()).orElse(false));}
     /** As {@link #beginRestore(UUID,UUID)}; an owed guild plot is paid for first by {@code actor}: their guild plot voucher, else the guild's Crowns. */
     public Slot beginRestore(UUID propertyId,UUID operationId,UUID actor) {
+        return beginRestoreIn(propertyId,operationId,actor,null);
+    }
+
+    /** Reserve a specific destination and pay any outstanding guild plot cost in the same commit. */
+    public Slot reserveRestore(UUID propertyId,UUID operationId,UUID actor,ClaimLocation destination) {
+        return beginRestoreIn(propertyId,operationId,actor,Objects.requireNonNull(destination));
+    }
+
+    private Slot beginRestoreIn(UUID propertyId,UUID operationId,UUID actor,ClaimLocation destination) {
         return store.transaction(tx->{var r=matching(tx,propertyId,operationId);
             Owner owner=Owner.parse(ownerKey(r));
             require(actor!=null,FORBIDDEN,"Owner permission required");
             if (owner.kind()==Owner.Kind.GUILD) GuildService.requireCapability(tx,actor,owner.id(),"housing.claim");
             else require(owner.id().equals(actor),FORBIDDEN,"Owner permission required");
-            if(!r.value(OWED).isEmpty()&&r.value("state").equals("PACKED")) {
+            require(r.value("state").equals("PACKED"),INVALID_STATE,"Property is not packed");
+            var data=destination==null?changed(r):restoreLocationFields(tx,r,destination);
+            data.put("state",State.RESTORING.name());
+            if(!r.value(OWED).isEmpty()) {
                 String spent=spendVoucherIn(tx,Owner.player(actor),RankRewards.GUILD_PLOT,"owed-restore:"+operationId);
                 if(spent==null) {
                     long crowns=PlotRules.current().tier(owner.kind()==Owner.Kind.GUILD).extraPlotCrowns();
@@ -345,20 +357,26 @@ public final class HousingService extends DomainSupport {
                         GuildCrownService.spendIn(tx,owner,actor,crowns,"owed-restore:"+operationId);
                     }
                 }
-                r=save(tx,r,OWED,"",VOUCHER_RESERVATION,spent==null?"":spent);
+                data.put(OWED,"");
+                data.put(VOUCHER_RESERVATION,spent==null?"":spent);
             }
-            require(r.value("state").equals("PACKED"),INVALID_STATE,"Property is not packed");return slot(save(tx,r,"state",State.RESTORING));});
+            return slot(tx.save(r.namespace(),r.key(),r.revision(),data));});
     }
     public Slot beginRestore(UUID propertyId,UUID operationId) { return store.transaction(tx->{var r=matching(tx,propertyId,operationId);
         require(r.value("state").equals("PACKED"),INVALID_STATE,"Property is not packed");return slot(save(tx,r,"state",State.RESTORING));}); }
     public Slot updateRestoreLocation(UUID propertyId,UUID operationId,ClaimLocation destination) {
-        Objects.requireNonNull(destination);return store.transaction(tx->{var r=matching(tx,propertyId,operationId);Owner owner=Owner.parse(ownerKey(r));require(r.value("state").equals("RESTORING"),INVALID_STATE,"Restore must be started before destination reservation");
-            if(destination.guildId()!=null&&owner.kind()==Owner.Kind.PLAYER)GuildService.requireMember(tx,owner.id(),destination.guildId());
-            for(var other:tx.scan("housing_slot"))if(!other.key().equals(r.key())&&!other.value("state").equals("PACKED")&&other.value("world").equals(destination.worldId())) {
-                require(!destination.overlaps(location(other)),CONFLICT,"Destination overlaps another property");
-            }
-            var data=changed(r,"attachedGuild",owner.kind()==Owner.Kind.PLAYER?destination.guildId():null,"paid",movedPaid(r,destination));data.putAll(locationFields(destination));
-            return slot(tx.save(r.namespace(),r.key(),r.revision(),data));});
+        Objects.requireNonNull(destination);return store.transaction(tx->{var r=matching(tx,propertyId,operationId);require(r.value("state").equals("RESTORING"),INVALID_STATE,"Restore must be started before destination reservation");
+            return slot(tx.save(r.namespace(),r.key(),r.revision(),restoreLocationFields(tx,r,destination)));});
+    }
+    private static Map<String,String> restoreLocationFields(TransactionalStore.Transaction tx,TransactionalStore.Row r,ClaimLocation destination) {
+        Owner owner=Owner.parse(ownerKey(r));
+        if(destination.guildId()!=null&&owner.kind()==Owner.Kind.PLAYER)GuildService.requireMember(tx,owner.id(),destination.guildId());
+        for(var other:tx.scan("housing_slot"))if(!other.key().equals(r.key())&&!other.value("state").equals("PACKED")&&other.value("world").equals(destination.worldId())) {
+            require(!destination.overlaps(location(other)),CONFLICT,"Destination overlaps another property");
+        }
+        var data=changed(r,"attachedGuild",owner.kind()==Owner.Kind.PLAYER?destination.guildId():null,"paid",movedPaid(r,destination));
+        data.putAll(locationFields(destination));
+        return data;
     }
     public Slot updateBuildingPresent(UUID propertyId,boolean present) { return store.transaction(tx->{var r=row(tx,"housing_slot",propertyId.toString());require(r.value("state").equals("ACTIVE"),CONFLICT,"Active property changed");return slot(save(tx,r,"buildingPresent",present));}); }
     /** Adapter has verified no terrain/native mutation occurred. Recovery-required operations cannot cancel here. */

@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- If another claim blocks a packed home, you can choose another spot and keep your guild plot voucher or Crowns.
+
 - Placing and packing items can check for protected roads while paving work is being saved. Guild road boundaries are reused until a road changes.
 
 - Fixed a plot expansion that could charge Crowns and then fail to save the new hexagon.

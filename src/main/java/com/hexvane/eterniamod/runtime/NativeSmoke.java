@@ -484,6 +484,26 @@ public final class NativeSmoke {
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_SMOKE_STAGE: whole property packed");
         if(plugin.getServices().housing().home(owner).orElseThrow().state()!=HousingService.State.PACKED || manager.getPlot(property)!=null)throw new IllegalStateException("Pack did not retain exclusive custody");
         plugin.getServices().ownership().grant(new OwnershipService.GrantRequest("native-smoke-size",owner,"eternia:plot/personal_32",OwnershipService.Kind.CAPABILITY,1,null));
+        var services=plugin.getServices();
+        UUID neighborId=UUID.randomUUID(),neighborOperation=UUID.randomUUID();
+        services.housing().beginClaim(Owner.player(UUID.randomUUID()),neighborId,neighborOperation,null,
+            new HousingService.ClaimLocation(world.getName(),8,72,1,1,HousingService.ClaimScope.PUBLIC,null,false));
+        var neighborJournal=services.journal().find(neighborOperation).orElseThrow();
+        services.journal().advance(neighborOperation,neighborJournal.revision(),JournalService.State.WORLD_APPLIED);
+        services.housing().activate(neighborId,neighborOperation);
+        try {
+            plugin.getRelocation().restore(world,actor,owner,operation,new PlotRect(8,41,32,32),2,HousingRules.Scope.PUBLIC,true);
+            throw new AssertionError("A durable neighbor reservation was overwritten");
+        } catch(IllegalStateException conflict) {
+            if(!(conflict.getCause() instanceof DomainException reason) || reason.code()!=DomainException.Code.CONFLICT
+                || services.housing().slot(property).orElseThrow().state()!=HousingService.State.PACKED
+                || services.journal().find(operation).orElseThrow().state()!=JournalService.State.PACKED)throw conflict;
+        }
+        var snapshotDir=NativePlacementTransactions.snapshots(plugin).files().resolve("probe").getParent();
+        try(var snapshots=Files.list(snapshotDir)){
+            if(snapshots.map(file->file.getFileName().toString()).anyMatch(name->name.startsWith(operation.toString())
+                && name.contains("-destination")))throw new AssertionError("Refused restore retained its terrain images");
+        }
         plugin.getRelocation().restore(world,actor,owner,operation,new PlotRect(8,40,32,32),2,HousingRules.Scope.PUBLIC,true);
         var restored=manager.getPlot(property);
         if(restored==null || !restored.hasBuilding() || restored.getBuilding().getAnchorX()!=24 || restored.getBuilding().getAnchorY()!=3 || restored.getBuilding().getAnchorZ()!=56)throw new IllegalStateException("Restore did not translate the native house correctly");

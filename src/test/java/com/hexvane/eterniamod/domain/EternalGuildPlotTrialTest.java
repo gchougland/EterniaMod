@@ -98,7 +98,7 @@ class EternalGuildPlotTrialTest {
     }
 
     @Test void aGuildPlotItPaidForIsPackedUpAndSettingItDownCostsAgain() {
-        claim(); // the guild's first plot is free
+        var first=claim(); // the guild's first plot is free
         pay("sub-1", 0);
         var second = claim();
         assertEquals(0, vouchers(), "the voucher paid for the second plot");
@@ -110,9 +110,40 @@ class EternalGuildPlotTrialTest {
         var refused = assertThrows(DomainException.class, () -> s.housing().beginRestore(packed.propertyId(), packed.operationId(), leader));
         assertTrue(refused.getMessage().contains("guild plot voucher"), refused.getMessage());
         s.ownership().grant(new OwnershipService.GrantRequest("test-voucher", me, RankRewards.GUILD_PLOT, OwnershipService.Kind.QUANTITY, 1, null));
-        s.housing().beginRestore(packed.propertyId(), packed.operationId(), leader);
+        var occupied=s.housing().property(first.propertyId()).orElseThrow().location();
+        var conflict=assertThrows(DomainException.class,()->s.housing().reserveRestore(packed.propertyId(),packed.operationId(),leader,occupied));
+        assertEquals(DomainException.Code.CONFLICT,conflict.code());
+        assertEquals(packed,s.housing().slot(packed.propertyId()).orElseThrow());
+        assertEquals(1,vouchers());
+        assertTrue(s.housing().owed(second.propertyId()));
+        var destination=HousingService.ClaimLocation.ofCells("housing",PlotCells.of(L,List.of(new HexCoord(9,1))),
+            HousingService.ClaimScope.GUILD,estate.id(),false);
+        s.housing().reserveRestore(packed.propertyId(),packed.operationId(),leader,destination);
+        assertEquals(destination,s.housing().property(packed.propertyId()).orElseThrow().location());
         assertEquals(0, vouchers(), "setting it down spent a guild plot voucher");
         assertFalse(s.housing().owed(second.propertyId()));
+    }
+
+    @Test void anOccupiedRestoreDoesNotSpendGuildCrownsAndTheRetryPaysExactlyOnce() {
+        var first=claim();
+        pay("sub-1",0);
+        var second=claim();
+        end("sub-1");
+        var packed=pack(second);
+        long price=com.hexvane.eterniamod.hexplots.PlotRules.current().tier(true).extraPlotCrowns();
+        s.premium().creditLocalExample(leader,price,"local-playground:restore-test");
+        s.guildCrowns().give(leader,price,"restore-test");
+        var occupied=s.housing().property(first.propertyId()).orElseThrow().location();
+        assertThrows(DomainException.class,()->s.housing().reserveRestore(packed.propertyId(),packed.operationId(),leader,occupied));
+        assertEquals(price,s.guildCrowns().balance(estate.id()));
+        assertEquals(packed,s.housing().slot(packed.propertyId()).orElseThrow());
+        var destination=HousingService.ClaimLocation.ofCells("housing",PlotCells.of(L,List.of(new HexCoord(9,1))),
+            HousingService.ClaimScope.GUILD,estate.id(),false);
+        s.housing().reserveRestore(packed.propertyId(),packed.operationId(),leader,destination);
+        assertEquals(0,s.guildCrowns().balance(estate.id()));
+        assertFalse(s.housing().owed(packed.propertyId()));
+        assertThrows(DomainException.class,()->s.housing().reserveRestore(packed.propertyId(),packed.operationId(),leader,destination));
+        assertEquals(0,s.guildCrowns().balance(estate.id()));
     }
 
     @Test void afterThreePaidMonthsItIsKeptForGood() {
