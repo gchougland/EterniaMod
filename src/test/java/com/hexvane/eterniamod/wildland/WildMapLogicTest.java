@@ -8,6 +8,7 @@ import com.hexvane.eterniamod.hexplots.HexCoord;
 import com.hexvane.eterniamod.hexplots.HexLandView.CellState;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,7 @@ class WildMapLogicTest {
     private final WildLandSettings settings = WildLandSettings.DEFAULTS;
 
     private WildMapLogic.View view(Map<HexCoord, WildLandIndex.Land> land, HexCoord selected, long balance) {
-        return new WildMapLogic.View(me, null, null, false, false, land, settings, balance, c -> false, selected, false, false, null, false);
+        return new WildMapLogic.View(me, null, null, false, false, Set.of(), land, settings, balance, c -> false, selected, false, false, null, false);
     }
 
     private static Map<HexCoord, WildLandIndex.Land> land(WildLandIndex.Land... claims) {
@@ -54,6 +55,24 @@ class WildMapLogicTest {
         assertEquals(WildRules.Reason.COINS, WildMapLogic.addReason(view(all, HexCoord.ORIGIN.neighbor(3), 10)));
         assertEquals(WildRules.Reason.NOT_TOUCHING, WildMapLogic.addReason(view(all, new HexCoord(-5, -5), 1000)));
         assertTrue(WildMapLogic.panel(add, null, null, false).claimEnabled());
+    }
+
+    @Test void guildLandMayBorderAMembersClaimWithoutChangingPersonalClaimRules() {
+        UUID guild = UUID.randomUUID();
+        var patch = land(claim(other, "Guildmate", HexCoord.ORIGIN));
+        var cell = HexCoord.ORIGIN.neighbor(0);
+        var window = ClaimMapGeometry.centredOn(settings.lattice(), 0, 0);
+        for (boolean guildTab : List.of(false, true)) {
+            for (boolean activeMember : List.of(false, true)) {
+                var members = activeMember ? Set.of(Owner.player(other).key()) : Set.<String>of();
+                var v = new WildMapLogic.View(me, guild, "Guild", guildTab, true, members, patch, settings,
+                    Long.MAX_VALUE, c -> false, cell, false, false, null, false);
+                boolean allowed = guildTab && activeMember;
+                assertEquals(allowed ? CellState.FREE : CellState.RESERVED, WildMapLogic.states(v, window).get(cell));
+                assertEquals(allowed ? null : WildRules.Reason.TOO_CLOSE, WildMapLogic.addReason(v));
+                assertEquals(allowed, WildMapLogic.panel(v, window, null, false).claimEnabled());
+            }
+        }
     }
 
     @Test void landStaysInOnePiece() {

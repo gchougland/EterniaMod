@@ -28,7 +28,7 @@ public final class WildMapLogic {
      * Everything the map needs. {@code land} is every claimed hexagon here; {@code balance} the Coins of whoever pays
      * (you, or your guild); {@code blocked} land kept free for everyone.
      */
-    public record View(UUID me, UUID guild, String guildName, boolean guildTab, boolean mayManageGuild,
+    public record View(UUID me, UUID guild, String guildName, boolean guildTab, boolean mayManageGuild, Set<String> memberOwners,
                        Map<HexCoord, WildLandIndex.Land> land, WildLandSettings settings, long balance,
                        Predicate<HexCoord> blocked, HexCoord selected, boolean confirming, boolean working,
                        Message result, boolean resultOk) {
@@ -47,10 +47,10 @@ public final class WildMapLogic {
             return out;
         }
 
-        /** Owners allowed right beside this land: yourself and your own guild, both ways. */
+        /** Personal claims may border their guild. Guild claims may border any current member. */
         Predicate<String> friendly() {
             String meKey = Owner.player(me).key(), guildKey = guild == null ? null : Owner.guild(guild).key();
-            return o -> o.equals(meKey) || o.equals(guildKey);
+            return o -> o.equals(guildKey) || (guildTab ? memberOwners.contains(o) : o.equals(meKey));
         }
     }
 
@@ -58,10 +58,11 @@ public final class WildMapLogic {
     public static Map<HexCoord, CellState> states(View v, ClaimMapGeometry g) {
         Map<HexCoord, CellState> out = new HashMap<>();
         var owners = v.owners();
+        var friendly = v.friendly();
         for (HexCoord cell : g.visibleCells()) {
             WildLandIndex.Land l = v.land().get(cell);
             if (l != null) out.put(cell, state(v, l));
-            else if (v.blocked().test(cell) || WildRules.blockedBy(owners, cell, v.settings().bufferRings(), v.friendly()) != null) out.put(cell, CellState.RESERVED);
+            else if (v.blocked().test(cell) || WildRules.blockedBy(owners, cell, v.settings().bufferRings(), friendly) != null) out.put(cell, CellState.RESERVED);
             else out.put(cell, CellState.FREE);
         }
         return out;

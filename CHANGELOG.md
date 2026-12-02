@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- The adventure land map now lets your guild claim open land beside a guild member’s personal claim.
+
 - Old plot previews now open the Claim Map when a world switches to hexagon plots.
 
 - Setting down a packed plot from the Claim Map no longer makes the world wait for the plot reservation to save.

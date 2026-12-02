@@ -29,6 +29,7 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -55,6 +56,7 @@ public final class WildMapPage extends EterniaInteractiveCustomUIPage<ClaimMapPa
     private long pictureRequest;
     private Runnable stopListening;
     private UUID guild;
+    private Set<String> memberOwners = Set.of();
     private String guildName;
     private boolean mayManageGuild;
     private long myCoins, guildCoins;
@@ -227,11 +229,14 @@ public final class WildMapPage extends EterniaInteractiveCustomUIPage<ClaimMapPa
             long mine = services.economy().balance(Owner.player(me)).available();
             long theirs = g == null ? 0 : services.economy().balance(Owner.guild(g)).available();
             boolean manage = standing.map(s -> s.capabilities().contains(WildLandService.MANAGE)).orElse(false);
-            return new Account(g, name, mine, theirs, manage);
+            var members = g == null ? Set.<String>of() : services.guilds().members(g).stream()
+                .map(m -> Owner.player(m.playerId()).key()).collect(java.util.stream.Collectors.toUnmodifiableSet());
+            return new Account(g, name, mine, theirs, manage, members);
         })).whenComplete((loaded, failure) -> world.execute(() -> {
             if (isDismissed() || !ref.isValid() || loaded == null) return;
             guild = loaded.guild();
             guildName = loaded.guildName();
+            memberOwners = loaded.memberOwners();
             myCoins = loaded.myCoins();
             guildCoins = loaded.guildCoins();
             mayManageGuild = loaded.manage();
@@ -242,7 +247,7 @@ public final class WildMapPage extends EterniaInteractiveCustomUIPage<ClaimMapPa
     }
 
     private WildMapLogic.View view() {
-        return new WildMapLogic.View(playerRef.getUuid(), guild, guildName, guildTab, mayManageGuild, WildLandIndex.world(world.getName()),
+        return new WildMapLogic.View(playerRef.getUuid(), guild, guildName, guildTab, mayManageGuild, memberOwners, WildLandIndex.world(world.getName()),
             WildLandSettings.current(), guildTab ? guildCoins : myCoins, WildLand.blocked(plugin, world.getName()), selected, confirming, working, result, resultOk);
     }
 
@@ -337,5 +342,5 @@ public final class WildMapPage extends EterniaInteractiveCustomUIPage<ClaimMapPa
         super.onDismiss(ref, store);
     }
 
-    private record Account(UUID guild, String guildName, long myCoins, long guildCoins, boolean manage) {}
+    private record Account(UUID guild, String guildName, long myCoins, long guildCoins, boolean manage, Set<String> memberOwners) {}
 }
