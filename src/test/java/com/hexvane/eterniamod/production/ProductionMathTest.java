@@ -14,6 +14,20 @@ class ProductionMathTest {
     private static final Profession MINER = Profession.load(ProductionMathTest.class.getClassLoader(), "Miner");
 
     @Test
+    void mineRecoveryCoversThePitButLeavesTheRimAndGroundBelowAlone() {
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+            assertTrue(StationVisuals.insideShaft(x + 0.5, -5, z + 0.5));
+            assertTrue(StationVisuals.insideShaft(x + 0.5, -1, z + 0.5));
+            assertFalse(StationVisuals.insideShaft(x + 0.5, 0, z + 0.5));
+            assertFalse(StationVisuals.insideShaft(x + 0.5, -6, z + 0.5));
+        }
+        assertFalse(StationVisuals.insideShaft(-1.01, -2, 0));
+        assertFalse(StationVisuals.insideShaft(2, -2, 0));
+        assertFalse(StationVisuals.insideShaft(0, -2, -1.01));
+        assertFalse(StationVisuals.insideShaft(0, -2, 2));
+    }
+
+    @Test
     void dailyWorkFollowsEachStationThroughSavesAndResetsAtMidnight() {
         var mine = new ProductionStore.StationRow();
         mine.id = java.util.UUID.randomUUID();

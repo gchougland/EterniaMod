@@ -10,6 +10,7 @@ import com.hexvane.eterniamod.housing.relocation.NativeDecorativeEntities;
 import java.util.concurrent.CompletableFuture;
 import com.hexvane.eterniamod.prefab.PrefabResolveUtil;
 import com.hexvane.eterniamod.production.ProductionRuntime.Station;
+import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
 import com.hypixel.hytale.component.AddReason;
 import com.hypixel.hytale.component.Holder;
 import com.hypixel.hytale.component.Ref;
@@ -17,6 +18,7 @@ import com.hypixel.hytale.component.RemoveReason;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.math.util.FastRandom;
 import com.hypixel.hytale.math.vector.Rotation3f;
+import com.hypixel.hytale.protocol.BlockMaterial;
 import com.hypixel.hytale.protocol.SoundCategory;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.Rotation;
@@ -25,12 +27,14 @@ import com.hypixel.hytale.server.core.entity.UUIDComponent;
 import com.hypixel.hytale.server.core.entity.entities.BlockEntity;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.modules.entity.component.EntityScaleComponent;
+import com.hypixel.hytale.server.core.modules.entity.component.HeadRotation;
 import com.hypixel.hytale.server.core.modules.entity.component.Intangible;
 import com.hypixel.hytale.server.core.modules.entity.component.PropComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.modules.entity.item.ItemComponent;
 import com.hypixel.hytale.server.core.modules.entity.item.PreventItemMerging;
 import com.hypixel.hytale.server.core.modules.entity.tracker.NetworkId;
+import com.hypixel.hytale.server.core.modules.entity.teleport.Teleport;
 import com.hypixel.hytale.server.core.prefab.PrefabRotation;
 import com.hypixel.hytale.server.core.prefab.selection.buffer.PrefabBufferCall;
 import com.hypixel.hytale.server.core.prefab.selection.buffer.impl.IPrefabBuffer;
@@ -155,13 +159,21 @@ final class StationVisuals {
     void refresh(World world, double seconds) {
         int count = refreshes.merge(world.getName(), 1, Integer::sum);
         if (count % 40 == 1) runtime.reconcile(world);
-        var players = new ArrayList<Vector3d>();
-        for (PlayerRef player : world.getPlayerRefs()) players.add(new Vector3d(player.getTransform().getPosition()));
+        var players = List.copyOf(world.getPlayerRefs());
         Store<EntityStore> store = world.getEntityStore().getStore();
         for (Station s : runtime.stations()) {
             if (!s.row.placed || !s.located || !world.getName().equals(s.row.world) || s.busy) continue;
             boolean near = false;
-            for (Vector3d p : players) if (p.distanceSquared(s.x + 0.5, s.y, s.z + 0.5) < VIEW * VIEW) { near = true; break; }
+            for (PlayerRef player : players) {
+                var p = player.getTransform().getPosition();
+                if (p.distanceSquared(s.x + 0.5, s.y, s.z + 0.5) >= VIEW * VIEW) continue;
+                near = true;
+                if (insideShaft(p.x - s.x, p.y - s.y, p.z - s.z)) {
+                    Profession profession = runtime.profession(s);
+                    if (profession.id().equals("miner") && !StationPlacement.shallow(profession, s.y))
+                        returnToRim(world, store, player, s);
+                }
+            }
             Shown v = shown.computeIfAbsent(s.row.id, id -> new Shown());
             v.station = s;
             v.near = near;
@@ -171,6 +183,30 @@ final class StationVisuals {
         }
         ProductionHud.refresh(runtime, world);
         if (count % 4 == 0) ProductionStationPage.tickOpen(world);
+    }
+
+    // All deep mine tiers have the same open three by three shaft and a floor five blocks below the rim.
+    static boolean insideShaft(double x, double y, double z) {
+        return x >= -1 && x < 2 && z >= -1 && z < 2 && y >= -5.01 && y < -0.75;
+    }
+
+    private static void returnToRim(World world, Store<EntityStore> store, PlayerRef player, Station station) {
+        var ref = player.getReference();
+        if (ref == null || !ref.isValid() || ref.getStore() != store || store.getComponent(ref, Teleport.getComponentType()) != null) return;
+        for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) != 2) continue;
+            int x = station.x + dx, y = station.y, z = station.z + dz;
+            var floor = ChunkSectionBlockUtil.blockType(world, x, y - 1, z);
+            if (floor == null || !floor.isCubeDrawType() || floor.getMaterial() != BlockMaterial.Solid) continue;
+            if (ChunkSectionBlockUtil.blockSectionAt(world, x, y + 2, z) == null
+                || ChunkSectionBlockUtil.blockId(world, x, y, z) != BlockType.EMPTY_ID
+                || ChunkSectionBlockUtil.blockId(world, x, y + 1, z) != BlockType.EMPTY_ID
+                || ChunkSectionBlockUtil.blockId(world, x, y + 2, z) != BlockType.EMPTY_ID) continue;
+            var look = store.getComponent(ref, HeadRotation.getComponentType());
+            store.putComponent(ref, Teleport.getComponentType(), Teleport.createForPlayer(new Vector3d(x + 0.5, y, z + 0.5),
+                look == null ? new Rotation3f() : new Rotation3f(look.getRotation())));
+            return;
+        }
     }
 
     private void animate(World world, Store<EntityStore> store, Station s, Shown v, double seconds) {

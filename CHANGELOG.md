@@ -74,6 +74,8 @@
 
 ### Fixed
 
+- If you fall into a Mine Shaft, the mine returns you to its rim.
+
 - Claimed adventure land now shows its borders and owner on the world map.
 
 - Production stations keep their identity when upgraded. If an old upgrade left an empty station on your plot, use the packing wand to clear its spot.
