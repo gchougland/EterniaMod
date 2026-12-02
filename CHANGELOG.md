@@ -134,6 +134,8 @@
 
 - Joining the server or using a Home Portal now takes you to your chosen home plot.
 
+- Visiting a friend from the Journal now takes you to their chosen home plot. Travel stops if their plot moves or they withdraw access before you leave.
+
 - You can retry setting down a packed plot if its furnishings changed and the first attempt was refused.
 
 - Setting down a packed guild plot checks your current guild role before reserving the land.

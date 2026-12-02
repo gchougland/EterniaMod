@@ -127,20 +127,62 @@ public final class NativeTravelService {
     }
     /** Travels to the owner's home plot. */
     public void visitPlot(PlayerRef player,Owner owner) {
-        plugin.getServices().housing().home(owner).ifPresent(slot->visitPlot(player,slot.propertyId()));
+        plugin.getServices().housing().journalHome(owner, housingWorlds()).ifPresent(property -> visitPlot(player, property));
     }
     /** Travels to the edge of one plot the player owns or whose guild they may visit. */
     public void visitPlot(PlayerRef player,UUID propertyId) {
-        var ref=player.getReference();if(ref==null||!ref.isValid())return;
-        var property=plugin.getServices().housing().property(propertyId).orElse(null);if(property==null)return;
-        Owner owner=property.slot().owner();
-        if(owner.kind()==Owner.Kind.PLAYER&&!owner.id().equals(player.getUuid())&&!plugin.getServices().friends().allows(owner.id(),player.getUuid(),"housing.visit")||owner.kind()==Owner.Kind.GUILD&&!plugin.getServices().guilds().can(player.getUuid(),owner.id(),"housing.visit"))return;
-        if(!canUseTravel(ref,ref.getStore(),player.getUuid())){player.sendMessage(Message.raw("Use Locate plot from the Hub or a public portal. The plot coordinates are shown in My plots."));return;}
-        var slot=property.slot();var location=property.location();if(location==null)return;
-        var world=Universe.get().getWorld(location.worldId());if(world==null||slot.state()!=HousingService.State.ACTIVE)return;
-        world.execute(()->{var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(slot.propertyId());if(plot==null)return;
-            boolean own=owner.equals(Owner.player(player.getUuid()));travel(player,plotEdgeLanding(world,PlotAreas.arrival(plot))).thenAccept(ok->player.sendMessage(Message.raw(ok&&!own?"Welcome to your friend's plot.":ok?"Your plot. Open /e housing to choose a house or decoration.":"The plot arrival is obstructed. Use the coordinates in My plots to reach it.")));
-        });
+        plugin.getServices().housing().propertyNow(propertyId).ifPresent(property -> visitPlot(player, property));
+    }
+
+    private boolean mayVisit(UUID visitor, Owner owner) {
+        return owner.kind() == Owner.Kind.GUILD
+            ? plugin.getServices().guilds().canNow(visitor, owner.id(), "housing.visit")
+            : owner.id().equals(visitor) || plugin.getServices().friends().allowsNow(owner.id(), visitor, "housing.visit");
+    }
+
+    private void visitPlot(PlayerRef player, HousingService.Property property) {
+        var ref = player.getReference();
+        var slot = property.slot();
+        var visitor = player.getUuid();
+        if (ref == null || !ref.isValid() || slot.state() != HousingService.State.ACTIVE
+            || property.location() == null || !mayVisit(visitor, slot.owner())) return;
+        var destination = Universe.get().getWorld(property.location().worldId());
+        if (destination == null) return;
+        var source = ref.getStore();
+        var sourceWorld = source.getExternalData().getWorld();
+        var origin = travelOrigin(ref, source, visitor);
+        String portalHint = "Use Locate plot from the Hub or a public portal. The plot coordinates are shown in My plots.";
+        if (origin == null) { player.sendMessage(Message.raw(portalHint)); return; }
+        CompletableFuture.supplyAsync(() -> {
+            var plot = EterniaWorldRegistries.getOrCreateHubPlotManager(destination, plugin).getPlot(slot.propertyId());
+            return plot == null ? null : PlotAreas.arrival(plot);
+        }, destination).thenCompose(edge -> edge == null ? CompletableFuture.completedFuture(null) : plotEdgeLanding(destination, edge))
+            .thenComposeAsync(landing -> {
+                if (!ref.isValid() || !ref.equals(player.getReference())) return CompletableFuture.completedFuture(null);
+                if (landing == null) {
+                    player.sendMessage(Message.raw("The plot arrival is obstructed. Use the coordinates in My plots to reach it."));
+                    return CompletableFuture.completedFuture(null);
+                }
+                if (!origin.equals(travelOrigin(ref, source, visitor))) {
+                    player.sendMessage(Message.raw(portalHint));
+                    return CompletableFuture.completedFuture(null);
+                }
+                return canUseTravelAsync(ref, source, visitor).thenAcceptAsync(allowed -> {
+                    if (!ref.isValid() || !ref.equals(player.getReference())) return;
+                    if (!allowed || !origin.equals(travelOrigin(ref, source, visitor))) { player.sendMessage(Message.raw(portalHint)); return; }
+                    if (!mayVisit(visitor, slot.owner()) || plugin.getServices().housing().slotNow(slot.propertyId()).filter(slot::equals).isEmpty()) {
+                        player.sendMessage(Message.raw("This plot is no longer available to visit."));
+                        return;
+                    }
+                    source.putComponent(ref, Teleport.getComponentType(), Teleport.createForPlayer(destination, landing.point(), landing.facing()));
+                    player.sendMessage(Message.raw(slot.owner().equals(Owner.player(visitor))
+                        ? "Your plot. Open /e housing to choose a house or decoration." : "Welcome to the plot."));
+                }, sourceWorld);
+            }, sourceWorld).exceptionally(error -> {
+                plugin.getLogger().atWarning().withCause(error).log("Could not visit plot %s", slot.propertyId());
+                player.sendMessage(Message.raw("Plot travel is busy. Try again in a moment."));
+                return null;
+            });
     }
     public enum JoinTarget { FIRST_JOIN, NEWCOMER, HOME }
     /** A checked place to stand: the world, a safe cell and the way to face. */

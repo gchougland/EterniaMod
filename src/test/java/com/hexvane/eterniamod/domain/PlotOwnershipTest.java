@@ -115,6 +115,7 @@ class PlotOwnershipTest {
         assertFalse(housing.setTravelHome(mira, second, Set.of("anotherWorld")));
         assertTrue(housing.setTravelHome(mira, second, worlds));
         assertEquals(housing.property(second), housing.journalHome(owner, worlds));
+        assertEquals(housing.property(second), housing.propertyNow(second));
         assertEquals(housing.property(first), housing.journalHome(owner, Set.of("anotherWorld")));
         assertTrue(housing.journalHome(Owner.player(lee), worlds).isEmpty());
         assertEquals(second, housing.travelHome(mira, worlds).orElseThrow().slot().propertyId());
@@ -141,6 +142,7 @@ class PlotOwnershipTest {
         var sale = services.housing().sellCell(owner, first.propertyId(), firstCell, quote.revision(), UUID.randomUUID(),
             HexClaimRules.Kind.PUBLIC, CROWNS, Set.of(), Set.of(), owner);
         assertTrue(sale.ok(), sale.result().message());
+        assertTrue(services.housing().propertyNow(first.propertyId()).isEmpty());
         assertEquals(second.propertyId(), services.housing().travelHome(player, worlds).orElseThrow().slot().propertyId());
         assertEquals(1, services.housing().plotCount(owner));
     }

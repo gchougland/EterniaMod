@@ -58,6 +58,7 @@ public final class HousingService extends DomainSupport {
      */
     /** {@link #slot}, from the committed housing rows kept in memory: no storage, any thread. */
     public Optional<Slot> slotNow(UUID propertyId){return committedSlotRow(propertyId).map(HousingService::slot);}
+    public Optional<Property> propertyNow(UUID propertyId){return committedSlotRow(propertyId).map(HousingService::property);}
 
     private Optional<TransactionalStore.Row> committedSlotRow(UUID propertyId) {
         String key = propertyId.toString();
