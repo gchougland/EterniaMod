@@ -138,6 +138,8 @@
 
 - Guild station buttons now update when your role changes while the menu is open.
 
+- Upgrading a station to a new tier from another world now updates the building on your plot.
+
 - Joining the server or using a Home Portal now takes you to your chosen home plot.
 
 - Visiting a friend from the Journal now takes you to their chosen home plot. Travel stops if their plot moves or they withdraw access before you leave.

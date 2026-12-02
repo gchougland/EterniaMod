@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -413,8 +414,24 @@ public final class ProductionRuntime implements AutoCloseable {
     }
 
     /** Apply a changed station tier from its owning world, completing after the saved replacement. */
-    public java.util.concurrent.CompletableFuture<Boolean> showTier(World world, Station station, UUID actor) {
-        return visuals.showTier(world,station,actor);
+    public CompletableFuture<Boolean> showTier(World world, Station station, UUID actor) {
+        String location;
+        UUID property;
+        synchronized (station) {
+            if (!station.row.placed) return CompletableFuture.completedFuture(false);
+            location = station.row.world;
+            property = station.row.plot;
+        }
+        if (world.getName().equals(location)) return visuals.showTier(world, station, actor);
+        World destination = Universe.get().getWorld(location);
+        if (destination == null || !destination.isAlive()) return CompletableFuture.completedFuture(false);
+        return CompletableFuture.supplyAsync(() -> {
+            if (!running() || !destination.isInThread() || !station.row.placed
+                || !location.equals(station.row.world) || !property.equals(station.row.plot))
+                return CompletableFuture.completedFuture(false);
+            if (!station.located) visuals.locate(destination, station);
+            return visuals.showTier(destination, station, actor);
+        }, destination).thenCompose(result -> result);
     }
 
     /** Buys levels. Returns {levels bought, milestones crossed}. */
@@ -621,7 +638,10 @@ public final class ProductionRuntime implements AutoCloseable {
                         s.located = false; s.dirty = true;
                     }
                 }
+                boolean firstLocation = !s.located;
                 visuals.place(s, prop);
+                if (firstLocation && plot.getOwnerUuid() != null)
+                    visuals.showTier(world, s, plot.getOwnerUuid());
             }
         }
         for (Station s : stations.values()) {

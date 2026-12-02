@@ -202,6 +202,14 @@ public final class NativeSmoke {
                 PropWork.world(world, () -> com.hexvane.eterniamod.production.ProductionRuntime.placed(plugin,world,plot,instance,farm,null)).join();
                 var station = runtime.stationsOf(property).stream().filter(s -> instance.equals(s.id())).findFirst().orElseThrow();
                 if (i == 0) {
+                    var remote = com.hypixel.hytale.server.core.universe.Universe.get().getDefaultWorld();
+                    if (remote == null || remote == world) throw new IllegalStateException("A separate Journal world is required");
+                    synchronized (station) { station.progress().level = runtime.rules().milestones()[0]; }
+                    if (!CompletableFuture.supplyAsync(() -> runtime.showTier(remote, station, actor), remote)
+                        .thenCompose(result -> result).get(20, TimeUnit.SECONDS) || station.row.tierShown != 2
+                        || !services.provenance().find(instance).orElseThrow().state().equals("PLACED"))
+                        throw new IllegalStateException("Remote milestone did not rebuild the original Crop Plot in its own world");
+                    plugin.getLogger().atInfo().log("ETERNIA_NATIVE_REMOTE_STATION_TIER_PASS");
                     synchronized (station) { station.progress().level = 25; }
                     if (!underStorageContention(plugin,world,actor,property, () -> runtime.showTier(world,station,actor))
                             || station.row.tierShown != 3 || !services.provenance().find(instance).orElseThrow().state().equals("PLACED"))
