@@ -72,6 +72,29 @@ final class NativeHexSmoke {
                 "hex-plaza", new HousingInfrastructure.Area(HousingInfrastructure.AreaKind.PORTAL, plaza))));
         plugin.getInfrastructure().saveWorld(plugin.getInfrastructure().snapshot().revision(), WORLD, plan);
         com.hexvane.eterniamod.customization.HousingWorldPolicy.refreshAll().join();
+        if ("hex-claim-route".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            var actor = UUID.randomUUID();
+            var operation = UUID.randomUUID();
+            var services = plugin.getServices();
+            var result = new CompletableFuture<String>();
+            // Simulate a rectangle confirmation left open while an administrator switched the grid.
+            services.store().transaction(tx -> {
+                world.execute(() -> {
+                    try {
+                        plugin.getClaims().claim(world,actor,new PlotRect(12,8,24,24),0,HousingRules.Scope.PUBLIC,false,operation);
+                        result.complete("Claim was accepted");
+                    } catch (IllegalStateException refused) { result.complete(refused.getMessage()); }
+                    catch (Throwable failure) { result.completeExceptionally(failure); }
+                });
+                if (!"Open the Claim Map to claim a hexagon plot.".equals(result.orTimeout(5,java.util.concurrent.TimeUnit.SECONDS).join()))
+                    throw new AssertionError("The old preview did not direct the player to the Claim Map");
+                return null;
+            });
+            if (services.housing().plotCount(Owner.player(actor))!=0 || services.journal().find(operation).isPresent())
+                throw new AssertionError("The stale preview started a claim");
+            plugin.getLogger().atInfo().log("ETERNIA_NATIVE_HEX_CLAIM_ROUTE_PASS");
+            return;
+        }
         var destination = PlotCells.of(lattice, MANOR).translate(new HexCoord(3, 0));
         var expanded = destination.with(destination.cells().get(1).neighbor(0));
         var footprint = new ArrayList<>(expanded.cells());

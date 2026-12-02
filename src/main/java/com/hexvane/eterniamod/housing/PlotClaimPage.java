@@ -28,6 +28,10 @@ public final class PlotClaimPage extends EterniaInteractiveCustomUIPage<PlotClai
     public static boolean resumeDraft(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,EterniaModPlugin plugin){
         var draft=DRAFTS.get(player.getUuid());var t=store.getComponent(ref,TransformComponent.getComponentType());
         if(draft==null||t==null||!draft.nearby(store.getExternalData().getWorld().getName(),t.getPosition().x,t.getPosition().z))return false;
+        if(com.hexvane.eterniamod.claimmap.ClaimMapRoutes.openHexClaim(plugin,ref,store,player,draft.scope())) {
+            DRAFTS.remove(player.getUuid(),draft);
+            return true;
+        }
         open(ref,store,player,plugin);return true;
     }
     private static final WorkerPools.Key<ScheduledExecutorService> TIMER =
@@ -73,6 +77,7 @@ public final class PlotClaimPage extends EterniaInteractiveCustomUIPage<PlotClai
         if(preview==null)preview=TIMER.get().scheduleAtFixedRate(()->{
             if(isDismissed()||!ref.isValid()||!queued.compareAndSet(false,true))return;
             store.getExternalData().getWorld().execute(()->{try{if(!isDismissed()&&ref.isValid()&&!submitted){
+                if(redirectHex(ref,store))return;
                 requestEligibility(ref,store,false);
                 drawGrid(false);
             }}finally{queued.set(false);}});
@@ -149,12 +154,21 @@ public final class PlotClaimPage extends EterniaInteractiveCustomUIPage<PlotClai
     private void finishClaim(Ref<EntityStore> ref,Store<EntityStore> store){
         if(!ref.isValid()){submitted=false;return;}
         try{
+            if(redirectHex(ref,store))return;
             claims.claim(store.getExternalData().getWorld(),playerRef.getUuid(),rect,groundY,scope,paid,operation);
             DRAFTS.remove(playerRef.getUuid());playerRef.sendMessage(Message.raw("Land claimed at X "+rect.x()+", Z "+rect.z()+". Open /e housing to place a house. My plots shows its location and lets you move it."));if(!isDismissed())close();
         }catch(RuntimeException error){
             submitted=false;review=false;reviewRequest=null;eligibility=null;status=new HousingRules.Result(false,"failed",error instanceof com.hexvane.eterniamod.domain.DomainException||error instanceof IllegalStateException?error.getMessage():"The claim could not finish. Open My plots to check its status before trying again.");
             playerRef.sendMessage(Message.raw(status.message()));if(!isDismissed()){var c=new UICommandBuilder();updateText(c);sendUpdate(c,null,false);drawGrid(true);}plugin.getLogger().atWarning().withCause(error).log("Plot claim did not finish");
         }
+    }
+    private boolean redirectHex(Ref<EntityStore> ref, Store<EntityStore> store) {
+        if (!com.hexvane.eterniamod.claimmap.ClaimMapRoutes.inHexWorld(store)) return false;
+        discarded=true;
+        DRAFTS.remove(playerRef.getUuid());
+        close();
+        com.hexvane.eterniamod.claimmap.ClaimMapRoutes.openHexClaim(plugin,ref,store,playerRef,scope);
+        return true;
     }
     @Override public void onDismiss(Ref<EntityStore> ref,Store<EntityStore> store){if(!discarded&&!submitted)DRAFTS.put(playerRef.getUuid(),new Draft(store.getExternalData().getWorld().getName(),centerX,groundY,centerZ,paid,shape,scope));if(preview!=null)preview.cancel(false);playerRef.getPacketHandler().write(new com.hypixel.hytale.protocol.packets.player.ClearDebugShapes());BuildingPlacementCameraUtil.resetToPlayerCamera(playerRef);super.onDismiss(ref,store);}
     public static final class Data {

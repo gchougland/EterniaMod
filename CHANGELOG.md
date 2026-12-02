@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- Old plot previews now open the Claim Map when a world switches to hexagon plots.
+
 - Setting down a packed plot from the Claim Map no longer makes the world wait for the plot reservation to save.
 
 - Plot names on the housing map now take less time to draw when players join.

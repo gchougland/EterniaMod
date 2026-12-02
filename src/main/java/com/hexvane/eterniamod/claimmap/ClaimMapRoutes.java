@@ -27,15 +27,23 @@ public final class ClaimMapRoutes {
     public static void claim(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
         // Adventure worlds have plain land claims instead of housing plots.
         if (com.hexvane.eterniamod.wildland.WildMapPage.open(plugin, ref, store, player, false)) return;
-        if (inHexWorld(store) && ClaimMapPage.open(plugin, ref, store, player, ClaimMapLogic.Mode.CLAIM, HousingRules.Scope.PUBLIC, null)) return;
+        if (openHexClaim(plugin,ref,store,player,HousingRules.Scope.PUBLIC)) return;
         PlotClaimPage.open(ref, store, player, plugin);
     }
 
     /** Start a fresh claim: personal, or the guild estate when {@code guild}. */
     public static void claimNew(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, boolean guild) {
         HousingRules.Scope scope = guild ? HousingRules.Scope.GUILD_ROOT : HousingRules.Scope.PUBLIC;
-        if (inHexWorld(store) && ClaimMapPage.open(plugin, ref, store, player, ClaimMapLogic.Mode.CLAIM, scope, null)) return;
+        if (openHexClaim(plugin,ref,store,player,scope)) return;
         PlotClaimPage.openNew(ref, store, player, plugin, guild);
+    }
+
+    /** A hex world always handles the request here, including when the map is temporarily unavailable. */
+    public static boolean openHexClaim(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, HousingRules.Scope scope) {
+        if (!inHexWorld(store)) return false;
+        if (!ClaimMapPage.open(plugin,ref,store,player,ClaimMapLogic.Mode.CLAIM,scope,null))
+            player.sendMessage(com.hypixel.hytale.server.core.Message.raw("The Claim Map is unavailable. Press O, open Home, then My plots to try again."));
+        return true;
     }
 
     /** Restore the selected packing operation, including when the owner has several packed plots. */

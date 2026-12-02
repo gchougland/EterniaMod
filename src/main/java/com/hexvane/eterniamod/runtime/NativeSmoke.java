@@ -70,6 +70,7 @@ public final class NativeSmoke {
             com.hexvane.eterniamod.loot.NativeLootChestSmoke.run(plugin);
             if ("crop-hex".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "restore-changed-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "pack-failure".equals(System.getenv("ETERNIA_NATIVE_CASE"))
+                || "hex-claim-route".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "restore-late-edit".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "restore-save-failure".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "restore-changed-custody".equals(System.getenv("ETERNIA_NATIVE_CASE"))

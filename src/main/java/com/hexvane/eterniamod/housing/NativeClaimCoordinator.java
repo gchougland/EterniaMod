@@ -54,12 +54,7 @@ public final class NativeClaimCoordinator {
         return HousingRules.claim(new HousingRules.Candidate(rect,scope,scope==HousingRules.Scope.PUBLIC?null:guild,paid,members),anchors,infra.roads(),infra.portals(),com.hexvane.eterniamod.pathtool.SplineRoadTool.roadNetwork(world.getName(),infra),plugin.getRuntimeConfig().local());
     }
     public synchronized UUID claim(World world,UUID actor,PlotRect rect,int groundY,HousingRules.Scope scope,boolean paid,UUID operation) {
-        if(hexWorld(world)) {
-            // Hex worlds: the rectangle only says where. The plot is the start shape on the hexagon under its centre.
-            var done=claimCellsNow(world,actor,cellsForRect(world,rect,scope,paid),HexClaimCheck.kind(scope),groundY,operation);
-            if(!done.ok())throw new IllegalStateException(done.playerMessage());
-            return UUID.fromString(done.plotId());
-        }
+        if(hexWorld(world)) throw new IllegalStateException("Open the Claim Map to claim a hexagon plot.");
         var eligibility=ClaimEligibility.load(plugin.getServices(),actor,scope,paid);var result=validate(world,rect,eligibility);
         if(!result.valid())throw new IllegalStateException(result.message());
         var services=plugin.getServices();UUID guild=eligibility.guild();
@@ -344,46 +339,6 @@ public final class NativeClaimCoordinator {
     private static HexCommitResult unfinishedClaim(UUID property) {
         return HexCommitResult.failed(HexPlotText.plots("claim.failed",
             "Your claim could not finish. Open My Plots to check it before you try again."), property == null ? null : property.toString());
-    }
-
-    /** World thread. The synchronous claim: validate, baseline, reserve, native tail. Chunks under the cells must be loaded. */
-    public synchronized HexCommitResult claimCellsNow(World world,UUID actor,PlotCells cells,HexClaimRules.Kind kind,int groundY,UUID operation) {
-        return claimCellsNow(world,actor,cells,kind,groundY,operation,null);
-    }
-
-    /** As above; {@code preferred} is the plot id whose ground was already saved ahead of the claim. */
-    public synchronized HexCommitResult claimCellsNow(World world,UUID actor,PlotCells cells,HexClaimRules.Kind kind,int groundY,UUID operation,UUID preferred) {
-        var plan=plugin.getInfrastructure().world(world.getName()).orElse(null);
-        if(plan==null||!plan.supportsHousing())return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.WORLD));
-        if(!plan.hexPlots()||plan.hexLattice().isEmpty())return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_LATTICE));
-        if(!cells.lattice().equals(plan.hexLattice().get()))return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.CHANGED));
-        var scope=scope(kind);boolean paid=paidFor(kind,cells.size());
-        var services=plugin.getServices();var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
-        // Replay: the same operation already reserved (a retry after a lost reply) only needs its native tail.
-        var replay=services.housing().hexPropertyIdForOperationNow(operation);
-        UUID property=replay.orElseGet(()->preferred!=null?preferred:UUID.randomUUID());
-        if(replay.isEmpty()) {
-            var eligibility=ClaimEligibility.load(services,actor,scope,paid);
-            var verdict=HexClaimCheck.validate(plugin,world,cells.cells(),eligibility);
-            if(!verdict.valid())return HexCommitResult.refused(verdict);
-            // A packed home is set down whole on a same shape placement through the relocation journal.
-            var packed=eligibility.slot();
-            if(packed!=null&&packed.state()==HousingService.State.PACKED) {
-                try{plugin.getRelocation().restoreCells(world,actor,eligibility.owner(),packed.operationId(),cells,groundY,scope);}
-                catch(NativeSnapshotStore.StorageBusy | NativeRelocationCoordinator.GroundChanged retry){throw retry;}
-                catch(RuntimeException e){return HexCommitResult.failed(HexPlotText.plots("claim.restoreFailed","Your home could not be set down here: {reason}","reason",String.valueOf(e.getMessage())),packed.propertyId().toString());}
-                return restored(packed.propertyId(),verdict);
-            }
-            // Baseline before the durable reservation: a failure here leaves nothing to recover.
-            var probe=new HubPlotRecord(property,world.getName(),HubPlotFootprint.forCells(cells,groundY),null);
-            com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.captureBaseline(plugin,world,probe);
-        }
-        var out=HexClaimCheck.reserve(plugin,world,actor,cells.cells(),scope,paid,property,operation);
-        if(!out.ok())return HexCommitResult.refused(out.result());
-        saveClaimProjection(world, actor, out, groundY, null).join();
-        finishClaimJournal(out.slot().propertyId(),out.slot().operationId());
-        if(out.slot().owner().kind()==Owner.Kind.GUILD)plugin.getRuntime().welcomeGuild(out.slot().owner().id());
-        return claimSuccess(out);
     }
 
     private CompletableFuture<Void> saveClaimProjection(World world, UUID actor, HousingService.HexOutcome out, int groundY, Integer level) {
