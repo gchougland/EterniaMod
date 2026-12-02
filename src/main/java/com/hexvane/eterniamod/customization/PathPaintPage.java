@@ -38,6 +38,7 @@ final class PathPaintPage extends EterniaInteractiveCustomUIPage<ChoicePage.Data
     private final String[] shown=new String[SIZE*SIZE];
     private int centerX,centerZ;
     private Set<Cell> painted=Set.of();
+    private boolean reviewing;
     private String status="Each square is one block.";
 
     private PathPaintPage(PlayerRef player,CustomizationService service,HubPlotRecord plot,CustomizationCatalog.PathStyle style,
@@ -92,7 +93,8 @@ final class PathPaintPage extends EterniaInteractiveCustomUIPage<ChoicePage.Data
             shown[i]=color;
         }
         ui.set("#Status.Text",status);
-        ui.set("#Review.Disabled",points.size()<2);
+        ui.set("#Review.Disabled",reviewing||points.size()<2);
+        ui.set("#Auto.Disabled",reviewing);
         ui.set("#Undo.Disabled",points.isEmpty());
     }
 
@@ -100,7 +102,7 @@ final class PathPaintPage extends EterniaInteractiveCustomUIPage<ChoicePage.Data
         if(data.action==null)return;
         var world=store.getExternalData().getWorld();
         world.execute(()->{
-            if(isDismissed()||!ref.isValid())return;
+            if(isDismissed()||!ref.isValid()||reviewing)return;
             try {
                 switch(data.action) {
                     case "North" -> centerZ-=HALF;
@@ -112,14 +114,26 @@ final class PathPaintPage extends EterniaInteractiveCustomUIPage<ChoicePage.Data
                         boolean auto=data.action.equals("Auto");
                         if(!auto&&points.size()<2)return;
                         Cell start=auto?standing:points.getFirst();
-                        try {
-                            var preview=service.path(world,plotId,playerRef.getUuid(),style,start.x(),groundY,start.z(),width,auto?null:List.copyOf(points));
-                            var page=new CustomizationPreviewPage(playerRef,preview,this::reopen);
-                            store.getComponent(ref,Player.getComponentType()).getPageManager().openCustomPage(ref,store,page);
-                        } catch (Exception failure) {
-                            status=Objects.requireNonNullElse(failure.getMessage(),"Could not prepare your path.");
-                            var ui=new UICommandBuilder(); draw(ui); sendUpdate(ui,null,false);
-                        }
+                        var draft=auto?null:List.copyOf(points);
+                        reviewing=true;
+                        status="Checking your path...";
+                        var ui=new UICommandBuilder();draw(ui);sendUpdate(ui,null,false);
+                        var actor=playerRef.getUuid();
+                        com.hexvane.eterniamod.placement.PropWork.submit(actor,plotId,
+                            ()->service.path(world,plotId,actor,style,start.x(),groundY,start.z(),width,draft))
+                            .whenCompleteAsync((preview,error)->{
+                                reviewing=false;
+                                if(isDismissed()||!ref.isValid())return;
+                                var manager=store.getComponent(ref,Player.getComponentType()).getPageManager();
+                                if(manager.getCustomPage()!=this)return;
+                                if(error==null){
+                                    manager.openCustomPage(ref,store,new CustomizationPreviewPage(playerRef,preview,this::reopen));
+                                }else{
+                                    while(error instanceof java.util.concurrent.CompletionException && error.getCause()!=null)error=error.getCause();
+                                    status=Objects.requireNonNullElse(error.getMessage(),"Could not prepare your path.");
+                                    var update=new UICommandBuilder();draw(update);sendUpdate(update,null,false);
+                                }
+                            },world);
                         return;
                     }
                     case "Undo" -> {if(!points.isEmpty())points.removeLast(); updatePaint();}

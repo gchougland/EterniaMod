@@ -5,6 +5,7 @@ import com.hexvane.eterniamod.domain.*;
 import com.hexvane.eterniamod.housing.*;
 import com.hexvane.eterniamod.housing.relocation.*;
 import com.hexvane.eterniamod.hub.*;
+import com.hexvane.eterniamod.placement.PropWork;
 import com.hexvane.eterniamod.prefab.PrefabResolveUtil;
 import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
 import com.hypixel.hytale.math.util.FastRandom;
@@ -30,10 +31,14 @@ public final class CustomizationService implements AutoCloseable {
     private HubPlotRecord require(World world,UUID property,UUID actor,String content,String capability){
         if(closed)throw new IllegalStateException("Customization is unavailable");
         var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property);
+        requireAccess(plot,actor,content,capability);
+        return plot;
+    }
+    private void requireAccess(HubPlotRecord plot,UUID actor,String content,String capability){
+        if(closed)throw new IllegalStateException("Customization is unavailable");
         if(plot==null||!HousingAccess.can(plugin,plot,actor,capability))throw new IllegalStateException("Housing permission required");
         NativePlacementTransactions.requireActive(plugin,plot);
         if(!plugin.getServices().ownership().owns(HousingAccess.owner(plot),content))throw new IllegalStateException("This customization is not owned");
-        return plot;
     }
     public Preview palette(World world,UUID property,UUID actor,CustomizationCatalog.Palette palette)throws IOException {
         String content="eternia:palette/"+palette.id();var plot=require(world,property,actor,content,"housing.palette");
@@ -84,22 +89,43 @@ public final class CustomizationService implements AutoCloseable {
         return path(world,property,actor,style,startX,startY,startZ,width,null);
     }
     Preview path(World world,UUID property,UUID actor,CustomizationCatalog.PathStyle style,int startX,int startY,int startZ,int width,List<PathPlanner.Cell> painted)throws IOException {
-        String content="eternia:path/"+style.id();var plot=require(world,property,actor,content,"housing.road.manage");simpleBlock(style.blockId());
+        String content="eternia:path/"+style.id();
+        var plot=PropWork.world(world,()->{
+            var current=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property);
+            return current==null?null:current.snapshot();
+        });
+        requireAccess(plot,actor,content,"housing.road.manage");
+        simpleBlock(style.blockId());
         if(!plot.hasBuilding())throw new IllegalStateException("Place your house before building its path");
         if(painted!=null&&!plot.containsColumn(startX,startZ))throw new IllegalArgumentException("Start the path inside your plot.");
         var instances=plugin.getServices().provenance().instances(property);if(instances.stream().anyMatch(i->i.state().equals("PLACED")&&"PATH".equals(i.nativeData().get("kind"))))throw new IllegalStateException("Remove the current path before changing its route");
-        var house=instances.stream().filter(i->i.state().equals("PLACED")&&"HOUSE".equals(i.nativeData().get("kind"))).findFirst().orElseThrow();
-        var occupied=new ArrayList<NativeSnapshotStore.Bounds>();
+        if(instances.stream().noneMatch(i->i.state().equals("PLACED")&&"HOUSE".equals(i.nativeData().get("kind"))))throw new IllegalStateException("House provenance is missing");
         // Every block a house or decoration put down is left alone: the path goes around it rather than paving over it.
         Set<Long> taken=new HashSet<>();
         for(var placed:instances)if(placed.state().equals("PLACED")){
-            var after=snapshots().load(pointer(placed.nativeData(),"after"));occupied.add(after.bounds());
+            var after=snapshots().load(pointer(placed.nativeData(),"after"));
             BsonDocument beforeDoc=null;try{beforeDoc=snapshots().load(pointer(placed.nativeData(),"before")).document();}catch(Exception missing){}
             var was=beforeDoc==null?Map.<String,BsonDocument>of():CellEdits.index(beforeDoc,"blocks");var ab=after.bounds();
             for(var value:after.document().getArray("blocks")){var c=value.asDocument();String name=c.getString("name",new BsonString("Empty")).getValue();
                 if(name.equals("Empty")||CellEdits.sameCell(was.get(CellEdits.key(c)),c))continue;
                 taken.add(packCell(ab.minX()+c.getInt32("x").getValue(),ab.minY()+c.getInt32("y").getValue(),ab.minZ()+c.getInt32("z").getValue()));}
         }
+        var terrain=PropWork.world(world,()->capturePath(world,plot,startX,startY,startZ,width,painted,taken));
+        var files=snapshots();
+        var bounds=terrain.bounds();
+        var above=terrain.above();
+        BsonDocument beforeDocument=CellEdits.select(terrain.capture(),terrain.cells());var afterDocument=beforeDocument.clone();
+        if(!beforeDocument.getArray("fluids",new BsonArray()).isEmpty())throw new IllegalStateException("Paths cannot replace fluid cells");
+        for(var value:afterDocument.getArray("blocks")){var cell=value.asDocument();if(cell.containsKey("components")||cell.getInt32("filler",new BsonInt32(0)).getValue()!=0)throw new IllegalStateException("A path cannot replace a multiblock or functional block");
+            cell.put("name",new BsonString(above.contains(CellEdits.key(cell))?"Empty":style.blockId()));}
+        UUID operation=UUID.randomUUID();var before=files.save(operation+"-before.json",bounds,beforeDocument);var after=files.save(operation+"-after.json",bounds,afterDocument);
+        var packed=plugin.getServices().provenance().ownedInstances(HousingAccess.owner(plot)).stream().filter(i->i.state().equals("PACKED")&&i.contentId().equals(content)&&"PATH".equals(i.nativeData().get("kind"))).findFirst().orElse(null);
+        Map<String,String> descriptor=Map.of("before",before.file().reference(),"beforeHash",before.file().sha256(),"after",after.file().reference(),"afterHash",after.file().sha256(),"kind","PATH","catalog",style.id(),"width",Integer.toString(width),"yaw","None","placedAt",Long.toString(System.currentTimeMillis()));
+        return new Preview(operation,actor,property,world.getName(),content,"housing.road.manage","PATH",style.name()+" · "+width+" block"+(width==1?"":"s")+" wide · "+terrain.blockCount()+" paving blocks. Leaves room beside your home and decorations.",packed,before,after,after,descriptor,Instant.now().plusSeconds(90));
+    }
+    private record PathTerrain(NativeSnapshotStore.Bounds bounds,BsonDocument capture,Set<String> cells,Set<String> above,int blockCount){}
+    private PathTerrain capturePath(World world,HubPlotRecord plot,int startX,int startY,int startZ,int width,
+                                    List<PathPlanner.Cell> painted,Set<Long> taken){
         int ground=surface(world,startX,startZ,startY);
         // Standing on a doorstep or a block of the house: start from the open ground beside it instead.
         for(int d=1;ground==Integer.MIN_VALUE&&d<=3;d++)for(int dx=-d;dx<=d&&ground==Integer.MIN_VALUE;dx++)for(int dz=-d;dz<=d&&ground==Integer.MIN_VALUE;dz++)ground=surface(world,startX+dx,startZ+dz,startY);
@@ -128,14 +154,7 @@ public final class CustomizationService implements AutoCloseable {
         for(var cell:route){int y=height.applyAsInt(cell);keys.add((cell.x()-minX)+","+(y-minY)+","+(cell.z()-minZ));
             var top=ChunkSectionBlockUtil.blockType(world,cell.x(),y+1,cell.z());if(top!=null&&top!=BlockType.EMPTY&&!top.getId().equals("Empty")&&!taken.contains(packCell(cell.x(),y+1,cell.z())))above.add((cell.x()-minX)+","+(y+1-minY)+","+(cell.z()-minZ));}
         Set<String> all=new HashSet<>(keys);all.addAll(above);
-        BsonDocument beforeDocument=CellEdits.select(capture,all);var afterDocument=beforeDocument.clone();
-        if(!beforeDocument.getArray("fluids",new BsonArray()).isEmpty())throw new IllegalStateException("Paths cannot replace fluid cells");
-        for(var value:afterDocument.getArray("blocks")){var cell=value.asDocument();if(cell.containsKey("components")||cell.getInt32("filler",new BsonInt32(0)).getValue()!=0)throw new IllegalStateException("A path cannot replace a multiblock or functional block");
-            cell.put("name",new BsonString(above.contains(CellEdits.key(cell))?"Empty":style.blockId()));}
-        UUID operation=UUID.randomUUID();var before=files.save(operation+"-before.json",bounds,beforeDocument);var after=files.save(operation+"-after.json",bounds,afterDocument);
-        var packed=plugin.getServices().provenance().ownedInstances(HousingAccess.owner(plot)).stream().filter(i->i.state().equals("PACKED")&&i.contentId().equals(content)&&"PATH".equals(i.nativeData().get("kind"))).findFirst().orElse(null);
-        Map<String,String> descriptor=Map.of("before",before.file().reference(),"beforeHash",before.file().sha256(),"after",after.file().reference(),"afterHash",after.file().sha256(),"kind","PATH","catalog",style.id(),"width",Integer.toString(width),"yaw","None","placedAt",Long.toString(System.currentTimeMillis()));
-        return new Preview(operation,actor,property,world.getName(),content,"housing.road.manage","PATH",style.name()+" · "+width+" block"+(width==1?"":"s")+" wide · "+route.size()+" paving blocks. Leaves room beside your home and decorations.",packed,before,after,after,descriptor,Instant.now().plusSeconds(90));
+        return new PathTerrain(bounds,capture,all,above,route.size());
     }
     public Preview removePath(World world,UUID property,UUID actor)throws IOException {
         var item=plugin.getServices().provenance().instances(property).stream().filter(i->i.state().equals("PLACED")&&"PATH".equals(i.nativeData().get("kind"))).findFirst().orElseThrow(()->new IllegalStateException("There is no placed path"));
