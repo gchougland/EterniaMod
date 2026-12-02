@@ -1,0 +1,19 @@
+{
+  "TranslationProperties": {
+    "Name": "eternia_services.items.eclipse_doublet"
+  },
+  "Model": "Items/Cosmetics/Eternia/Eclipse_Doublet.blockymodel",
+  "Texture": "Items/Cosmetics/Eternia/Eclipse_Doublet.png",
+  "Icon": "Icons/Items/Eternia_Eclipse_Doublet.png",
+  "PlayerAnimationsId": "Block",
+  "Quality": "Common",
+  "MaxStack": 1,
+  "Armor": {
+    "ArmorSlot": "Chest",
+    "BaseDamageResistance": 0,
+    "CosmeticsToHide": [
+      "Undertop",
+      "Overtop"
+    ]
+  }
+}

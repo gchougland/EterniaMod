@@ -1,0 +1,19 @@
+{
+  "TranslationProperties": {
+    "Name": "eternia_services.items.eclipse_court_trousers"
+  },
+  "Model": "Items/Cosmetics/Eternia/Eclipse_Court_Trousers.blockymodel",
+  "Texture": "Items/Cosmetics/Eternia/Eclipse_Court_Trousers.png",
+  "Icon": "Icons/Items/Eternia_Eclipse_Court_Trousers.png",
+  "PlayerAnimationsId": "Block",
+  "Quality": "Common",
+  "MaxStack": 1,
+  "Armor": {
+    "ArmorSlot": "Legs",
+    "BaseDamageResistance": 0,
+    "CosmeticsToHide": [
+      "Pants",
+      "Overpants"
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "TranslationProperties": {
+    "Name": "eternia_services.items.dawnfire_diadem"
+  },
+  "Model": "Items/Cosmetics/Eternia/Dawnfire_Diadem.blockymodel",
+  "Texture": "Items/Cosmetics/Eternia/Dawnfire_Diadem.png",
+  "Icon": "Icons/Items/Eternia_Dawnfire_Diadem.png",
+  "PlayerAnimationsId": "Block",
+  "Quality": "Common",
+  "MaxStack": 1,
+  "Armor": {
+    "ArmorSlot": "Head",
+    "BaseDamageResistance": 0,
+    "CosmeticsToHide": [
+      "HeadAccessory"
+    ]
+  }
+}

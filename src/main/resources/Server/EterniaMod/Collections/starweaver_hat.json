@@ -1,0 +1,7 @@
+{
+  "id": "eternia:wearable/starweaver_hat",
+  "name": "Starweaver Hat",
+  "kind": "WEARABLE",
+  "slot": "head_accessory",
+  "assetId": "Eternia_Starweaver_Hat"
+}
