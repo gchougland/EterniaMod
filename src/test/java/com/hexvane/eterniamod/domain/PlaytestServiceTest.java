@@ -19,6 +19,25 @@ class PlaytestServiceTest {
     private final EterniaServices services = new EterniaServices(store);
     private final UUID tester = UUID.randomUUID(), early = UUID.randomUUID();
 
+    @Test void betaOutfitsCanBeClaimedAndDecorationsRequirePlaceableCopies() {
+        var id = SeasonService.BETA_PASS;
+        var thresholds = java.util.stream.LongStream.rangeClosed(1, 25).boxed().toList();
+        var outfit = new SeasonService.Reward(SeasonService.Track.FREE, 1, 0,
+            "eternia:outfit/citadel_traveler", OwnershipService.Kind.UNLOCK, 1);
+        for (var invalid : List.of(
+            new SeasonService.Reward(outfit.track(), 1, 0, outfit.contentId(), outfit.kind(), 2),
+            new SeasonService.Reward(outfit.track(), 1, 0, "eternia:prop/aqua_lamp", outfit.kind(), 1))) {
+            assertThrows(DomainException.class, () -> new SeasonService.Definition(id, "Beta", thresholds, List.of(invalid), List.of()));
+        }
+        services.welcomePlayer(tester, "Tester");
+        services.seasons().register(new SeasonService.Definition(id, "Beta", thresholds, List.of(outfit), List.of()));
+        services.seasons().select(tester, id);
+        services.seasons().recordActivity(new SeasonService.Activity(UUID.randomUUID(), tester, SeasonService.ActivityKind.MINE,
+            "ore", 1, 1, "mine:outfit", true));
+        services.seasons().claimReward(tester, id, outfit.track(), 1, 0);
+        assertTrue(services.ownership().owns(Owner.player(tester), outfit.contentId()));
+    }
+
     @Test void betaCosmeticsCanBeEarnedAndReplenishedAfterAPlaytestReset() {
         var id = SeasonService.BETA_PASS;
         var thresholds = java.util.stream.LongStream.rangeClosed(1, 25).boxed().toList();

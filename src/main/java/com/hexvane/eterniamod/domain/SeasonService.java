@@ -32,21 +32,24 @@ public final class SeasonService extends DomainSupport {
                 require(thresholds.size() >= 20 && thresholds.size() <= 30, INVALID_INPUT, "Choose 20 to 30 beta levels.");
                 require(!rewards.isEmpty(), INVALID_INPUT, "Add the beta rewards before publishing.");
                 for (Reward reward : rewards) {
-                    require(reward.track == Track.FREE && reward.kind != OwnershipService.Kind.CAPABILITY &&
-                        isBetaCosmetic(reward.contentId), INVALID_INPUT,
+                    require(reward.track == Track.FREE && isBetaCosmetic(reward), INVALID_INPUT,
                         "Beta rewards must be free decorations, titles, clothing or pets.");
                 }
                 require(quests.stream().allMatch(q -> q.coins == 0), INVALID_INPUT, "Beta quests award season points only.");
             }
             var questIds=new HashSet<String>();for(var quest:quests)require(questIds.add(quest.id),INVALID_INPUT,"Duplicate quest");}
     }
-    private static boolean isBetaCosmetic(String contentId) {
+    private static boolean isBetaCosmetic(Reward reward) {
+        String contentId = reward.contentId();
+        if (reward.kind() == OwnershipService.Kind.CAPABILITY ||
+            (reward.kind() == OwnershipService.Kind.UNLOCK && reward.quantity() != 1)) return false;
         if (contentId.startsWith("eternia:prop/")) {
             // Workstations, service desks and the guild portal also live in the prop catalog.
             String prop = contentId.substring("eternia:prop/".length());
-            return !prop.startsWith("station_") && !prop.startsWith("qa_") && !prop.equals("guild_waygate");
+            return !prop.isEmpty() && !prop.startsWith("station_") && !prop.startsWith("qa_")
+                && !prop.equals("guild_waygate") && reward.kind() == OwnershipService.Kind.QUANTITY;
         }
-        return contentId.matches("eternia:(title|wearable|pet)/[a-z0-9_./-]+");
+        return contentId.matches("eternia:(title|wearable|outfit|pet)/[a-z0-9_./-]+");
     }
 
     /** Produced by trusted adapters AFTER successful gameplay. sourceInstance is a durable NPC death,
