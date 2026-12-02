@@ -54,7 +54,7 @@ $T.@CodexScreen {
         @Card #Claim {
           #Art { Background: "Icons/housing.png"; }
           #Name { Text: "Your first foundation"; }
-          #Detail { Text: "Choose a free plot, or return to the claim preview you already started."; }
+          #Detail { Text: "Open the land map to choose your claim."; }
           #Open { Text: "Choose a plot"; }
         }
       }

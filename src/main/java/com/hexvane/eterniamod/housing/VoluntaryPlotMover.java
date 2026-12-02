@@ -54,6 +54,11 @@ public final class VoluntaryPlotMover implements AutoCloseable {
                 actor.sendMessage(Message.raw("The original plot is unavailable."));
                 return;
             }
+            if (!plot.isHex()) {
+                pending.remove(propertyId);
+                actor.sendMessage(Message.raw("Ask staff to help move this older plot."));
+                return;
+            }
             var bounds=NativeRelocationCoordinator.bounds(plot);
             var box=new PlotRect(bounds.minX(),bounds.minZ(),bounds.maxX()-bounds.minX(),bounds.maxZ()-bounds.minZ());
             NativeClaimCoordinator.loadSections(world,box,bounds.minY(),bounds.maxY()).whenCompleteAsync((ignored,loadFailure)->{
@@ -94,7 +99,6 @@ public final class VoluntaryPlotMover implements AutoCloseable {
                 if(attempt==0)actor.sendMessage(Message.raw("Stepping everyone onto the road beside the plot before packing."));
                 scheduler.schedule(()->world.execute(()->step(world,propertyId,actor,operation,attempt+1,thenPlace,prepared)),1,TimeUnit.SECONDS);return;
             }
-            boolean hex = plot.isHex();
             CompletableFuture.supplyAsync(() -> plugin.getRelocation().packForPlayer(world,propertyId,operation,prepared.ground(),actor.getUuid()),scheduler)
                 .whenCompleteAsync((packed,failure) -> {
                     pending.remove(propertyId);
@@ -108,8 +112,7 @@ public final class VoluntaryPlotMover implements AutoCloseable {
                         actor.sendMessage(Message.raw("Your plot is packed. Pick the hexagons to set it down on."));
                         var ref=actor.getReference();
                         if(ref!=null&&ref.isValid()){var store=ref.getStore();store.getExternalData().getWorld().execute(()->{if(!ref.isValid())return;
-                            if(hex)com.hexvane.eterniamod.claimmap.ClaimMapRoutes.restore(plugin,ref,store,actor,owner.kind()==Owner.Kind.GUILD,packed);
-                            else com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin,ref,store,actor,owner.kind()==Owner.Kind.GUILD);});}
+                            com.hexvane.eterniamod.claimmap.ClaimMapRoutes.restore(plugin,ref,store,actor,owner.kind()==Owner.Kind.GUILD,packed);});}
                     } else actor.sendMessage(Message.raw("Your plot is packed with everything on it. Set it down again from Home in your Journal."));
                 },world);
         }catch(RuntimeException failure){pending.remove(propertyId);actor.sendMessage(Message.raw(failure.getMessage()==null?"The plot could not be moved.":failure.getMessage()));}

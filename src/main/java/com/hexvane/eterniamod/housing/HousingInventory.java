@@ -19,12 +19,12 @@ public final class HousingInventory {
     private record InventoryKey(Owner owner,String kind,List<String> ids) {}
     private record Stock(List<ProvenanceService.Instance> instances,Map<String,Long> available) {}
     private HousingInventory(){}
-    /** Every way into housing opens the Journal's Home, after any unfinished placement or claim draft is picked up. */
+    /** Every way into housing opens the Journal's Home, after any unfinished placement is picked up. */
     public static void open(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player) {
         if(prepare(plugin,ref,store,player))return;
         com.hexvane.eterniamod.socialui.SocialUiBootstrap.openJournal(ref,store,player,com.hexvane.eterniamod.socialui.EterniaServicesPage.Section.HOUSING);
     }
-    /** Finishes a stuck pickup and reopens an unfinished placement or claim draft. True when a page was opened. */
+    /** Finishes a stuck pickup and reopens an unfinished placement. True when a page was opened. */
     public static boolean prepare(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player) {
         healStuckPickups(plugin,store,player);
         return resume(plugin,ref,store,player);
@@ -68,7 +68,7 @@ public final class HousingInventory {
         }
         // A decoration being carried stays in hand while the menus are open; an orphaned session is cleared.
         if(PropPlacementSessions.get(player.getUuid())!=null&&!PropCarry.carrying(ref,store))PropPlacementOpenHelper.cancelActive(player,player.getUuid());
-        return PlotClaimPage.resumeDraft(ref,store,player,plugin);
+        return false;
     }
     /** Storage reads for the pickup check; never a world thread. */
     private static final WorkerPools.Key<ExecutorService> CHECKS =

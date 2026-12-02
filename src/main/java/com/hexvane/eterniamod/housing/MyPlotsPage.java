@@ -119,12 +119,13 @@ public final class MyPlotsPage {
             boolean guild=owner.kind()==Owner.Kind.GUILD;
             String name=entry.displayName();
             if(slot==null){
+                if (!hexWorld) continue;
                 long price=rules.plotPrice(guild,entry.number());
                 boolean voucher=entry.voucher();
                 String label=entry.number()==0?(guild?"Guild plot · Not claimed yet":"Your plot · Not claimed yet")
                     :voucher?(guild?"Another guild plot · Free with your guild plot voucher":"Another plot · Free with your plot voucher")
                     :(guild?"Another guild plot · ":"Another plot · ")+String.format(java.util.Locale.ROOT,"%,d",price)+" Crowns"+(guild?" from the guild":"");
-                choices.add(new ChoicePage.Choice(label,hexWorld?"Choose a plot":"Preview claim",(r,s)->com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin,r,s,player,guild)));
+                choices.add(new ChoicePage.Choice(label,"Choose a plot",(r,s)->com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin,r,s,player,guild)));
                 continue;
             }
             String where=location==null?"Location unavailable":location.cells()!=null?com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId())+" · "+hexagons(location.cells().size()):com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId())+" · X "+location.minX()+" to "+(location.minX()+location.width()-1)+", Z "+location.minZ()+" to "+(location.minZ()+location.depth()-1);
@@ -159,12 +160,12 @@ public final class MyPlotsPage {
                     }
                 }else if(slot.state()==HousingService.State.PACKED)actions.add(new ChoicePage.Choice("Restore your saved plot in a new location","Place packed plot",(rr,ss)->{
                     if(location!=null && location.isHex())com.hexvane.eterniamod.claimmap.ClaimMapRoutes.restore(plugin,rr,ss,player,guild,slot.operationId());
-                    else com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin,rr,ss,player,guild);
+                    else player.sendMessage(Message.raw("Ask staff to help restore this saved plot."));
                 }));
                 actions.add(new ChoicePage.Choice("Update the saved state of this property","Refresh",(rr,ss)->open(plugin,rr,ss,player)));
                 ChoicePage.open(r,s,player,name,where+"\n"+(slot.state()==HousingService.State.ACTIVE?"The land is already claimed, even if a house has not been placed yet.":slot.state()==HousingService.State.PACKED?"Choose Place packed plot to set it down again.":"State: "+slot.state()+". Unfinished operations retain your belongings; an administrator can inspect operation "+slot.operationId()+"."),actions);
             }));
         }
-        ChoicePage.open(ref,store,player,"My plots","Find your land, restore a packed home, or review moving it. Closing a placement preview does not remove an already confirmed claim.",choices);
+        ChoicePage.open(ref,store,player,"My plots","Find your land, restore a packed home, or review moving it. Choose new hexagons in a housing world.",choices);
     }
 }

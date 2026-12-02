@@ -10,6 +10,8 @@
 
 ### Fixed
 
+- Housing plots can only be claimed on the hexagon map. Home no longer offers the old plot preview.
+
 - The watering can now tips its spout toward the crops when watering a crop plot.
 
 ## [1.2.3] - 12/02/2026

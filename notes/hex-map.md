@@ -27,7 +27,7 @@ Done and usable, behind the development commit stand in until the coordinator wi
 - **Pictures**: per player PNG pushed as a runtime common asset (Aetherhaven's proven path, ported, no reflection), two
   names used in turn so `AssetPath` always changes; removed from the registry when the page closes. Painted on a
   two thread worker pool, never on the world thread; stale paintings are dropped.
-- **Routing** (`claimmap/ClaimMapRoutes`): hex worlds open the Claim Map, rectangle worlds keep `PlotClaimPage`.
+- Housing claims open the hexagon map in housing worlds. Adventure land uses its own map. Existing rectangular properties remain readable.
 - **My Plots**: hex plots show "N hexagons"; "Add a hexagon" opens add mode (in the plot's world); "Choose a plot"
   and "Place packed plot" go through the router.
 - Gate: `gradlew --no-daemon build` green (no Java deprecation warnings), `asset_validate` 0 errors / 35 warnings,

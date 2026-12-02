@@ -114,7 +114,7 @@ class CitadelPresentationTest {
     }
 
     @Test void homeShortcutsHaveUniqueSelectorsAndPackagedIconStates() throws Exception {
-        for (String page : List.of("ChoicePage", "ServicesPage", "PremiumShopPage", "GuildBoardPage", "PlotClaimPage",
+        for (String page : List.of("ChoicePage", "ServicesPage", "PremiumShopPage", "GuildBoardPage",
             "BuildingPlacementPage", "PropPlacementPage", "BuildingPickupPage", "PrefabBrowserPage", "CustomizationPreview", "SplineRoadSettings")) {
             String source = Files.readString(UI.resolve(page + ".ui"));
             assertEquals(1, source.split("#MenuHome", -1).length - 1, page + " needs exactly one home target");
@@ -162,8 +162,7 @@ class CitadelPresentationTest {
         assertTrue(UiPresentation.textWidth("Create Building")+32<=280);
         assertTrue(UiPresentation.textWidth("Edit own notice")+32<=340);
         assertTrue(UiPresentation.textWidth("Collect attachments")+32<=278);
-        String claim=Files.readString(UI.resolve("PlotClaimPage.ui"));
-        assertTrue(claim.contains("Height: 620"));assertTrue(28+54+30+56+56+26+52+60+98+54+44<=620-44,"All plot controls must fit inside the padded panel");
+        assertFalse(Files.exists(UI.resolve("PlotClaimPage.ui")), "The retired rectangle claim page must not ship");
         assertTrue(Files.readString(UI.resolve("GuildBoardPage.ui")).contains("#PostList { LayoutMode: TopScrolling"));
         assertTrue(Files.readString(UI.resolve("GuildPostNav.ui")).contains("WrappedSecondaryButtonStyle"));
         assertTrue(Files.readString(UI.resolve("PrefabFileButton.ui")).contains("WrappedSecondaryButtonStyle"));

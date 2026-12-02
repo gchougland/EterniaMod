@@ -3,7 +3,7 @@ package com.hexvane.eterniamod.claimmap;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.hexplots.HexLand;
 import com.hexvane.eterniamod.housing.HousingRules;
-import com.hexvane.eterniamod.housing.PlotClaimPage;
+import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
@@ -12,8 +12,7 @@ import java.util.UUID;
 
 /**
  * Every way into claiming land: the deed, Bramble's "Claim a plot", the Architect's Ledger, the Journal and My Plots.
- * Hex worlds open the Claim Map; rectangle worlds (and worlds without housing, which explain themselves) keep the old
- * placement preview. World thread.
+ * Housing claims always use the hex map. Adventure land has its own map. World thread.
  */
 public final class ClaimMapRoutes {
     private ClaimMapRoutes() {}
@@ -23,27 +22,22 @@ public final class ClaimMapRoutes {
         return HexLand.isHexWorld(store.getExternalData().getWorld().getName());
     }
 
-    /** Claim a personal plot (or, in hex worlds, grow the one they already have here). Resumes a rectangle draft. */
+    /** Open the appropriate land map for the current world. */
     public static void claim(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
         // Adventure worlds have plain land claims instead of housing plots.
         if (com.hexvane.eterniamod.wildland.WildMapPage.open(plugin, ref, store, player, false)) return;
-        if (openHexClaim(plugin,ref,store,player,HousingRules.Scope.PUBLIC)) return;
-        PlotClaimPage.open(ref, store, player, plugin);
+        claimNew(plugin, ref, store, player, false);
     }
 
     /** Start a fresh claim: personal, or the guild estate when {@code guild}. */
     public static void claimNew(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, boolean guild) {
         HousingRules.Scope scope = guild ? HousingRules.Scope.GUILD_ROOT : HousingRules.Scope.PUBLIC;
-        if (openHexClaim(plugin,ref,store,player,scope)) return;
-        PlotClaimPage.openNew(ref, store, player, plugin, guild);
-    }
-
-    /** A hex world always handles the request here, including when the map is temporarily unavailable. */
-    public static boolean openHexClaim(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, HousingRules.Scope scope) {
-        if (!inHexWorld(store)) return false;
+        if (!inHexWorld(store)) {
+            player.sendMessage(Message.raw("Visit a housing world, then open Home and choose a plot on the hexagon map."));
+            return;
+        }
         if (!ClaimMapPage.open(plugin,ref,store,player,ClaimMapLogic.Mode.CLAIM,scope,null))
             player.sendMessage(com.hypixel.hytale.server.core.Message.raw("The Claim Map is unavailable. Press O, open Home, then My plots to try again."));
-        return true;
     }
 
     /** Restore the selected packing operation, including when the owner has several packed plots. */
