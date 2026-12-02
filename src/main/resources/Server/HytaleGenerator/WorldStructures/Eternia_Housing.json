@@ -1,0 +1,109 @@
+{
+  "Type": "NoiseRange",
+  "Biomes": [
+    {
+      "Biome": "Plains1_Oak",
+      "Min": -1,
+      "Max": -0.625
+    },
+    {
+      "Biome": "Plains1_Hills",
+      "Min": -0.625,
+      "Max": -0.5
+    },
+    {
+      "Biome": "Plains1_River",
+      "Min": -0.5,
+      "Max": 0
+    }
+  ],
+  "DefaultBiome": "Plains1_Hills",
+  "DefaultTransitionDistance": 32,
+  "MaxBiomeEdgeDistance": 32,
+  "Density": {
+    "Type": "Imported",
+    "Name": "Biome-Map-Tiles-Rivers"
+  },
+  "SpawnPositions": {
+    "Positions": [
+      {
+        "Z": 290.5,
+        "Y": 150,
+        "X": 0.5
+      }
+    ],
+    "Type": "List"
+  },
+  "Framework": [
+    {
+      "Type": "Positions",
+      "Entries": [
+        {
+          "Name": "World-Biome-Cells",
+          "Positions": {
+            "Type": "Jitter2d",
+            "Skip": false,
+            "Magnitude": 0,
+            "Seed": "World-Biome-Cells",
+            "Positions": {
+              "Type": "Scaler",
+              "Skip": false,
+              "Scale": {
+                "X": 300,
+                "Y": 300,
+                "Z": 300
+              },
+              "Positions": {
+                "Type": "Offset",
+                "Skip": false,
+                "OffsetX": 0,
+                "OffsetY": 0,
+                "OffsetZ": 0,
+                "Offset": {
+                  "X": 0,
+                  "Y": 0,
+                  "Z": 0.5
+                },
+                "Positions": {
+                  "Type": "TriangularGrid2d",
+                  "Skip": false
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Type": "DecimalConstants",
+      "Entries": [
+        {
+          "Name": "Base",
+          "Value": 100
+        },
+        {
+          "Name": "Water",
+          "Value": 100
+        },
+        {
+          "Name": "Lava",
+          "Value": 20
+        },
+        {
+          "Name": "Bedrock",
+          "Value": 0
+        },
+        {
+          "Name": "Copper_Count",
+          "$Comment": "Percent",
+          "Value": 30
+        },
+        {
+          "Name": "Iron_Count",
+          "$Comment": "Percent",
+          "Value": 5
+        }
+      ]
+    }
+  ]
+}

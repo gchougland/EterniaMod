@@ -4,6 +4,8 @@
 
 ### Added
 
+- New housing worlds can use a landscape of oak woods, hills and rivers.
+
 - Added a small Hatworm companion that wears a top hat and slithers beside you.
 
 - The map's player list shows the titles players wear beside their names.
