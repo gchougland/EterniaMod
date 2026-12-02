@@ -4,6 +4,8 @@
 
 ### Added
 
+- Search for an item or pet by name in your Journal Collection.
+
 - Search the Crown Store by item name or description.
 
 - Admins can give a player a plot move credit from Housing in `/e admin give`.

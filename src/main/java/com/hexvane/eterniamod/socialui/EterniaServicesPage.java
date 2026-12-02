@@ -87,6 +87,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     /** The commands this player may run, asked of the game once each time the Commands view is built. */
     private List<CommandCatalog.Entry> allowedCommands = List.of();
     /** Pet menu: the filter (all, yours, find) and the pet shown large. */
+    private String collectionSearch = "";
     private String petFilter = "all", petSelected = "";
     private String focus = "";
     private String one = "", two = "", three = "";
@@ -137,16 +138,33 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (deskHome) { buildDeskHome(commands, events, ref, store); return; }
         commands.append("#ServicesBody", "EterniaMod/" + layout() + ".ui");
         JournalChrome.section(commands, sectionName(section), sectionIcon(section), sectionNote(section));
-        com.hexvane.eterniamod.ui.MenuPagination.sidebar(commands, pending == null ? view.rows.size() : 0, visiblePageSize());commands.set("#Previous.Disabled", busy || pending!=null || page == 0);commands.set("#Next.Disabled",busy || pending!=null || (page+1)*PAGE_SIZE>=view.rows.size());
-        commands.set("#Pagination.Text", "Page " + (page+1) + " / " + Math.max(1,(view.rows.size()+PAGE_SIZE-1)/PAGE_SIZE));
+        List<Row> rows = pending == null ? view.rows : List.of();
+        boolean searchable = section == Section.COLLECTION && pending == null && !commandsMode() && !mode.equals("pet");
+        if (searchable) {
+            commands.set("#CollectionSearch.Visible",true);
+            commands.append("#CollectionSearch","EterniaMod/CatalogSearch.ui");
+            commands.set("#SearchText.Value",collectionSearch);
+            bind(events,"#SearchApply","collection_search");
+            bind(events,"#SearchClear","collection_search_clear");
+            if (!collectionSearch.isEmpty() && !petMenu()) {
+                String query = collectionSearch.toLowerCase(Locale.ROOT);
+                rows = rows.stream().filter(row -> !row.contentId.isEmpty() && (!titleList() || row.goal.equals("title"))
+                    && row.text.toLowerCase(Locale.ROOT).contains(query)).toList();
+                if (rows.isEmpty()) rows = List.of(Row.info("No items match your search in this category."));
+            }
+        }
+        int pageSize = visiblePageSize();
+        com.hexvane.eterniamod.ui.MenuPagination.sidebar(commands, rows.size(), pageSize);
+        commands.set("#Previous.Disabled",busy || pending!=null || page==0);
+        commands.set("#Next.Disabled",busy || pending!=null || (page+1)*pageSize>=rows.size());
+        commands.set("#Pagination.Text", "Page " + (page+1) + " / " + Math.max(1,(rows.size()+pageSize-1)/pageSize));
         bind(events,"#Previous","previous");bind(events,"#Next","next");
         var tabs=tabs().stream().filter(tab->allowed(tab.route)).toList();commands.set("#Tabs.Visible",pending==null&&!tabs.isEmpty());
         for(int i=0;i<tabs.size();i++){var tab=tabs.get(i);bind(events,JournalChrome.sideTab(commands,i,tab.label,tab.icon,tab.selected,busy),tab.route);}
         commands.set("#SectionTitle.TextSpans", Message.raw(pending == null ? view.title : "Confirm action"));
         commands.set("#Description.TextSpans", Message.raw(pending == null ? view.description : pending.explanation));
         commands.setObject("#Description.Anchor",UiAnchors.heightWithBottom(Math.max(50,UiPresentation.wrappedHeight(pending==null?view.description:pending.explanation,1400,24)),8));
-        commands.set("#Status.TextSpans", Message.raw(busy ? "Working…" : status));
-        List<Row> rows = pending == null ? view.rows : List.of();
+        commands.set("#Status.TextSpans", Message.raw(busy ? "Working…" : searchable && !collectionSearch.isEmpty() && status.startsWith("Your latest account information") ? "" : status));
         int start = Math.min(page * visiblePageSize(), rows.size());
         int offset = 0;
         if (pending == null && mode.equals("commands") && section == Section.COLLECTION) { commandGroups(commands, events); offset = 1; }
@@ -193,7 +211,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             if(viewer){commands.set("#PreviewName.TextSpans",Message.raw(view.rows.stream().filter(row->row.contentId.equals(previewContent)).map(Row::text).findFirst().orElse(UiPresentation.contentName(previewContent))));bind(events,"#ClosePreview","collection_preview_close");}}
         if(petMenu()&&view.pets!=null){commands.set("#CollectionPreview.Visible",false);commands.set("#Actions.Visible",false);
             if(status.startsWith("Your latest account information"))commands.set("#Status.TextSpans",Message.raw(""));
-            PetMenu.render(commands,view.pets,petFilter,petSelected,(selector,route)->bind(events,selector,route),busy);}
+            PetMenu.render(commands,view.pets,petFilter,petSelected,collectionSearch,(selector,route)->bind(events,selector,route),busy);}
         String[] values = {one, two, three};
         String[] ids = {"One", "Two", "Three"};
         for (int i = 0; i < 3; i++) {
@@ -504,6 +522,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         String token = generation + ":" + allowedActions.size();
         allowedActions.put(token, route);
         EventData data = new EventData().append("Action", token);
+        if (route.equals("collection_search")) data.append("@Search","#SearchText.Value");
         // The desk home has no text fields; asking the client for their values disconnects the player.
         if (!deskHome) data.append("@One", "#FieldOne.Value").append("@Two", "#FieldTwo.Value").append("@Three", "#FieldThree.Value");
         events.addEventBinding(CustomUIEventBindingType.Activating, selector, data, false);
@@ -521,6 +540,11 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (route.equals("close")) { close(); return; }
         if (busy) return;
         if(!allowed(route))return;
+        if (route.equals("collection_search") || route.equals("collection_search_clear")) {
+            collectionSearch = route.equals("collection_search_clear") || data.search == null ? "" : bounded(data.search,80).strip();
+            previewContent = ""; page = 0;
+            generation++; rebuild(); return;
+        }
         if(route.equals("desk_home")&&desk.identity!=null){deskHome=true;section=desk.sections.getFirst();mode="";focus="";page=0;one=two=three="";draftCapabilities=null;pending=null;refresh(ref,store,"");return;}
         if(route.equals("return_parent")){store.getExternalData().getWorld().execute(()->{if(ref.isValid()&&!isDismissed())returnOrClose(ref,store);});return;}
         if(route.equals("records")){store.getExternalData().getWorld().execute(()->{if(ref.isValid()&&!isDismissed())com.hexvane.eterniamod.stats.StatsPage.open(ref,store,playerRef,playerRef.getUuid(),playerRef.getUsername());});return;}
@@ -1199,9 +1223,10 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     public static final class Data {
         public static final BuilderCodec<Data> CODEC = BuilderCodec.builder(Data.class, Data::new)
             .append(new KeyedCodec<>("Action", Codec.STRING), (data, value) -> data.action = value, data -> data.action).add()
+            .append(new KeyedCodec<>("@Search", Codec.STRING), (data, value) -> data.search = value, data -> data.search).add()
             .append(new KeyedCodec<>("@One", Codec.STRING), (data, value) -> data.one = value, data -> data.one).add()
             .append(new KeyedCodec<>("@Two", Codec.STRING), (data, value) -> data.two = value, data -> data.two).add()
             .append(new KeyedCodec<>("@Three", Codec.STRING), (data, value) -> data.three = value, data -> data.three).add().build();
-        public String action, one, two, three;
+        public String action, one, two, three, search;
     }
 }

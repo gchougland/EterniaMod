@@ -139,8 +139,9 @@ final class PetMenu {
     }
 
     /** Draws the menu into the Collection layout: filters and cards in {@code #Rows}, the chosen pet in {@code #PetPanel}. */
-    static void render(UICommandBuilder c, Screen screen, String filter, String selected, BiConsumer<String, String> bind, boolean busy) {
-        var shown = screen.shown(filter);
+    static void render(UICommandBuilder c, Screen screen, String filter, String selected, String search, BiConsumer<String, String> bind, boolean busy) {
+        String query = search.toLowerCase(java.util.Locale.ROOT);
+        var shown = screen.shown(filter).stream().filter(card -> card.name().toLowerCase(java.util.Locale.ROOT).contains(query)).toList();
         int total = screen.cards().size(); long owned = screen.owned();
         c.append("#Rows", "EterniaMod/PetFilters.ui");
         String[][] filters = {{"all", "All", "#PetFilterAll", Integer.toString(total)}, {"yours", "Yours", "#PetFilterYours", Long.toString(owned)},
@@ -157,7 +158,7 @@ final class PetMenu {
         Card pick = chosen(screen, shown, selected);
         if (shown.isEmpty()) {
             c.append("#Rows", "EterniaMod/PetEmpty.ui");
-            c.set("#Rows[1] #PetEmptyText.Text", filter.equals("find") ? "You have found every pet. Well done!" : "You do not have any pets yet. Supporter ranks and the Crown Store bring new friends.");
+            c.set("#Rows[1] #PetEmptyText.Text", !query.isEmpty() ? "No pets match your search in this category." : filter.equals("find") ? "You have found every pet. Well done!" : "You do not have any pets yet. Supporter ranks and the Crown Store bring new friends.");
         }
         for (int i = 0; i < shown.size(); i++) {
             String row = "#Rows[" + (1 + i / PER_ROW) + "]";
