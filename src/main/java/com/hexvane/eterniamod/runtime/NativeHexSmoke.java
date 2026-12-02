@@ -22,6 +22,12 @@ import com.hexvane.eterniamod.hub.HubPlotProp;
 import com.hexvane.eterniamod.hub.HubPlotRecord;
 import com.hexvane.eterniamod.localplayground.HexFixtures;
 import com.hexvane.eterniamod.prefab.PrefabResolveUtil;
+import com.hexvane.eterniamod.placement.PropWork;
+import com.hexvane.eterniamod.placement.PropPlacementValidator;
+import com.hexvane.eterniamod.placement.PropPlacementCommit;
+import com.hexvane.eterniamod.placement.PropPackageCommit;
+import com.hexvane.eterniamod.production.HexRoles;
+import com.hexvane.eterniamod.production.PlotRoles;
 import com.hexvane.eterniamod.setup.InfrastructureRules;
 import com.hexvane.eterniamod.setup.InfrastructureSetup;
 import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
@@ -74,12 +80,70 @@ final class NativeHexSmoke {
         for (int x = -2; x <= 9; x++) for (int z = -1; z <= 5; z++) for (int sy = 0; sy < NativeSnapshotStore.MAX_Y / ChunkUtil.SIZE; sy++)
             loads.add(world.getChunkStore().getChunkSectionReferenceAsync(x, sy, z, GetChunkFlags.SET_TICKING));
         CompletableFuture.allOf(loads.toArray(CompletableFuture[]::new)).join();
+        if ("crop-hex".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            cropOnNeighboringHex(plugin, world);
+            return;
+        }
         var done = new CompletableFuture<Void>();
         world.execute(() -> {
             try { exercise(plugin, world); done.complete(null); } catch (Throwable failure) { done.completeExceptionally(failure); }
         });
         done.join();
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_HEX_PASS: hex claims, masked baselines, pack beside an overlapping neighbour, destination list, same shape restore, grown baseline, second move, road strand check");
+    }
+
+    private static void cropOnNeighboringHex(EterniaModPlugin plugin, World world) {
+        var services = plugin.getServices();
+        var owner = Owner.player(MIRA);
+        plugin.getRuntime().welcome(MIRA, "CropHexFixture");
+        var house = MANOR.getFirst();
+        var production = house.neighbor(0);
+        var manager = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin));
+        var id = PropWork.world(world, () -> HexFixtures.claim(plugin, world, MIRA, List.of(house), HousingRules.Scope.PUBLIC, 0));
+        var operation = UUID.randomUUID();
+        var context = PropWork.world(world, () -> {
+            var record = manager.getPlot(id);
+            HexRoles.of(plugin, record);
+            HexRoles.want(id, production, PlotRoles.Role.PRODUCTION);
+            return HexLand.context(plugin, world).orElseThrow();
+        });
+        var out = services.housing().expandPlot(owner, id, production, services.housing().home(owner).orElseThrow().revision(),
+            operation, HexClaimRules.Kind.PUBLIC, context, owner, true);
+        if (!out.ok()) throw new IllegalStateException(out.result().message());
+        var plot = PropWork.world(world, () -> {
+            var record = manager.getPlot(id);
+            record.setFootprint(record.getFootprint().withCells(out.cells()));
+            // Whole plot relocation is tested separately. This fixture exercises station placement and pickup.
+            manager.updatePlot(record);
+            manager.saveIfDirty();
+            return record;
+        });
+        services.housing().completeExpansion(id, operation);
+        var farm = plugin.getPropCatalog().get("station_farmer");
+        var buffer = PrefabResolveUtil.resolvePrefabBuffer(farm.getPrefabPath());
+        var sign = HexFixtures.centre(plot.getCells().lattice(), production, 2);
+        var origin = farm.resolvePrefabAnchorWorld(sign, Rotation.None);
+        var soil = new Vector3i(origin).add(-2, -1, -2);
+        int before = PropWork.world(world, () -> {
+            ChunkSectionBlockUtil.setBlockByKey(world, soil.x, soil.y, soil.z, "Soil_Grass", 0);
+            if (!"Soil_Grass".equals(ChunkSectionBlockUtil.blockType(world, soil).getId()))
+                throw new IllegalStateException("Could not prepare crop plot ground");
+            String refusal = PropPlacementValidator.geometry(world, plot, sign, Rotation.None, farm);
+            if (refusal != null) throw new IllegalStateException("Neighboring production hex refused Crop Plot: " + refusal);
+            return ChunkSectionBlockUtil.blockId(world, soil.x, soil.y, soil.z);
+        });
+        services.ownership().grant(new OwnershipService.GrantRequest("crop-hex", owner, "eternia:prop/station_farmer", OwnershipService.Kind.QUANTITY, 1, null));
+        PropWork.world(world, () -> PropPlacementCommit.placeOnPlot(plugin, world, manager, plot, plot.snapshot(), MIRA,
+            farm, origin, Rotation.None, buffer, owner, null, () -> {})).join();
+        var placed = PropWork.world(world, () -> {
+            if (!"Eternia_Station_Soil".equals(ChunkSectionBlockUtil.blockType(world, soil).getId()))
+                throw new IllegalStateException("Crop soil did not replace the surface grass block");
+            return plot.getProps().getFirst();
+        });
+        PropWork.world(world, () -> PropPackageCommit.packOnPlot(plugin, world, manager, plot, plot.snapshot(), MIRA,
+            placed, () -> {}, custody -> false)).join();
+        if (PropWork.world(world, () -> ChunkSectionBlockUtil.blockId(world, soil.x, soil.y, soil.z)) != before)
+            throw new IllegalStateException("Packing the Crop Plot did not restore the surface grass block");
     }
 
     private static void exercise(EterniaModPlugin plugin, World world) throws Exception {
