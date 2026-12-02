@@ -9,6 +9,14 @@ import {saleWindow,saleBadge,premiumNote,closedReason,shortDay,longDay} from '..
 const winter={id:'eternia:winter',name:'Winter',startsOn:'2026-12-01',endsOn:'2027-01-30'};
 const at=iso=>Date.parse(iso);
 
+test('the free beta pass never opens for sale',()=>{
+ const pass={...winter,id:'eternia:beta_playtest'};
+ for(const day of ['2026-11-01','2026-12-15','2027-02-01']){
+  const sale=saleWindow(pass,at(day));assert.equal(sale.purchasable,false);
+  assert.match(premiumNote(pass,sale),/earned through play/);
+ }
+});
+
 test('a season sale window uses whole UTC days with an inclusive last day',()=>{
  assert.equal(saleWindow(winter,at('2026-11-30T23:59:59.999Z')).state,'upcoming');
  assert.equal(saleWindow(winter,at('2026-12-01T00:00:00Z')).state,'on_sale');

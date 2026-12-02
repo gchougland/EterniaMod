@@ -4,6 +4,8 @@
 
 ### Added
 
+- Staff can prepare a free beta season pass in the season designer. Players keep their earned beta cosmetics through a playtest reset.
+
 - Mine Shafts store each unlocked ore separately. Select an ore to sell it or upgrade its output, or collect everything at the mine cart.
 
 - Paint your garden path on a map. Click each bend, undo a point, and review the path before paving it.

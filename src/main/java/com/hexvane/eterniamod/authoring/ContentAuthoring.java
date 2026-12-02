@@ -78,6 +78,8 @@ public final class ContentAuthoring {
     public static SeasonService.Definition definition(AuthoringDrafts.Season s,List<SeasonService.Quest> quests){
         validate(s);
         var rewards=s.rewards.stream().map(r->new SeasonService.Reward(SeasonService.Track.valueOf(r.track),r.level,r.index,r.contentId,OwnershipService.Kind.valueOf(r.kind),r.quantity)).toList();
+        if (SeasonService.BETA_PASS.equals(s.id))
+            quests = quests.stream().map(q -> new SeasonService.Quest(q.id(), q.activity(), q.kind(), q.targets(), q.required(), q.bonusXp(), 0L, q.cadence(), q.name(), q.goal())).toList();
         return new SeasonService.Definition(s.id,s.name.strip(),s.thresholds,rewards,quests);
     }
     public static AuthoringDrafts.Season draftFrom(SeasonService.Definition live){

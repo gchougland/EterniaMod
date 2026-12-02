@@ -49,6 +49,10 @@ public final class SeasonDesignerPage extends EterniaInteractiveCustomUIPage<Sea
         c.set("#RewardTrack.Text",rewardTrack.equals("PAID")?"Paid track":"Free track");
         for(String id:new String[]{"RewardContent","RewardLevel","RewardQty"})c.set("#"+id+".IsReadOnly",!has||live);
         for(String id:new String[]{"RewardTrack","AddReward"})c.set("#"+id+".Disabled",!has||live);
+        if(has && SeasonService.BETA_PASS.equals(selected.id)){
+            rewardTrack="FREE";c.set("#RewardTrack.Text","Free track");c.set("#RewardTrack.Disabled",true);
+            c.set("#StartsOn.IsReadOnly",true);c.set("#EndsOn.IsReadOnly",true);
+        }
         c.set("#SaveDraft.Disabled",!has||busy);c.set("#GoLive.Disabled",!has||live||busy);c.set("#GoLive.Text",confirmLive?"Confirm go live":"Go live");
         c.set("#Status.Text",message);
         for(String action:new String[]{"NewPass","RewardTrack","AddReward","CloseDesigner","SaveDraft","GoLive"})bind(e,"#"+action,action);
@@ -58,7 +62,7 @@ public final class SeasonDesignerPage extends EterniaInteractiveCustomUIPage<Sea
     }
     /** The sale window as written in the date fields: when Premium and this season's store items can be bought. */
     private void showSale(UICommandBuilder c){
-        var summary=SeasonSaleText.designer(selected.startsOn,selected.endsOn,java.time.Instant.now());
+        var summary=SeasonService.BETA_PASS.equals(selected.id)?new SeasonSaleText.Summary("Never sold","All beta rewards are earned through play and kept after launch."):SeasonSaleText.designer(selected.startsOn,selected.endsOn,java.time.Instant.now());
         c.set("#SaleHeadline.Text",summary.headline());c.set("#SaleDetail.Text",summary.detail());
     }
     private void bind(UIEventBuilder e,String selector,String action){bind(e,CustomUIEventBindingType.Activating,selector,action);}
@@ -72,6 +76,12 @@ public final class SeasonDesignerPage extends EterniaInteractiveCustomUIPage<Sea
         loaded=true;var plugin=EterniaModPlugin.get();if(plugin==null)return;var services=plugin.getServices();var drafts=AuthoringDrafts.of(ContentEntryPage.dataDirectory(plugin));var world=store.getExternalData().getWorld();
         SocialUiBootstrap.supply(services,()->{
             var found=new TreeMap<String,AuthoringDrafts.Season>();
+            var beta = new AuthoringDrafts.Season();
+            beta.id = SeasonService.BETA_PASS;
+            beta.name = "Beta Playtest";
+            beta.description = "Earn cosmetic rewards to keep after launch.";
+            beta.thresholds = new ArrayList<>(ContentAuthoring.thresholds(25, 2000));
+            found.put(beta.id, beta);
             for(var d:drafts.seasons())found.put(d.id,d);
             for(var live:services.seasons().definitions()){var merged=ContentAuthoring.draftFrom(live);var saved=found.get(live.id());
                 if(saved!=null){merged.description=saved.description;merged.startsOn=saved.startsOn;merged.endsOn=saved.endsOn;merged.websiteRevision=saved.websiteRevision;
@@ -154,7 +164,7 @@ public final class SeasonDesignerPage extends EterniaInteractiveCustomUIPage<Sea
             services.seasons().setSaleWindow(pass.id,SeasonService.SaleWindow.parse(pass.startsOn,pass.endsOn));
             return pass;
         }).thenCompose(saved->{
-            var sale=SeasonSaleText.designer(saved.startsOn,saved.endsOn,java.time.Instant.now());
+            var sale=SeasonService.BETA_PASS.equals(saved.id)?new SeasonSaleText.Summary("Never sold",""):SeasonSaleText.designer(saved.startsOn,saved.endsOn,java.time.Instant.now());
             String done=(goLive?"The pass is live in game. ":"Saved in game. ")+sale.headline()+".";
             if(!sync.configured())return CompletableFuture.completedFuture(done+" The website is not connected on this server.");
             return sync.season(ContentAuthoring.seasonUpload(saved,actor,actorName)).thenApply(r->{

@@ -94,6 +94,7 @@ public final class PlaytestService extends DomainSupport {
     }
     private static SortedMap<String, Integer> resetRecords(TransactionalStore.Transaction tx, boolean apply) {
         var protectedGrants = RankReset.protectedGrants(tx, null);
+        for (var claim : tx.scan(SeasonService.BETA_CLAIMS)) protectedGrants.add(claim.key());
         var counts = new TreeMap<String, Integer>();
         for (String ns : tx.namespaces()) {
             if (ns.equals("commerce_purchase")) {
@@ -106,7 +107,7 @@ public final class PlaytestService extends DomainSupport {
                 counts.put(ns, removed);
                 continue;
             }
-            if (RankReset.keepNamespace(ns)) continue;
+            if (RankReset.keepNamespace(ns) || ns.equals(SeasonService.BETA_CLAIMS)) continue;
             if (!RankReset.grantTable(ns) || protectedGrants.isEmpty()) {
                 counts.put(ns, apply ? tx.clear(ns) : tx.scan(ns).size());
                 continue;

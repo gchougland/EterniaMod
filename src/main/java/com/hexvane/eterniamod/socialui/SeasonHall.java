@@ -93,7 +93,7 @@ public final class SeasonHall {
         fillBanner(c, "#PassBanner[0]", focus);
         int levels = Math.max(1, focus.maxLevel());
         c.set("#TrackTitle.Text", "All " + levels + " levels");
-        c.set("#TrackHint.Text", "Free rewards above the line, premium below");
+        c.set("#TrackHint.Text", SeasonService.BETA_PASS.equals(focus.id()) ? "Every beta reward is free and yours to keep." : "Free rewards above the line, premium below");
         int markerCenter = center(Math.max(1, focus.level()), levels);
         bar(c, "#TrackFill", "#TrackRest", focus.level() == 0 ? 0 : markerCenter + 14, TRACK_WIDTH);
         c.setObject("#TrackMarker.Anchor", box(markerCenter - 14, 125, 28, 28));

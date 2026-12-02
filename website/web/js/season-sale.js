@@ -7,6 +7,7 @@ const midnight=day=>typeof day==='string'&&DAY.test(day)&&!Number.isNaN(Date.par
 
 /** {state:'unscheduled'|'upcoming'|'on_sale'|'ended', startsOn, endsOn, purchasable} for a pass with startsOn/endsOn. */
 export function saleWindow(pass,now=Date.now()){
+ if(pass?.id==='eternia:beta_playtest')return {state:'never_sold',startsOn:null,endsOn:null,purchasable:false};
  const opens=midnight(pass?.startsOn),last=midnight(pass?.endsOn),closes=last===null?null:last+MS_PER_DAY;
  let state='unscheduled';
  if(opens!==null||closes!==null)state=opens!==null&&now<opens?'upcoming':closes!==null&&now>=closes?'ended':'on_sale';
@@ -31,6 +32,7 @@ export function saleBadge(sale,now=Date.now()){
 export function premiumNote(pass,sale){
  const name=pass?.name||'This season';
  switch(sale?.state){
+  case 'never_sold':return 'Every beta reward is earned through play.';
   case 'upcoming':return 'Premium goes on sale in the Crown Store when '+name+' begins on '+longDay(sale.startsOn)+'.';
   case 'on_sale':return sale.endsOn?'Premium is in the Crown Store until the end of '+longDay(sale.endsOn)+'.':'Premium is in the Crown Store.';
   case 'ended':return name+' has ended, so Premium is no longer sold. Everyone who bought it keeps it forever.';

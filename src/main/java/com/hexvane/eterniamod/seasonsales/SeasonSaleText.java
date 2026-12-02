@@ -26,6 +26,7 @@ public final class SeasonSaleText {
     public static String badge(SaleStatus status,Instant now){
         if(status==null)return "";var w=status.window();
         return switch(status.state()){
+            case NEVER_SOLD->"Free pass";
             case UPCOMING->"Opens "+shortDay(w.startsOn(),now);
             case ON_SALE->w.endsOn()==null?"":"Until "+shortDay(w.endsOn(),now);
             case ENDED->"Season ended";
@@ -36,6 +37,7 @@ public final class SeasonSaleText {
     public static String note(SaleStatus status){
         if(status==null)return "";var w=status.window();
         return switch(status.state()){
+            case NEVER_SOLD->"Every beta reward is earned through play.";
             case UPCOMING->"Coming soon. This goes on sale when "+season(status)+" begins on "+longDay(w.startsOn())+".";
             case ON_SALE->w.endsOn()==null?"":"Available until the end of "+longDay(w.endsOn())+", while "+season(status)+" runs.";
             case ENDED->season(status).substring(0,1).toUpperCase(Locale.ROOT)+season(status).substring(1)+" has ended, so this is no longer for sale. Anything you already own stays yours.";
@@ -61,6 +63,7 @@ public final class SeasonSaleText {
         catch(RuntimeException e){return new Summary("Check the dates","Write dates like 2026-12-01. The end date cannot be before the start.");}
         var w=window;
         return switch(w.state(now)){
+            case NEVER_SOLD->new Summary("Free pass","Every beta reward is earned through play.");
             case UNSCHEDULED->new Summary("Always on sale","No dates set, so Premium and this season's store items can be bought at any time.");
             case UPCOMING->new Summary("Coming soon","Premium and season items go on sale "+longDay(w.startsOn())+(w.endsOn()==null?".":" and stop after "+longDay(w.endsOn())+"."));
             case ON_SALE->new Summary("On sale now",w.endsOn()==null?"Premium and season items can be bought, with no end date set.":"Sale ends after "+longDay(w.endsOn())+" (midnight UTC). Owners keep their pass forever.");

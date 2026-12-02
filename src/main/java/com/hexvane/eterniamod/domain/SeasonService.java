@@ -7,6 +7,8 @@ import java.util.function.Supplier;
 import static com.hexvane.eterniamod.domain.DomainException.Code.*;
 
 public final class SeasonService extends DomainSupport {
+    public static final String BETA_PASS = "eternia:beta_playtest";
+    static final String BETA_CLAIMS = "beta_cosmetic_claim";
     public enum Track { FREE, PAID }
     public enum ActivityKind { KILL, MINE, HARVEST, ACQUIRE, MINIGAME, INTEGRATION }
     public enum Cadence { ONCE, DAILY, WEEKLY }
@@ -24,8 +26,27 @@ public final class SeasonService extends DomainSupport {
             require(!thresholds.isEmpty()&&thresholds.size()<=1000,INVALID_INPUT,"Invalid season levels");long previous=0;
             for(long threshold:thresholds){require(threshold>previous,INVALID_INPUT,"Thresholds must increase");previous=threshold;}
             var keys=new HashSet<String>();for(var reward:rewards){require(reward.level<=thresholds.size(),INVALID_INPUT,"Reward exceeds season level");require(keys.add(reward.track+":"+reward.level+":"+reward.index),INVALID_INPUT,"Duplicate tier reward");}
+            if (BETA_PASS.equals(id)) {
+                require(thresholds.size() >= 20 && thresholds.size() <= 30, INVALID_INPUT, "Choose 20 to 30 beta levels.");
+                require(!rewards.isEmpty(), INVALID_INPUT, "Add the beta rewards before publishing.");
+                for (Reward reward : rewards) {
+                    require(reward.track == Track.FREE && reward.kind != OwnershipService.Kind.CAPABILITY &&
+                        isBetaCosmetic(reward.contentId), INVALID_INPUT,
+                        "Beta rewards must be free decorations, titles, clothing or pets.");
+                }
+                require(quests.stream().allMatch(q -> q.coins == 0), INVALID_INPUT, "Beta quests award season points only.");
+            }
             var questIds=new HashSet<String>();for(var quest:quests)require(questIds.add(quest.id),INVALID_INPUT,"Duplicate quest");}
     }
+    private static boolean isBetaCosmetic(String contentId) {
+        if (contentId.startsWith("eternia:prop/")) {
+            // Workstations, service desks and the guild portal also live in the prop catalog.
+            String prop = contentId.substring("eternia:prop/".length());
+            return !prop.startsWith("station_") && !prop.startsWith("qa_") && !prop.equals("guild_waygate");
+        }
+        return contentId.matches("eternia:(title|wearable|pet)/[a-z0-9_./-]+");
+    }
+
     /** Produced by trusted adapters AFTER successful gameplay. sourceInstance is a durable NPC death,
      * natural block generation or crop growth-cycle identity, not a new UUID for every callback. */
     public record Activity(UUID eventId,UUID actor,ActivityKind kind,String targetId,long quantity,long xp,String sourceInstance,boolean qualified,Instant occurredAt) {
@@ -53,7 +74,7 @@ public final class SeasonService extends DomainSupport {
         /** No dates set: always on sale, as before sale windows existed. */ UNSCHEDULED,
         /** Before the first day. */ UPCOMING,
         /** Between the first and last day, inclusive. */ ON_SALE,
-        /** After the last day. */ ENDED;
+        /** After the last day. */ ENDED, NEVER_SOLD;
         public boolean purchasable(){return this==UNSCHEDULED||this==ON_SALE;}
     }
     /** Whole calendar days in UTC, the same clock as quest resets: open from 00:00 UTC on {@code startsOn}
@@ -107,7 +128,7 @@ public final class SeasonService extends DomainSupport {
     }
     static SaleStatus statusIn(TransactionalStore.Transaction tx,String seasonId,Instant now){
         var window=windowIn(tx,seasonId);String name=tx.find("season_definition",seasonId).map(r->r.value("name")).orElse("");
-        return new SaleStatus(seasonId,name,window.state(now),window);
+        return new SaleStatus(seasonId,name,BETA_PASS.equals(seasonId) ? SaleState.NEVER_SOLD : window.state(now),window);
     }
     /** Requirements and rewards are immutable; quest display text can be revised. */
     public void register(Definition definition){
@@ -292,7 +313,10 @@ public final class SeasonService extends DomainSupport {
             var reward=season.rewards.stream().filter(r->r.track==track&&r.level==level&&r.index==index).findFirst().orElseThrow(()->new DomainException(NOT_FOUND,"Reward not found"));
             require(track==Track.FREE||ownership.ownsIn(tx,Owner.player(actor),paidEntitlementId(seasonId)),FORBIDDEN,"Paid track is not owned");
             require(progressRow(tx,actor,seasonId).number("xp")>=season.thresholds.get(level-1),INVALID_STATE,"Reward level has not been reached");
-            return ownership.grantIn(tx,new OwnershipService.GrantRequest("season:"+key(actor.toString(),seasonId,track.name(),Integer.toString(level),Integer.toString(index)),Owner.player(actor),reward.contentId,reward.kind,reward.quantity,null));});
+            var grant = ownership.grantIn(tx,new OwnershipService.GrantRequest("season:"+key(actor.toString(),seasonId,track.name(),Integer.toString(level),Integer.toString(index)),Owner.player(actor),reward.contentId,reward.kind,reward.quantity,null));
+            if (BETA_PASS.equals(seasonId) && tx.find(BETA_CLAIMS, grant.id()).isEmpty())
+                tx.save(BETA_CLAIMS, grant.id(), 0, fields("owner", grant.owner().key()));
+            return grant;});
     }
     public boolean isClaimed(UUID actor,String seasonId,Track track,int level,int index){return store.transaction(tx->tx.find("grant_receipt",key("season:"+key(actor.toString(),seasonId,track.name(),Integer.toString(level),Integer.toString(index)))).isPresent());}
     public Set<Reward> claimedRewards(UUID actor,Definition season) {

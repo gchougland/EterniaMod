@@ -39,6 +39,7 @@ function rewardCard(reward,track,progress,level){
 
 function passView(pass,progress){
  const panel=el('article',undefined,'codex-panel pass-view');
+ const freeOnly=saleWindow(pass).state==='never_sold';
  const level=levelOf(pass,progress),head=el('header',undefined,'pass-head');
  const emblem=el('div',undefined,'emblem');emblem.append(icon('season',44));
  const titles=el('div');titles.append(el('div','Season pass','eyebrow'),el('h2',pass.name));if(pass.description)titles.append(el('p',pass.description,'muted'));
@@ -50,23 +51,23 @@ function passView(pass,progress){
   fill.style.width=Math.min(100,Math.round(xp/Math.max(1,pass.totalXp)*100))+'%';bar.append(fill);bar.setAttribute('role','img');bar.setAttribute('aria-label',number.format(xp)+' of '+number.format(pass.totalXp)+' season points');
   const row=el('div',undefined,'pass-bar-text');row.append(el('span',number.format(xp)+' season points'),el('span',next?number.format(next-xp)+' to level '+(level+1):'Every level reached'));
   const meta=el('div',undefined,'pass-progress');meta.append(bar,row);
-  meta.append(el('p',progress.paid?'Both tracks are yours, forever.':'The free track is yours. A Premium pass unlocks the second track.','muted'));
+  meta.append(el('p',freeOnly?'All beta rewards are free.':progress.paid?'Both tracks are yours, forever.':'The free track is yours. A Premium pass unlocks the second track.','muted'));
   panel.append(meta);
  }else panel.append(el('p','Sign in with Hytale to see your level and progress on this pass.','pass-signin'));
  if(!progress?.paid){
   const sale=saleWindow(pass),strip=el('div',undefined,'pass-sale '+sale.state),tag=badge(sale,'sale-badge');
   if(tag)strip.append(tag);strip.append(el('p',premiumNote(pass,sale)));panel.append(strip);
  }
- const tracks=el('div',undefined,'track-head');tracks.append(el('span','Level'),el('span','Free track','free'),el('span','Premium track','paid'));panel.append(tracks);
+ const tracks=el('div',undefined,'track-head');tracks.append(el('span','Level'),el('span','Free track','free'));if(!freeOnly)tracks.append(el('span','Premium track','paid'));panel.append(tracks);
  const byLevel=new Map();for(const r of pass.rewards||[]){const tier=byLevel.get(r.level)||{free:[],paid:[]};tier[r.track==='PAID'?'paid':'free'].push(r);byLevel.set(r.level,tier);}
  const rows=el('ol',undefined,'reward-rows');
  for(const lv of [...byLevel.keys()].sort((a,b)=>a-b)){const tier=byLevel.get(lv);for(let i=0;i<Math.max(tier.free.length,tier.paid.length);i++){
   const row=el('li',undefined,'reward-row'+(progress&&level>=lv?' reached':'')+(i>0?' repeat':''));
   const label=el('div',undefined,'reward-level');label.append(el('span','Level'),el('strong',String(lv)));
-  row.append(label,rewardCard(tier.free[i],'free',progress,level),rewardCard(tier.paid[i],'paid',progress,level));rows.append(row);
+  row.append(label,rewardCard(tier.free[i],'free',progress,level));if(!freeOnly)row.append(rewardCard(tier.paid[i],'paid',progress,level));rows.append(row);
  }}
  panel.append(rows.children.length?rows:el('p','Rewards for this pass have not been published yet.','muted'));
- panel.append(el('p','A season pass you own stays yours forever. Premium can be bought only while its season runs. Earn points through quests and everyday play in Eternia.','pass-footnote'));
+ panel.append(el('p',freeOnly?'Earn season points through quests and everyday play. Keep your beta rewards after launch.':'A season pass you own stays yours forever. Premium can be bought only while its season runs. Earn points through quests and everyday play in Eternia.','pass-footnote'));
  return panel;
 }
 
@@ -109,7 +110,7 @@ export async function seasons(view,state){
  if(error)view.append(el('div',error,'notice error'));
  const layout=el('section',undefined,'codex'),side=el('aside',undefined,'codex-side pass-side'),main=el('div',undefined,'codex-main');
  const back=el('a',undefined,'button pass-back');back.href='/seasons';back.append(icon('back',18),el('span','All passes'));
- const note=el('div',undefined,'side-note');note.append(icon('crown',28),el('span','Free and Premium tracks share your season points.'));
+ const note=el('div',undefined,'side-note');note.append(icon('crown',28),el('span',saleWindow(pass).state==='never_sold'?'Earn beta rewards by playing.':'Free and Premium tracks share your season points.'));
  side.append(back,banner(pass,index,mine(pass),false),note);
  main.append(passView(pass,mine(pass)));layout.append(side,main);view.append(layout);
  document.title=pass.name+' | Eternia';

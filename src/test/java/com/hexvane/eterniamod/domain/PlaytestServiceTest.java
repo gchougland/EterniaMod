@@ -19,6 +19,32 @@ class PlaytestServiceTest {
     private final EterniaServices services = new EterniaServices(store);
     private final UUID tester = UUID.randomUUID(), early = UUID.randomUUID();
 
+    @Test void betaCosmeticsCanBeEarnedAndReplenishedAfterAPlaytestReset() {
+        var id = SeasonService.BETA_PASS;
+        var thresholds = java.util.stream.LongStream.rangeClosed(1, 25).boxed().toList();
+        var lamp = new SeasonService.Reward(SeasonService.Track.FREE, 1, 0, "eternia:prop/aqua_lamp", OwnershipService.Kind.QUANTITY, 1);
+        var paid = new SeasonService.Reward(SeasonService.Track.PAID, 2, 0, lamp.contentId(), lamp.kind(), 1);
+        assertThrows(DomainException.class, () -> new SeasonService.Definition(id, "Beta", thresholds, List.of(paid), List.of()));
+        var mine = new SeasonService.Reward(SeasonService.Track.FREE, 1, 0, "eternia:prop/station_miner", lamp.kind(), 1);
+        assertThrows(DomainException.class, () -> new SeasonService.Definition(id, "Beta", thresholds, List.of(mine), List.of()));
+        var definition = new SeasonService.Definition(id, "Beta", thresholds, List.of(lamp), List.of());
+        services.welcomePlayer(tester, "Tester");
+        services.seasons().register(definition);
+        services.seasons().select(tester, id);
+        assertFalse(services.seasons().purchasable(id, Instant.now()));
+        services.seasons().recordActivity(new SeasonService.Activity(UUID.randomUUID(), tester, SeasonService.ActivityKind.MINE,
+            "ore", 1, 2, "mine:test", true));
+        services.seasons().claimReward(tester, id, SeasonService.Track.FREE, 1, 0);
+        var owner = Owner.player(tester);
+        services.ownership().reserve(owner, lamp.contentId(), 1, "placed-beta-lamp");
+        assertEquals(0, services.ownership().available(owner, lamp.contentId()));
+        PlaytestService.wipeForBeta(store, Instant.now());
+        assertEquals(1, services.ownership().available(owner, lamp.contentId()));
+        assertTrue(services.seasons().isClaimed(tester, id, SeasonService.Track.FREE, 1, 0));
+        PlaytestService.wipeForBeta(store, Instant.now());
+        assertEquals(1, services.ownership().available(owner, lamp.contentId()));
+    }
+
     @Test void theStartingAllowanceIsGivenOnceEvenIfTheAmountChanges() {
         services.welcomePlayer(tester, "Tester");
         long coinsBefore = services.economy().balance(Owner.player(tester)).available();

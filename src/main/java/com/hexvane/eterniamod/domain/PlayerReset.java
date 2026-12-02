@@ -95,6 +95,8 @@ public final class PlayerReset {
                 Set<String> claims = keys(tx, "wild_claim", r -> owner.equals(r.value("owner")));
                 Set<String> grants = keys(tx, "grant", r -> owner.equals(r.value("owner")));
                 var keep = RankReset.protectedGrants(tx, owner);
+                for (var claim : tx.scan(SeasonService.BETA_CLAIMS))
+                    if (owner.equals(claim.value("owner"))) keep.add(claim.key());
                 // Personal resets retain staff and hand assigned ranks. Keep their backing title grants too.
                 tx.find(RankService.NAMESPACE, id).ifPresent(row -> row.fields().values().forEach(receipt -> keep.add(DomainSupport.key(receipt))));
                 for (String ns : List.of("grant", "grant_receipt")) {
