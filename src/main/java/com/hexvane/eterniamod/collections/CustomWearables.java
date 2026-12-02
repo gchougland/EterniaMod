@@ -1,67 +1,63 @@
 package com.hexvane.eterniamod.collections;
 
-import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hypixel.hytale.component.*;
-import com.hypixel.hytale.component.dependency.*;
-import com.hypixel.hytale.component.query.Query;
-import com.hypixel.hytale.component.system.tick.EntityTickingSystem;
-import com.hypixel.hytale.protocol.*;
-import com.hypixel.hytale.server.core.inventory.*;
-import com.hypixel.hytale.server.core.modules.entity.player.PlayerSettings;
-import com.hypixel.hytale.server.core.modules.entity.tracker.EntityTrackerSystems;
+import com.hypixel.hytale.protocol.ModelAttachment;
+import com.hypixel.hytale.server.core.asset.type.model.config.Model;
+import com.hypixel.hytale.server.core.modules.entity.component.ModelComponent;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.*;
 
-/** Cosmetic equipment projection only. Real inventory, armor and combat stats remain untouched. */
+/** Wardrobe meshes ride the player model. Inventory and equipment updates are entirely native. */
 final class CustomWearables {
-    private static ComponentType<EntityStore,Clothing> type;
     static final String ITEM="Eternia_Prowl_Shirt";
-    static final class Clothing implements Component<EntityStore>{
-        Map<ItemArmorSlot,String> items=Map.of(); boolean dirty=true;
-        @Override public Component<EntityStore> clone(){var copy=new Clothing();copy.items=items;return copy;}
+    private record Part(String mesh, String texture, List<String> covered) {
+        ModelAttachment attachment(){return new ModelAttachment(mesh+".blockymodel",texture,null,null);}
     }
-    static void register(EterniaModPlugin plugin){
-        type=plugin.getEntityStoreRegistry().registerComponent(Clothing.class,Clothing::new);
-        plugin.getEntityStoreRegistry().registerSystem(new EntityTickingSystem<EntityStore>(){
-            @Override public Query<EntityStore> getQuery(){return Query.and(type,EntityTrackerSystems.Visible.getComponentType());}
-            @Override public SystemGroup<EntityStore> getGroup(){return EntityTrackerSystems.QUEUE_UPDATE_GROUP;}
-            @Override public Set<Dependency<EntityStore>> getDependencies(){return Set.of(new SystemDependency<>(Order.AFTER,InventorySystems.SyncEquipmentSystem.class));}
-            @Override public void tick(float dt,int index,ArchetypeChunk<EntityStore> chunk,Store<EntityStore> store,CommandBuffer<EntityStore> commands){
-                var ref=chunk.getReferenceTo(index);var clothing=chunk.getComponent(index,type);
-                var visible=chunk.getComponent(index,EntityTrackerSystems.Visible.getComponentType());
-                for(var viewer:visible.visibleTo.values()){
-                    // Amend native changes in the same update batch, including new observers and held item changes.
-                    var queued=viewer.updates.get(ref);var updates=queued==null?null:queued.toUpdatesArray();
-                    if(!clothing.items.isEmpty()&&updates!=null)for(var update:updates)if(update instanceof EquipmentUpdate equipment)project(equipment,clothing.items);
-                    if(clothing.dirty){
-                        var equipment=InventoryUtils.createEquipmentUpdate(ref,store,store.getComponent(ref,PlayerSettings.getComponentType()),store.getComponent(ref,InventoryComponent.Armor.getComponentType()),store.getComponent(ref,InventoryComponent.Utility.getComponentType()));
-                        if(!clothing.items.isEmpty())project(equipment,clothing.items);
-                        viewer.queueUpdate(ref,equipment);
-                    }
-                }
-                clothing.dirty=false;
-                if(clothing.items.isEmpty())commands.removeComponent(ref,type);
-            }
-        });
+    private static Part part(String name,String... covered){
+        String path="Items/Cosmetics/Eternia/"+name;
+        return new Part(path,name.equals("Prowl_Shirt")?"NPC/Eternia/Prowl/prowl_hytale.png":path+".png",List.of(covered));
     }
-    private static final Map<String,ItemArmorSlot> SLOTS=Map.of(ITEM,ItemArmorSlot.Chest,
-        "Eternia_Eclipse_Doublet",ItemArmorSlot.Chest,"Eternia_Dawnfire_Diadem",ItemArmorSlot.Head,
-        "Eternia_Starweaver_Hat",ItemArmorSlot.Head,"Eternia_Eclipse_Court_Trousers",ItemArmorSlot.Legs);
-    static boolean custom(String id){return SLOTS.containsKey(id);}
-    static Map<ItemArmorSlot,String> equipment(Collection<String> assets){
-        var result=new EnumMap<ItemArmorSlot,String>(ItemArmorSlot.class);
-        for(String id:assets)if(custom(id))result.put(SLOTS.get(id),id);
-        return Map.copyOf(result);
+    private static final Map<String,Part> PARTS=Map.of(
+        ITEM,part("Prowl_Shirt","undertop","overtop"),
+        "Eternia_Eclipse_Doublet",part("Eclipse_Doublet","undertop","overtop"),
+        "Eternia_Eclipse_Court_Trousers",part("Eclipse_Court_Trousers","pants","overpants"),
+        "Eternia_Dawnfire_Diadem",part("Dawnfire_Diadem","head_accessory"),
+        "Eternia_Starweaver_Hat",part("Starweaver_Hat","head_accessory"));
+    static boolean custom(String id){return PARTS.containsKey(id);}
+    static List<String> covered(String id){return custom(id)?PARTS.get(id).covered():List.of();}
+    static List<String> selected(Collection<String> assets){return assets.stream().filter(CustomWearables::custom).distinct().sorted().toList();}
+
+    static com.hypixel.hytale.protocol.Model attach(com.hypixel.hytale.protocol.Model base,List<String> assets){
+        var packet=new com.hypixel.hytale.protocol.Model(base);
+        int old=base.attachments==null?0:base.attachments.length;
+        packet.attachments=old==0?new ModelAttachment[assets.size()]:Arrays.copyOf(base.attachments,old+assets.size());
+        for(int i=0;i<assets.size();i++)packet.attachments[old+i]=PARTS.get(assets.get(i)).attachment();
+        return packet;
     }
-    static void project(EquipmentUpdate equipment,Map<ItemArmorSlot,String> items){
-        String[] armor=equipment.armorIds==null?new String[ItemArmorSlot.values().length]:Arrays.copyOf(equipment.armorIds,ItemArmorSlot.values().length);
-        for(int i=0;i<armor.length;i++)if(armor[i]==null)armor[i]="";
-        items.forEach((slot,id)->armor[slot.ordinal()]=id);equipment.armorIds=armor;
+
+    private static final class Dressed extends Model {
+        final Model base;
+        final List<String> assets;
+        final com.hypixel.hytale.protocol.Model packet;
+        Dressed(Model base,List<String> assets){
+            super(base);this.base=base;this.assets=List.copyOf(assets);packet=attach(base.toPacket(),assets);
+        }
+        @Override public com.hypixel.hytale.protocol.Model toPacket(){return packet;}
     }
-    static void apply(Ref<EntityStore> ref,Store<EntityStore> store,Map<ItemArmorSlot,String> items){
-        var clothing=store.getComponent(ref,type);
-        if(clothing==null && !items.isEmpty()){var next=new Clothing();next.items=items;store.putComponent(ref,type,next);}
-        else if(clothing!=null&&!clothing.items.equals(items)){clothing.items=items;clothing.dirty=true;}
+    static void apply(Ref<EntityStore> ref,Store<EntityStore> store,List<String> assets){
+        var type=ModelComponent.getComponentType();
+        var component=store.getComponent(ref,type);
+        if(component==null)return;
+        var base=component.getModel();
+        if(base instanceof Dressed current){
+            if(current.assets.equals(assets))return;
+            base=current.base;
+        }else if(assets.isEmpty() || !"Characters/Player.blockymodel".equals(base.getModel()))return;
+        store.putComponent(ref,type,new ModelComponent(assets.isEmpty()?base:new Dressed(base,assets)));
     }
-    static void departed(Holder<EntityStore> holder){holder.tryRemoveComponent(type);}
+    static void departed(Holder<EntityStore> holder){
+        var type=ModelComponent.getComponentType();var component=holder.getComponent(type);
+        if(component!=null && component.getModel() instanceof Dressed current)
+            holder.putComponent(type,new ModelComponent(current.base));
+    }
 }

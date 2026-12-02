@@ -7,12 +7,5 @@
   "Icon": "Icons/Items/Eternia_Starweaver_Hat.png",
   "PlayerAnimationsId": "Block",
   "Quality": "Common",
-  "MaxStack": 1,
-  "Armor": {
-    "ArmorSlot": "Head",
-    "BaseDamageResistance": 0,
-    "CosmeticsToHide": [
-      "HeadAccessory"
-    ]
-  }
+  "MaxStack": 1
 }

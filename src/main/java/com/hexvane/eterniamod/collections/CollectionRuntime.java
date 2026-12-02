@@ -266,7 +266,7 @@ public final class CollectionRuntime implements AutoCloseable {
             }
         }
         if(!component.getPlayerSkin().equals(desired))store.putComponent(ref,PlayerSkinComponent.getComponentType(),new PlayerSkinComponent(desired));
-        CustomWearables.apply(ref,store,selection==null?Map.of():CustomWearables.equipment(selection.wearables.values().stream().map(d->d.assetId()).toList()));
+        CustomWearables.apply(ref,store,selection==null?List.of():CustomWearables.selected(selection.wearables.values().stream().map(d->d.assetId()).toList()));
         if(renamed || state.lastApplied == null)store.putComponent(ref,DisplayNameComponent.getComponentType(),new DisplayNameComponent(Message.raw(name)));
         state.lastApplied=new PlayerSkin(desired);
     }
@@ -453,7 +453,7 @@ public final class CollectionRuntime implements AutoCloseable {
         if(Universe.get()!=null)for(World world:List.copyOf(Universe.get().getWorlds().values()))if(world.isAlive())world.execute(()->{
             var store=world.getEntityStore().getStore();var pets=worldPets.remove(world.getName());if(pets!=null)pets.values().forEach(pet->remove(store,pet));
             for(PlayerRef player:world.getPlayerRefs()){var ref=player.getReference();Appearance state=appearances.remove(player.getUuid());if(ref==null||!ref.isValid()||state==null)continue;
-                CustomWearables.apply(ref,store,Map.of());
+                CustomWearables.apply(ref,store,List.of());
                 var skinType = PlayerSkinComponent.getComponentType();
                 var restored = state.restoreSkin(store.getComponent(ref, skinType));
                 if (restored != null) store.putComponent(ref, skinType, restored);

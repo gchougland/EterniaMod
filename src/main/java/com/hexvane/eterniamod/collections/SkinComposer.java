@@ -46,9 +46,13 @@ public final class SkinComposer {
     public static PlayerSkin compose(PlayerSkin original, Map<String,String> outfit, Map<String,CollectionService.Definition> wearables) {
         JsonObject copy = JSON.toJsonTree(new PlayerSkin(original)).getAsJsonObject();
         if (!outfit.isEmpty()) outfit.forEach((slot,value) -> put(copy, slot, value));
-        else for (var entry : wearables.entrySet()) {
-            if (!WEARABLE_SLOTS.contains(entry.getKey()) || !entry.getValue().slot().equals(entry.getKey())) throw new IllegalArgumentException("Unsupported wearable slot: " + entry.getKey());
-            if(!CustomWearables.custom(entry.getValue().assetId()))put(copy, entry.getKey(), entry.getValue().assetId());
+        else {
+            // Clear covered character-creator layers on the copy. Other selected vanilla layers are applied below.
+            for (var part : wearables.values()) for (String covered : CustomWearables.covered(part.assetId())) put(copy, covered, "");
+            for (var entry : wearables.entrySet()) {
+                if (!WEARABLE_SLOTS.contains(entry.getKey()) || !entry.getValue().slot().equals(entry.getKey())) throw new IllegalArgumentException("Unsupported wearable slot: " + entry.getKey());
+                if(!CustomWearables.custom(entry.getValue().assetId()))put(copy, entry.getKey(), entry.getValue().assetId());
+            }
         }
         return JSON.fromJson(copy, PlayerSkin.class);
     }

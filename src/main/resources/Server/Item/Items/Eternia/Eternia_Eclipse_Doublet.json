@@ -7,13 +7,5 @@
   "Icon": "Icons/Items/Eternia_Eclipse_Doublet.png",
   "PlayerAnimationsId": "Block",
   "Quality": "Common",
-  "MaxStack": 1,
-  "Armor": {
-    "ArmorSlot": "Chest",
-    "BaseDamageResistance": 0,
-    "CosmeticsToHide": [
-      "Undertop",
-      "Overtop"
-    ]
-  }
+  "MaxStack": 1
 }

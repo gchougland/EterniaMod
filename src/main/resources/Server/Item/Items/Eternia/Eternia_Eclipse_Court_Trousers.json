@@ -7,13 +7,5 @@
   "Icon": "Icons/Items/Eternia_Eclipse_Court_Trousers.png",
   "PlayerAnimationsId": "Block",
   "Quality": "Common",
-  "MaxStack": 1,
-  "Armor": {
-    "ArmorSlot": "Legs",
-    "BaseDamageResistance": 0,
-    "CosmeticsToHide": [
-      "Pants",
-      "Overpants"
-    ]
-  }
+  "MaxStack": 1
 }

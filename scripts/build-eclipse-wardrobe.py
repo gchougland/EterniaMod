@@ -23,13 +23,18 @@ def color(p,t):
  vals=[bytes.fromhex(s) for s in schemes[p]];v=max(0,min(4.999,t*5));i=int(v)
  return tuple(round(a+(b-a)*(v-i)) for a,b in zip(vals[i],vals[i+1]))
 items=[
- ('Eclipse_Doublet','Eclipse Doublet','overtop','Chest',['Undertop','Overtop'],'Undertops/Tshirt','Undertops/Tshirt_Textures/Frilly_Shirt','sea'),
- ('Dawnfire_Diadem',"Dawnfire Diadem",'head_accessory','Head',['HeadAccessory'],'Head/KingsCrown','Head/KingsCrown_Red','sea'),
- ('Starweaver_Hat','Starweaver Hat','head_accessory','Head',['HeadAccessory'],'Head/WitchHat','Head/WitchHat_Texture','indigo'),
- ('Eclipse_Court_Trousers','Eclipse Court Trousers','pants','Legs',['Pants','Overpants'],'Pants/Pants_Straight','Pants/Pants_Straight_Textures/Wasteland_Marauder_Pants','midnight')]
-for code,title,slot,armor,hide,mesh,texture,base in items:
+ ('Eclipse_Doublet','Eclipse Doublet','overtop','Undertops/Tshirt','Undertops/Tshirt_Textures/Frilly_Shirt','sea'),
+ ('Dawnfire_Diadem',"Dawnfire Diadem",'head_accessory','Head/KingsCrown','Head/KingsCrown_Red','sea'),
+ ('Starweaver_Hat','Starweaver Hat','head_accessory','Head/WitchHat','Head/WitchHat_Texture','indigo'),
+ ('Eclipse_Court_Trousers','Eclipse Court Trousers','pants','Pants/Pants_Straight','Pants/Pants_Straight_Textures/Wasteland_Marauder_Pants','midnight')]
+for code,title,slot,mesh,texture,base in items:
  m=json.loads(read(mesh+'.blockymodel'));im=Image.open(io.BytesIO(read(texture+'.png'))).convert('RGBA')
- if armor=='Chest':
+ if code=='Dawnfire_Diadem':
+  # Only Head exists on the bare player rig. Keep the crown pivot local to it
+  # instead of asking the armor renderer to bind to a character-creator socket.
+  mount=next(n for n in nodes(m['nodes']) if n['name']=='Hat_Ontop')
+  mount['shape']['settings']['isPiece']=False
+ if code=='Eclipse_Doublet':
   fitted=json.loads((D/'Prowl_Shirt.blockymodel').read_text())
   faces={n['name']:n['shape'] for n in nodes(m['nodes']) if n['shape']['type']=='box'}
   for n in nodes(fitted['nodes']):
@@ -99,7 +104,7 @@ for code,title,slot,armor,hide,mesh,texture,base in items:
   draw.polygon([(6,34),(8,36),(6,38),(4,36)],fill=color('indigo',.75))
  write(D/(code+'.blockymodel'),m);im.save(D/(code+'.png'))
  sku='Eternia_'+code;slug=code.lower()
- write(R/('Server/Item/Items/Eternia/'+sku+'.json'),dict(TranslationProperties={'Name':'eternia_services.items.'+slug},Model='Items/Cosmetics/Eternia/'+code+'.blockymodel',Texture='Items/Cosmetics/Eternia/'+code+'.png',Icon='Icons/Items/'+sku+'.png',PlayerAnimationsId='Block',Quality='Common',MaxStack=1,Armor=dict(ArmorSlot=armor,BaseDamageResistance=0,CosmeticsToHide=hide)))
+ write(R/('Server/Item/Items/Eternia/'+sku+'.json'),dict(TranslationProperties={'Name':'eternia_services.items.'+slug},Model='Items/Cosmetics/Eternia/'+code+'.blockymodel',Texture='Items/Cosmetics/Eternia/'+code+'.png',Icon='Icons/Items/'+sku+'.png',PlayerAnimationsId='Block',Quality='Common',MaxStack=1))
  write(R/('Server/EterniaMod/Collections/'+slug+'.json'),dict(id='eternia:wearable/'+slug,name=title,kind='WEARABLE',slot=slot,assetId=sku))
  for p,line in [(R/'Server/EterniaMod/Collections/catalog.index',slug+'.json'),(R/'Server/Languages/en-US/eternia_services.lang','items.'+slug+' = '+title)]:
   if line not in p.read_text().splitlines():p.open('a',encoding='utf8').write('\n'+line+'\n')

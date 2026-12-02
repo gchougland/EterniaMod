@@ -23,7 +23,6 @@ public final class CollectionBootstrap {
         CosmeticPet.register(plugin.getEntityStoreRegistry().registerComponent(CosmeticPet.class,()->new CosmeticPet(null,null,"")));
         plugin.getCodecRegistry(com.hypixel.hytale.server.core.modules.interaction.interaction.config.Interaction.CODEC).register("EterniaPetPat",EterniaPetPat.class,EterniaPetPat.CODEC);
         MountRuntime.register(plugin);
-        CustomWearables.register(plugin);
         var runtime=new CollectionRuntime(plugin,services);
         active=runtime;
         plugin.getEntityStoreRegistry().registerSystem(new TickingSystem<EntityStore>() {

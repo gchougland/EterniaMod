@@ -7,12 +7,5 @@
   "Icon": "Icons/Items/Eternia_Dawnfire_Diadem.png",
   "PlayerAnimationsId": "Block",
   "Quality": "Common",
-  "MaxStack": 1,
-  "Armor": {
-    "ArmorSlot": "Head",
-    "BaseDamageResistance": 0,
-    "CosmeticsToHide": [
-      "HeadAccessory"
-    ]
-  }
+  "MaxStack": 1
 }

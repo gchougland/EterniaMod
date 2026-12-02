@@ -6,6 +6,8 @@
 
 - Added four Eclipse Court wardrobe pieces, including a jeweled diadem and a starwoven hat.
 
+- Custom wardrobe pieces can be worn while armor is hidden.
+
 - Guilds get a free Guild Hall. Start a guild on your own and recruit two more players to claim or expand its land.
 
 - Staff can award a Crown prize to the first player recorded for a boss and difficulty.

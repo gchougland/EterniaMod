@@ -63,7 +63,7 @@
               "z": 1
             },
             "settings": {
-              "isPiece": true
+              "isPiece": false
             },
             "textureLayout": {},
             "unwrapMode": "custom",
