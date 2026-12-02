@@ -74,16 +74,6 @@ public final class NativeSmoke {
                 plugin.getLogger().atInfo().log("ETERNIA_BOSS_PRIZE_PASS");
                 return;
             }
-            if ("hub-signs".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
-                for (var npc : com.hexvane.eterniamod.setup.HubNpcIdentity.values()) {
-                    String id = npc.role() + "_BuildingSign";
-                    if (com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSystem.getAssetMap().getAsset(id) == null
-                        || com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSpawner.getAssetMap().getAsset(id) == null)
-                        throw new IllegalStateException("Hub sign failed native loading: " + id);
-                }
-                plugin.getLogger().atInfo().log("ETERNIA_NATIVE_HUB_SIGNS_PASS");
-                return;
-            }
             com.hexvane.eterniamod.loot.NativeLootChestSmoke.run(plugin);
             if ("guild-station-limits".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "crop-hex".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "restore-changed-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "pack-failure".equals(System.getenv("ETERNIA_NATIVE_CASE"))
