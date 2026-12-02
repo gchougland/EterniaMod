@@ -179,6 +179,18 @@ public final class NativeSmoke {
         var id = "potion_shelf";
         services.ownership().grant(new OwnershipService.GrantRequest("fixture-shelf", owner, "eternia:prop/" + id, OwnershipService.Kind.QUANTITY, 1, null));
         var buffer = PrefabResolveUtil.resolvePrefabBuffer(plugin.getPropCatalog().get(id).getPrefabPath());
+        var source = PropWork.world(world, () -> {
+            var def = plugin.getPropCatalog().get(id);
+            ChunkSectionBlockUtil.setBlockByKey(world,20,1,20,"Soil_Grass",0);
+            var bare = BuildingPlacementAnchorUtil.pickAnchor(world,new com.hypixel.hytale.protocol.BlockPosition(20,1,20));
+            ChunkSectionBlockUtil.setBlockByKey(world,20,2,20,"Plant_Grass_Lush_Short",0);
+            var aimed = BuildingPlacementAnchorUtil.pickAnchor(world,new com.hypixel.hytale.protocol.BlockPosition(20,2,20));
+            if (!bare.equals(aimed) || !"Plant_Grass_Lush_Short".equals(ChunkSectionBlockUtil.blockType(world,20,2,20).getId()))
+                throw new IllegalStateException("Shelf kit moved above the grass blades");
+            var refusal = PropPlacementValidator.geometry(world,plot,aimed,Rotation.None,def);
+            if (refusal != null) throw new IllegalStateException("Grass blocked the shelf preview: " + refusal);
+            return def.resolvePrefabAnchorWorld(aimed,Rotation.None);
+        });
         UUID original = null;
         try {
             for (int i = 0; i < 3; i++) {
@@ -188,7 +200,7 @@ public final class NativeSmoke {
                 var checks = new java.util.concurrent.atomic.AtomicInteger();
                 var instance = underStorageContention(plugin,world,actor,property, () ->
                     com.hexvane.eterniamod.placement.PropPlacementCommit.placeOnPlot(plugin,world,manager,plot,
-                        plot.snapshot(),actor,plugin.getPropCatalog().get(id),new Vector3i(20,2,20),Rotation.None,
+                        plot.snapshot(),actor,plugin.getPropCatalog().get(id),source,Rotation.None,
                         buffer,owner,packedInstance,() -> {
                             world.getEntityStore().getStore().assertThread();
                             if (savingDuringCheck && checks.getAndIncrement() == 0) {
@@ -200,12 +212,17 @@ public final class NativeSmoke {
                             }
                         }));
                 if (savingDuringCheck && checks.get() < 2) throw new IllegalStateException("Placement did not recheck after a chunk save");
+                if (!PropWork.world(world, () -> "Furniture_Crude_Shelf".equals(ChunkSectionBlockUtil.blockType(world,20,2,20).getId())))
+                    throw new IllegalStateException("Shelf did not replace the blade directly above the soil");
                 long placed = System.nanoTime();
                 if (original != null && !original.equals(instance)) throw new IllegalStateException("Repeated placement minted another shelf");
                 original = instance;
                 underStorageContention(plugin,world,actor,property, () ->
                     com.hexvane.eterniamod.placement.PropPackageCommit.packOnPlot(plugin,world,manager,plot,
                         plot.snapshot(),actor,plot.getProps().getFirst(),() -> world.getEntityStore().getStore().assertThread(),custody -> false));
+                if (!PropWork.world(world, () -> "Plant_Grass_Lush_Short".equals(ChunkSectionBlockUtil.blockType(world,20,2,20).getId())
+                    && "Soil_Grass".equals(ChunkSectionBlockUtil.blockType(world,20,1,20).getId())))
+                    throw new IllegalStateException("Packing the shelf did not restore the grass blade and its soil");
                 long packed = System.nanoTime();
                 var items = services.provenance().instances(property);
                 if (!PropWork.world(world, () -> plot.getProps().isEmpty()) || !services.journal().unfinished().isEmpty() || items.size() != 1 || !items.getFirst().owner().equals(owner) || !items.getFirst().state().equals("PACKED"))

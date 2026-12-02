@@ -317,6 +317,13 @@ final class NativeHexSmoke {
             ChunkSectionBlockUtil.setBlockByKey(world, soil.x, soil.y, soil.z, "Soil_Grass", 0);
             if (!"Soil_Grass".equals(ChunkSectionBlockUtil.blockType(world, soil).getId()))
                 throw new IllegalStateException("Could not prepare crop plot ground");
+            var ground = new Vector3i(sign.x, sign.y - 2, sign.z);
+            ChunkSectionBlockUtil.setBlockByKey(world,ground.x,ground.y,ground.z,"Soil_Grass",0);
+            ChunkSectionBlockUtil.setBlockByKey(world,ground.x,ground.y + 1,ground.z,"Plant_Grass_Lush_Short",0);
+            var aimed = com.hexvane.eterniamod.placement.BuildingPlacementAnchorUtil.pickAnchor(world,
+                new com.hypixel.hytale.protocol.BlockPosition(ground.x,ground.y + 1,ground.z));
+            if (!"Plant_Grass_Lush_Short".equals(ChunkSectionBlockUtil.blockType(world,ground.x,ground.y + 1,ground.z).getId())
+                || !sign.equals(aimed)) throw new IllegalStateException("Crop kit moved above the grass blades");
             String refusal = PropPlacementValidator.geometry(world, plot, sign, Rotation.None, farm);
             if (refusal != null) throw new IllegalStateException("Neighboring production hex refused Crop Plot: " + refusal);
             return ChunkSectionBlockUtil.blockId(world, soil.x, soil.y, soil.z);
