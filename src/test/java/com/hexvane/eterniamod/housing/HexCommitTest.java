@@ -94,7 +94,12 @@ class HexCommitTest {
         assertTrue(NativeClaimCoordinator.showExpansion(pending.getFirst(), world::get, saved::add));
         assertEquals(pending.getFirst(), services.housing().pendingExpansion("housing", plot.getPlotId()).orElseThrow());
         assertTrue(services.housing().pendingExpansion("anotherWorld", plot.getPlotId()).isEmpty());
+        assertEquals(HexClaimRules.Reason.RECOVERY, services.housing().saleEligibilityNow("housing", plot.getPlotId(), owner, paid.slot().revision()));
         services.housing().completeExpansion(plot.getPlotId(), pending.getFirst().operationId());
+        var revision = services.housing().slotNow(plot.getPlotId()).orElseThrow().revision();
+        assertEquals(HexClaimRules.Reason.CHANGED, services.housing().saleEligibilityNow("housing", plot.getPlotId(), owner, paid.slot().revision()));
+        assertEquals(HexClaimRules.Reason.NO_PLOT, services.housing().saleEligibilityNow("anotherWorld", plot.getPlotId(), owner, revision));
+        assertEquals(HexClaimRules.Reason.SELL_ALLOWED, services.housing().saleEligibilityNow("housing", plot.getPlotId(), owner, revision));
         assertEquals(PlotCells.of(L, Set.of(HOME, added)), plot.getCells());
         assertTrue(plot.containsColumn((int) L.centerX(added), (int) L.centerZ(added)), "protected and shown now");
         assertEquals(70, plot.getFootprint().resolveVisualCenterY(), "same glow height");

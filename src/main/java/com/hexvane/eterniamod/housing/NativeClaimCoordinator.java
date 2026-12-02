@@ -557,12 +557,8 @@ public final class NativeClaimCoordinator {
             if(!actor.equals(plot.getOwnerUuid()))return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.OUTSIDE));
             kind=plot.getAttachedGuildUuid()!=null?HexClaimRules.Kind.GUILD_MEMBER:HexClaimRules.Kind.PUBLIC;
         }
-        var slot=services.housing().slot(plotId).orElse(null);
-        if(slot==null||!slot.propertyId().equals(plotId))return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_PLOT));
-        if (services.housing().pendingExpansion(world.getName(), plotId).isPresent())
-            return refusedExpansion(HexClaimRules.Reason.RECOVERY);
-        if(slot.state()!=HousingService.State.ACTIVE)return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.RECOVERY));
-        if(slot.revision()!=quotedRevision)return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.CHANGED));
+        var eligibility=services.housing().saleEligibilityNow(world.getName(),plotId,owner,quotedRevision);
+        if(eligibility!=HexClaimRules.Reason.SELL_ALLOWED)return refusedExpansion(eligibility);
         var settings=HexPlotSettings.current();var lattice=plot.getCells().lattice();
         // What stands where: the house and a garden path block the sale; decorations on the hexagon are packed first.
         Set<HexCoord> houseCells=new HashSet<>(),pathCells=new HashSet<>();var onCell=new ArrayList<ProvenanceService.Instance>();
@@ -596,7 +592,7 @@ public final class NativeClaimCoordinator {
         boolean last=plot.getCells().size()==1;
         if(last && (plot.hasBuilding() || !plot.getProps().isEmpty()))return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.RECOVERY));
         NativeRelocationCoordinator.releaseCell(plugin,world,plot,cell,verify,ground);
-        var out=services.housing().sellCell(owner,plotId,cell,slot.revision(),operation,kind,settings,houseCells,pathCells,owner);
+        var out=services.housing().sellCell(owner,plotId,cell,quotedRevision,operation,kind,settings,houseCells,pathCells,owner);
         if(!out.ok())return HexCommitResult.refused(out.result());
         if(out.cells()==null) {
             finishFinalSales(manager,List.of(new HousingService.FinalSale(plotId,operation)));

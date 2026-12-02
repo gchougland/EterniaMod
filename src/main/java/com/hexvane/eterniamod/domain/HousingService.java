@@ -57,7 +57,23 @@ public final class HousingService extends DomainSupport {
      * {@code HexLand} shows these as RESERVED.
      */
     /** {@link #slot}, from the committed housing rows kept in memory: no storage, any thread. */
-    public Optional<Slot> slotNow(UUID propertyId){String key=propertyId.toString();for(var row:reservedGround.get())if(row.key().equals(key))return Optional.of(slot(row));return Optional.empty();}
+    public Optional<Slot> slotNow(UUID propertyId){return committedSlotRow(propertyId).map(HousingService::slot);}
+
+    private Optional<TransactionalStore.Row> committedSlotRow(UUID propertyId) {
+        String key = propertyId.toString();
+        for (var row : reservedGround.get()) if (row.key().equals(key)) return Optional.of(row);
+        return Optional.empty();
+    }
+
+    /** Check one committed row before touching terrain. The refund transaction checks the revision again. */
+    public HexClaimRules.Reason saleEligibilityNow(String world, UUID propertyId, Owner owner, long quotedRevision) {
+        var row = committedSlotRow(propertyId).orElse(null);
+        if (row == null || !ownerKey(row).equals(owner.key())) return HexClaimRules.Reason.NO_PLOT;
+        if (!row.value("state").equals("ACTIVE") || !row.value("expansion").isEmpty()) return HexClaimRules.Reason.RECOVERY;
+        if (!world.equals(row.value("world"))) return HexClaimRules.Reason.NO_PLOT;
+        if (row.revision() != quotedRevision) return HexClaimRules.Reason.CHANGED;
+        return HexClaimRules.Reason.SELL_ALLOWED;
+    }
     /** Whether the owner holds any plot, packed or placed; the same answer as {@link #home} being present.
      * No I/O: read from the committed housing rows kept in memory. */
     public boolean hasPlot(Owner owner){String key=owner.key();for(var row:reservedGround.get())if(ownerKey(row).equals(key))return true;return false;}
