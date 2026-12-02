@@ -131,7 +131,7 @@
 ### Fixed
 
 - Setting down a packed plot now waits for a nearby save to finish before trying again.
-- Your packed plot, its furnishings and the destination terrain load in the background. Setting it down reuses the saved terrain when the ground is unchanged and accounts for changes such as grass turning to dirt.
+- Your packed plot and its destination load in the background, along with the furnishings for their new spot. Setting it down reuses the saved terrain when the ground is unchanged and accounts for changes such as grass turning to dirt.
 - Setting down a packed plot now applies just the blocks and fluids you brought with it.
 - The local example village now claims four hexagons for its guild hall.
 - Saving and loading dry land during a plot move takes less processing time.

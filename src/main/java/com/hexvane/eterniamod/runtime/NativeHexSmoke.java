@@ -93,7 +93,19 @@ final class NativeHexSmoke {
             move.verify().run();
             return null;
         });
-        plugin.getLogger().atInfo().log("ETERNIA_NATIVE_HEX_PASS: hex claims, masked baselines, pack beside an overlapping neighbour, destination list, same shape restore, grown baseline, second move, road strand check");
+        var manager = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin));
+        var home = PropWork.world(world, () -> manager.getPlot(move.plot()));
+        var pickup = NativePlacementTransactions.pickup(plugin, world, home, MIRA, move.shelf());
+        PropWork.world(world, () -> {
+            home.removeProp(move.shelf());
+            manager.updatePlot(home);
+            manager.saveIfDirty();
+            if (!entityIds(world, home).equals(move.houseEntities()))
+                throw new IllegalStateException("Picking up the relocated shelf must leave the cabin furniture");
+            return null;
+        });
+        NativePlacementTransactions.complete(plugin, pickup);
+        plugin.getLogger().atInfo().log("ETERNIA_NATIVE_HEX_PASS: hex claims, masked baselines, pack beside an overlapping neighbour, destination list, same shape restore, grown baseline, second move, relocated shelf pickup, road strand check");
     }
 
     private static void cropOnNeighboringHex(EterniaModPlugin plugin, World world) {
@@ -150,7 +162,7 @@ final class NativeHexSmoke {
             throw new IllegalStateException("Packing the Crop Plot did not restore the surface grass block");
     }
 
-    private record ReturnMove(UUID operation, PlotCells cells, Runnable verify) {}
+    private record ReturnMove(UUID operation, PlotCells cells, UUID plot, UUID shelf, Set<UUID> houseEntities, Runnable verify) {}
 
     private static ReturnMove exercise(EterniaModPlugin plugin, World world) throws Exception {
         world.getWorldConfig().setSpawningNPC(false);
@@ -249,7 +261,7 @@ final class NativeHexSmoke {
         UUID second = UUID.randomUUID();
         plugin.getRelocation().pack(world, services.housing().home(mira).orElseThrow().propertyId(), second, false);
         var back = restored.getCells().translate(new HexCoord(-3, 0));
-        return new ReturnMove(second, back, () -> {
+        return new ReturnMove(second, back, manor, shelf.instanceId(), houseEntities, () -> {
             var home = manager.getPlot(manor);
             if (home == null || !back.equals(home.getCells()) || home.getBuilding().getAnchorX() != house.x || !entityIds(world, home).equals(decorations))
                 throw new IllegalStateException("Second move of the grown plot did not return everything");

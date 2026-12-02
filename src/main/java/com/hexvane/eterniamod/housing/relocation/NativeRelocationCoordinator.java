@@ -501,7 +501,8 @@ public final class NativeRelocationCoordinator {
             services.housing().beginRestore(slot.propertyId(),operation,actor);started=true;
             services.housing().updateRestoreLocation(slot.propertyId(),operation,new HousingService.ClaimLocation(world.getName(),destination.x(),destination.z(),destination.width(),destination.depth(),guild==null?HousingService.ClaimScope.PUBLIC:HousingService.ClaimScope.GUILD,guild,oldPlot.hasBuilding()));
             Set<UUID> ids=new HashSet<>();for(var value:manifest.getArray("instances"))ids.add(UUID.fromString(value.asString().getValue()));
-            store.applyRestore(world,after,target,movedPersonal);store.verifyMove(world,after,target,ids);NativePlacementTransactions.flush(world,movedBounds);
+            store.applyRestore(world,after,target,movedPersonal);store.verifyMove(world,after,target,ids);
+            NativePlacementTransactions.flush(world,movedBounds);
             int dx=horizontalX,dz=horizontalZ;
             var projection=new HubPlotRecord(oldPlot.getPlotId(),world.getName(),HubPlotFootprint.forCreate(destination.x(),destination.endX()-1,destination.z(),destination.endZ()-1,groundY),owner.kind()==Owner.Kind.PLAYER?owner.id():null);
             projection.setGuildOwnerUuid(owner.kind()==Owner.Kind.GUILD?owner.id():null);projection.setAttachedGuildUuid(owner.kind()==Owner.Kind.PLAYER?guild:null);
@@ -561,6 +562,10 @@ public final class NativeRelocationCoordinator {
                                NativeSnapshotStore.Bounds originalBounds, PlotCells originalCells, NativeSnapshotStore.Snapshot personal,
                                NativeSnapshotStore.Snapshot baseline) {}
 
+    record FurnishingImages(NativeSnapshotStore.Bounds bounds, NativeSnapshotStore.EncodedSnapshot before,
+                            NativeSnapshotStore.EncodedSnapshot after) {}
+    record PreparedFurnishing(ObjectEdits edits, FurnishingImages images) {}
+
     record ObjectEdits(NativeSnapshotStore.Bounds bounds, BsonDocument before, BsonDocument after) {}
 
     private static ObjectEdits readObjectEdits(NativeSnapshotStore store, NativeSnapshotStore.Snapshot baseline,
@@ -572,10 +577,31 @@ public final class NativeRelocationCoordinator {
         return new ObjectEdits(before.bounds(), difference(before.document(), ground), difference(after.document(), ground));
     }
 
+    private static FurnishingImages furnishingImages(ObjectEdits edits, PackedLayout layout, int dy,
+                                                    NativeSnapshotStore.Bounds destinationBounds, BsonDocument destinationGround,
+                                                    PlotCells destination, ColumnMask mask) {
+        var original = edits.bounds();
+        var offset = layout.forObject(new PlotRect(original.minX(), original.minZ(),
+            original.maxX() - original.minX(), original.maxZ() - original.minZ()));
+        var moved = new NativeSnapshotStore.Bounds(original.minX() + offset.dx(), original.minY() + dy, original.minZ() + offset.dz(),
+            original.maxX() + offset.dx(), original.maxY() + dy, original.maxZ() + offset.dz());
+        var ground = boundsIn(destinationBounds, destinationGround, moved);
+        return new FurnishingImages(moved, furnishingImage(ground, edits.before(), moved, destination, mask),
+            furnishingImage(ground, edits.after(), moved, destination, mask));
+    }
+
+    private static NativeSnapshotStore.EncodedSnapshot furnishingImage(BsonDocument ground, BsonDocument edits,
+            NativeSnapshotStore.Bounds moved, PlotCells destination, ColumnMask mask) {
+        var document = new BsonDocument();
+        document.putAll(ground);
+        overlay(document, edits);
+        return NativeSnapshotStore.encodeSnapshot(moved, destination, HexRelocation.keepInside(document, mask, moved.minX(), moved.minZ()));
+    }
+
     public record PreparedRestore(PackedImages images, NativeSnapshotStore.Bounds bounds, PlotCells cells,
                                   NativeSnapshotStore.GroundCapture originalGround, BsonDocument captured, BsonDocument edits, NativeSnapshotStore.EncodedSnapshot baseline,
                                   NativeSnapshotStore.EncodedSnapshot after, BsonDocument writes,
-                                  Map<ProvenanceService.Instance, ObjectEdits> objects) {
+                                  Map<ProvenanceService.Instance, PreparedFurnishing> objects) {
         RestoreBlockChanges.Images destinationImages(NativeSnapshotStore.Bounds currentBounds, PlotCells currentCells,
                                                     BsonDocument ground, BsonDocument currentEdits) {
             if (!bounds.equals(currentBounds) || !cells.equals(currentCells) || !edits.equals(currentEdits)) return null;
@@ -611,10 +637,13 @@ public final class NativeRelocationCoordinator {
             overlay(merged, edits);
             var after = NativeSnapshotStore.encodeSnapshot(bounds, destination, merged);
             var writes = NativeSnapshotStore.restoreBlocks(after.document(), edits);
-            var objects = new HashMap<ProvenanceService.Instance, ObjectEdits>();
+            var objects = new HashMap<ProvenanceService.Instance, PreparedFurnishing>();
             var ids = packedInstanceIds(images.manifest());
             for (var item : plugin.getServices().provenance().instances(oldPlot.getPlotId())) {
-                if (ids.contains(item.id())) objects.put(item, readObjectEdits(store, images.baseline(), item));
+                if (!ids.contains(item.id())) continue;
+                var objectEdits = readObjectEdits(store, images.baseline(), item);
+                objects.put(item, new PreparedFurnishing(objectEdits, furnishingImages(objectEdits, layout, dy,
+                    bounds, baseline.document(), destination, mask)));
             }
             loadRestoreSections(world, destination, bounds);
             return new PreparedRestore(images, bounds, destination, read, captured, edits, baseline, after, writes, Map.copyOf(objects));
@@ -741,16 +770,17 @@ public final class NativeRelocationCoordinator {
             var rebased=new ArrayList<Map.Entry<ProvenanceService.Instance,Map<String,String>>>();
             var instances = services.provenance().instances(slot.propertyId());
             for(var item:instances)if(ids.contains(item.id())) {
-                var objectEdits = prepared == null ? readObjectEdits(store, oldBaseline, item) : prepared.objects().get(item);
-                if (objectEdits == null) throw new IllegalStateException("Your packed items changed. Try setting down your plot again.");
-                var oldBounds = objectEdits.bounds();
-                var offset=layout.forObject(new PlotRect(oldBounds.minX(),oldBounds.minZ(),oldBounds.maxX()-oldBounds.minX(),oldBounds.maxZ()-oldBounds.minZ()));
-                int dx=offset.dx(),dz=offset.dz();
-                var moved=new NativeSnapshotStore.Bounds(oldBounds.minX()+dx,oldBounds.minY()+dy,oldBounds.minZ()+dz,oldBounds.maxX()+dx,oldBounds.maxY()+dy,oldBounds.maxZ()+dz);
-                var beforeDocument=boundsIn(newBaseline,moved);overlay(beforeDocument,objectEdits.before());
-                var before=store.save(operation+"-"+item.id()+"-before.json",moved,destination,HexRelocation.keepInside(beforeDocument,mask,moved.minX(),moved.minZ()));
-                var afterDocument=boundsIn(newBaseline,moved);overlay(afterDocument,objectEdits.after());
-                var afterInstance=store.save(operation+"-"+item.id()+"-after.json",moved,destination,HexRelocation.keepInside(afterDocument,mask,moved.minX(),moved.minZ()));
+                var object = prepared == null ? null : prepared.objects().get(item);
+                if (prepared != null && object == null) throw new IllegalStateException("Your packed items changed. Try setting down your plot again.");
+                FurnishingImages furnishing;
+                if (object != null && updated != null && updated.baseline() == prepared.baseline()) {
+                    furnishing = object.images();
+                } else {
+                    var edits = object == null ? readObjectEdits(store, oldBaseline, item) : object.edits();
+                    furnishing = furnishingImages(edits, layout, dy, movedBounds, newBaseline.document(), destination, mask);
+                }
+                var before = store.saveEncoded(operation+"-"+item.id()+"-before.json", furnishing.bounds(), destination, furnishing.before());
+                var afterInstance = store.saveEncoded(operation+"-"+item.id()+"-after.json", furnishing.bounds(), destination, furnishing.after());
                 var data=new HashMap<>(item.nativeData());data.put("before",before.file().reference());data.put("beforeHash",before.file().sha256());data.put("after",afterInstance.file().reference());data.put("afterHash",afterInstance.file().sha256());
                 rebased.add(Map.entry(item,data));
             }
@@ -767,7 +797,8 @@ public final class NativeRelocationCoordinator {
             } else {
                 store.applyRestore(world, after, target, movedPersonal);
             }
-            store.verifyMove(world,after,target,ids);NativePlacementTransactions.flush(world,movedBounds);
+            store.verifyMove(world,after,target,ids);
+            NativePlacementTransactions.flush(world,movedBounds);
             var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
             com.hexvane.eterniamod.production.HexRoles.restore(projection,packed,manifest.containsKey("roles")?manifest.getString("roles").getValue():null);
             manager.addPlot(projection);manager.saveIfDirty();writePointer(store.files().resolve("baseline-"+projection.getPlotId()+".pointer"),newBaseline.file());
@@ -865,11 +896,13 @@ public final class NativeRelocationCoordinator {
     private static Map<String,BsonValue> index(BsonArray cells){Map<String,BsonValue> map=new TreeMap<>();for(var v:cells)map.put(key(v.asDocument()),v);return map;}
     private static String key(BsonDocument d){return d.getInt32("x").getValue()+","+d.getInt32("y").getValue()+","+d.getInt32("z").getValue();}
     private static BsonDocument boundsIn(NativeSnapshotStore.Snapshot full,NativeSnapshotStore.Bounds region) {
-        var result=copyWithoutCells(full.document());
-        var bounds=full.bounds();
+        return boundsIn(full.bounds(), full.document(), region);
+    }
+    private static BsonDocument boundsIn(NativeSnapshotStore.Bounds bounds, BsonDocument document, NativeSnapshotStore.Bounds region) {
+        var result=copyWithoutCells(document);
         for(String type:List.of("blocks","fluids")){
             var selected=new BsonArray();
-            for(var value:full.document().getArray(type,new BsonArray())){
+            for(var value:document.getArray(type,new BsonArray())){
                 var cell=value.asDocument();
                 int x=bounds.minX()+cell.getInt32("x").getValue();
                 int y=bounds.minY()+cell.getInt32("y").getValue();
