@@ -136,6 +136,8 @@
 
 - Working at a guild station now checks your role as soon as you use it. Stations on a plot being recovered stay locked.
 
+- Guild station buttons now update when your role changes while the menu is open.
+
 - Joining the server or using a Home Portal now takes you to your chosen home plot.
 
 - Visiting a friend from the Journal now takes you to their chosen home plot. Travel stops if their plot moves or they withdraw access before you leave.

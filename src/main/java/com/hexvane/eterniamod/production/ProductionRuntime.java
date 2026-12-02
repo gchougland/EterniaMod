@@ -211,13 +211,21 @@ public final class ProductionRuntime implements AutoCloseable {
 
     void checkUse(World world, Station s, PlayerRef player, String guildCapability, java.util.function.Consumer<Boolean> result) {
         if (!running() || !s.row.placed) return;
-        UUID actor = player.getUuid();
+        result.accept(canUse(world, s, player.getUuid(), guildCapability));
+    }
+
+    boolean canUse(World world, Station s, UUID actor, String capability) {
+        if (!s.row.placed || s.row.plot == null) return false;
         UUID property = s.row.plot;
+        var personal = Owner.player(actor);
+        if (personal.key().equals(s.row.owner) && "housing.prop.place".equals(capability))
+            return HousingAccess.canUseStationNow(plugin.getServices(), personal, property, actor, capability);
+        if (!world.getName().equals(s.row.world)) return false;
         var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
-        var plot = property == null ? null : manager.getPlot(property);
+        var plot = manager.getPlot(property);
         Owner owner = plot == null ? null : HousingAccess.owner(plot);
-        result.accept(owner != null && owner.key().equals(s.row.owner) && world.getName().equals(s.row.world)
-            && HousingAccess.canUseStationNow(plugin.getServices(), owner, property, actor, guildCapability));
+        return owner != null && owner.key().equals(s.row.owner)
+            && HousingAccess.canUseStationNow(plugin.getServices(), owner, property, actor, capability);
     }
 
     // ---- placing and packing ----
@@ -309,7 +317,10 @@ public final class ProductionRuntime implements AutoCloseable {
                 }
             }
             motionWorlds = Set.copyOf(moving);
-            if (steps % 4 == 0) ProductionJournalPage.tickOpen();
+            if (steps % 4 == 0) {
+                ProductionJournalPage.tickOpen();
+                ProductionStationPage.tickOpen();
+            }
             if (++steps % 120 == 0) flush();
         } catch (RuntimeException failure) {
             plugin.getLogger().atWarning().withCause(failure).log("Production step failed");

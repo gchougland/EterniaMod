@@ -1,7 +1,6 @@
 package com.hexvane.eterniamod.production;
 
 import com.hexvane.eterniamod.domain.GuildService;
-import com.hexvane.eterniamod.domain.Owner;
 
 import com.hexvane.eterniamod.production.ProductionRuntime.Station;
 import com.hexvane.eterniamod.ui.EterniaInteractiveCustomUIPage;
@@ -19,6 +18,7 @@ import com.hypixel.hytale.server.core.ui.builder.EventData;
 import com.hypixel.hytale.server.core.ui.builder.UICommandBuilder;
 import com.hypixel.hytale.server.core.ui.builder.UIEventBuilder;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,11 +44,13 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         "Rare finds and golden moments come more often with each rank.",
         "Each rank earns 10% more goods when you work by hand."};
     private static final Map<UUID, ProductionStationPage> OPEN = new ConcurrentHashMap<>();
+    private static final ProductionUpdates<ProductionStationPage> updates = new ProductionUpdates<>();
 
     private final ProductionRuntime runtime;
     private final Station station;
-    private final boolean manages;
-    private final boolean collects;
+    private final World world;
+    private boolean manages;
+    private boolean collects;
     private String tab = "Tools";
     private int selectedOre;
     private boolean firstBuild = true;
@@ -61,15 +63,13 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         Row icon(String item) { return new Row(title, text, button, action, enabled, item == null ? "" : item); }
     }
 
-    private ProductionStationPage(ProductionRuntime runtime, PlayerRef player, Station station, boolean manages) {
+    private ProductionStationPage(ProductionRuntime runtime, PlayerRef player, Station station, World world, boolean manages) {
         super(player, CustomPageLifetime.CanDismissOrCloseThroughInteraction, Data.CODEC);
         this.runtime = runtime;
         this.station = station;
         this.manages = manages;
-        String ownerKey = station.row.owner;
-        this.collects = ownerKey != null && ownerKey.startsWith("GUILD:")
-            ? runtime.plugin.getServices().guilds().canNow(player.getUuid(), Owner.parse(ownerKey).id(), GuildService.COLLECT_STATIONS)
-            : manages;
+        this.world = world;
+        this.collects = runtime.canUse(world, station, player.getUuid(), GuildService.COLLECT_STATIONS);
     }
 
     /** Opens the station for a player: the talent choice first while a card is owed, else the station's screen. */
@@ -83,23 +83,38 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         Player component = store.getComponent(ref, Player.getComponentType());
         if (component == null) return;
         runtime.dealOrders(station);
-        var page = new ProductionStationPage(runtime, player, station, manages);
+        var world = store.getExternalData().getWorld();
+        var page = new ProductionStationPage(runtime, player, station, world, manages);
         OPEN.put(player.getUuid(), page);
         component.getPageManager().openCustomPage(ref, store, page);
     }
 
-    /** World thread, about once a second: open screens follow their station's numbers. */
-    static void tickOpen(com.hypixel.hytale.server.core.universe.world.World world) {
+    /** Refresh each open station menu on the viewer's world, including remote Journal visits. */
+    static void tickOpen() {
         for (var entry : OPEN.entrySet()) {
             ProductionStationPage page = entry.getValue();
-            if (!world.getWorldConfig().getUuid().equals(page.playerRef.getWorldUuid())) continue;
-            if (page.isDismissed()) { OPEN.remove(entry.getKey(), page); continue; }
-            if (!page.station.row.placed) { page.close(); continue; }
-            var update = new UICommandBuilder();
-            page.numbers(update);
-            page.updateOreButtons(update);
-            page.sendUpdate(update, null, false);
+            if (page.isDismissed() || !page.world.isAlive() || !page.world.getWorldConfig().getUuid().equals(page.playerRef.getWorldUuid())) {
+                OPEN.remove(entry.getKey(), page); continue;
+            }
+            updates.submit(page, page.world, () -> page.runtime.running() && page.world.isAlive(), page::refresh);
         }
+    }
+
+    private void refresh() {
+        if (!world.isInThread() || isDismissed() || !world.getWorldConfig().getUuid().equals(playerRef.getWorldUuid())) return;
+        if (!station.row.placed) { close(); return; }
+        boolean mayManage = runtime.canUse(world, station, playerRef.getUuid(), "housing.prop.place");
+        boolean mayCollect = runtime.canUse(world, station, playerRef.getUuid(), GuildService.COLLECT_STATIONS);
+        if (manages != mayManage || collects != mayCollect) {
+            manages = mayManage;
+            collects = mayCollect;
+            rebuild();
+            return;
+        }
+        var update = new UICommandBuilder();
+        numbers(update);
+        updateOreButtons(update);
+        sendUpdate(update, null, false);
     }
 
     @Override

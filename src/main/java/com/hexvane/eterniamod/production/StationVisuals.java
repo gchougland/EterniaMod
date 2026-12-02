@@ -183,7 +183,6 @@ final class StationVisuals {
             catch (RuntimeException failure) { runtime.plugin.getLogger().atWarning().withCause(failure).log("Station visuals failed for %s", s.row.id); }
         }
         ProductionHud.refresh(runtime, world);
-        if (count % 4 == 0) ProductionStationPage.tickOpen(world);
     }
 
     // All deep mine tiers have the same open three by three shaft and a floor five blocks below the rim.
