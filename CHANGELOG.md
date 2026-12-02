@@ -102,6 +102,8 @@
 
 ### Fixed
 
+- Furniture sets like the Stone Kitchen now rotate around their center and count toward the hexagon shown during placement.
+
 - Season Pass names now use consistent capitalization in menus and dialogue.
 
 - The Claim Map and placement preview now use your plot’s station limit for each production hexagon.

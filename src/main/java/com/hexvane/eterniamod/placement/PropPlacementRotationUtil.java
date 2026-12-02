@@ -16,7 +16,7 @@ public final class PropPlacementRotationUtil {
         @Nonnull PropDefinition def, @Nonnull Rotation yaw, @Nonnull IPrefabBuffer buf
     ) {
         Vector3i prefabOrigin = def.resolvePrefabAnchorWorld(new Vector3i(0, 1, 0), yaw);
-        HubPlotFootprint fp = PlotFootprintUtil.computeFootprint(prefabOrigin, yaw, buf);
+        HubPlotFootprint fp = PlotFootprintUtil.computePropFootprint(prefabOrigin, yaw, buf);
         return new Vector3d(
             (fp.getMinX() + fp.getMaxX() + 1) * 0.5,
             (fp.getMinY() + fp.getMaxY() + 1) * 0.5,

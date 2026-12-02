@@ -238,7 +238,7 @@ public final class PropPlacementPage extends EterniaInteractiveCustomUIPage<Prop
         var anchor=session.getAnchor();focusX=anchor.x+.5;focusY=anchor.y+.5;focusZ=anchor.z+.5;
         var plugin=EterniaModPlugin.get();var def=plugin==null?null:plugin.getPropCatalog().get(session.getPropId());
         var buffer=def==null?null:PrefabResolveUtil.resolvePrefabBuffer(def.getPrefabPath());
-        if(buffer!=null){var footprint=PlotFootprintUtil.computeFootprint(def.resolvePrefabAnchorWorld(anchor,session.getPrefabYaw()),session.getPrefabYaw(),buffer);focusX=(footprint.getMinX()+footprint.getMaxX()+1)*.5;focusZ=(footprint.getMinZ()+footprint.getMaxZ()+1)*.5;}
+        if(buffer!=null){var footprint=PlotFootprintUtil.computePropFootprint(def.resolvePrefabAnchorWorld(anchor,session.getPrefabYaw()),session.getPrefabYaw(),buffer);focusX=(footprint.getMinX()+footprint.getMaxX()+1)*.5;focusZ=(footprint.getMinZ()+footprint.getMaxZ()+1)*.5;}
     }
     private void applyCamera(Ref<EntityStore> ref,Store<EntityStore> store){
         if(!birdsEyeEnabled)return;
@@ -350,7 +350,7 @@ public final class PropPlacementPage extends EterniaInteractiveCustomUIPage<Prop
         if (plugin == null || def == null || !com.hexvane.eterniamod.placement.HexPlacement.isDecoration(def)) return;
         var plot = EterniaWorldRegistries.getOrCreateHubPlotManager(store.getExternalData().getWorld(), plugin).getPlot(session.getPlotId());
         if (plot == null || !plot.isHex()) return;
-        var fp = com.hexvane.eterniamod.placement.HexPlacement.footprint(def.getPrefabPath(), def.resolvePrefabAnchorWorld(session.getAnchor(), session.getPrefabYaw()), session.getPrefabYaw());
+        var fp = com.hexvane.eterniamod.placement.HexPlacement.propFootprint(def.getPrefabPath(), def.resolvePrefabAnchorWorld(session.getAnchor(), session.getPrefabYaw()), session.getPrefabYaw());
         if (fp == null) return;
         var cell = com.hexvane.eterniamod.placement.HexPlacement.standingCell(plot.getCells().lattice(), com.hexvane.eterniamod.placement.HexPlacement.rect(fp));
         if (!plot.getCells().contains(cell)) return;
@@ -416,7 +416,7 @@ public final class PropPlacementPage extends EterniaInteractiveCustomUIPage<Prop
         }
         lastValidationError = resolveValidationError(ref, store);
         Vector3i prefabOrigin = def.resolvePrefabAnchorWorld(session.getAnchor(), session.getPrefabYaw());
-        HubPlotFootprint propFootprint = PlotFootprintUtil.computeFootprint(prefabOrigin, session.getPrefabYaw(), buf);
+        HubPlotFootprint propFootprint = PlotFootprintUtil.computePropFootprint(prefabOrigin, session.getPrefabYaw(), buf);
         syncClientPrefabPreview(pr, def, prefabOrigin);
         PropPlacementWireframeOverlay.send(pr, plot.getFootprint(), propFootprint, lastValidationError == null);
     }

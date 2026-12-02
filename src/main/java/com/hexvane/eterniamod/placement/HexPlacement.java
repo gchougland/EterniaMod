@@ -147,9 +147,14 @@ public final class HexPlacement {
         return buffer == null ? null : PlotFootprintUtil.computeFootprint(anchor, yaw, buffer);
     }
 
+    public static HubPlotFootprint propFootprint(String prefabPath, Vector3i anchor, Rotation yaw) {
+        var buffer = PrefabResolveUtil.resolvePrefabBuffer(prefabPath);
+        return buffer == null ? null : PlotFootprintUtil.computePropFootprint(anchor, yaw, buffer);
+    }
+
     private static int[] centreOffset(PropDefinition def, Rotation yaw) {
         return CENTRES.computeIfAbsent(def.getPrefabPath() + "|" + yaw.name(), key -> {
-            HubPlotFootprint fp = footprint(def.getPrefabPath(), new Vector3i(), yaw);
+            HubPlotFootprint fp = propFootprint(def.getPrefabPath(), new Vector3i(), yaw);
             return fp == null ? new int[] {0, 0} : new int[] {fp.getMinX() + fp.getMaxX() + 1, fp.getMinZ() + fp.getMaxZ() + 1};
         });
     }
