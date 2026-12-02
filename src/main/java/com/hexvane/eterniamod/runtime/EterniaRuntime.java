@@ -55,9 +55,10 @@ public final class EterniaRuntime implements AutoCloseable {
     public EterniaServices services(){return services;}
     public RuntimeConfig config(){return config;}
     /** Each source receipt is stable: retries and repeated joins cannot mint more starter content. */
-    public void welcome(UUID player,String name) {services.batch(()->{welcomeInBatch(player,name);return null;});}
-    private void welcomeInBatch(UUID player,String name) {
-        services.welcomePlayer(player,name);
+    public void welcome(UUID player,String name) { welcomeAccount(player,name); }
+    public AccountService.Account welcomeAccount(UUID player,String name) {return services.batch(()->welcomeInBatch(player,name));}
+    private AccountService.Account welcomeInBatch(UUID player,String name) {
+        var account = services.welcomeAccount(player,name).account();
         Owner owner=Owner.player(player);
         grant(owner,"eternia:plot/free",OwnershipService.Kind.CAPABILITY);
         grant(owner,HousingService.MOVE_CREDIT,OwnershipService.Kind.QUANTITY);
@@ -83,6 +84,7 @@ public final class EterniaRuntime implements AutoCloseable {
                 settings.creatorAllowance() == PlaytestSettings.CreatorAllowance.WEEKLY);
         if(services.seasons().progress(player).stream().noneMatch(SeasonService.Progress::active))
             services.seasons().definitions().stream().findFirst().ifPresent(def->services.seasons().select(player,def.id()));
+        return account;
     }
     private void grant(Owner owner,String content,OwnershipService.Kind kind) {
         services.ownership().grant(new OwnershipService.GrantRequest("starter-v1:"+owner.key()+":"+content,owner,content,kind,1,null));

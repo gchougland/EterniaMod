@@ -94,9 +94,12 @@ public final class EterniaServices {
     public <T>T readView(Object key,java.time.Duration ttl,Supplier<T> work){return batched.readView(key,ttl,work);}
     /** Authenticated game login only. Existing accounts never receive the new-player gift retroactively. */
     public boolean welcomePlayer(UUID player,String name) {
+        return welcomeAccount(player, name).first();
+    }
+    public AccountService.Login welcomeAccount(UUID player,String name) {
         return batch(()->{
-            boolean first=accounts.find(player).isEmpty();
-            accounts.recordAuthenticatedLogin(player,name);
+            var login = accounts.login(player, name);
+            boolean first = login.first();
             telemetry.markActive(player);
             if(first)economy.welcomeNewPlayer(player);
             // An Eternal subscription that lapsed without a provider callback is caught here.
@@ -106,7 +109,7 @@ public final class EterniaServices {
                     .ifPresent(saved -> killTitles.award(tx, player, saved.fields()));
                 return null;
             });
-            return first;
+            return login;
         });
     }
     public AccountService accounts(){return accounts;}

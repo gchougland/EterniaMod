@@ -96,6 +96,21 @@ class DomainInvariantTest {
         UUID player=account("Mira");clock.advance(Duration.ofHours(12));services.accounts().recordAuthenticatedLogin(player,"Mira");
         clock.advance(Duration.ofSeconds(30));services.accounts().recordDisconnect(player);assertEquals(30,services.accounts().stats(player).orElseThrow().playtimeSeconds());
     }
+    @Test void repeatedDisconnectKeepsTheActualDepartureTimeAndResumeWindow() {
+        UUID player = UUID.randomUUID();
+        var first = services.welcomeAccount(player, "Mira");
+        assertTrue(first.first());
+        assertNull(first.account().lastDisconnect());
+        clock.advance(Duration.ofMinutes(2));
+        Instant departure = clock.instant();
+        services.accounts().recordDisconnect(player);
+        clock.advance(Duration.ofHours(1));
+        services.accounts().recordDisconnect(player);
+        var returned = services.welcomeAccount(player, "Mira");
+        assertFalse(returned.first());
+        assertEquals(departure, returned.account().lastDisconnect());
+        assertEquals(120, services.accounts().stats(player).orElseThrow().playtimeSeconds());
+    }
     @Test void exactDepartureDeadlineCannotBeCancelledByLateRejoin(){
         UUID leader=account("Leader"),member=account("Member");UUID guild=services.guilds().create(leader,"Guild","create").id();services.guilds().acceptInvite(member,services.guilds().invite(leader,member));
         UUID op=UUID.randomUUID();services.housing().beginClaim(Owner.player(member),UUID.randomUUID(),op,guild);var j=services.journal().find(op).orElseThrow();services.journal().advance(op,j.revision(),JournalService.State.WORLD_APPLIED);services.housing().activate(services.housing().slots(Owner.player(member)).getFirst().propertyId(),op);

@@ -46,9 +46,9 @@ public final class PlayerLifecycle implements AutoCloseable {
             catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Player inventory recovery failed");return;}
             // The engine has already dropped the position if the saved world is gone.
             try (var timing = stage("join account and starter grants", player.getUuid())) {
-                var previous=plugin.getServices().accounts().find(player.getUuid()).orElse(null);
-                if(previous!=null&&event.getHolder().getComponent(TransformComponent.getComponentType())!=null&&resumesWhereLeft(previous.lastDisconnect(),Instant.now()))resumeSaved.add(player.getUuid());
-                plugin.getRuntime().welcome(player.getUuid(),player.getUsername());online.add(player.getUuid());recoverOnReady.add(player.getUuid());
+                var account=plugin.getRuntime().welcomeAccount(player.getUuid(),player.getUsername());
+                if(event.getHolder().getComponent(TransformComponent.getComponentType())!=null&&resumesWhereLeft(account.lastDisconnect(),Instant.now()))resumeSaved.add(player.getUuid());
+                online.add(player.getUuid());recoverOnReady.add(player.getUuid());
             }
         });
         // A trigger zone effect (the town square's welcome title) that fires while the 0.7.4 client is still loading in

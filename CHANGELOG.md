@@ -122,6 +122,8 @@
 
 ### Fixed
 
+- The ten minute window for returning to your last location now uses the time you actually left, even if the server records your departure twice.
+
 - Fixed a possible freeze when someone used a production station while another player viewed or upgraded it.
 
 - A refused hexagon purchase now leaves the hillside, trees and plants untouched.

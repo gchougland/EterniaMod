@@ -12,14 +12,38 @@ public final class AccountService extends DomainSupport {
     AccountService(TransactionalStore s,Clock c,Supplier<UUID> i) { super(s,c,i); }
     /** Invoke only after the game adapter has authenticated this UUID. */
     public Account recordAuthenticatedLogin(UUID gameId,String displayName) {
-        Objects.requireNonNull(gameId);text(displayName,"display name",64);
-        return store.transaction(tx->{var old=tx.find("account",gameId.toString());var values=old.map(r->changed(r,"name",displayName,"lastSeen",clock.instant(),"sessionStarted",clock.instant())).orElseGet(()->fields("name",displayName,"lastSeen",clock.instant(),"lastDisconnect","","sessionStarted",clock.instant(),"playSeconds",0));
-            return account(tx.save("account",gameId.toString(),old.map(TransactionalStore.Row::revision).orElse(0L),values));});
+        return login(gameId, displayName).account();
     }
-    public void recordDisconnect(UUID id) { store.transaction(tx->{var r=accrue(tx,id);save(tx,r,"lastDisconnect",clock.instant(),"lastSeen",clock.instant(),"sessionStarted","");return null;}); }
+
+    public record Login(Account account, boolean first) {}
+
+    Login login(UUID gameId, String displayName) {
+        Objects.requireNonNull(gameId);
+        text(displayName, "display name", 64);
+        return store.transaction(tx -> {
+            var old = tx.find("account", gameId.toString());
+            Instant now = clock.instant();
+            var values = old.map(r -> changed(r, "name", displayName, "lastSeen", now, "sessionStarted", now))
+                .orElseGet(() -> fields("name", displayName, "lastSeen", now, "lastDisconnect", "", "sessionStarted", now, "playSeconds", 0));
+            var saved = tx.save("account", gameId.toString(), old.map(TransactionalStore.Row::revision).orElse(0L), values);
+            return new Login(account(saved), old.isEmpty());
+        });
+    }
+
+    public void recordDisconnect(UUID id) {
+        store.transaction(tx -> {
+            var r = row(tx, "account", id.toString());
+            String started = r.value("sessionStarted");
+            if (started.isEmpty() && !r.value("lastDisconnect").isEmpty()) return null;
+            Instant now = clock.instant();
+            long elapsed = started.isEmpty() ? 0 : Math.max(0, Duration.between(Instant.parse(started), now).getSeconds());
+            long total = r.value("playSeconds").isEmpty() ? 0 : r.number("playSeconds");
+            save(tx, r, "playSeconds", Math.addExact(total, elapsed), "lastDisconnect", now, "lastSeen", now, "sessionStarted", "");
+            return null;
+        });
+    }
     /** First conversation with a Hub NPC; from then on players without a plot join in the housing area. */
     public boolean markIntroduced(UUID id) { return store.transaction(tx->{var r=row(tx,"account",id.toString());if(!r.value("introduced").isEmpty())return false;save(tx,r,"introduced",clock.instant());return true;}); }
-    private TransactionalStore.Row accrue(TransactionalStore.Transaction tx,UUID id) {var r=row(tx,"account",id.toString());long elapsed=r.value("sessionStarted").isEmpty()?0:Math.max(0,Duration.between(Instant.parse(r.value("sessionStarted")),clock.instant()).getSeconds());long total=r.value("playSeconds").isEmpty()?0:r.number("playSeconds");return save(tx,r,"playSeconds",Math.addExact(total,elapsed),"sessionStarted",r.value("sessionStarted").isEmpty()?"":clock.instant(),"lastSeen",clock.instant());}
     public Optional<Stats> stats(UUID id) {return store.transaction(tx->tx.find("account",id.toString()).map(r->{var activity=tx.find("activity_stats",id.toString());return new Stats(r.value("playSeconds").isEmpty()?0:r.number("playSeconds"),activity.map(a->a.number("kills")).orElse(null),activity.map(a->a.number("resources")).orElse(null),Instant.parse(r.value("lastSeen")));}));}
     /** External authentication/claim verification happens before this method; never pass browser-chosen IDs. */
     public void recordVerifiedIdentity(UUID gameId,String issuer,String subject,String proofReceipt) {
