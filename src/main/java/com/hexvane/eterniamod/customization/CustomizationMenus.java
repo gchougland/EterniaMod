@@ -51,7 +51,7 @@ public final class CustomizationMenus {
             choices.add(new ChoicePage.Choice(palette.name(),"Preview palette",(r,s)->preview(player,r,s,()->service.palette(s.getExternalData().getWorld(),plot.getPlotId(),player.getUuid(),palette))));
         for(var path:service.catalog().paths())if(owned.contains("eternia:path/"+path.id()))
             choices.add(new ChoicePage.Choice(path.name()+" · choose a width and review your route","Choose path",(r,s)->pathWidth(service,plot.getPlotId(),path,r,s,player)));
-        choices.add(new ChoicePage.Choice("Restore the ground beneath your existing path","Remove path",(r,s)->preview(player,r,s,()->service.removePath(s.getExternalData().getWorld(),plot.getPlotId(),player.getUuid()))));
+        choices.add(new ChoicePage.Choice("Restore the ground beneath your existing path","Remove path",(r,s)->previewRemoval(service,plot.getPlotId(),player,r,s)));
         choices.add(new ChoicePage.Choice("Replace missing deed and service tools","Reissue tools",(r,s)->player.sendMessage(Message.raw(CustomizationTools.reissue(r,s,player,true)))));
         ChoicePage.open(ref,store,player,"Home customization","Palettes affect authored house surfaces. Paths use level, clear ground inside your lot and stop before public roads. Every change requires confirmation.",choices);
     }
@@ -68,7 +68,24 @@ public final class CustomizationMenus {
     /** Previews removing the plot's garden path. */
     public static void removePath(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player) {
         var service=CustomizationBootstrap.service();var plot=standing(plugin,ref,store,player);if(service==null||plot==null)return;
-        preview(player,ref,store,()->service.removePath(store.getExternalData().getWorld(),plot.getPlotId(),player.getUuid()));
+        previewRemoval(service,plot.getPlotId(),player,ref,store);
+    }
+    private static void previewRemoval(CustomizationService service,UUID plot,PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store){
+        var world=store.getExternalData().getWorld();
+        var origin=store.getComponent(ref,Player.getComponentType()).getPageManager().getCustomPage();
+        var actor=player.getUuid();
+        com.hexvane.eterniamod.placement.PropWork.submit(actor,plot,()->service.removePath(world,plot,actor))
+            .whenCompleteAsync((preview,error)->{
+                if(!ref.isValid())return;
+                var component=store.getComponent(ref,Player.getComponentType());
+                if(component==null||component.getPageManager().getCustomPage()!=origin)return;
+                if(error!=null){
+                    while(error instanceof java.util.concurrent.CompletionException && error.getCause()!=null)error=error.getCause();
+                    player.sendMessage(Message.raw(Objects.requireNonNullElse(error.getMessage(),"Could not prepare path removal.")));
+                    return;
+                }
+                component.getPageManager().openCustomPage(ref,store,new CustomizationPreviewPage(player,preview).withReturnFrom(origin));
+            },world);
     }
     private static com.hexvane.eterniamod.hub.HubPlotRecord standing(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
         var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(store.getExternalData().getWorld(),plugin).findPlotAtPlayerOrTarget(ref,store);

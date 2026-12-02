@@ -161,9 +161,9 @@ public final class CustomizationService implements AutoCloseable {
     }
     public Preview removePath(World world,UUID property,UUID actor)throws IOException {
         var item=plugin.getServices().provenance().instances(property).stream().filter(i->i.state().equals("PLACED")&&"PATH".equals(i.nativeData().get("kind"))).findFirst().orElseThrow(()->new IllegalStateException("There is no placed path"));
-        var plot=require(world,property,actor,item.contentId(),"housing.road.manage");if(!item.owner().equals(HousingAccess.owner(plot)))throw new IllegalStateException("Path owner differs from plot owner");
+        var plot=plotSnapshot(world,property);requireAccess(plot,actor,item.contentId(),"housing.road.manage");if(!item.owner().equals(HousingAccess.owner(plot)))throw new IllegalStateException("Path owner differs from plot owner");
         var files=snapshots();var placed=files.load(pointer(item.nativeData(),"after"));var original=files.load(pointer(item.nativeData(),"before"));
-        var current=files.capture(world,placed.bounds(),Set.of(),false,false);UUID operation=UUID.randomUUID();
+        var current=PropWork.world(world,()->files.capture(world,placed.bounds(),Set.of(),false,false));UUID operation=UUID.randomUUID();
         var before=files.save(operation+"-before.json",placed.bounds(),CellEdits.select(current,CellEdits.index(placed.document(),"blocks").keySet()));
         return new Preview(operation,actor,property,world.getName(),item.contentId(),"housing.road.manage","REMOVE_PATH","Remove this path and restore its saved ground",item,before,original,placed,item.nativeData(),Instant.now().plusSeconds(90));
     }
