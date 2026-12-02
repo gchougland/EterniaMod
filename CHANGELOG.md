@@ -126,6 +126,8 @@
 
 ### Fixed
 
+- The world portal shows which key opens its destination list.
+
 - If an item transfer cannot be confirmed when you join, its receipts are kept for the next recovery attempt.
 
 - Leaving the server no longer waits for your account save to finish. A quick reconnect still uses your actual departure time.

@@ -62,6 +62,7 @@
         ]
       }
     },
+    "InteractionHint": "eternia_customization.portal.hint",
     "RequiresAlphaBlending": true,
     "CustomModelAnimation": "Blocks/Eternia/Waygate_Idle.blockyanim",
     "Looping": true
