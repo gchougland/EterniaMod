@@ -49,7 +49,7 @@ public final class WildProtection {
             PlayerRef player = actor == null || !actor.isValid() ? null : commands.getComponent(actor, PlayerRef.getComponentType());
             Player component = actor == null || !actor.isValid() ? null : commands.getComponent(actor, Player.getComponentType());
             if (player != null && staff(component, player.getUuid())) return false;
-            boolean ok = player != null && WildAccess.allowed(land, player.getUuid(), () -> WildLandIndex.standing(plugin.getServices(), player.getUuid()), WildPerm.BUILD);
+            boolean ok = player != null && WildAccess.allowed(land, player.getUuid(), () -> plugin.getServices().guilds().standingNow(player.getUuid()), WildPerm.BUILD);
             if (!ok && player != null) notice(player, land);
             return !ok;
         });
@@ -74,7 +74,7 @@ public final class WildProtection {
         PlayerRef player = chunk.getComponent(index, PlayerRef.getComponentType());
         if (player == null) return true;
         if (staff(chunk.getComponent(index, Player.getComponentType()), player.getUuid())) return false;
-        if (WildAccess.allowed(land, player.getUuid(), () -> WildLandIndex.standing(plugin.getServices(), player.getUuid()), perm)) return false;
+        if (WildAccess.allowed(land, player.getUuid(), () -> plugin.getServices().guilds().standingNow(player.getUuid()), perm)) return false;
         notice(player, land);
         return true;
     }

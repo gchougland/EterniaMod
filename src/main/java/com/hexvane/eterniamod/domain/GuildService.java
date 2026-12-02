@@ -249,6 +249,16 @@ public final class GuildService extends DomainSupport {
     }
     /** A player's current guild and what their role there may do, in one read; empty outside a guild. */
     public record Standing(UUID guildId,Set<String> capabilities) { public Standing { capabilities=Set.copyOf(capabilities); } }
+    /** The latest committed role for world-thread land checks. */
+    public Optional<Standing> standingNow(UUID player) {
+        if (memberRows == null || roleRows == null) return Optional.empty();
+        return memberRows.find(player.toString()).filter(r -> r.value("active").equals("true")).map(member -> {
+            UUID guild = UUID.fromString(member.value("guild"));
+            var caps = roleRows.find(roleKey(guild, member.value("role")))
+                .map(r -> Set.copyOf(Arrays.asList(r.value("caps").split("\n")))).orElse(Set.of());
+            return new Standing(guild, caps);
+        });
+    }
     public Optional<Standing> standing(UUID player) {
         return store.transaction(tx->{
             var m=tx.find("guild_member",player.toString()).filter(r->r.value("active").equals("true"));

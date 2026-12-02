@@ -11,10 +11,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Who owns which hexagon in the adventure worlds, kept in memory so block guards answer without touching storage.
@@ -30,10 +28,6 @@ public final class WildLandIndex {
     private record Snapshot(HexLattice lattice, Map<String, Map<HexCoord, Land>> byWorld, Map<UUID, Land> byId, Map<String, HexLandView> maps) {}
 
     private static volatile Snapshot snapshot = new Snapshot(WildLandSettings.DEFAULTS.lattice(), Map.of(), Map.of(), Map.of());
-    private static final Map<UUID, Cached> GUILDS = new ConcurrentHashMap<>();
-    private static final long GUILD_TTL_MILLIS = 10_000;
-
-    private record Cached(Optional<GuildService.Standing> standing, long at) {}
 
     private WildLandIndex() {}
 
@@ -68,7 +62,6 @@ public final class WildLandIndex {
         Map<String, HexLandView> maps = new HashMap<>();
         plots.forEach((world, land) -> maps.put(world,new HexLandView(world,lattice,Set.of(),Set.of(),Set.of(),land)));
         snapshot = new Snapshot(lattice, Map.copyOf(frozen), Map.copyOf(byId), Map.copyOf(maps));
-        GUILDS.clear();
     }
 
     public static HexLattice lattice() { return snapshot.lattice(); }
@@ -92,17 +85,4 @@ public final class WildLandIndex {
     /** Every claimed hexagon in a world. */
     public static Map<HexCoord, Land> world(String world) { return snapshot.byWorld().getOrDefault(world, Map.of()); }
 
-    /** A player's guild and role permissions, read at most every few seconds. */
-    public static Optional<GuildService.Standing> standing(EterniaServices services, UUID player) {
-        long now = System.currentTimeMillis();
-        Cached c = GUILDS.get(player);
-        if (c != null && now - c.at() < GUILD_TTL_MILLIS) return c.standing();
-        Optional<GuildService.Standing> loaded;
-        try { loaded = services.guilds().standing(player); } catch (RuntimeException unavailable) { loaded = c == null ? Optional.empty() : c.standing(); }
-        GUILDS.put(player, new Cached(loaded, now));
-        return loaded;
-    }
-
-    /** Forget a player's cached guild standing (they joined, left or changed role). */
-    public static void forget(UUID player) { GUILDS.remove(player); }
 }

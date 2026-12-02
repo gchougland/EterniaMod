@@ -220,7 +220,6 @@ public final class WildMapPage extends EterniaInteractiveCustomUIPage<ClaimMapPa
     private void loadAccount(Ref<EntityStore> ref) {
         var services = plugin.getServices();
         UUID me = playerRef.getUuid();
-        WildLandIndex.forget(me);
         com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(services, () -> services.batch(() -> {
             Optional<GuildService.Standing> standing = services.guilds().standing(me);
             UUID g = standing.map(GuildService.Standing::guildId).orElse(null);

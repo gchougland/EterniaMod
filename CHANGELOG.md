@@ -120,6 +120,8 @@
 
 ### Fixed
 
+- Guild land in adventure worlds now follows permission changes as soon as they are saved.
+
 - Party commands now look up players and list members in the background.
 
 - Journal Home shows your default plot and uses it when you add or sell a hexagon or pack its house.

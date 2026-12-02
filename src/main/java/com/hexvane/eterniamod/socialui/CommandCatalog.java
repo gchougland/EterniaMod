@@ -37,6 +37,7 @@ public final class CommandCatalog {
     }
 
     private static final java.util.Set<String> OPENS_PAGE = java.util.Set.of("/e worlds", "/e claim", "/e myplots", "/e housing", "/e land map",
+        "/e land friends", "/e land guild",
         "/e menu", "/e quests", "/e stats", "/e stats NAME");
 
     private static Entry e(Group group, String typed, String does, String... path) { return new Entry(group, typed, does, List.of(path)); }
@@ -54,6 +55,9 @@ public final class CommandCatalog {
         e(Group.HOUSING, "/e housing", "Open your housing inventory.", "eternia", "housing"),
         e(Group.HOUSING, "/e shopreturn", "Go back after visiting a player shop.", "eternia", "shopreturn"),
         e(Group.HOUSING, "/e land map", "Open the land map in an adventure world.", "eternia", "land", "map"),
+        e(Group.HOUSING, "/e land guild", "Open the land map for your guild.", "eternia", "land", "guild"),
+        e(Group.HOUSING, "/e land friends", "Choose who can use your adventure land.", "eternia", "land", "friends"),
+        e(Group.HOUSING, "/e land unfriend NAME", "Stop sharing your adventure land with a player.", "eternia", "land", "unfriend"),
         e(Group.HOUSING, "/e land friend NAME", "Let someone build and open chests on your land.", "eternia", "land", "friend"),
         e(Group.PARTY, "/e party create", "Start a party.", "eternia", "party", "create"),
         e(Group.PARTY, "/e party invite NAME", "Invite a player, if you lead the party.", "eternia", "party", "invite"),

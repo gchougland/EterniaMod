@@ -83,6 +83,15 @@ public final class WildLand {
         return change(plugin, land == null ? null : land.world(), () -> { plugin.getServices().wildLand().trust(claim, actor, who, perms); return null; });
     }
 
+    static CompletableFuture<String> trustByName(EterniaModPlugin plugin, WildLandIndex.Land land, UUID actor, String name, Set<WildPerm> perms) {
+        return change(plugin, land.world(), () -> {
+            var account = plugin.getServices().accounts().findByName(name)
+                .orElseThrow(() -> new IllegalArgumentException(name + " has not played on Eternia yet."));
+            plugin.getServices().wildLand().trust(land.id(), actor, account.id().toString(), perms);
+            return account.displayName();
+        });
+    }
+
     private static <T> CompletableFuture<T> change(EterniaModPlugin plugin, String world, java.util.function.Supplier<T> work) {
         return com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(plugin.getServices(), () -> {
             T done = work.get();

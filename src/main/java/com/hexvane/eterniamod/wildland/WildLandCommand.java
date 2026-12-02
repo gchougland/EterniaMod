@@ -47,7 +47,7 @@ public final class WildLandCommand extends AbstractCommandCollection {
     /** The land the player stands on if they may manage it, else their own (or their guild's) land in this world. */
     static WildLandIndex.Land landFor(EterniaModPlugin plugin, Store<EntityStore> store, Ref<EntityStore> ref, PlayerRef player, World world) {
         UUID me = player.getUuid();
-        var standing = WildLandIndex.standing(plugin.getServices(), me);
+        var standing = plugin.getServices().guilds().standingNow(me);
         TransformComponent t = store.getComponent(ref, TransformComponent.getComponentType());
         if (t != null) {
             var here = WildLandIndex.at(world.getName(), (int) Math.floor(t.getPosition().x), (int) Math.floor(t.getPosition().z));
@@ -83,15 +83,13 @@ public final class WildLandCommand extends AbstractCommandCollection {
             var land = landFor(plugin, store, ref, player, world);
             if (land == null) { player.sendMessage(Message.raw("You have no land in this world. Use /e land map to claim some.")); return; }
             String wanted = name.get(context);
-            var account = plugin.getServices().accounts().findByName(wanted).orElse(null);
-            if (account == null) { player.sendMessage(Message.raw(wanted + " has not played on Eternia yet.")); return; }
-            WildLand.trust(plugin, land.id(), player.getUuid(), account.id().toString(), add ? WildPerm.ALL : Set.of()).whenComplete((done, failure) -> world.execute(() -> {
+            WildLand.trustByName(plugin, land, player.getUuid(), wanted, add ? WildPerm.ALL : Set.of()).whenComplete((displayName, failure) -> world.execute(() -> {
                 if (failure != null) {
                     Throwable cause = failure.getCause() != null ? failure.getCause() : failure;
                     player.sendMessage(Message.raw(cause.getMessage() == null ? "That could not be saved. Try again." : cause.getMessage()));
                 } else {
-                    player.sendMessage(Message.raw(add ? account.displayName() + " can now build, open chests and use things on your land. Change that with /e land friends."
-                        : account.displayName() + " can no longer build on your land."));
+                    player.sendMessage(Message.raw(add ? displayName + " can now build, open chests and use things on your land. Change that with /e land friends."
+                        : displayName + " can no longer build on your land."));
                 }
             }));
         }

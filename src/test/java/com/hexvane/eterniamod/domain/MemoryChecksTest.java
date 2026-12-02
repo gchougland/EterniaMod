@@ -29,6 +29,8 @@ class MemoryChecksTest {
         services.accounts().recordAuthenticatedLogin(leader, "Aria"); services.accounts().recordAuthenticatedLogin(joiner, "Bram"); services.accounts().recordAuthenticatedLogin(outsider, "Cass");
         var guild = services.guilds().create(leader, "Ember Vanguard", "EMB", "", RED, GuildService.JoinRule.OPEN, "memory-checks");
         services.guilds().join(joiner, guild.id());
+        for (UUID who : new UUID[] {leader, joiner, outsider})
+            assertEquals(services.guilds().standing(who), services.guilds().standingNow(who));
         for (String capability : new String[] {"housing.block.break", "housing.visit", "housing.container.open", "member.invite", "made.up"}) {
             for (UUID who : new UUID[] {leader, joiner, outsider})
                 assertEquals(services.guilds().can(who, guild.id(), capability), services.guilds().canNow(who, guild.id(), capability), capability + " for " + who);
