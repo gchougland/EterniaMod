@@ -292,7 +292,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     private record Tab(String label,String route,String icon,boolean selected) {}
     // ---------- Home: the housing menu inside the Journal (layout D) ----------
     /** Journal Home. Side tabs: Your home, Houses, Decorations, Palettes and paths, and the guild estate when in a guild. */
-    private View homeView(Input input) {
+    private View homeView(Input input, boolean hexWorld) {
         var plugin = com.hexvane.eterniamod.EterniaModPlugin.get();
         var membership = services.guilds().membership(actor).orElse(null);
         homeGuild = membership != null;
@@ -311,7 +311,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 orNothing(propCards(plugin, owner, side, true), "No production modules yet."), noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
             case "materials" -> new View("Palettes and paths", "Change your house's materials or lay a garden path. Stand on your plot first; every change shows a preview.",
                 orNothing(materialCards(plugin, owner), "You do not own a palette or a path yet."), noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
-            default -> plotView(plugin, owner, side, guildSide);
+            default -> plotView(plugin, owner, side, guildSide, hexWorld);
         };
     }
 
@@ -320,7 +320,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
 
     private static List<Row> orNothing(List<Row> rows, String text) { return rows.isEmpty() ? List.of(Row.info(text)) : rows; }
 
-    private View plotView(com.hexvane.eterniamod.EterniaModPlugin plugin, Owner owner, String side, boolean guild) {
+    private View plotView(com.hexvane.eterniamod.EterniaModPlugin plugin, Owner owner, String side, boolean guild, boolean hexWorld) {
         String name = guild ? "Guild estate" : "Your plot";
         var property = services.housing().journalHome(owner, plugin.getTravel().housingWorlds()).orElse(null);
         var slot = property == null ? null : property.slot();
@@ -329,7 +329,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (!guild && slot != null) rows.add(Row.card("My plots", "Choose a plot to visit or manage", "Open", "home_directory", "eternia:plot/free"));
         if (slot == null || slot.state() == HousingService.State.PACKED) {
             boolean packed = slot != null;
-            rows.add(Row.card(packed ? "Set down your plot" : "Choose a plot", packed ? "Pick new hexagons on the map" : "Pick your hexagons beside a road", packed ? "Set down" : "Choose", "home_claim:" + side, "eternia:plot/claim"));
+            if (!hexWorld) rows.add(Row.info("Visit a housing world and open this menu again to choose land on the hexagon map."));
+            else if (packed && (location == null || !location.isHex())) rows.add(Row.info("Ask staff to help restore this saved plot."));
+            else rows.add(Row.card(packed ? "Set down your plot" : "Choose a plot", packed ? "Pick new hexagons on the map" : "Pick your hexagons beside a road", packed ? "Set down" : "Open map", (packed ? "home_restore:" : "home_claim:") + side, "eternia:plot/claim"));
             return new View(name, packed ? "Your plot is packed with everything on it. Choose where to set it down." : guild ? "Your guild has no estate yet." : "You do not have a plot yet. Choose one beside a road to start.",
                 rows, noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
         }
@@ -471,6 +473,11 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         String inWorld = location == null ? "" : "Go to " + com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId()) + " first.";
         boolean here = location != null && store.getExternalData().getWorld().getName().equals(location.worldId());
         switch (action) {
+            case "home_restore" -> {
+                if (slot != null && slot.state() == HousingService.State.PACKED && location != null && location.isHex())
+                    com.hexvane.eterniamod.claimmap.ClaimMapRoutes.restore(plugin, ref, store, playerRef, owner.kind() == Owner.Kind.GUILD, slot.operationId());
+                else homeStatus("Refresh Home to see your current plot.");
+            }
             case "home_claim" -> com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin, ref, store, playerRef, owner.kind() == Owner.Kind.GUILD);
             case "home_go" -> { close(); plugin.getTravel().visitPlot(playerRef, owner); }
             case "home_add" -> { if (slot == null || !here || !com.hexvane.eterniamod.claimmap.ClaimMapRoutes.expand(plugin, ref, store, playerRef, slot.propertyId())) homeStatus(inWorld); }
@@ -666,18 +673,18 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     }
 
     private Input input() { return new Input(one, two, three, mode, focus, draftCapabilities == null ? Set.of() : Set.copyOf(draftCapabilities)); }
-    private Request request() { return new Request(section, input(), desk, deskHome); }
+    private Request request(Input input, Store<EntityStore> store) { return new Request(section, input, desk, deskHome, section == Section.HOUSING && com.hexvane.eterniamod.claimmap.ClaimMapRoutes.inHexWorld(store)); }
 
     private void refresh(Ref<EntityStore> ref, Store<EntityStore> store, String notice) {
         // The Commands category is built from the game's command list in memory; it never reads storage.
         if (commandsMode()) { if (!busy) showCommands(notice); return; }
-        Request request = request();
+        Request request = request(input(), store);
         view = View.empty(section.title, "Loading your latest information…");
         work(ref, store, () -> new Loaded(loadSnapshot(request), notice), false);
     }
 
     private void runDomain(Ref<EntityStore> ref, Store<EntityStore> store, String route, Input input) {
-        Request request = new Request(section, input, desk, deskHome);
+        Request request = request(input, store);
         String receipt = "native:" + pageReceipt + ":" + operationNumber;
         work(ref, store, () -> {
             String notice = mutate(route, input, receipt);
@@ -801,7 +808,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 Row.info("Press O any time to open your Journal: guild, quests, seasons and your collection. Read mail at the mailbox on your plot.")),
                 noFields(), buttons("Starter toolkit", "intro_toolkit", "", "", "", ""), null);
             case HOUSING -> {
-                if (request.desk == Desk.JOURNAL) yield homeView(input);
+                if (request.desk == Desk.JOURNAL) yield homeView(input, request.hexWorld);
                 var housing = services.housing().home(Owner.player(actor)).orElse(null);
                 List<Row> rows = new ArrayList<>();
                 rows.add(Row.info(housing == null ? "Claim your free house hexagon beside a road in the housing world with /e claim." : "Your home · " + UiPresentation.friendlyId(housing.state().name())));
@@ -1323,7 +1330,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         static Row rewards(String level,Row free,Row paid){return new Row(level,"","",List.of(free,paid),"",0,0,0,"",-1);}
     }
     private record Input(String one, String two, String three, String mode, String focus, Set<String> capabilities) {}
-    private record Request(Section section, Input input, Desk desk, boolean home) {}
+    private record Request(Section section, Input input, Desk desk, boolean home, boolean hexWorld) {}
     private record Tile(String title,String detail,String icon,String route,boolean primary) {}
     private record View(String title,String description,List<Row> rows,String[] fields,Button[] buttons,GuildService.Role role,String document,long progress,long progressTotal,String progressLabel,List<Tile> tiles,SeasonHall.Screen season,com.hexvane.eterniamod.gatehouse.GatehouseBoard gate,PetMenu.Screen pets) {
         View(String title,String description,List<Row> rows,String[] fields,Button[] buttons,GuildService.Role role){this(title,description,rows,fields,buttons,role,"",0,0,"",List.of(),null,null,null);}

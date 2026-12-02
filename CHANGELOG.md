@@ -10,7 +10,7 @@
 
 ### Fixed
 
-- Housing plots can only be claimed on the hexagon map. Home no longer offers the old plot preview.
+- Personal plots and guild estates use the hexagon map. Home and Guild estate only offer land selection in housing worlds.
 
 - The watering can now tips its spout toward the crops when watering a crop plot.
 
