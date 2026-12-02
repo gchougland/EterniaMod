@@ -86,6 +86,8 @@
 
 ### Fixed
 
+- Placing a house clears terrain from rooms between the floor and roof.
+
 - Choose Change layout on the map to set down a packed plot in a new shape. Keep hexagons under the same building together.
 
 - House and production hexagons keep their roles when you move a packed plot onto part of its old site.
