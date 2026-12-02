@@ -649,7 +649,7 @@ public final class NativeRelocationCoordinator {
 
     record FurnishingImages(NativeSnapshotStore.Bounds bounds, NativeSnapshotStore.EncodedSnapshot before,
                             NativeSnapshotStore.EncodedSnapshot after) {}
-    record PreparedFurnishing(ObjectEdits edits, FurnishingImages images) {}
+    record PreparedFurnishing(ObjectEdits edits, SnapshotFiles.Staged before, SnapshotFiles.Staged after) {}
 
     record ObjectEdits(NativeSnapshotStore.Bounds bounds, BsonDocument before, BsonDocument after) {}
 
@@ -689,16 +689,27 @@ public final class NativeRelocationCoordinator {
                                   Map<ProvenanceService.Instance, PreparedFurnishing> objects,
                                   SnapshotFiles.Staged stagedBaseline, SnapshotFiles.Staged stagedAfter) implements AutoCloseable {
         @Override public void close() {
-            for (var staged : List.of(stagedBaseline, stagedAfter)) {
-                try { staged.close(); }
-                catch (IOException failure) { EterniaModPlugin.get().getLogger().atWarning().withCause(failure).log("Could not remove a staged plot snapshot"); }
-            }
+            closeStage(stagedBaseline);
+            closeStage(stagedAfter);
+            closeFurnishings(objects.values());
         }
 
         RestoreBlockChanges.Images destinationImages(NativeSnapshotStore.Bounds currentBounds, PlotCells currentCells,
                                                     BsonDocument ground, BsonDocument currentEdits) {
             if (!bounds.equals(currentBounds) || !cells.equals(currentCells) || !edits.equals(currentEdits)) return null;
             return RestoreBlockChanges.update(captured, ground, edits, new RestoreBlockChanges.Images(baseline, after));
+        }
+    }
+
+    private static void closeStage(SnapshotFiles.Staged staged) {
+        try { staged.close(); }
+        catch (IOException failure) { EterniaModPlugin.get().getLogger().atWarning().withCause(failure).log("Could not remove a staged plot snapshot"); }
+    }
+
+    private static void closeFurnishings(Collection<PreparedFurnishing> objects) {
+        for (var object : objects) {
+            closeStage(object.before());
+            closeStage(object.after());
         }
     }
 
@@ -794,20 +805,25 @@ public final class NativeRelocationCoordinator {
         if (packedItems.size()!=ids.size() || packedItems.stream().anyMatch(item ->
             !propertyId.equals(item.propertyId()) || !"PACKED".equals(item.state())))
             throw new IllegalStateException("Your packed items changed. Open My Plots to check them.");
-        for (var item : packedItems) {
-            var priorObject = previous == null ? null : previous.objects().get(item);
-            var objectEdits = priorObject == null ? readObjectEdits(store, images.baseline(), item) : priorObject.edits();
-            objects.put(item, new PreparedFurnishing(objectEdits, furnishingImages(objectEdits, layout, dy,
-                bounds, baseline.document(), destination, mask)));
-        }
         var stagedBaseline = store.files().stage(operation+"-destination-baseline.json", baseline.bytes());
         try {
             var stagedAfter = store.files().stage(operation+"-destination.json", after.bytes());
             try {
+                for (var item : packedItems) {
+                    var prior = previous == null ? null : previous.objects().get(item);
+                    var source = prior == null ? readObjectEdits(store, images.baseline(), item) : prior.edits();
+                    var furnishing = furnishingImages(source, layout, dy, bounds, baseline.document(), destination, mask);
+                    String prefix = operation + "-" + item.id();
+                    var before = store.files().stage(prefix + "-before.json", furnishing.before().bytes());
+                    try {
+                        var resulting = store.files().stage(prefix + "-after.json", furnishing.after().bytes());
+                        objects.put(item, new PreparedFurnishing(source, before, resulting));
+                    } catch (IOException | RuntimeException failure) { closeStage(before); throw failure; }
+                }
                 loadPlotSections(world, destination.bounds(), bounds);
                 return new PreparedRestore(images, bounds, destination, read, captured, edits, baseline, after, writes,
                     Map.copyOf(objects), stagedBaseline, stagedAfter);
-            } catch (RuntimeException failure) { stagedAfter.close(); throw failure; }
+            } catch (IOException | RuntimeException failure) { closeFurnishings(objects.values()); closeStage(stagedAfter); throw failure; }
         } catch (IOException | RuntimeException failure) { stagedBaseline.close(); throw failure; }
     }
 
@@ -939,16 +955,17 @@ public final class NativeRelocationCoordinator {
                 throw new IllegalStateException("Your packed items changed. Open My Plots to check them.");
             for(var item:instances) {
                 var object = prepared == null ? null : prepared.objects().get(item);
-                FurnishingImages furnishing;
+                SnapshotFiles.Saved before, afterInstance;
                 if (object != null) {
-                    furnishing = object.images();
+                    before = object.before().publish();
+                    afterInstance = object.after().publish();
                 } else {
                     var edits = readObjectEdits(store, oldBaseline, item);
-                    furnishing = furnishingImages(edits, layout, dy, movedBounds, newBaseline.document(), destination, mask);
+                    var furnishing = furnishingImages(edits, layout, dy, movedBounds, newBaseline.document(), destination, mask);
+                    before = store.saveEncoded(operation+"-"+item.id()+"-before.json", furnishing.bounds(), destination, furnishing.before()).file();
+                    afterInstance = store.saveEncoded(operation+"-"+item.id()+"-after.json", furnishing.bounds(), destination, furnishing.after()).file();
                 }
-                var before = store.saveEncoded(operation+"-"+item.id()+"-before.json", furnishing.bounds(), destination, furnishing.before());
-                var afterInstance = store.saveEncoded(operation+"-"+item.id()+"-after.json", furnishing.bounds(), destination, furnishing.after());
-                var data=new HashMap<>(item.nativeData());data.put("before",before.file().reference());data.put("beforeHash",before.file().sha256());data.put("after",afterInstance.file().reference());data.put("afterHash",afterInstance.file().sha256());
+                var data=new HashMap<>(item.nativeData());data.put("before",before.reference());data.put("beforeHash",before.sha256());data.put("after",afterInstance.reference());data.put("afterHash",afterInstance.sha256());
                 rebased.add(Map.entry(item,data));
             }
             var projection=new HubPlotRecord(oldPlot.getPlotId(),world.getName(),HubPlotFootprint.forCells(destination,groundY),owner.kind()==Owner.Kind.PLAYER?owner.id():null);
