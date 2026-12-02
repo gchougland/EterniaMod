@@ -4,6 +4,8 @@
 
 ### Added
 
+- Houses, additions and production buildings can reach up to 49 blocks above your plot's ground.
+
 - Claim 25 Crowns at level 15 on the free Foundations pass track and 75 at level 20 on the paid track.
 
 - The website home page now links to rank rewards and the titles in your collection.

@@ -45,6 +45,12 @@ public final class HubPlotRecord {
     @Nullable
     public Integer getTerrainLevel() { return terrainLevel; }
 
+    /** Uppermost building block, relative to the shaped ground or the original claim elevation. */
+    public int buildingCeilingY() {
+        int ground = terrainLevel == null ? footprint.resolveVisualCenterY() : terrainLevel;
+        return ground + 49;
+    }
+
     /** Records the shaped ground height. Call {@link HubPlotManager#updatePlot} afterwards. */
     public void setTerrainLevel(@Nullable Integer value) { terrainLevel = value; }
 

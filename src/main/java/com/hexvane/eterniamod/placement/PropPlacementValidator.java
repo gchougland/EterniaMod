@@ -54,6 +54,10 @@ public final class PropPlacementValidator {
         Vector3i propAnchor = def.resolvePrefabAnchorWorld(previewSignAnchor, prefabYaw);
         HubPlotFootprint propFp = PlotFootprintUtil.computePropFootprint(propAnchor, prefabYaw, buf);
         HubPlotFootprint plotFp = plot.getFootprint();
+        boolean station = HexPlacement.isGenerator(def);
+        boolean building = station || def.getCategory().equals("addition");
+        int ceiling = building ? plot.buildingCeilingY() : Integer.MAX_VALUE;
+        if (propFp.getMaxY() > ceiling) return "buildingTooHigh";
         if (def.getCategory().equals("addition")) {
             if (!plot.hasBuilding()) return "needsHouse";
             if (plot.isHex()) {
@@ -86,14 +90,13 @@ public final class PropPlacementValidator {
             return "prefabMissing";
         }
         // A station cuts into the ground like a house does, so solid ground under it is expected, not in the way.
-        boolean station = HexPlacement.isGenerator(def);
         if (station) {
             String refused = com.hexvane.eterniamod.production.StationPlacement.check(plugin, world, plot, def, propFp);
             if (refused != null) return refused;
         } else if (!PropPrefabOps.canPlaceSolids(world, propAnchor, prefabYaw, buf)) {
             return "blocked";
         }
-        String mutation = com.hexvane.eterniamod.housing.NativeHousingChecks.mutation(world, plot, propAnchor, prefabYaw, buf, station);
+        String mutation = com.hexvane.eterniamod.housing.NativeHousingChecks.mutation(world, plot, propAnchor, prefabYaw, buf, station, ceiling);
         if (mutation != null) return mutation;
         return null;
     }

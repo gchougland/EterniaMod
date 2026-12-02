@@ -92,6 +92,8 @@ public final class BuildingPlacementValidator {
         }
         Vector3i buildingAnchor = def.resolvePrefabAnchorWorld(previewSignAnchor, prefabYaw);
         HubPlotFootprint buildingFp = PlotFootprintUtil.computeFootprint(buildingAnchor, prefabYaw, buf);
+        int ceiling = plot.buildingCeilingY();
+        if (buildingFp.getMaxY() > ceiling) return "buildingTooHigh";
         HubPlotFootprint plotFp = plot.getFootprint();
         if (plot.isHex()) {
             String hex = HexPlacement.house(plot.getCells(), HexPlacement.rect(buildingFp), plugin.getInfrastructure().structureRoads(world.getName()), com.hexvane.eterniamod.hexplots.HexPlotSettings.current().houseSetback());
@@ -101,7 +103,7 @@ public final class BuildingPlacementValidator {
             if (roles != null) for (var cell : touched)
                 if (roles.cells().contains(cell) && roles.of(cell) == com.hexvane.eterniamod.production.PlotRoles.Role.PRODUCTION) return "houseOnProduction";
             if (!PlotFootprintUtil.hasSolidVoxels(prefabYaw, buf)) return "prefabMissing";
-            return com.hexvane.eterniamod.housing.NativeHousingChecks.mutation(world, plot, buildingAnchor, prefabYaw, buf, true);
+            return com.hexvane.eterniamod.housing.NativeHousingChecks.mutation(world, plot, buildingAnchor, prefabYaw, buf, true, ceiling);
         }
         if (!plotFp.containsFootprintHorizontal(buildingFp)) {
             return "outsidePlot";
@@ -114,7 +116,7 @@ public final class BuildingPlacementValidator {
             com.hexvane.eterniamod.housing.NativeHousingChecks.rect(buildingFp),
             plugin.getInfrastructure().structureRoads(world.getName()));
         if (!structure.valid()) return structure.code();
-        String mutation = com.hexvane.eterniamod.housing.NativeHousingChecks.mutation(world, plot, buildingAnchor, prefabYaw, buf, true);
+        String mutation = com.hexvane.eterniamod.housing.NativeHousingChecks.mutation(world, plot, buildingAnchor, prefabYaw, buf, true, ceiling);
         if (mutation != null) return mutation;
         return null;
     }
