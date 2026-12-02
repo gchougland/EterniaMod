@@ -12,7 +12,7 @@ page.on('response',r=>{if(r.status()>=400&&r.url().startsWith(base))errors.push(
 await fs.mkdir(output,{recursive:true});
 try {
  for(const width of [1440,768,390,320]) {
-  await page.setViewportSize({width,height:1000});await page.goto(base);await page.locator('.realm-features').waitFor();await page.evaluate(()=>document.fonts.ready);
+  await page.setViewportSize({width,height:1000});await page.goto(base);await page.locator('#discover').waitFor();await page.evaluate(()=>document.fonts.ready);
   await page.locator('.realm-invitation').scrollIntoViewIfNeeded();await page.waitForFunction(()=>[...document.images].every(i=>i.complete&&i.naturalWidth>0));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Overflow at '+width);
   assert.equal(await page.locator('h1').count(),1);assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'/icons/eternia.svg');
@@ -20,6 +20,7 @@ try {
  }
  await page.getByRole('link',{name:'Discover Eternia'}).click();await page.waitForURL('**/#discover');
  await page.getByRole('link',{name:'Explore season passes',exact:true}).click();await page.waitForURL('**/seasons');await page.getByRole('heading',{name:'Your next chapter.'}).waitFor();
- await page.goto(base+'/store');await page.locator('h1').waitFor();
+ await page.goto(base);await page.getByRole('region',{name:'Ranks',exact:true}).getByRole('link',{name:'Compare rank rewards'}).click();await page.waitForURL('**/store');await page.locator('h1').waitFor();
+ await page.goto(base);await page.getByRole('region',{name:'Titles',exact:true}).getByRole('link',{name:'See your titles'}).click();await page.waitForURL('**/owned#titles');await page.locator('h1').waitFor();
  assert.deepEqual(errors,[]);console.log('Landing passed: desktop, tablet, 390px and 320px, art loads, navigation, store, no browser errors.');
 }finally{await browser.close();}
