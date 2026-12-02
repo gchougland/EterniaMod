@@ -218,7 +218,7 @@ public final class CollectionRuntime implements AutoCloseable {
                 // ModelSpawned installs a server collider. Purely cosmetic followers must not absorb projectiles or block movement.
                 if(store.getComponent(ref,BoundingBox.getComponentType())!=null)store.removeComponent(ref,BoundingBox.getComponentType());
                 existing=new VisiblePet(ref,plan,target,bounds);visible.put(plan.pet.id(),existing);
-                if(walker(plan)){existing.behavior=new PetBehavior();existing.nextWander=System.nanoTime()+6_000_000_000L;}
+                if(walker(plan)){existing.behavior="Eternia_Pet_Red_Cactee".equals(plan.definition.assetId())?new PetBehavior(4):new PetBehavior();existing.nextWander=System.nanoTime()+6_000_000_000L;}
             }else {existing.plan=plan;existing.target=target;existing.bounds=bounds;}
             desired.add(plan.pet.id());
         }
@@ -338,7 +338,9 @@ public final class CollectionRuntime implements AutoCloseable {
         double moved=Math.hypot(next.x-current.x,next.z-current.z);
         if(next!=current)transform.setPosition(next);
         if(!recover&&moved>1e-3)walkEffect(store,pet,next);
+        boolean hadAction=pet.behavior.actionPlaying();
         var step=pet.behavior.update(dt,recover?0:moved/dt,recover,ownerMoves,ThreadLocalRandom.current().nextDouble());
+        if(hadAction && !pet.behavior.actionPlaying())AnimationUtils.stopAnimation(pet.ref,AnimationSlot.Action,store);
         pet.hold=step.hold();
         float yaw=transform.getRotation().yaw();
         if(moved>1e-3){yaw=turn(yaw,(float)Math.atan2(-(next.x-current.x),-(next.z-current.z)),WALK_TURN,dt);pet.yawSpeed=0;}

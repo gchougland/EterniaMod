@@ -52,7 +52,7 @@
     "Happy": {
       "Animations": [
         {
-          "Animation": "NPC/Beast/Cactee/Animations/Default/Jump.blockyanim",
+          "Animation": "NPC/Beast/Cactee/Animations/Default/Alerted.blockyanim",
           "BlendingDuration": 0.2
         }
       ]

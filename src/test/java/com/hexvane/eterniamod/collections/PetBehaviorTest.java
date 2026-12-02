@@ -29,6 +29,19 @@ class PetBehaviorTest {
         var wake=pet.update(.05,0,false,true,.9);
         assertEquals(PetBehavior.Emote.WAKE,wake.emote());assertFalse(pet.asleep());assertEquals(PetBehavior.IDLE,wake.movement());
     }
+    @Test void shortNapWakesWithoutOwnerMovementAndReleasesActionPose() {
+        var pet=new PetBehavior(4);
+        for(int i=0;i<1000 && !pet.asleep();i++)pet.update(.1,0,false,false,.9);
+        assertTrue(pet.asleep());
+        PetBehavior.Step wake=null;
+        for(int i=0;i<41 && pet.asleep();i++)wake=pet.update(.1,0,false,false,.9);
+        assertEquals(PetBehavior.Emote.WAKE,wake.emote());
+        assertTrue(pet.actionPlaying());
+        run(pet,1.2,0,false,.9);
+        assertFalse(pet.actionPlaying());
+        pet.petted();assertEquals(PetBehavior.Emote.PET,pet.update(.1,0,false,false,.9).emote());
+        assertTrue(pet.actionPlaying());run(pet,2,0,false,.9);assertFalse(pet.actionPlaying());
+    }
     @Test void catchingUpAfterAWalkCanGreetAndRecoveryIsASurprise() {
         var pet=new PetBehavior();
         run(pet,PetBehavior.GREET_AFTER+.5,1.5,true,.1);

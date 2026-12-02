@@ -22,6 +22,12 @@ public final class PetBehavior {
     /** movement: the looping clip to show; emote: a clip to start this tick, else null; hold: keep the pet in place. */
     public record Step(String movement,Emote emote,boolean hold) {}
 
+    private final double napLimit;
+    private double napTime;
+    public PetBehavior(){this(Double.POSITIVE_INFINITY);}
+    PetBehavior(double napLimit){this.napLimit=napLimit;}
+    boolean actionPlaying(){return emoteLeft>0;}
+
     private String movement=IDLE;
     private boolean asleep,petted;
     private double still,idle,travelled,emoteLeft,nextFidget=FIDGET_MIN;
@@ -38,7 +44,8 @@ public final class PetBehavior {
         if(petted){petted=false;asleep=false;still=0;return start(Emote.PET,IDLE,random);}
         if(recovered){asleep=false;return start(Emote.SURPRISED,IDLE,random);}
         if(asleep) {
-            if(!ownerMoves)return new Step(movement=SLEEP,null,true);
+            napTime+=dt;
+            if(!ownerMoves && napTime<napLimit)return new Step(movement=SLEEP,null,true);
             asleep=false;still=0;return start(Emote.WAKE,IDLE,random);
         }
         still=ownerMoves?0:still+dt;
@@ -51,7 +58,7 @@ public final class PetBehavior {
         idle+=dt;
         if(travelled>=GREET_AFTER&&random<.5){travelled=0;return start(Emote.HAPPY,IDLE,random);}
         travelled=0;
-        if(still>=NAP_AFTER){asleep=true;return new Step(movement=SLEEP,null,true);}
+        if(still>=NAP_AFTER){napTime=0;asleep=true;return new Step(movement=SLEEP,null,true);}
         if(idle>=nextFidget){idle=0;return start(FIDGETS.get(Math.min(FIDGETS.size()-1,(int)(random*FIDGETS.size()))),IDLE,random);}
         return new Step(movement=IDLE,null,false);
     }
