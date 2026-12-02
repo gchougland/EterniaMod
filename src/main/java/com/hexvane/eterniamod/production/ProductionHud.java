@@ -80,9 +80,9 @@ final class ProductionHud extends CustomUIHud {
         push(player);
     }
 
-    static void rush(PlayerRef player, Station station, int energy) {
+    static void handWork(PlayerRef player, Station station, int energy, String number, String note) {
         view(player.getUuid()).worked(station, energy, System.currentTimeMillis());
-        push(player);
+        haul(player, number, note, "", 1.2);
     }
 
     /** Every refresh: the tracker for players standing on a plot whose stations they look after, and expiry of the rest. */

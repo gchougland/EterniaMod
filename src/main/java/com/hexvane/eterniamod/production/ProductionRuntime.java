@@ -511,9 +511,11 @@ public final class ProductionRuntime implements AutoCloseable {
 
     /** Makes sure today's orders are dealt. Call with the plot locked. */
     private void deal(PlotState plot, Station s) {
+        long day = today();
+        if (plot.row.plot.ordersDay == day && !plot.row.plot.orders.isEmpty()) return;
         double best = 0;
         for (Station other : stationsOf(s.row.plot)) best = Math.max(best, ProductionMath.perMinute(rules, profession(other), other.row.progress, mods(other)));
-        plot.row.plot.dealOrders(today(), best);
+        plot.row.plot.dealOrders(day, best);
     }
 
     public void dealOrders(Station s) {

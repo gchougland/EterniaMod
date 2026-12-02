@@ -63,6 +63,7 @@ final class ProductionActions {
             ProductionHud.banner(player, "DAILY BOOST FULL", "This station has its full boost until tomorrow", 2.5);
             return;
         }
+        ProductionHud.handWork(player, s, runtime.energyLeft(s), "+" + ProductionMath.format(goods), p.unit() + " by hand");
         double rush;
         int tier;
         synchronized (s) { rush = s.row.progress.rush; tier = ProductionMath.tier(runtime.rules, s.row.progress.level); }
@@ -73,8 +74,6 @@ final class ProductionActions {
         ParticleUtil.spawnParticleEffect(layout.workParticles() != null ? layout.workParticles() : "Block_Break_Dust", from, store);
         if (layout.handSound() != null) StationVisuals.sound(store, layout.handSound(), from);
         note(player, 1 + (int) Math.round(rush * (NOTES - 1)));
-        ProductionHud.rush(player, s, runtime.energyLeft(s));
-        ProductionHud.haul(player, "+" + ProductionMath.format(goods), p.unit() + " by hand", "", 1.2);
     }
 
     // ---- golden moments ----
