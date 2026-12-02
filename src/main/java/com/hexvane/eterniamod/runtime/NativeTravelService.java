@@ -251,7 +251,15 @@ public final class NativeTravelService {
         var edgeSearch = landing(world, shaped, area, new Rotation3f());
         if (shaped.y != original.y)
             edgeSearch = or(edgeSearch, () -> landing(world, original, area, new Rotation3f()));
-        return or(edgeSearch, () -> landing(world, centre, area, new Rotation3f()));
+        var interiorSearch = or(edgeSearch, () -> landing(world, centre, area, new Rotation3f()));
+        return interiorSearch.thenComposeAsync(found -> {
+            if (found != null) return CompletableFuture.completedFuture(found);
+            // The centre column has been loaded by the interior search. A hillside can rise
+            // well above the saved grade, even in the middle of the claimed hexagon.
+            int floor = ChunkSectionBlockUtil.columnHeight(world, (int)Math.floor(centre.x), (int)Math.floor(centre.z));
+            if (floor < 0) return CompletableFuture.completedFuture(null);
+            return landing(world, new Vector3d(centre.x, floor + 1, centre.z), area, new Rotation3f());
+        }, world);
     }
     private CompletableFuture<Landing> withoutHomeLanding(UUID player) {
         boolean introduced=plugin.getServices().accounts().find(player).map(AccountService.Account::introduced).orElse(false);

@@ -128,6 +128,8 @@
 
 ### Fixed
 
+- Returning home can find the ground on steep plots where the land rises above the planned height.
+
 - Confirming a house placement now saves the house in the background.
 
 - House and addition previews now use your current plot permissions as you move them.
