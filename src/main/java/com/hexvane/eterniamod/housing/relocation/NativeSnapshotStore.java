@@ -2,6 +2,7 @@ package com.hexvane.eterniamod.housing.relocation;
 
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.hub.EterniaPlacedInstance;
+import com.hexvane.eterniamod.runtime.WorkerPools;
 import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
 import com.hypixel.hytale.component.*;
 import com.hypixel.hytale.math.util.ChunkUtil;
@@ -22,11 +23,16 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.*;
 import org.bson.*;
 import org.joml.Vector3i;
 
 /** World-thread-only native adapter. Strict component round trips reject lossy snapshots before mutation. */
 public final class NativeSnapshotStore {
+    private static final WorkerPools.Key<ExecutorService> MOVE_CHECKS = new WorkerPools.Key<>(
+        "Plot move verification", WorkerPools.Phase.STORAGE, () -> new ThreadPoolExecutor(
+            1, 1, 0, TimeUnit.SECONDS, new SynchronousQueue<>(),
+            Thread.ofPlatform().daemon().name("eternia-plot-verification").factory()));
     /** Top of every plot and snapshot, exclusive. Saved baselines carry this bound, so it is this mod's own rule;
      * Hytale 0.7.0 no longer has a fixed world height to read it from. A missing section is still refused cell by cell. */
     public static final int MAX_Y=320;
@@ -250,6 +256,26 @@ public final class NativeSnapshotStore {
         catch(RuntimeException differs){com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atWarning().log("World write check found a difference; carrying on: %s",differs.getMessage());}
         finally{timing("check",snapshot.bounds(),started);}
     }
+    /** Record the world exactly as written, then compare the detached blocks and entities off-thread. */
+    void verifyMove(World world,Snapshot snapshot,Vector3i destination,Set<UUID> instances) {
+        try {
+            var capture=readForVerification(world,snapshot,destination,instances,true);
+            Runnable compare=()->{
+                long started=System.nanoTime();
+                try{capture.run();}
+                catch(RuntimeException failure){warnMoveCheck(snapshot,failure);}
+                finally{timing("move comparison",snapshot.bounds(),started);}
+            };
+            try{MOVE_CHECKS.get().execute(compare);}
+            catch(RejectedExecutionException busy){compare.run();} // Keep every check without queueing large captures.
+        } catch(RuntimeException failure){warnMoveCheck(snapshot,failure);}
+    }
+
+    private static void warnMoveCheck(Snapshot snapshot,RuntimeException failure) {
+        EterniaModPlugin.get().getLogger().atWarning().withCause(failure)
+            .log("Could not verify moved plot terrain against %s",snapshot.file().reference());
+    }
+
     /** The strict check for in-game self tests: throws when the world differs from the snapshot. */
     public void verifyExact(World world,Snapshot snapshot,Vector3i destination,Set<UUID> instances,boolean entities){verifyTimed(world,snapshot,destination,instances,entities);}
     private void verifyTimed(World world,Snapshot snapshot,Vector3i destination,Set<UUID> instances,boolean entities) {

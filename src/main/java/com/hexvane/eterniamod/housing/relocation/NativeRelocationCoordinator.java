@@ -395,7 +395,7 @@ public final class NativeRelocationCoordinator {
             var file=store.files().write(operation+"-pack.json",manifest.toJson().getBytes(StandardCharsets.UTF_8));
             services.housing().beginRelocation(slot.propertyId(),operation,forced);began=true;
             var op=services.journal().find(operation).orElseThrow();services.journal().attachVerifiedSnapshot(operation,op.revision(),file.reference(),file.sha256());
-            mutated=true;removeEntities(world,b,mask,known);store.apply(world,baseline,b.origin());store.verify(world,baseline,b.origin(),Set.of(),true);NativePlacementTransactions.flush(world,b);
+            mutated=true;removeEntities(world,b,mask,known);store.apply(world,baseline,b.origin());store.verifyMove(world,baseline,b.origin(),Set.of());NativePlacementTransactions.flush(world,b);
             for(var item:instances) {
                 String custody=reference(delta.file());
                 for(var value:returned)if(value.asDocument().getString("instance").getValue().equals(item.id().toString()))custody=value.asDocument().getString("snapshot").getValue();
@@ -486,7 +486,7 @@ public final class NativeRelocationCoordinator {
             services.housing().beginRestore(slot.propertyId(),operation,actor);started=true;
             services.housing().updateRestoreLocation(slot.propertyId(),operation,new HousingService.ClaimLocation(world.getName(),destination.x(),destination.z(),destination.width(),destination.depth(),guild==null?HousingService.ClaimScope.PUBLIC:HousingService.ClaimScope.GUILD,guild,oldPlot.hasBuilding()));
             Set<UUID> ids=new HashSet<>();for(var value:manifest.getArray("instances"))ids.add(UUID.fromString(value.asString().getValue()));
-            store.apply(world,after,target);store.verify(world,after,target,ids,true);NativePlacementTransactions.flush(world,movedBounds);
+            store.apply(world,after,target);store.verifyMove(world,after,target,ids);NativePlacementTransactions.flush(world,movedBounds);
             int dx=horizontalX,dz=horizontalZ;
             var projection=new HubPlotRecord(oldPlot.getPlotId(),world.getName(),HubPlotFootprint.forCreate(destination.x(),destination.endX()-1,destination.z(),destination.endZ()-1,groundY),owner.kind()==Owner.Kind.PLAYER?owner.id():null);
             projection.setGuildOwnerUuid(owner.kind()==Owner.Kind.GUILD?owner.id():null);projection.setAttachedGuildUuid(owner.kind()==Owner.Kind.PLAYER?guild:null);
@@ -612,7 +612,7 @@ public final class NativeRelocationCoordinator {
             for(var p:oldPlot.getProps())if(ids.contains(p.getInstanceId())){var offset=layout.at(p.getAnchorX(),p.getAnchorZ());projection.addProp(new HubPlotProp(p.getInstanceId(),p.getPropId(),p.getAnchorX()+offset.dx(),p.getAnchorY()+dy,p.getAnchorZ()+offset.dz(),p.resolveRotationYaw()));}
             services.housing().beginRestore(slot.propertyId(),operation,actor);started=true;
             services.housing().updateRestoreLocation(slot.propertyId(),operation,HousingService.ClaimLocation.ofCells(world.getName(),destination,guild==null?HousingService.ClaimScope.PUBLIC:HousingService.ClaimScope.GUILD,guild,oldPlot.hasBuilding()));
-            store.apply(world,after,target);store.verify(world,after,target,ids,true);NativePlacementTransactions.flush(world,movedBounds);
+            store.apply(world,after,target);store.verifyMove(world,after,target,ids);NativePlacementTransactions.flush(world,movedBounds);
             var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
             com.hexvane.eterniamod.production.HexRoles.restore(projection,packed,manifest.containsKey("roles")?manifest.getString("roles").getValue():null);
             manager.addPlot(projection);manager.saveIfDirty();writePointer(store.files().resolve("baseline-"+projection.getPlotId()+".pointer"),newBaseline.file());

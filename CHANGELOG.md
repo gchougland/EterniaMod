@@ -130,6 +130,8 @@
 
 - Selling a housing hexagon causes a shorter pause for other players, especially when the plot has several hexagons.
 
+- Packing a plot or setting it down again spends less time checking the terrain while other players wait.
+
 - Reduced the pause other players can feel when someone claims a housing plot.
 
 - Home and Collection cards now wrap to fit smaller windows so their pictures stay inside each card.
