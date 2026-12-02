@@ -4,6 +4,8 @@
 
 ### Added
 
+- Added a small Hatworm companion that wears a top hat and slithers beside you.
+
 - The map's player list shows the titles players wear beside their names.
 
 - Use `/e guest CODE` with a creator's invitation to unlock the Herald's Guest title.

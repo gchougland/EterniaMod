@@ -192,7 +192,7 @@ public final class CollectionRuntime implements AutoCloseable {
             if(existing!=null&&(!existing.ref.isValid()||!existing.plan.definition.assetId().equals(plan.definition.assetId()))) {remove(store,existing);visible.remove(plan.pet.id());existing=null;}
             if(existing==null) {
                 var asset=ModelAsset.getAssetMap().getAsset(plan.definition.assetId());if(asset==null)continue;
-                Model model=Model.createScaledModel(asset,.65f);var box=model.getBoundingBox();
+                Model model=Model.createScaledModel(asset,Math.min(.65f,asset.getMaxScale()));var box=model.getBoundingBox();
                 if(box==null||box.min.x<-.35||box.max.x>.35||box.min.z<-.35||box.max.z>.35||box.min.y<0||box.max.y>.8) {
                     if(plan.pet.owner().kind()==Owner.Kind.PLAYER)statuses.put(plan.pet.owner().id(),"Pet model exceeds the supported cosmetic size.");
                     continue;

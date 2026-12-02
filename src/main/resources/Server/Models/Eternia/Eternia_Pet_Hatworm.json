@@ -1,0 +1,107 @@
+{
+  "Model": "NPC/Beast/Hatworm/Models/Model.blockymodel",
+  "Texture": "NPC/Beast/Hatworm/Models/Model_Green.png",
+  "EyeHeight": 0.55,
+  "HitBox": {
+    "Min": {
+      "X": -0.6,
+      "Y": 0,
+      "Z": -0.6
+    },
+    "Max": {
+      "X": 0.6,
+      "Y": 1.3,
+      "Z": 0.6
+    }
+  },
+  "MinScale": 0.32,
+  "MaxScale": 0.32,
+  "DefaultAttachments": [
+    {
+      "Model": "Cosmetics/Head/TopHat.blockymodel",
+      "Texture": "Cosmetics/Head/TopHat_Band_Greyscale.png"
+    }
+  ],
+  "AnimationSets": {
+    "Idle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Snake/Animations/Default/Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Walk": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Snake/Animations/Default/Walk.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Run": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Snake/Animations/Default/Run.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Sleep": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Snake/Animations/Default/Sleep.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Happy": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Snake/Animations/Default/Jump.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "LookAround": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Snake/Animations/Default/Alerted.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Wiggle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Snake/Animations/Default/Crouch_Walk.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Surprised": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Snake/Animations/Default/Alerted.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Wake": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Snake/Animations/Default/Wake.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Pet": {
+      "Animations": [
+        {
+          "Animation": "NPC/Beast/Snake/Animations/Default/Crouch.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    }
+  }
+}
