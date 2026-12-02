@@ -101,6 +101,10 @@ final class NativeHexSmoke {
         footprint.addAll(expanded.translate(new HexCoord(-3, 0)).cells());
         footprint.add(COTTAGE);
         NativeClaimCoordinator.loadGroundFor(world, lattice.bounds(footprint)).join();
+        if ("guild-station-limits".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            guildStationLimits(plugin, world);
+            return;
+        }
         if ("crop-hex".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
             cropOnNeighboringHex(plugin, world);
             return;
@@ -303,25 +307,7 @@ final class NativeHexSmoke {
         var production = house.neighbor(0);
         var manager = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin));
         var id = PropWork.world(world, () -> HexFixtures.claim(plugin, world, MIRA, List.of(house), HousingRules.Scope.PUBLIC, 0));
-        var operation = UUID.randomUUID();
-        var context = PropWork.world(world, () -> {
-            var record = manager.getPlot(id);
-            HexRoles.of(plugin, record);
-            HexRoles.want(id, production, PlotRoles.Role.PRODUCTION);
-            return HexLand.context(plugin, world).orElseThrow();
-        });
-        var out = services.housing().expandPlot(owner, id, production, services.housing().home(owner).orElseThrow().revision(),
-            operation, HexClaimRules.Kind.PUBLIC, context, owner, true);
-        if (!out.ok()) throw new IllegalStateException(out.result().message());
-        var plot = PropWork.world(world, () -> {
-            var record = manager.getPlot(id);
-            record.setFootprint(record.getFootprint().withCells(out.cells()));
-            // Whole plot relocation is tested separately. This fixture exercises station placement and pickup.
-            manager.updatePlot(record);
-            manager.saveIfDirty();
-            return record;
-        });
-        services.housing().completeExpansion(id, operation);
+        var plot = addFreeProductionCell(plugin, world, manager, id, owner, production, HexClaimRules.Kind.PUBLIC);
         var farm = plugin.getPropCatalog().get("station_farmer");
         var buffer = PrefabResolveUtil.resolvePrefabBuffer(farm.getPrefabPath());
         var sign = HexFixtures.centre(plot.getCells().lattice(), production, 2);
@@ -377,6 +363,85 @@ final class NativeHexSmoke {
             return null;
         });
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_STATION_LIMITS_PASS");
+    }
+
+    private static HubPlotRecord addFreeProductionCell(EterniaModPlugin plugin, World world, com.hexvane.eterniamod.hub.HubPlotManager manager,
+            UUID id, Owner owner, HexCoord production, HexClaimRules.Kind kind) {
+        var services = plugin.getServices();
+        var operation = UUID.randomUUID();
+        var context = PropWork.world(world, () -> {
+            var record = manager.getPlot(id);
+            HexRoles.of(plugin, record);
+            HexRoles.want(id, production, PlotRoles.Role.PRODUCTION);
+            return HexLand.context(plugin, world).orElseThrow();
+        });
+        var out = services.housing().expandPlot(owner, id, production, services.housing().home(owner).orElseThrow().revision(),
+            operation, kind, context, owner, 0L, MIRA);
+        if (!out.ok()) throw new IllegalStateException(out.result().message());
+        var plot = PropWork.world(world, () -> {
+            var record = manager.getPlot(id);
+            record.setFootprint(record.getFootprint().withCells(out.cells()));
+            // Whole plot relocation is tested separately. This fixture exercises station placement and pickup.
+            manager.updatePlot(record);
+            manager.saveIfDirty();
+            return record;
+        });
+        services.housing().completeExpansion(id, operation);
+        return plot;
+    }
+
+    private static void guildStationLimits(EterniaModPlugin plugin, World world) {
+        var services = plugin.getServices();
+        plugin.getRuntime().welcome(MIRA, "EstateLeader");
+        var guild = services.guilds().create(MIRA, "Station Keepers", "station-keepers");
+        for (var name : List.of("EstateSmith", "EstateFarmer")) {
+            var member = UUID.randomUUID();
+            plugin.getRuntime().welcome(member, name);
+            services.guilds().acceptInvite(member, services.guilds().invite(MIRA, member));
+        }
+        var owner = Owner.guild(guild.id());
+        var anchor = new HexCoord(2,1);
+        var shape = com.hexvane.eterniamod.hexplots.HexPlotSettings.current().startShape(HexClaimRules.Kind.GUILD_ESTATE, false);
+        var cells = shape.cells().stream().map(anchor::plus).toList();
+        var first = new HexCoord(4,1);
+        var second = first.neighbor(0);
+        var all = new ArrayList<>(cells);
+        all.add(first);
+        all.add(second);
+        NativeClaimCoordinator.loadGroundFor(world, HexFixtures.lattice().bounds(all)).join();
+        var manager = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin));
+        var id = PropWork.world(world, () -> HexFixtures.claim(plugin, world, MIRA, cells, HousingRules.Scope.GUILD_ROOT, 0));
+        addFreeProductionCell(plugin, world, manager, id, owner, first, HexClaimRules.Kind.GUILD_ESTATE);
+        var plot = addFreeProductionCell(plugin, world, manager, id, owner, second, HexClaimRules.Kind.GUILD_ESTATE);
+        var farm = plugin.getPropCatalog().get("station_farmer");
+        var buffer = PrefabResolveUtil.resolvePrefabBuffer(farm.getPrefabPath());
+        services.ownership().grant(new OwnershipService.GrantRequest("guild-farms",owner,"eternia:prop/station_farmer", OwnershipService.Kind.QUANTITY,2,null));
+        var instances = new ArrayList<UUID>();
+        for (var cell : List.of(first,second)) {
+            var sign = HexFixtures.centre(plot.getCells().lattice(),cell,2);
+            instances.add(PropWork.world(world, () -> {
+                String refusal = PropPlacementValidator.validate(world,plot,MIRA,sign,Rotation.None,farm);
+                if (refusal != null) throw new IllegalStateException("Guild farm placement refused: " + refusal);
+                return PropPlacementCommit.placeOnPlot(plugin,world,manager,plot,plot.snapshot(),MIRA,farm,
+                    farm.resolvePrefabAnchorWorld(sign,Rotation.None),Rotation.None,buffer,owner,null,() -> {});
+            }).join());
+        }
+        var sign = HexFixtures.centre(plot.getCells().lattice(),first,2);
+        PropWork.world(world, () -> {
+            String refusal = PropPlacementValidator.validate(world,plot,MIRA,sign,Rotation.None,farm);
+            if (!"stationAlready".equals(refusal)) throw new IllegalStateException("Expected guild profession limit across hexagons, got " + refusal);
+            var placed = plot.getProps().stream().filter(prop -> instances.getFirst().equals(prop.getInstanceId())).findFirst().orElseThrow();
+            return PropPackageCommit.packOnPlot(plugin,world,manager,plot,plot.snapshot(),MIRA,placed,() -> {}, custody -> false);
+        }).join();
+        PropWork.world(world, () -> {
+            if (PropPlacementValidator.validate(world,plot,MIRA,sign,Rotation.None,farm) != null || plot.getProps().size() != 1
+                || !instances.getLast().equals(plot.getProps().getFirst().getInstanceId()))
+                throw new IllegalStateException("Packing did not free the guild profession slot or changed the other station");
+            return null;
+        });
+        for (var instance : instances) if (!services.provenance().find(instance).orElseThrow().owner().equals(owner))
+            throw new IllegalStateException("Guild station lost guild ownership");
+        plugin.getLogger().atInfo().log("ETERNIA_NATIVE_GUILD_STATION_LIMITS_PASS");
     }
 
     private static Set<String> operationFiles(java.nio.file.Path folder, UUID operation) throws java.io.IOException {
