@@ -130,6 +130,8 @@
 
 ### Fixed
 
+- Creating a guild in the local testing village now lets the world keep running while the guild is saved.
+
 - Friend requests now appear while your Friends page is open. Accepting or cancelling a request updates both players' lists.
 
 - Setting down a packed plot now waits for a nearby save to finish before trying again.

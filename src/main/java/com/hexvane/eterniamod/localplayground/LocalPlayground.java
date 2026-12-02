@@ -8,6 +8,7 @@ import com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions;
 import com.hexvane.eterniamod.hub.*;
 import com.hexvane.eterniamod.prefab.PrefabResolveUtil;
 import com.hexvane.eterniamod.setup.*;
+import com.hexvane.eterniamod.socialui.SocialUiBootstrap;
 import com.hexvane.eterniamod.ui.ChoicePage;
 import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
 import com.hypixel.hytale.codec.ExtraInfo;
@@ -207,8 +208,36 @@ public final class LocalPlayground {
         for(String tool:List.of("Tool_Pickaxe_Adamantite","Weapon_Sword_Copper")){var item=issue(plugin,p.getUuid(),tool,1,receipt+":"+tool);services.escrow().withdraw(Owner.player(p.getUuid()),item.id(),receipt+":"+tool+":delivery");}
         p.sendMessage(Message.raw(com.hexvane.eterniamod.customization.CustomizationTools.reissue(r,s,p,true)));p.sendMessage(Message.raw("Test allowance ready: 5,000 Crowns, 2,000 coins, housing props and an item parcel. Open the Crown Store and your mailbox to try them."));open(plugin,r,s,p);
     }
-    private static void guildWorkshop(EterniaModPlugin plugin,Ref<EntityStore>r,Store<EntityStore>s,PlayerRef p){require(plugin,p.getUuid());if(plugin.getServices().guilds().membership(p.getUuid()).isPresent()){p.sendMessage(Message.raw("You already belong to a guild. Use its existing management menu; the playground will not replace it."));return;}
-        ChoicePage.open(r,s,p,"Create your test guild","Become leader of a local guild with four offline example members. You can claim an estate, change roles and test guild inventory. Your guild will persist.",List.of(new ChoicePage.Choice("Create a five-member local guild","Create guild",(rr,ss)->{require(plugin,p.getUuid());var gs=plugin.getServices().guilds();String prefix=p.getUuid().toString().substring(0,8);var guild=gs.create(p.getUuid(),"Workshop "+prefix,"local-playground:guild:"+p.getUuid());for(int i=1;i<=4;i++){UUID member=UUID.nameUUIDFromBytes(("local-playground:"+p.getUuid()+":member:"+i).getBytes(StandardCharsets.UTF_8));plugin.getRuntime().welcome(member,"Workshop "+prefix+" "+i);if(gs.membership(member).isEmpty())gs.acceptInvite(member,gs.invite(p.getUuid(),member));}plugin.getRuntime().welcomeGuild(guild.id());p.sendMessage(Message.raw("Your test guild is ready. Talk to Torren to claim its estate and try the management pages."));})));
+    private static void guildWorkshop(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
+        UUID actor = player.getUuid();
+        require(plugin, actor);
+        String existing = "You already belong to a guild. Open Guild in your Journal to manage it.";
+        var services = plugin.getServices();
+        if (services.guilds().standingNow(actor).isPresent()) {
+            player.sendMessage(Message.raw(existing));
+            return;
+        }
+        ChoicePage.open(ref, store, player, "Create your test guild",
+            "Become leader of a local guild with four offline example members. You can claim an estate, change roles and test guild inventory. Your guild will persist.",
+            List.of(new ChoicePage.Choice("Create a local guild with five members", "Create guild", (r, s) -> {
+                require(plugin, actor);
+                SocialUiBootstrap.supply(services, () -> services.batch(() -> {
+                    var guilds = services.guilds();
+                    if (guilds.membership(actor).isPresent()) return existing;
+                    String prefix = actor.toString().substring(0, 8);
+                    var guild = guilds.create(actor, "Workshop " + prefix, "local-playground:guild:" + actor);
+                    for (int i = 1; i <= 4; i++) {
+                        UUID member = UUID.nameUUIDFromBytes(("local-playground:" + actor + ":member:" + i).getBytes(StandardCharsets.UTF_8));
+                        plugin.getRuntime().welcome(member, "Workshop " + prefix + " " + i);
+                        if (guilds.membership(member).isEmpty()) guilds.acceptInvite(member, guilds.invite(actor, member));
+                    }
+                    plugin.getRuntime().welcomeGuild(guild.id());
+                    return "Your test guild is ready. Talk to Torren to claim its estate and try the management pages.";
+                })).whenComplete((message, error) -> {
+                    if (error != null) failed(plugin, player, error);
+                    else player.sendMessage(Message.raw(message));
+                });
+            })));
     }
     public static void travel(EterniaModPlugin plugin,PlayerRef player,String name,double x,double y,double z){require(plugin,player.getUuid());World world=Universe.get().getWorld(name);if(world==null||!managedWorld(plugin,name))throw new IllegalStateException("Create the playground first");world.getChunkStore().getChunkSectionReferenceAtBlockAsync((int)x,(int)y,(int)z).thenRun(()->world.execute(()->{
         require(plugin,player.getUuid());var floor=ChunkSectionBlockUtil.blockType(world,(int)x,(int)y-1,(int)z);if(floor==null||!floor.getMaterial().name().equals("Solid")||ChunkSectionBlockUtil.blockId(world,(int)x,(int)y,(int)z)!=0||ChunkSectionBlockUtil.blockId(world,(int)x,(int)y+1,(int)z)!=0){player.sendMessage(Message.raw("The test arrival is obstructed. Clear its pad before travelling."));return;}
