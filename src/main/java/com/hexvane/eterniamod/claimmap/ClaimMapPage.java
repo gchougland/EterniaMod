@@ -250,9 +250,14 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                 if (view == null) return;
                 var situation = situation(view);
                 Set<HexCoord> cells = ClaimMapLogic.chosen(situation);
-                if (cells.isEmpty()) return;
                 // Adding a hexagon: the kind the panel shows must be one this plot may still add.
-                if (mode == Mode.EXPAND && roleView(view, situation).blocked()) return;
+                if (cells.isEmpty() || mode == Mode.EXPAND && roleView(view, situation).blocked()) {
+                    if (confirming) {
+                        invalidateConfirmation(view);
+                        refreshPanel();
+                    }
+                    return;
+                }
                 if (!confirming) {
                     if (mode == Mode.EXPAND) {
                         confirmedExpansionPrice = situation.knownPrice();
@@ -338,6 +343,14 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         }));
     }
 
+    private void invalidateConfirmation(HexLandView view) {
+        confirming = false;
+        var reason = mode == Mode.CLAIM && selected != null && view != null && view.plotAt(selected) != null
+            ? HexClaimRules.Reason.TAKEN : HexClaimRules.Reason.CHANGED;
+        result = HexLand.message(HexClaimRules.Result.of(reason));
+        resultOk = false;
+    }
+
     /** Land changed somewhere (a neighbour claimed, roads moved): redraw if it touches what is on screen. */
     private void landChanged(HexLandEvents.Change change) {
         if (isDismissed() || !change.world().equals(world.getName())) return;
@@ -357,7 +370,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                     shown = null;
                     selected = null;
                 }
-                confirming = false;
+                if (confirming) invalidateConfirmation(view());
                 if (mode == Mode.SELL) {
                     var current = view();
                     var property = current == null ? null : current.plots().get(plotId);

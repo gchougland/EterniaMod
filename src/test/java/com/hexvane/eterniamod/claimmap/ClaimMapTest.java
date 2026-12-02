@@ -255,6 +255,7 @@ class ClaimMapTest {
             var s = ClaimMapScenes.situation(w, Mode.CLAIM, HousingRules.Scope.PUBLIC, null, me, cell, 0);
             assertTrue(ClaimMapLogic.chosen(s).isEmpty());
             assertFalse(ClaimMapLogic.panel(s).claimEnabled());
+            assertTrue(ClaimMapLogic.panel(s).bodyWarning());
         }
     }
 

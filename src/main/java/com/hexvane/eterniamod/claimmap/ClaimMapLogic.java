@@ -407,19 +407,21 @@ public final class ClaimMapLogic {
                     picks = ClaimMapScreen.marks(g, List.of(s.selected()));
                 } else {
                     title = text("cell.mine");
+                    bodyWarning = true;
                     body = HexLand.message(HexClaimRules.sell(selling.cells().asSet(), s.selected(), HexLandView.kindOf(selling), s.settings(), Set.of(), Set.of()));
                 }
             } else switch (state) {
                 case MINE -> { title = text("cell.mine"); body = text("body.mine"); }
                 case MY_GUILD -> { title = owner(info, "cell.guild", "cell.myGuild"); body = text("body.myGuild"); }
-                case OTHER_PLAYER -> { title = owner(info, "cell.player", "cell.neighbour"); body = HexLand.message(HexClaimRules.Result.of(Reason.TAKEN)); }
-                case OTHER_GUILD -> { title = owner(info, "cell.guild", "cell.otherGuild"); body = HexLand.message(HexClaimRules.Result.of(Reason.TAKEN)); }
-                case RESERVED -> { title = text("cell.reserved"); body = HexLand.message(HexClaimRules.Result.of(Reason.RESERVED)); }
-                case STREET -> { title = text("cell.street"); body = HexLand.message(HexClaimRules.Result.of(Reason.STREET)); }
+                case OTHER_PLAYER -> { title = owner(info, "cell.player", "cell.neighbour"); body = HexLand.message(HexClaimRules.Result.of(Reason.TAKEN)); bodyWarning = true; }
+                case OTHER_GUILD -> { title = owner(info, "cell.guild", "cell.otherGuild"); body = HexLand.message(HexClaimRules.Result.of(Reason.TAKEN)); bodyWarning = true; }
+                case RESERVED -> { title = text("cell.reserved"); body = HexLand.message(HexClaimRules.Result.of(Reason.RESERVED)); bodyWarning = true; }
+                case STREET -> { title = text("cell.street"); body = HexLand.message(HexClaimRules.Result.of(Reason.STREET)); bodyWarning = true; }
                 default -> {
                     if (s.mode() == Mode.SELL) {
                         title = text("cell.open");
                         body = HexLand.message(HexClaimRules.Result.of(Reason.NOT_OWNED));
+                        bodyWarning = true;
                     } else if (s.mode() == Mode.EXPAND) {
                         HexLandView.PlotInfo plot = s.plotId() == null ? null : s.view().plots().get(s.plotId());
                         if (state == CellState.FRONTAGE_FREE) {
@@ -431,6 +433,7 @@ public final class ClaimMapLogic {
                                 : HexClaimRules.expand(s.view().land(), HexLandView.kindOf(plot), plot.cells().asSet(), s.selected(), s.settings());
                             title = text(r.reason() == Reason.BLOCKED ? "cell.blocked" : r.reason() == Reason.TOUCH ? "cell.farPlot" : "cell.open");
                             body = HexLand.message(r);
+                            bodyWarning = !r.valid();
                         }
                     } else {
                         List<Option> options = options(s);

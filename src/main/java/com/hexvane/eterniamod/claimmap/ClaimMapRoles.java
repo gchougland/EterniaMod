@@ -95,7 +95,7 @@ final class ClaimMapRoles {
             c.set("#RoleHouseText.TextSpans", v.house());
             c.set("#RoleProductionOn.Visible", v.picked() == Role.PRODUCTION);
             c.set("#RoleHouseOn.Visible", v.picked() == Role.HOUSE);
-            c.set("#RoleNote.TextSpans", v.note());
+            c.set("#RoleNote.TextSpans", v.blocked() ? v.note().color(ClaimMapScreen.ALERT_TEXT) : v.note());
         }
         if (v.title() != null) c.set("#CellTitle.TextSpans", v.title());
         if (v.body() != null) c.set("#CellBody.TextSpans", v.body());
