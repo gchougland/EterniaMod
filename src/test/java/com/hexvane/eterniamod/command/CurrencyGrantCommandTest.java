@@ -52,6 +52,10 @@ class CurrencyGrantCommandTest {
             check(!command.hasPermission(sender(false)),"Unauthorized sender allowed");
             check(command.hasPermission(sender(true)),"Authorized sender rejected");
         }
+        var prize=new BossPrizeCommand();parent.addSubCommand(prize);
+        check(CurrencyGrantCommand.PERMISSION.equals(prize.getPermission()),"Boss prize needs explicit currency authority");
+        check(prize.getPermissionGroups().isEmpty() && !prize.hasPermission(sender(false)) && prize.hasPermission(sender(true)),
+            "Boss prize permissions differ from currency grants");
         var groups=new HashMap<String,Set<String>>();parent.putRecursivePermissionGroups(groups);
         check(groups.values().stream().noneMatch(permissions->permissions.contains(CurrencyGrantCommand.PERMISSION)),"Currency permission granted to a default group");
     }

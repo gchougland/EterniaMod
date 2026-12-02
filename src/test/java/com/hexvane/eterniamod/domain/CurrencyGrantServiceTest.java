@@ -8,6 +8,38 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CurrencyGrantServiceTest {
+    @Test void contestPrizeUsesRecordedWinnerAndSurvivesRestart(@TempDir Path directory) {
+        var file=directory.resolve("authority.bin");
+        var winner=UUID.randomUUID();var later=UUID.randomUUID();
+        var at=java.time.Instant.parse("2026-12-02T00:00:00Z");
+        try(var db=new LocalFileStore(file)) {
+            var s=new EterniaServices(db);
+            s.welcomePlayer(winner,"First");s.welcomePlayer(later,"Later");
+            var tally=new com.hexvane.eterniamod.stats.StatsTally();
+            for(var p:List.of(later,winner)) tally.boss(new com.hexvane.eterniamod.stats.StatsTally.BossKill(
+                p,"arena","gobliterator","hard",p.equals(winner)?at:at.plusSeconds(4)));
+            s.stats().apply(tally.drain());
+            var grants=s.currencyGrants();
+            assertThrows(DomainException.class,()->grants.firstBossPrize("staff","gobliterator","normal",30,true));
+            assertThrows(DomainException.class,()->grants.firstBossPrize("staff","gobliterator","hard",0,true));
+            var preview=grants.firstBossPrize("staff","Gobliterator","hard",30,false);
+            assertEquals(winner,preview.player());
+            assertEquals(CurrencyGrantService.PrizeState.PREVIEW,preview.state());
+            assertEquals(0,s.premium().balance(winner).available());
+            assertTrue(db.transaction(tx->tx.scan("boss_contest_prize")).isEmpty());
+            assertEquals(CurrencyGrantService.PrizeState.AWARDED,grants.firstBossPrize("staff","gobliterator","hard",30,true).state());
+        }
+        try(var db=new LocalFileStore(file)) {
+            var s=new EterniaServices(db);
+            assertEquals(CurrencyGrantService.PrizeState.ALREADY_AWARDED,
+                s.currencyGrants().firstBossPrize("another staff","gobliterator","HARD",30,true).state());
+            assertThrows(DomainException.class,()->s.currencyGrants().firstBossPrize("staff","gobliterator","hard",31,true));
+            assertEquals(30,s.premium().balance(winner).available());
+            assertEquals(0,s.premium().balance(later).available());
+            var audits=db.transaction(tx->tx.scan("boss_contest_prize"));
+            assertEquals(1,audits.size());assertEquals("staff",audits.getFirst().value("administrator"));
+        }
+    }
     @Test void grantsBothCurrenciesAndKeepsAnAuditWithoutDuplicatingRetries() {
         var store=new InMemoryStore();var s=new EterniaServices(store);var player=UUID.randomUUID();
         s.accounts().recordAuthenticatedLogin(player,"AdminTest");

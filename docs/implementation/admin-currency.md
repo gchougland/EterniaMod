@@ -31,3 +31,14 @@ For a grant that might need retrying, supply your own reference:
 Repeating that exact grant with the same reference and administrator will not pay twice. Reusing the reference with a different amount, player or currency is rejected. Without `--receipt`, every command is a new grant. If a database failure prevents confirmation, the command provides its reference for a safe retry.
 
 Reopen the menu to see updated balances. An existing Crown refund debt is settled before added Crowns become available to spend. These commands work in local and production mode and do not create Tebex payments or change packages.
+
+## First boss contest prizes
+
+Use `/e admin stats` to review server firsts. Announce the prize amount separately. Boss kills never trigger an automatic payment. Use the same currency grant permission to preview the recorded winner and then award the agreed amount. For example, for a 100 Crown hard Gobliterator contest:
+
+```text
+/e admin bossprize preview gobliterator hard 100
+/e admin bossprize award gobliterator hard 100
+```
+
+Preview leaves balances unchanged. The prize goes to the single player named by the server first record, including when offline. Nearby players can share ordinary boss victory credit. Each boss and difficulty has one prize. Repeating the award after a disconnect or restart is safe. A different amount for an already awarded victory is rejected.

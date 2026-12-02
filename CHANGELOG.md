@@ -4,6 +4,8 @@
 
 ### Added
 
+- Staff can award a Crown prize to the first player recorded for a boss and difficulty.
+
 - The Log Cabin has a free front porch with rails, steps and a lantern. Houses can have fixed spots for matching additions. Placement explains when an addition needs a house or a different spot.
 
 - Added the Red Cactee companion for the free beta reward pool.

@@ -22,6 +22,7 @@ public final class EterniaAdminCommand extends AbstractCommandCollection {
         com.hexvane.eterniamod.moderation.ModerationCommands.addTo(this);
         addSubCommand(new com.hexvane.eterniamod.stats.StatsAdminCommand());
         addSubCommand(new com.hexvane.eterniamod.production.StationAdminCommand());
+        addSubCommand(new BossPrizeCommand());
         addSubCommand(new Give());
         addSubCommand(new Catalog());
         addSubCommand(new com.hexvane.eterniamod.worldborder.WorldBorderCommand());
