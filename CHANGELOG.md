@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- Packing a plot from the Journal or setting it down on the Claim Map keeps terrain checks in the background when another move is already being checked.
+
 - If another claim blocks a packed home, you can choose another spot and keep your guild plot voucher or Crowns.
 
 - Placing and packing items can check for protected roads while paving work is being saved. Guild road boundaries are reused until a road changes.

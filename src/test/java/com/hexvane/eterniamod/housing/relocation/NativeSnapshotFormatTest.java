@@ -3,6 +3,31 @@ import org.bson.*;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 final class NativeSnapshotFormatTest {
+    @Test void aBusyMoveVerifierHandsTheCheckBackToTheWorkerExactlyOnce() throws Exception {
+        var checkThread=new java.util.concurrent.atomic.AtomicReference<Thread>();
+        Runnable check=()->assertTrue(checkThread.compareAndSet(null,Thread.currentThread()));
+        var occupied=new java.util.concurrent.CountDownLatch(1);
+        var release=new java.util.concurrent.CountDownLatch(1);
+        try(var worker=java.util.concurrent.Executors.newSingleThreadExecutor();
+            var verifier=new java.util.concurrent.ThreadPoolExecutor(1,1,0,java.util.concurrent.TimeUnit.SECONDS,
+                new java.util.concurrent.SynchronousQueue<>())) {
+            var waiting=verifier.submit(()->{occupied.countDown();release.await();return null;});
+            try {
+                assertTrue(occupied.await(3,java.util.concurrent.TimeUnit.SECONDS));
+                var handoff=NativeSnapshotStore.scheduleMoveCheck(verifier,check);
+                assertNull(checkThread.get());
+                var workerThread=worker.submit(()->{handoff.run();return Thread.currentThread();}).get();
+                assertSame(workerThread,checkThread.get());
+            } finally {release.countDown();}
+            waiting.get();
+            checkThread.set(null);
+            var ran=new java.util.concurrent.CountDownLatch(1);
+            NativeSnapshotStore.scheduleMoveCheck(worker,()->{check.run();ran.countDown();}).run();
+            assertTrue(ran.await(3,java.util.concurrent.TimeUnit.SECONDS));
+            assertNotSame(Thread.currentThread(),checkThread.get());
+        }
+    }
+
     @Test void expandedPlotsUseOnlyTheirOwnedColumnsForTheSnapshotBudget() {
         var grid=com.hexvane.eterniamod.hexplots.HexLattice.DEFAULT;
         var personal=com.hexvane.eterniamod.hexplots.PlotCells.parse(grid.id(),

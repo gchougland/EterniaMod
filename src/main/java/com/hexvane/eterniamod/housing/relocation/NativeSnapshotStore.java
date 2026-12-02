@@ -410,7 +410,7 @@ public final class NativeSnapshotStore {
         finally{timing("check",snapshot.bounds(),started);}
     }
     /** Record the world exactly as written, then compare the detached blocks and entities off-thread. */
-    void verifyMove(World world,Snapshot snapshot,Vector3i destination,Set<UUID> instances) {
+    Runnable verifyMove(World world,Snapshot snapshot,Vector3i destination,Set<UUID> instances) {
         try {
             var capture=readForVerification(world,snapshot,destination,instances,true);
             Runnable compare=()->{
@@ -419,9 +419,18 @@ public final class NativeSnapshotStore {
                 catch(RuntimeException failure){warnMoveCheck(snapshot,failure);}
                 finally{timing("move comparison",snapshot.bounds(),started);}
             };
-            try{MOVE_CHECKS.get().execute(compare);}
-            catch(RejectedExecutionException busy){compare.run();} // Keep every check without queueing large captures.
-        } catch(RuntimeException failure){warnMoveCheck(snapshot,failure);}
+            return scheduleMoveCheck(MOVE_CHECKS.get(),compare);
+        } catch(RuntimeException failure){warnMoveCheck(snapshot,failure);return ()->{};}
+    }
+
+    /** A busy verifier hands its detached capture back to the move worker without blocking the world or queuing another capture. */
+    static Runnable scheduleMoveCheck(Executor verifier,Runnable compare) {
+        try {
+            verifier.execute(compare);
+            return ()->{};
+        } catch(RejectedExecutionException busy) {
+            return compare;
+        }
     }
 
     private static void warnMoveCheck(Snapshot snapshot,RuntimeException failure) {

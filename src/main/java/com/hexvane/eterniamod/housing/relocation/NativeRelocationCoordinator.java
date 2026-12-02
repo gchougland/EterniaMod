@@ -474,7 +474,7 @@ public final class NativeRelocationCoordinator {
                 return null;
             });
             began=true;
-            PropWork.world(world, () -> {
+            Runnable compare=PropWork.world(world, () -> {
                 var live = manager.getPlot(propertyId);
                 if (live == null || !JSON.toJson(live).equals(JSON.toJson(plot))) throw new IllegalStateException("Your plot changed while packing. Try again.");
                 if (!worldThreadCaller && !store.readPackedProperty(world,b,mask,known).sameProperty(read))
@@ -482,9 +482,9 @@ public final class NativeRelocationCoordinator {
                 mutated.set(true);
                 removeEntities(world,b,mask,known);
                 store.apply(world,baseline,b.origin(),writes);
-                store.verifyMove(world,baseline,b.origin(),Set.of());
-                return null;
+                return store.verifyMove(world,baseline,b.origin(),Set.of());
             });
+            compare.run();
             NativePlacementTransactions.flush(world,b);
             for(var item:instances) {
                 String custody=reference(delta.file());
@@ -602,7 +602,7 @@ public final class NativeRelocationCoordinator {
                 started=true;
             }
             Set<UUID> ids=new HashSet<>();for(var value:manifest.getArray("instances"))ids.add(UUID.fromString(value.asString().getValue()));
-            store.applyRestore(world,after,target,movedPersonal);store.verifyMove(world,after,target,ids);
+            store.applyRestore(world,after,target,movedPersonal);store.verifyMove(world,after,target,ids).run();
             NativePlacementTransactions.flush(world,movedBounds);
             int dx=horizontalX,dz=horizontalZ;
             var projection=new HubPlotRecord(oldPlot.getPlotId(),world.getName(),HubPlotFootprint.forCreate(destination.x(),destination.endX()-1,destination.z(),destination.endZ()-1,groundY),owner.kind()==Owner.Kind.PLAYER?owner.id():null);
@@ -1016,9 +1016,10 @@ public final class NativeRelocationCoordinator {
             } else {
                 store.applyRestore(world, after, target, movedPersonal);
             }
-            store.verifyMove(world,after,target,ids);
+            Runnable compare=store.verifyMove(world,after,target,ids);
             return () -> {
                 try {
+                    compare.run();
                     NativePlacementTransactions.flush(world,movedBounds);
                     PropWork.world(world, () -> {
                         var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
