@@ -4,6 +4,7 @@ import com.hexvane.eterniamod.runtime.WorkerPools;
 import com.hexvane.eterniamod.placement.PropWork;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
+import java.util.function.Supplier;
 import com.google.gson.Gson;
 import com.hypixel.hytale.builtin.buildertools.world.Prefetch;
 import com.hypixel.hytale.builtin.buildertools.world.PrefetchLease;
@@ -782,13 +783,15 @@ public final class NativeRelocationCoordinator {
     }
 
     /** Worker owns the staged files throughout. Every attempt rechecks live land and custody before publishing. */
-    public <T> T commitPrepared(World world, PreparedRestore initial, java.util.function.Function<PreparedRestore,T> commit) {
+    public <T> T commitPrepared(World world, PreparedRestore initial, java.util.function.Function<PreparedRestore,Supplier<T>> commit) {
+        if (world.isInThread()) throw new IllegalStateException("Prepared restore requires a worker");
         var current = initial;
         try {
             for (int attempt = 0; ; attempt++) {
                 var ready = current;
                 try {
-                    return com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, () -> commit.apply(ready));
+                    var reserve = com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, () -> commit.apply(ready));
+                    return reserve.get();
                 } catch (java.util.concurrent.CompletionException failure) {
                     if (!(failure.getCause() instanceof GroundChanged change)) throw failure;
                     if (attempt >= 3) throw change;
@@ -899,16 +902,11 @@ public final class NativeRelocationCoordinator {
      * keeps every snapshot. World thread.
      */
     public void restoreCells(World world,UUID actor,Owner owner,UUID operation,PlotCells destination,int groundY,HousingRules.Scope scope) {
-        restoreCells(world, actor, owner, operation, destination, groundY, scope, null);
+        applyRestoreCells(world,actor,owner,operation,destination,groundY,scope,null,null).get().run();
     }
 
-    public void restoreCells(World world, UUID actor, Owner owner, UUID operation, PlotCells destination,
-                             int groundY, HousingRules.Scope scope, PreparedRestore prepared) {
-        applyRestoreCells(world,actor,owner,operation,destination,groundY,scope,prepared,null).run();
-    }
-
-    /** Apply and verify on the world thread. The caller must run the returned save before reporting success. */
-    public Runnable applyRestoreCells(World world, UUID actor, Owner owner, UUID operation, PlotCells destination,
+    /** World preflight. The worker then reserves storage and dispatches world writes, before running the final save. */
+    public Supplier<Runnable> applyRestoreCells(World world, UUID actor, Owner owner, UUID operation, PlotCells destination,
                                      int groundY, HousingRules.Scope scope, PreparedRestore prepared,Integer shapedLevel) {
         var services=plugin.getServices();var slot=services.housing().byOperationNow(owner,operation).orElseThrow();
         if(slot.state()!=HousingService.State.PACKED||!slot.operationId().equals(operation))throw new IllegalStateException("No matching packed plot");
@@ -918,7 +916,7 @@ public final class NativeRelocationCoordinator {
         if (biome != null) throw new IllegalStateException(biome.message());
         if(com.hexvane.eterniamod.guildroads.GuildRoads.roadRects(world.getName()).stream().anyMatch(r->lattice.cellsTouching(r).stream().anyMatch(destination::contains)))throw new IllegalStateException("Remove the intersecting guild road segment before restoring a plot here; rebuild it after the claim");
         if(owner.kind()==Owner.Kind.PLAYER&&!owner.id().equals(actor)||owner.kind()==Owner.Kind.GUILD&&!services.guilds().canNow(actor,owner.id(),"housing.claim"))throw new IllegalStateException("Owner permission required");
-        var store=snapshots();boolean started=false;
+        var store=snapshots();
         try {
             var images = prepared == null ? readPackedImages(operation) : prepared.images();
             if (!images.operation().equals(operation))
@@ -997,53 +995,77 @@ public final class NativeRelocationCoordinator {
             if(oldPlot.getBuilding()!=null&&instances.stream().anyMatch(i->ids.contains(i.id())&&"HOUSE".equals(i.nativeData().get("kind")))){var h=oldPlot.getBuilding();var offset=layout.at(h.getAnchorX(),h.getAnchorZ());projection.setBuilding(new HubPlotBuilding(h.getBuildingId(),h.getAnchorX()+offset.dx(),h.getAnchorY()+dy,h.getAnchorZ()+offset.dz(),h.resolveRotationYaw(),List.of()));}
             for(var p:oldPlot.getProps())if(ids.contains(p.getInstanceId())){var offset=layout.at(p.getAnchorX(),p.getAnchorZ());projection.addProp(new HubPlotProp(p.getInstanceId(),p.getPropId(),p.getAnchorX()+offset.dx(),p.getAnchorY()+dy,p.getAnchorZ()+offset.dz(),p.resolveRotationYaw()));}
             var location = HousingService.ClaimLocation.ofCells(world.getName(),destination,guild==null?HousingService.ClaimScope.PUBLIC:HousingService.ClaimScope.GUILD,guild,oldPlot.hasBuilding());
-            var op = services.batch(() -> {
-                var journal = services.journal().find(operation).orElseThrow();
-                if (journal.state()!=JournalService.State.PACKED || !owner.equals(journal.owner())
-                    || !images.manifestFile().equals(new SnapshotFiles.Saved(journal.snapshotRef(),journal.snapshotHash())))
-                    throw new IllegalStateException("Your packed plot changed. Open My Plots to check it.");
-                if (!services.provenance().findAll(ids).equals(instances))
-                    throw new IllegalStateException("Your packed items changed. Open My Plots to check them.");
-                services.housing().reserveRestore(slot.propertyId(),operation,actor,location);
-                // A lost commit reply can leave the reservation durable. Keep the verified files
-                // once all checks and writes have succeeded, before the database attempts commit.
-                if (prepared != null) prepared.retainPublishedFiles();
-                return journal;
-            });
-            started=true;
-            if (prepared != null) {
-                store.apply(world, after, target, prepared.writes());
-            } else {
-                store.applyRestore(world, after, target, movedPersonal);
-            }
-            Runnable compare=store.verifyMove(world,after,target,ids);
             return () -> {
+                if (prepared != null && world.isInThread()) throw new IllegalStateException("Restore reservation requires a worker");
+                var op = services.batch(() -> {
+                    var journal = services.journal().find(operation).orElseThrow();
+                    if (journal.state()!=JournalService.State.PACKED || !owner.equals(journal.owner())
+                        || !images.manifestFile().equals(new SnapshotFiles.Saved(journal.snapshotRef(),journal.snapshotHash())))
+                        throw new IllegalStateException("Your packed plot changed. Open My Plots to check it.");
+                    if (!services.provenance().findAll(ids).equals(instances))
+                        throw new IllegalStateException("Your packed items changed. Open My Plots to check them.");
+                    services.housing().reserveRestore(slot.propertyId(),operation,actor,location);
+                    // A lost commit reply can leave the reservation durable. Keep the verified files
+                    // once all checks and writes have succeeded, before the database attempts commit.
+                    if (prepared != null) prepared.retainPublishedFiles();
+                    return journal;
+                });
+                Runnable compare;
                 try {
-                    compare.run();
-                    NativePlacementTransactions.flush(world,movedBounds);
-                    PropWork.world(world, () -> {
-                        var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
-                        com.hexvane.eterniamod.production.HexRoles.restore(projection,packed,manifest.containsKey("roles")?manifest.getString("roles").getValue():null);
-                        manager.addPlot(projection);
-                        return manager.saveAsync();
-                    }).join();
-                    writePointer(store.files().resolve("baseline-"+projection.getPlotId()+".pointer"),newBaseline.file());
-                    services.batch(() -> {
-                        for(var entry:rebased)services.provenance().acknowledgeRestored(entry.getKey().id(),entry.getKey().revision(),slot.propertyId(),entry.getValue());
-                        services.journal().advance(operation,op.revision(),JournalService.State.WORLD_APPLIED);
-                        services.housing().activate(slot.propertyId(),operation);
-                        return null;
+                    compare = PropWork.world(world, () -> {
+                        if (prepared != null) {
+                            var live = HexLand.view(plugin,world).orElseThrow();
+                            var land = live.land();
+                            var reserved = services.housing().byOperationNow(owner,operation).orElseThrow();
+                            // The transaction excluded competing reservations. Ignore only this restore's own cells.
+                            var otherReservations = new HashSet<>(land.reserved());
+                            otherReservations.removeAll(destination.asSet());
+                            var unreserved = new HexClaimRules.Land(land.lattice(),land.street(),land.owners(),land.blocked(),otherReservations);
+                            if (reserved.state()!=HousingService.State.RESTORING || !reserved.propertyId().equals(slot.propertyId())
+                                || !infra.equals(plugin.getInfrastructure().world(world.getName()).orElse(null))
+                                || guild!=null && !services.guilds().membershipNow(actor).map(m -> guild.equals(m.guildId())).orElse(false)
+                                || owner.kind()==Owner.Kind.GUILD && !services.guilds().canNow(actor,owner.id(),"housing.claim")
+                                || !com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty()
+                                || !HexRelocation.check(unreserved,HexClaimCheck.kind(scope),packed,destination.cells(),anchors(live,actor,scope)).valid()
+                                || !store.readGround(world,movedBounds,mask,true).sameGround(currentGround))
+                                throw new IllegalStateException("The destination changed before your plot could be set down.");
+                            store.apply(world, after, target, prepared.writes());
+                        } else {
+                            store.applyRestore(world, after, target, movedPersonal);
+                        }
+                        return store.verifyMove(world,after,target,ids);
                     });
-                } catch (Exception failure) {
+                } catch (RuntimeException failure) {
                     NativePlacementTransactions.lock(plugin,operation);
                     throw new IllegalStateException("Restore locked for recovery; destination snapshot retained",failure);
                 }
+                return () -> {
+                    try {
+                        compare.run();
+                        NativePlacementTransactions.flush(world,movedBounds);
+                        PropWork.world(world, () -> {
+                            var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+                            com.hexvane.eterniamod.production.HexRoles.restore(projection,packed,manifest.containsKey("roles")?manifest.getString("roles").getValue():null);
+                            manager.addPlot(projection);
+                            return manager.saveAsync();
+                        }).join();
+                        writePointer(store.files().resolve("baseline-"+projection.getPlotId()+".pointer"),newBaseline.file());
+                        services.batch(() -> {
+                            for(var entry:rebased)services.provenance().acknowledgeRestored(entry.getKey().id(),entry.getKey().revision(),slot.propertyId(),entry.getValue());
+                            services.journal().advance(operation,op.revision(),JournalService.State.WORLD_APPLIED);
+                            services.housing().activate(slot.propertyId(),operation);
+                            return null;
+                        });
+                    } catch (Exception failure) {
+                        NativePlacementTransactions.lock(plugin,operation);
+                        throw new IllegalStateException("Restore locked for recovery; destination snapshot retained",failure);
+                    }
+                };
             };
         }catch(Throwable failure){
-            if (!started && failure instanceof GroundChanged changed) throw changed;
-            if (!started && failure instanceof NativeSnapshotStore.StorageBusy busy) throw busy;
-            if(started)NativePlacementTransactions.lock(plugin,operation);
-            throw new IllegalStateException(started?"Restore locked for recovery; destination snapshot retained":"Packed plot remains safe: "+failure.getMessage(),failure);
+            if (failure instanceof GroundChanged changed) throw changed;
+            if (failure instanceof NativeSnapshotStore.StorageBusy busy) throw busy;
+            throw new IllegalStateException("Packed plot remains safe: "+failure.getMessage(),failure);
         }
     }
     private static boolean overlaps(NativeSnapshotStore.Bounds a,NativeSnapshotStore.Bounds b){return a.minX()<b.maxX()&&b.minX()<a.maxX()&&a.minY()<b.maxY()&&b.minY()<a.maxY()&&a.minZ()<b.maxZ()&&b.minZ()<a.maxZ();}

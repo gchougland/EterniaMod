@@ -1,5 +1,9 @@
 # Native housing snapshots and recovery
 
+## Restoring a packed hex plot from the Claim Map
+
+The world thread checks the destination and captures its current ground. The terraform worker verifies packed custody and reserves the destination in one transaction. After that transaction closes, the world thread rechecks the reservation, permission, land and captured ground before placing any restored blocks. If the destination changed while storage was busy, the later edit stays in place. The journal enters `RECOVERY_REQUIRED`, the slot remains `RESTORING`, and the destination snapshots are retained for administrator review. A refusal before reservation leaves the property packed. The player receives success only after verification, saving and activation finish.
+
 New claims capture an immutable native baseline before players can build. The baseline spans the actual fixed world range `ChunkUtil.MIN_Y` through `ChunkUtil.HEIGHT`, including air; the outline's visual height is not a build limit. Protected road and portal columns are excluded. Existing plots without an original baseline or placed-object ownership records require migration review; their current terrain is never guessed to be the original terrain.
 
 Snapshots are stored below the plugin data directory in `housing-snapshots`. Every snapshot is flushed to disk, atomically renamed, hashed with SHA-256, read back, and passed through the native prefab serializer/deserializer before it authorizes a destructive operation. Snapshot envelopes carry explicit empty-fluid semantics because Hytale's serializer omits empty fluids. Blocks, rotation, filler, support, containers and serializable block components are preserved. The native `BlockStateInfo` location cache is rebuilt at the destination; any other nonserializable component is rejected. Never delete `.pending` files or change snapshot hashes to clear an error.

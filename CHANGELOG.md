@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- Setting down a packed plot from the Claim Map no longer makes the world wait for the plot reservation to save.
+
 - Plot names on the housing map now take less time to draw when players join.
 
 - Guilds can select a second estate on the Claim Map.

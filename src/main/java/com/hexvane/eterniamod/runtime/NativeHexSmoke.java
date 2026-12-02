@@ -115,8 +115,7 @@ final class NativeHexSmoke {
                 plugin.getRelocation().commitPrepared(world, busy, ready -> {
                     if (!ChunkSectionBlockUtil.setBlock(world, marker.x, marker.y + edits.getAndIncrement(), marker.z,
                         BlockType.getAssetMap().getAsset("Rock_Stone_Brick"), 0)) throw new IllegalStateException("Could not change busy destination");
-                    plugin.getRelocation().restoreCells(world, MIRA, Owner.player(MIRA), packedOperation, move.cells(), 0, HousingRules.Scope.PUBLIC, ready);
-                    return null;
+                    return plugin.getRelocation().applyRestoreCells(world, MIRA, Owner.player(MIRA), packedOperation, move.cells(), 0, HousingRules.Scope.PUBLIC, ready,null);
                 });
                 throw new IllegalStateException("Restore should have stopped while the ground kept changing");
             } catch (NativeRelocationCoordinator.GroundChanged expected) {
@@ -137,8 +136,8 @@ final class NativeHexSmoke {
                 plugin.getRelocation().commitPrepared(world,prepared,ready -> plugin.getRelocation()
                     .applyRestoreCells(world,MIRA,Owner.player(MIRA),packedOperation,move.cells(),0,HousingRules.Scope.PUBLIC,ready,null));
                 throw new AssertionError("A shelf that left packed custody was accepted");
-            } catch (java.util.concurrent.CompletionException expected) {
-                if (!expected.getCause().getMessage().contains("Your packed items changed")
+            } catch (IllegalStateException expected) {
+                if (!expected.getMessage().contains("Your packed items changed")
                     || services.housing().slot(move.plot()).orElseThrow().state()!=HousingService.State.PACKED
                     || services.journal().find(packedOperation).orElseThrow().state()!=com.hexvane.eterniamod.domain.JournalService.State.PACKED)
                     throw expected;
@@ -155,6 +154,33 @@ final class NativeHexSmoke {
             });
             prepared = plugin.getRelocation().prepareRestore(packedOperation, world, move.cells(), 0);
         }
+        if ("restore-late-edit".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            var brick = BlockType.getAssetMap().getAsset("Rock_Stone_Brick");
+            try {
+                plugin.getRelocation().commitPrepared(world,prepared,ready -> {
+                    var reserve = plugin.getRelocation().applyRestoreCells(world,MIRA,Owner.player(MIRA),packedOperation,move.cells(),0,HousingRules.Scope.PUBLIC,ready,null);
+                    return () -> {
+                        PropWork.world(world, () -> {
+                            if (!ChunkSectionBlockUtil.setBlock(world,marker.x,marker.y,marker.z,brick,0))
+                                throw new AssertionError("Could not edit the restore site");
+                            return null;
+                        });
+                        return reserve.get();
+                    };
+                });
+                throw new AssertionError("Late terrain edit was overwritten");
+            } catch (IllegalStateException expected) {
+                var services = plugin.getServices();
+                if (services.housing().slot(move.plot()).orElseThrow().state()!=HousingService.State.RESTORING
+                    || services.journal().find(packedOperation).orElseThrow().state()!=com.hexvane.eterniamod.domain.JournalService.State.RECOVERY_REQUIRED
+                    || !"PACKED".equals(services.provenance().find(move.shelf()).orElseThrow().state())
+                    || !PropWork.world(world, () -> brick.equals(ChunkSectionBlockUtil.blockType(world,marker))
+                        && EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(move.plot())==null))
+                    throw expected;
+            }
+            plugin.getLogger().atInfo().log("ETERNIA_NATIVE_RESTORE_LATE_EDIT_PASS");
+            return;
+        }
         var attempts = new java.util.concurrent.atomic.AtomicInteger();
         Runnable finish = plugin.getRelocation().commitPrepared(world, prepared, ready -> {
             int attempt = attempts.getAndIncrement();
@@ -166,7 +192,35 @@ final class NativeHexSmoke {
                 world.getChunkStore().getStore().ensureAndGetComponent(section,
                     com.hypixel.hytale.server.core.universe.world.storage.ChunkStore.REGISTRY.getNonTickingComponentType());
             }
-            return plugin.getRelocation().applyRestoreCells(world,MIRA,Owner.player(MIRA),packedOperation,move.cells(),0,HousingRules.Scope.PUBLIC,ready,null);
+            var reserve = plugin.getRelocation().applyRestoreCells(world,MIRA,Owner.player(MIRA),packedOperation,move.cells(),0,HousingRules.Scope.PUBLIC,ready,null);
+            if (!changeGround) return reserve;
+            return () -> {
+                // Model a second account holding storage while a world callback is due.
+                var holding = new CompletableFuture<Void>();
+                var release = new CompletableFuture<Void>();
+                var holder = CompletableFuture.runAsync(() -> plugin.getServices().store().transaction(tx -> {
+                    holding.complete(null);
+                    release.orTimeout(10,java.util.concurrent.TimeUnit.SECONDS).join();
+                    return null;
+                }));
+                holding.orTimeout(10,java.util.concurrent.TimeUnit.SECONDS).join();
+                var worker = Thread.currentThread();
+                var heartbeat = CompletableFuture.runAsync(() -> {
+                    long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+                    try {
+                        while (java.util.Arrays.stream(worker.getStackTrace()).noneMatch(f ->
+                            f.getClassName().endsWith(".BatchedStore") && f.getMethodName().equals("batch"))) {
+                            if (System.nanoTime() > deadline) throw new AssertionError("Restore never waited on storage");
+                            java.util.concurrent.locks.LockSupport.parkNanos(1_000_000);
+                        }
+                        CompletableFuture.runAsync(() -> {
+                            if (!world.isInThread()) throw new AssertionError("World heartbeat ran elsewhere");
+                        },world).orTimeout(4,java.util.concurrent.TimeUnit.SECONDS).join();
+                    } finally { release.complete(null); }
+                });
+                try { return reserve.get(); }
+                finally { release.complete(null); heartbeat.join(); holder.join(); }
+            };
         });
         if ("restore-save-failure".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
             var files = NativePlacementTransactions.snapshots(plugin).files();
@@ -413,8 +467,28 @@ final class NativeHexSmoke {
 
     private static Set<UUID> entityIds(World world, HubPlotRecord plot) {
         var ids = new HashSet<UUID>();
-        for (var ref : NativeSnapshotStore.entities(world, NativeRelocationCoordinator.bounds(plot), ColumnMask.of(plot.getCells())))
+        var bounds = NativeRelocationCoordinator.bounds(plot);
+        var mask = ColumnMask.of(plot.getCells());
+        for (var ref : NativeSnapshotStore.entities(world, bounds, mask))
             ids.add(ref.getStore().getComponent(ref, com.hypixel.hytale.server.core.entity.UUIDComponent.getComponentType()).getUuid());
+        // With no player nearby the engine may already have parked the furniture in its saved section.
+        var chunks = world.getChunkStore().getStore();
+        for (int x = Math.floorDiv(bounds.minX(),32); x <= Math.floorDiv(bounds.maxX()-1,32); x++)
+            for (int y = Math.floorDiv(bounds.minY(),32); y <= Math.floorDiv(bounds.maxY()-1,32); y++)
+                for (int z = Math.floorDiv(bounds.minZ(),32); z <= Math.floorDiv(bounds.maxZ()-1,32); z++) {
+                    var section = ChunkSectionBlockUtil.sectionRefAt(world,x*32,y*32,z*32);
+                    if (section == null) continue;
+                    var entities = chunks.getComponent(section,com.hypixel.hytale.server.core.universe.world.chunk.section.EntitySection.getComponentType());
+                    if (entities == null) continue;
+                    for (var holder : entities.getEntityHolders()) {
+                        var transform = holder.getComponent(com.hypixel.hytale.server.core.modules.entity.component.TransformComponent.getComponentType());
+                        if (transform == null) continue;
+                        var p = transform.getPosition();
+                        if (!bounds.contains(p.x,p.y,p.z) || !mask.contains((int)Math.floor(p.x),(int)Math.floor(p.z))) continue;
+                        var id = holder.getComponent(com.hypixel.hytale.server.core.entity.UUIDComponent.getComponentType()).getUuid();
+                        if (!ids.add(id)) throw new IllegalStateException("Duplicate restored entity " + id);
+                    }
+                }
         return ids;
     }
 

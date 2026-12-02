@@ -224,18 +224,17 @@ public final class NativeClaimCoordinator {
                                 "Your packed plot could not be loaded. It is still packed."), null);
                         }
                         try {
-                            Supplier<HexCommitResult> finish = plugin.getRelocation().commitPrepared(world, images, ready -> {
+                            return plugin.getRelocation().commitPrepared(world, images, ready -> {
                                 var verdict = HexClaimCheck.validate(plugin,world,cells.cells(),current);
                                 if (!verdict.valid()) return () -> HexCommitResult.refused(verdict);
                                 var packed = current.slot();
-                                var save = plugin.getRelocation().applyRestoreCells(world,actor,current.owner(),packed.operationId(),
+                                var reserve = plugin.getRelocation().applyRestoreCells(world,actor,current.owner(),packed.operationId(),
                                     cells,groundY(world,player,cells),current.scope(),ready,outcome.shaped() ? outcome.level() : null);
                                 return () -> {
-                                    save.run();
+                                    reserve.get().run();
                                     return restored(packed.propertyId(),verdict);
                                 };
                             });
-                            return finish.get();
                         } catch (NativeRelocationCoordinator.GroundChanged busy) {
                             return HexCommitResult.failed(HexPlotText.plots("claim.restoreFailed",
                                 "Your home could not be set down here: {reason}", "reason", busy.getMessage()), account.slot().propertyId().toString());
