@@ -101,6 +101,7 @@ final class StationVisuals {
         s.x = prop.getAnchorX(); s.y = prop.getAnchorY(); s.z = prop.getAnchorZ();
         s.yaw = prop.resolveRotationYaw();
         s.located = true;
+        runtime.indexLocation(s);
     }
 
     void locate(World world, Station s) {

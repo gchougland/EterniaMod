@@ -11,6 +11,32 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class ProductionConcurrencyTest {
+    @Test void interactionsFollowStationBoundsThroughMovesAndPacking() {
+        var locations = new StationLocations();
+        var layout = new Professions(getClass().getClassLoader()).get("farmer").layout();
+        var station = new ProductionRuntime.Station(new ProductionStore.StationRow());
+        station.row.world = "housing";
+        station.x = -32;
+        station.y = 10;
+        station.z = 32;
+        locations.place(station, layout);
+        for (int dx : new int[] {-layout.radius(), layout.radius()}) {
+            for (int dz : new int[] {-layout.radius(), layout.radius()}) {
+                assertSame(station, locations.at("housing", -32 + dx, 10 - layout.depth() - 2, 32 + dz));
+                assertSame(station, locations.at("housing", -32 + dx, 10 + layout.height(), 32 + dz));
+            }
+        }
+        assertNull(locations.at("housing", -32 + layout.radius() + 1, 10, 32));
+        assertNull(locations.at("housing", -32, 10 + layout.height() + 1, 32));
+        station.row.world = "another";
+        station.x = 80;
+        locations.place(station, layout);
+        assertNull(locations.at("housing", -32, 10, 32));
+        assertSame(station, locations.at("another", 80, 10, 32));
+        locations.remove(station);
+        assertNull(locations.at("another", 80, 10, 32));
+    }
+
     @Test void milestoneUpgradeLeavesStationAvailableWhileItWaitsForThePlot() throws Exception {
         var store = new ProductionStore(new InMemoryStore());
         var row = new ProductionStore.StationRow();

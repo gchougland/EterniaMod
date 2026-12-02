@@ -126,6 +126,8 @@
 
 ### Fixed
 
+- Working a production station now checks only stations near the block you use.
+
 - The housing world can keep running while a new plot reservation is saved.
 
 - Decoration and station previews stay ready while you aim at a valid spot on your plot.

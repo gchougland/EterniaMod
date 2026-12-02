@@ -44,6 +44,7 @@ public final class ProductionRuntime implements AutoCloseable {
     final Professions professions;
     final StationVisuals visuals;
     private final ProductionStore store;
+    private final StationLocations locations = new StationLocations();
     private final Map<UUID, Station> stations = new ConcurrentHashMap<>();
     private final Map<UUID, PlotState> plots = new ConcurrentHashMap<>();
     private final Random random = new Random();
@@ -175,13 +176,15 @@ public final class ProductionRuntime implements AutoCloseable {
 
     /** The placed station whose space holds this block, or null. */
     public Station at(World world, int x, int y, int z) {
-        for (Station s : stations.values()) {
-            if (!s.row.placed || !s.located || !world.getName().equals(s.row.world)) continue;
-            var layout = profession(s).layout();
-            if (Math.abs(x - s.x) <= layout.radius() && Math.abs(z - s.z) <= layout.radius()
-                && y >= s.y - layout.depth() - 2 && y <= s.y + layout.height()) return s;
-        }
-        return null;
+        return locations.at(world.getName(), x, y, z);
+    }
+
+    void indexLocation(Station located) {
+        stations.computeIfPresent(located.id(), (id, current) -> {
+            if (current == located && current.located && current.row.placed)
+                locations.place(current, profession(current).layout());
+            return current;
+        });
     }
 
     public Mods mods(Station s) {
@@ -250,6 +253,7 @@ public final class ProductionRuntime implements AutoCloseable {
             s.row.world = world.getName();
             s.row.placed = true;
             s.row.tierShown = 1;
+            runtime.locations.remove(s);
             s.located = false;
             s.dirty = true;
         }
@@ -267,6 +271,7 @@ public final class ProductionRuntime implements AutoCloseable {
         if (s == null) return;
         synchronized (s) {
             if (!world.getName().equals(s.row.world)) return;
+            runtime.locations.remove(s);
             s.row.placed = false;
             s.located = s.running = s.pulse = s.veinFlash = false;
             s.golden = 0;
@@ -588,7 +593,13 @@ public final class ProductionRuntime implements AutoCloseable {
     public java.util.concurrent.CompletableFuture<Void> forgetPlayer(UUID player, Set<UUID> properties) {
         String owner = Owner.player(player).key();
         return java.util.concurrent.CompletableFuture.runAsync(() -> {
-            stations.values().removeIf(s -> owner.equals(s.row.owner));
+            stations.forEach((id, station) -> {
+                if (owner.equals(station.row.owner)) stations.computeIfPresent(id, (key, current) -> {
+                    if (current != station || !owner.equals(current.row.owner)) return current;
+                    locations.remove(current);
+                    return null;
+                });
+            });
             properties.forEach(plots::remove);
         }, worker);
     }
