@@ -20,7 +20,7 @@ public final class BatchedStore implements TransactionalStore {
     private long generation;
     private final Map<String,CommittedRows> committed = new ConcurrentHashMap<>();
 
-    /** Single-authority world protection index. Seed at startup, then publish only committed writes.
+    /** Single-authority world protection index in ascending row key order. Seed at startup, then publish only committed writes.
      * Unlike display read views, this has no TTL, background refresh, or database access on a hit.
      * External writers to eternia_records are unsupported by the store's single-server contract. */
     public synchronized Supplier<List<Row>> committedRows(String namespace) {

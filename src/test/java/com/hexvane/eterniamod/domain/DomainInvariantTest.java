@@ -179,6 +179,8 @@ class DomainInvariantTest {
         guilds.defineRole(leader,new GuildService.Role("collector","Collector",45,Set.of(collect)));
         guilds.assignRole(leader,member,"collector");
         assertTrue(guilds.canNow(member,guild,collect));
+        assertTrue(com.hexvane.eterniamod.housing.HousingAccess.canUseStationNow(services,owner,plot,member,collect));
+        assertFalse(com.hexvane.eterniamod.housing.HousingAccess.canUseStationNow(services,owner,plot,member,GuildService.BOOST_STATIONS));
         assertTrue(com.hexvane.eterniamod.housing.HousingAccess.canUseStation(services,owner,plot,member,collect));
         assertFalse(guilds.can(member,guild,GuildService.BOOST_STATIONS));
         assertFalse(com.hexvane.eterniamod.housing.HousingAccess.canManageStations(services,owner,plot,member));
@@ -187,6 +189,7 @@ class DomainInvariantTest {
         assertTrue(guilds.can(member,guild,collect));
         guilds.defineRole(leader,new GuildService.Role("collector","Collector",45,Set.of("housing.prop.place")));
         assertEquals(0,guilds.grantProductionCollecting());
+        assertFalse(com.hexvane.eterniamod.housing.HousingAccess.canUseStationNow(services,owner,plot,member,collect));
         assertFalse(com.hexvane.eterniamod.housing.HousingAccess.canUseStation(services,owner,plot,member,collect));
     }
 

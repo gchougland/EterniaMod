@@ -1,6 +1,7 @@
 package com.hexvane.eterniamod.production;
 
 import com.hexvane.eterniamod.domain.*;
+import com.hexvane.eterniamod.housing.HousingAccess;
 import com.hexvane.eterniamod.persistence.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -207,6 +208,7 @@ class ProductionConcurrencyTest {
                 refresh.get(2, TimeUnit.SECONDS);
                 pool.submit(() -> {
                     assertTrue(hud.visible(visitor));
+                    assertTrue(HousingAccess.canUseStationNow(services, visitor.owner(), visitor.plot(), player, GuildService.BOOST_STATIONS));
                     synchronized (station) { row.progress.level = 7; station.dirty = true; }
                 }).get(2, TimeUnit.SECONDS);
                 release.countDown();
@@ -214,6 +216,7 @@ class ProductionConcurrencyTest {
                 refresh.get(5, TimeUnit.SECONDS);
                 assertTrue(hud.visible(visitor));
                 services.journal().prepare(UUID.randomUUID(), "MOVE", Owner.guild(guild.id()), row.plot.toString());
+                assertFalse(HousingAccess.canUseStationNow(services, visitor.owner(), visitor.plot(), player, GuildService.BOOST_STATIONS));
                 assertFalse(services.batch(() -> com.hexvane.eterniamod.housing.HousingAccess.canManageStations(
                     services, Owner.guild(guild.id()), row.plot, player)));
                 hud.refresh(services);

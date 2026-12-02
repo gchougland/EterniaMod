@@ -80,6 +80,11 @@ public final class HousingAccess {
         return allowed(services, owner, property, player, capability, false, false);
     }
 
+    public static boolean canUseStationNow(EterniaServices services, Owner owner, UUID property, UUID player, String guildCapability) {
+        if (!needsStationAccessCheck(owner, player) || lockedNow(services, owner, property)) return false;
+        return permittedNow(services, owner, player, owner.kind() == Owner.Kind.GUILD ? guildCapability : "housing.prop.place");
+    }
+
     public static boolean canPreviewPacking(EterniaServices services, Owner owner, UUID property, UUID player) {
         return owner != null && !lockedNow(services, owner, property) && permittedNow(services,owner,player,HousingCustody.PACK);
     }

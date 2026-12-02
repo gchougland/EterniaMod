@@ -62,7 +62,6 @@ public final class ProductionRuntime implements AutoCloseable {
     final StationHudAccess hudAccess = new StationHudAccess();
     private final ScheduledExecutorService accessWorker = Executors.newSingleThreadScheduledExecutor(
         Thread.ofPlatform().daemon(true).name("eternia-station-access").factory());
-    private final Set<UUID> pendingUses = ConcurrentHashMap.newKeySet();
     private final Set<Station> queuedStations = ConcurrentHashMap.newKeySet();
     private final Set<PlotState> queuedPlots = ConcurrentHashMap.newKeySet();
 
@@ -205,7 +204,7 @@ public final class ProductionRuntime implements AutoCloseable {
 
     public static long today() { return Math.floorDiv(System.currentTimeMillis(), 86_400_000L); }
 
-    /** Check a real interaction separately from the HUD. Never pass a native plot or player to a database worker. */
+    /** Check each interaction against the committed plot and role on the owning world thread. */
     void checkUse(World world, Station s, PlayerRef player, java.util.function.Consumer<Boolean> result) {
         checkUse(world, s, player, "housing.prop.place", result);
     }
@@ -213,41 +212,12 @@ public final class ProductionRuntime implements AutoCloseable {
     void checkUse(World world, Station s, PlayerRef player, String guildCapability, java.util.function.Consumer<Boolean> result) {
         if (!running() || !s.row.placed) return;
         UUID actor = player.getUuid();
-        if (Owner.player(actor).key().equals(s.row.owner)) { result.accept(true); return; }
         UUID property = s.row.plot;
         var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
         var plot = property == null ? null : manager.getPlot(property);
         Owner owner = plot == null ? null : HousingAccess.owner(plot);
-        if (!HousingAccess.needsStationAccessCheck(owner, actor)) { result.accept(false); return; }
-        if (!pendingUses.add(actor)) {
-            player.sendMessage(com.hypixel.hytale.server.core.Message.raw("Your station request is still being checked."));
-            return;
-        }
-        try {
-            accessWorker.execute(() -> {
-                boolean dispatched = false;
-                try {
-                    if (!running()) return;
-                    boolean allowed = plugin.getServices().batch(() ->
-                        HousingAccess.canUseStation(plugin.getServices(), owner, property, actor, guildCapability));
-                    if (!running() || !world.isAlive()) return;
-                    world.execute(() -> {
-                        try {
-                            if (!running() || !world.isAlive() || !world.isInThread()) return;
-                            var current = manager.getPlot(property);
-                            if (current != null && s.row.placed && property.equals(s.row.plot)
-                                && world.getName().equals(s.row.world) && owner.equals(HousingAccess.owner(current))) result.accept(allowed);
-                        } finally { pendingUses.remove(actor); }
-                    });
-                    dispatched = true;
-                } catch (RuntimeException failure) {
-                    if (running()) {
-                        player.sendMessage(com.hypixel.hytale.server.core.Message.raw("Station access could not be checked. Please try again."));
-                        plugin.getLogger().atWarning().withCause(failure).log("Station interaction access check failed");
-                    }
-                } finally { if (!dispatched) pendingUses.remove(actor); }
-            });
-        } catch (java.util.concurrent.RejectedExecutionException closing) { pendingUses.remove(actor); }
+        result.accept(owner != null && owner.key().equals(s.row.owner) && world.getName().equals(s.row.world)
+            && HousingAccess.canUseStationNow(plugin.getServices(), owner, property, actor, guildCapability));
     }
 
     // ---- placing and packing ----

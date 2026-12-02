@@ -62,7 +62,16 @@ public final class HousingService extends DomainSupport {
 
     private Optional<TransactionalStore.Row> committedSlotRow(UUID propertyId) {
         String key = propertyId.toString();
-        for (var row : reservedGround.get()) if (row.key().equals(key)) return Optional.of(row);
+        var rows = reservedGround.get();
+        int low = 0, high = rows.size() - 1;
+        while (low <= high) {
+            int mid = (low + high) >>> 1;
+            var row = rows.get(mid);
+            int order = row.key().compareTo(key);
+            if (order == 0) return Optional.of(row);
+            if (order < 0) low = mid + 1;
+            else high = mid - 1;
+        }
         return Optional.empty();
     }
 
