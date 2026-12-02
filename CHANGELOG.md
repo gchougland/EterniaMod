@@ -142,6 +142,8 @@
 
 ### Fixed
 
+- A random trip that times out can no longer move you later. Failed trips confirm when your Coins or free trip have been returned.
+
 - Guild emblems use less texture space in the Guild and Friends menus.
 
 - Menus discard pending updates when the layout changes or you travel to another world.

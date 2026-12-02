@@ -65,6 +65,7 @@ public final class RandomTeleport {
         var area = area(plugin, worldId);
         String name = WorldDisplayNames.name(worldId);
         // Refuse before searching when the player cannot pay, so nobody makes the server explore for nothing.
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
         CompletableFuture.supplyAsync(() -> {
             long price = plugin.getServices().travel().randomPrice(id);
             if (price > 0 && plugin.getServices().economy().balance(Owner.player(id)).available() < price)
@@ -72,20 +73,28 @@ public final class RandomTeleport {
             return price;
         }, WORK.get()).thenCompose(price -> {
             player.sendMessage(Message.raw("Looking for a quiet spot in " + name + "…"));
-            return search(plugin, world, area, new Random(), 0);
+            return search(plugin, world, area, new Random(), 0, deadline);
         }).thenCompose(spot -> {
             if (spot == null) throw new CompletionException(new IllegalStateException("No dry land turned up this time. Try again."));
+            return TravelLanding.load(world,spot,1).thenApply(loaded -> spot);
+        }).orTimeout(90, TimeUnit.SECONDS).thenCompose(spot -> {
             String attempt = UUID.randomUUID().toString();
             return CompletableFuture.supplyAsync(() -> plugin.getServices().travel().chargeRandom(id, attempt), WORK.get())
-                .thenCompose(paid -> plugin.getTravel().placeInSameWorld(player, ref, world, spot).orTimeout(30, TimeUnit.SECONDS)
-                    .handle((ok, error) -> {
-                        if (error != null || !Boolean.TRUE.equals(ok)) {
-                            WORK.get().execute(() -> { try { plugin.getServices().travel().refundRandom(id, attempt); } catch (RuntimeException ignored) {} });
-                            throw new CompletionException(new IllegalStateException("The trip did not work, so nothing was taken. Try again."));
+                .thenCompose(paid -> queuedMove(world, () -> plugin.getTravel().placePreparedRandom(player,ref,world,spot),
+                    new CompletableFuture<Boolean>().completeOnTimeout(false,30,TimeUnit.SECONDS))
+                    .handle((ok,error) -> error == null && Boolean.TRUE.equals(ok))
+                    .thenApplyAsync(moved -> {
+                        if (!moved) {
+                            try { plugin.getServices().travel().refundRandom(id, attempt); }
+                            catch (RuntimeException failure) {
+                                plugin.getLogger().atSevere().withCause(failure).log("Could not refund random trip %s",attempt);
+                                throw new IllegalStateException("Your trip failed and the refund could not be confirmed. Please contact staff.");
+                            }
+                            throw new IllegalStateException("The trip did not work. Your Coins or free trip have been returned.");
                         }
                         return paid;
-                    }));
-        }).orTimeout(90, TimeUnit.SECONDS).whenComplete((paid, error) -> {
+                    },WORK.get()));
+        }).whenComplete((paid, error) -> {
             SEARCHING.remove(id);
             if (error != null) {
                 Throwable cause = error; while (cause.getCause() != null && (cause instanceof CompletionException || cause instanceof ExecutionException)) cause = cause.getCause();
@@ -99,16 +108,30 @@ public final class RandomTeleport {
         });
     }
 
+    /** Only the winning world callback may move the player. Expiry cannot race a move already in progress. */
+    static CompletableFuture<Boolean> queuedMove(Executor world, java.util.function.BooleanSupplier move, CompletableFuture<Boolean> gate) {
+        var result = new CompletableFuture<Boolean>();
+        gate.thenAccept(allowed -> { if (!allowed) result.complete(false); });
+        try {
+            world.execute(() -> {
+                if (!gate.complete(true)) return;
+                try { result.complete(move.getAsBoolean()); }
+                catch (RuntimeException failure) { result.completeExceptionally(failure); }
+            });
+        } catch (RuntimeException rejected) { gate.complete(false); }
+        return result;
+    }
+
     /** One try: a random chunk inside the area, loaded without ticking, then the best of several columns in it. */
-    private static CompletableFuture<Vector3d> search(EterniaModPlugin plugin, World world, WorldBorders.Border area, Random random, int tries) {
-        if (tries >= CHUNKS) return CompletableFuture.completedFuture(null);
+    private static CompletableFuture<Vector3d> search(EterniaModPlugin plugin, World world, WorldBorders.Border area, Random random, int tries, long deadline) {
+        if (tries >= CHUNKS || System.nanoTime() - deadline >= 0) return CompletableFuture.completedFuture(null);
         int reach = Math.max(1, area.radius() - MARGIN);
         int x = area.centerX() + random.nextInt(-reach, reach + 1), z = area.centerZ() + random.nextInt(-reach, reach + 1);
         int cx = Math.floorDiv(x, 32), cz = Math.floorDiv(z, 32);
         return world.getChunkStore().getChunkReferenceAsync(ChunkUtil.indexChunk(cx, cz), GetChunkFlags.NONE)
             .thenCompose(chunk -> onWorld(world, () -> columns(world, area, cx, cz, random)))
             .thenCompose(candidates -> tryColumns(plugin, world, candidates, 0))
-            .thenCompose(spot -> spot != null ? CompletableFuture.completedFuture(spot) : search(plugin, world, area, random, tries + 1));
+            .thenCompose(spot -> spot != null ? CompletableFuture.completedFuture(spot) : search(plugin, world, area, random, tries + 1, deadline));
     }
 
     /** Random columns of the chunk that lie inside the area, each with its top block. */
