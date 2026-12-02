@@ -130,6 +130,7 @@ public final class PlotTerraformer {
             }
             Outcome done = outcome;
             NativeSnapshotStore.Snapshot copy = undo == null ? null : undo[0];
+            boolean discardCopy = true;
             try {
                 T result;
                 try {
@@ -137,10 +138,10 @@ public final class PlotTerraformer {
                     Q ready = background.apply(prepared);
                     result = commitWhenReady(world, () -> commit.apply(ready));
                 }
-                catch (RuntimeException failure) { putBack(world, request, copy); throw failure; }
-                if (kept != null && !kept.test(result)) putBack(world, request, copy);
+                catch (RuntimeException failure) { discardCopy = putBack(world, request, copy); throw failure; }
+                if (kept != null && !kept.test(result)) discardCopy = putBack(world, request, copy);
                 return result;
-            } finally { forget(copy); }
+            } finally { if (discardCopy) forget(copy); }
         }, JOBS.get());
     }
 
@@ -157,18 +158,20 @@ public final class PlotTerraformer {
     }
 
     /** Puts the land back from the copy taken just before shaping, when the claim did not go through. Background thread. */
-    private void putBack(World world, Request request, NativeSnapshotStore.Snapshot undo) {
-        if (undo == null) return;
+    private boolean putBack(World world, Request request, NativeSnapshotStore.Snapshot undo) {
+        if (undo == null) return true;
         try {
             var store = com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.snapshots(plugin);
             on(world, () -> { store.apply(world, undo, undo.bounds().origin()); return null; });
             plugin.getLogger().atInfo().log("Plot terraform for %s was put back, because the claim did not go through", request.cells());
+            return true;
         } catch (RuntimeException failure) {
-            plugin.getLogger().atWarning().withCause(failure).log("Plot terraform for %s could not be put back after the claim did not go through", request.cells());
+            plugin.getLogger().atWarning().withCause(failure).log("Could not restore terrain in %s for %s. Kept the recovery copy %s", world.getName(), request.cells(), undo.file().reference());
+            return false;
         }
     }
 
-    /** Deletes the land copy once the job is over, whatever happened. */
+    /** Deletes a copy after a successful claim or restore. */
     private void forget(NativeSnapshotStore.Snapshot copy) {
         if (copy == null) return;
         try {
@@ -235,7 +238,10 @@ public final class PlotTerraformer {
         // Columns that change height, and claimed columns with plants or rubble to clear even where the height stays.
         for (int i = 0; i < grid.size(); i++) if (target[i] != TerraformField.UNKNOWN && (target[i] != grid.natural[i] || grid.role[i] == TerraformField.OWN && survey.growth[i])) changing.add(i);
         if (!on(world, stillWanted)) return Outcome.none(settings.mode(), "no longer wanted");
-        if (undo != null) undo[0] = copyBeforeWriting(world, grid, target, changing);
+        if (undo != null) {
+            if (changing.isEmpty()) return Outcome.none(settings.mode(), "no terrain changes");
+            undo[0] = copyBeforeWriting(world, grid, target, changing);
+        }
         for (var slice : slices(changing, settings.maxColumnsPerTick())) on(world, () -> {
             var sel = new BlockSelection();
             sel.setPosition(0, 0, 0);
@@ -272,16 +278,14 @@ public final class PlotTerraformer {
         var store = com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.snapshots(plugin);
         for (int attempt = 1; ; attempt++) {
             try {
-                return on(world, () -> {
-                    try { return store.save("terraform-undo-" + UUID.randomUUID() + ".json", bounds, store.capture(world, bounds, Set.of(), false, false)); }
-                    catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
-                });
+                var terrain = on(world, () -> store.capture(world, bounds, Set.of(), false, false));
+                return store.save("terraform-undo-" + UUID.randomUUID() + ".json", bounds, terrain);
+            } catch (java.io.IOException failure) {
+                throw new java.io.UncheckedIOException("Could not save the terrain before shaping", failure);
             } catch (RuntimeException e) {
                 Throwable cause = e instanceof java.util.concurrent.CompletionException && e.getCause() != null ? e.getCause() : e;
                 if (!(cause instanceof NativeSnapshotStore.StorageBusy) || attempt >= COMMIT_RETRIES) {
-                    // Levelling still goes ahead; only the putting back after a failed claim is lost.
-                    plugin.getLogger().atWarning().withCause(cause).log("Plot terraform could not copy the land first; it cannot be put back if the claim fails");
-                    return null;
+                    throw e;
                 }
             }
             sleep(COMMIT_WAIT_MS);

@@ -122,6 +122,8 @@
 
 ### Fixed
 
+- If the server cannot save the original hillside before shaping a new plot, it leaves the ground as it is.
+
 - If a hexagon expansion would cost more than you confirmed, the Claim Map asks you to review the new price.
 
 - Adding a hexagon now handles payment in the background. An interrupted expansion keeps your choice of house or production hexagon when it finishes saving.
