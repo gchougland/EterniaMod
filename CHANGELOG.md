@@ -96,6 +96,8 @@
 
 ### Changed
 
+- Four housing catalog icons now use less texture space.
+
 - Joining the server now checks your unfinished item deliveries without searching through everyone's delivery history.
 
 - Corn Buddy now costs 750 Crowns in the Crown Store.
