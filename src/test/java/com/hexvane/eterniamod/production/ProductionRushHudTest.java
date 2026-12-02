@@ -4,6 +4,18 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ProductionRushHudTest {
+    @Test void leavingAndReturningDuringRushStartsWithAnEmptyTracker() {
+        var player = java.util.UUID.randomUUID();
+        var view = ProductionHud.view(player);
+        view.worked(new ProductionRuntime.Station(new ProductionStore.StationRow()), 10, 1000);
+        view.slots = java.util.List.of(new ProductionHud.Slot("Mine Shaft", "Full", 1, true));
+        ProductionHud.forget(player);
+        var returned = ProductionHud.view(player);
+        assertEquals(-1, returned.rushWidth(1100));
+        assertEquals(0, returned.slots.size());
+        ProductionHud.forget(player);
+    }
+
     @Test void refreshFollowsLastWorkedStationUntilSixSecondsAfterLastHit() {
         var mine = new ProductionRuntime.Station(new ProductionStore.StationRow());
         var farm = new ProductionRuntime.Station(new ProductionStore.StationRow());

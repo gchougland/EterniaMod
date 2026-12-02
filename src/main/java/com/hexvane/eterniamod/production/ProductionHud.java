@@ -8,6 +8,7 @@ import com.hexvane.eterniamod.ui.UiAnchors;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.entity.entities.player.hud.CustomUIHud;
+import com.hypixel.hytale.server.core.event.events.player.RemovedPlayerFromWorldEvent;
 import com.hypixel.hytale.server.core.ui.builder.UICommandBuilder;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.World;
@@ -66,6 +67,15 @@ final class ProductionHud extends CustomUIHud {
     static View view(UUID player) { return VIEWS.computeIfAbsent(player, id -> new View()); }
 
     static void forget(UUID player) { VIEWS.remove(player); }
+
+    static void departed(RemovedPlayerFromWorldEvent event) {
+        var holder = event.getHolder();
+        PlayerRef player = holder.getComponent(PlayerRef.getComponentType());
+        if (player == null) return;
+        forget(player.getUuid());
+        Player component = holder.getComponent(Player.getComponentType());
+        if (component != null) component.getHudManager().removeCustomHud(player, ID);
+    }
 
     static void haul(PlayerRef player, String number, String note, String word, double seconds) {
         View v = view(player.getUuid());

@@ -207,6 +207,7 @@
 - Packing a production station stops it immediately, including when you pack the whole plot or sell its hexagon.
 
 - The Rush bar follows the station you are working, even when other stations are nearby.
+- Leaving a world clears its station tracker and Rush bar.
 
 - Portals offer random travel only within the survival world you are visiting.
 
