@@ -37,6 +37,18 @@ public final class StationProgress {
     public int harvestLeft;
     /** 0 to 1. Filled by hand work, drains on its own. */
     public double rush;
+    public long workDay;
+    public int dailyPresses;
+
+    public int pressesOn(long day) { return day == workDay ? dailyPresses : 0; }
+
+    public boolean recordWork(ProductionRules rules, long day) {
+        int used = pressesOn(day);
+        if (used >= rules.dailyEnergy()) return false;
+        workDay = day;
+        dailyPresses = used + 1;
+        return true;
+    }
     public double frenzySeconds;
     public boolean full;
 
@@ -47,7 +59,7 @@ public final class StationProgress {
         System.arraycopy(tools, 0, c.tools, 0, 4);
         c.talents.addAll(talents); c.reshuffles = reshuffles; c.finds.addAll(finds); c.waitingFinds.addAll(waitingFinds);
         c.cycles = cycles; c.cycleSeconds = cycleSeconds; c.veinLeft = veinLeft; c.harvestLeft = harvestLeft; c.rush = rush;
-        c.frenzySeconds = frenzySeconds; c.full = full;
+        c.frenzySeconds = frenzySeconds; c.full = full; c.workDay = workDay; c.dailyPresses = dailyPresses;
         return c;
     }
 }

@@ -156,7 +156,7 @@ final class ProductionHud extends CustomUIHud {
         }
         c.set("#ProdRush.Visible", rushWidth >= 0);
         if (rushWidth >= 0) {
-            c.set("#RushEnergy.TextSpans", Message.raw("Energy " + v.energy));
+            c.set("#RushEnergy.TextSpans", Message.raw("Uses left today: " + v.energy));
             c.setObject("#RushFill.Anchor", UiAnchors.size(rushWidth, 8));
         }
         for (int i = 0; i < SLOTS; i++) {

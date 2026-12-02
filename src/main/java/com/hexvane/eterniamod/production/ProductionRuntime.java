@@ -177,7 +177,8 @@ public final class ProductionRuntime implements AutoCloseable {
 
     public Mods mods(Station s) {
         PlotState plot = s.row.plot == null ? null : plot(s.row.plot);
-        return Professions.mods(rules, profession(s), s.row.progress, plot == null ? null : plot.row.plot.estate, 1);
+        return Professions.mods(rules, profession(s), s.row.progress, plot == null ? null : plot.row.plot.estate,
+            1 + s.row.progress.pressesOn(today()) / 100.0);
     }
 
     public static long today() { return Math.floorDiv(System.currentTimeMillis(), 86_400_000L); }
@@ -381,8 +382,11 @@ public final class ProductionRuntime implements AutoCloseable {
         PlotState plot = plot(s.row.plot);
         double goods;
         synchronized (plot) {
-            if (!plot.row.plot.spendEnergy(rules, today())) return 0;
-            synchronized (s) { goods = ProductionMath.handWork(rules, s.row.progress, mods(s)); s.dirty = true; }
+            synchronized (s) {
+                if (!s.row.progress.recordWork(rules, today())) return 0;
+                goods = ProductionMath.handWork(rules, s.row.progress, mods(s));
+                s.dirty = true;
+            }
             deal(plot, s);
             plot.row.plot.progress("hand", 1);
             plot.dirty = true;
@@ -391,8 +395,7 @@ public final class ProductionRuntime implements AutoCloseable {
     }
 
     public int energyLeft(Station s) {
-        PlotState plot = plot(s.row.plot);
-        synchronized (plot) { return plot.row.plot.energyLeft(rules, today()); }
+        synchronized (s) { return rules.dailyEnergy() - s.row.progress.pressesOn(today()); }
     }
 
     /** Apply a changed station tier from its owning world, completing after the saved replacement. */

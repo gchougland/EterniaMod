@@ -107,6 +107,7 @@ public final class ProductionStore {
         f.put("talents", String.join(",", p.talents)); f.put("reshuffles", Integer.toString(p.reshuffles));
         f.put("finds", String.join(",", p.finds)); f.put("waiting", String.join(",", p.waitingFinds));
         f.put("cycles", Long.toString(p.cycles)); f.put("vein", Integer.toString(p.veinLeft));
+        f.put("workDay", Long.toString(p.workDay)); f.put("dailyPresses", Integer.toString(p.dailyPresses));
         f.put("harvest", Integer.toString(p.harvestLeft));
         return f;
     }
@@ -129,6 +130,8 @@ public final class ProductionStore {
         p.talents.addAll(list(row.value("talents"))); p.reshuffles = (int) number(row, "reshuffles", 0);
         p.finds.addAll(list(row.value("finds"))); p.waitingFinds.addAll(list(row.value("waiting")));
         p.cycles = number(row, "cycles", 0); p.veinLeft = (int) number(row, "vein", 0);
+        p.workDay = number(row, "workDay", 0);
+        p.dailyPresses = (int) Math.clamp(number(row, "dailyPresses", 0), 0, ProductionRules.DEFAULT.dailyEnergy());
         p.harvestLeft = (int) number(row, "harvest", 0);
         return s;
     }
@@ -138,7 +141,6 @@ public final class ProductionStore {
         var f = new TreeMap<String, String>();
         f.put("seals", Integer.toString(p.seals)); f.put("estate", p.estate[0] + "," + p.estate[1] + "," + p.estate[2]);
         f.put("streak", Integer.toString(p.streak)); f.put("collectDay", Long.toString(p.lastCollectDay));
-        f.put("energyDay", Long.toString(p.energyDay)); f.put("energyUsed", Integer.toString(p.energyUsed));
         f.put("ordersDay", Long.toString(p.ordersDay)); f.put("golden", Integer.toString(p.goldenCaught));
         f.put("roles", p.roles);
         var orders = new StringBuilder();
@@ -156,13 +158,13 @@ public final class ProductionStore {
         String[] estate = row.value("estate").split(",");
         for (int i = 0; i < 3 && i < estate.length; i++) if (!estate[i].isEmpty()) p.estate[i] = Integer.parseInt(estate[i]);
         p.streak = (int) number(row, "streak", 0); p.lastCollectDay = number(row, "collectDay", 0);
-        p.energyDay = number(row, "energyDay", 0); p.energyUsed = (int) number(row, "energyUsed", 0);
         p.ordersDay = number(row, "ordersDay", 0); p.goldenCaught = (int) number(row, "golden", 0);
         p.roles = row.value("roles");
         for (String part : row.value("orders").split(";")) {
             String[] o = part.split(":");
             if (o.length != 5) continue;
             var order = new PlotProduction.Order(o[0], Double.parseDouble(o[1]), Integer.parseInt(o[3]));
+            if (order.kind.equals("hand")) order.goal = Math.min(order.goal, ProductionRules.DEFAULT.dailyEnergy());
             order.done = Double.parseDouble(o[2]); order.paid = Boolean.parseBoolean(o[4]);
             p.orders.add(order);
         }

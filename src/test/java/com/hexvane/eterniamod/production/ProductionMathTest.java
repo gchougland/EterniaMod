@@ -14,6 +14,27 @@ class ProductionMathTest {
     private static final Profession MINER = Profession.load(ProductionMathTest.class.getClassLoader(), "Miner");
 
     @Test
+    void dailyWorkFollowsEachStationThroughSavesAndResetsAtMidnight() {
+        var mine = new ProductionStore.StationRow();
+        mine.id = java.util.UUID.randomUUID();
+        var farm = new StationProgress();
+        for (int press = 1; press <= 20; press++) {
+            assertTrue(mine.progress.recordWork(R, 10));
+            assertEquals(press, mine.progress.pressesOn(10));
+        }
+        var fields = ProductionStore.fields(mine);
+        var saved = new com.hexvane.eterniamod.persistence.TransactionalStore.Row(
+            ProductionStore.STATIONS, mine.id.toString(), 1, fields);
+        var loaded = ProductionStore.station(saved).progress;
+        assertFalse(loaded.recordWork(R, 10));
+        assertTrue(farm.recordWork(R, 10));
+        assertEquals(1, farm.pressesOn(10));
+        assertEquals(0, loaded.pressesOn(11));
+        assertTrue(loaded.recordWork(R, 11));
+        assertEquals(1, loaded.pressesOn(11));
+    }
+
+    @Test
     void theMinerFileIsWhole() {
         assertEquals(8, MINER.goods().size());
         assertEquals(java.util.List.of("Stone", "Copper", "Iron", "Silver", "Thorium", "Cobalt", "Gold", "Adamantite"), MINER.goods().stream().map(Profession.Good::name).toList());

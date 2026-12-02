@@ -16,8 +16,6 @@ public final class PlotProduction {
     public int streak;
     /** Day number (days since 1970, server time) of the last collect, 0 for never. */
     public long lastCollectDay;
-    public long energyDay;
-    public int energyUsed;
     public long ordersDay;
     public final List<Order> orders = new ArrayList<>();
     public int goldenCaught;
@@ -48,17 +46,6 @@ public final class PlotProduction {
         return true;
     }
 
-    public int energyLeft(ProductionRules r, long day) {
-        if (day != energyDay) { energyDay = day; energyUsed = 0; }
-        return Math.max(0, r.dailyEnergy() + 30 * estate[2] - energyUsed);
-    }
-
-    public boolean spendEnergy(ProductionRules r, long day) {
-        if (energyLeft(r, day) <= 0) return false;
-        energyUsed++;
-        return true;
-    }
-
     public static int estateCost(int rank) { return rank + 1; }
 
     public boolean buyEstate(int branch) {
@@ -77,7 +64,7 @@ public final class PlotProduction {
         orders.clear();
         orders.add(new Order("collect", Math.max(50, Math.ceil(perMinute * 20)), 2));
         orders.add(new Order("golden", 2, 1));
-        orders.add(new Order(day % 2 == 0 ? "levels" : "hand", day % 2 == 0 ? 10 : 40, 1));
+        orders.add(new Order(day % 2 == 0 ? "levels" : "hand", day % 2 == 0 ? 10 : ProductionRules.DEFAULT.dailyEnergy(), 1));
     }
 
     /** Adds progress to every unfinished order of {@code kind} and pays the ones it completes. Returns Seals paid. */

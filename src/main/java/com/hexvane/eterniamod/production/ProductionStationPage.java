@@ -39,7 +39,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
     private static final String[] ESTATE_TEXT = {
         "Every station makes 5% more and holds 10% more with each rank.",
         "Rare finds and golden moments come more often with each rank.",
-        "Hand work is 10% stronger, with 30 more energy a day, each rank."};
+        "Each rank earns 10% more goods when you work by hand."};
     private static final Map<UUID, ProductionStationPage> OPEN = new ConcurrentHashMap<>();
 
     private final ProductionRuntime runtime;
@@ -237,7 +237,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                         .icon(switch (order.kind) { case "collect" -> p.good(ProductionMath.tier(r, s.level)).item(); case "golden" -> "Ingredient_Bar_Gold"; case "levels" -> p.upgradeItem(ProductionMath.tier(r, s.level)); default -> "Tool_Pickaxe_Copper"; }));
                     if (estate.orders.isEmpty()) rows.add(Row.plain("No orders today", "New orders come tomorrow."));
                     else if (open == 0) rows.add(Row.plain("All done for today", "Come back tomorrow for new orders."));
-                    rows.add(Row.plain("Hand work energy", estate.energyLeft(r, ProductionRuntime.today()) + " left today. Streak: day " + estate.streak + ".").icon("Tool_Pickaxe_Copper"));
+                    rows.add(Row.plain("Hand work energy", runtime.energyLeft(station) + " uses left here today. Streak: day " + estate.streak + ".").icon("Tool_Pickaxe_Copper"));
                 }
             } else if (tab.equals("Estate")) {
                 var plot = runtime.plot(station.row.plot);

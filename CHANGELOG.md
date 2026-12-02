@@ -48,6 +48,8 @@
 
 ### Changed
 
+- Work at each production station up to 20 times a day. Each use adds 1% to that station's output until the daily reset.
+
 - Daily quests no longer ask you to hunt zombies.
 
 - The Corn King pet has left the Crown Store. Founders still receive it and existing owners keep it.

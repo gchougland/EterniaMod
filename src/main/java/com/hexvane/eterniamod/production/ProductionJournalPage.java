@@ -38,7 +38,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
     private static final String[] ESTATE_TEXT = {
         "Every station makes 5% more and holds 10% more with each rank.",
         "Rare finds and golden moments come more often with each rank.",
-        "Hand work is 10% stronger, with 30 more energy a day, each rank."};
+        "Each rank earns 10% more goods when you work by hand."};
     private static final Map<UUID, ProductionJournalPage> OPEN = new ConcurrentHashMap<>();
     private static final ProductionUpdates<ProductionJournalPage> updates = new ProductionUpdates<>();
 
@@ -195,13 +195,12 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         c.set("#PjHint.TextSpans", Message.raw(stations.isEmpty() ? "" : "Stations work while you are online anywhere in Eternia. Collecting means a walk to the crate."));
 
         PlotProduction estate = stations.isEmpty() ? null : runtime.plot(stations.getFirst().row.plot).plot();
-        int seals = 0, streak = 0, energy = r.dailyEnergy();
+        int seals = 0, streak = 0, energy = stations.stream().mapToInt(runtime::energyLeft).sum();
         int[] ranks = new int[3];
         var orders = new ArrayList<String[]>();
         if (estate != null) synchronized (estate) {
             seals = estate.seals;
             streak = estate.streak;
-            energy = estate.energyLeft(r, ProductionRuntime.today());
             ranks = estate.estate.clone();
             Station first = stations.getFirst();
             Profession p = runtime.profession(first);

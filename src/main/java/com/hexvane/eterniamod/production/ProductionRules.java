@@ -60,7 +60,7 @@ public record ProductionRules(
         1, 0.01,
         100, 0.5,
         0.10, 0.03, 7,
-        0.5, 0.05, 2, 60, 300,
+        0.5, 0.05, 2, 60, 20,
         300, 900, 30, 10, 7, 30,
         3, 0.20, 600,
         // Hours of plain work each tier takes, from its first level to the next milestone. Tools, talents, the

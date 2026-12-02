@@ -60,7 +60,7 @@ final class ProductionActions {
         Profession p = runtime.profession(s);
         double goods = runtime.work(s);
         if (goods <= 0) {
-            ProductionHud.banner(player, "OUT OF ENERGY", "Your arms need a rest until tomorrow", 2.5);
+            ProductionHud.banner(player, "DAILY BOOST FULL", "This station has its full boost until tomorrow", 2.5);
             return;
         }
         double rush;
