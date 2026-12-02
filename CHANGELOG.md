@@ -104,6 +104,8 @@
 
 ### Changed
 
+- Housing worlds now check only their own production stations when updating station visuals.
+
 - Signing in now checks only your chosen season pass when you already have one.
 
 - Four housing catalog icons now use less texture space.

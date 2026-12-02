@@ -167,6 +167,9 @@ public final class ProductionRuntime implements AutoCloseable {
         return plotStations.stationsOf(plotId);
     }
 
+    List<Station> stationsInWorld(String world) { return plotStations.inWorld(world); }
+    List<Station> stationsForOwner(String owner) { return plotStations.forOwner(owner); }
+
     private void updatePlotMembership(Station station) {
         stations.computeIfPresent(station.id(), (id, current) -> {
             if (current == station) plotStations.assign(station, station.row.placed ? station.row.plot : null);
@@ -644,7 +647,7 @@ public final class ProductionRuntime implements AutoCloseable {
                     visuals.showTier(world, s, plot.getOwnerUuid());
             }
         }
-        for (Station s : stations.values()) {
+        for (Station s : stationsInWorld(world.getName())) {
             if (s.row.placed && world.getName().equals(s.row.world) && !seen.contains(s.row.id)) {
                 packed(world, s.id());
             }

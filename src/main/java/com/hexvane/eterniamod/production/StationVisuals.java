@@ -162,7 +162,7 @@ final class StationVisuals {
         if (count % 40 == 1) runtime.reconcile(world);
         var players = List.copyOf(world.getPlayerRefs());
         Store<EntityStore> store = world.getEntityStore().getStore();
-        for (Station s : runtime.stations()) {
+        for (Station s : runtime.stationsInWorld(world.getName())) {
             if (!s.row.placed || !s.located || !world.getName().equals(s.row.world) || s.busy) continue;
             boolean near = false;
             for (PlayerRef player : players) {

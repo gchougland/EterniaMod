@@ -74,7 +74,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
     private List<Station> mine() {
         String owner = Owner.player(playerRef.getUuid()).key();
         var out = new ArrayList<Station>();
-        for (Station s : runtime.stations()) if (s.row.placed && owner.equals(s.row.owner)) out.add(s);
+        for (Station s : runtime.stationsForOwner(owner)) if (s.row.placed && owner.equals(s.row.owner)) out.add(s);
         out.sort(Comparator.comparing((Station s) -> runtime.profession(s).station()).thenComparing(s -> s.row.id));
         return out;
     }

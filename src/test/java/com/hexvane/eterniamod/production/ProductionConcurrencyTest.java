@@ -62,6 +62,32 @@ class ProductionConcurrencyTest {
         assertTrue(plots.stationsOf(second).isEmpty());
     }
 
+    @Test void visualsAndJournalReuseOnlyTheRequestedStationsAcrossMovesAndPacks() {
+        var index = new PlotStations();
+        UUID plot = UUID.randomUUID();
+        var local = new ProductionRuntime.Station(new ProductionStore.StationRow());
+        local.row.world="housingA"; local.row.owner="alice"; index.assign(local,plot);
+        var alice = index.forOwner("alice");
+        var housingA = index.inWorld("housingA");
+        for (int i=0;i<1000;i++) {
+            var other = new ProductionRuntime.Station(new ProductionStore.StationRow());
+            other.row.world="housingB"; other.row.owner="bob"; index.assign(other,UUID.randomUUID());
+        }
+        assertEquals(List.of(local), housingA);
+        assertSame(housingA,index.inWorld("housingA"));
+        assertSame(alice,index.forOwner("alice"));
+        assertEquals(1000,index.inWorld("housingB").size());
+        local.row.world="housingB"; local.row.owner="guild"; index.assign(local,plot);
+        assertTrue(index.inWorld("housingA").isEmpty());
+        assertTrue(index.forOwner("alice").isEmpty());
+        assertEquals(List.of(local),index.forOwner("guild"));
+        assertEquals(1001,index.inWorld("housingB").size());
+        assertEquals(List.of(local),housingA);
+        index.assign(local,null);
+        assertTrue(index.forOwner("guild").isEmpty());
+        assertEquals(1000,index.inWorld("housingB").size());
+    }
+
     @Test void plotTrackerRestoresOnlyPlacedStationsAndClearsAResetOwner() throws Exception {
         var store = new ProductionStore(new InMemoryStore());
         UUID owner = UUID.randomUUID(), plot = UUID.randomUUID();
@@ -70,14 +96,19 @@ class ProductionConcurrencyTest {
             row.id = UUID.randomUUID();
             row.plot = plot;
             row.owner = Owner.player(owner).key();
+            row.world = "housing";
             row.placed = placed;
             store.save(row);
         }
         try (var runtime = new ProductionRuntime(null, store, null)) {
             assertEquals(1, runtime.stationsOf(plot).size());
             assertTrue(runtime.stationsOf(plot).getFirst().row.placed);
+            assertEquals(runtime.stationsOf(plot),runtime.stationsInWorld("housing"));
+            assertEquals(runtime.stationsOf(plot),runtime.stationsForOwner(Owner.player(owner).key()));
             runtime.forgetPlayer(owner, Set.of(plot)).get(5, TimeUnit.SECONDS);
             assertTrue(runtime.stationsOf(plot).isEmpty());
+            assertTrue(runtime.stationsInWorld("housing").isEmpty());
+            assertTrue(runtime.stationsForOwner(Owner.player(owner).key()).isEmpty());
         }
     }
 
