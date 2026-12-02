@@ -36,7 +36,8 @@ public final class EscrowService extends DomainSupport {
         require(savedRevision>=0,INVALID_INPUT,"Invalid native inventory revision");
         store.transaction(tx->{var prior=tx.find("native_inventory_checkpoint",owner.key());
             if(prior.isPresent()){require(prior.get().value("blocked").isEmpty(),INVALID_STATE,"Inventory custody needs administrator review");
-                require(savedRevision>=prior.get().number("checkpoint"),CONFLICT,"Native inventory checkpoint moved backwards");}
+                require(savedRevision>=prior.get().number("checkpoint"),CONFLICT,"Native inventory checkpoint moved backwards");
+                if(savedRevision==prior.get().number("checkpoint"))return null;}
             tx.save("native_inventory_checkpoint",owner.key(),prior.map(TransactionalStore.Row::revision).orElse(0L),fields("checkpoint",savedRevision,"blocked",""));return null;});
     }
     /** Used only when a native mutation throws before its result can be established. */
@@ -83,16 +84,51 @@ public final class EscrowService extends DomainSupport {
             var r=holdIn(tx,escrowId,owner,"withdraw:"+receipt);return deliverHeldIn(tx,escrowId,"withdraw:"+receipt,owner,r.number("remaining"),receipt);});
     }
     public List<Delivery> deliveries(Owner recipient) {return store.transaction(tx->tx.scan("delivery").stream().filter(r->r.value("recipient").equals(recipient.key())).map(EscrowService::delivery).toList());}
+    public Delivery delivery(Owner recipient,String id) {
+        return store.transaction(tx->{var r=row(tx,"delivery",id);
+            require(recipient.key().equals(r.value("recipient")),FORBIDDEN,"Delivery belongs to another owner");
+            return delivery(r);});
+    }
+
+    private static final String HANDOFFS="native_delivery_handoffs";
+    private static void trackHandoff(TransactionalStore.Transaction tx,String recipient,String deliveryId,boolean pending){
+        var old=tx.find(HANDOFFS,recipient);
+        var ids=new HashMap<>(old.map(TransactionalStore.Row::fields).orElse(Map.of()));
+        boolean changed=pending?ids.put(deliveryId,"1")==null:ids.remove(deliveryId)!=null;
+        if(!changed)return;
+        if(ids.isEmpty())tx.delete(HANDOFFS,recipient,old.orElseThrow().revision());
+        else tx.save(HANDOFFS,recipient,old.map(TransactionalStore.Row::revision).orElse(0L),ids);
+    }
+    private static void ensureHandoffIndex(TransactionalStore.Transaction tx){
+        if(tx.find("escrow_migration","handoffs_v1").isPresent())return;
+        for(var r:tx.scan("delivery"))if("HANDOFF".equals(r.value("state")))trackHandoff(tx,r.value("recipient"),r.key(),true);
+        tx.save("escrow_migration","handoffs_v1",0,Map.of());
+    }
+    public void prepareHandoffIndex(){store.transaction(tx->{ensureHandoffIndex(tx);return null;});}
+
+    /** A loaded inventory can have markers from already completed deliveries as well as unfinished handoffs. */
+    public List<Delivery> recoveryDeliveries(Owner recipient,Set<String> marked){
+        return store.transaction(tx->{
+            ensureHandoffIndex(tx);
+            var ids=new HashSet<>(marked);
+            tx.find(HANDOFFS,recipient.key()).ifPresent(r->ids.addAll(r.fields().keySet()));
+            if(ids.isEmpty())return List.of();
+            return tx.findAll("delivery",ids).values().stream().filter(r->recipient.key().equals(r.value("recipient"))).map(EscrowService::delivery).toList();
+        });
+    }
     public Delivery beginNativeDelivery(Owner recipient,String deliveryId,UUID attemptId) {
         return store.transaction(tx->{var r=row(tx,"delivery",deliveryId);require(r.value("recipient").equals(recipient.key()),FORBIDDEN,"Delivery belongs to another owner");
             if(r.value("state").equals("HANDOFF")&&r.value("attempt").equals(attemptId.toString()))return delivery(r);
-            require(r.value("state").equals("READY"),INVALID_STATE,"Delivery is already in handoff or delivered");return delivery(save(tx,r,"state","HANDOFF","attempt",attemptId));});
+            require(r.value("state").equals("READY"),INVALID_STATE,"Delivery is already in handoff or delivered");
+            trackHandoff(tx,recipient.key(),deliveryId,true);
+            return delivery(save(tx,r,"state","HANDOFF","attempt",attemptId));});
     }
     public Delivery resolveNativeDelivery(String deliveryId,UUID attemptId,NativeOutcome outcome) {
         return store.transaction(tx->{var r=row(tx,"delivery",deliveryId);require(r.value("attempt").equals(attemptId.toString()),CONFLICT,"Native delivery attempt changed");
             if(r.value("state").equals("DELIVERED")&&outcome==NativeOutcome.INSERTED)return delivery(r);
             require(r.value("state").equals("HANDOFF"),INVALID_STATE,"Delivery has no pending native handoff");
             if(outcome==NativeOutcome.UNKNOWN)return delivery(r);
+            trackHandoff(tx,r.value("recipient"),deliveryId,false);
             return delivery(save(tx,r,"state",outcome==NativeOutcome.INSERTED?"DELIVERED":"READY"));});
     }
     static Item item(TransactionalStore.Row r,long amount){return new Item(r.value("item"),amount,r.value("metadata"),Boolean.parseBoolean(r.value("transferable")));}

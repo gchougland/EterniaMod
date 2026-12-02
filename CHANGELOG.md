@@ -84,6 +84,8 @@
 
 ### Changed
 
+- Joining the server now checks your unfinished item deliveries without searching through everyone's delivery history.
+
 - Corn Buddy now costs 750 Crowns in the Crown Store.
 
 - Working a production station by hand now shows the goods earned and the updated Rush meter together.

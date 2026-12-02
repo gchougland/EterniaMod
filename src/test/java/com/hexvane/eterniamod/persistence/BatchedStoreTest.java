@@ -178,6 +178,15 @@ class BatchedStoreTest {
         assertTrue(services.seasons().claimedRewards(other,season).isEmpty());
     }
 
+    @Test void returningPlayersDoNotScanDeliveryHistory(){
+        var store=new CountingStore();
+        var escrow=new EterniaServices(store).escrow();
+        escrow.prepareHandoffIndex();
+        int before=store.scans;
+        for(int i=0;i<10;i++)assertTrue(escrow.recoveryDeliveries(Owner.player(UUID.randomUUID()),Set.of()).isEmpty());
+        assertEquals(before,store.scans);
+    }
+
     private static final class CountingStore implements TransactionalStore {
         final InMemoryStore delegate=new InMemoryStore();int transactions,scans,finds;
         public <T>T transaction(Function<Transaction,T> work) {

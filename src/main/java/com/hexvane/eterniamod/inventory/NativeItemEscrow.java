@@ -111,7 +111,7 @@ public final class NativeItemEscrow {
 
     public boolean claim(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,String deliveryId) {
         requireReady(ref,store,player);Owner owner=Owner.player(player.getUuid());
-        var delivery=plugin.getServices().escrow().deliveries(owner).stream().filter(d->d.id().equals(deliveryId)).findFirst().orElseThrow();
+        var delivery=plugin.getServices().escrow().delivery(owner,deliveryId);
         if(delivery.state().equals("DELIVERED"))return true;
         if(!delivery.state().equals("READY"))throw new IllegalStateException("This delivery is being recovered; it cannot be issued twice.");
         var value=BsonDocument.parse(new String(Base64.getDecoder().decode(delivery.item().metadataBase64()),StandardCharsets.UTF_8));
@@ -147,7 +147,6 @@ public final class NativeItemEscrow {
         if(recoveredSessions.get(player.getUuid())==player.getPacketHandler())return;
         try {
             requireStorage();Owner owner=Owner.player(player.getUuid());var escrow=plugin.getServices().escrow();
-            escrow.verifyNativeInventoryCheckpoint(owner,markers.revision());
             if(markers.values().containsKey("uncertain"))throw new IllegalStateException("An interrupted native mutation needs administrator review");
             // Raise the durable watermark before making any loaded removal marker spendable.
             escrow.acknowledgeNativeInventoryCheckpoint(owner,markers.revision());
@@ -156,7 +155,9 @@ public final class NativeItemEscrow {
                 if(!deposit.owner().equals(owner))throw new IllegalStateException("Deposit receipt belongs to another inventory");
                 escrow.acknowledgeNativeRemoval(id,entry.getValue().asString().getValue());markers.values().remove(entry.getKey());
             }
-            for(var delivery:escrow.deliveries(owner)) {
+            var marked=new HashSet<String>();
+            for(String key:markers.values().keySet())if(key.startsWith("delivery."))marked.add(key.substring("delivery.".length()));
+            for(var delivery:escrow.recoveryDeliveries(owner,marked)) {
                 var marker=markers.values().getString("delivery."+delivery.id(),null);
                 if(delivery.state().equals("READY")&&marker!=null)throw new IllegalStateException("A ready delivery has an unexpected native insertion receipt");
                 if(delivery.state().equals("HANDOFF")) {

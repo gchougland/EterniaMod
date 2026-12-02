@@ -33,6 +33,7 @@ public final class EterniaRuntime implements AutoCloseable {
         services=new EterniaServices(store);
         try {
             GameplayContent.load(services,data);
+            services.escrow().prepareHandoffIndex();
             offers=StoreOffers.load(data.resolve("store-offers.json"),services);
         } catch(RuntimeException failure) {
             if(store instanceof AutoCloseable closeable)try{closeable.close();}catch(Exception cleanup){failure.addSuppressed(cleanup);}
