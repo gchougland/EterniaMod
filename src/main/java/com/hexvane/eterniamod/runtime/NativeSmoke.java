@@ -4,6 +4,9 @@ import com.google.gson.Gson;
 import com.hexvane.eterniamod.placement.PropCarry;
 import com.hexvane.eterniamod.placement.BuildingPlacementAnchorUtil;
 import com.hexvane.eterniamod.placement.PropWork;
+import com.hexvane.eterniamod.placement.BuildingPlacementValidator;
+import com.hexvane.eterniamod.placement.PropPlacementValidator;
+import com.hexvane.eterniamod.placement.PlotFootprintUtil;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.*;
 import com.hexvane.eterniamod.housing.*;
@@ -337,6 +340,29 @@ public final class NativeSmoke {
         var preview=new com.hexvane.eterniamod.placement.BuildingPlacementSession(world,property,new Vector3i(9,3,9),0,"garden_cottage");
         if(!com.hexvane.eterniamod.placement.BuildingPlacementValidator.findValidPosition(world,plot,actor,preview,definition,plugin)||com.hexvane.eterniamod.placement.BuildingPlacementValidator.validate(world,manager,plot,actor,preview.getAnchor(),preview.getPrefabYaw(),definition,plugin)!=null)throw new IllegalStateException("A free plot must offer a valid house preview with the catalog anchor offset");
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_HOUSE_PREVIEW_PASS: native player-facing validator accepts the automatically selected position");
+        var cottage = PrefabResolveUtil.resolvePrefabBuffer(definition.getPrefabPath());
+        var elevated = plot.snapshot();
+        var sign = new Vector3i(preview.getAnchor());
+        var footprint = PlotFootprintUtil.computeFootprint(definition.resolvePrefabAnchorWorld(sign,preview.getPrefabYaw()),preview.getPrefabYaw(),cottage);
+        for (Integer ground : Arrays.asList(null, 8)) {
+            elevated.setTerrainLevel(ground);
+            int base = ground == null ? plot.getFootprint().resolveVisualCenterY() : ground;
+            var atLimit = new Vector3i(sign).add(0,base+49-footprint.getMaxY(),0);
+            var above = new Vector3i(atLimit).add(0,1,0);
+            if (BuildingPlacementValidator.preview(world,manager,elevated,actor,atLimit,preview.getPrefabYaw(),definition,plugin)!=null
+                || BuildingPlacementValidator.validate(world,manager,elevated,actor,atLimit,preview.getPrefabYaw(),definition,plugin)!=null
+                || !"buildingTooHigh".equals(BuildingPlacementValidator.preview(world,manager,elevated,actor,above,preview.getPrefabYaw(),definition,plugin))
+                || !"buildingTooHigh".equals(BuildingPlacementValidator.validate(world,manager,elevated,actor,above,preview.getPrefabYaw(),definition,plugin)))
+                throw new IllegalStateException("House height boundary failed for ground " + ground);
+        }
+        for (var prop : plugin.getPropCatalog().asMap().values()) {
+            if (!prop.getCategory().equals("addition") && !prop.getId().equals("station_farmer")) continue;
+            var high = new Vector3i(sign.x,elevated.buildingCeilingY()+15,sign.z);
+            if (!"buildingTooHigh".equals(PropPlacementValidator.preview(world,elevated,actor,high,Rotation.None,prop))
+                || !"buildingTooHigh".equals(PropPlacementValidator.validate(world,elevated,actor,high,Rotation.None,prop)))
+                throw new IllegalStateException("Height limit missing for " + prop.getId());
+        }
+        plugin.getLogger().atInfo().log("ETERNIA_NATIVE_BUILDING_HEIGHT_PASS");
         if(prefab==null)throw new IllegalStateException("House prefab did not resolve");
         var placed=NativePlacementTransactions.place(plugin,world,plot,actor,"log_cabin",new Vector3i(20,1,20),Rotation.None,prefab,true);
         plot.setBuilding(new HubPlotBuilding("log_cabin",20,1,20,Rotation.None,List.of()));manager.updatePlot(plot);manager.saveIfDirty();
