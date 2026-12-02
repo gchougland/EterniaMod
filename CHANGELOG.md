@@ -4,6 +4,8 @@
 
 ### Added
 
+- You can now find a gold bar in world loot chests.
+
 - Foundations now has a reward at every paid level and new free rewards, including the Kweebec Friend title.
 
 - Houses, additions and production buildings can reach up to 49 blocks above your plot's ground.

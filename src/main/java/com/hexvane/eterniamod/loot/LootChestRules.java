@@ -3,6 +3,9 @@ package com.hexvane.eterniamod.loot;
 /** Which chests become per player. Anything else stays an ordinary shared container. */
 final class LootChestRules {
     private LootChestRules() {}
+    static boolean rollGold(int rolledStacks,int capacity,java.util.Random random) {
+        return rolledStacks<capacity && random.nextInt(4)==0;
+    }
     /**
      * A chest qualifies only while the engine would roll it itself: an unrolled droplist on a block that opens as a
      * container, in a world that resolves spawners. Housing worlds are left alone so nothing built there changes. A

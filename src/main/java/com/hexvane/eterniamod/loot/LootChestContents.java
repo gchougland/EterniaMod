@@ -22,6 +22,8 @@ final class LootChestContents {
         for(short slot=0;slot<capacity;slot++)slots.add(slot);
         Collections.shuffle(slots,random);
         for(int i=0;i<stacks.size()&&i<slots.size();i++)container.addItemStackToSlot(slots.get(i),stacks.get(i));
+        if(LootChestRules.rollGold(stacks.size(),slots.size(),random))
+            container.addItemStackToSlot(slots.get(stacks.size()),new ItemStack("Ingredient_Bar_Gold",1));
         return container;
     }
 }

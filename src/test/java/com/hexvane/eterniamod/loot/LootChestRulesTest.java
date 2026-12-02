@@ -5,6 +5,15 @@ import static com.hexvane.eterniamod.loot.LootChestRules.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LootChestRulesTest {
+    @Test void onlyOneOfFourRollsAddsGoldAndOnlyIfThereIsRoom(){
+        for(int i=0;i<4;i++){
+            final int outcome=i;
+            var random=new java.util.Random(){@Override public int nextInt(int bound){assertEquals(4,bound);return outcome;}};
+            assertEquals(i==0,rollGold(3,4,random));
+            assertFalse(rollGold(4,4,random));
+            assertFalse(rollGold(6,4,random));
+        }
+    }
     @Test void anUnrolledLootChestBecomesPersonal(){
         assertTrue(becomesPersonal("Drop",true,false,true,true));
     }

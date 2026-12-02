@@ -55,6 +55,9 @@ public final class NativeLootChestSmoke {
     private static void rollAndCheck(EterniaModPlugin plugin,World world) {
         var chest=new LootChestService.Chest(world.getWorldConfig().getUuid(),1,2,1,"smoke",DROPLIST);var chests=plugin.getServices().lootChests();
         UUID a=UUID.randomUUID(),b=UUID.randomUUID();short capacity=18;
+        var guaranteedHit=new Random(){@Override public int nextInt(int bound){return 0;}};
+        var gold=LootChestContents.decode(LootChestContents.encode(LootChestContents.fill(List.of(),(short)1,guaranteedHit))).getItemStack((short)0);
+        if(gold==null||!gold.getItemId().equals("Ingredient_Bar_Gold")||gold.getQuantity()!=1)throw new IllegalStateException("Gold did not survive a saved chest roll");
         var random=new Random(1);var stacks=new ArrayList<ItemStack>();
         for(int i=0;i<50&&stacks.isEmpty();i++)stacks.addAll(ItemModule.get().getRandomItemDrops(DROPLIST));
         if(stacks.isEmpty())throw new IllegalStateException("Smoke droplist rolled nothing");
