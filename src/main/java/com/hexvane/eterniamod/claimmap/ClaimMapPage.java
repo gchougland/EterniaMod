@@ -65,6 +65,8 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private UUID packedOperation;
     private java.util.Map<HexCoord, Long> salePrices = java.util.Map.of();
     private long salePriceRequest;
+    private long quotedRevision = -1;
+    private long confirmedRevision = -1;
     private Account account;
     private ClaimMapGeometry wanted;
     private ClaimMapGeometry shown;
@@ -231,6 +233,10 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                 // Adding a hexagon: the kind the panel shows must be one this plot may still add.
                 if (mode == Mode.EXPAND && roleView(view, situation).blocked()) return;
                 if (!confirming) {
+                    if (mode == Mode.SELL) {
+                        if (view.plots().get(plotId).cells().size() != salePrices.size()) { loadSalePrices(); return; }
+                        confirmedRevision = quotedRevision;
+                    }
                     confirming = true;
                     result = null;
                 } else {
@@ -269,7 +275,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         var future = mode == Mode.EXPAND
             ? commits.expandPlot(playerRef, world, plotId.toString(), cells.iterator().next())
             : mode == Mode.SELL
-            ? commits.sellCell(playerRef, world, plotId.toString(), cells.iterator().next())
+            ? commits.sellCell(playerRef, world, plotId.toString(), cells.iterator().next(), confirmedRevision)
             : packedOperation != null && mode == Mode.PACKED
             ? plugin.getClaims().claimCells(playerRef, world, PlotCells.of(view.lattice(), cells), ClaimMapLogic.kind(scope), packedOperation)
                 .thenApply(r -> new HexClaimCommits.Result(r.ok(), r.message(), r.plotId(), r.reason()))
@@ -285,6 +291,8 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                 resultOk = done.ok();
             }
             if (!resultOk && adding != null) com.hexvane.eterniamod.production.HexRoles.forget(addingTo, adding);
+            if (mode == Mode.SELL && !resultOk) loadSalePrices();
+            if (resultOk && mode == Mode.SELL && view().plots().get(plotId) == null) { close(); return; }
             if (resultOk) {
                 packedOperation = null;
                 addRole = null;
@@ -540,10 +548,14 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         UUID property = plotId;
         salePrices = java.util.Map.of();
         var services = plugin.getServices();
-        com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(services, () -> services.housing().salePrices(property))
+        com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(services, () -> services.housing().saleQuote(property))
             .whenComplete((prices, failure) -> world.execute(() -> {
                 if (isDismissed() || request != salePriceRequest) return;
-                if (failure == null) salePrices = prices;
+                if (failure == null) {
+                    salePrices = prices.prices();
+                    quotedRevision = prices.revision();
+                    if (confirmedRevision != quotedRevision) confirming = false;
+                }
                 else plugin.getLogger().atWarning().withCause(failure).log("Could not load hexagon sale prices");
                 refreshPanel();
             }));

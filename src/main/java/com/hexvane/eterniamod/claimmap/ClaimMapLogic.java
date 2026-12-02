@@ -496,7 +496,7 @@ public final class ClaimMapLogic {
     private static Message confirmText(Situation s, int count, long price) {
         return switch (s.mode()) {
             case EXPAND -> text("status.confirmExpand").param("coins", s.settings().priceText(price));
-            case SELL -> text("status.confirmSell").param("coins", s.settings().priceText(price));
+            case SELL -> text(s.view().plots().get(s.plotId()).cells().size() == 1 ? "status.confirmFinalSale" : "status.confirmSell").param("coins", s.settings().priceText(price));
             case PACKED -> text("status.confirmPacked").param("count", count);
             case CLAIM -> price > 0 ? (count == 1 ? text("status.confirmOneCoins").param("coins", s.settings().priceText(price)) : text("status.confirmCoins").param("count", count).param("coins", s.settings().priceText(price)))
                 : count == 1 ? text("status.confirmOne") : text("status.confirmFree").param("count", count);

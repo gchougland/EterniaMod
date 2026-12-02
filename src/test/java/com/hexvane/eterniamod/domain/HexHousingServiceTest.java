@@ -203,8 +203,19 @@ class HexHousingServiceTest {
         assertEquals(0, replay.charged());
         assertEquals(1000, services.economy().balance(owner).available(), "never paid twice");
 
-        var last = services.housing().sellCell(owner, slot.propertyId(), SOUTH, sold.slot().revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, HexPlotSettings.DEFAULTS, Set.of(), Set.of(), owner);
-        assertEquals(HexClaimRules.Reason.SMALLEST, last.result().reason());
+        UUID finalOp = UUID.randomUUID();
+        var last = services.housing().sellCell(owner, slot.propertyId(), SOUTH, sold.slot().revision(), finalOp, HexClaimRules.Kind.PUBLIC, HexPlotSettings.DEFAULTS, Set.of(), Set.of(), owner);
+        assertTrue(last.ok());
+        assertNull(last.cells());
+        assertTrue(services.housing().slot(slot.propertyId()).isEmpty());
+        assertTrue(services.housing().travelHome(owner.id(), Set.of(last.world())).isEmpty());
+        assertEquals(List.of(new HousingService.FinalSale(slot.propertyId(), finalOp)), services.housing().pendingFinalSales(last.world()));
+        var again = services.housing().sellCell(owner, slot.propertyId(), SOUTH, sold.slot().revision(), finalOp, HexClaimRules.Kind.PUBLIC, HexPlotSettings.DEFAULTS, Set.of(), Set.of(), owner);
+        assertTrue(again.ok());
+        assertEquals(0, again.charged());
+        services.housing().completeFinalSale(finalOp);
+        services.housing().completeFinalSale(finalOp);
+        assertTrue(services.housing().pendingFinalSales(last.world()).isEmpty());
     }
 
     @Test void neighboursCannotGrowIntoEachOther() {

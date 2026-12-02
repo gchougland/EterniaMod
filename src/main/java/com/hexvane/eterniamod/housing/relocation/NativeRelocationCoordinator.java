@@ -189,7 +189,7 @@ public final class NativeRelocationCoordinator {
             var store=NativePlacementTransactions.snapshots(plugin);Path pointer=store.files().resolve("baseline-"+plot.getPlotId()+".pointer");
             if(!Files.exists(pointer)){plugin.getLogger().atInfo().log("Plot %s sells %s with no saved ground; ground left as it is",plot.getPlotId(),cell);return false;}
             var old=loadPointer(store,pointer);var ob=old.bounds();var lattice=cells.lattice();
-            var rest=cells.without(cell);
+            var rest=cells.size()==1?null:cells.without(cell);
             BsonDocument back=old.document().clone(),keep=old.document().clone();back.remove("entities");keep.remove("entities");
             for(String type:List.of("blocks","fluids")){
                 var toBack=new BsonArray();var toKeep=new BsonArray();
@@ -197,7 +197,7 @@ public final class NativeRelocationCoordinator {
                     var d=value.asDocument();int x=ob.minX()+d.getInt32("x").getValue(),z=ob.minZ()+d.getInt32("z").getValue();
                     var at=lattice.cellAt(x,z);
                     if(at.equals(cell)){if(!plugin.getInfrastructure().protectedColumn(world.getName(),x,z))toBack.add(d);}
-                    else if(rest.contains(at))toKeep.add(d);
+                    else if(rest!=null && rest.contains(at))toKeep.add(d);
                 }
                 back.put(type,toBack);keep.put(type,toKeep);
             }
@@ -208,6 +208,7 @@ public final class NativeRelocationCoordinator {
                 store.apply(world,ground,ob.origin());store.verify(world,ground,ob.origin(),Set.of(),false);
                 var box=only.bounds();NativePlacementTransactions.flush(world,new NativeSnapshotStore.Bounds(box.x(),ob.minY(),box.z(),box.endX(),ob.maxY(),box.endZ()));
             }else plugin.getLogger().atInfo().log("Plot %s sells %s but its saved ground does not cover it; ground left as it is",plot.getPlotId(),cell);
+            if(rest==null)return restored; // Retain the original baseline until the sale commits, including on retries.
             var box=rest.bounds();var nb=new NativeSnapshotStore.Bounds(box.x(),ob.minY(),box.z(),box.endX(),ob.maxY(),box.endZ());
             var shrunk=store.save(plot.getPlotId()+"-baseline-"+rest.size()+"-"+UUID.randomUUID()+".json",nb,rest,shiftInto(keep,ob,nb,null));
             writePointer(pointer,shrunk.file());

@@ -347,7 +347,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         rows.add(Row.card("Go to plot", "Travel to its edge", "Go", "home_go:" + side, "eternia:plot/visit"));
         if (cells > 0) rows.add(Row.card("Add a hexagon", productionCells == 0 ? "Place your free production hexagon"
             : "House or production. " + settings.priceText(settings.expansionPrice(cells)), "Open map", "home_add:" + side, "eternia:plot/add"));
-        if (cells > 1) rows.add(Row.card("Sell a hexagon", "Choose a hexagon to see its refund", "Sell", "home_sell:" + side, "eternia:coins/sell"));
+        if (cells > 0) rows.add(Row.card("Sell a hexagon", "Choose a hexagon to see its refund", "Sell", "home_sell:" + side, "eternia:coins/sell"));
         rows.add(Row.card("Move plot", "Uses one move credit", "Move", "home_move:" + side, "eternia:move/plot"));
         rows.add(Row.card("Pack plot", "Uses one move credit", "Pack", "home_packplot:" + side, "eternia:move/pack"));
         if (house != null) rows.add(Row.card("Pack house", houseName + " and what is inside", "Pack", "home_pack:" + side, house.contentId()));

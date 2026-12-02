@@ -43,7 +43,7 @@ class HexClaimRulesTest {
         assertEquals(HexClaimRules.Reason.NOT_OWNED, HexClaimRules.sell(line, new HexCoord(5, 5), HexClaimRules.Kind.PUBLIC, s, Set.of(), Set.of()).reason());
         assertEquals(HexClaimRules.Reason.HOUSE_HERE, HexClaimRules.sell(line, end, HexClaimRules.Kind.PUBLIC, s, Set.of(end), Set.of()).reason());
         assertEquals(HexClaimRules.Reason.PATH_HERE, HexClaimRules.sell(line, end, HexClaimRules.Kind.PUBLIC, s, Set.of(), Set.of(end)).reason());
-        assertEquals(HexClaimRules.Reason.SMALLEST, HexClaimRules.sell(Set.of(HexCoord.ORIGIN), HexCoord.ORIGIN, HexClaimRules.Kind.PUBLIC, s, Set.of(), Set.of()).reason());
+        assertEquals(HexClaimRules.Reason.SELL_ALLOWED, HexClaimRules.sell(Set.of(HexCoord.ORIGIN), HexCoord.ORIGIN, HexClaimRules.Kind.PUBLIC, s, Set.of(), Set.of()).reason());
         assertEquals(HexClaimRules.Reason.SELL_ALLOWED, HexClaimRules.sell(HexShape.FLOWER.cells(), new HexCoord(1, 0), HexClaimRules.Kind.GUILD_ESTATE, s, Set.of(), Set.of()).reason(), "an estate may sell a starting cell");
         assertEquals(0, s.sellRefund(1));
         assertEquals(s.expansionPrice(2), s.sellRefund(3), "the coins the newest hexagon cost");

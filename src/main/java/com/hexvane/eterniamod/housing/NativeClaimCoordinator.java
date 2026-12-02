@@ -76,7 +76,7 @@ public final class NativeClaimCoordinator {
         new WorkerPools.Key<>("NativeClaimCoordinator", () -> java.util.concurrent.Executors.newSingleThreadExecutor(
         Thread.ofPlatform().daemon(true).name("eternia-claim-recovery").factory()));
 
-    private record DurableClaims(List<HousingService.Property> properties,List<HousingService.PendingExpansion> expansions) {}
+    private record DurableClaims(List<HousingService.Property> properties,List<HousingService.PendingExpansion> expansions,List<HousingService.FinalSale> sales) {}
     private record ClaimFixes(Set<UUID> guilds,List<UUID[]> claims,List<HousingService.PendingExpansion> expansions) {}
 
     /**
@@ -86,7 +86,7 @@ public final class NativeClaimCoordinator {
      */
     public CompletableFuture<Void> recoverClaims(World world) {
         var services=plugin.getServices();String name=world.getName();
-        return CompletableFuture.supplyAsync(()->services.batch(()->new DurableClaims(services.housing().properties(),services.housing().pendingExpansions(name))),RECOVERY.get())
+        return CompletableFuture.supplyAsync(()->services.batch(()->new DurableClaims(services.housing().properties(),services.housing().pendingExpansions(name),services.housing().pendingFinalSales(name))),RECOVERY.get())
             .thenApplyAsync(durable->inspectClaims(world,durable),world)
             .thenAcceptAsync(this::saveClaimFixes,RECOVERY.get());
     }
@@ -95,6 +95,7 @@ public final class NativeClaimCoordinator {
     private ClaimFixes inspectClaims(World world,DurableClaims durable) {
         if(!world.isAlive())return new ClaimFixes(Set.of(),List.of(),List.of());
         var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+        if(!durable.sales().isEmpty())finishFinalSales(manager,durable.sales());
         var guilds=new HashSet<UUID>();var claims=new ArrayList<UUID[]>();
         for(var entry:durable.properties()) {
             var slot=entry.slot();var location=entry.location();
@@ -118,6 +119,17 @@ public final class NativeClaimCoordinator {
             }catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Paid hexagon %s for plot %s is still waiting",pending.cell(),pending.propertyId());}
         }
         return new ClaimFixes(Set.copyOf(guilds),List.copyOf(claims),List.copyOf(shown));
+    }
+
+    /** The receipt remains pending across shutdown until the world file no longer contains the plot. */
+    private void finishFinalSales(HubPlotManager manager,List<HousingService.FinalSale> sales) {
+        for(var sale:sales)manager.removePlot(sale.property());
+        manager.saveAsync().thenRunAsync(()->{
+            for(var sale:sales)plugin.getServices().housing().completeFinalSale(sale.operation());
+        },RECOVERY.get()).exceptionally(failure->{
+            plugin.getLogger().atWarning().withCause(failure).log("Could not finish saving sold plots");
+            return null;
+        });
     }
 
     /** Recovery worker. Saves what the world check found; each fix is idempotent and on its own, so one failure does
@@ -367,7 +379,7 @@ public final class NativeClaimCoordinator {
      * its ground back as it was before it was claimed, refunds what the newest hexagon cost and shrinks the plot.
      * Completes on the world thread with a friendly message; never completes exceptionally. Safe from any thread.
      */
-    public CompletableFuture<HexCommitResult> sellCell(PlayerRef player,World world,String plotId,HexCoord cell) {
+    public CompletableFuture<HexCommitResult> sellCell(PlayerRef player,World world,String plotId,HexCoord cell,long quotedRevision) {
         Objects.requireNonNull(player);Objects.requireNonNull(world);Objects.requireNonNull(plotId);Objects.requireNonNull(cell);
         UUID operation=UUID.randomUUID();UUID plot=parse(plotId);
         var lattice=plugin.getInfrastructure().world(world.getName()).flatMap(HousingInfrastructure.WorldPlan::hexLattice).orElse(null);
@@ -375,7 +387,7 @@ public final class NativeClaimCoordinator {
         return onWorld(world,()->loadGround(world,lattice.bounds(cell))).thenCompose(f->f)
             .thenApplyAsync(v->{
                 HexCommitResult done;
-                try{done=sellCellNow(world,player.getUuid(),plot,cell,operation);}
+                try{done=sellCellNow(world,player.getUuid(),plot,cell,operation,quotedRevision);}
                 catch(RuntimeException failure){
                     plugin.getLogger().atWarning().withCause(failure).log("Selling hexagon %s of plot %s did not finish",cell,plotId);
                     done=HexCommitResult.failed(HexPlotText.plots("sell.failed","Your hexagon could not be sold just now. Nothing was charged. Try again in a moment."),plotId);
@@ -390,12 +402,12 @@ public final class NativeClaimCoordinator {
     }
 
     /** World thread. The synchronous sale: who may shrink the plot, pack what stands on the hexagon, restore its ground, commit. */
-    public synchronized HexCommitResult sellCellNow(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation) {
+    public synchronized HexCommitResult sellCellNow(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation,long quotedRevision) {
         long started=System.nanoTime();
-        try{return sellCellNowTimed(world,actor,plotId,cell,operation);}
+        try{return sellCellNowTimed(world,actor,plotId,cell,operation,quotedRevision);}
         finally{long ms=(System.nanoTime()-started)/1_000_000;com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atInfo().log("Housing %s took %d ms","sellCellNow",ms);com.hexvane.eterniamod.perf.PerfLog.task("Housing sellCellNow",ms);}
     }
-    private synchronized HexCommitResult sellCellNowTimed(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation) {
+    private synchronized HexCommitResult sellCellNowTimed(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation,long quotedRevision) {
         var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
         var plot=plotId==null?null:manager.getPlot(plotId);
         if(plot==null||!plot.isHex())return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_PLOT));
@@ -415,6 +427,7 @@ public final class NativeClaimCoordinator {
         for(var pending:services.housing().pendingExpansions(world.getName()))if(pending.propertyId().equals(plotId))applyExpansion(world,pending);
         slot=services.housing().slot(plotId).orElse(slot);
         if(slot.state()!=HousingService.State.ACTIVE)return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.RECOVERY));
+        if(slot.revision()!=quotedRevision)return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.CHANGED));
         var settings=HexPlotSettings.current();var lattice=plot.getCells().lattice();
         // What stands where: the house and a garden path block the sale; decorations on the hexagon are packed first.
         Set<HexCoord> houseCells=new HashSet<>(),pathCells=new HashSet<>();var onCell=new ArrayList<ProvenanceService.Instance>();
@@ -423,8 +436,9 @@ public final class NativeClaimCoordinator {
             if(!item.state().equals("PLACED"))continue;
             com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.Bounds b;
             try{b=snapshots.load(new com.hexvane.eterniamod.housing.relocation.SnapshotFiles.Saved(item.nativeData().get("before"),item.nativeData().get("beforeHash"))).bounds();}
-            catch(java.io.IOException|RuntimeException unreadable){plugin.getLogger().atWarning().withCause(unreadable).log("Could not read where %s stands",item.id());continue;}
+            catch(java.io.IOException|RuntimeException unreadable){plugin.getLogger().atWarning().withCause(unreadable).log("Could not read where %s stands",item.id());return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.RECOVERY));}
             var touched=lattice.cellsTouching(new PlotRect(b.minX(),b.minZ(),b.maxX()-b.minX(),b.maxZ()-b.minZ()));
+            if(plot.getCells().size()==1 && !touched.contains(cell))return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.RECOVERY));
             String what=item.nativeData().getOrDefault("kind","PROP");
             if(what.equals("HOUSE"))houseCells.addAll(touched);
             else if(what.equals("PATH"))pathCells.addAll(touched);
@@ -444,9 +458,16 @@ public final class NativeClaimCoordinator {
             try{manager.removeProp(plot,item.id());manager.saveIfDirty();com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.complete(plugin,op);packed++;}
             catch(RuntimeException failure){com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.lock(plugin,op);throw failure;}
         }
+        boolean last=plot.getCells().size()==1;
+        if(last && (plot.hasBuilding() || !plot.getProps().isEmpty()))return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.RECOVERY));
         com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.releaseCell(plugin,world,plot,cell);
         var out=services.housing().sellCell(owner,plotId,cell,slot.revision(),operation,kind,settings,houseCells,pathCells,owner);
         if(!out.ok())return HexCommitResult.refused(out.result());
+        if(out.cells()==null) {
+            finishFinalSales(manager,List.of(new HousingService.FinalSale(plotId,operation)));
+            var message=HexPlotText.plots("sell.final","You sold your last hexagon for {amount}. The plot is now free.","amount",settings.priceText(out.charged()));
+            return HexCommitResult.success(message,plotId.toString(),out.result());
+        }
         applyCells(manager,plot,out.cells());
         String packedNote=packed==0?"":packed==1?" 1 decoration from it went back to your inventory.":" "+packed+" decorations from it went back to your inventory.";
         var line=out.charged()>0

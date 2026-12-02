@@ -244,7 +244,6 @@ public final class HexClaimRules {
      */
     public static Result sell(Set<HexCoord> current, HexCoord cell, Kind kind, HexPlotSettings settings, Set<HexCoord> houseCells, Set<HexCoord> pathCells) {
         if (!current.contains(cell)) return Result.of(Reason.NOT_OWNED);
-        if (current.size() <= 1) return Result.of(Reason.SMALLEST);
         if (houseCells.contains(cell)) return Result.of(Reason.HOUSE_HERE);
         if (pathCells.contains(cell)) return Result.of(Reason.PATH_HERE);
         return Result.of(Reason.SELL_ALLOWED);

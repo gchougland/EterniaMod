@@ -101,6 +101,22 @@ class PlotOwnershipTest {
         assertEquals(first, housing.travelHome(mira, worlds).orElseThrow().slot().propertyId());
     }
 
+    @Test void sellingTheDefaultPlotsFinalHexagonLeavesTheOtherHomeAvailable() {
+        UUID player = account("Builder", 2000);
+        Owner owner = Owner.player(player);
+        var firstCell = freeCell();
+        var first = activate(claim(owner, firstCell, owner, player));
+        var second = activate(claim(owner, freeCell(), owner, player));
+        var worlds = Set.of("housing");
+        assertTrue(services.housing().setTravelHome(player, first.propertyId(), worlds));
+        var quote = services.housing().saleQuote(first.propertyId());
+        var sale = services.housing().sellCell(owner, first.propertyId(), firstCell, quote.revision(), UUID.randomUUID(),
+            HexClaimRules.Kind.PUBLIC, CROWNS, Set.of(), Set.of(), owner);
+        assertTrue(sale.ok(), sale.result().message());
+        assertEquals(second.propertyId(), services.housing().travelHome(player, worlds).orElseThrow().slot().propertyId());
+        assertEquals(1, services.housing().plotCount(owner));
+    }
+
     @Test void anotherPlotNeedsTheCrownsForIt() {
         UUID poor = account("Poor", 100);
         Owner me = Owner.player(poor);

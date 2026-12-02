@@ -140,13 +140,15 @@ public final class HousingService extends DomainSupport {
         return slots.stream().filter(s -> s.state() == State.PACKED && (operation == null || operation.equals(s.operationId()))).findFirst();}
     /** What one hexagon of a plot was bought for (0 for a free one): what selling it gives back. */
     /** One read supplies every refund shown while a player explores this plot on the sale map. */
-    public Map<HexCoord,Long> salePrices(UUID propertyId) {
+    public record SaleQuote(long revision, Map<HexCoord,Long> prices) {}
+    public Map<HexCoord,Long> salePrices(UUID propertyId) { return saleQuote(propertyId).prices(); }
+    public SaleQuote saleQuote(UUID propertyId) {
         return store.transaction(tx -> {
             var row = tx.find("housing_slot", propertyId.toString()).orElse(null);
-            if (row == null || !row.value("state").equals("ACTIVE") || row.value("cells").isEmpty()) return Map.of();
+            if (row == null || !row.value("state").equals("ACTIVE") || row.value("cells").isEmpty()) return new SaleQuote(-1,Map.of());
             var prices = new HashMap<HexCoord,Long>();
             for (var cell : location(row).cells().cells()) prices.put(cell, paidFor(row.value("paid"), cell));
-            return Map.copyOf(prices);
+            return new SaleQuote(row.revision(),Map.copyOf(prices));
         });
     }
     public long paidPrice(UUID propertyId,HexCoord cell){return store.transaction(tx->tx.find("housing_slot",propertyId.toString()).map(r->paidFor(r.value("paid"),cell)).orElse(0L));}
@@ -464,12 +466,16 @@ public final class HousingService extends DomainSupport {
     public HexOutcome sellCell(Owner owner,UUID propertyId,HexCoord cell,long expectedRevision,UUID operationId,HexClaimRules.Kind kind,HexPlotSettings settings,Set<HexCoord> houseCells,Set<HexCoord> pathCells,Owner payee) {
         Objects.requireNonNull(cell);Objects.requireNonNull(kind);Objects.requireNonNull(settings);
         var outcome=store.transaction(tx->{
+            var receipt=tx.find("operation",operationId.toString()).orElse(null);
+            if(receipt!=null && receipt.value("kind").equals("SELL_PLOT")) {
+                require(receipt.value("owner").equals(owner.key()) && receipt.value("detail").equals(expansionDetail(propertyId,cell)),CONFLICT,"Operation id reused");
+                return new HexOutcome(HexClaimRules.Result.of(HexClaimRules.Reason.SELL_ALLOWED),null,null,0,receipt.value("world"));
+            }
             var found=tx.find("housing_slot",propertyId.toString());
             if(found.isEmpty()||!ownerKey(found.get()).equals(owner.key()))return HexOutcome.rejected(HexClaimRules.Reason.NO_PLOT);
             var r=found.get();
-            var previous=tx.find("operation",operationId.toString());
-            if(previous.isPresent()) {
-                require(previous.get().value("kind").equals("SHRINK")&&previous.get().value("detail").equals(expansionDetail(propertyId,cell)),CONFLICT,"Operation id reused");
+            if(receipt!=null) {
+                require(receipt.value("kind").equals("SHRINK")&&receipt.value("detail").equals(expansionDetail(propertyId,cell)),CONFLICT,"Operation id reused");
                 var saved=location(r);return new HexOutcome(HexClaimRules.Result.of(HexClaimRules.Reason.SELL_ALLOWED),slot(r),saved.cells(),0,saved.worldId());
             }
             if(r.revision()!=expectedRevision||!r.value("state").equals("ACTIVE")||!r.value("expansion").isEmpty())return HexOutcome.rejected(HexClaimRules.Reason.CHANGED);
@@ -484,6 +490,13 @@ public final class HousingService extends DomainSupport {
                 if(settings.crownPriced())GuildCrownService.refundIn(tx,owner,refund,"hexplot-sell:"+operationId);
                 else economy.creditIn(tx,payee,refund,"hexplot-sell:"+operationId);
             }
+            if(location.cells().size()==1) {
+                var op=journal.prepareIn(tx,operationId,"SELL_PLOT",owner,expansionDetail(propertyId,cell));
+                var record=row(tx,"operation",op.id().toString());
+                save(tx,record,"world",location.worldId(),"property",propertyId.toString());
+                tx.delete(r.namespace(),r.key(),r.revision());
+                return new HexOutcome(verdict,null,null,refund,location.worldId());
+            }
             var op=journal.prepareIn(tx,operationId,"SHRINK",owner,expansionDetail(propertyId,cell));
             op=journal.advanceIn(tx,operationId,op.revision(),JournalService.State.WORLD_APPLIED);
             journal.advanceIn(tx,operationId,op.revision(),JournalService.State.COMPLETED);
@@ -493,6 +506,26 @@ public final class HousingService extends DomainSupport {
         });
         if(outcome.ok())HexLandEvents.fire(outcome.world(),Set.of(cell),HexLandEvents.Cause.UNCLAIM);
         return outcome;
+    }
+
+    public record FinalSale(UUID property,UUID operation) {}
+
+    public List<FinalSale> pendingFinalSales(String world) {
+        return store.transaction(tx -> tx.scan("operation").stream()
+            .filter(r -> r.value("kind").equals("SELL_PLOT") && r.value("state").equals("PREPARED") && r.value("world").equals(world))
+            .map(r -> new FinalSale(UUID.fromString(r.value("property")),UUID.fromString(r.key()))).toList());
+    }
+
+    public void completeFinalSale(UUID operation) {
+        store.transaction(tx -> {
+            var r=row(tx,"operation",operation.toString());
+            require(r.value("kind").equals("SELL_PLOT"),CONFLICT,"Not a final plot sale");
+            if (!r.value("state").equals("COMPLETED")) {
+                var applied=journal.advanceIn(tx,operation,r.revision(),JournalService.State.WORLD_APPLIED);
+                journal.advanceIn(tx,operation,applied.revision(),JournalService.State.COMPLETED);
+            }
+            return null;
+        });
     }
 
     /** The native adapter applied a paid expansion to the world projection. Idempotent. */
