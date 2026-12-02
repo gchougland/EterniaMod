@@ -10,6 +10,25 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EclipseBundleTest {
+    @Test void buyingADoubletThenCompletingTheSetBlocksAllDuplicateSinglePurchases(@TempDir Path data){
+        var s=new EterniaServices(new InMemoryStore());GameplayContent.load(s,data);
+        var actor=UUID.randomUUID();s.accounts().recordAuthenticatedLogin(actor,"CourtBuyer");
+        s.premium().creditLocalExample(actor,3000,"local-playground:court-buyer");
+        var catalog=new HashMap<String,PremiumService.Item>();s.premium().listed().forEach(i->catalog.put(i.id(),i));
+        var doublet=catalog.get("eternia:store/eclipse_doublet");var set=catalog.get("eternia:store/eclipse_court_set");
+        var first=PremiumShopSnapshot.checkout(s,actor,doublet,"single");
+        assertEquals(600,first.order().crowns());
+        assertThrows(DomainException.class,()->PremiumShopSnapshot.checkout(s,actor,doublet,"duplicate-single"));
+        assertEquals(2400,s.premium().balance(actor).available());
+        var quote=first.snapshot().quote(set);
+        assertEquals(600,quote.price());assertEquals(2,quote.missing().size());
+        PremiumShopSnapshot.checkout(s,actor,set,"complete",quote);
+        for(var slug:List.of("eclipse_doublet","dawnfire_diadem","eclipse_court_trousers")){
+            var piece=catalog.get("eternia:store/"+slug);
+            assertThrows(DomainException.class,()->PremiumShopSnapshot.checkout(s,actor,piece,"again:"+slug));
+        }
+        assertEquals(1800,s.premium().balance(actor).available());assertEquals(2,s.premium().orders(actor).size());
+    }
     @Test void catalogAndCheckoutAgreeAcrossAllOwnershipCombinations(@TempDir Path data){
         var services=new EterniaServices(new InMemoryStore());
         GameplayContent.load(services,data);
