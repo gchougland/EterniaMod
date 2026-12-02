@@ -158,7 +158,7 @@ public final class PlotClaimPage extends EterniaInteractiveCustomUIPage<PlotClai
             claims.claim(store.getExternalData().getWorld(),playerRef.getUuid(),rect,groundY,scope,paid,operation);
             DRAFTS.remove(playerRef.getUuid());playerRef.sendMessage(Message.raw("Land claimed at X "+rect.x()+", Z "+rect.z()+". Open /e housing to place a house. My plots shows its location and lets you move it."));if(!isDismissed())close();
         }catch(RuntimeException error){
-            submitted=false;review=false;reviewRequest=null;eligibility=null;status=new HousingRules.Result(false,"failed",error instanceof com.hexvane.eterniamod.domain.DomainException||error instanceof IllegalStateException?error.getMessage():"The claim could not finish. Open My plots to check its status before trying again.");
+            submitted=false;review=false;reviewRequest=null;eligibility=null;status=new HousingRules.Result(false,"failed",error instanceof com.hexvane.eterniamod.domain.DomainException||error instanceof IllegalStateException?error.getMessage():"The claim could not finish. Type /e myplots to check its status before trying again.");
             playerRef.sendMessage(Message.raw(status.message()));if(!isDismissed()){var c=new UICommandBuilder();updateText(c);sendUpdate(c,null,false);drawGrid(true);}plugin.getLogger().atWarning().withCause(error).log("Plot claim did not finish");
         }
     }

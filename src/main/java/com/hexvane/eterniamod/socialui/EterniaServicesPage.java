@@ -789,7 +789,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (request.home) return deskView(request.desk);
         return switch (request.section) {
             case GREETER -> new View("Welcome to Eternia", "I'm Prowl. Build a home, find your people, and explore at your own pace.", List.of(
-                Row.info("Use the World Portal in the Hub to travel to the housing world. Type /e claim to open the Claim Map. Choose Find free land to select a free roadside hexagon, or pick a green one yourself. Choose Claim this plot, then Yes, claim it. Your first house hexagon is free."),
+                Row.info("Use the World Portal in the Hub to travel to the housing world. Type /e claim to open the Claim Map. Choose Find open land to select an available roadside hexagon, or pick a green one yourself. Choose Claim this plot, then Yes, claim it. Your first house hexagon is free."),
                 Row.info("Type /home to return to your plot. Stand inside your house hexagon and press O to open your Journal. Choose Home, then Houses. On your starter house, choose Place to see a preview."),
                 Row.info("Use the arrows to position your house and rotate it to face the road. Choose Place when you are happy with the preview. If you choose Walk around, press your Journal key (default O) or type /e housing to reopen the placement controls."),
                 Row.info("For your free production hexagon, open Home and choose Add a hexagon. Pick a green hexagon beside your plot. Choose Add production hexagon, then Yes, add it."),

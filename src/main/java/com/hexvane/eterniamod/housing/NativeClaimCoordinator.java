@@ -278,7 +278,7 @@ public final class NativeClaimCoordinator {
             .thenApplyAsync(done -> { tell(player, done); return done; }, world)
             .exceptionallyAsync(error->{
                 plugin.getLogger().atWarning().withCause(error).log("Hex expansion did not finish");
-                var done=HexCommitResult.failed(HexPlotText.plots("expand.retry","Your plot could not grow just now. Open My Plots to check it, then try again."),plotId);
+                var done=HexCommitResult.failed(HexPlotText.plots("expand.retry","Your plot could not grow just now. Type /e myplots to check it, then try again."),plotId);
                 tell(player,done);return done;
             },world);
     }
@@ -338,7 +338,7 @@ public final class NativeClaimCoordinator {
 
     private static HexCommitResult unfinishedClaim(UUID property) {
         return HexCommitResult.failed(HexPlotText.plots("claim.failed",
-            "Your claim could not finish. Open My Plots to check it before you try again."), property == null ? null : property.toString());
+            "Your claim could not finish. Type /e myplots to check it before you try again."), property == null ? null : property.toString());
     }
 
     private CompletableFuture<Void> saveClaimProjection(World world, UUID actor, HousingService.HexOutcome out, int groundY, Integer level) {

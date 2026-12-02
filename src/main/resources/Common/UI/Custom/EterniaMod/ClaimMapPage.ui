@@ -172,5 +172,9 @@ $T.@CodexScreen {
       }
     }
   }
-  $T.@CodexFooter { $T.@KeyHint { @Key = "Esc"; @Hint = "Close"; } }
+  $T.@CodexFooter {
+    $T.@KeyHint { @Key = "Esc"; @Hint = "Close"; }
+    $T.@KeyHint { @Key = "/e claim"; @Hint = "Open the Claim Map"; }
+    $T.@KeyHint { @Key = "/e myplots"; @Hint = "Manage your plots"; }
+  }
 }

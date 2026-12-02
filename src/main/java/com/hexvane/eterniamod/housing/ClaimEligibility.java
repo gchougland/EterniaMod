@@ -44,7 +44,7 @@ record ClaimEligibility(UUID actor,HousingRules.Scope scope,boolean paid,UUID gu
     /** The hex rule kind for this claim scope. */
     com.hexvane.eterniamod.hexplots.HexClaimRules.Kind hexKind(){return HexClaimCheck.kind(scope);}
     HousingRules.Result check(PlotRect rect){
-        if(busy)return new HousingRules.Result(false,"slot","Your plot needs recovery. Open My plots to see its status.");
+        if(busy)return new HousingRules.Result(false,"slot","Your plot needs recovery. Type /e myplots to see its status.");
         if(slot==null&&plots>=com.hexvane.eterniamod.hexplots.PlotRules.current().tier(owner.kind()==Owner.Kind.GUILD).maxPlots())return new HousingRules.Result(false,"slot","You already have the most plots you can have.");
         if(location!=null&&(rect.width()<location.width()||rect.depth()<location.depth()||(rect.width()-location.width())%2!=0||(rect.depth()-location.depth())%2!=0))return new HousingRules.Result(false,"restoreSize","Choose your packed plot's size or a larger size that fits its contents.");
         if(!canClaim)return new HousingRules.Result(false,"permission","Your guild role cannot claim a guild plot.");

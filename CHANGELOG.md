@@ -93,7 +93,7 @@
 - When you first meet Prowl you can choose to skip the walkthrough and go straight to the worlds. You can still meet the townspeople any time.
 - A gold exclamation mark floats over every townsperson in the Hub you have not talked to yet. Only you can see your marks.
 - Townspeople you have not met yet appear in your Quest journal as optional quests, such as Guild Building, saying who to visit.
-- The Claim Map now opens on free land beside a road when there is none around you, and a new Find free land button jumps to the nearest spot. Bramble also explains that every plot has to sit beside a road.
+- The Claim Map now opens on available land beside a road when there is none around you. Find open land jumps to the nearest spot and selecting a hexagon shows its price. Bramble also explains that every plot has to sit beside a road.
 - After you claim your plot, the message tells you how to place your house: stand on your plot, press O, open Home, then Houses. Until you place one, your Home page shows a Place your house button that takes you to your houses.
 - On the Claim Map, a claim that fails and the reason a spot cannot be claimed now show in orange, with the failure in a highlighted box, so they are hard to miss.
 - A new plot on a hillside now sits up to 3 blocks above or below the road to follow the hill, so claiming it digs out (or builds up) much less ground.

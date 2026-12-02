@@ -830,7 +830,7 @@ public final class NativeRelocationCoordinator {
         var packedItems = plugin.getServices().provenance().findAll(ids);
         if (packedItems.size()!=ids.size() || packedItems.stream().anyMatch(item ->
             !propertyId.equals(item.propertyId()) || !"PACKED".equals(item.state())))
-            throw new IllegalStateException("Your packed items changed. Open My Plots to check them.");
+            throw new IllegalStateException("Your packed items changed. Type /e myplots to check them.");
         String attempt = operation + "-" + UUID.randomUUID();
         var stagedBaseline = store.files().stage(attempt+"-destination-baseline.json", baseline.bytes());
         try {
@@ -920,7 +920,7 @@ public final class NativeRelocationCoordinator {
         try {
             var images = prepared == null ? readPackedImages(operation) : prepared.images();
             if (!images.operation().equals(operation))
-                throw new IllegalStateException("Your packed plot changed. Open My Plots to try again.");
+                throw new IllegalStateException("Your packed plot changed. Type /e myplots to try again.");
             var manifest = images.manifest();
             var oldPlot=JSON.fromJson(manifest.getDocument("plot").toJson(),HubPlotRecord.class);
             var packed=oldPlot.getCells();if(packed==null)throw new IllegalStateException("This packed plot is a rectangle; set it down in a world with rectangle plots");
@@ -973,7 +973,7 @@ public final class NativeRelocationCoordinator {
             var instances = prepared == null ? services.provenance().findAll(ids) : prepared.objects().keySet();
             if (instances.size()!=ids.size() || instances.stream().anyMatch(item -> !"PACKED".equals(item.state())
                 || !owner.equals(item.owner()) || !slot.propertyId().equals(item.propertyId()) || !ids.contains(item.id())))
-                throw new IllegalStateException("Your packed items changed. Open My Plots to check them.");
+                throw new IllegalStateException("Your packed items changed. Type /e myplots to check them.");
             for(var item:instances) {
                 var object = prepared == null ? null : prepared.objects().get(item);
                 SnapshotFiles.Saved before, afterInstance;
@@ -1001,9 +1001,9 @@ public final class NativeRelocationCoordinator {
                     var journal = services.journal().find(operation).orElseThrow();
                     if (journal.state()!=JournalService.State.PACKED || !owner.equals(journal.owner())
                         || !images.manifestFile().equals(new SnapshotFiles.Saved(journal.snapshotRef(),journal.snapshotHash())))
-                        throw new IllegalStateException("Your packed plot changed. Open My Plots to check it.");
+                        throw new IllegalStateException("Your packed plot changed. Type /e myplots to check it.");
                     if (!services.provenance().findAll(ids).equals(instances))
-                        throw new IllegalStateException("Your packed items changed. Open My Plots to check them.");
+                        throw new IllegalStateException("Your packed items changed. Type /e myplots to check them.");
                     services.housing().reserveRestore(slot.propertyId(),operation,actor,location);
                     // A lost commit reply can leave the reservation durable. Keep the verified files
                     // once all checks and writes have succeeded, before the database attempts commit.
