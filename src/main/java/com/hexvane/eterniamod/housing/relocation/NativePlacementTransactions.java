@@ -365,7 +365,9 @@ public final class NativePlacementTransactions {
         var mask=NativeRelocationCoordinator.difference(placedAfter.document(),before.document());
         // Other placed objects on the plot may share this area (a shelf inside a house); their entities are known, not strangers.
         var known=new HashSet<UUID>();for(var other:placed)if(other.state().equals("PLACED"))known.add(other.id());known.add(instanceId);
-        var captured=world(world, () -> store.capture(world,b,before.mask(),known,true,false));
+        java.util.function.Supplier<BsonDocument> read = () -> store.capture(world,b,before.mask(),known,true,false);
+        var captured = world.isInThread() ? read.get()
+            : com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,read);
         try{NativeDecorativeEntities.requireIdentity(placedAfter.document(),captured,instanceId);}catch(IllegalStateException moved){plugin.getLogger().atWarning().log("Pickup of %s: %s; packing it as it is",instanceId,moved.getMessage());}
         try{NativeRelocationCoordinator.requireSameBlocks(captured,placedAfter.document(),mask,b);}catch(NativeRelocationCoordinator.ObjectEdited edited){plugin.getLogger().atWarning().log("Pickup of %s: changed %s; packing it as it is",instanceId,edited.detail());}
         if(item.owner().kind()==Owner.Kind.GUILD&&!item.owner().equals(owner(plot)))NativeRelocationCoordinator.requireEmptyGuildContainers(NativeRelocationCoordinator.onlyCapturedCells(captured,mask));
@@ -378,13 +380,18 @@ public final class NativePlacementTransactions {
         });
         var mutationStarted = new AtomicBoolean();
         try {
-            var removals = world(world, () -> {
+            java.util.function.Supplier<CompletableFuture<Void>> apply = () -> {
                 validateWorld.run();
                 var current = store.capture(world,b,before.mask(),known,true,false);
                 if (!captured.equals(current)) throw new IllegalStateException("The decoration changed while packing.");
                 mutationStarted.set(true);
-                return restoreGround(world, store, before, restore, item.id());
-            });
+                try { return restoreGround(world, store, before, restore, item.id()); }
+                catch (NativeSnapshotStore.StorageBusy busy) {
+                    throw new IllegalStateException("The land started saving during pickup",busy);
+                }
+            };
+            var removals = world.isInThread() ? apply.get()
+                : com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,apply);
             removals.join();
             flush(world,b);
             services.batch(() -> {
