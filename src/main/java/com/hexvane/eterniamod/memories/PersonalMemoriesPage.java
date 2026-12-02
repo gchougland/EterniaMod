@@ -45,6 +45,7 @@ import org.joml.Vector3d;
 final class PersonalMemoriesPage extends InteractiveCustomUIPage<MemoriesPage.PageEventData> {
     private final PersonalMemories memories;private final BlockPosition block;private final Vector3d effects;
     @Nullable private String category;@Nullable private String selected;
+    private boolean recording;
 
     PersonalMemoriesPage(PlayerRef player,BlockPosition block,PersonalMemories memories) {
         super(player,CustomPageLifetime.CanDismissOrCloseThroughInteraction,MemoriesPage.PageEventData.CODEC);
@@ -87,7 +88,7 @@ final class PersonalMemoriesPage extends InteractiveCustomUIPage<MemoriesPage.Pa
             if(carried!=null)for(var memory:inCategory)if(carried.getRecordedMemories().contains(memory)){ui.set(row+"#NewMemoryIndicator.Visible",true);break;}
             events.addEventBinding(CustomUIEventBindingType.Activating,row+"#Button",new EventData().append(MemoriesPage.PageEventData.KEY_ACTION,MemoriesPage.PageAction.ViewCategory).append(MemoriesPage.PageEventData.KEY_CATEGORY,name));
         }
-        boolean canRecord=carried!=null&&carried.hasMemories();
+        boolean canRecord=!recording&&carried!=null&&carried.hasMemories();
         ui.set("#RecordButton.Visible",true);ui.set("#RecordButton.Disabled",!canRecord);
         chestMarkers(ui,store.getExternalData().getWorld().getGameplayConfig(),total,own.size());
         if(canRecord)ui.set("#RecordButton.Text",Message.translation("server.memories.general.recordNum").param("count",carried.getRecordedMemories().size()));
@@ -170,11 +171,44 @@ final class PersonalMemoriesPage extends InteractiveCustomUIPage<MemoriesPage.Pa
         }
     }
     private void record(Ref<EntityStore> ref,Store<EntityStore> store) {
+        if(recording||!isOpen(ref,store))return;
         var carried=store.getComponent(ref,PlayerMemories.getComponentType());
         if(carried==null||!carried.hasMemories()){rebuild();return;}
-        try{memories.recordCarried(playerRef.getUuid(),carried);}
-        catch(RuntimeException e){MemoriesPlugin.get().getLogger().atWarning().withCause(e).log("Memories could not be recorded for %s",playerRef.getUuid());rebuild();return;}
-        playerRef.getPacketHandler().writeNoCache(new UpdateMemoriesCount(0));
+        var submitted=java.util.Set.copyOf(carried.getRecordedMemories());
+        var entries=submitted.stream().map(PersonalMemories::entry).toList();
+        var actor=playerRef.getUuid();
+        String group=com.hexvane.eterniamod.inventory.WorldInventories.currentGroup(actor);
+        var world=store.getExternalData().getWorld();
+        recording=true;
+        rebuild();
+        memories.save(actor,group,entries).whenComplete((unused,error)->{
+            if(error!=null)MemoriesPlugin.get().getLogger().atWarning().withCause(error).log("Memories could not be recorded for %s",actor);
+            if(!world.isAlive())return;
+            world.execute(()->{
+                recording=false;
+                if(!ref.isValid()||!ref.equals(playerRef.getReference())||store.getComponent(ref,PlayerMemories.getComponentType())!=carried
+                    ||!group.equals(com.hexvane.eterniamod.inventory.WorldInventories.currentGroup(actor)))return;
+                if(error!=null){
+                    playerRef.sendMessage(Message.raw("Your memories could not be saved. Use the bench to try again."));
+                    if(isOpen(ref,store))rebuild();
+                    return;
+                }
+                var remaining=new java.util.LinkedHashSet<Memory>();
+                carried.takeMemories(remaining);
+                remaining.removeAll(submitted);
+                remaining.forEach(carried::recordMemory);
+                playerRef.getPacketHandler().writeNoCache(new UpdateMemoriesCount(carried.getRecordedMemories().size()));
+                if(isOpen(ref,store))finishRecording(store);
+            });
+        });
+    }
+
+    private boolean isOpen(Ref<EntityStore> ref,Store<EntityStore> store) {
+        var player=store.getComponent(ref,Player.getComponentType());
+        return player!=null&&player.getPageManager().getCustomPage()==this;
+    }
+
+    private void finishRecording(Store<EntityStore> store) {
         var config=MemoriesGameplayConfig.get(store.getExternalData().getWorld().getGameplayConfig());
         if(config!=null) {
             var nearby=SpatialResource.<EntityStore>getThreadLocalReferenceList();

@@ -3,7 +3,7 @@ package com.hexvane.eterniamod.memories;
 import com.hexvane.eterniamod.domain.EterniaServices;
 import com.hexvane.eterniamod.domain.MemoryService;
 import com.hypixel.hytale.builtin.adventure.memories.MemoriesGameplayConfig;
-import com.hypixel.hytale.builtin.adventure.memories.component.PlayerMemories;
+import com.hexvane.eterniamod.socialui.SocialUiBootstrap;
 import com.hypixel.hytale.builtin.adventure.memories.memories.Memory;
 import com.hypixel.hytale.builtin.adventure.memories.memories.npc.NPCMemory;
 import com.hypixel.hytale.codec.ExtraInfo;
@@ -26,21 +26,19 @@ public final class PersonalMemories {
     private final EterniaServices services;
     private final HytaleLogger logger;
     /** Keyed by player and set ({@code uuid|set}). */
-    private final Map<String,Map<String,MemoryService.Entry>> loaded=new ConcurrentHashMap<>();
-    private final Set<String> loading=ConcurrentHashMap.newKeySet();
+    private final Map<String,CompletableFuture<Map<String,MemoryService.Entry>>> loaded=new ConcurrentHashMap<>();
 
     PersonalMemories(EterniaServices services,HytaleLogger logger){this.services=services;this.logger=logger;}
 
     /** Returns null and starts loading when the player's memories are not in memory yet. */
     @Nullable public Map<String,MemoryService.Entry> recorded(UUID player) {
         String set=set(player);String key=key(player,set);
-        var memories=loaded.get(key);
-        if(memories==null&&loading.add(key))CompletableFuture.runAsync(()->{
-            try{loaded.put(key,services.memories().recorded(player,set));}
-            catch(RuntimeException e){logger.atWarning().withCause(e).log("Memories could not load for %s",player);}
-            finally{loading.remove(key);}
-        });
-        return memories;
+        var read=loaded.computeIfAbsent(key,unused->SocialUiBootstrap.supply(services,()->services.memories().recorded(player,set)));
+        try{return read.getNow(null);}
+        catch(java.util.concurrent.CompletionException failure){
+            if(loaded.remove(key,read))logger.atWarning().withCause(failure).log("Memories could not load for %s",player);
+            return null;
+        }
     }
     private static String set(UUID player){return com.hexvane.eterniamod.inventory.WorldInventories.currentGroup(player);}
     private static String key(UUID player,String set){return player+"|"+set;}
@@ -48,13 +46,13 @@ public final class PersonalMemories {
         var memories=recorded(player);var config=MemoriesGameplayConfig.get(gameplayConfig);
         return memories==null||config==null?1:MemoryService.level(memories.size(),config.getMemoriesAmountPerLevel());
     }
-    /** Saves what the player carries. The carried memories are only cleared after the save succeeds. */
-    public void recordCarried(UUID player,PlayerMemories carried) {
-        var entries=new ArrayList<MemoryService.Entry>();
-        for(Memory memory:carried.getRecordedMemories())entries.add(entry(memory));
-        String set=set(player);
-        loaded.put(key(player,set),services.memories().record(player,set,entries));
-        carried.takeMemories(new HashSet<>());
+    CompletableFuture<Void> save(UUID player,String group,List<MemoryService.Entry> entries) {
+        String key=key(player,group);
+        var previous=loaded.get(key);
+        return SocialUiBootstrap.supply(services,()->services.memories().record(player,group,entries)).thenAccept(saved->{
+            // An overlapping save or reconnect may already have replaced the old snapshot. Reload it in that case.
+            loaded.computeIfPresent(key,(unused,current)->current==previous?CompletableFuture.completedFuture(saved):null);
+        });
     }
     void forget(UUID player){String prefix=player+"|";loaded.keySet().removeIf(key->key.startsWith(prefix));}
 

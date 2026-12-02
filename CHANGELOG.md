@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- You can keep playing while the Memories bench saves. Memories collected during the save stay with you.
+
 - Placing a decoration now waits for a brief terrain save and checks the spot again before setting it down.
 
 - You can put a decoration away while the ground is saving without getting a placement error.
