@@ -61,12 +61,13 @@ class ProductionMathTest {
                 tx.save(ProductionStore.STATIONS, id, 0, java.util.Map.of("owner", owner, "profession", "miner",
                     "lifetime", id.equals("c") ? "9" : "20", "placed", "false"));
             }
-            tx.save(ProductionStore.STATIONS, "farm", 0, java.util.Map.of("owner", "PLAYER:a", "profession", "farmer", "lifetime", "100"));
+            tx.save("housing_slot","field",0,java.util.Map.of("owner","PLAYER:a","plotName","Sunny Field"));
+            tx.save(ProductionStore.STATIONS, "farm", 0, java.util.Map.of("owner", "PLAYER:a", "profession", "farmer", "lifetime", "100","plot","field"));
             return null;
         });
         var scores = new ProductionStore(database);
         assertEquals(java.util.List.of("1.  a     20", "1.  b (guild)     20", "3.  c     9"), scores.leaderboard("miner"));
-        assertEquals(java.util.List.of("1.  a     100"), scores.leaderboard("farmer"));
+        assertEquals(java.util.List.of("1.  Sunny Field (a)     100"), scores.leaderboard("farmer"));
     }
 
     @Test

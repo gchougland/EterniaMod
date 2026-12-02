@@ -41,8 +41,8 @@ public final class HousingService extends DomainSupport {
     private final OwnershipService ownership;private final JournalService journal;private final EconomyService economy;
     private final Supplier<List<TransactionalStore.Row>> reservedGround;
     /** Parsed view of {@link #reservedGround}, rebuilt only when a housing row commits (the row list is replaced). */
-    private volatile GroundView groundView=new GroundView(null,Map.of(),Map.of());
-    private record GroundView(List<TransactionalStore.Row> source,Map<String,List<ClaimLocation>> byWorld,Map<String,Set<HexCoord>> reservedCells) {}
+    private volatile GroundView groundView=new GroundView(null,Map.of(),Map.of(),Map.of());
+    private record GroundView(List<TransactionalStore.Row> source,Map<String,List<ClaimLocation>> byWorld,Map<String,Set<HexCoord>> reservedCells, Map<UUID,String> names) {}
     HousingService(com.hexvane.eterniamod.persistence.BatchedStore s,Clock c,Supplier<UUID> i,OwnershipService ownership,JournalService journal,EconomyService economy) {
         super(s,c,i);this.ownership=ownership;this.journal=journal;this.economy=Objects.requireNonNull(economy);reservedGround=s.committedRows("housing_slot");
     }
@@ -65,7 +65,9 @@ public final class HousingService extends DomainSupport {
     private GroundView ground(){
         var rows=reservedGround.get();var view=groundView;if(view.source()==rows)return view;
         var byWorld=new HashMap<String,List<ClaimLocation>>();var reserved=new HashMap<String,Set<HexCoord>>();
+        var names = new HashMap<UUID,String>();
         for(var row:rows){
+            if (!row.value("plotName").isEmpty()) names.put(UUID.fromString(row.value("property")),row.value("plotName"));
             if(row.value("state").equals("PACKED")||row.value("world").isEmpty())continue;
             var location=location(row);
             byWorld.computeIfAbsent(location.worldId(),k->new ArrayList<>()).add(location);
@@ -75,7 +77,7 @@ public final class HousingService extends DomainSupport {
         }
         var frozen=new HashMap<String,List<ClaimLocation>>();byWorld.forEach((k,v)->frozen.put(k,List.copyOf(v)));
         var frozenCells=new HashMap<String,Set<HexCoord>>();reserved.forEach((k,v)->frozenCells.put(k,Set.copyOf(v)));
-        view=new GroundView(rows,Map.copyOf(frozen),Map.copyOf(frozenCells));groundView=view;return view;
+        view=new GroundView(rows,Map.copyOf(frozen),Map.copyOf(frozenCells),Map.copyOf(names));groundView=view;return view;
     }
     /** Admin reset of a test world: deletes every saved home slot in {@code world}, whatever its state. Returns how many. */
     public int wipeWorld(String world) {
@@ -93,7 +95,24 @@ public final class HousingService extends DomainSupport {
     /** One plot by its id. */
     public Optional<Slot> slot(UUID propertyId){return store.transaction(tx->tx.find("housing_slot",propertyId.toString()).map(HousingService::slot));}
     public List<Slot> allSlots() { return store.transaction(tx->tx.scan("housing_slot").stream().map(HousingService::slot).toList()); }
-    public record Property(Slot slot,ClaimLocation location) {}
+    public record Property(Slot slot,ClaimLocation location,String name) {}
+
+    /** Committed plot labels for map rendering without database reads. */
+    public Map<UUID,String> plotNamesNow() { return ground().names(); }
+
+    public void renamePersonalPlot(UUID actor, UUID propertyId, String expected, String requested) {
+        require(requested != null, INVALID_INPUT, "Enter a plot name.");
+        String name = requested.strip();
+        require(name.isEmpty() || name.matches("[A-Za-z0-9][A-Za-z0-9 ]{0,14}[A-Za-z0-9]"),
+            INVALID_INPUT,"Use 2 to 16 letters, numbers or spaces, or leave the name empty.");
+        store.transaction(tx -> {
+            var plot = row(tx,"housing_slot",propertyId.toString());
+            require(Owner.player(actor).key().equals(ownerKey(plot)),FORBIDDEN,"You can only name your own plot.");
+            require(plot.value("plotName").equals(expected),CONFLICT,"The name changed. Open My plots again.");
+            if (!name.equals(expected)) save(tx,plot,"plotName",name);
+            return null;
+        });
+    }
 
     /** Travel reads the committed plot snapshot, including claims made before players could choose a default. */
     public Optional<Property> travelHome(UUID player, Set<String> housingWorlds) {
@@ -178,7 +197,7 @@ public final class HousingService extends DomainSupport {
         for(var r:rows)if(r.value("state").equals("ACTIVE")&&!r.value("world").isEmpty())return Optional.of(r);
         return rows.isEmpty()?Optional.empty():Optional.of(rows.getFirst());
     }
-    private static Property property(TransactionalStore.Row r){return new Property(slot(r),r.value("world").isEmpty()?null:location(r));}
+    private static Property property(TransactionalStore.Row r){return new Property(slot(r),r.value("world").isEmpty()?null:location(r),r.value("plotName"));}
     /** Who owns a plot row; other domain services use this instead of reading the row's key. */
     static Owner ownerOf(TransactionalStore.Row r){return Owner.parse(ownerKey(r));}
     /** The owner of a row: its field, or (rows saved before plots were keyed by id) its key. */

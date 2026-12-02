@@ -19,10 +19,10 @@ public final class ProductionStore {
 
     /** Top individual stations by earned goods, including packed stations. Run on the records worker. */
     public List<String> leaderboard(String profession) {
-        record Score(String station, String owner, double goods) {}
+        record Score(String station, String owner, String plot, double goods) {}
         return store.transaction(tx -> {
             var top = tx.scan(STATIONS).stream().filter(r -> profession.equals(r.value("profession")))
-                .map(r -> new Score(r.key(), r.value("owner"), real(r, "lifetime")))
+                .map(r -> new Score(r.key(), r.value("owner"), r.value("plot"), real(r, "lifetime")))
                 .filter(s -> Double.isFinite(s.goods()) && s.goods() > 0
                     && (s.owner().startsWith("PLAYER:") || s.owner().startsWith("GUILD:")))
                 .sorted(java.util.Comparator.comparingDouble(Score::goods).reversed().thenComparing(Score::station))
@@ -34,6 +34,8 @@ public final class ProductionStore {
                 if (!ids.isEmpty()) tx.findAll(kind.equals("PLAYER:") ? "account" : "guild", ids)
                     .forEach((id,row) -> names.put(kind + id, row.value("name")));
             }
+            var plots = top.stream().map(Score::plot).filter(id -> !id.isEmpty()).distinct().toList();
+            var plotRows = plots.isEmpty() ? Map.<String,TransactionalStore.Row>of() : tx.findAll("housing_slot",plots);
             var lines = new ArrayList<String>();
             int rank = 0;
             double previous = -1;
@@ -42,6 +44,9 @@ public final class ProductionStore {
                 previous = score.goods();
                 String owner = names.getOrDefault(score.owner(), "Unknown owner");
                 if (score.owner().startsWith("GUILD:")) owner += " (guild)";
+                var plot = plotRows.get(score.plot());
+                if (plot != null && plot.value("owner").equals(score.owner()) && !plot.value("plotName").isEmpty())
+                    owner = plot.value("plotName") + " (" + owner + ")";
                 lines.add(rank + ".  " + owner + "     " + ProductionMath.format(score.goods()));
             }
             return List.copyOf(lines);

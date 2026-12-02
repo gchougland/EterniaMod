@@ -82,6 +82,23 @@ class PlotOwnershipTest {
         assertEquals(5, services.housing().properties(me).size());
     }
 
+    @Test void plotNamesArePersonalAndRefreshBothDirectoryAndMap() {
+        UUID mira = account("Mira",3000), lee = account("Lee",0);
+        Owner owner = Owner.player(mira);
+        var first = activate(claim(owner, freeCell(), owner, mira)).propertyId();
+        var second = activate(claim(owner, freeCell(), owner, mira)).propertyId();
+        var housing = services.housing();
+        housing.renamePersonalPlot(mira,second,""," West Orchard ");
+        assertEquals("West Orchard",housing.property(second).orElseThrow().name());
+        assertEquals("",housing.property(first).orElseThrow().name());
+        assertEquals("West Orchard",housing.plotNamesNow().get(second));
+        assertThrows(DomainException.class,()->housing.renamePersonalPlot(lee,second,"West Orchard","Other"));
+        assertThrows(DomainException.class,()->housing.renamePersonalPlot(mira,second,"","Old draft"));
+        assertThrows(DomainException.class,()->housing.renamePersonalPlot(mira,second,"West Orchard","Bad\nName"));
+        housing.renamePersonalPlot(mira,second,"West Orchard","");
+        assertFalse(housing.plotNamesNow().containsKey(second));
+    }
+
     @Test void homeTravelDefaultsToFirstClaimAndRemembersOnlyEligiblePersonalPlots() {
         UUID mira = account("Mira", 3000);
         UUID lee = account("Lee", 0);

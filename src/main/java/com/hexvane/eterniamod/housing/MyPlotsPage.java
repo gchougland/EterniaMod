@@ -13,7 +13,11 @@ import java.util.*;
 
 /** Account-level property directory; finding or packing a plot never requires standing inside it. */
 public final class MyPlotsPage {
-    private record Property(Owner owner,HousingService.Slot slot,HousingService.ClaimLocation location,int number,boolean voucher) {}
+    private record Property(Owner owner,HousingService.Slot slot,HousingService.ClaimLocation location,int number,boolean voucher,String customName) {
+        String displayName() {
+            return customName.isEmpty() ? (owner.kind()==Owner.Kind.GUILD ? "Guild plot " : "Plot ") + number : customName;
+        }
+    }
     /** Everything the page shows, read together off the world thread: the plots, unfinished work per owner and move credits. */
     private record Loaded(List<Property> directory,Set<Owner> unfinished,Map<Owner,Long> moveCredits) {}
     /** Storage reads for this page; never a world thread. */
@@ -56,7 +60,7 @@ public final class MyPlotsPage {
         for (var entry : loaded.directory()) {
             if ((entry.owner().kind() == Owner.Kind.GUILD) != guild || entry.slot() == null
                 || entry.slot().state() != HousingService.State.ACTIVE || entry.location() == null) continue;
-            String name = (guild ? "Guild plot " : "Plot ") + entry.number();
+            String name = entry.displayName();
             var place = entry.location();
             String label = name + " · " + com.hexvane.eterniamod.runtime.WorldDisplayNames.name(place.worldId())
                 + " · X " + place.minX() + ", Z " + place.minZ();
@@ -89,11 +93,11 @@ public final class MyPlotsPage {
             var out=new ArrayList<Property>();var rules=com.hexvane.eterniamod.hexplots.PlotRules.current();
             for(var owner:owners){
                 var held=services.housing().properties(owner);int n=0;
-                for(var p:held)out.add(new Property(owner,p.slot(),p.location(),++n,false));
+                for(var p:held)out.add(new Property(owner,p.slot(),p.location(),++n,false,p.name()));
                 if(held.size()<rules.tier(owner.kind()==Owner.Kind.GUILD).maxPlots()&&held.stream().noneMatch(p->p.slot().state()==HousingService.State.PACKED)){
                     boolean guild=owner.kind()==Owner.Kind.GUILD;
                     boolean voucher=rules.plotPrice(guild,held.size())>0&&services.ownership().available(Owner.player(player),guild?com.hexvane.eterniamod.domain.RankRewards.GUILD_PLOT:com.hexvane.eterniamod.domain.RankRewards.PLOT)>0;
-                    out.add(new Property(owner,null,null,held.size(),voucher));
+                    out.add(new Property(owner,null,null,held.size(),voucher,""));
                 }
             }
             var unfinished=new HashSet<Owner>();
@@ -113,7 +117,7 @@ public final class MyPlotsPage {
         for(var entry:loaded.directory()) {
             var owner=entry.owner();var slot=entry.slot();var location=entry.location();
             boolean guild=owner.kind()==Owner.Kind.GUILD;
-            String name=(guild?"Guild plot ":"Plot ")+entry.number();
+            String name=entry.displayName();
             if(slot==null){
                 long price=rules.plotPrice(guild,entry.number());
                 boolean voucher=entry.voucher();
@@ -127,6 +131,8 @@ public final class MyPlotsPage {
             boolean isHome = home.filter(slot.propertyId()::equals).isPresent();
             choices.add(new ChoicePage.Choice(name+(isHome?" · Home":"")+" · "+slot.state()+"\n"+where,"Manage",(r,s)->{
                 var actions=new ArrayList<ChoicePage.Choice>();
+                if (!guild) actions.add(new ChoicePage.Choice("Choose the name shown on the map and leaderboard","Name plot",
+                    (rr,ss)->PlotNamePage.open(plugin,rr,ss,player,slot.propertyId(),entry.customName())));
                 if(loaded.unfinished().contains(owner))actions.add(new ChoicePage.Choice("Something on your plot did not finish. Fix it now to unlock your plot. Nothing will be lost.","Fix my plot",(rr,ss)->{
                     PropRecoveryMenu.open(plugin,rr,ss,player,slot.propertyId());
                 }));

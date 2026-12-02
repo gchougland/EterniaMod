@@ -203,7 +203,11 @@ public final class HexMapOverlayService implements AutoCloseable {
         }
 
         void refreshLabels(List<com.hexvane.eterniamod.town.TownRoadNetwork.PortalTown> portalTowns) {
-            refreshLabels(portalTowns, plot -> HexLand.nameOf(plot.ownerKind() == HexLandView.OwnerKind.GUILD && plot.guildId() != null ? plot.guildId() : plot.ownerId()));
+            refreshLabels(portalTowns, WorldState::ownerLabel);
+        }
+
+        static String ownerLabel(HexLandView.PlotInfo plot) {
+            return HexLand.nameOf(plot.ownerKind() == HexLandView.OwnerKind.GUILD && plot.guildId() != null ? plot.guildId() : plot.ownerId());
         }
 
         void refreshLabels(List<com.hexvane.eterniamod.town.TownRoadNetwork.PortalTown> portalTowns,
@@ -283,7 +287,9 @@ public final class HexMapOverlayService implements AutoCloseable {
         if (!adventure) {
             var production = ProductionRuntime.get();
             state.refreshRoles(id -> production == null ? "" : production.savedRoles(id));
-            state.refreshLabels(com.hexvane.eterniamod.town.TownRoadNetwork.portalTownsIn(view.world()));
+            var names = plugin.getServices().housing().plotNamesNow();
+            state.refreshLabels(com.hexvane.eterniamod.town.TownRoadNetwork.portalTownsIn(view.world()),
+                plot -> names.containsKey(plot.plotId()) ? names.get(plot.plotId()) : WorldState.ownerLabel(plot));
         }
         List<PlayerRef> refs = new ArrayList<>(world.getPlayerRefs());
         Set<UUID> here = new HashSet<>();
