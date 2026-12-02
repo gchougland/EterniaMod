@@ -339,11 +339,20 @@ public final class NativeRelocationCoordinator {
     }
     /** Packs the plot {@code propertyId} away (its owner's move credit pays unless {@code forced}). */
     public UUID pack(World world,UUID propertyId,UUID operation,boolean forced) {
+        return pack(world,propertyId,operation,forced,null);
+    }
+    /** Read and verify the saved terrain on a storage worker before packing. */
+    public NativeSnapshotStore.Snapshot readPackBaseline(UUID propertyId) throws IOException {
+        var store=snapshots();
+        var pointer=store.files().resolve("baseline-"+propertyId+".pointer");
+        return Files.exists(pointer)?loadPointer(store,pointer):null;
+    }
+    public UUID pack(World world,UUID propertyId,UUID operation,boolean forced,NativeSnapshotStore.Snapshot preparedGround) {
         long started=System.nanoTime();
-        try{return packTimed(world,propertyId,operation,forced);}
+        try{return packTimed(world,propertyId,operation,forced,preparedGround);}
         finally{long ms=(System.nanoTime()-started)/1_000_000;com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atInfo().log("Housing %s took %d ms","pack",ms);com.hexvane.eterniamod.perf.PerfLog.task("Housing pack",ms);}
     }
-    private UUID packTimed(World world,UUID propertyId,UUID operation,boolean forced) {
+    private UUID packTimed(World world,UUID propertyId,UUID operation,boolean forced,NativeSnapshotStore.Snapshot preparedGround) {
         groundReady(propertyId).join();
         var services=plugin.getServices();var slot=services.housing().slot(propertyId).orElseThrow();Owner owner=slot.owner();
         if(slot.state()==HousingService.State.PACKED&&slot.operationId().equals(operation))return operation;
@@ -354,7 +363,9 @@ public final class NativeRelocationCoordinator {
         try {
             com.hexvane.eterniamod.guildroads.GuildRoads.beforePack(world,plot);{var custom=com.hexvane.eterniamod.customization.CustomizationBootstrap.service();if(custom!=null)custom.beforePack(world,plot);}
             var baselinePointer=store.files().resolve("baseline-"+plot.getPlotId()+".pointer");
-            var savedGround=Files.exists(baselinePointer)?loadPointer(store,baselinePointer):null;
+            var currentGround=Files.exists(baselinePointer)?parseReference(Files.readString(baselinePointer)):null;
+            var savedGround=currentGround==null?null:preparedGround!=null&&currentGround.equals(preparedGround.file())
+                ?preparedGround:store.load(currentGround);
             var b=bounds(plot);var cells=plot.getCells();var mask=ColumnMask.of(cells);
             var instances=services.provenance().instances(plot.getPlotId()).stream().filter(i->i.state().equals("PLACED")).toList();
             Set<UUID> known=new HashSet<>();instances.forEach(i->known.add(i.id()));

@@ -128,6 +128,8 @@
 
 ### Fixed
 
+- You can pack your whole plot from the Journal even when nobody is nearby to keep its land loaded.
+
 - Packing a plot no longer waits for unrelated plots to finish saving their ground.
 
 - On a flooded plot, returning home can bring you to the surface of the water.

@@ -19,37 +19,73 @@ public final class VoluntaryPlotMover implements AutoCloseable {
     /** Packs the owner's home plot. */
     public void request(World world,Owner owner,PlayerRef actor){request(world,owner,actor,false);}
     public void request(World world,Owner owner,PlayerRef actor,boolean thenPlace){
-        var home=plugin.getServices().housing().home(owner).orElse(null);
-        if(home==null){actor.sendMessage(Message.raw("There is no plot to move."));return;}
-        request(world,home.propertyId(),actor,thenPlace);
+        CompletableFuture.supplyAsync(()->plugin.getServices().housing().home(owner),scheduler)
+            .whenCompleteAsync((home,failure)->{
+                if(failure!=null || home.isEmpty()){actor.sendMessage(Message.raw("There is no plot to move."));return;}
+                request(world,home.get().propertyId(),actor,thenPlace);
+            },world);
     }
     /** Packs one plot; with {@code thenPlace} the map opens right after so the player can set it down somewhere new. */
     public void request(World world,UUID propertyId,PlayerRef actor,boolean thenPlace){
         if(!pending.add(propertyId)){actor.sendMessage(Message.raw("This plot is already being packed."));return;}
-        step(world,propertyId,actor,UUID.randomUUID(),0,thenPlace);
+        var services=plugin.getServices();
+        NativeRelocationCoordinator.groundReady(propertyId).thenApplyAsync(ignored->{
+            var owner=services.batch(()->{
+                var slot=services.housing().slot(propertyId).orElseThrow(()->new IllegalStateException("The original plot is unavailable."));
+                if(services.ownership().available(slot.owner(),HousingService.MOVE_CREDIT)<1)
+                    throw new IllegalStateException("A move credit is required.");
+                return slot.owner();
+            });
+            if(!canMove(owner,actor))throw new IllegalStateException("Your role cannot move this plot.");
+            try{return new Preparation(owner,plugin.getRelocation().readPackBaseline(propertyId));}
+            catch(java.io.IOException failure){throw new CompletionException("Your saved plot ground could not be read.",failure);}
+        },scheduler).whenCompleteAsync((prepared,failure)->{
+            if(failure!=null){
+                pending.remove(propertyId);
+                actor.sendMessage(Message.raw(failure.getCause() instanceof IllegalStateException reason
+                    ?reason.getMessage():"Your plot could not be prepared for packing. Try again in a moment."));
+                return;
+            }
+            var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(propertyId);
+            if(plot==null){
+                pending.remove(propertyId);
+                actor.sendMessage(Message.raw("The original plot is unavailable."));
+                return;
+            }
+            var bounds=NativeRelocationCoordinator.bounds(plot);
+            var box=new PlotRect(bounds.minX(),bounds.minZ(),bounds.maxX()-bounds.minX(),bounds.maxZ()-bounds.minZ());
+            NativeClaimCoordinator.loadSections(world,box,bounds.minY(),bounds.maxY()).whenCompleteAsync((ignored,loadFailure)->{
+                if(loadFailure==null)step(world,propertyId,actor,UUID.randomUUID(),0,thenPlace,prepared);
+                else {
+                    pending.remove(propertyId);
+                    actor.sendMessage(Message.raw("Your plot could not be loaded. Try packing again in a moment."));
+                }
+            },world);
+        },world);
     }
-    private void step(World world,UUID propertyId,PlayerRef actor,UUID operation,int attempt,boolean thenPlace){
-        Owner owner=null;
+    private record Preparation(Owner owner,NativeSnapshotStore.Snapshot ground) {}
+    private boolean canMove(Owner owner,PlayerRef actor){
+        return owner.kind()==Owner.Kind.PLAYER?owner.id().equals(actor.getUuid())
+            :plugin.getServices().guilds().canNow(actor.getUuid(),owner.id(),"housing.move");
+    }
+    private void step(World world,UUID propertyId,PlayerRef actor,UUID operation,int attempt,boolean thenPlace,Preparation prepared){
+        Owner owner=prepared.owner();
         try {
-            var ready = NativeRelocationCoordinator.groundReady(propertyId);
-            if (!ready.isDone()) {
-                ready.whenCompleteAsync((ignored, failure) -> {
-                    if (failure == null) step(world,propertyId,actor,operation,attempt,thenPlace);
-                    else {
-                        pending.remove(propertyId);
-                        actor.sendMessage(Message.raw("Your plot ground could not be saved. Try packing again in a moment."));
-                    }
+            var ready=NativeRelocationCoordinator.groundReady(propertyId);
+            if(!ready.isDone()){
+                ready.whenCompleteAsync((ignored,failure)->{
+                    if(failure==null)step(world,propertyId,actor,operation,attempt,thenPlace,prepared);
+                    else {pending.remove(propertyId);actor.sendMessage(Message.raw("Your plot ground could not be saved."));}
                 },world);
                 return;
             }
             ready.join();
-            var slot=plugin.getServices().housing().slot(propertyId).orElseThrow(()->new IllegalStateException("The original plot is unavailable."));
-            owner=slot.owner();
-            if(owner.kind()==Owner.Kind.PLAYER&&!owner.id().equals(actor.getUuid())||owner.kind()==Owner.Kind.GUILD&&!plugin.getServices().guilds().can(actor.getUuid(),owner.id(),"housing.move"))throw new IllegalStateException("Your role cannot move this plot.");
-            if(plugin.getServices().ownership().available(owner,HousingService.MOVE_CREDIT)<1)throw new IllegalStateException("A move credit is required.");
+            var slot=plugin.getServices().housing().slotNow(propertyId).orElseThrow(()->new IllegalStateException("The original plot is unavailable."));
+            if(slot.state()!=HousingService.State.ACTIVE||!owner.equals(slot.owner())||!canMove(owner,actor))
+                throw new IllegalStateException("You cannot move this plot right now.");
             var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(slot.propertyId());
             if(plot==null)throw new IllegalStateException("The original plot is unavailable.");
-            NativePlacementTransactions.requireActive(plugin,plot);
+            if(plugin.getServices().journal().hasHousingLockNow(owner))throw new IllegalStateException("An unfinished plot change needs recovery.");
             boolean occupied=false;
             for(var ref:NativeSnapshotStore.entities(world,NativeRelocationCoordinator.bounds(plot))){
                 var player=ref.getStore().getComponent(ref,PlayerRef.getComponentType());
@@ -58,9 +94,9 @@ public final class VoluntaryPlotMover implements AutoCloseable {
             if(occupied){
                 if(attempt>=15)throw new IllegalStateException("Everyone needs to step off the plot before it can be packed. Walk onto the road and try again.");
                 if(attempt==0)actor.sendMessage(Message.raw("Stepping everyone onto the road beside the plot before packing."));
-                scheduler.schedule(()->world.execute(()->step(world,propertyId,actor,operation,attempt+1,thenPlace)),1,TimeUnit.SECONDS);return;
+                scheduler.schedule(()->world.execute(()->step(world,propertyId,actor,operation,attempt+1,thenPlace,prepared)),1,TimeUnit.SECONDS);return;
             }
-            plugin.getRelocation().pack(world,propertyId,operation,false);pending.remove(propertyId);
+            plugin.getRelocation().pack(world,propertyId,operation,false,prepared.ground());pending.remove(propertyId);
             Owner packedOwner=owner;
             if(thenPlace){
                 actor.sendMessage(Message.raw("Your plot is packed. Pick the hexagons to set it down on."));
