@@ -128,6 +128,8 @@
 
 ### Fixed
 
+- Confirming a house placement now saves the house in the background.
+
 - House and addition previews now use your current plot permissions as you move them.
 
 - Opening a house preview now lets play continue while your house styles are checked.

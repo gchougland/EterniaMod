@@ -78,6 +78,10 @@ public final class BuildingPlacementValidator {
         if (!(preview?com.hexvane.eterniamod.housing.HousingAccess.canNow(plugin,plot,playerUuid,"housing.structure"):com.hexvane.eterniamod.housing.HousingAccess.can(plugin,plot,playerUuid,"housing.structure"))) {
             return "notYourPlot";
         }
+        return geometry(world,plot,previewSignAnchor,prefabYaw,def,plugin);
+    }
+
+    static String geometry(World world, HubPlotRecord plot, Vector3i previewSignAnchor, Rotation prefabYaw, BuildingDefinition def, EterniaModPlugin plugin) {
         if (plot.hasBuilding()) {
             return "plotAlreadyHasBuilding";
         }

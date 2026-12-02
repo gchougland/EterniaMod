@@ -28,13 +28,14 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import javax.annotation.Nonnull;
 import org.joml.Vector3i;
 
 public final class BuildingPlacementCommit {
     private BuildingPlacementCommit() {}
 
-    public static boolean place(
+    public static CompletableFuture<Boolean> place(
         @Nonnull Ref<EntityStore> ref,
         @Nonnull Store<EntityStore> store,
         @Nonnull BuildingPlacementSession session,
@@ -44,58 +45,58 @@ public final class BuildingPlacementCommit {
         HubPlotManager plotManager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
         HubPlotRecord plot = plotManager.getPlot(session.getPlotId());
         if (plot == null) {
-            return false;
+            return CompletableFuture.completedFuture(false);
         }
         BuildingDefinition def = plugin.getBuildingCatalog().get(session.getBuildingId());
         if (def == null) {
-            return false;
+            return CompletableFuture.completedFuture(false);
         }
         Player player = store.getComponent(ref, Player.getComponentType());
         CombinedItemContainer inv =
             player != null ? InventoryComponent.getCombined(store, ref, InventoryComponent.EVERYTHING) : null;
         PlayerRef actor = store.getComponent(ref, PlayerRef.getComponentType());
-        if (inv == null || actor == null || session.getWorld() != world
-            || BuildingPlacementValidator.validate(world, plotManager, plot, actor.getUuid(), session.getAnchor(), session.getPrefabYaw(), def, plugin) != null) {
-            return false;
+        if (inv == null || actor == null || session.getWorld() != world) {
+            return CompletableFuture.completedFuture(false);
         }
         Vector3i buildingAnchor = def.resolvePrefabAnchorWorld(session.getAnchor(), session.getPrefabYaw());
         Path prefabPath = PrefabResolveUtil.resolvePrefabPath(def.getPrefabPath());
         if (prefabPath == null) {
-            return false;
+            return CompletableFuture.completedFuture(false);
         }
         IPrefabBuffer buffer = PrefabBufferUtil.getCached(prefabPath);
-        if (buffer == null) return false;
-        NativePlacementTransactions.Placed placed;
-        try { placed=NativePlacementTransactions.place(plugin,world,plot,actor.getUuid(),session.getBuildingId(),buildingAnchor,session.getPrefabYaw(),buffer,true); }
-        catch (Exception failure) {
-            plugin.getLogger().atWarning().withCause(failure).log("House placement failed: house=%s property=%s world=%s anchor=%s yaw=%s",session.getBuildingId(),plot.getPlotId(),world.getName(),buildingAnchor,session.getPrefabYaw());
-            return false;
-        }
-        try {
-        plot.setBuilding(
-            new HubPlotBuilding(
-                session.getBuildingId(),
-                buildingAnchor.x,
-                buildingAnchor.y,
-                buildingAnchor.z,
-                session.getPrefabYaw(),
-                List.of()
-            )
-        );
-        // Management interactions resolve the authoritative plot; no unjournalled helper blocks are inserted.
-        plotManager.updatePlot(plot);
-        plotManager.saveIfDirty();
-        plugin.getServices().housing().updateBuildingPresent(plot.getPlotId(),true);
-        NativePlacementTransactions.complete(plugin,placed.operation());
-        PlayerRef playerRef = store.getComponent(ref, PlayerRef.getComponentType());
-        if (playerRef != null) {
-            HubPlotVisibilityOverlay.refreshIfEnabled(playerRef, world, plugin);
-        }
-        return true;
-        } catch (Exception failure) {
-            NativePlacementTransactions.lock(plugin,placed.operation());
-            plugin.getLogger().atWarning().withCause(failure).log("House placement metadata failed: operation=%s property=%s",placed.operation(),plot.getPlotId());
-            return false;
-        }
+        if (buffer == null) return CompletableFuture.completedFuture(false);
+        var actorId = actor.getUuid();
+        var snapshot = plot.snapshot();
+        var owner = NativePlacementTransactions.owner(snapshot);
+        var yaw = session.getPrefabYaw();
+        var anchor = new Vector3i(session.getAnchor());
+        var id = session.getBuildingId();
+        Runnable validate = () -> {
+            if (!ref.isValid() || BuildingPlacementSessions.get(actorId) != session
+                || plotManager.getPlot(snapshot.getPlotId()) != plot
+                || !owner.equals(NativePlacementTransactions.owner(plot))
+                || !anchor.equals(session.getAnchor()) || yaw != session.getPrefabYaw()
+                || BuildingPlacementValidator.geometry(world, plot, anchor, yaw, def, plugin) != null)
+                throw new IllegalStateException("The placement spot changed. Choose a spot again.");
+        };
+        return PropWork.submit(actorId, plot.getPlotId(), owner, () -> {
+            var placed = NativePlacementTransactions.place(plugin, world, snapshot, actorId, id,
+                buildingAnchor, yaw, buffer, true, owner, true, false, validate);
+            try {
+                PropWork.world(world, () -> {
+                    if (plotManager.getPlot(snapshot.getPlotId()) != plot || plot.hasBuilding())
+                        throw new IllegalStateException("The plot changed while saving the house.");
+                    plot.setBuilding(new HubPlotBuilding(id, buildingAnchor.x, buildingAnchor.y, buildingAnchor.z, yaw, List.of()));
+                    plotManager.updatePlot(plot);
+                    return plotManager.saveAsync();
+                }).join();
+                plugin.getServices().housing().updateBuildingPresent(snapshot.getPlotId(), true);
+                NativePlacementTransactions.complete(plugin, placed.operation());
+            } catch (RuntimeException failure) {
+                NativePlacementTransactions.lock(plugin, placed.operation());
+                throw failure;
+            }
+            return true;
+        });
     }
 }

@@ -176,6 +176,7 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
 
     @Override
     public void handleDataEvent(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store, @Nonnull PageData data) {
+        if (placing) return;
         BuildingPlacementDebugLog.uiEvent(
             playerRef.getUsername(),
             data.action,
@@ -476,75 +477,56 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
         );
     }
 
+    private boolean placing;
+
     private void schedulePlace(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store) {
-        store.getExternalData().getWorld().execute(
-            () -> {
-                if (!ref.isValid()) {
+        if (placing) return;
+        placing = true;
+        var world = store.getExternalData().getWorld();
+        world.execute(() -> {
+            if (!ref.isValid() || isDismissed()) { placing = false; return; }
+            var plugin = EterniaModPlugin.get();
+            var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
+            var plot = manager.getPlot(session.getPlotId());
+            if (plot == null) {
+                placing = false;
+                sendError(store, ref, Message.translation("eterniamod_common.eterniamod.common.notInPlot"));
+                return;
+            }
+            var definition = plugin.getBuildingCatalog().get(session.getBuildingId());
+            String reason = definition == null ? "unknownBuilding" : BuildingPlacementValidator.preview(
+                world, manager, plot, playerRef.getUuid(), session.getAnchor(), session.getPrefabYaw(), definition, plugin);
+            if (reason != null) {
+                placing = false;
+                sendError(store, ref, com.hexvane.eterniamod.placement.PlacementText.message(reason));
+                rebuild();
+                return;
+            }
+            BuildingPlacementCommit.place(ref, store, session, plugin).whenCompleteAsync((placed, failure) -> {
+                placing = false;
+                if (failure != null) plugin.getLogger().atWarning().withCause(failure).log("House placement failed on plot %s", plot.getPlotId());
+                if (!ref.isValid()) return;
+                boolean success = Boolean.TRUE.equals(placed);
+                boolean recovery = !success && plugin.getServices().journal().hasHousingLockNow(
+                    com.hexvane.eterniamod.housing.HousingAccess.owner(plot));
+                if (success) {
+                    playerRef.sendMessage(Message.translation("eterniamod_common.eterniamod.common.buildingPlaced"));
+                    com.hexvane.eterniamod.hub.HubPlotVisibilityOverlay.refreshIfEnabled(playerRef, world, plugin);
+                } else if (recovery) {
+                    playerRef.sendMessage(Message.raw("House placement was interrupted. Open /e myplots, choose Manage, then Recover placement to finish it."));
+                } else {
+                    sendError(store, ref, Message.translation("eterniamod_common.eterniamod.common.placeFailed"));
+                    if (!isDismissed()) rebuild();
                     return;
                 }
-                if (tryPlace(ref, store) != PlacementResult.FAILED) {
-                    PlayerRef pr = store.getComponent(ref, PlayerRef.getComponentType());
-                    UUIDComponent uc = store.getComponent(ref, UUIDComponent.getComponentType());
-                    if (pr != null) {
-                        if (birdsEyeEnabled) {
-                            BuildingPlacementCameraUtil.resetToPlayerCamera(pr);
-                        }
-                        if (uc != null) {
-                            BuildingPlacementOpenHelper.cancelActive(pr, uc.getUuid());
-                        } else {
-                            clearPreview(pr);
-                        }
-                    }
+                if (BuildingPlacementSessions.get(playerRef.getUuid()) == session)
+                    BuildingPlacementOpenHelper.cancelActive(playerRef, playerRef.getUuid());
+                if (!isDismissed()) {
+                    if (birdsEyeEnabled) BuildingPlacementCameraUtil.resetToPlayerCamera(playerRef);
                     close();
-                } else {
-                    rebuild();
                 }
-            }
-        );
-    }
-
-    private enum PlacementResult { PLACED, RECOVERY_REQUIRED, FAILED }
-
-    private PlacementResult tryPlace(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store) {
-        EterniaModPlugin plugin = EterniaModPlugin.get();
-        UUIDComponent uc = store.getComponent(ref, UUIDComponent.getComponentType());
-        if (plugin == null || uc == null) {
-            return PlacementResult.FAILED;
-        }
-        World world = store.getExternalData().getWorld();
-        HubPlotManager plotManager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
-        HubPlotRecord plot = plotManager.getPlot(session.getPlotId());
-        if (plot == null) {
-            sendError(store, ref, Message.translation("eterniamod_common.eterniamod.common.notInPlot"));
-            return PlacementResult.FAILED;
-        }
-        BuildingDefinition def = plugin.getBuildingCatalog().get(session.getBuildingId());
-        if (def == null) {
-            sendError(store, ref, Message.translation("eterniamod_common.eterniamod.common.unknownBuilding"));
-            return PlacementResult.FAILED;
-        }
-        String errKey =
-            BuildingPlacementValidator.preview(
-                world, plotManager, plot, uc.getUuid(), session.getAnchor(), session.getPrefabYaw(), def, plugin
-            );
-        if (errKey != null) {
-            sendError(store, ref, com.hexvane.eterniamod.placement.PlacementText.message(errKey));
-            return PlacementResult.FAILED;
-        }
-        if (!BuildingPlacementCommit.place(ref, store, session, plugin)) {
-            if(com.hexvane.eterniamod.housing.HousingAccess.locked(plugin,plot)) {
-                sendError(store,ref,Message.raw("House placement was interrupted. Open /e myplots, choose Manage, then Recover placement to finish it."));
-                // End the preview and reset its camera. Recovery owns the saved placement now.
-                return PlacementResult.RECOVERY_REQUIRED;
-            }
-            sendError(store, ref, Message.translation("eterniamod_common.eterniamod.common.placeFailed"));
-            return PlacementResult.FAILED;
-        }
-        PlayerRef pr = store.getComponent(ref, PlayerRef.getComponentType());
-        if (pr != null) {
-            pr.sendMessage(Message.translation("eterniamod_common.eterniamod.common.buildingPlaced"));
-        }
-        return PlacementResult.PLACED;
+            }, world);
+        });
     }
 
     private void refreshPreview(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store) {
