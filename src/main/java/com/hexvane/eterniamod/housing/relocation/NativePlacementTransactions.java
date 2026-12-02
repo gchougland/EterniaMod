@@ -126,7 +126,7 @@ public final class NativePlacementTransactions {
         var mask=NativeRelocationCoordinator.difference(placedAfter.document(),before.document());
         store.load(new SnapshotFiles.Saved(op.snapshotRef(),op.snapshotHash()));
         var restore=store.save(op.id()+"-pickup-finish.json",b,before.cells(),NativeRelocationCoordinator.onlyCapturedCells(before.document(),mask));
-        world(world, () -> restoreGround(world, store, before, restore, item.id())).join();
+        world(world, () -> restoreGround(world, store, before, restore, item.id())).finish();
         flush(world,b);
         services.provenance().acknowledgePacked(item.id(),item.revision(),NativeRelocationCoordinator.reference(new SnapshotFiles.Saved(op.snapshotRef(),op.snapshotHash())));
         world(world, () -> {
@@ -206,8 +206,8 @@ public final class NativePlacementTransactions {
         // Existing entities are never overwritten as a side effect of an ordinary placement.
         // Hex plots: the object box may reach past a stair edge; only the plot's own columns are read and written.
         var cells=plot.getCells();
-        java.util.function.Supplier<BsonDocument> capture = () -> {
-            try { return nativeStore.capture(world,bounds,ColumnMask.of(cells),Set.of(),true,false); }
+        java.util.function.Supplier<NativeSnapshotStore.GroundCapture> capture = () -> {
+            try { return nativeStore.readGround(world,bounds,ColumnMask.of(cells)); }
             catch (NativeSnapshotStore.StorageBusy saving) {
                 validateWorld.run();
                 throw saving;
@@ -215,7 +215,7 @@ public final class NativePlacementTransactions {
         };
         var terrain = world.isInThread() ? capture.get()
             : com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,capture);
-        var before=nativeStore.save(operation+"-before.json",bounds,cells,terrain);
+        var before=nativeStore.save(operation+"-before.json",bounds,cells,terrain.get());
         BlockSelection desired=SelectionPrefabSerializer.deserialize(before.document());
         var blockHolders = new ArrayList<com.hypixel.hytale.component.Holder<ChunkStore>>();
         buffer.forEach(IPrefabBuffer.iterateAllColumns(),(x,y,z,b,h,s,r,f,t,fluid,level)->{
@@ -271,21 +271,19 @@ public final class NativePlacementTransactions {
         }
         var mutationStarted = new AtomicBoolean();
         try {
-            java.util.function.Supplier<Void> apply = () -> {
+            java.util.function.Supplier<Runnable> apply = () -> {
                 validateWorld.run();
-                if (!before.document().equals(nativeStore.capture(world,bounds,ColumnMask.of(cells),Set.of(),true,false)))
+                if (!nativeStore.readGround(world,bounds,ColumnMask.of(cells)).sameGround(terrain))
                     throw new IllegalStateException("The placement area changed.");
                 mutationStarted.set(true);
                 try {
                     nativeStore.apply(world,after,bounds.origin());
-                    nativeStore.verify(world,after,bounds.origin(),Set.of(instance),true);
+                    return nativeStore.placementCheck(world,after,bounds.origin(),Set.of(instance),true);
                 } catch (NativeSnapshotStore.StorageBusy busy) {
                     throw new IllegalStateException("The land started saving during placement", busy);
                 }
-                return null;
             };
-            if (world.isInThread()) apply.get();
-            else com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, apply);
+            (world.isInThread() ? apply.get() : com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, apply)).run();
             flush(world,bounds);
             var data=Map.of("before",before.file().reference(),"beforeHash",before.file().sha256(),"after",after.file().reference(),"afterHash",after.file().sha256(),"kind",house?"HOUSE":"PROP","catalog",catalogId,"yaw",yaw.name(),"placedAt",Long.toString(System.currentTimeMillis()));
             long revision = op.revision();
@@ -387,12 +385,10 @@ public final class NativePlacementTransactions {
         var mask=NativeRelocationCoordinator.difference(placedAfter.document(),before.document());
         // Other placed objects on the plot may share this area (a shelf inside a house); their entities are known, not strangers.
         var known=new HashSet<UUID>();for(var other:placed)if(other.state().equals("PLACED"))known.add(other.id());known.add(instanceId);
-        java.util.function.Supplier<BsonDocument> read = () -> {
-            NativeSnapshotStore.wakeFurnishings(world,b);
-            return store.capture(world,b,before.mask(),known,true,false);
-        };
-        var captured = world.isInThread() ? read.get()
+        java.util.function.Supplier<NativeSnapshotStore.GroundCapture> read=()->store.readObject(world,b,before.mask(),known,false);
+        var initial = world.isInThread() ? read.get()
             : com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,read);
+        var captured=initial.get();
         try{NativeDecorativeEntities.requireIdentity(placedAfter.document(),captured,instanceId);}catch(IllegalStateException moved){plugin.getLogger().atWarning().log("Pickup of %s: %s; packing it as it is",instanceId,moved.getMessage());}
         try{NativeRelocationCoordinator.requireSameBlocks(captured,placedAfter.document(),mask,b);}catch(NativeRelocationCoordinator.ObjectEdited edited){plugin.getLogger().atWarning().log("Pickup of %s: changed %s; packing it as it is",instanceId,edited.detail());}
         if(item.owner().kind()==Owner.Kind.GUILD&&!item.owner().equals(owner(plot)))NativeRelocationCoordinator.requireEmptyGuildContainers(NativeRelocationCoordinator.onlyCapturedCells(captured,mask));
@@ -405,10 +401,10 @@ public final class NativePlacementTransactions {
         });
         var mutationStarted = new AtomicBoolean();
         try {
-            java.util.function.Supplier<CompletableFuture<Void>> apply = () -> {
+            java.util.function.Supplier<PickupWrite> apply = () -> {
                 validateWorld.run();
                 var current = read.get();
-                if (!captured.equals(current)) throw new IllegalStateException("The decoration changed while packing.");
+                if (!current.sameProperty(initial)) throw new IllegalStateException("The decoration changed while packing.");
                 mutationStarted.set(true);
                 try { return restoreGround(world, store, before, restore, item.id()); }
                 catch (NativeSnapshotStore.StorageBusy busy) {
@@ -417,7 +413,7 @@ public final class NativePlacementTransactions {
             };
             var removals = world.isInThread() ? apply.get()
                 : com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,apply);
-            removals.join();
+            removals.finish();
             flush(world,b);
             services.batch(() -> {
                 services.provenance().acknowledgePacked(item.id(), item.revision(), NativeRelocationCoordinator.reference(packed.file()));
@@ -437,7 +433,10 @@ public final class NativePlacementTransactions {
     /** Must run after the native plot metadata was successfully saved. */
     public static void complete(EterniaModPlugin plugin,UUID operation){plugin.getServices().batch(()->{var op=plugin.getServices().journal().find(operation).orElseThrow();plugin.getServices().journal().advance(operation,op.revision(),JournalService.State.COMPLETED);return null;});}
     public static void lock(EterniaModPlugin plugin,UUID operation){var j=plugin.getServices().journal();var op=j.find(operation).orElse(null);if(op!=null&&op.state()!=JournalService.State.RECOVERY_REQUIRED&&op.state()!=JournalService.State.COMPLETED)j.advance(operation,op.revision(),JournalService.State.RECOVERY_REQUIRED);}
-    private static CompletableFuture<Void> restoreGround(World world, NativeSnapshotStore store,
+    private record PickupWrite(CompletableFuture<Void> removals, Runnable compare) {
+        void finish() { compare.run(); removals.join(); }
+    }
+    private static PickupWrite restoreGround(World world, NativeSnapshotStore store,
             NativeSnapshotStore.Snapshot before, NativeSnapshotStore.Snapshot restore, UUID instance) {
         var removed = new ArrayList<CompletableFuture<?>>();
         var bounds = before.bounds();
@@ -446,8 +445,8 @@ public final class NativePlacementTransactions {
             if (link != null && link.getInstanceId().equals(instance)) removed.add(NativeDecorativeEntities.removeAsync(world,ref));
         }
         store.apply(world,restore,bounds.origin());
-        store.verify(world,restore,bounds.origin(),Set.of(),false);
-        return CompletableFuture.allOf(removed.toArray(CompletableFuture[]::new));
+        return new PickupWrite(CompletableFuture.allOf(removed.toArray(CompletableFuture[]::new)),
+            store.placementCheck(world,restore,bounds.origin(),Set.of(),false));
     }
 
     public static void flush(World world,NativeSnapshotStore.Bounds b) throws IOException {

@@ -105,8 +105,12 @@ public final class NativeSnapshotStore {
         }
     }
     GroundCapture readPackedProperty(World world, Bounds bounds, ColumnMask mask, Set<UUID> instances) {
+        return readObject(world,bounds,mask,instances,true);
+    }
+
+    GroundCapture readObject(World world,Bounds bounds,ColumnMask mask,Set<UUID> instances,boolean rejectPlayers) {
         wakeFurnishings(world,bounds);
-        return new GroundCapture(readSelection(world,bounds,mask,instances,true,true));
+        return new GroundCapture(readSelection(world,bounds,mask,instances,true,rejectPlayers));
     }
 
     static void wakeFurnishings(World world, Bounds bounds) {
@@ -408,10 +412,24 @@ public final class NativeSnapshotStore {
     }
     private static String cellKey(BsonDocument cell){return cell.getInt32("x").getValue()+","+cell.getInt32("y").getValue()+","+cell.getInt32("z").getValue();}
     public void verify(World world,Snapshot snapshot,Vector3i destination,Set<UUID> instances,boolean entities) {
-        long started=System.nanoTime();
-        try{verifyTimed(world,snapshot,destination,instances,entities);}
-        catch(RuntimeException differs){com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atWarning().log("World write check found a difference; carrying on: %s",differs.getMessage());}
-        finally{timing("check",snapshot.bounds(),started);}
+        placementCheck(world,snapshot,destination,instances,entities).run();
+    }
+
+    /** Capture immediately after the write. The placement worker compares and reports before completing custody. */
+    Runnable placementCheck(World world,Snapshot snapshot,Vector3i destination,Set<UUID> instances,boolean entities) {
+        try {
+            var compare=readForVerification(world,snapshot,destination,instances,entities);
+            return () -> {
+                long started=System.nanoTime();
+                try { compare.run(); }
+                catch (RuntimeException differs) { warnPlacementCheck(differs); }
+                finally { timing("check",snapshot.bounds(),started); }
+            };
+        } catch (RuntimeException failure) { warnPlacementCheck(failure); return ()->{}; }
+    }
+
+    private static void warnPlacementCheck(RuntimeException failure) {
+        com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atWarning().log("World write check found a difference; carrying on: %s",failure.getMessage());
     }
     /** Record the world exactly as written, then compare the detached blocks and entities off-thread. */
     Runnable verifyMove(World world,Snapshot snapshot,Vector3i destination,Set<UUID> instances) {

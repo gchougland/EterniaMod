@@ -266,6 +266,20 @@ public final class NativeSmoke {
             plugin, world, manager, plot, plot.snapshot(), actor, def, source, Rotation.None, buffer, owner, null, () -> {})).join();
         PropWork.world(world, () -> chestInventory(world, source).addItemStackToSlot((short) 2,
             new com.hypixel.hytale.server.core.inventory.ItemStack("Ingredient_Bar_Gold", 7)));
+        var plotSnapshot = PropWork.world(world, plot::snapshot);
+        try {
+            NativePlacementTransactions.pickup(plugin, world, plotSnapshot, actor, instance, () ->
+                chestInventory(world, source).addItemStackToSlot((short) 2,
+                    new com.hypixel.hytale.server.core.inventory.ItemStack("Ingredient_Bar_Gold", 1)));
+            throw new IllegalStateException("Packing ignored a chest edit after capture");
+        } catch (RuntimeException failure) {
+            Throwable cause = failure;
+            while (cause.getCause() != null) cause = cause.getCause();
+            if (!"The decoration changed while packing.".equals(cause.getMessage())) throw failure;
+        }
+        if (!plugin.getServices().provenance().find(instance).orElseThrow().state().equals("PLACED")
+                || !plugin.getServices().journal().unfinished().isEmpty())
+            throw new IllegalStateException("Rejected chest pickup changed custody or left a recovery lock");
         PropWork.world(world, () -> com.hexvane.eterniamod.placement.PropPackageCommit.packOnPlot(plugin, world, manager,
             plot, plot.snapshot(), actor, plot.getProps().getFirst(), () -> {}, custody -> false)).join();
         if (PropWork.world(world, () -> com.hypixel.hytale.server.core.modules.block.BlockModule.getBlockEntity(world, source.x, source.y, source.z) != null))
@@ -282,7 +296,7 @@ public final class NativeSmoke {
         boolean intact = PropWork.world(world, () -> {
             var inventory = chestInventory(world, target);
             var stack = inventory.getItemStack((short) 2);
-            if (stack == null || !"Ingredient_Bar_Gold".equals(stack.getItemId()) || stack.getQuantity() != 7) return false;
+            if (stack == null || !"Ingredient_Bar_Gold".equals(stack.getItemId()) || stack.getQuantity() != 8) return false;
             inventory.removeItemStackFromSlot((short) 2);
             return inventory.isEmpty();
         });
