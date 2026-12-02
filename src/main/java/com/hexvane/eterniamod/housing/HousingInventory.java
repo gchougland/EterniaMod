@@ -125,9 +125,27 @@ public final class HousingInventory {
     }
     /** Starts placing house style {@code id} on the plot the player stands on (the placement page). */
     public static void placeHouse(EterniaModPlugin p,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,Owner owner,String id){
-        var def=p.getBuildingCatalog().get(id);if(def==null)return;
         var current=placementPlot(p,ref,store,player,owner,null);if(current==null)return;
-        if(!p.getServices().ownership().owns(owner,"eternia:house/"+id)){player.sendMessage(Message.raw("You do not own this house style yet."));return;}
+        var world=store.getExternalData().getWorld();
+        var page=store.getComponent(ref,Player.getComponentType()).getPageManager().getCustomPage();
+        var plotId=current.getPlotId();
+        java.util.concurrent.CompletableFuture.supplyAsync(()->p.getServices().ownership().owns(owner,"eternia:house/"+id),CHECKS.get())
+            .whenCompleteAsync((owned,failure)->{
+                if(!ref.isValid() || player.getReference()!=ref) return;
+                var component=store.getComponent(ref,Player.getComponentType());
+                if(component==null || component.getPageManager().getCustomPage()!=page) return;
+                if(failure!=null){
+                    p.getLogger().atWarning().withCause(failure).log("Could not check house style ownership");
+                    player.sendMessage(Message.raw("Your house styles could not be checked. Try again in a moment."));
+                    return;
+                }
+                if(!owned){player.sendMessage(Message.raw("You do not own this house style yet."));return;}
+                var plot=placementPlot(p,ref,store,player,owner,null);
+                if(plot!=null && plotId.equals(plot.getPlotId())) openHousePreview(p,ref,store,player,plot,id);
+            },world);
+    }
+    private static void openHousePreview(EterniaModPlugin p,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,HubPlotRecord current,String id){
+        var def=p.getBuildingCatalog().get(id);if(def==null)return;
         if(current.hasBuilding()){player.sendMessage(Message.raw("Pack the existing house before placing another style."));return;}
         Vector3i anchor=BuildingPlacementSnapUtil.anchorAtPlayerFeet(ref,store);if(anchor==null)return;
         var session=new BuildingPlacementSession(store.getExternalData().getWorld(),current.getPlotId(),anchor,0,id);
