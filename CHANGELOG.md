@@ -128,6 +128,8 @@
 
 ### Fixed
 
+- Raised desert plots keep their local sand under the surface when they need extra fill.
+
 - Changing worlds now keeps your latest clothes if your look changed just before you left.
 
 - The Claim Map tells you if someone takes your selected hexagon before you confirm.

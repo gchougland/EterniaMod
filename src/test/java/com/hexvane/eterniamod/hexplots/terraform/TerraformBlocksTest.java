@@ -56,5 +56,8 @@ class TerraformBlocksTest {
         assertFalse(TerraformBlocks.isTopsoil("Rock_Stone"));
         assertEquals("Soil_Dirt", TerraformBlocks.subsoilFor("Soil_Grass"));
         assertEquals("Sand_White", TerraformBlocks.subsoilFor("Sand_White"));
+        for (String sand : new String[] {"Soil_Sand", "Soil_Sand_White", "Soil_Sand_Red", "Soil_Sand_Ashen"})
+            assertEquals(sand, TerraformBlocks.subsoilFor(sand));
+        assertEquals("Soil_Dirt", TerraformBlocks.subsoilFor("Soil_Sand_White_Path_Half"));
     }
 }

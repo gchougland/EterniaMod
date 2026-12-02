@@ -104,7 +104,9 @@ public final class TerraformBlocks {
     /** What goes under a top block: dirt under grass, the same sand under sand, dirt otherwise. */
     public static String subsoilFor(String top) {
         String lower = top == null ? "" : top.toLowerCase(Locale.ROOT);
-        if (lower.startsWith("sand")) return top;
+        if (lower.startsWith("sand") || lower.equals("soil_sand")
+                || lower.equals("soil_sand_white") || lower.equals("soil_sand_red")
+                || lower.equals("soil_sand_ashen")) return top;
         return "Soil_Dirt";
     }
 }
