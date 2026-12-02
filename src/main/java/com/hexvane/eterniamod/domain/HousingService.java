@@ -489,7 +489,8 @@ public final class HousingService extends DomainSupport {
             var data=changed(r,"expansion",operationId,"expansionCell",cell,"paid",paidWith(r.value("paid"),cell,price));data.putAll(locationFields(next));
             return new HexOutcome(verdict,slot(tx.save(r.namespace(),r.key(),r.revision(),data)),next.cells(),price,next.worldId());
         });
-        if(outcome.ok())HexLandEvents.fire(outcome.world(),Set.of(cell),HexLandEvents.Cause.RESERVATION);
+        if(outcome.ok())((com.hexvane.eterniamod.persistence.BatchedStore)store).afterCommit(
+            () -> HexLandEvents.fire(outcome.world(),Set.of(cell),HexLandEvents.Cause.RESERVATION));
         return outcome;
     }
 
@@ -581,7 +582,15 @@ public final class HousingService extends DomainSupport {
     /** Paid expansions not yet applied to the world, for recovery on world load. */
     public List<PendingExpansion> pendingExpansions(String world) {
         return store.transaction(tx->tx.scan("housing_slot").stream().filter(r->!r.value("expansion").isEmpty()&&r.value("world").equals(world))
-            .map(r->new PendingExpansion(Owner.parse(ownerKey(r)),UUID.fromString(r.value("property")),UUID.fromString(r.value("expansion")),HexCoord.parse(r.value("expansionCell")),location(r))).toList());
+            .map(HousingService::pendingExpansion).toList());
+    }
+    public Optional<PendingExpansion> pendingExpansion(String world, UUID property) {
+        return store.transaction(tx -> tx.find("housing_slot",property.toString())
+            .filter(row -> world.equals(row.value("world")) && !row.value("expansion").isEmpty()).map(HousingService::pendingExpansion));
+    }
+    private static PendingExpansion pendingExpansion(TransactionalStore.Row row) {
+        return new PendingExpansion(Owner.parse(ownerKey(row)),UUID.fromString(row.value("property")),UUID.fromString(row.value("expansion")),
+            HexCoord.parse(row.value("expansionCell")),location(row));
     }
 
     private static String expansionDetail(UUID propertyId,HexCoord cell){return propertyId+" "+cell;}

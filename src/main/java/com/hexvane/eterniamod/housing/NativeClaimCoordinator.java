@@ -111,11 +111,13 @@ public final class NativeClaimCoordinator {
         var shown=new ArrayList<HousingService.PendingExpansion>();
         for(var pending:durable.expansions()) {
             try{
-                if(showExpansion(pending,manager::getPlot,manager::updatePlot))manager.saveIfDirty();
                 var plot=manager.getPlot(pending.propertyId());
-                if(plot!=null&&pending.location()!=null&&pending.location().isHex())shown.add(pending);
+                if(plot==null||pending.location()==null||!pending.location().isHex())continue;
+                showExpansion(pending,manager::getPlot,manager::updatePlot);
+                manager.saveIfDirty();
                 // Record the new hexagons' ground so a grown plot can still be packed (idempotent).
-                if(plot!=null&&plot.getCells()!=null)com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.extendBaseline(plugin,world,plot);
+                com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.extendBaseline(plugin,world,plot);
+                shown.add(pending);
             }catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Paid hexagon %s for plot %s is still waiting",pending.cell(),pending.propertyId());}
         }
         return new ClaimFixes(Set.copyOf(guilds),List.copyOf(claims),List.copyOf(shown));
@@ -210,14 +212,18 @@ public final class NativeClaimCoordinator {
         Objects.requireNonNull(player);Objects.requireNonNull(world);Objects.requireNonNull(plotId);Objects.requireNonNull(cell);
         UUID operation=UUID.randomUUID();UUID plot=parse(plotId);
         var lattice=plugin.getInfrastructure().world(world.getName()).flatMap(HousingInfrastructure.WorldPlan::hexLattice).orElse(null);
-        if(plot==null||lattice==null)return onWorld(world,()->{var done=expandPlotNow(world,player.getUuid(),plot,cell,operation);tell(player,done);return done;});
-        // The new hexagon is shaped to the plot's level while it is still free land, then the plot grows onto it.
-        var request=new com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.Request(world.getName(),lattice,Set.of(cell),()->null,plot);
-        return terraformer.shapeThen(world,request,()->HexLand.view(plugin,world).map(v->v.isFree(cell)&&v.plots().containsKey(plot)).orElse(false),outcome->{
-                var done=expandPlotNow(world,player.getUuid(),plot,cell,operation);
-                if(done.ok())recordLevel(world,plotId,outcome,false);
-                tell(player,done);return done;
-            })
+        if (plot == null || lattice == null) return onWorld(world, () -> {
+            var done = HexCommitResult.refused(HexClaimRules.Result.of(plot == null ? HexClaimRules.Reason.NO_PLOT : HexClaimRules.Reason.NO_LATTICE));
+            tell(player, done);
+            return done;
+        });
+        var request = new com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.Request(world.getName(), lattice, Set.of(cell), () -> null, plot);
+        UUID actor = player.getUuid();
+        return terraformer.shapeThen(world, request,
+            () -> HexLand.view(plugin, world).map(v -> v.isFree(cell) && v.plots().containsKey(plot)).orElse(false),
+            outcome -> outcome,
+            outcome -> expandOnWorker(world, actor, plot, cell, operation, outcome),
+            done -> { tell(player, done); return done; }, null)
             .exceptionallyAsync(error->{
                 plugin.getLogger().atWarning().withCause(error).log("Hex expansion did not finish");
                 var done=HexCommitResult.failed(HexPlotText.plots("expand.retry","Your plot could not grow just now. Open My Plots to check it, then try again."),plotId);
@@ -300,78 +306,101 @@ public final class NativeClaimCoordinator {
         return HexCommitResult.success(line,property.toString(),out.result());
     }
 
-    /** World thread. The synchronous expansion: checks who may grow the plot, commits durably, then applies it. */
-    public synchronized HexCommitResult expandPlotNow(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation) {
-        long started=System.nanoTime();
-        try{return expandPlotNowTimed(world,actor,plotId,cell,operation);}
-        finally{long ms=(System.nanoTime()-started)/1_000_000;com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atInfo().log("Housing %s took %d ms","expandPlotNow",ms);com.hexvane.eterniamod.perf.PerfLog.task("Housing expandPlotNow",ms);}
+    /** The terraform worker owns the job until the footprint is saved and the journal acknowledges it.
+     * No database transaction spans a world callback. */
+    private HexCommitResult expandOnWorker(World world, UUID actor, UUID plotId, HexCoord cell, UUID operation,
+            com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.Outcome terrain) {
+        if (world.isInThread()) throw new IllegalStateException("Expansion storage requires a worker");
+        var services = plugin.getServices();
+        var housing = services.housing();
+        var pending = housing.pendingExpansion(world.getName(), plotId).orElse(null);
+        if (pending != null) {
+            onWorld(world, () -> saveExpandedPlot(world, plotId, pending.owner(), pending.location().cells(), pending.cell(), null)).thenCompose(saved -> saved).join();
+            housing.completeExpansion(plotId, pending.operationId());
+        }
+        var property = housing.property(plotId).orElse(null);
+        if (property == null) return refusedExpansion(HexClaimRules.Reason.NO_PLOT);
+        if (property.slot().state() != HousingService.State.ACTIVE) return refusedExpansion(HexClaimRules.Reason.RECOVERY);
+        var charge = onWorld(world, () -> prepareExpansion(world, actor, property, cell, operation)).join();
+        var payment = services.batch(charge);
+        if (!payment.result().ok()) {
+            com.hexvane.eterniamod.production.HexRoles.forget(plotId, cell);
+            return payment.result();
+        }
+        onWorld(world, () -> saveExpandedPlot(world, plotId, property.slot().owner(), payment.cells(), cell, terrain)).thenCompose(saved -> saved).join();
+        housing.completeExpansion(plotId, operation);
+        return payment.result();
     }
-    private synchronized HexCommitResult expandPlotNowTimed(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation) {
-        var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
-        var plot=plotId==null?null:manager.getPlot(plotId);
-        if(plot==null||!plot.isHex())return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_PLOT));
-        var services=plugin.getServices();var owner=HousingAccess.owner(plot);
-        if(owner==null)return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_PLOT));
-        HexClaimRules.Kind kind;
-        boolean guildPlot=owner.kind()==Owner.Kind.GUILD;
-        if(guildPlot) {
-            // Who may grow it depends on whether the hexagon is free or bought with guild Crowns: checked below.
-            if(services.guilds().membership(actor).filter(m->m.guildId().equals(owner.id())&&m.active()).isEmpty())
-                return HexCommitResult.failed(HexPlotText.plots("expand.guildRole","Only your guild leader can grow the guild estate."),plotId.toString());
-            kind=HexClaimRules.Kind.GUILD_ESTATE;
-        } else {
-            if(!actor.equals(plot.getOwnerUuid()))return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.OUTSIDE));
-            kind=plot.getAttachedGuildUuid()!=null?HexClaimRules.Kind.GUILD_MEMBER:HexClaimRules.Kind.PUBLIC;
+
+    private record ExpansionPayment(HexCommitResult result, PlotCells cells) {}
+
+    private static HexCommitResult refusedExpansion(HexClaimRules.Reason reason) {
+        return HexCommitResult.refused(HexClaimRules.Result.of(reason));
+    }
+
+    /** World thread. Capture role, location and rules. The returned function accesses only storage and these values. */
+    private java.util.function.Supplier<ExpansionPayment> prepareExpansion(World world, UUID actor, HousingService.Property property,
+            HexCoord cell, UUID operation) {
+        var slot = property.slot();
+        UUID plotId = slot.propertyId();
+        var plot = EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(plotId);
+        Owner owner = slot.owner();
+        if (plot == null || !plot.isHex() || !owner.equals(HousingAccess.owner(plot)) || property.location() == null
+                || !world.getName().equals(property.location().worldId()) || !plot.getCells().equals(property.location().cells()))
+            return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.CHANGED), null);
+        boolean guildPlot = owner.kind() == Owner.Kind.GUILD;
+        if (!guildPlot && !actor.equals(owner.id()))
+            return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.OUTSIDE), null);
+        var context = HexLand.context(plugin, world).orElse(null);
+        if (context == null) return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.NO_LATTICE), null);
+        if (!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty())
+            return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.ROAD_WORK), null);
+        String role = com.hexvane.eterniamod.production.HexRoles.addRefusal(plugin, plot, cell);
+        if (role != null) {
+            var failure = HexCommitResult.failed(HexPlotText.plots("expand."+role,switch(role){
+                case "roleProductionFull" -> "Your plot already has all its production hexagons.";
+                case "roleHouseFull" -> "Your plot already has all its house hexagons.";
+                case "roleHouseTouch" -> "A house hexagon has to touch one of your house hexagons.";
+                default -> "Add your free production hexagon first.";}),plotId.toString());
+            return () -> new ExpansionPayment(failure, null);
         }
-        var slot=services.housing().slot(plotId).orElse(null);
-        if(slot==null||!slot.propertyId().equals(plotId))return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_PLOT));
-        // A paid hexagon the world has not shown yet is finished first, so the player never pays twice.
-        for(var pending:services.housing().pendingExpansions(world.getName()))if(pending.propertyId().equals(plotId))applyExpansion(world,pending);
-        slot=services.housing().slot(plotId).orElse(slot);
-        if(slot.state()!=HousingService.State.ACTIVE)return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.RECOVERY));
-        var context=HexLand.context(plugin,world).orElse(null);
-        if(context==null)return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_LATTICE));
-        if(!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty())return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.ROAD_WORK));
-        String role=com.hexvane.eterniamod.production.HexRoles.addRefusal(plugin,plot,cell);
-        if(role!=null)return HexCommitResult.failed(HexPlotText.plots("expand."+role,switch(role){
-            case "roleProductionFull"->"Your plot already has all its production hexagons.";
-            case "roleHouseFull"->"Your plot already has all its house hexagons.";
-            case "roleHouseTouch"->"A house hexagon has to touch one of your house hexagons.";
-            default->"Add your free production hexagon first.";}),plotId.toString());
-        // The plot's first hexagons of each kind are free (PlotRules); past those, a housing or production hexagon has its
-        // own price. The season bonus gives a player plot one more free production hexagon.
-        var before=com.hexvane.eterniamod.production.HexRoles.of(plugin,plot);
-        var adding=com.hexvane.eterniamod.production.HexRoles.chosen(plotId,cell);
-        boolean production=adding!=com.hexvane.eterniamod.production.PlotRoles.Role.HOUSE;
-        int have=before==null?0:before.count(production?com.hexvane.eterniamod.production.PlotRoles.Role.PRODUCTION:com.hexvane.eterniamod.production.PlotRoles.Role.HOUSE);
-        var rules=com.hexvane.eterniamod.hexplots.PlotRules.current();
-        boolean bonus=!guildPlot&&services.ownership().owns(owner,rules.productionBonus());
-        long price=rules.hexagonPrice(guildPlot,production,have,bonus);
-        if(guildPlot) {
-            String needed=price>0?com.hexvane.eterniamod.domain.GuildCrownService.SPEND:"housing.resize";
-            if(!services.guilds().can(actor,owner.id(),needed)){
-                com.hexvane.eterniamod.production.HexRoles.forget(plotId,cell);
-                return HexCommitResult.failed(price>0
-                    ?HexPlotText.plots("expand.guildSpend","Your guild role cannot spend the guild's Crowns.")
-                    :HexPlotText.plots("expand.guildRole","Only your guild leader can grow the guild estate."),plotId.toString());
+        var before = com.hexvane.eterniamod.production.HexRoles.of(plugin, plot);
+        boolean production = com.hexvane.eterniamod.production.HexRoles.chosen(plotId,cell) != com.hexvane.eterniamod.production.PlotRoles.Role.HOUSE;
+        int have = before == null ? 0 : before.count(production ? com.hexvane.eterniamod.production.PlotRoles.Role.PRODUCTION : com.hexvane.eterniamod.production.PlotRoles.Role.HOUSE);
+        var kind = guildPlot ? HexClaimRules.Kind.GUILD_ESTATE : plot.getAttachedGuildUuid() == null ? HexClaimRules.Kind.PUBLIC : HexClaimRules.Kind.GUILD_MEMBER;
+        var rules = PlotRules.current();
+        var services = plugin.getServices();
+        return () -> {
+            boolean bonus = !guildPlot && services.ownership().owns(owner, rules.productionBonus());
+            long price = rules.hexagonPrice(guildPlot, production, have, bonus);
+            if (guildPlot && !services.guilds().can(actor, owner.id(), price > 0 ? GuildCrownService.SPEND : "housing.resize")) {
+                var message = price > 0 ? HexPlotText.plots("expand.guildSpend","Your guild role cannot spend the guild's Crowns.")
+                    : HexPlotText.plots("expand.guildRole","Your guild role cannot grow the guild estate.");
+                return new ExpansionPayment(HexCommitResult.failed(message,plotId.toString()), null);
             }
+            String voucher = guildPlot ? null : production ? RankRewards.PRODUCTION_HEX : RankRewards.HOUSE_HEX;
+            var out = services.housing().expandPlot(owner, plotId, cell, slot.revision(), operation, kind, context, owner, price, actor, voucher);
+            if (!out.ok()) return new ExpansionPayment(HexCommitResult.refused(out.result()), null);
+            var message = out.charged() > 0
+                ? HexPlotText.plots("expand.paid","Your plot grew to {cells} hexagons. {coins} paid.","cells",out.cells().size(),"coins",HexPlotSettings.current().priceText(out.charged()))
+                : HexPlotText.plots("expand.done","Your plot grew to {cells} hexagons.","cells",out.cells().size());
+            return new ExpansionPayment(HexCommitResult.success(message,plotId.toString(),out.result()), out.cells());
+        };
+    }
+
+    /** World thread. Snapshot the changed footprint and ground, then let the worker wait for both saves. */
+    private CompletableFuture<Void> saveExpandedPlot(World world, UUID plotId, Owner owner, PlotCells cells, HexCoord added,
+            com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.Outcome terrain) {
+        var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
+        var plot = manager.getPlot(plotId);
+        if (plot == null || !owner.equals(HousingAccess.owner(plot))) throw new IllegalStateException("Expanded plot is awaiting recovery");
+        if (!cells.equals(plot.getCells()) || terrain != null && terrain.shaped() && plot.getTerrainLevel() == null) {
+            plot.setFootprint(plot.getFootprint().withCells(cells));
+            if (terrain != null && terrain.shaped() && plot.getTerrainLevel() == null) plot.setTerrainLevel(terrain.level());
+            manager.updatePlot(plot);
         }
-        Owner payer=guildPlot?owner:Owner.player(actor);
-        String voucher=guildPlot?null:production?com.hexvane.eterniamod.domain.RankRewards.PRODUCTION_HEX:com.hexvane.eterniamod.domain.RankRewards.HOUSE_HEX;
-        var out=services.housing().expandPlot(owner,plotId,cell,slot.revision(),operation,kind,context,payer,price,actor,voucher);
-        if(!out.ok())com.hexvane.eterniamod.production.HexRoles.forget(plotId,cell);
-        if(!out.ok())return HexCommitResult.refused(out.result());
-        applyCells(manager,plot,out.cells());
-        // The new hexagon's ground (already shaped) joins the plot's saved ground now, so packing puts it back exactly.
-        // Read now, saved in the background: the world no longer waits for the plot's whole saved ground to load and save.
-        try{com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.extendBaselineLater(plugin,world,plot,cell)
-            .whenComplete((v,failure)->{if(failure!=null)plugin.getLogger().atWarning().withCause(failure).log("Saved ground of plot %s not extended; packing will refit it",plotId);});}
-        catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Saved ground of plot %s not extended; packing will refit it",plotId);}
-        services.housing().completeExpansion(plotId,operation);
-        var line=out.charged()>0
-            ?HexPlotText.plots("expand.paid","Your plot grew to {cells} hexagons. {coins} paid.","cells",out.cells().size(),"coins",HexPlotSettings.current().priceText(out.charged()))
-            :HexPlotText.plots("expand.done","Your plot grew to {cells} hexagons.","cells",out.cells().size());
-        return HexCommitResult.success(line,plotId.toString(),out.result());
+        return CompletableFuture.allOf(manager.saveAsync(),
+            com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.extendBaselineLater(plugin, world, plot, added));
     }
 
     /**
@@ -424,8 +453,8 @@ public final class NativeClaimCoordinator {
         }
         var slot=services.housing().slot(plotId).orElse(null);
         if(slot==null||!slot.propertyId().equals(plotId))return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_PLOT));
-        for(var pending:services.housing().pendingExpansions(world.getName()))if(pending.propertyId().equals(plotId))applyExpansion(world,pending);
-        slot=services.housing().slot(plotId).orElse(slot);
+        if (services.housing().pendingExpansion(world.getName(), plotId).isPresent())
+            return refusedExpansion(HexClaimRules.Reason.RECOVERY);
         if(slot.state()!=HousingService.State.ACTIVE)return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.RECOVERY));
         if(slot.revision()!=quotedRevision)return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.CHANGED));
         var settings=HexPlotSettings.current();var lattice=plot.getCells().lattice();
@@ -482,29 +511,7 @@ public final class NativeClaimCoordinator {
     /** What the next hexagon costs for a plot of {@code cellsOwned} cells (pages show it before the player confirms). */
     public static long expansionPrice(int cellsOwned){return HexPlotSettings.current().expansionPrice(cellsOwned);}
 
-    private void applyExpansion(World world,HousingService.PendingExpansion pending) {
-        var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
-        if(applyExpansion(plugin.getServices().housing(),pending,manager::getPlot,manager::updatePlot))manager.saveIfDirty();
-        // Record the new hexagons' ground so a grown plot can still be packed (idempotent).
-        var plot=manager.getPlot(pending.propertyId());
-        if(plot!=null&&plot.getCells()!=null)com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.extendBaseline(plugin,world,plot);
-    }
-
-    /**
-     * Shows a paid hexagon on the plot's world record ({@code cells} from the durable row, the truth) and acknowledges
-     * it. A plot that is not in this world (packed, moving) is left for later: its row already holds the cells.
-     * Returns true when the world record changed. Idempotent.
-     */
-    static boolean applyExpansion(HousingService housing,HousingService.PendingExpansion pending,java.util.function.Function<UUID,HubPlotRecord> plots,java.util.function.Consumer<HubPlotRecord> updated) {
-        var plot=plots.apply(pending.propertyId());
-        if(plot==null||pending.location()==null||!pending.location().isHex())return false;
-        boolean changed=showExpansion(pending,plots,updated);
-        housing.completeExpansion(pending.propertyId(),pending.operationId());
-        return changed;
-    }
-
-    /** The world half of {@link #applyExpansion}: puts the durable cells on the world record, without acknowledging
-     * them in storage. Returns true when the world record changed. World thread; no storage. */
+    /** Applies durable cells to the world record. Storage is acknowledged separately after saving. */
     static boolean showExpansion(HousingService.PendingExpansion pending,java.util.function.Function<UUID,HubPlotRecord> plots,java.util.function.Consumer<HubPlotRecord> updated) {
         var plot=plots.apply(pending.propertyId());
         if(plot==null||pending.location()==null||!pending.location().isHex())return false;

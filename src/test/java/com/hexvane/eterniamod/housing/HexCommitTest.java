@@ -87,7 +87,10 @@ class HexCommitTest {
 
         var pending = services.housing().pendingExpansions("housing");
         assertEquals(1, pending.size());
-        assertTrue(NativeClaimCoordinator.applyExpansion(services.housing(), pending.getFirst(), world::get, saved::add));
+        assertTrue(NativeClaimCoordinator.showExpansion(pending.getFirst(), world::get, saved::add));
+        assertEquals(pending.getFirst(), services.housing().pendingExpansion("housing", plot.getPlotId()).orElseThrow());
+        assertTrue(services.housing().pendingExpansion("anotherWorld", plot.getPlotId()).isEmpty());
+        services.housing().completeExpansion(plot.getPlotId(), pending.getFirst().operationId());
         assertEquals(PlotCells.of(L, Set.of(HOME, added)), plot.getCells());
         assertTrue(plot.containsColumn((int) L.centerX(added), (int) L.centerZ(added)), "protected and shown now");
         assertEquals(70, plot.getFootprint().resolveVisualCenterY(), "same glow height");
@@ -97,7 +100,7 @@ class HexCommitTest {
         assertEquals(500, services.economy().balance(owner).available(), "charged exactly once");
 
         // A second load finds nothing to do.
-        assertFalse(NativeClaimCoordinator.applyExpansion(services.housing(), pending.getFirst(), world::get, saved::add));
+        assertFalse(NativeClaimCoordinator.showExpansion(pending.getFirst(), world::get, saved::add));
         assertEquals(1, saved.size());
     }
 
@@ -114,7 +117,7 @@ class HexCommitTest {
         var slot = services.housing().activate(services.housing().slots(owner).getFirst().propertyId(), op.id());
         services.housing().expandPlot(owner, slot.propertyId(), new HexCoord(0, 2), slot.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CONTEXT, owner);
         var pending = services.housing().pendingExpansions("housing").getFirst();
-        assertFalse(NativeClaimCoordinator.applyExpansion(services.housing(), pending, id -> null, p -> fail("nothing to save")));
+        assertFalse(NativeClaimCoordinator.showExpansion(pending, id -> null, p -> fail("nothing to save")));
         assertEquals(1, services.housing().pendingExpansions("housing").size(), "kept for the next load");
     }
 }

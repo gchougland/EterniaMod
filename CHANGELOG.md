@@ -122,6 +122,8 @@
 
 ### Fixed
 
+- Adding a hexagon now handles payment in the background. An interrupted expansion can finish saving without charging twice.
+
 - The Claim Map shows the selected hexagon's price with your vouchers and free production bonus applied.
 
 - You can keep playing while the adventure land sharing menu looks up player names.
