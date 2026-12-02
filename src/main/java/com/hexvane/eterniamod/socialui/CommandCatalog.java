@@ -25,9 +25,13 @@ public final class CommandCatalog {
      * name goes; {@code path} is the registered command and subcommand names it runs through.
      */
     public record Entry(Group group, String typed, String does, List<String> path) {
-        public boolean needsName() { return typed.endsWith(" NAME"); }
+        public boolean needsName() { return typed.contains(" NAME"); }
+        public boolean needsMessage() { return typed.endsWith(" MESSAGE"); }
         /** The command line to run, without the slash. */
-        public String line(String name) { return (needsName() ? typed.substring(0, typed.length() - 4) + name : typed).substring(1); }
+        public String line(String name) {
+            String command = needsMessage() ? typed.substring(1, typed.length() - " MESSAGE".length()) : typed.substring(1);
+            return command.replace(" NAME", " " + name);
+        }
         /** Whether running it opens a page of its own, which replaces the Journal instead of the Journal closing first. */
         public boolean opensPage() { return OPENS_PAGE.contains(typed); }
     }
@@ -57,6 +61,7 @@ public final class CommandCatalog {
         e(Group.PARTY, "/e party list", "See who is in your party.", "eternia", "party", "list"),
         e(Group.PARTY, "/e party leave", "Leave your party.", "eternia", "party", "leave"),
         e(Group.CHAT, "/e c server", "Talk to the whole server.", "eternia", "chat", "server"),
+        e(Group.CHAT, "/msg NAME MESSAGE", "Send a private message to an online player. You can also type /whisper.", "msg"),
         e(Group.CHAT, "/e c world", "Talk to everyone in your world.", "eternia", "chat", "world"),
         e(Group.CHAT, "/e c nearby", "Talk to players near you.", "eternia", "chat", "nearby"),
         e(Group.CHAT, "/e c party", "Talk to your party.", "eternia", "chat", "party"),

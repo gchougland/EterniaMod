@@ -1006,7 +1006,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     private boolean commandsMode() { return section == Section.COLLECTION && mode.startsWith("commands"); }
 
     private void commandRoute(String route) {
-        if (route.equals("collection_view:commands")) { mode = "commands"; focus = ""; one = ""; previewContent = ""; page = 0; showCommands(""); return; }
+        if (route.equals("collection_view:commands")) { mode = "commands"; focus = ""; one = two = ""; previewContent = ""; page = 0; showCommands(""); return; }
         if (!commandsMode()) return;
         if (route.startsWith("cmd_group:")) {
             try { commandGroup = CommandCatalog.Group.valueOf(route.substring(10)); } catch (IllegalArgumentException unknown) { return; }
@@ -1020,14 +1020,20 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         catch (RuntimeException unknown) { return; }
         // The player's permissions are asked again here, not taken from the list on screen.
         if (!CommandCatalog.permitted(playerRef, entry)) { showCommands("You cannot use that command right now."); return; }
-        if (route.startsWith("cmd_pick:") && entry.needsName()) { mode = "commands_pick"; focus = Integer.toString(CommandCatalog.ENTRIES.indexOf(entry)); one = ""; showCommands(""); return; }
+        if (route.startsWith("cmd_pick:") && entry.needsName()) { mode = "commands_pick"; focus = Integer.toString(CommandCatalog.ENTRIES.indexOf(entry)); one = two = ""; showCommands(""); return; }
         if (route.startsWith("cmd_run:") && !entry.needsName()) { runCommand(entry, entry.line("")); return; }
         if (route.equals("cmd_typed") && entry.needsName()) {
             String name = one.strip();
             boolean online = !name.isEmpty() && name.chars().noneMatch(Character::isWhitespace) && com.hypixel.hytale.server.core.universe.Universe.get().getPlayers().stream()
                 .anyMatch(player -> player.getUsername().equalsIgnoreCase(name));
             if (!online && !CommandCatalog.validName(name)) { showCommands("Choose a player or type a name first."); return; }
-            runCommand(entry, entry.line(name));
+            if (entry.needsMessage()) {
+                String message = two.strip();
+                if (message.isEmpty() || com.hexvane.eterniamod.chat.ChatText.problem(message).isPresent()) {
+                    showCommands("Write a message on one line using up to 500 characters."); return;
+                }
+                runCommand(entry, entry.line(name) + " " + message);
+            } else runCommand(entry, entry.line(name));
         }
     }
 
@@ -1054,13 +1060,17 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             String typed = one.strip();
             List<Row> rows = new ArrayList<>();
             var online = com.hypixel.hytale.server.core.universe.Universe.get().getPlayers().stream()
-                .filter(player -> !player.getUuid().equals(actor)).map(PlayerRef::getUsername).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+                .filter(player -> !player.getUuid().equals(actor) && !playerRef.getHiddenPlayersManager().isPlayerHidden(player.getUuid())
+                    && !player.getHiddenPlayersManager().isPlayerHidden(actor))
+                .map(PlayerRef::getUsername).sorted(String.CASE_INSENSITIVE_ORDER).toList();
             for (String name : online) {
                 boolean chosen = name.equalsIgnoreCase(typed);
                 rows.add(new Row(name, chosen ? "Chosen" : "Choose", chosen ? "" : "cmd_name:" + name));
             }
             if (rows.isEmpty()) rows.add(Row.info("Nobody else is online right now. You can still type a name."));
             String shown = CommandCatalog.validName(typed) ? typed : "NAME";
+            if (entry.needsMessage()) return new View(entry.typed(), "Choose a recipient or type their name. Only you and the recipient see the message in chat.",
+                rows, new String[] {"Recipient", "Private message", ""}, buttons("Send", "cmd_typed", "Back", "collection_view:commands", "", ""), null);
             return new View(entry.typed(), entry.does() + " Choose an online player, or type a name.\nWill run:  /" + entry.line(shown), rows, new String[] {"Or type a name", "", ""},
                 buttons("Run", "cmd_typed", "Back", "collection_view:commands", "", ""), null);
         }

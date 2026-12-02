@@ -18,6 +18,11 @@ class CommandCatalogTest {
         assertEquals("e party invite Mira", entry("/e party invite NAME").line("Mira"));
         assertTrue(entry("/e stats NAME").needsName());
         assertFalse(entry("/e stats").needsName());
+        var whisper = entry("/msg NAME MESSAGE");
+        assertTrue(whisper.needsName());
+        assertTrue(whisper.needsMessage());
+        assertEquals("msg MESSAGE", whisper.line("MESSAGE"));
+        assertTrue(CommandCatalog.shown(CommandCatalog.ENTRIES, CommandCatalog.Group.TRAVEL, "/whisper").contains(whisper));
     }
 
     @Test void namesMustBeOneSafeWord() {
