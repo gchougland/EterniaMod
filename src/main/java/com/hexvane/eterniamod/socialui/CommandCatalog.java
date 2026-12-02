@@ -26,14 +26,14 @@ public final class CommandCatalog {
      * name goes; {@code path} is the registered command and subcommand names it runs through.
      */
     public record Entry(Group group, String typed, String does, List<String> path) {
-        public boolean needsName() { return typed.contains(" NAME"); }
+        public boolean needsName() { return typed.contains(" NAME") || typed.endsWith("=NAME"); }
         public boolean needsCode() { return typed.endsWith(" CODE"); }
         public boolean needsInput() { return needsName() || needsCode() || needsMessage(); }
         public boolean needsMessage() { return typed.endsWith(" MESSAGE"); }
         /** The command line to run, without the slash. */
         public String line(String name) {
             String command = needsMessage() ? typed.substring(1, typed.length() - " MESSAGE".length()) : typed.substring(1);
-            return needsCode() ? command.replace(" CODE", " " + name) : command.replace(" NAME", " " + name);
+            return needsCode() ? command.replace(" CODE", " " + name) : command.replace(" NAME", " " + name).replace("=NAME", "=" + name);
         }
         /** Whether running it opens a page of its own, which replaces the Journal instead of the Journal closing first. */
         public boolean opensPage() { return OPENS_PAGE.contains(typed); }
@@ -51,9 +51,12 @@ public final class CommandCatalog {
         e(Group.TRAVEL, "/home", "Return to your own plot.", "home"),
         e(Group.TRAVEL, "/e worlds", "Open the world picker.", "eternia", "worlds"),
         e(Group.TRAVEL, "/tpa NAME", "Ask to go to an online player.", "tpa"),
+        e(Group.TRAVEL, "/tpask NAME", "Ask to visit an online player, just like /tpa.", "tpask"),
         e(Group.TRAVEL, "/tpahere NAME", "Ask a player to come to you.", "tpahere"),
         e(Group.TRAVEL, "/tpaccept", "Accept your newest teleport request.", "tpaccept"),
         e(Group.TRAVEL, "/tpdeny", "Turn down your newest teleport request.", "tpdeny"),
+        e(Group.TRAVEL, "/tpaccept --player=NAME", "Accept the request from a specific player.", "tpaccept"),
+        e(Group.TRAVEL, "/tpdeny --player=NAME", "Turn down the request from a specific player.", "tpdeny"),
         e(Group.HOUSING, "/e claim", "Open the Claim Map to claim or grow your plot.", "eternia", "claim"),
         e(Group.HOUSING, "/e myplots", "See your list of plots.", "eternia", "myplots"),
         e(Group.HOUSING, "/e housing", "Open your housing inventory.", "eternia", "housing"),

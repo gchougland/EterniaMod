@@ -101,7 +101,7 @@
 - After you claim your plot, the message tells you how to place your house: stand on your plot, press O, open Home, then Houses. Until you place one, your Home page shows a Place your house button that takes you to your houses.
 - On the Claim Map, a claim that fails and the reason a spot cannot be claimed now show in orange, with the failure in a highlighted box, so they are hard to miss.
 - A new plot on a hillside now sits up to 3 blocks above or below the road to follow the hill, so claiming it digs out (or builds up) much less ground.
-- A Commands list in your Collection shows every command you can use, sorted into groups with a search box. Press Run to use one, or Choose to pick an online player for commands that need a name.
+- A Commands list in your Collection shows every command you can use, sorted into groups with a search box. Press Run to use one, or Choose to pick an online player for commands that need a name, including whose teleport request to accept or decline.
 - Typing a command in Eternia chat now shows suggestions as you type: commands, their options and online player names, with a short line saying what the command still needs. Click a suggestion to fill it in.
 
 ### Changed

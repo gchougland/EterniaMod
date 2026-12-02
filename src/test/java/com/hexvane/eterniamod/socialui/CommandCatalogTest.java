@@ -30,6 +30,17 @@ class CommandCatalogTest {
         assertEquals("e guildchat", guild.line(""));
     }
 
+    @Test void namedTeleportAnswersUseTheSamePermissionAsTheirBareCommand() {
+        for (String verb : java.util.List.of("tpaccept","tpdeny")) {
+            var named = entry("/"+verb+" --player=NAME");
+            assertTrue(named.needsName());
+            assertEquals(verb+" --player=Mira",named.line("Mira"));
+            assertEquals(entry("/"+verb).path(),named.path());
+        }
+        assertEquals(java.util.List.of("tpask"),entry("/tpask NAME").path());
+        assertEquals("tpask Mira",entry("/tpask NAME").line("Mira"));
+    }
+
     @Test void namesMustBeOneSafeWord() {
         assertTrue(CommandCatalog.validName("Rowan_42"));
         assertTrue(CommandCatalog.validName("  Ash "));
@@ -49,7 +60,7 @@ class CommandCatalogTest {
     @Test void aGroupShowsOnlyItsOwnCommandsAndSearchCrossesGroups() {
         var travel = CommandCatalog.shown(CommandCatalog.ENTRIES, CommandCatalog.Group.TRAVEL, "");
         assertTrue(travel.stream().allMatch(entry -> entry.group() == CommandCatalog.Group.TRAVEL));
-        assertEquals(7, travel.size());
+        assertEquals(10, travel.size());
         assertTrue(travel.contains(entry("/home")));
         var party = CommandCatalog.shown(CommandCatalog.ENTRIES, CommandCatalog.Group.TRAVEL, "  PARTY ");
         assertTrue(party.stream().anyMatch(entry -> entry.group() == CommandCatalog.Group.PARTY));

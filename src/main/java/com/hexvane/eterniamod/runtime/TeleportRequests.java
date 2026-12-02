@@ -18,9 +18,9 @@ import org.joml.Vector3d;
  */
 public final class TeleportRequests {
     public static final Duration LIFE = Duration.ofMinutes(2);
-    private record Request(UUID from, String fromName, UUID to, boolean here, Instant at) {}
+    record Request(UUID from, String fromName, UUID to, boolean here, Instant at) {}
     /** Open requests by the player who must answer, newest last. */
-    private static final Map<UUID, List<Request>> OPEN = new ConcurrentHashMap<>();
+    private static final Map<UUID, List<Request>> OPEN = new HashMap<>();
     private static final WorkerPools.Key<ExecutorService> WORK =
         new WorkerPools.Key<>("TeleportRequests", WorkerPools.Phase.STORAGE, () -> Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "Eternia-teleport-requests"); t.setDaemon(true); return t; }));
     private TeleportRequests() {}
@@ -36,13 +36,12 @@ public final class TeleportRequests {
                 if (services.friends().isBlocked(target.getUuid(), from.getUuid())) { from.sendMessage(Message.raw(target.getUsername() + " is not taking teleport requests.")); return; }
                 Duration left = services.travel().requestCooldown(from.getUuid());
                 if (!left.isZero()) { from.sendMessage(Message.raw("You can send another teleport request in " + minutes(left) + ".")); return; }
-                var list = OPEN.computeIfAbsent(target.getUuid(), k -> new CopyOnWriteArrayList<>());
-                list.removeIf(r -> r.from.equals(from.getUuid()));
-                list.add(new Request(from.getUuid(), from.getUsername(), target.getUuid(), here, Instant.now()));
+                offer(new Request(from.getUuid(), from.getUsername(), target.getUuid(), here, Instant.now()));
                 from.sendMessage(Message.raw("Request sent to " + target.getUsername() + ". It lasts two minutes."));
-                target.sendMessage(Message.raw(here
-                    ? from.getUsername() + " asks you to teleport to them. Type /tpaccept to go, or /tpdeny."
-                    : from.getUsername() + " asks to teleport to you. Type /tpaccept to let them, or /tpdeny."));
+                String name = from.getUsername();
+                String action = here ? " asks you to teleport to them." : " asks to teleport to you.";
+                target.sendMessage(Message.raw(name + action + " To answer " + name
+                    + ", type /tpaccept --player=" + name + " or /tpdeny --player=" + name + "."));
             } catch (RuntimeException failure) { from.sendMessage(Message.raw("Teleport requests are not available right now.")); }
         });
     }
@@ -91,13 +90,22 @@ public final class TeleportRequests {
         return spot.thenCompose(at -> at == null ? CompletableFuture.completedFuture(false) : plugin.getTravel().place(mover, world, at));
     }
 
-    private static Request take(UUID me, String fromName) {
-        var list = OPEN.get(me); if (list == null) return null;
+    static synchronized void offer(Request request) {
+        var list = OPEN.computeIfAbsent(request.to, ignored -> new ArrayList<>());
+        Instant cutoff = request.at.minus(LIFE);
+        list.removeIf(r -> r.from.equals(request.from) || !r.at.isAfter(cutoff));
+        list.add(request);
+    }
+
+    static synchronized Request take(UUID me, String fromName) {
+        var list = OPEN.get(me);
+        if (list == null) return null;
         Instant cutoff = Instant.now().minus(LIFE);
-        list.removeIf(r -> r.at.isBefore(cutoff));
+        list.removeIf(r -> !r.at.isAfter(cutoff));
         Request found = null;
         for (var r : list) if (fromName == null || fromName.isBlank() || r.fromName.equalsIgnoreCase(fromName.strip())) found = r;
         if (found != null) list.remove(found);
+        if (list.isEmpty()) OPEN.remove(me);
         return found;
     }
 
@@ -112,5 +120,8 @@ public final class TeleportRequests {
         return m == 1 ? "1 minute" : m + " minutes";
     }
 
-    public static void forget(UUID player) { OPEN.remove(player); OPEN.values().forEach(l -> l.removeIf(r -> r.from.equals(player))); }
+    public static synchronized void forget(UUID player) {
+        OPEN.remove(player);
+        OPEN.values().removeIf(list -> { list.removeIf(r -> r.from.equals(player)); return list.isEmpty(); });
+    }
 }
