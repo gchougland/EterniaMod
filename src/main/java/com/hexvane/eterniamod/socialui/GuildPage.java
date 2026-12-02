@@ -50,7 +50,7 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
     private MemberFilter memberFilter = MemberFilter.ALL;
     private Layer layer = Layer.FIELD;
     private boolean settings, busy, initial = true, loaded;
-    private int listPage, memberPage;
+    private int listPage, memberPage, rolePage;
     private UUID selectedGuild, selectedMember;
     private String search = "", name = "", tag = "", motto = "", invite = "", confirm = "", status = "Opening the guild hall…", receipt = "";
     private GuildService.JoinRule rule = GuildService.JoinRule.OPEN;
@@ -363,15 +363,18 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
         boolean below = !chosen.id.equals(actor) && myRank < chosen.rank;
         int r = 0;
         if (below && snapshot.caps.contains("member.role.assign")) {
-            for (var role : mine.roles) {
-                if (role.rank() <= myRank || r >= 6) continue;
+            var choices = GuildRoleChoices.forMember(mine.roles, myRank, snapshot.caps, rolePage);
+            rolePage = choices.page();
+            for (var role : choices.roles()) {
                 chip(ui, events, "#RoleButtons", fit(role.name(), 16), role.id().equals(chosen.roleId) ? "" : "assign:" + role.id(), role.id().equals(chosen.roleId));
                 r++;
             }
+            if (choices.pages() > 1) chip(ui, events, "#RoleButtons",
+                rolePage + 1 == choices.pages() ? "First roles" : "More roles", "role_next", false);
         }
         if (r == 0) {
             ui.appendInline("#RoleButtons", "Label { Anchor: (Height: 40); Style: (FontSize: 14, TextColor: #b5c3b8, VerticalAlignment: Center); }");
-            ui.set("#RoleButtons[0].TextSpans", Message.raw(chosen.id.equals(actor) ? "This is you." : "Only higher roles can change this member."));
+            ui.set("#RoleButtons[0].TextSpans", Message.raw(chosen.id.equals(actor) ? "This is you." : "No roles available to assign."));
         }
         boolean transfer = !chosen.id.equals(actor) && snapshot.caps.contains("leadership.transfer");
         button(ui, events, "#MakeLeader", confirm.equals("lead:" + chosen.id) ? "Press again" : "Make leader", "lead:" + chosen.id, transfer);
@@ -500,7 +503,8 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
             case "mf" -> { memberFilter = MemberFilter.valueOf(arg); memberPage = 0; selectedMember = null; status = ""; redraw(); }
             case "mem_prev" -> { memberPage = Math.max(0, memberPage - 1); redraw(); }
             case "mem_next" -> { memberPage++; redraw(); }
-            case "member" -> { UUID id = UUID.fromString(arg); selectedMember = id.equals(selectedMember) ? null : id; status = ""; redraw(); }
+            case "role_next" -> { rolePage++; redraw(); }
+            case "member" -> { rolePage = 0; UUID id = UUID.fromString(arg); selectedMember = id.equals(selectedMember) ? null : id; status = ""; redraw(); }
             case "invite" -> {
                 String who = invite.strip();
                 if (who.isEmpty()) { status = "Type a player's name first."; redraw(); return; }

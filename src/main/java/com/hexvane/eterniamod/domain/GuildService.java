@@ -282,13 +282,18 @@ public final class GuildService extends DomainSupport {
         for(String cap:role.capabilities){text(cap,"capability",100);require(cap.matches("[a-z][a-z0-9_.-]*"),INVALID_INPUT,"Invalid capability id");}
         store.transaction(tx->{var me=currentMember(tx,leader);UUID guild=UUID.fromString(me.value("guild"));requireCapability(tx,leader,guild,"role.edit");
             require(!Set.of("leader","officer","architect","quartermaster","member").contains(role.id),FORBIDDEN,"Built-in roles cannot be replaced");
+            require(role(tx,guild,me.value("role")).capabilities.containsAll(role.capabilities),FORBIDDEN,"Cannot grant permissions you lack");
             String k=roleKey(guild,role.id);var old=tx.find("guild_role",k);tx.save("guild_role",k,old.map(TransactionalStore.Row::revision).orElse(0L),fields("guild",guild,"id",role.id,"name",role.name,"rank",role.rank,"caps",String.join("\n",new TreeSet<>(role.capabilities))));return null;});
     }
+    public static boolean mayGrant(int actorRank, Set<String> capabilities, Role desired) {
+        return actorRank < desired.rank() && capabilities.containsAll(desired.capabilities());
+    }
+
     public void assignRole(UUID actor,UUID target,String roleId) {
         store.transaction(tx->{var a=currentMember(tx,actor);UUID guild=UUID.fromString(a.value("guild"));requireCapability(tx,actor,guild,"member.role.assign");var t=requireMember(tx,target,guild);
             var ar=role(tx,guild,a.value("role"));var tr=role(tx,guild,t.value("role"));var desired=role(tx,guild,roleId);
             require(ar.rank<tr.rank&&ar.rank<desired.rank,FORBIDDEN,"Cannot assign peer or higher roles");
-            require(ar.capabilities.containsAll(desired.capabilities),FORBIDDEN,"Cannot grant permissions you lack");save(tx,t,"role",roleId);return null;});
+            require(mayGrant(ar.rank, ar.capabilities, desired),FORBIDDEN,"Cannot grant permissions you lack");save(tx,t,"role",roleId);return null;});
     }
     public void transferLeadership(UUID leader,UUID next) {
         store.transaction(tx->{var me=currentMember(tx,leader);UUID guild=UUID.fromString(me.value("guild"));requireCapability(tx,leader,guild,"leadership.transfer");require(!leader.equals(next),INVALID_INPUT,"Choose another leader");

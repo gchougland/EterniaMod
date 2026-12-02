@@ -1190,7 +1190,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             List<Row> rows=new ArrayList<>();rows.add(Row.info(guildName+" • "+selectedRole.name()+" • "+online(selected.playerId())));
             rows.add(new Row("Return to the current member roster.","Members","back"));
             rows.add(new Row("Refresh this member's role and online status.","Refresh","refresh"));
-            if(lower&&services.guilds().can(actor,guild,"member.role.assign"))for(var role:roles)if(role.rank()>ownRole.rank())rows.add(new Row(role.name()+" · "+role.capabilities().size()+" permissions",role.id().equals(selected.role())?"Current role":"Assign",role.id().equals(selected.role())?"":"guild_assign_select:"+role.id()));
+            if(lower&&services.guilds().can(actor,guild,"member.role.assign"))for(var role:roles)if(GuildService.mayGrant(ownRole.rank(),ownRole.capabilities(),role))rows.add(new Row(role.name()+" · "+role.capabilities().size()+" permissions",role.id().equals(selected.role())?"Current role":"Assign",role.id().equals(selected.role())?"":"guild_assign_select:"+role.id()));
             return new View(name(selected.playerId()),"Choose a role below. Removing this member or transferring leadership needs your confirmation.",rows,noFields(),
                 buttons("Members","back","Remove member",lower&&services.guilds().can(actor,guild,"member.remove")?"guild_remove":"","Transfer leadership",transfer?"guild_transfer":""),null);
         }

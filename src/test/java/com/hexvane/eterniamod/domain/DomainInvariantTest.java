@@ -125,6 +125,20 @@ class DomainInvariantTest {
         var bad=assertThrows(DomainException.class,()->services.guilds().acceptInvite(member,"not a code"));assertEquals(DomainException.Code.NOT_FOUND,bad.code());
         assertEquals(guild,services.guilds().acceptInvite(member,"").guildId());assertTrue(services.guilds().can(member,guild,"guild.view"));
     }
+    @Test void editingAnAssignedRoleCannotGrantPermissionsTheEditorLacks() {
+        UUID leader = account("Leader"), member = account("Worker");
+        var guilds = services.guilds();
+        UUID guild = guilds.create(leader,"Farmers","create").id();
+        guilds.acceptInvite(member,guilds.invite(leader,member));
+        guilds.defineRole(leader,new GuildService.Role("worker","Worker",45,Set.of(GuildService.BOOST_STATIONS)));
+        guilds.assignRole(leader,member,"worker");
+        var refused = assertThrows(DomainException.class, () -> guilds.defineRole(leader,
+            new GuildService.Role("worker","Worker",45,Set.of("test.unavailable"))));
+        assertEquals(DomainException.Code.FORBIDDEN, refused.code());
+        assertTrue(guilds.can(member,guild,GuildService.BOOST_STATIONS));
+        assertFalse(guilds.can(member,guild,"test.unavailable"));
+    }
+
     @Test void guildsCanDelegateHandWorkSeparatelyFromDecoratingOrCollecting() {
         UUID leader = account("Leader"), member = account("Worker"), plot = UUID.randomUUID();
         var guilds = services.guilds();

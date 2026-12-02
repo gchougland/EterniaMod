@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- Open a guild member’s role list and choose More roles to see every role you can give them.
+
 - The first item appears as soon as you collect a station haul. Stations also tell you when an upgrade is still in progress.
 
 - Production menus stop refreshing when you leave their world.
