@@ -4,6 +4,8 @@
 
 ### Added
 
+- Claim 25 Crowns at level 15 on the free Foundations pass track and 75 at level 20 on the paid track.
+
 - The website home page now links to rank rewards and the titles in your collection.
 
 - Production seasons can now start with fresh station upgrades, Seals, and plot scores. Your stations stay on your land and your rare finds stay in your album.

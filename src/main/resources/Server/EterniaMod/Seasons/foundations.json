@@ -105,6 +105,22 @@
       "contentId": "eternia:wearable/prowl_shirt",
       "kind": "UNLOCK",
       "quantity": 1
+    },
+    {
+      "track": "FREE",
+      "level": 15,
+      "index": 1,
+      "contentId": "eternia:currency/crowns",
+      "kind": "QUANTITY",
+      "quantity": 25
+    },
+    {
+      "track": "PAID",
+      "level": 20,
+      "index": 1,
+      "contentId": "eternia:currency/crowns",
+      "kind": "QUANTITY",
+      "quantity": 75
     }
   ],
   "quests": [

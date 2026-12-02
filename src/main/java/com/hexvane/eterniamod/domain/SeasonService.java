@@ -9,12 +9,14 @@ import static com.hexvane.eterniamod.domain.DomainException.Code.*;
 public final class SeasonService extends DomainSupport {
     public static final String BETA_PASS = "eternia:beta_playtest";
     static final String BETA_CLAIMS = "beta_cosmetic_claim";
+    static final String CROWN_CLAIMS = "season_crown_claim";
     public enum Track { FREE, PAID }
     public enum ActivityKind { KILL, MINE, HARVEST, ACQUIRE, MINIGAME, INTEGRATION }
     public enum Cadence { ONCE, DAILY, WEEKLY }
     public enum ObjectiveKind { COUNT, DISTINCT }
     public record Reward(Track track,int level,int index,String contentId,OwnershipService.Kind kind,long quantity) {
-        public Reward{Objects.requireNonNull(track);require(level>0&&index>=0,INVALID_INPUT,"Invalid reward tier");content(contentId);Objects.requireNonNull(kind);positive(quantity);}
+        public Reward{Objects.requireNonNull(track);require(level>0&&index>=0,INVALID_INPUT,"Invalid reward tier");content(contentId);Objects.requireNonNull(kind);positive(quantity);
+            require(!PremiumService.CROWNS.equals(contentId)||kind==OwnershipService.Kind.QUANTITY,INVALID_INPUT,"Choose a quantity for a Crown reward.");}
     }
     public record Quest(String id,ActivityKind activity,ObjectiveKind kind,Set<String> targets,long required,long bonusXp,Long coins,Cadence cadence,String name,String goal) {
         public Quest(String id,ActivityKind activity,ObjectiveKind kind,Set<String> targets,long required,long bonusXp,Long coins){this(id,activity,kind,targets,required,bonusXp,coins,Cadence.ONCE,"","");}
@@ -58,7 +60,8 @@ public final class SeasonService extends DomainSupport {
     public record QuestNotice(String id,UUID actor,ActivityKind activity,long xp,long coins,boolean completion,String title) {public QuestNotice(String id,UUID actor,ActivityKind activity,long xp,long coins,boolean completion){this(id,actor,activity,xp,coins,completion,"");}}
     private final OwnershipService ownership;
     private final EconomyService economy;
-    SeasonService(TransactionalStore s,Clock c,Supplier<UUID> i,OwnershipService ownership,EconomyService economy){super(s,c,i);this.ownership=ownership;this.economy=economy;}
+    private final PremiumService premium;
+    SeasonService(TransactionalStore s,Clock c,Supplier<UUID> i,OwnershipService ownership,EconomyService economy,PremiumService premium){super(s,c,i);this.ownership=ownership;this.economy=economy;this.premium=premium;}
     public static String paidEntitlementId(String seasonId){content(seasonId);return "eternia:season_paid/"+seasonId.replace(':','/');}
     /** The season whose premium track this content unlocks, if it is a paid pass entitlement. */
     public static Optional<String> seasonOfPaidEntitlement(String contentId){
@@ -138,7 +141,7 @@ public final class SeasonService extends DomainSupport {
                 // thresholds, objectives, XP and all established reward amounts stay immutable.
                 var normalized=new TreeMap<>(previous.get().fields());
                 for(int n=0;n<previous.get().number("questCount");n++){normalized.putIfAbsent("q"+n+".coins","100");normalized.putIfAbsent("q"+n+".cadence","ONCE");normalized.putIfAbsent("q"+n+".name","");normalized.putIfAbsent("q"+n+".goal","");}
-                addFoundationsShirt(definition,normalized,encoded);
+                addFoundationsRewards(definition,normalized,encoded);
                 if(prototypeUpgrade(definition,normalized,encoded))normalized=new TreeMap<>(encoded);
                 // Copy only presentation fields. IDs, targets, cadence and rewards must still match.
                 for(int n=0;n<previous.get().number("questCount");n++)for(String field:List.of("name","goal")){
@@ -163,29 +166,22 @@ public final class SeasonService extends DomainSupport {
         String escaped=value.replace("\r","\\r").replace("\n","\\n").replace("\t","\\t");
         return escaped.length()>240?escaped.substring(0,240)+"...":escaped;
     }
-    /**
-     * Rewards added to Foundations after it was released, each a new claim index so existing claims keep their receipts:
-     * Prowl's shirt on the paid track, and the extra production hexagon on the free track (2026-11-19).
-     */
+    /** Additions with independent claim receipts. Previously released rewards must still match exactly. */
     private static final List<Reward> FOUNDATIONS_ADDITIONS=List.of(
         new Reward(Track.PAID,1,1,"eternia:wearable/prowl_shirt",OwnershipService.Kind.UNLOCK,1),
-        new Reward(Track.FREE,10,0,"eternia:plot/production_bonus",OwnershipService.Kind.CAPABILITY,1));
-    private static void addFoundationsShirt(Definition definition,Map<String,String> old,Map<String,String> next){
+        new Reward(Track.FREE,10,0,"eternia:plot/production_bonus",OwnershipService.Kind.CAPABILITY,1),
+        new Reward(Track.FREE,15,1,PremiumService.CROWNS,OwnershipService.Kind.QUANTITY,25),
+        new Reward(Track.PAID,20,1,PremiumService.CROWNS,OwnershipService.Kind.QUANTITY,75));
+    private static void addFoundationsRewards(Definition definition,Map<String,String> old,Map<String,String> next){
         if(!definition.id.equals("eternia:foundations"))return;
         if(FOUNDATIONS_ADDITIONS.stream().anyMatch(a->definition.rewards.stream().filter(a::equals).count()!=1))return;
         var base=definition.rewards.stream().filter(r->!FOUNDATIONS_ADDITIONS.contains(r)).toList();
-        // The stored rewards may be from before any addition, or already carry some of them.
-        for(int mask=0;mask<1<<FOUNDATIONS_ADDITIONS.size();mask++){
-            var prior=new ArrayList<>(base);
-            for(int i=0;i<FOUNDATIONS_ADDITIONS.size();i++)if((mask&1<<i)!=0)prior.add(FOUNDATIONS_ADDITIONS.get(i));
-            if(!sameRewards(old,encode(new Definition(definition.id,definition.name,definition.thresholds,prior,definition.quests))))continue;
-            old.keySet().removeIf(k->k.matches("r[0-9]+\\..*")||k.equals("rewardCount"));
-            next.forEach((k,v)->{if(k.matches("r[0-9]+\\..*")||k.equals("rewardCount"))old.put(k,v);});
-            return;
-        }
+        var stored=rewardSet(old);
+        var required=rewardSet(encode(new Definition(definition.id,definition.name,definition.thresholds,base,definition.quests)));
+        if(!stored.containsAll(required)||!rewardSet(next).containsAll(stored))return;
+        old.keySet().removeIf(k->k.matches("r[0-9]+\\..*")||k.equals("rewardCount"));
+        next.forEach((k,v)->{if(k.matches("r[0-9]+\\..*")||k.equals("rewardCount"))old.put(k,v);});
     }
-    /** True when two encoded definitions hold the same rewards, in any order. */
-    private static boolean sameRewards(Map<String,String> a,Map<String,String> b){return rewardSet(a).equals(rewardSet(b));}
     private static Set<String> rewardSet(Map<String,String> encoded){
         var out=new TreeSet<String>();int count=Integer.parseInt(encoded.getOrDefault("rewardCount","0"));
         for(int n=0;n<count;n++){var sb=new StringBuilder();for(var e:new TreeMap<>(encoded).entrySet())if(e.getKey().startsWith("r"+n+"."))sb.append(e.getKey().substring(("r"+n+".").length())).append('=').append(e.getValue()).append(';');out.add(sb.toString());}
@@ -308,23 +304,40 @@ public final class SeasonService extends DomainSupport {
     public void acknowledgeQuestNotice(UUID actor,String id) {
         store.transaction(tx->{var notice=row(tx,"quest_notice",id);require(notice.value("actor").equals(actor.toString()),FORBIDDEN,"Quest notification belongs to another player");if(notice.value("state").equals("PENDING"))save(tx,notice,"state","SENT");return null;});
     }
-    public OwnershipService.Grant claimReward(UUID actor,String seasonId,Track track,int level,int index){
+    private static String claimSource(UUID actor,String seasonId,Track track,int level,int index){
+        return "season:"+key(actor.toString(),seasonId,track.name(),Integer.toString(level),Integer.toString(index));
+    }
+    public Reward claimReward(UUID actor,String seasonId,Track track,int level,int index){
         return store.transaction(tx->{Definition season=definition(row(tx,"season_definition",seasonId));
             var reward=season.rewards.stream().filter(r->r.track==track&&r.level==level&&r.index==index).findFirst().orElseThrow(()->new DomainException(NOT_FOUND,"Reward not found"));
             require(track==Track.FREE||ownership.ownsIn(tx,Owner.player(actor),paidEntitlementId(seasonId)),FORBIDDEN,"Paid track is not owned");
             require(progressRow(tx,actor,seasonId).number("xp")>=season.thresholds.get(level-1),INVALID_STATE,"Reward level has not been reached");
-            var grant = ownership.grantIn(tx,new OwnershipService.GrantRequest("season:"+key(actor.toString(),seasonId,track.name(),Integer.toString(level),Integer.toString(index)),Owner.player(actor),reward.contentId,reward.kind,reward.quantity,null));
+            String source = claimSource(actor,seasonId,track,level,index);
+            if (PremiumService.CROWNS.equals(reward.contentId)) {
+                premium.creditIn(tx,actor,reward.quantity,source);
+                receipt(tx,CROWN_CLAIMS,source,fields("player",actor,"amount",reward.quantity));
+                return reward;
+            }
+            var grant = ownership.grantIn(tx,new OwnershipService.GrantRequest(source,Owner.player(actor),reward.contentId,reward.kind,reward.quantity,null));
             if (BETA_PASS.equals(seasonId) && tx.find(BETA_CLAIMS, grant.id()).isEmpty())
                 tx.save(BETA_CLAIMS, grant.id(), 0, fields("owner", grant.owner().key()));
-            return grant;});
+            return reward;});
     }
-    public boolean isClaimed(UUID actor,String seasonId,Track track,int level,int index){return store.transaction(tx->tx.find("grant_receipt",key("season:"+key(actor.toString(),seasonId,track.name(),Integer.toString(level),Integer.toString(index)))).isPresent());}
+    public boolean isClaimed(UUID actor,String seasonId,Track track,int level,int index){
+        String id = key(claimSource(actor,seasonId,track,level,index));
+        return store.transaction(tx->tx.find("grant_receipt",id).isPresent()||tx.find(CROWN_CLAIMS,id).isPresent());
+    }
     public Set<Reward> claimedRewards(UUID actor,Definition season) {
         return store.transaction(tx->{
             var keys=new HashMap<String,Reward>();
-            for(var reward:season.rewards())keys.put(key("season:"+key(actor.toString(),season.id(),reward.track().name(),Integer.toString(reward.level()),Integer.toString(reward.index()))),reward);
+            var crownKeys=new HashMap<String,Reward>();
+            for(var reward:season.rewards()){
+                var target=PremiumService.CROWNS.equals(reward.contentId())?crownKeys:keys;
+                target.put(key(claimSource(actor,season.id(),reward.track(),reward.level(),reward.index())),reward);
+            }
             var claimed=new HashSet<Reward>();
             tx.findAll("grant_receipt",keys.keySet()).keySet().forEach(id->claimed.add(keys.get(id)));
+            if(!crownKeys.isEmpty())tx.findAll(CROWN_CLAIMS,crownKeys.keySet()).keySet().forEach(id->claimed.add(crownKeys.get(id)));
             return Set.copyOf(claimed);
         });
     }

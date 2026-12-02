@@ -135,6 +135,12 @@ public final class PlayerReset {
                 for (String ns : List.of("ledger", "ledger_receipt"))
                     removeWhere(tx, ns, r -> "MINT".equals(r.value("kind")) && owner.equals(r.value("to")));
                 remove(tx, "beta_creator_allowance", id);
+                for (var claim : tx.scan(SeasonService.CROWN_CLAIMS)) {
+                    if (!id.equals(claim.value("player"))) continue;
+                    remove(tx, "premium_credit", claim.key());
+                    remove(tx, "premium_credit_state", claim.key());
+                    tx.delete(SeasonService.CROWN_CLAIMS, claim.key(), claim.revision());
+                }
                 for (var payment : tx.scan("beta_creator_payment")) {
                     if (!id.equals(payment.value("player"))) continue;
                     remove(tx, "premium_credit", payment.key());

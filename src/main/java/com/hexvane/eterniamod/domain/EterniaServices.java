@@ -55,8 +55,8 @@ public final class EterniaServices {
         guilds=new GuildService(store,clock,ids);housing=new HousingService(batched,clock,ids,ownership,journal,economy);
         escrow=new EscrowService(store,clock,ids);mail=new MailService(store,clock,ids,escrow);
         market=new MarketService(store,clock,ids,economy,escrow);trades=new TradeService(store,clock,ids,economy,escrow);
-        seasons=new SeasonService(store,clock,ids,ownership,economy);
         provenance=new ProvenanceService(store,clock,ids);premium=new PremiumService(store,clock,ids,ownership);commerce=new CommerceService(store,clock,ids,ownership,premium);
+        seasons=new SeasonService(store,clock,ids,ownership,economy,premium);
         currencyGrants=new CurrencyGrantService(store,clock,ids,premium,economy);
         playtest=new PlaytestService(store,clock,ids,premium,economy);
         ranks=new RankService(store,clock,ids,ownership,rankRewards);
