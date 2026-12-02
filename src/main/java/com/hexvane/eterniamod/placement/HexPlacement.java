@@ -90,13 +90,18 @@ public final class HexPlacement {
     /** A decoration or generator footprint: inside the hexagons (no setback), then the per hexagon limit. */
     public static String prop(PlotCells cells, PlotRect footprint, HexCoord standing, boolean generator,
                               Map<HexCoord, Integer> perCell, HexPlotSettings settings) {
+        return prop(cells, footprint, standing, generator, perCell, settings, settings.generatorsPerCell());
+    }
+
+    public static String prop(PlotCells cells, PlotRect footprint, HexCoord standing, boolean generator,
+                              Map<HexCoord, Integer> perCell, HexPlotSettings settings, int stationLimit) {
         if (!HexFit.fits(cells.lattice(), cells.cells(), footprint, 0)) return OUTSIDE;
         HexClaimRules.Result r = generator
-            ? HexClaimRules.placeGenerator(cells.asSet(), perCell, standing, settings)
+            ? HexClaimRules.placeGenerator(cells.asSet(), perCell, standing, stationLimit)
             : HexClaimRules.placeProp(cells.asSet(), perCell, standing, settings);
         if (r.valid()) return null;
         if (r.reason() == HexClaimRules.Reason.OUTSIDE) return OUTSIDE;
-        return generator ? GENERATORS_FULL + ":" + settings.generatorsPerCell() : CELL_FULL + ":" + settings.propsPerCell();
+        return generator ? GENERATORS_FULL + ":" + stationLimit : CELL_FULL + ":" + settings.propsPerCell();
     }
 
     /** The hexagon a footprint stands on: the one under its centre. */

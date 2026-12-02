@@ -649,7 +649,8 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private ClaimMapRoles.View roleView(HexLandView view, ClaimMapLogic.Situation situation) {
         var record = ownRecord(view);
         var roles = com.hexvane.eterniamod.production.HexRoles.of(plugin, record);
-        return roles == null ? ClaimMapRoles.View.NONE : ClaimMapRoles.view(situation, roles, addRole, com.hexvane.eterniamod.production.HexRoles.maxHouse(record));
+        return roles == null ? ClaimMapRoles.View.NONE : ClaimMapRoles.view(situation, roles, addRole, com.hexvane.eterniamod.production.HexRoles.maxHouse(record),
+            com.hexvane.eterniamod.production.HexRoles.stationsPerHexagon(record));
     }
 
     /** What each hexagon of the player's own land is (their plot and their guild's estate), for the picture. */

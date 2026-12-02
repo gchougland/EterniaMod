@@ -63,13 +63,13 @@ class ClaimMapRolesTest {
         var w = ClaimMapScenes.street();
         var grow = ClaimMapLogic.growth(expanding(w, null)).iterator().next();
         var roles = roles(w);
-        var view = ClaimMapRoles.view(expanding(w, grow), roles, null, MAX_HOUSE);
+        var view = ClaimMapRoles.view(expanding(w, grow), roles, null, MAX_HOUSE, 2);
         assertTrue(view.box());
         assertEquals(roles.suggested(grow, MAX_HOUSE), view.picked());
         assertEquals(roles.canAddAs(grow, view.picked(), MAX_HOUSE) != null, view.blocked());
         // Picking a kind that is not allowed here keeps the button off and says why.
         Role other = view.picked() == Role.PRODUCTION ? Role.HOUSE : Role.PRODUCTION;
-        var picked = ClaimMapRoles.view(expanding(w, grow), roles, other, MAX_HOUSE);
+        var picked = ClaimMapRoles.view(expanding(w, grow), roles, other, MAX_HOUSE, 2);
         assertEquals(other, picked.picked());
         assertEquals(roles.canAddAs(grow, other, MAX_HOUSE) != null, picked.blocked());
     }
@@ -80,7 +80,7 @@ class ClaimMapRolesTest {
         var roles = roles(w);
         int eligible = 0;
         for (var cell : ClaimMapLogic.growth(expanding(w, null))) {
-            var view = ClaimMapRoles.view(expanding(w, cell), roles, Role.HOUSE, MAX_HOUSE);
+            var view = ClaimMapRoles.view(expanding(w, cell), roles, Role.HOUSE, MAX_HOUSE, 2);
             assertEquals(Role.HOUSE, view.picked());
             assertEquals(roles.canAddAs(cell, Role.HOUSE, MAX_HOUSE) != null, view.blocked());
             if (!view.blocked()) eligible++;
@@ -93,11 +93,11 @@ class ClaimMapRolesTest {
         var w = ClaimMapScenes.street();
         var roles = roles(w);
         HexCoord own = roles.cells().cells().getFirst();
-        var view = ClaimMapRoles.view(expanding(w, own), roles, null, MAX_HOUSE);
+        var view = ClaimMapRoles.view(expanding(w, own), roles, null, MAX_HOUSE, 2);
         assertFalse(view.box());
         assertTrue(view.title() != null && view.body() != null && view.own() != null);
         // Nothing picked: no chooser, the panel keeps its own title.
-        var idle = ClaimMapRoles.view(expanding(w, null), roles, null, MAX_HOUSE);
+        var idle = ClaimMapRoles.view(expanding(w, null), roles, null, MAX_HOUSE, 2);
         assertFalse(idle.box());
         assertNull(idle.title());
     }

@@ -43,19 +43,18 @@ final class ClaimMapRoles {
         return chosen != null ? chosen : roles.suggested(cell, maxHouse);
     }
 
-    static View view(Situation s, PlotRoles roles, Role chosen, int maxHouse) {
+    static View view(Situation s, PlotRoles roles, Role chosen, int maxHouse, int stations) {
         if (roles == null) return View.NONE;
-        View view = plain(s, roles, chosen, maxHouse);
+        View view = plain(s, roles, chosen, maxHouse, stations);
         if (s.mode() != Mode.EXPAND) return view;
         long price = price(s, roles);
         return view.withCost(price <= 0 ? text("cost.free") : text("cost.coins").param("coins", s.settings().priceText(price)));
     }
 
-    private static View plain(Situation s, PlotRoles roles, Role chosen, int maxHouse) {
+    private static View plain(Situation s, PlotRoles roles, Role chosen, int maxHouse, int stations) {
         int houses = roles.count(Role.HOUSE), production = roles.count(Role.PRODUCTION);
         Message own = text("role.own").param("house", houses).param("maxHouse", Math.max(maxHouse, houses))
             .param("production", production).param("maxProduction", roles.maxProduction());
-        int stations = s.settings().generatorsPerCell();
         HexCoord cell = s.selected();
         if (cell == null || s.shown() == null) {
             Message hint = s.mode() == Mode.EXPAND && production == 0 ? text("role.hint.first") : null;

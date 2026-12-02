@@ -80,6 +80,11 @@ class HexPlacementTest {
         assertNull(HexPlacement.prop(two, east, HexPlacement.standingCell(L, east), false, counts, s), "the next hexagon has room");
 
         Map<HexCoord, Integer> generators = new HashMap<>(Map.of(HexCoord.ORIGIN, s.generatorsPerCell()));
+        var rules = com.hexvane.eterniamod.hexplots.PlotRules.parse(new java.io.StringReader("""
+            {"PerCell":{"Generators":0},"Plots":{"Guild":{"Production":{"UnitsPerHexagon":3}}}}
+            """));
+        assertEquals("hexGeneratorsFull:0", HexPlacement.prop(two, lamp, standing, true, Map.of(), s, rules.player().unitsPerHexagon()));
+        assertNull(HexPlacement.prop(two, lamp, standing, true, generators, s, rules.guild().unitsPerHexagon()));
         assertEquals("hexGeneratorsFull:2", HexPlacement.prop(two, lamp, standing, true, generators, s));
         assertNull(HexPlacement.prop(two, lamp, standing, false, Map.of(), s), "generators and decorations are counted apart");
     }

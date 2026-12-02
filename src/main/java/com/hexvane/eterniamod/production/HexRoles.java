@@ -73,6 +73,10 @@ public final class HexRoles {
         return com.hexvane.eterniamod.hexplots.PlotRules.current().tier(plot.getGuildOwnerUuid() != null).houseMax();
     }
 
+    public static int stationsPerHexagon(HubPlotRecord plot) {
+        return com.hexvane.eterniamod.hexplots.PlotRules.current().tier(plot.getGuildOwnerUuid() != null).unitsPerHexagon();
+    }
+
     /** The most production hexagons this plot may have (6 on a player plot, 12 on a guild plot). */
     public static int maxProduction(HubPlotRecord plot) {
         return com.hexvane.eterniamod.hexplots.PlotRules.current().tier(plot.getGuildOwnerUuid() != null).productionMax();

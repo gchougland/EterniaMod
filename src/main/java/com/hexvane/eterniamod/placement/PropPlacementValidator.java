@@ -75,7 +75,8 @@ public final class PropPlacementValidator {
             if (!def.getCategory().equals("addition")) {
                 var cells = plot.getCells();var rect = HexPlacement.rect(propFp);boolean generator = HexPlacement.isGenerator(def);
                 String hex = HexPlacement.prop(cells, rect, HexPlacement.standingCell(cells.lattice(), rect), generator,
-                    HexPlacement.countPerCell(plugin, plot, generator), com.hexvane.eterniamod.hexplots.HexPlotSettings.current());
+                    HexPlacement.countPerCell(plugin, plot, generator), com.hexvane.eterniamod.hexplots.HexPlotSettings.current(),
+                    com.hexvane.eterniamod.production.HexRoles.stationsPerHexagon(plot));
                 if (hex != null) return hex;
             }
         } else if (!plotFp.containsFootprintHorizontal(propFp)) {

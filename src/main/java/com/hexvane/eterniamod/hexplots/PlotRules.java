@@ -39,7 +39,7 @@ public record PlotRules(Tier player, Tier guild, String productionBonus) {
             productionMax = Math.max(1, productionMax);
             productionFree = Math.max(0, Math.min(productionFree, productionMax));
             productionCrowns = Math.max(0, productionCrowns);
-            unitsPerHexagon = Math.max(1, unitsPerHexagon);
+            unitsPerHexagon = Math.max(0, unitsPerHexagon);
             samePerPlot = Math.max(1, samePerPlot);
         }
 
@@ -107,18 +107,17 @@ public record PlotRules(Tier player, Tier guild, String productionBonus) {
     public static PlotRules parse(Reader reader) {
         JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
         JsonObject plots = object(root, "Plots");
-        if (plots == null) return DEFAULTS;
-        return new PlotRules(tier(object(plots, "Player"), DEFAULTS.player), tier(object(plots, "Guild"), DEFAULTS.guild),
-            plots.has("ProductionBonus") ? plots.get("ProductionBonus").getAsString() : DEFAULTS.productionBonus);
+        int legacyLimit = Math.clamp(integer(object(root, "PerCell"), "Generators", HexPlotSettings.DEFAULTS.generatorsPerCell()), 0, 10_000);
+        return new PlotRules(tier(object(plots, "Player"), DEFAULTS.player, legacyLimit), tier(object(plots, "Guild"), DEFAULTS.guild, legacyLimit),
+            plots != null && plots.has("ProductionBonus") ? plots.get("ProductionBonus").getAsString() : DEFAULTS.productionBonus);
     }
 
-    private static Tier tier(JsonObject json, Tier d) {
-        if (json == null) return d;
+    private static Tier tier(JsonObject json, Tier d, int legacyLimit) {
         JsonObject house = object(json, "Housing"), production = object(json, "Production");
         return new Tier(integer(json, "MaxPlots", d.maxPlots()), number(json, "ExtraPlotCrowns", d.extraPlotCrowns()),
             integer(house, "Free", d.houseFree()), integer(house, "Max", d.houseMax()), number(house, "Crowns", d.houseCrowns()),
             integer(production, "Free", d.productionFree()), integer(production, "Max", d.productionMax()), number(production, "Crowns", d.productionCrowns()),
-            integer(production, "UnitsPerHexagon", d.unitsPerHexagon()), integer(production, "SameUnitPerPlot", d.samePerPlot()));
+            integer(production, "UnitsPerHexagon", legacyLimit), integer(production, "SameUnitPerPlot", d.samePerPlot()));
     }
 
     private static JsonObject object(JsonObject json, String key) {

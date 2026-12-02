@@ -270,8 +270,12 @@ public final class HexClaimRules {
 
     /** Generator allowance check for one more generator standing on {@code cell}. */
     public static Result placeGenerator(Set<HexCoord> plotCells, Map<HexCoord, Integer> generatorsPerCell, HexCoord cell, HexPlotSettings settings) {
+        return placeGenerator(plotCells, generatorsPerCell, cell, settings.generatorsPerCell());
+    }
+
+    public static Result placeGenerator(Set<HexCoord> plotCells, Map<HexCoord, Integer> generatorsPerCell, HexCoord cell, int limit) {
         if (!plotCells.contains(cell)) return Result.of(Reason.OUTSIDE);
-        if (generatorsPerCell.getOrDefault(cell, 0) >= settings.generatorsPerCell()) return Result.of(Reason.GENERATORS_FULL);
+        if (generatorsPerCell.getOrDefault(cell, 0) >= limit) return Result.of(Reason.GENERATORS_FULL);
         return Result.of(Reason.PLACE_ALLOWED);
     }
 
