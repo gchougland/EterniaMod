@@ -22,9 +22,6 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The station screen: what it makes, how full it is, the one big Upgrade button, and tabs for tools, talents, the
@@ -43,9 +40,6 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         "Every station makes 5% more and holds 10% more with each rank.",
         "Rare finds and golden moments come more often with each rank.",
         "Each rank earns 10% more goods when you work by hand."};
-    private static final Map<UUID, ProductionStationPage> OPEN = new ConcurrentHashMap<>();
-    private static final ProductionUpdates<ProductionStationPage> updates = new ProductionUpdates<>();
-
     private final ProductionRuntime runtime;
     private final Station station;
     private final World world;
@@ -85,19 +79,13 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         runtime.dealOrders(station);
         var world = store.getExternalData().getWorld();
         var page = new ProductionStationPage(runtime, player, station, world, manages);
-        OPEN.put(player.getUuid(), page);
         component.getPageManager().openCustomPage(ref, store, page);
+        runtime.menus.register(player.getUuid(), page, page.world, page::current, page::refresh);
     }
 
-    /** Refresh each open station menu on the viewer's world, including remote Journal visits. */
-    static void tickOpen() {
-        for (var entry : OPEN.entrySet()) {
-            ProductionStationPage page = entry.getValue();
-            if (page.isDismissed() || !page.world.isAlive() || !page.world.getWorldConfig().getUuid().equals(page.playerRef.getWorldUuid())) {
-                OPEN.remove(entry.getKey(), page); continue;
-            }
-            updates.submit(page, page.world, () -> page.runtime.running() && page.world.isAlive(), page::refresh);
-        }
+    private boolean current() {
+        return runtime.running() && world.isAlive() && !isDismissed()
+            && world.getWorldConfig().getUuid().equals(playerRef.getWorldUuid());
     }
 
     private void refresh() {
@@ -427,7 +415,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
 
     @Override
     public void onDismiss(Ref<EntityStore> ref, Store<EntityStore> store) {
-        OPEN.remove(playerRef.getUuid(), this);
+        runtime.menus.dismiss(playerRef.getUuid(), this);
         super.onDismiss(ref, store);
     }
 

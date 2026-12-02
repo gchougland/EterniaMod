@@ -12,6 +12,39 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class ProductionConcurrencyTest {
+    @Test void queuedMenusDoNotFollowPlayersBetweenWorldsOrOutliveShutdown() {
+        var menus = new ProductionMenus();
+        var queue = new ArrayDeque<Runnable>();
+        var sent = new ArrayList<String>();
+        var player = UUID.randomUUID();
+        var stillHere = new AtomicBoolean(true);
+        Object journal = new Object(), station = new Object();
+        menus.register(player, journal, queue::add, stillHere::get, () -> sent.add("journal"));
+        menus.tick();
+        menus.tick();
+        assertEquals(1, queue.size());
+        stillHere.set(false);
+        queue.remove().run();
+        stillHere.set(true);
+        menus.tick();
+        assertTrue(queue.isEmpty());
+        menus.register(player, journal, queue::add, stillHere::get, () -> sent.add("journal"));
+        menus.tick();
+        menus.register(player, station, queue::add, stillHere::get, () -> sent.add("station"));
+        menus.dismiss(player, journal);
+        menus.tick();
+        queue.remove().run();
+        queue.remove().run();
+        assertEquals(List.of("station"), sent);
+        menus.tick();
+        menus.close();
+        queue.remove().run();
+        menus.register(player, journal, queue::add, stillHere::get, () -> sent.add("late"));
+        menus.tick();
+        assertTrue(queue.isEmpty());
+        assertEquals(List.of("station"), sent);
+    }
+
     @Test void movedAndPackedStationsLeaveTheOldPlotTracker() {
         var plots = new PlotStations();
         UUID first = UUID.randomUUID(), second = UUID.randomUUID();

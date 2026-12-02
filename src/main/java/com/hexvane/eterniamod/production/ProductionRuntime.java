@@ -60,6 +60,7 @@ public final class ProductionRuntime implements AutoCloseable {
     private volatile Set<String> motionWorlds = Set.of();
     private final ProductionUpdates<World> motionUpdates = new ProductionUpdates<>();
     private final ProductionUpdates<World> visualUpdates = new ProductionUpdates<>();
+    final ProductionMenus menus = new ProductionMenus();
     final StationHudAccess hudAccess = new StationHudAccess();
     private final ScheduledExecutorService accessWorker = Executors.newSingleThreadScheduledExecutor(
         Thread.ofPlatform().daemon(true).name("eternia-station-access").factory());
@@ -319,8 +320,7 @@ public final class ProductionRuntime implements AutoCloseable {
             }
             motionWorlds = Set.copyOf(moving);
             if (steps % 4 == 0) {
-                ProductionJournalPage.tickOpen();
-                ProductionStationPage.tickOpen();
+                menus.tick();
             }
             if (++steps % 120 == 0) flush();
         } catch (RuntimeException failure) {
@@ -653,6 +653,7 @@ public final class ProductionRuntime implements AutoCloseable {
 
     @Override public void close() {
         if (active == this) active = null;
+        menus.close();
         accessWorker.shutdownNow();
         mover.shutdown();
         worker.execute(this::flush);

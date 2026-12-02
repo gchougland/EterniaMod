@@ -21,9 +21,6 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The Production menu, opened from Home in the Journal: every station the player owns with its numbers kept live, the
@@ -39,9 +36,6 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         "Every station makes 5% more and holds 10% more with each rank.",
         "Rare finds and golden moments come more often with each rank.",
         "Each rank earns 10% more goods when you work by hand."};
-    private static final Map<UUID, ProductionJournalPage> OPEN = new ConcurrentHashMap<>();
-    private static final ProductionUpdates<ProductionJournalPage> updates = new ProductionUpdates<>();
-
     private final ProductionRuntime runtime;
     /** The stations shown, in the order of their rows. Fixed while the page is open so buttons keep their meaning. */
     private List<Station> stations = List.of();
@@ -60,27 +54,21 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         Player component = store.getComponent(ref, Player.getComponentType());
         if (runtime == null || component == null) return false;
         var page = new ProductionJournalPage(runtime, player, store.getExternalData().getWorld());
-        OPEN.put(player.getUuid(), page);
         component.getPageManager().openCustomPage(ref, store, page);
+        runtime.menus.register(player.getUuid(), page, page.world, page::current, page::refresh);
         return true;
     }
 
-    /** Any thread, about once a second: open menus follow their stations' numbers, each on its own world's thread. */
-    static void tickOpen() {
-        for (var entry : OPEN.entrySet()) {
-            ProductionJournalPage page = entry.getValue();
-            if (page.isDismissed()) { OPEN.remove(entry.getKey(), page); continue; }
-            try {
-                updates.submit(page, page.world, () -> page.runtime.running() && page.world.isAlive(), () -> {
-                    if (!page.world.isInThread() || page.isDismissed()) return;
-                    var update = new UICommandBuilder();
-                    page.numbers(update);
-                    page.sendUpdate(update, null, false);
-                });
-            } catch (RuntimeException closing) {
-                OPEN.remove(entry.getKey(), page);
-            }
-        }
+    private boolean current() {
+        return runtime.running() && world.isAlive() && !isDismissed()
+            && world.getWorldConfig().getUuid().equals(playerRef.getWorldUuid());
+    }
+
+    private void refresh() {
+        if (!world.isInThread()) return;
+        var update = new UICommandBuilder();
+        numbers(update);
+        sendUpdate(update, null, false);
     }
 
     private List<Station> mine() {
@@ -263,7 +251,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
 
     @Override
     public void onDismiss(Ref<EntityStore> ref, Store<EntityStore> store) {
-        OPEN.remove(playerRef.getUuid(), this);
+        runtime.menus.dismiss(playerRef.getUuid(), this);
         super.onDismiss(ref, store);
     }
 
