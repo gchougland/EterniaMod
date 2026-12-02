@@ -81,6 +81,12 @@ public final class NativeSnapshotStore {
     private BlockSelection readSelection(World world,Bounds bounds,ColumnMask mask,Set<UUID> allowedInstances,boolean captureEntities,boolean rejectPlayers) {
         world.getEntityStore().getStore().assertThread();
         if(world.getChunkStore().supportsCubicSections()||bounds.minY()<ChunkUtil.MIN_Y||bounds.maxY()>MAX_Y) throw new IllegalStateException("Cubic or out-of-band sections need a dedicated snapshot adapter");
+        var occupants=captureEntities?entities(world,bounds,mask):List.<Ref<EntityStore>>of();
+        var entityStore=world.getEntityStore().getStore();
+        if(rejectPlayers)for(var occupant:occupants){
+            if(entityStore.getComponent(occupant,Player.getComponentType())!=null)
+                throw new IllegalStateException("Everyone must step outside the selected area. Then try again.");
+        }
         BlockSelection selection=new BlockSelection();selection.setPosition(bounds.minX(),bounds.minY(),bounds.minZ());selection.setAnchor(0,0,0);
         selection.beginHolderInterning();
         for(int x=bounds.minX();x<bounds.maxX();x++)for(int z=bounds.minZ();z<bounds.maxZ();z++) {
@@ -115,9 +121,9 @@ public final class NativeSnapshotStore {
             }
         }
         selection.endHolderInterning();
-        if(captureEntities)for(var ref:entities(world,bounds,mask)) {
-            var store=world.getEntityStore().getStore();
-            if(store.getComponent(ref,Player.getComponentType())!=null) {if(rejectPlayers)throw new IllegalStateException("Players must leave the plot before packing");continue;}
+        for(var ref:occupants) {
+            var store=entityStore;
+            if(store.getComponent(ref,Player.getComponentType())!=null)continue;
             // Packing Wand highlights are temporary copies, never part of a plot.
             if(store.getComponent(ref,com.hexvane.eterniamod.placement.PropPackHighlight.Ghost.getComponentType())!=null)continue;
             var link=store.getComponent(ref,EterniaPlacedInstance.getComponentType());

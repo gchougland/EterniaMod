@@ -87,7 +87,7 @@ public final class VoluntaryPlotMover implements AutoCloseable {
             if(plot==null)throw new IllegalStateException("The original plot is unavailable.");
             if(plugin.getServices().journal().hasHousingLockNow(owner))throw new IllegalStateException("An unfinished plot change needs recovery.");
             boolean occupied=false;
-            for(var ref:NativeSnapshotStore.entities(world,NativeRelocationCoordinator.bounds(plot))){
+            for(var ref:NativeSnapshotStore.entities(world,NativeRelocationCoordinator.bounds(plot),ColumnMask.of(plot.getCells()))){
                 var player=ref.getStore().getComponent(ref,PlayerRef.getComponentType());
                 if(player!=null){stepOff(world,plot,player);occupied=true;}
             }

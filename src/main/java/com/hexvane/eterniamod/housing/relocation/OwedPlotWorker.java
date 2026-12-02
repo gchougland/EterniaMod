@@ -47,7 +47,7 @@ public final class OwedPlotWorker implements AutoCloseable {
             if(now==null||now.state()!=HousingService.State.ACTIVE||!plugin.getServices().housing().owed(slot.propertyId())){running.set(false);return;}
             var plot=com.hexvane.eterniamod.hub.EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(slot.propertyId());
             boolean evacuating=false;
-            if(plot!=null)for(var ref:NativeSnapshotStore.entities(world,NativeRelocationCoordinator.bounds(plot))){
+            if(plot!=null)for(var ref:NativeSnapshotStore.entities(world,NativeRelocationCoordinator.bounds(plot),ColumnMask.of(plot.getCells()))){
                 var player=ref.getStore().getComponent(ref,PlayerRef.getComponentType());
                 if(player!=null){plugin.getTravel().returnHub(player);evacuating=true;}
             }

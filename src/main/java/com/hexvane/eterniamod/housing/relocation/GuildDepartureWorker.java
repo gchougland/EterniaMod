@@ -42,7 +42,7 @@ public final class GuildDepartureWorker implements AutoCloseable {
             var slot=plugin.getServices().housing().slot(property).orElseThrow();
             var plot=com.hexvane.eterniamod.hub.EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(slot.propertyId());
             boolean evacuating=false;
-            if(plot!=null)for(var ref:NativeSnapshotStore.entities(world,NativeRelocationCoordinator.bounds(plot))){
+            if(plot!=null)for(var ref:NativeSnapshotStore.entities(world,NativeRelocationCoordinator.bounds(plot),ColumnMask.of(plot.getCells()))){
                 var player=ref.getStore().getComponent(ref,com.hypixel.hytale.server.core.universe.PlayerRef.getComponentType());
                 if(player!=null){plugin.getTravel().returnHub(player);evacuating=true;}
             }

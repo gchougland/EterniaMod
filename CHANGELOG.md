@@ -128,6 +128,10 @@
 
 ### Fixed
 
+- Setting down a packed plot now tells you when someone needs to step outside the selected area.
+
+- Packing a hexagon plot only moves players standing inside its borders.
+
 - Packing a plot uses less temporary memory when saving changes to its terrain.
 
 - You can pack your whole plot from the Journal even when nobody is nearby to keep its land loaded.
