@@ -120,6 +120,8 @@
 
 ### Fixed
 
+- Party commands now look up players and list members in the background.
+
 - Journal Home shows your default plot and uses it when you add or sell a hexagon or pack its house.
 
 - The housing menu now loads your palettes and paths in the background.

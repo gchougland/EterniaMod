@@ -34,6 +34,13 @@ class CommandCatalogTest {
         assertFalse(CommandCatalog.validName(null));
     }
 
+    @Test void partyCommandsExposeAllNineRegisteredActions() {
+        var actions = CommandCatalog.shown(CommandCatalog.ENTRIES, CommandCatalog.Group.PARTY, "").stream()
+            .map(e -> e.path().getLast()).collect(java.util.stream.Collectors.toSet());
+        assertEquals(java.util.Set.of("create","invite","accept","decline","list","leave","kick","promote","disband"), actions);
+        assertEquals("e party decline Mira", entry("/e party decline NAME").line("Mira"));
+    }
+
     @Test void aGroupShowsOnlyItsOwnCommandsAndSearchCrossesGroups() {
         var travel = CommandCatalog.shown(CommandCatalog.ENTRIES, CommandCatalog.Group.TRAVEL, "");
         assertTrue(travel.stream().allMatch(entry -> entry.group() == CommandCatalog.Group.TRAVEL));

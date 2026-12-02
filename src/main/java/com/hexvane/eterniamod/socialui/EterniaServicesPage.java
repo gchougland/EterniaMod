@@ -584,7 +584,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         }
         if (route.equals("next") || route.equals("previous")) { page = Math.max(0, page + (route.equals("next") ? 1 : -1)); generation++; rebuild(); return; }
         if (route.equals("cancel_confirmation")) { pending = null; generation++; rebuild(); return; }
-        if (route.equals("confirm")) { Pending current = pending; if (current == null) return; pending = null; if (current.route.startsWith("home_")) { generation++; rebuild(); homeAction(ref, store, current.route); return; } runDomain(ref, store, current.route, current.input); return; }
+        if (route.equals("confirm")) { Pending current = pending; if (current == null) return; pending = null;
+            if (current.route.startsWith("cmd_run:")) { commandRoute(current.route, true); return; }
+            if (current.route.startsWith("home_")) { generation++; rebuild(); homeAction(ref, store, current.route); return; } runDomain(ref, store, current.route, current.input); return; }
         if(route.startsWith("mount_summon:")){
             close();com.hexvane.eterniamod.collections.MountRuntime.summon(services,playerRef,ref,store,route.substring(13));return;
         }
@@ -1006,6 +1008,10 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     private boolean commandsMode() { return section == Section.COLLECTION && mode.startsWith("commands"); }
 
     private void commandRoute(String route) {
+        commandRoute(route, false);
+    }
+
+    private void commandRoute(String route, boolean confirmed) {
         if (route.equals("collection_view:commands")) { mode = "commands"; focus = ""; one = two = ""; previewContent = ""; page = 0; showCommands(""); return; }
         if (!commandsMode()) return;
         if (route.startsWith("cmd_group:")) {
@@ -1021,7 +1027,13 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         // The player's permissions are asked again here, not taken from the list on screen.
         if (!CommandCatalog.permitted(playerRef, entry)) { showCommands("You cannot use that command right now."); return; }
         if (route.startsWith("cmd_pick:") && entry.needsName()) { mode = "commands_pick"; focus = Integer.toString(CommandCatalog.ENTRIES.indexOf(entry)); one = two = ""; showCommands(""); return; }
-        if (route.startsWith("cmd_run:") && !entry.needsName()) { runCommand(entry, entry.line("")); return; }
+        if (route.startsWith("cmd_run:") && !entry.needsName()) {
+            if (!confirmed && entry.typed().equals("/e party disband")) {
+                pending = new Pending(route, input(), "Disband your party? Everyone in it will leave.");
+                generation++; rebuild(); return;
+            }
+            runCommand(entry, entry.line("")); return;
+        }
         if (route.equals("cmd_typed") && entry.needsName()) {
             String name = one.strip();
             boolean online = !name.isEmpty() && name.chars().noneMatch(Character::isWhitespace) && com.hypixel.hytale.server.core.universe.Universe.get().getPlayers().stream()
