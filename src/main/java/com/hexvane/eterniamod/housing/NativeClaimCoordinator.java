@@ -88,12 +88,9 @@ public final class NativeClaimCoordinator {
                 var services = plugin.getServices();
                 var account = ClaimEligibility.load(services,actor,scope,paid);
                 if (account.slot() != null) {
-                    // Packed rectangles have their own world-bound restoration transaction.
-                    return PropWork.world(world, () -> {
-                        requireRectangle(world,rect,account);
-                        plugin.getRelocation().restore(world,actor,account.owner(),account.slot().operationId(),rect,groundY,scope,paid);
-                        return account.slot().propertyId();
-                    });
+                    plugin.getRelocation().restore(world,actor,account.owner(),account.slot().operationId(),rect,groundY,scope,paid,
+                        () -> requireRectangle(world,rect,account));
+                    return account.slot().propertyId();
                 }
                 var property = UUID.randomUUID();
                 var owner = account.owner();
@@ -102,38 +99,42 @@ public final class NativeClaimCoordinator {
                     rect.x(),rect.endX()-1,rect.z(),rect.endZ()-1,groundY),scope==HousingRules.Scope.GUILD_ROOT ? null : actor);
                 plot.setGuildOwnerUuid(scope==HousingRules.Scope.GUILD_ROOT ? account.guild() : null);
                 plot.setAttachedGuildUuid(attachment);
-                var ground = PlotTerraformer.readWhenReady(world, () -> {
-                    requireRectangle(world,rect,account);
-                    return NativeRelocationCoordinator.readBaseline(plugin,world,plot);
-                });
-                NativeRelocationCoordinator.saveBaseline(plugin,ground);
-                var location = new HousingService.ClaimLocation(world.getName(),rect.x(),rect.z(),rect.width(),rect.depth(),
-                    account.guild()==null ? HousingService.ClaimScope.PUBLIC : HousingService.ClaimScope.GUILD,account.guild(),false);
-                services.batch(() -> {
-                    if (!account.equals(ClaimEligibility.load(services,actor,scope,paid)))
-                        throw new IllegalStateException("Your plot access changed. Review the claim again.");
-                    services.housing().beginClaim(owner,property,operation,attachment,location);
-                    return null;
-                });
-                var publishing = new java.util.concurrent.atomic.AtomicBoolean();
+                PropWork.world(world,()->{requireRectangle(world,rect,account);return null;});
+                var lease=NativeRelocationCoordinator.holdPlotChunks(world,rect,NativeRelocationCoordinator.bounds(plot));
                 try {
-                    PlotTerraformer.readWhenReady(world, () -> {
+                    var ground = PlotTerraformer.readWhenReady(world, () -> {
                         requireRectangle(world,rect,account);
-                        if (!NativeRelocationCoordinator.sameBaseline(plugin,world,ground))
-                            throw new IllegalStateException("The ground changed. Review the claim again.");
-                        var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
-                        publishing.set(true);
-                        manager.addPlot(plot);
-                        return manager.saveAsync();
-                    }).join();
-                } catch (RuntimeException failed) {
-                    // No world mutation was attempted. A save failure after addPlot must remain recoverable.
-                    if (!publishing.get()) services.housing().cancelUnpublishedRectangle(property,operation);
-                    throw failed;
-                }
-                finishClaimJournal(property,operation);
-                if(scope==HousingRules.Scope.GUILD_ROOT)plugin.getRuntime().welcomeGuild(account.guild());
-                return property;
+                        return NativeRelocationCoordinator.readBaseline(plugin,world,plot);
+                    });
+                    NativeRelocationCoordinator.saveBaseline(plugin,ground);
+                    var location = new HousingService.ClaimLocation(world.getName(),rect.x(),rect.z(),rect.width(),rect.depth(),
+                        account.guild()==null ? HousingService.ClaimScope.PUBLIC : HousingService.ClaimScope.GUILD,account.guild(),false);
+                    services.batch(() -> {
+                        if (!account.equals(ClaimEligibility.load(services,actor,scope,paid)))
+                            throw new IllegalStateException("Your plot access changed. Review the claim again.");
+                        services.housing().beginClaim(owner,property,operation,attachment,location);
+                        return null;
+                    });
+                    var publishing = new java.util.concurrent.atomic.AtomicBoolean();
+                    try {
+                        PlotTerraformer.readWhenReady(world, () -> {
+                            requireRectangle(world,rect,account);
+                            if (!NativeRelocationCoordinator.sameBaseline(plugin,world,ground))
+                                throw new IllegalStateException("The ground changed. Review the claim again.");
+                            var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+                            publishing.set(true);
+                            manager.addPlot(plot);
+                            return manager.saveAsync();
+                        }).join();
+                    } catch (RuntimeException failed) {
+                        // No world mutation was attempted. A save failure after addPlot must remain recoverable.
+                        if (!publishing.get()) services.housing().cancelUnpublishedRectangle(property,operation);
+                        throw failed;
+                    }
+                    finishClaimJournal(property,operation);
+                    if(scope==HousingRules.Scope.GUILD_ROOT)plugin.getRuntime().welcomeGuild(account.guild());
+                    return property;
+                } finally {lease.release();}
             }, RECT_CLAIMS.get());
         } catch (java.util.concurrent.RejectedExecutionException busy) {
             return CompletableFuture.failedFuture(new IllegalStateException("Plot claims are busy. Try again in a moment."));

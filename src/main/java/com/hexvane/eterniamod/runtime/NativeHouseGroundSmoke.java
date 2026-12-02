@@ -93,5 +93,74 @@ final class NativeHouseGroundSmoke {
         service.housing().updateBuildingPresent(plot.getPlotId(),false);
         NativePlacementTransactions.complete(plugin,pickup);
         plugin.getLogger().atInfo().log("ETERNIA_HOUSE_GROUND_PASS: "+id+" three floor columns clear and exact terrain restored");
+        if (!"rectangle-restore".equals(System.getenv("ETERNIA_NATIVE_CASE"))) return;
+        var relocation=plugin.getRelocation();
+        var operation=UUID.randomUUID();
+        int oldMark=PropWork.world(world,()->ChunkSectionBlockUtil.blockId(world,x+1,floor+1,z));
+        if (oldMark<=0) throw new AssertionError("Expected the cottage test ridge");
+        if (owner.kind()==Owner.Kind.PLAYER) {
+            var house=NativePlacementTransactions.place(plugin,world,plot,actor,id,origin,Rotation.None,buffer,true);
+            PropWork.world(world,()->{
+                plot.setBuilding(new HubPlotBuilding(id,x,1,z,Rotation.None,List.of()));
+                var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+                manager.updatePlot(plot);return manager.saveAsync();
+            }).join();
+            service.housing().updateBuildingPresent(property,true);
+            NativePlacementTransactions.complete(plugin,house.operation());
+        }
+        relocation.pack(world,property,operation,true,relocation.readPackBaseline(property));
+        if (service.housing().slot(property).orElseThrow().state()!=HousingService.State.PACKED)
+            throw new AssertionError("Test plot did not pack");
+        var destination=new PlotRect(rect.x(),rect.z()+rect.depth()+8,rect.width(),rect.depth());
+        int newZ=z+destination.z()-rect.z();
+        if (owner.kind()==Owner.Kind.PLAYER) {
+            var restored=plugin.getClaims().submitRectangle(world,actor,destination,0,scope,false,UUID.randomUUID())
+                .get(60,java.util.concurrent.TimeUnit.SECONDS);
+            if (!property.equals(restored) || service.housing().slot(property).orElseThrow().state()!=HousingService.State.ACTIVE
+                || !PropWork.world(world,()->{
+                    var moved=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property);
+                    return moved!=null && moved.hasBuilding() && moved.getBuilding().getAnchorZ()==newZ
+                        && ChunkSectionBlockUtil.blockId(world,x+1,floor+1,newZ)==0;
+                }))
+                throw new AssertionError("Rectangle restore lost the plot or did not translate its edited terrain");
+            var movedPlot=PropWork.world(world,()->EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property));
+            var packHouse=NativePlacementTransactions.pickup(plugin,world,movedPlot,actor,property);
+            if(PropWork.world(world,()->ChunkSectionBlockUtil.blockId(world,x+1,floor+1,newZ))!=oldMark)
+                throw new AssertionError("Packing the translated house did not restore the moved ridge");
+            PropWork.world(world,()->{
+                movedPlot.setBuilding(null);
+                var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+                manager.updatePlot(movedPlot);return manager.saveAsync();
+            }).join();
+            service.housing().updateBuildingPresent(property,false);
+            NativePlacementTransactions.complete(plugin,packHouse);
+            plugin.getLogger().atInfo().log("ETERNIA_RECT_RESTORE_PASS: original property and moved terrain active");
+        } else {
+            var startHold=new java.util.concurrent.CompletableFuture<Void>();
+            var heartbeat=startHold.thenRunAsync(()->service.batch(()->{
+                try {
+                    // A queued world task must run even while this other transaction holds storage.
+                    java.util.concurrent.CompletableFuture.runAsync(()->{},world).get(3,java.util.concurrent.TimeUnit.SECONDS);
+                } catch (Exception stalled) {throw new AssertionError("World waited for rectangle restore storage",stalled);}
+                return null;
+            }));
+            try {
+                relocation.restore(world,actor,owner,operation,destination,0,scope,false,()->{
+                    startHold.complete(null);
+                    if (service.housing().byOperationNow(owner,operation).orElseThrow().state()==HousingService.State.RESTORING)
+                        ChunkSectionBlockUtil.setBlockByKey(world,x+1,floor+1,newZ,"Rock_Stone",0);
+                });
+                throw new AssertionError("Rectangle restore accepted a late terrain change");
+            } catch (IllegalStateException refused) {
+                if (!refused.getMessage().contains("locked for recovery")) throw refused;
+            }
+            heartbeat.get(5,java.util.concurrent.TimeUnit.SECONDS);
+            if (service.journal().find(operation).orElseThrow().state()!=JournalService.State.RECOVERY_REQUIRED
+                || !PropWork.world(world,()->"Rock_Stone".equals(ChunkSectionBlockUtil.blockType(world,x+1,floor+1,newZ).getId())
+                    && EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property)==null))
+                throw new AssertionError("Late edit was overwritten or the changed plot was activated");
+            plugin.getLogger().atInfo().log("ETERNIA_RECT_RESTORE_LATE_EDIT_PASS: changed terrain retained, no projection");
+        }
+
     }
 }
