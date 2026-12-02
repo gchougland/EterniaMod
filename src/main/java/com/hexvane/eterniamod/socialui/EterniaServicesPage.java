@@ -1042,19 +1042,20 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             runCommand(entry, entry.line(code));
             return;
         }
-        if (route.equals("cmd_typed") && entry.needsName()) {
-            String name = one.strip();
+        if (!route.equals("cmd_typed")) return;
+        String name = one.strip();
+        if (entry.needsName()) {
             boolean online = !name.isEmpty() && name.chars().noneMatch(Character::isWhitespace) && com.hypixel.hytale.server.core.universe.Universe.get().getPlayers().stream()
                 .anyMatch(player -> player.getUsername().equalsIgnoreCase(name));
             if (!online && !CommandCatalog.validName(name)) { showCommands("Choose a player or type a name first."); return; }
-            if (entry.needsMessage()) {
-                String message = two.strip();
-                if (message.isEmpty() || com.hexvane.eterniamod.chat.ChatText.problem(message).isPresent()) {
-                    showCommands("Write a message on one line using up to 500 characters."); return;
-                }
-                runCommand(entry, entry.line(name) + " " + message);
-            } else runCommand(entry, entry.line(name));
         }
+        if (entry.needsMessage()) {
+            String message = (entry.needsName() ? two : one).strip();
+            if (message.isEmpty() || com.hexvane.eterniamod.chat.ChatText.problem(message).isPresent()) {
+                showCommands("Write a message on one line using up to 500 characters."); return;
+            }
+            runCommand(entry, entry.line(name) + " " + message);
+        } else if (entry.needsName()) runCommand(entry, entry.line(name));
     }
 
     /**
@@ -1080,6 +1081,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             String typed = one.strip();
             if (entry.needsCode()) return new View(entry.typed(), entry.does(), List.of(), new String[] {"Creator code", "", ""},
                 buttons("Redeem", "cmd_typed", "Back", "collection_view:commands", "", ""), null);
+            if (entry.needsMessage() && !entry.needsName()) return new View(entry.typed(), entry.does(), List.of(), new String[] {"Guild message", "", ""},
+                buttons("Send", "cmd_typed", "Back", "collection_view:commands", "", ""), null);
             List<Row> rows = new ArrayList<>();
             var online = com.hypixel.hytale.server.core.universe.Universe.get().getPlayers().stream()
                 .filter(player -> !player.getUuid().equals(actor) && !playerRef.getHiddenPlayersManager().isPlayerHidden(player.getUuid())

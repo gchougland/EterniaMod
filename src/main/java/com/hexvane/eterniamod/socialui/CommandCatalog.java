@@ -27,7 +27,7 @@ public final class CommandCatalog {
     public record Entry(Group group, String typed, String does, List<String> path) {
         public boolean needsName() { return typed.contains(" NAME"); }
         public boolean needsCode() { return typed.endsWith(" CODE"); }
-        public boolean needsInput() { return needsName() || needsCode(); }
+        public boolean needsInput() { return needsName() || needsCode() || needsMessage(); }
         public boolean needsMessage() { return typed.endsWith(" MESSAGE"); }
         /** The command line to run, without the slash. */
         public String line(String name) {
@@ -77,6 +77,7 @@ public final class CommandCatalog {
         e(Group.CHAT, "/e c nearby", "Talk to players near you.", "eternia", "chat", "nearby"),
         e(Group.CHAT, "/e c party", "Talk to your party.", "eternia", "chat", "party"),
         e(Group.CHAT, "/e c guild", "Talk to your guild.", "eternia", "chat", "guild"),
+        e(Group.CHAT, "/e guildchat MESSAGE", "Send one message to your online guild members and keep your current chat channel.", "eternia", "guildchat"),
         e(Group.CHAT, "/e chat help", "See your channel and the channel list.", "eternia", "chat", "help"),
         e(Group.MENUS, "/e menu", "Open the Eternia menu.", "eternia", "menu"),
         e(Group.MENUS, "/e quests", "Open your quests.", "eternia", "quests"),

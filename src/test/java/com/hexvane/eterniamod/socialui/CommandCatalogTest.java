@@ -23,6 +23,11 @@ class CommandCatalogTest {
         assertTrue(whisper.needsMessage());
         assertEquals("msg MESSAGE", whisper.line("MESSAGE"));
         assertTrue(CommandCatalog.shown(CommandCatalog.ENTRIES, CommandCatalog.Group.TRAVEL, "/whisper").contains(whisper));
+        var guild = entry("/e guildchat MESSAGE");
+        assertTrue(guild.needsInput());
+        assertTrue(guild.needsMessage());
+        assertFalse(guild.needsName());
+        assertEquals("e guildchat", guild.line(""));
     }
 
     @Test void namesMustBeOneSafeWord() {
