@@ -106,7 +106,7 @@ public final class HexPlacement {
 
     /** The hexagon a footprint stands on: the one under its centre. */
     public static HexCoord standingCell(HexLattice lattice, PlotRect footprint) {
-        return lattice.cellAt(footprint.x() + footprint.width() / 2, footprint.z() + footprint.depth() / 2);
+        return lattice.cellAt(footprint.centerX(), footprint.centerZ());
     }
 
     /** The hexagon a placed prop stands on (centre of its blocks), using its catalog prefab. */

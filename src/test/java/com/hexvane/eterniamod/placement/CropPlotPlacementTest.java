@@ -18,6 +18,22 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CropPlotPlacementTest {
+    @Test void carryingEvenWidthFurnitureKeepsTheAimedColumnWhenCrossingHexBorders() {
+        var lattice = HexLattice.DEFAULT;
+        for (int x = -50; x <= 50; x++) {
+            var aim = new Vector3i(x, 82, -7);
+            for (int width : List.of(6, 7)) {
+                var initial = new PlotRect(x - 4, -9, width, 4);
+                var anchor = PropCarry.centerOnAim(aim, initial);
+                var moved = new PlotRect(initial.x() + anchor.x - aim.x, initial.z() + anchor.z - aim.z, width, 4);
+                assertEquals(aim.x, moved.centerX());
+                assertEquals(aim.z, moved.centerZ());
+                assertEquals(aim.y, anchor.y);
+                assertEquals(lattice.cellAt(aim.x, aim.z), HexPlacement.standingCell(lattice, moved));
+            }
+        }
+    }
+
     @Test void cropSoilFitsAtGroundLevelOnTheAimedPlotInEveryRotation() throws Exception {
         var assets = Path.of("src/main/resources/Server");
         var def = new Gson().fromJson(Files.readString(assets.resolve("EterniaMod/Props/station_farmer.json")), PropDefinition.class);

@@ -8,6 +8,8 @@ public record PlotRect(int x, int z, int width, int depth) {
     }
     public int endX() { return x + width; }
     public int endZ() { return z + depth; }
+    public int centerX() { return x + width / 2; }
+    public int centerZ() { return z + depth / 2; }
     public long area() { return (long) width * depth; }
     public boolean contains(int bx, int bz) { return bx >= x && bx < endX() && bz >= z && bz < endZ(); }
     public boolean contains(PlotRect other) { return other.x >= x && other.z >= z && other.endX() <= endX() && other.endZ() <= endZ(); }

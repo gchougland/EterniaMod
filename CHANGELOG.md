@@ -102,6 +102,8 @@
 
 ### Fixed
 
+- Aiming a wide decoration or production station at a hexagon border now selects the hexagon under your crosshair.
+
 - Furniture sets like the Stone Kitchen now rotate around their center and count toward the hexagon shown during placement.
 
 - Season Pass names now use consistent capitalization in menus and dialogue.

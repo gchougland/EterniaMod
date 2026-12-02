@@ -134,9 +134,8 @@ public final class PropCarry {
                 var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(session.getWorld(), plugin);
                 var origin = def.resolvePrefabAnchorWorld(anchor, session.getPrefabYaw());
                 var bounds = PlotFootprintUtil.computePropFootprint(origin, session.getPrefabYaw(), buffer);
-                int x = bounds.getMinX() + (bounds.getMaxX() - bounds.getMinX() + 1) / 2;
-                int z = bounds.getMinZ() + (bounds.getMaxZ() - bounds.getMinZ() + 1) / 2;
-                session.targetStationPlot(manager.getPlot(session.getPlotId()), manager.findPlotContainingHorizontal(x, z));
+                var rect = HexPlacement.rect(bounds);
+                session.targetStationPlot(manager.getPlot(session.getPlotId()), manager.findPlotContainingHorizontal(rect.centerX(), rect.centerZ()));
             }
         }
         refresh(ref, store, player, session, def, buffer);
@@ -210,9 +209,11 @@ public final class PropCarry {
     @Nonnull
     private static Vector3i centred(Vector3i sign, PropPlacementSession session, PropDefinition def, IPrefabBuffer buffer) {
         var footprint = PlotFootprintUtil.computePropFootprint(def.resolvePrefabAnchorWorld(sign, session.getPrefabYaw()), session.getPrefabYaw(), buffer);
-        int midX = Math.floorDiv(footprint.getMinX() + footprint.getMaxX(), 2);
-        int midZ = Math.floorDiv(footprint.getMinZ() + footprint.getMaxZ(), 2);
-        return new Vector3i(sign.x + (sign.x - midX), sign.y, sign.z + (sign.z - midZ));
+        return centerOnAim(sign, HexPlacement.rect(footprint));
+    }
+
+    static Vector3i centerOnAim(Vector3i sign, com.hexvane.eterniamod.housing.PlotRect footprint) {
+        return new Vector3i(sign.x + (sign.x - footprint.centerX()), sign.y, sign.z + (sign.z - footprint.centerZ()));
     }
 
     private static void refresh(
