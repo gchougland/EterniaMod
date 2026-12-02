@@ -104,7 +104,7 @@ public final class CollectionRuntime implements AutoCloseable {
                     Map<String,String> outfit=Map.of();var outfitDefinition=catalog.get(selected.outfit());
                     if(outfitDefinition!=null)outfit=SkinComposer.outfit(plugin.getDataDirectory(),outfitDefinition.assetId());
                     Map<String,CollectionService.Definition> wearables=new HashMap<>();selected.wearables().forEach((slot,id)->{var definition=catalog.get(id);if(definition!=null)wearables.put(slot,definition);});
-                    String chatMark = !prefix.isEmpty() && "eternia:title/rank_founder".equals(selected.prefix()) ? "founder" : null;
+                    String chatMark = !prefix.isEmpty() && Titles.hasFounderBadge(selected.prefix()) ? "founder" : null;
                     selections.put(actor,new Selection(prefix,suffix,TitleColors.get().forWorn(prefix.isEmpty()?null:selected.prefix(),suffix.isEmpty()?null:selected.suffix()),chatMark,outfit,Map.copyOf(wearables)));
                 } catch(RuntimeException failure) {
                     String status="Collection asset unavailable: "+safe(failure.getMessage());

@@ -1,6 +1,7 @@
 $T = "Theme/Citadel.ui";
 Group { Anchor: (Height: 60, Bottom: 6); LayoutMode: Left; Background: $T.@CodexCardSurface; Padding: (Left: 14, Right: 12, Top: 8, Bottom: 8);
   Group #TitleColour { Anchor: (Width: 6, Right: 16); }
+  Group #FounderBadge { Anchor: (Width: 28, Height: 28, Top: 8, Right: 12); Background: "Chat/Rank_founder.png"; Visible: false; }
   ItemIcon #TitleIcon { Anchor: (Width: 40, Height: 40, Right: 12); Visible: false; }
   Group { FlexWeight: 1; LayoutMode: Top;
     Label #TitleText { Anchor: (Height: 26); Style: (...$T.@SubtitleStyle, FontSize: 20, Wrap: false, VerticalAlignment: Center); }

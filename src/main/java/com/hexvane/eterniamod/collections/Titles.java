@@ -20,6 +20,10 @@ public final class Titles {
         return kind == CollectionService.Kind.PREFIX_TITLE || kind == CollectionService.Kind.SUFFIX_TITLE;
     }
 
+    public static boolean hasFounderBadge(String titleId) {
+        return "eternia:title/rank_founder".equals(titleId);
+    }
+
     /** The lang key stem for a title id, or null when the id is not a title. */
     public static String slug(String contentId) {
         if (contentId == null || !contentId.startsWith(PREFIX)) return null;

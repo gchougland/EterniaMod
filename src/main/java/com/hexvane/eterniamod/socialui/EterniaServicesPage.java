@@ -1008,7 +1008,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         String name=services.accounts().find(actor).map(a->a.displayName()).orElse("You");
         String shown=(prefix.isEmpty()?"":selectionName(catalog,prefix,"")+" ")+name+(suffix.isEmpty()?"":" "+selectionName(catalog,suffix,""));
         var rows=new ArrayList<Row>();
-        rows.add(Row.titlePreview(shown,colours.forWorn(prefix.isEmpty()?null:prefix,suffix.isEmpty()?null:suffix)));
+        rows.add(Row.titlePreview(shown,colours.forWorn(prefix.isEmpty()?null:prefix,suffix.isEmpty()?null:suffix),prefix));
         for(var kind:List.of(CollectionService.Kind.PREFIX_TITLE,CollectionService.Kind.SUFFIX_TITLE)){
             var titles = definitions.stream().filter(d -> d.kind() == kind)
                 .sorted(Comparator.comparing((CollectionService.Definition d) -> !owned.contains(d.id()))
@@ -1142,10 +1142,11 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         String colour=row.contentId.startsWith("#")?row.contentId:com.hexvane.eterniamod.collections.TitleColors.get().of(row.contentId);
         if(colour==null)colour=DEFAULT_TITLE_COLOUR;
         switch(row.goal){
-            case "title-preview"->{commands.append("#Rows","EterniaMod/TitlePreview.ui");commands.set(selector+" #PreviewName.TextSpans",Message.raw(row.text).color(colour));}
+            case "title-preview"->{commands.append("#Rows","EterniaMod/TitlePreview.ui");commands.set(selector+" #PreviewName.TextSpans",Message.raw(row.text).color(colour));commands.set(selector+" #FounderBadge.Visible",com.hexvane.eterniamod.collections.Titles.hasFounderBadge(row.label));}
             case "title-heading"->{commands.append("#Rows","EterniaMod/TitleHeading.ui");commands.set(selector+" #HeadingText.Text",row.text);commands.set(selector+" #HeadingCount.Text",row.count+" owned");}
             default->{
                 commands.append("#Rows","EterniaMod/TitleRow.ui");
+                commands.set(selector+" #FounderBadge.Visible",com.hexvane.eterniamod.collections.Titles.hasFounderBadge(row.contentId));
                 if (row.count > 0) commands.setObject(selector+".Background",new com.hypixel.hytale.server.core.ui.PatchStyle().setColor(com.hypixel.hytale.server.core.ui.Value.of("#304d46")));
                 String icon = com.hexvane.eterniamod.collections.Titles.collectionIcon(row.contentId);
                 if (icon != null) {
@@ -1309,7 +1310,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         Row image(String id){return new Row(text,label,route,cells,goal,count,total,xp,id,coins);}
         Row price(long amount){return new Row(text,label,route,cells,goal,count,total,xp,contentId,amount);}
         static Row info(String text){return new Row(text,"","");}
-        static Row titlePreview(String name,String colour){return new Row(name,"","",List.of(),"title-preview",0,0,0,colour==null?DEFAULT_TITLE_COLOUR:colour,-1);}
+        static Row titlePreview(String name,String colour,String prefix){return new Row(name,prefix,"",List.of(),"title-preview",0,0,0,colour==null?DEFAULT_TITLE_COLOUR:colour,-1);}
         static Row titleHeading(String text,long count){return new Row(text,"","",List.of(),"title-heading",count,0,0,"",-1);}
         static Row title(String id,String name,boolean worn,String route){return new Row(name,worn?"Remove":"Wear",route,List.of(),"title",worn?1:0,0,0,id,-1);}
         static Row card(String title,String detail,String action,String route,String image){return new Row(title,action,route,List.of(),detail,0,0,0,image,-1);}
