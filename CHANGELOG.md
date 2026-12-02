@@ -42,6 +42,8 @@
 
 ### Changed
 
+- The Corn King pet has left the Crown Store. Founders still receive it and existing owners keep it.
+
 - With the Packaging Wand, left click a decoration to move it or right click to pack it away.
 
 - Scroll through the whole Crown Store or choose a category to narrow the list.

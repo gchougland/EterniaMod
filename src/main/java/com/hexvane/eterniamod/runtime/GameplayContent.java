@@ -16,6 +16,7 @@ public final class GameplayContent {
         load("Collections",CollectionService.Definition.class,data,services.collection()::register,registrations);
         load("Products",CommerceService.Product.class,data,services.commerce()::register,registrations);
         load("CrownShop",PremiumService.Item.class,data,services.premium()::register,registrations);
+        registrations.add(()->services.premium().setListed("eternia:store/corn_buddy_crowned",false));
         for(int i=0;i<registrations.size();i+=25){var chunk=registrations.subList(i,Math.min(i+25,registrations.size()));services.batch(()->{chunk.forEach(Runnable::run);return null;});}
     }
     private static <T>void load(String group,Class<T> type,Path data,Consumer<T> register,java.util.List<Runnable> registrations) {

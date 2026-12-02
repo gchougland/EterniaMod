@@ -17,6 +17,19 @@ class PremiumServiceTest {
         assertEquals(200,s.premium().balance(player).available());assertEquals(1,s.ownership().available(Owner.player(player),"eternia:prop/chair"));
         assertThrows(DomainException.class,()->s.premium().purchase(player,"eternia:store/chair",1,300,"another"));assertEquals(1,s.premium().orders(player).size());
     }
+    @Test void loadingCatalogRetiresCornKingAndPreservesPriorOrders(@org.junit.jupiter.api.io.TempDir java.nio.file.Path data){
+        String sku="eternia:store/corn_buddy_crowned";
+        com.hexvane.eterniamod.runtime.GameplayContent.load(s,data);
+        assertFalse(s.premium().listed().stream().anyMatch(item->item.id().equals(sku)));
+        s.premium().setListed(sku,true);
+        topup("one");topup("two");
+        var oldOrder=s.premium().purchase(player,sku,2,750,"old");
+        com.hexvane.eterniamod.runtime.GameplayContent.load(s,data);
+        assertEquals(oldOrder,s.premium().purchase(player,sku,2,750,"old"));
+        assertEquals("This item is no longer in the store.",assertThrows(DomainException.class,
+            ()->s.premium().purchase(player,sku,2,750,"new")).getMessage());
+        assertEquals(1,s.ownership().available(Owner.player(player),"eternia:pet/corn_buddy_crowned"));
+    }
     @Test void concurrentOrdersCannotOverspend()throws Exception{
         topup("one");item(1,400,OwnershipService.Kind.QUANTITY);AtomicInteger wins=new AtomicInteger();
         try(var pool=Executors.newFixedThreadPool(8)){var jobs=new ArrayList<Future<?>>();for(int n=0;n<8;n++){String id="click"+n;jobs.add(pool.submit(()->{try{s.premium().purchase(player,"eternia:store/chair",1,400,id);wins.incrementAndGet();}catch(DomainException e){assertEquals(DomainException.Code.INSUFFICIENT_BALANCE,e.code());}}));}for(var j:jobs)j.get();}
