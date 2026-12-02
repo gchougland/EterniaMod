@@ -264,6 +264,7 @@ class PlotOwnershipTest {
     @Test void guildHexSaleReturnsCrownsToTheGuildOnce() {
         UUID leader = account("Leader", 1500);
         var guild = services.guilds().create(leader, "Builders", "create");
+        for(int n=0;n<2;n++){UUID id=account("GuildMember"+n,0);services.guilds().acceptInvite(id,services.guilds().invite(leader,id));}
         services.guildCrowns().give(leader, 1000, "deposit");
         Owner estate = Owner.guild(guild.id());
         HexCoord start = freeCell();
@@ -287,6 +288,7 @@ class PlotOwnershipTest {
     @Test void guildCrownsGoOneWayAndOnlyTheSpendPermissionSpendsThem() {
         UUID leader = account("Leader", 5000), member = account("Member", 1000);
         var guild = services.guilds().create(leader, "Builders", "create-1");
+        for(int n=0;n<2;n++){UUID id=account("GuildMember"+n,0);services.guilds().acceptInvite(id,services.guilds().invite(leader,id));}
         services.guilds().acceptInvite(member, services.guilds().invite(leader, member));
         assertEquals(800, services.guildCrowns().give(member, 800, "gift-1"));
         assertEquals(800, services.guildCrowns().give(member, 800, "gift-1"), "a retried gift is not paid twice");
@@ -412,6 +414,7 @@ class PlotOwnershipTest {
     @Test void aGuildPlotVoucherComesFromTheSpender() {
         UUID leader = account("Leader", 0);
         UUID guild = services.guilds().create(leader, "Voucher Guild", "voucher-guild").id();
+        for(int n=0;n<2;n++){UUID id=account("GuildMember"+n,0);services.guilds().acceptInvite(id,services.guilds().invite(leader,id));}
         Owner estate = Owner.guild(guild);
         voucher(leader, RankRewards.GUILD_PLOT, 1);
         activate(claim(estate, freeCell(), estate, leader));

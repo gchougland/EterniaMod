@@ -27,6 +27,11 @@ final class NativeHouseGroundSmoke {
             plugin.getRuntime().welcome(member, "HouseMember" + i);
             services.guilds().acceptInvite(member, services.guilds().invite(actor, member));
         }
+        if ("starter-guild-hall".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            verify(plugin, world, actor, Owner.guild(guild.id()), "starter_guild_hall", 72,32,1,new PlotRect(48,8,48,48));
+            plugin.getLogger().atInfo().log("ETERNIA_STARTER_GUILD_HALL_PASS");
+            return;
+        }
         verify(plugin, world, actor, Owner.player(actor), "stone_cottage", 20, 20, 1, new PlotRect(8,8,24,24));
         verify(plugin, world, actor, Owner.guild(guild.id()), "founders_hall", 72, 32, 2, new PlotRect(48,8,48,48));
     }
@@ -58,7 +63,7 @@ final class NativeHouseGroundSmoke {
         var plot = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property));
         if (!NativePlacementTransactions.owner(plot).equals(owner) || service.housing().slot(property).orElseThrow().state()!=HousingService.State.ACTIVE)
             throw new AssertionError("Rectangle claim did not publish and activate for the requested owner");
-        service.ownership().grant(new OwnershipService.GrantRequest("floor:"+id,owner,"eternia:house/"+id,OwnershipService.Kind.UNLOCK,1,null));
+        if(id.equals("starter_guild_hall")) { if(!service.ownership().owns(owner,"eternia:house/"+id)) throw new AssertionError("Free guild hall missing"); } else service.ownership().grant(new OwnershipService.GrantRequest("floor:"+id,owner,"eternia:house/"+id,OwnershipService.Kind.UNLOCK,1,null));
         var buffer = PrefabResolveUtil.resolvePrefabBuffer(plugin.getBuildingCatalog().get(id).getPrefabPath());
         var origin = new Vector3i(x,1,z);
         PropWork.world(world, () -> {
@@ -71,7 +76,7 @@ final class NativeHouseGroundSmoke {
         PropWork.world(world, () -> {
             for (int dx=-1; dx<=1; dx++) {
                 if (ChunkSectionBlockUtil.blockId(world,x+dx,floor,z)<=0
-                    || ChunkSectionBlockUtil.blockId(world,x+dx,floor+1,z)!=0
+                    || (id.equals("starter_guild_hall") && dx==-1 ? !"Wood_Darkwood_Stairs".equals(ChunkSectionBlockUtil.blockType(world,x+dx,floor+1,z).getId()) : ChunkSectionBlockUtil.blockId(world,x+dx,floor+1,z)!=0)
                     || ChunkSectionBlockUtil.blockId(world,x+dx,floor+2,z)!=0)
                     throw new AssertionError(id+" floor passage obstructed at "+(x+dx)+","+floor+","+z);
             }

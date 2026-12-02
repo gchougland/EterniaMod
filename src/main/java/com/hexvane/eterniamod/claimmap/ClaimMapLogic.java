@@ -290,7 +290,7 @@ public final class ClaimMapLogic {
     /** The cells a Claim press would commit now, or empty. */
     public static Set<HexCoord> chosen(Situation s) {
         if (s.selected() == null || s.mode() == Mode.SELL && s.knownPrice() < 0) return Set.of();
-        if (oneCell(s)) return targets(s).contains(s.selected()) ? Set.of(s.selected()) : Set.of();
+        if (oneCell(s)) return accountReason(s)==null && targets(s).contains(s.selected()) ? Set.of(s.selected()) : Set.of();
         List<Option> options = options(s);
         if (options.isEmpty()) return Set.of();
         Option o = options.get(Math.floorMod(s.option(), options.size()));
@@ -298,6 +298,7 @@ public final class ClaimMapLogic {
     }
 
     private static HexClaimRules.Result accountReason(Situation s) {
+        if (s.mode()!=Mode.SELL && s.scope()==HousingRules.Scope.GUILD_ROOT && s.account()!=null && s.account().members()<s.settings().guildEstateMembers()) return HexClaimRules.Result.of(Reason.MEMBERS,s.settings().guildEstateMembers());
         if (oneCell(s)) return null;
         HexClaimRules.Result r = accountReason(s.account(), s.scope());
         // In packed mode the packed slot is the point; any other account reason still stops the claim.
@@ -308,7 +309,7 @@ public final class ClaimMapLogic {
     /** Cells to outline in the world: the picked layout, or (adding a hexagon) every cell the plot can grow into. */
     public static Set<HexCoord> focus(Situation s) {
         if (s.selected() != null) {
-            if (oneCell(s)) return targets(s).contains(s.selected()) ? Set.of(s.selected()) : Set.of();
+            if (oneCell(s)) return accountReason(s)==null && targets(s).contains(s.selected()) ? Set.of(s.selected()) : Set.of();
             List<Option> options = options(s);
             return options.isEmpty() ? Set.of() : options.get(Math.floorMod(s.option(), options.size())).cells();
         }

@@ -358,6 +358,7 @@ public final class HousingService extends DomainSupport {
             if (owner.kind()==Owner.Kind.GUILD) GuildService.requireCapability(tx,actor,owner.id(),"housing.claim");
             else require(owner.id().equals(actor),FORBIDDEN,"Owner permission required");
             require(r.value("state").equals("PACKED"),INVALID_STATE,"Property is not packed");
+            if(destination!=null && destination.cells()!=null && owner.kind()==Owner.Kind.GUILD){int needed=HexPlotSettings.current().guildEstateMembers();require(GuildService.enoughForEstate(tx,owner.id(),needed),FORBIDDEN,"Your guild needs "+needed+" members to place guild hexagons.");}
             var data=destination==null?changed(r):restoreLocationFields(tx,r,destination);
             data.put("state",State.RESTORING.name());
             if(!r.value(OWED).isEmpty()) {
@@ -467,6 +468,7 @@ public final class HousingService extends DomainSupport {
                 require(ownerKey(r).equals(owner.key())&&r.value("operation").equals(operationId.toString())&&!r.value("world").isEmpty()&&Objects.equals(location(r),location),CONFLICT,"Owner already has a housing slot or claim arguments changed");
                 return new HexOutcome(HexClaimRules.Result.of(HexClaimRules.Reason.ALLOWED),slot(r),location.cells(),0,location.worldId());
             }
+            if(owner.kind()==Owner.Kind.GUILD && !GuildService.enoughForEstate(tx,owner.id(),context.settings().guildEstateMembers())) return HexOutcome.rejected(HexClaimRules.Result.of(HexClaimRules.Reason.MEMBERS,context.settings().guildEstateMembers()));
             if(attachedGuild!=null) { require(owner.kind()==Owner.Kind.PLAYER,INVALID_INPUT,"Only player homes attach to guilds");GuildService.requireMember(tx,owner.id(),attachedGuild); }
             require(Objects.equals(attachedGuild,location.guildId())||owner.kind()==Owner.Kind.GUILD&&owner.id().equals(location.guildId()),INVALID_INPUT,"Claim guild differs from housing owner/attachment");
             var rows=worldRows(tx,location.worldId(),null);
@@ -564,6 +566,7 @@ public final class HousingService extends DomainSupport {
             if(location.cells()==null)return HexOutcome.rejected(HexClaimRules.Reason.NO_LATTICE);
             if(!location.cells().lattice().equals(context.lattice()))return HexOutcome.rejected(HexClaimRules.Reason.CHANGED);
             var land=land(context,worldRows(tx,location.worldId(),null));
+            if(owner.kind()==Owner.Kind.GUILD && !GuildService.enoughForEstate(tx,owner.id(),context.settings().guildEstateMembers())) return HexOutcome.rejected(HexClaimRules.Result.of(HexClaimRules.Reason.MEMBERS,context.settings().guildEstateMembers()));
             var verdict=HexClaimRules.expand(land,kind,location.cells().asSet(),cell,context.settings());
             if(!verdict.valid())return HexOutcome.rejected(verdict);
             long price=hexagonPrice>=0?hexagonPrice:context.settings().expansionPrice(location.cells().size());

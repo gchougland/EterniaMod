@@ -10,7 +10,7 @@ Revisiting does not rebuild modified roads or houses. The worlds, shop stock and
 
 ### Solo guild placement and the Architect's Ledger
 
-On servers running with `ETERNIA_MODE=local`, a guild with one member can claim and restore its estate. Production still requires five members. Guild claim permissions, road connections, portal distance, plot borders, paid sizes and the one estate limit still apply. You do not need to add fake members to your existing guild.
+A player can start a guild alone. The default estate requirement is three active guild members, including the leader. The same requirement applies locally and on the hosted server when claiming, expanding or setting down guild hexagons.
 
 Open `/e menu`, choose **Architect's Ledger** at the top, then **Guild estate → Choose plot**. This opens the guild estate preview directly. Use a clear area within five blocks of a public road centerline. A portal connection is not required. The example guild's estate belongs to that example guild, so your guild needs its own clear site. After claiming, stand inside your estate and choose **Housing inventory** to place the guild hall.
 

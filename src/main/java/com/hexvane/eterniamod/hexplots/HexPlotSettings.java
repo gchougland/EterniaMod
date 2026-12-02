@@ -28,7 +28,7 @@ import java.util.Map;
  * @param propsPerCell            placed props allowed per cell, counted where each prop stands
  * @param generatorsPerCell       generators allowed per cell
  * @param houseSetback            clear blocks between a house and the plot's outer border
- * @param guildEstateMembers      members a guild needs before it can claim its estate (local playtests allow 1)
+ * @param guildEstateMembers      members a guild needs before it can claim its estate
  * @param expandCrowns            Crowns per added cell; when above zero, added cells cost Crowns instead of coins
  */
 public record HexPlotSettings(
@@ -76,7 +76,7 @@ public record HexPlotSettings(
     }
 
     public int requiredGuildMembers(boolean localTesting) {
-        return localTesting ? 1 : guildEstateMembers;
+        return guildEstateMembers;
     }
 
     public String guildEstateGuidance(boolean localTesting) {

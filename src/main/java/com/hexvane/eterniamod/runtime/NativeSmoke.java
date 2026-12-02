@@ -122,7 +122,7 @@ public final class NativeSmoke {
                 com.hexvane.eterniamod.town.NativeGateStaffSmoke.run(plugin,world);
                 return;
             }
-            if ("house-ground".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "rectangle-restore".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            if ("starter-guild-hall".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "house-ground".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "rectangle-restore".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 NativeHouseGroundSmoke.run(plugin, world);
                 return;
             }

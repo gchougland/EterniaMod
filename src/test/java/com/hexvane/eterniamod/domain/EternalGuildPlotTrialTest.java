@@ -45,6 +45,7 @@ class EternalGuildPlotTrialTest {
         s.accounts().recordAuthenticatedLogin(leader, "Leader");
         s.commerce().register(new CommerceService.Product("9", 1, "9", List.of(new CommerceService.Benefit(SupporterRanks.content("eternal"), OwnershipService.Kind.UNLOCK, 1, true)), true));
         estate = Owner.guild(s.guilds().create(leader, "Trial Guild", "trial-guild").id());
+        for(int n=0;n<2;n++){UUID id=UUID.randomUUID();s.welcomePlayer(id,"TrialMember"+n);s.guilds().acceptInvite(id,s.guilds().invite(leader,id));}
     }
 
     private void pay(String sub, int month) {

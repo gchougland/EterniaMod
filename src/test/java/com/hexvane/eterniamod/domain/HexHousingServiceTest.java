@@ -235,6 +235,11 @@ class HexHousingServiceTest {
         var estate = services.housing().claimCells(estateOwner, UUID.randomUUID(), UUID.randomUUID(), null,
             HousingService.ClaimLocation.ofCells("housing", PlotCells.of(L, flower), HousingService.ClaimScope.GUILD, guild, false),
             new HexClaimRules.Candidate(HexClaimRules.Kind.GUILD_ESTATE, false, 5, false, false), CONTEXT, estateOwner);
+        assertEquals(HexClaimRules.Reason.MEMBERS,estate.result().reason());
+        UUID third=account("Third");services.guilds().acceptInvite(third,services.guilds().invite(leader,third));
+        estate=services.housing().claimCells(estateOwner,UUID.randomUUID(),UUID.randomUUID(),null,
+            HousingService.ClaimLocation.ofCells("housing",PlotCells.of(L,flower),HousingService.ClaimScope.GUILD,guild,false),
+            new HexClaimRules.Candidate(HexClaimRules.Kind.GUILD_ESTATE,false,3,false,false),CONTEXT,estateOwner);
         assertTrue(estate.ok(), estate.result().message());
         activate(estateOwner, estate.slot().operationId());
 

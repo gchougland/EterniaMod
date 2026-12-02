@@ -11,7 +11,8 @@ class HousingRulesTest {
         var roads=List.of(new PlotRect(0,-5,48,1));var portals=List.of(new PlotRect(-10,0,1,1));
         var network=PublicRoadNetwork.rectangles(roads);
         assertEquals("members",claim(candidate,List.of(),roads,portals,network).code());
-        assertTrue(claim(candidate,List.of(),roads,portals,network,true).valid());
+        assertEquals("members",claim(candidate,List.of(),roads,portals,network,true).code());
+        candidate=new Candidate(candidate.rect(),Scope.GUILD_ROOT,candidate.guildId(),false,3);
         assertEquals("connector",claim(candidate,List.of(),List.of(),portals,PublicRoadNetwork.rectangles(List.of()),true).code());
         assertTrue(claim(candidate,List.of(),roads,List.of(),network,true).valid());
         var occupied=new Anchor(UUID.randomUUID(),candidate.rect(),Scope.PUBLIC,null,true);

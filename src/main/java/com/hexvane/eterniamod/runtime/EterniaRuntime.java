@@ -83,6 +83,7 @@ public final class EterniaRuntime implements AutoCloseable {
             services.playtest().grantCreatorBonus(player, settings.creatorBonus(),
                 settings.creatorAllowance() == PlaytestSettings.CreatorAllowance.WEEKLY);
         services.seasons().ensureSelected(player);
+        services.guilds().membership(player).ifPresent(m -> grant(Owner.guild(m.guildId()),"eternia:house/starter_guild_hall",OwnershipService.Kind.UNLOCK));
         return account;
     }
     private void grant(Owner owner,String content,OwnershipService.Kind kind) {
@@ -92,6 +93,7 @@ public final class EterniaRuntime implements AutoCloseable {
     private void welcomeGuildInBatch(UUID guild) {
         if(services.guilds().find(guild).isEmpty())throw new IllegalArgumentException("Guild does not exist");
         Owner owner=Owner.guild(guild);
+        grant(owner,"eternia:house/starter_guild_hall",OwnershipService.Kind.UNLOCK);
         grant(owner,"eternia:house/founders_hall",OwnershipService.Kind.UNLOCK);
         grant(owner,"eternia:path/cobblestone",OwnershipService.Kind.UNLOCK);
         grant(owner,HousingService.MOVE_CREDIT,OwnershipService.Kind.QUANTITY);
