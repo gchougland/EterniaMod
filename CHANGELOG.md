@@ -128,6 +128,8 @@
 
 ### Fixed
 
+- Selling a housing hexagon causes a shorter pause for other players in that world.
+
 - Reduced the pause other players can feel when someone claims a housing plot.
 
 - Home and Collection cards now wrap to fit smaller windows so their pictures stay inside each card.

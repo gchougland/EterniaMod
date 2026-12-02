@@ -13,6 +13,7 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hexvane.eterniamod.hexplots.*;
 import com.hexvane.eterniamod.production.PlotRoles;
 import com.hexvane.eterniamod.production.ProductionRuntime;
+import com.hexvane.eterniamod.placement.PropWork;
 import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
 import com.hypixel.hytale.math.util.ChunkUtil;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
@@ -489,30 +490,38 @@ public final class NativeClaimCoordinator {
         UUID operation=UUID.randomUUID();UUID plot=parse(plotId);
         var lattice=plugin.getInfrastructure().world(world.getName()).flatMap(HousingInfrastructure.WorldPlan::hexLattice).orElse(null);
         if(plot==null||lattice==null)return onWorld(world,()->{var done=HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_PLOT));tell(player,done);return done;});
+        UUID actor=player.getUuid();
         return onWorld(world,()->loadGround(world,lattice.bounds(cell))).thenCompose(f->f)
-            .thenApplyAsync(v->{
-                HexCommitResult done;
-                try{done=sellCellNow(world,player.getUuid(),plot,cell,operation,quotedRevision);}
+            .thenCompose(v->PropWork.submit(actor,plot,()->{
+                List<Runnable> checks=new ArrayList<>(1);
+                try{return PropWork.world(world,()->sellCellNow(world,actor,plot,cell,operation,quotedRevision,checks::add));}
                 catch(RuntimeException failure){
                     plugin.getLogger().atWarning().withCause(failure).log("Selling hexagon %s of plot %s did not finish",cell,plotId);
-                    done=HexCommitResult.failed(HexPlotText.plots("sell.failed","Your hexagon could not be sold just now. Nothing was charged. Try again in a moment."),plotId);
+                    return HexCommitResult.failed(HexPlotText.plots("sell.failed","Your hexagon could not be sold just now. Nothing was charged. Try again in a moment."),plotId);
                 }
-                tell(player,done);return done;
-            },world)
+                finally{
+                    for(var check:checks)try{check.run();}
+                    catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Restored ground verification failed for sold hexagon %s of plot %s",cell,plot);}
+                }
+            }))
+            .thenApplyAsync(done->{tell(player,done);return done;},world)
             .exceptionallyAsync(error->{
-                plugin.getLogger().atWarning().withCause(error).log("Selling a hexagon could not load its ground");
-                var done=HexCommitResult.failed(HexPlotText.plots("claim.retry","The land here is still loading. Try again in a moment."),plotId);
+                plugin.getLogger().atWarning().withCause(error).log("Could not start sale of hexagon %s on plot %s",cell,plotId);
+                var done=HexCommitResult.failed(HexPlotText.plots("sell.failed","Your hexagon could not be sold just now. Nothing was charged. Try again in a moment."),plotId);
                 tell(player,done);return done;
             },world);
     }
 
     /** World thread. The synchronous sale: who may shrink the plot, pack what stands on the hexagon, restore its ground, commit. */
-    public synchronized HexCommitResult sellCellNow(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation,long quotedRevision) {
+    public HexCommitResult sellCellNow(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation,long quotedRevision) {
+        return sellCellNow(world,actor,plotId,cell,operation,quotedRevision,Runnable::run);
+    }
+    private synchronized HexCommitResult sellCellNow(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation,long quotedRevision,java.util.function.Consumer<Runnable> verify) {
         long started=System.nanoTime();
-        try{return sellCellNowTimed(world,actor,plotId,cell,operation,quotedRevision);}
+        try{return sellCellNowTimed(world,actor,plotId,cell,operation,quotedRevision,verify);}
         finally{long ms=(System.nanoTime()-started)/1_000_000;com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atInfo().log("Housing %s took %d ms","sellCellNow",ms);com.hexvane.eterniamod.perf.PerfLog.task("Housing sellCellNow",ms);}
     }
-    private synchronized HexCommitResult sellCellNowTimed(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation,long quotedRevision) {
+    private HexCommitResult sellCellNowTimed(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation,long quotedRevision,java.util.function.Consumer<Runnable> verify) {
         var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
         var plot=plotId==null?null:manager.getPlot(plotId);
         if(plot==null||!plot.isHex())return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_PLOT));
@@ -565,7 +574,7 @@ public final class NativeClaimCoordinator {
         }
         boolean last=plot.getCells().size()==1;
         if(last && (plot.hasBuilding() || !plot.getProps().isEmpty()))return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.RECOVERY));
-        com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.releaseCell(plugin,world,plot,cell);
+        com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.releaseCell(plugin,world,plot,cell,verify);
         var out=services.housing().sellCell(owner,plotId,cell,slot.revision(),operation,kind,settings,houseCells,pathCells,owner);
         if(!out.ok())return HexCommitResult.refused(out.result());
         if(out.cells()==null) {

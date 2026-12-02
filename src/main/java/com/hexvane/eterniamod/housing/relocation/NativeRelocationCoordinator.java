@@ -182,6 +182,9 @@ public final class NativeRelocationCoordinator {
      * World thread; the hexagon's chunks must be loaded.
      */
     public static boolean releaseCell(EterniaModPlugin plugin,World world,HubPlotRecord plot,HexCoord cell) {
+        return releaseCell(plugin,world,plot,cell,Runnable::run);
+    }
+    public static boolean releaseCell(EterniaModPlugin plugin,World world,HubPlotRecord plot,HexCoord cell,java.util.function.Consumer<Runnable> verify) {
         awaitGroundSaves();
         var cells=plot.getCells();if(cells==null||!cells.contains(cell))throw new IllegalStateException("This hexagon is not part of the plot");
         try {
@@ -204,7 +207,12 @@ public final class NativeRelocationCoordinator {
             if(restored){
                 var only=PlotCells.of(lattice,List.of(cell));
                 var ground=store.save(plot.getPlotId()+"-sold-"+cell.q()+"_"+cell.r()+"-"+UUID.randomUUID()+".json",ob,only,back);
-                store.apply(world,ground,ob.origin());store.verify(world,ground,ob.origin(),Set.of(),false);
+                store.apply(world,ground,ob.origin());
+                try {
+                    verify.accept(store.readForVerification(world,ground,ob.origin(),Set.of(),false));
+                } catch(RuntimeException failure) {
+                    plugin.getLogger().atWarning().withCause(failure).log("Could not verify restored ground for %s",cell);
+                }
                 var box=only.bounds();NativePlacementTransactions.flush(world,new NativeSnapshotStore.Bounds(box.x(),ob.minY(),box.z(),box.endX(),ob.maxY(),box.endZ()));
             }else plugin.getLogger().atInfo().log("Plot %s sells %s but its saved ground does not cover it; ground left as it is",plot.getPlotId(),cell);
             if(rest==null)return restored; // Retain the original baseline until the sale commits, including on retries.

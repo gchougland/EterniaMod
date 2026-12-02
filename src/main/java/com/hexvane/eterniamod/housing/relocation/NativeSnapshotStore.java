@@ -249,8 +249,18 @@ public final class NativeSnapshotStore {
     /** The strict check for in-game self tests: throws when the world differs from the snapshot. */
     public void verifyExact(World world,Snapshot snapshot,Vector3i destination,Set<UUID> instances,boolean entities){verifyTimed(world,snapshot,destination,instances,entities);}
     private void verifyTimed(World world,Snapshot snapshot,Vector3i destination,Set<UUID> instances,boolean entities) {
+        readForVerification(world,snapshot,destination,instances,entities).run();
+    }
+
+    /** Capture the written cells now. Comparing their detached copies needs no further access to the world. */
+    Runnable readForVerification(World world,Snapshot snapshot,Vector3i destination,Set<UUID> instances,boolean entities) {
         Bounds b=snapshot.bounds();Bounds moved=new Bounds(destination.x,destination.y,destination.z,destination.x+b.maxX()-b.minX(),destination.y+b.maxY()-b.minY(),destination.z+b.maxZ()-b.minZ());
-        BsonDocument actual=capture(world,moved,snapshot.mask().shifted(destination.x-b.minX(),destination.z-b.minZ()),instances,entities,false);
+        var selection=readSelection(world,moved,snapshot.mask().shifted(destination.x-b.minX(),destination.z-b.minZ()),instances,entities,false);
+        var origin=new Vector3i(destination);
+        return () -> compareCapture(snapshot,origin,entities,encode(selection));
+    }
+
+    private void compareCapture(Snapshot snapshot,Vector3i destination,boolean entities,BsonDocument actual) {
         BsonDocument expected=snapshot.document().clone();if(!entities)expected.remove("entities");
         actual=NativeRelocationCoordinator.onlyCapturedCells(actual,expected);
         actual=canonicalEmptyFluids(SelectionPrefabSerializer.serialize(SelectionPrefabSerializer.deserialize(actual)));
