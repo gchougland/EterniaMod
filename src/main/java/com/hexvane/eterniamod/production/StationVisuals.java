@@ -352,11 +352,14 @@ final class StationVisuals {
         at.add(s.x + 0.5, s.y, s.z + 0.5);
         float yaw = (float) Math.atan2(facing.getX(0, 1), facing.getZ(0, 1));
         float pitch = (float) (tip * Math.toRadians(50));
+        // The block model faces away from the particle emitter. Turn it around
+        // and reverse the tilt so its spout lowers toward the water.
+        float canYaw = yaw + (float) Math.PI;
         float canScale = 1.4f;
-        v.bucket = move(store, v.bucket, at, () -> block(store, layout.liftBlock(), at, canScale, yaw));
+        v.bucket = move(store, v.bucket, at, () -> block(store, layout.liftBlock(), at, canScale, canYaw));
         if (v.bucket == null || !v.bucket.isValid()) return;
         TransformComponent transform = store.getComponent(v.bucket, TransformComponent.getComponentType());
-        if (transform != null) transform.setRotation(new Rotation3f(pitch, yaw, 0));
+        if (transform != null) transform.setRotation(new Rotation3f(-pitch, canYaw, 0));
         if (tip >= 0.7 && now - v.lastPourNanos >= 400_000_000L) {
             v.lastPourNanos = now;
             ParticleUtil.spawnParticleEffect("Eternia_Crop_Pour", at, yaw, pitch, 0, canScale, 0.4f, store);

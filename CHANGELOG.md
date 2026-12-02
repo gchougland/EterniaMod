@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.4] - Unreleased
+
+### Fixed
+
+- The watering can now tips its spout toward the crops when watering a crop plot.
+
 ## [1.2.3] - 12/02/2026
 
 ### Added
