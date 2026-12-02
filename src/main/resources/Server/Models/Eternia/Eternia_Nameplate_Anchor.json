@@ -1,16 +1,16 @@
 {
-  "$Comment": "Invisible point above a player's head that carries their floating nameplate lines.",
+  "$Comment": "Invisible nameplate carrier. Keep its network bounds wide enough to survive entity distance culling across a plaza.",
   "Model": "NPC/MISC/Empty.blockymodel",
   "HitBox": {
     "Max": {
-      "X": 0.005,
+      "X": 0.125,
       "Y": 0.005,
-      "Z": 0.005
+      "Z": 0.125
     },
     "Min": {
-      "X": -0.005,
+      "X": -0.125,
       "Y": -0.005,
-      "Z": -0.005
+      "Z": -0.125
     }
   },
   "MinScale": 1,

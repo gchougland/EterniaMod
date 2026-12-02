@@ -108,6 +108,12 @@ public final class GuildService extends DomainSupport {
         for(UUID player:new HashSet<>(players))memberRows.find(player.toString()).filter(r->r.value("active").equals("true")).ifPresent(r->out.put(player,membership(r)));
         return Map.copyOf(out);
     }
+    /** Display-only lookup for world systems. Never opens a storage transaction. */
+    public String cachedGuildName(UUID player) {
+        if (memberRows == null || guildRows == null) return null;
+        return memberRows.find(player.toString()).filter(row -> "true".equals(row.value("active")))
+            .flatMap(row -> guildRows.find(row.value("guild"))).map(row -> row.value("name")).orElse(null);
+    }
     /** {@link #profiles}, read from memory. For display only. */
     public Map<UUID,Profile> profilesNow(Collection<UUID> guildIds){
         if(guildRows==null)return profiles(guildIds);

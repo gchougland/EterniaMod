@@ -48,8 +48,10 @@ class GuildProfileTest {
     @Test void guildsInMemoryMatchTheDatabaseAfterEveryChange() {
         var f = fixture(); var guilds = f.services.guilds();
         var everyone = List.of(f.leader, f.officerless, f.joiner, f.other);
+        assertNull(guilds.cachedGuildName(f.leader));
         assertEquals(guilds.memberships(everyone), guilds.membershipsNow(everyone));
         var made = guilds.create(f.leader, "Ember Vanguard", "EMB", "", RED, GuildService.JoinRule.OPEN, "start-memory");
+        assertEquals("Ember Vanguard", guilds.cachedGuildName(f.leader));
         assertEquals(guilds.memberships(everyone), guilds.membershipsNow(everyone), "a new guild shows at once");
         assertEquals(guilds.profiles(List.of(made.id())), guilds.profilesNow(List.of(made.id())));
         var second = guilds.create(f.other, "Night Watch", "NW", "", RED, GuildService.JoinRule.OPEN, "start-memory-2");

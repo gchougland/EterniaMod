@@ -1,5 +1,5 @@
 {
-  "$Comment": "A player's name above their head, in their title's colour. The server sends the text and its colour, and sends it again before it runs out.",
+  "$Comment": "A stationary, coloured nameplate line for nearby viewers.",
   "Type": "CombatText",
   "HitboxOffset": {
     "X": 0,
@@ -16,7 +16,7 @@
     }
   },
   "ViewportMargin": 0,
-  "Duration": 10,
+  "Duration": 3,
   "HitAngleModifierStrength": 0,
   "FontSize": 22,
   "TextColor": "#ffffff",

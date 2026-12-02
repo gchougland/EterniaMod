@@ -42,11 +42,22 @@ class NameplateLinesTest {
             var json = JsonParser.parseString(Files.readString(Path.of("src/main/resources/Server/Entity/UI/" + style + ".json"))).getAsJsonObject();
             assertEquals("CombatText", json.get("Type").getAsString(), style);
             assertEquals(0, json.getAsJsonArray("AnimationEvents").size(), style + " stays still");
-            assertEquals(10, json.get("Duration").getAsInt(), style + " lasts the longest the game allows");
+            assertEquals(3, json.get("Duration").getAsInt(), style);
+            int previousSize = json.get("FontSize").getAsInt();
+            for (int distance : List.of(10, 25, 64)) {
+                String suffix = NameplateLines.distanceSuffix(distance * distance);
+                var smaller = JsonParser.parseString(Files.readString(Path.of("src/main/resources/Server/Entity/UI/" + style + suffix + ".json"))).getAsJsonObject();
+                assertTrue(smaller.get("FontSize").getAsInt() < previousSize);
+                assertEquals(3, smaller.get("Duration").getAsInt());
+                previousSize = smaller.get("FontSize").getAsInt();
+            }
             int y = json.getAsJsonObject("HitboxOffset").get("Y").getAsInt();
             assertTrue(y > previous, style + " sits below the line before it");
             previous = y;
         }
-        assertTrue(Files.isRegularFile(Path.of("src/main/resources/Server/Models/Eternia/Eternia_Nameplate_Anchor.json")));
+        var model = JsonParser.parseString(Files.readString(Path.of("src/main/resources/Server/Models/Eternia/Eternia_Nameplate_Anchor.json"))).getAsJsonObject();
+        var box = model.getAsJsonObject("HitBox");
+        double width = box.getAsJsonObject("Max").get("X").getAsDouble() - box.getAsJsonObject("Min").get("X").getAsDouble();
+        assertTrue(width >= 0.000035 * 64 * 64, "anchor must survive Hytale's default distance culling across a 64 block plaza");
     }
 }

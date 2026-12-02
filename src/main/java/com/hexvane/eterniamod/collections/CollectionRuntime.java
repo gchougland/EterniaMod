@@ -223,6 +223,7 @@ public final class CollectionRuntime implements AutoCloseable {
 
     private void applyAppearance(PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store,Selection selection) {
         UUID actor=player.getUuid();var component=store.getComponent(ref,PlayerSkinComponent.getComponentType());
+        if(selection==null)looks.remove(actor);else looks.put(actor,new TitleLook(selection.prefix,selection.suffix,selection.colour));
         if(component==null){
             // Login gave no skin, so there is nothing to dress or restore. Logged once per world stay for "missing clothes" reports.
             if(skinless.add(actor))plugin.getLogger().atWarning().log("Player %s has no skin component; Collection appearance skipped",actor);
@@ -245,7 +246,6 @@ public final class CollectionRuntime implements AutoCloseable {
         if(!component.getPlayerSkin().equals(desired))store.putComponent(ref,PlayerSkinComponent.getComponentType(),new PlayerSkinComponent(desired));
         CustomWearables.apply(ref,store,selection!=null&&selection.wearables.values().stream().anyMatch(d->d.assetId().equals("Eternia_Prowl_Shirt")));
         state.lastApplied=new PlayerSkin(desired);
-        if(selection==null)looks.remove(actor);else looks.put(actor,new TitleLook(selection.prefix,selection.suffix,selection.colour));
         if(!name.equals(displayNames.put(actor,name)))store.putComponent(ref,DisplayNameComponent.getComponentType(),new DisplayNameComponent(Message.raw(name)));
     }
 

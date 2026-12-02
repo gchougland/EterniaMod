@@ -1,7 +1,6 @@
 package com.hexvane.eterniamod.nameplate;
 
 import com.hexvane.eterniamod.EterniaModPlugin;
-import com.hexvane.eterniamod.socialui.SocialUiBootstrap;
 import com.hypixel.hytale.builtin.mounts.MountedComponent;
 import com.hypixel.hytale.component.AddReason;
 import com.hypixel.hytale.component.ArchetypeChunk;
@@ -15,6 +14,8 @@ import com.hypixel.hytale.component.system.tick.EntityTickingSystem;
 import com.hypixel.hytale.math.vector.Rotation3f;
 import com.hypixel.hytale.protocol.Color;
 import com.hypixel.hytale.protocol.CombatTextUpdate;
+import com.hypixel.hytale.protocol.UIComponentsUpdate;
+import com.hypixel.hytale.server.core.modules.entityui.asset.EntityUIComponent;
 import com.hypixel.hytale.protocol.MountController;
 import com.hypixel.hytale.server.core.asset.type.model.config.Model;
 import com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset;
@@ -32,7 +33,6 @@ import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -46,7 +46,7 @@ import org.joml.Vector3f;
  *
  * <p>The game's nameplate is one plain white line, so each line here is a still, coloured piece of the game's floating
  * combat text, which the server can send in any colour. Each line hangs on its own invisible anchor attached above the
- * player's head (one text style per anchor: an update shows on every style an entity has). The text lasts ten seconds
+ * player's head (one text style per anchor: an update shows on every style an entity has). The text lasts three seconds
  * on screen, so it is sent again to everyone who can see it before it runs out. When the lines change, the anchors are
  * replaced, so old text never lingers under new text. Nothing here needs any new asset at runtime.
  */
@@ -57,22 +57,16 @@ public final class NameplateRuntime {
     /** How far apart the line anchors sit, in blocks; the lines themselves are spaced by their text styles. */
     private static final float LINE_SPACING = 0.06f;
     private static final long CHECK_MILLIS = 400;
-    /** Each line lasts 10 seconds on screen; sent again a little before. */
-    private static final long RESEND_MILLIS = 8500;
-    /** How often titles and guilds are looked up again. */
-    private static final long PLAN_MILLIS = 4000;
-
-    /** What each online player's nameplate should show, refreshed off the world thread. */
-    private static final Map<UUID, List<NameplateLines.Line>> PLANS = new ConcurrentHashMap<>();
+    /** Reevaluate the viewer's scale and renew the text before the three second style expires. */
+    private static final long RESEND_MILLIS = 2300;
     /** What each player's anchors show now, and where they are. */
     private static final Map<UUID, Shown> SHOWN = new ConcurrentHashMap<>();
     /** Per viewer: when each anchor's text was last sent to them. */
     private static final Map<UUID, Map<Ref<EntityStore>, Long>> SENT = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> CHECKED = new ConcurrentHashMap<>();
-    private static volatile long plannedAt;
 
     private record Anchor(NameplateLines.Line line, Ref<EntityStore> ref) {}
-    private record Shown(String world, List<NameplateLines.Line> lines, List<Anchor> anchors) {}
+    private record Shown(String world, Ref<EntityStore> wearer, List<NameplateLines.Line> lines, List<Anchor> anchors) {}
 
     private NameplateRuntime() {}
 
@@ -84,7 +78,6 @@ public final class NameplateRuntime {
         });
         plugin.getEventRegistry().registerGlobal(PlayerDisconnectEvent.class, event -> {
             UUID id = event.getPlayerRef().getUuid();
-            PLANS.remove(id);
             SENT.remove(id);
             CHECKED.remove(id);
         });
@@ -104,35 +97,11 @@ public final class NameplateRuntime {
         var shown = SHOWN.get(player);
         if (shown == null || !shown.world().equals(world.getName())) return;
         SHOWN.remove(player, shown);
-        try { world.execute(() -> despawn(world.getEntityStore().getStore(), shown)); } catch (RuntimeException closing) { /* The world is stopping. */ }
+        try { world.execute(() -> { if (world.isInThread()) despawn(world.getEntityStore().getStore(), shown); }); } catch (RuntimeException closing) { /* The world is stopping. */ }
     }
 
     private static void despawn(Store<EntityStore> store, Shown shown) {
         for (var anchor : shown.anchors()) if (anchor.ref().isValid() && anchor.ref().getStore() == store) store.removeEntity(anchor.ref(), RemoveReason.REMOVE);
-    }
-
-    /** Looks up every online player's titles and guild, off the world thread. */
-    private static void refreshPlans(EterniaModPlugin plugin, boolean soon) {
-        long now = System.currentTimeMillis();
-        // A player still waiting for their first lines gets them within a second rather than at the next round.
-        if (now - plannedAt < (soon ? 1000 : PLAN_MILLIS)) return;
-        plannedAt = now;
-        var services = plugin.getServices();
-        var collections = plugin.getCollectionRuntime();
-        SocialUiBootstrap.supply(services, () -> {
-            var plans = new HashMap<UUID, List<NameplateLines.Line>>();
-            for (PlayerRef player : List.copyOf(Universe.get().getPlayers())) {
-                UUID id = player.getUuid();
-                var look = collections == null ? null : collections.look(id);
-                String guild = services.guilds().membership(id).flatMap(m -> services.guilds().find(m.guildId())).map(g -> g.name()).orElse(null);
-                plans.put(id, NameplateLines.of(player.getUsername(), look == null ? "" : look.prefix(), look == null ? "" : look.suffix(),
-                    look == null ? null : look.colour(), guild));
-            }
-            return plans;
-        }).whenComplete((plans, failure) -> {
-            if (failure != null) { plugin.getLogger().atWarning().withCause(failure).log("Nameplates could not be refreshed"); return; }
-            PLANS.putAll(plans);
-        });
     }
 
     /** Twice a second per player: keep their anchors right, keep the old nameplate hidden, and send them what they see. */
@@ -150,24 +119,27 @@ public final class NameplateRuntime {
             Long last = CHECKED.get(id);
             if (last != null && now - last < CHECK_MILLIS) return;
             CHECKED.put(id, now);
-            refreshPlans(plugin, !PLANS.containsKey(id));
             Ref<EntityStore> ref = chunk.getReferenceTo(index);
             World world = store.getExternalData().getWorld();
-            world.execute(() -> { if (ref.isValid()) step(ref, store, world, player, now); });
+            world.execute(() -> { if (world.isInThread() && ref.isValid()) step(plugin, ref, store, world, player, now); });
         }
     }
 
-    private static void step(Ref<EntityStore> ref, Store<EntityStore> store, World world, PlayerRef player, long now) {
+    private static void step(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, World world, PlayerRef player, long now) {
         UUID id = player.getUuid();
-        hideGameNameplate(ref, store);
-        // Nothing until the player's real lines are known: a stand in name replaced a moment later lingered on screen,
-        // faded grey, for several seconds after login.
-        var lines = PLANS.get(id);
-        if (lines != null) {
-            var shown = SHOWN.get(id);
-            if (shown == null || !shown.world().equals(world.getName())) shown = new Shown(world.getName(), List.of(), List.of());
-            var next = reconcile(ref, store, shown, lines);
-            if (next != null) SHOWN.put(id, next);
+        var collections = plugin.getCollectionRuntime();
+        var look = collections == null ? null : collections.look(id);
+        String guild = plugin.getServices().guilds().cachedGuildName(id);
+        var lines = NameplateLines.of(player.getUsername(), look == null ? "" : look.prefix(),
+            look == null ? "" : look.suffix(), look == null ? null : look.colour(), guild);
+        var shown = SHOWN.get(id);
+        if (shown == null || !shown.wearer().equals(ref)) shown = new Shown(world.getName(), ref, List.of(), List.of());
+        var next = reconcile(ref, store, shown, lines);
+        if (next != null) {
+            SHOWN.put(id, next);
+            if (next.anchors().stream().anyMatch(anchor -> NameplateLines.NAME_STYLE.equals(anchor.line().style()))) {
+                hideGameNameplate(ref, store);
+            }
         }
         send(ref, store, world, id, now);
     }
@@ -198,7 +170,7 @@ public final class NameplateRuntime {
             var anchor = spawn(player, store, asset, transform.getPosition(), line);
             if (anchor != null) { kept.add(anchor); changed = true; }
         }
-        return changed ? new Shown(shown.world(), lines, List.copyOf(kept)) : shown;
+        return changed ? new Shown(shown.world(), player, lines, List.copyOf(kept)) : shown;
     }
 
     /**
@@ -232,11 +204,17 @@ public final class NameplateRuntime {
     /** Sends this viewer the text of every other player's anchors they can see, when it is new to them or nearly gone. */
     private static void send(Ref<EntityStore> viewerRef, Store<EntityStore> store, World world, UUID viewer, long now) {
         var tracker = store.getComponent(viewerRef, EntityTrackerSystems.EntityViewer.getComponentType());
-        if (tracker == null) return;
+        var viewpoint = store.getComponent(viewerRef, TransformComponent.getComponentType());
+        if (tracker == null || viewpoint == null) return;
         var sent = SENT.computeIfAbsent(viewer, ignored -> new ConcurrentHashMap<>());
         sent.keySet().removeIf(anchor -> !anchor.isValid());
         for (var entry : SHOWN.entrySet()) {
             if (entry.getKey().equals(viewer) || !entry.getValue().world().equals(world.getName())) continue;
+            var wearer = entry.getValue().wearer();
+            if (!wearer.isValid() || !tracker.visible.contains(wearer)) continue;
+            var subject = store.getComponent(wearer, TransformComponent.getComponentType());
+            if (subject == null) continue;
+            String suffix = NameplateLines.distanceSuffix(viewpoint.getPosition().distanceSquared(subject.getPosition()));
             for (var anchor : entry.getValue().anchors()) {
                 if (!anchor.ref().isValid() || !tracker.visible.contains(anchor.ref())) { sent.remove(anchor.ref()); continue; }
                 Long at = sent.get(anchor.ref());
@@ -244,6 +222,9 @@ public final class NameplateRuntime {
                 if (at == null) { sent.put(anchor.ref(), now - RESEND_MILLIS + CHECK_MILLIS); continue; }
                 if (now - at < RESEND_MILLIS) continue;
                 byte[] rgb = NameplateLines.rgb(anchor.line().colour());
+                int style = EntityUIComponent.getAssetMap().getIndex(anchor.line().style() + suffix);
+                if (style < 0) continue;
+                tracker.queueUpdate(anchor.ref(), new UIComponentsUpdate(new int[]{style}));
                 tracker.queueUpdate(anchor.ref(), new CombatTextUpdate(0f, anchor.line().text(), new Color(rgb[0], rgb[1], rgb[2])));
                 sent.put(anchor.ref(), now);
             }

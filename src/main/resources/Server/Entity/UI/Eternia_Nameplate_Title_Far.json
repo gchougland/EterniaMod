@@ -1,0 +1,24 @@
+{
+  "$Comment": "A smaller nameplate line for viewers farther away.",
+  "Type": "CombatText",
+  "HitboxOffset": {
+    "X": 0,
+    "Y": -13
+  },
+  "RandomPositionOffsetRange": {
+    "X": {
+      "Min": 0,
+      "Max": 0
+    },
+    "Y": {
+      "Min": 0,
+      "Max": 0
+    }
+  },
+  "ViewportMargin": 0,
+  "Duration": 3,
+  "HitAngleModifierStrength": 0,
+  "FontSize": 9,
+  "TextColor": "#ffffff",
+  "AnimationEvents": []
+}

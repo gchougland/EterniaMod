@@ -58,6 +58,8 @@
 
 ### Fixed
 
+- Custom player nameplates stay visible from farther away in the Hub. The name, title and guild appear smaller as you step back.
+
 - The tutorial tracker now shows Bramble's full housing tip above the direction arrow.
 
 - Varek Dawnmantle now wears the Outlander Hunter hood and armor at the Gatehouse.

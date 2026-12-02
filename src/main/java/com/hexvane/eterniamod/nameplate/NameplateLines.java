@@ -24,6 +24,13 @@ public final class NameplateLines {
 
     private NameplateLines() {}
 
+    static String distanceSuffix(double distanceSquared) {
+        if (distanceSquared <= 6 * 6) return "";
+        if (distanceSquared <= 15 * 15) return "_Mid";
+        if (distanceSquared <= 32 * 32) return "_Far";
+        return "_Distant";
+    }
+
     /**
      * The lines for a player, top to bottom. {@code prefix} and {@code suffix} are the worn titles' text (empty when
      * none), {@code titleColour} their colour or null, {@code guild} the guild's name or null.
