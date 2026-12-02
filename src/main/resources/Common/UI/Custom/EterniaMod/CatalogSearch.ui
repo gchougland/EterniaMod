@@ -1,0 +1,7 @@
+$T = "Theme/Citadel.ui";
+Group {
+  Anchor: (Height: 44, Bottom: 12); LayoutMode: Left;
+  $T.@TextField #SearchText { FlexWeight: 1; Anchor: (Right: 8); PlaceholderText: "Search this category"; MaxLength: 80; }
+  $T.@SecondaryTextButton #SearchApply { Anchor: (Width: 110, Right: 8); Text: "Search"; }
+  $T.@SecondaryTextButton #SearchClear { Anchor: (Width: 100); Text: "Clear"; }
+}

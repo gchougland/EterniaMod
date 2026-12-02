@@ -27,7 +27,7 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
     private PremiumShopSnapshot snapshot=PremiumShopSnapshot.empty();
     private List<PremiumService.Item> visible=List.of();
     private List<String> categories=List.of();
-    private String category="All",notice="Loading the Crown Store…",requestId,confirmNotice;
+    private String search="",category="All",notice="Loading the Crown Store…",requestId,confirmNotice;
     private long generation;
     private boolean busy,initial=true;
     private PremiumService.Item selected;
@@ -51,7 +51,14 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
         }
         c.set("#Catalog.Visible",selected==null);c.set("#ConfirmView.Visible",selected!=null);
         if(selected==null){
-            visible=snapshot.items().stream().filter(item->category.equals("All")||item.category().equals(category)).toList();
+            c.append("#SearchBar","EterniaMod/CatalogSearch.ui");
+            c.set("#SearchText.Value", search);
+            bind(e,"#SearchApply","Search");
+            bind(e,"#SearchClear","Clear");
+            String query=search.toLowerCase(Locale.ROOT);
+            visible=snapshot.items().stream().filter(item->category.equals("All")||item.category().equals(category))
+                .filter(item->item.name().toLowerCase(Locale.ROOT).contains(query) || item.description().toLowerCase(Locale.ROOT).contains(query)).toList();
+            c.set("#SearchEmpty.Visible", !busy && !query.isEmpty() && visible.isEmpty());
             for(int n=0;n<visible.size();n++){
                 var item=visible.get(n);
                 String row="#Cards["+(n/CARDS_PER_ROW)+"]";
@@ -89,17 +96,21 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
     /** Every rebuild recreates the viewer, so the open item's model follows each rebuild; no item clears it. */
     @Override protected void rebuild(){super.rebuild();if(isDismissed())return;var item=selected;preview.show(item==null?null:item.benefits().getFirst().contentId());}
     @Override public void onDismiss(Ref<EntityStore> ref,Store<EntityStore> store){preview.clear();super.onDismiss(ref,store);}
-    private void bind(UIEventBuilder events,String selector,String action){String token=generation+":"+routes.size();routes.put(token,action);events.addEventBinding(CustomUIEventBindingType.Activating,selector,new EventData().append("Action",token),false);}
+    private void bind(UIEventBuilder events,String selector,String action){String token=generation+":"+routes.size();routes.put(token,action);var event=new EventData().append("Action",token);
+        if(action.equals("Search"))event.append("@Search","#SearchText.Value");
+        events.addEventBinding(CustomUIEventBindingType.Activating,selector,event,false);}
     @Override public void handleDataEvent(Ref<EntityStore> ref,Store<EntityStore> store,Data data){
         if(data.action==null||isDismissed())return;
-        try{store.getExternalData().getWorld().execute(()->handle(ref,store,data.action));}catch(RuntimeException ignored){/* The old world is stopping. */}
+        try{store.getExternalData().getWorld().execute(()->handle(ref,store,data));}catch(RuntimeException ignored){/* The old world is stopping. */}
     }
-    private void handle(Ref<EntityStore> ref,Store<EntityStore> store,String token){
-        if(!current(ref,store))return;String action=routes.get(token);if(action==null)return;
+    private void handle(Ref<EntityStore> ref,Store<EntityStore> store,Data data){
+        if(!current(ref,store))return;String action=routes.get(data.action);if(action==null)return;
         if(action.equals("Close")){close();return;}if(busy)return;
         try{
             if(action.equals("Refresh")){refresh(ref,store);return;}
-            if(action.equals("GetCrowns")){
+            if(action.equals("Search") || action.equals("Clear")){
+                search=action.equals("Clear") || data.search==null ? "" : data.search.substring(0,Math.min(80,data.search.length())).strip();
+            }else if(action.equals("GetCrowns")){
                 String url=plugin.getRuntimeConfig().websiteUrl();notice=url.isBlank()?"Website top-ups are not configured. Local testers can collect example Crowns from /e playground.":"Your secure Crown top-up link is in chat.";
                 if(!url.isBlank()){
                     String storeUrl=url.replaceAll("/+$","")+"/store";
@@ -149,5 +160,5 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
         if(!(error instanceof DomainException))plugin.getLogger().atWarning().withCause(error).log("Crown store request remains available for safe retry");
     }
     private record Loaded(PremiumShopSnapshot snapshot,String notice,boolean purchased,boolean rejected) {Loaded(PremiumShopSnapshot snapshot,String notice,boolean purchased){this(snapshot,notice,purchased,false);}}
-    public static final class Data {public String action;public static final BuilderCodec<Data> CODEC=BuilderCodec.builder(Data.class,Data::new).append(new KeyedCodec<>("Action",Codec.STRING),(d,v)->d.action=v,d->d.action).add().build();}
+    public static final class Data {public String action,search;public static final BuilderCodec<Data> CODEC=BuilderCodec.builder(Data.class,Data::new).append(new KeyedCodec<>("Action",Codec.STRING),(d,v)->d.action=v,d->d.action).add().append(new KeyedCodec<>("@Search",Codec.STRING),(d,v)->d.search=v,d->d.search).add().build();}
 }
