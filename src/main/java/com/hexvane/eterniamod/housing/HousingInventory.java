@@ -126,7 +126,7 @@ public final class HousingInventory {
     /** Starts placing house style {@code id} on the plot the player stands on (the placement page). */
     public static void placeHouse(EterniaModPlugin p,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,Owner owner,String id){
         var def=p.getBuildingCatalog().get(id);if(def==null)return;
-        var current=placementPlot(p,ref,store,player,owner,true);if(current==null)return;
+        var current=placementPlot(p,ref,store,player,owner,null);if(current==null)return;
         if(!p.getServices().ownership().owns(owner,"eternia:house/"+id)){player.sendMessage(Message.raw("You do not own this house style yet."));return;}
         if(current.hasBuilding()){player.sendMessage(Message.raw("Pack the existing house before placing another style."));return;}
         Vector3i anchor=BuildingPlacementSnapUtil.anchorAtPlayerFeet(ref,store);if(anchor==null)return;
@@ -138,17 +138,19 @@ public final class HousingInventory {
     /** Starts carrying decoration {@code id} on the plot the player stands on. */
     public static void placeProp(EterniaModPlugin p,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,Owner owner,String id){
         var def=p.getPropCatalog().get(id);if(def==null)return;
-        var current=placementPlot(p,ref,store,player,owner,false);if(current==null)return;
+        var current=placementPlot(p,ref,store,player,owner,def);if(current==null)return;
         if(id.equals("guild_waygate")&&!com.hexvane.eterniamod.runtime.GuildWaygate.canPlace(p,current,owner)){player.sendMessage(Message.raw("Place one Guild Waygate on your guild estate after unlocking guild travel."));return;}
         Vector3i anchor=BuildingPlacementSnapUtil.anchorInFrontOfPlayer(ref,store);if(anchor==null)return;
         PropCarry.start(ref,store,player,new PropPlacementSession(store.getExternalData().getWorld(),current.getPlotId(),anchor,0,id,owner));
     }
-    private static HubPlotRecord placementPlot(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,Owner owner,boolean house){
+    private static HubPlotRecord placementPlot(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,Owner owner,com.hexvane.eterniamod.prop.PropDefinition prop){
         var transform=store.getComponent(ref,com.hypixel.hytale.server.core.modules.entity.component.TransformComponent.getComponentType());
         var position=transform==null?null:transform.getPosition();
         var plot=position==null?null:EterniaWorldRegistries.getOrCreateHubPlotManager(store.getExternalData().getWorld(),plugin).findPlotContainingHorizontal((int)Math.floor(position.x),(int)Math.floor(position.z));
         // World thread: answered from memory. Saving the placement authorizes it again against storage.
-        boolean allowed=plot!=null&&(house?HousingAccess.owner(plot).equals(owner)&&HousingAccess.canNow(plugin,plot,player.getUuid(),"housing.structure"):HousingCustody.canNow(plugin,plot,player.getUuid(),owner,HousingCustody.PLACE));
+        boolean allowed = plot != null && (prop == null
+            ? owner.equals(HousingAccess.owner(plot)) && HousingAccess.canNow(plugin,plot,player.getUuid(),"housing.structure")
+            : HousingCustody.canNow(plugin,plot,player.getUuid(),owner,HousingCustody.placementCapability(prop)));
         if(!allowed){player.sendMessage(Message.raw(owner.kind()==Owner.Kind.PLAYER?"Stand on your personal plot to place this item.":"Stand on a guild plot where your role allows this item to be placed."));return null;}
         return plot;
     }

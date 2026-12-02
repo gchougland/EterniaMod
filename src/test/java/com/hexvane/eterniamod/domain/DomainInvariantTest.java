@@ -131,6 +131,28 @@ class DomainInvariantTest {
         assertFalse(guilds.can(member,guild,boost));
     }
 
+    @Test void guildStationPlacementNeedsBothModuleAndInventoryAccess() {
+        UUID leader = account("Leader"), member = account("Installer");
+        var guilds = services.guilds();
+        UUID guild = guilds.create(leader,"Growers","create").id();
+        guilds.acceptInvite(member,guilds.invite(leader,member));
+        var module = new com.hexvane.eterniamod.prop.PropDefinition().withPresentation("Crop Plot","generator");
+        var decoration = new com.hexvane.eterniamod.prop.PropDefinition();
+        var owner = Owner.guild(guild);
+        String place = com.hexvane.eterniamod.housing.HousingCustody.placementCapability(module);
+        String reserve = com.hexvane.eterniamod.housing.HousingCustody.RESERVE;
+        guilds.defineRole(leader,new GuildService.Role("installer","Installer",45,Set.of(place)));
+        guilds.assignRole(leader,member,"installer");
+        assertTrue(guilds.canNow(member,guild,place));
+        assertFalse(com.hexvane.eterniamod.housing.HousingCustody.allows(owner,null,owner,
+            guilds.can(member,guild,place),guild,guilds.can(member,guild,reserve)));
+        guilds.defineRole(leader,new GuildService.Role("installer","Installer",45,Set.of(place,reserve)));
+        assertTrue(com.hexvane.eterniamod.housing.HousingCustody.allows(owner,null,owner,
+            guilds.can(member,guild,place),guild,guilds.can(member,guild,reserve)));
+        assertFalse(guilds.canNow(member,guild,com.hexvane.eterniamod.housing.HousingCustody.placementCapability(decoration)));
+        assertFalse(guilds.can(member,guild,GuildService.COLLECT_STATIONS));
+    }
+
     @Test void collectingGoodsDoesNotGrantBuildingOrBoosting() {
         UUID leader = account("Leader"), member = account("Collector"), plot = UUID.randomUUID();
         var guilds = services.guilds();

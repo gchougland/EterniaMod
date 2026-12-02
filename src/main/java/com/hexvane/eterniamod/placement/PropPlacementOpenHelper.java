@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.placement;
 
+import com.hexvane.eterniamod.housing.HousingCustody;
 import com.hexvane.eterniamod.EterniaModConstants;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.hub.EterniaWorldRegistries;
@@ -71,7 +72,7 @@ public final class PropPlacementOpenHelper {
             return null;
         }
         var custody=com.hexvane.eterniamod.housing.HousingAccess.owner(plot);
-        if (!com.hexvane.eterniamod.housing.HousingCustody.can(plugin,plot,playerUuid,custody,com.hexvane.eterniamod.housing.HousingCustody.PLACE)) {
+        if (!HousingCustody.canNow(plugin,plot,playerUuid,custody,HousingCustody.placementCapability(def))) {
             playerRef.sendMessage(Message.translation("eterniamod_common.eterniamod.common.notYourPlot"));
             return null;
         }

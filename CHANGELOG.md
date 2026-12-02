@@ -4,7 +4,7 @@
 
 ### Added
 
-- Guild leaders can choose who boosts production stations and who collects their goods. Both permissions are separate from decorating.
+- Guild leaders can choose who places production stations, who boosts them and who collects their goods. Placing a guild module also requires access to the guild build inventory.
 
 - Earn free titles by defeating their listed creatures. Kills already in your Records count when you sign in.
 

@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.placement;
 
+import com.hexvane.eterniamod.housing.HousingCustody;
 import com.hexvane.eterniamod.domain.Owner;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.Rotation;
 import com.hypixel.hytale.server.core.universe.world.World;
@@ -34,7 +35,7 @@ public final class PropPlacementSession implements PrefabPreviewCacheHolder {
             previewRevision = revision;
             previewExpires = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
             previewAccess = com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(plugin.getServices(), () ->
-                plugin.getServices().batch(() -> com.hexvane.eterniamod.housing.HousingCustody.can(plugin,snapshot,actor,owner,"housing.prop.place")
+                plugin.getServices().batch(() -> HousingCustody.can(plugin,snapshot,actor,owner,HousingCustody.placementCapability(definition))
                     && (!"addition".equals(definition.getCategory()) || com.hexvane.eterniamod.housing.HousingAccess.can(plugin,snapshot,actor,"housing.addition"))
                     && (!"guild_waygate".equals(definition.getId()) || com.hexvane.eterniamod.runtime.GuildWaygate.canPlace(plugin,snapshot,owner))))
                 .exceptionally(failure -> false);

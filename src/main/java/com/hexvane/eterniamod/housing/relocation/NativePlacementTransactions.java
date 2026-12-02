@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.housing.relocation;
 
+import com.hexvane.eterniamod.housing.HousingCustody;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.*;
 import com.hexvane.eterniamod.hub.*;
@@ -169,12 +170,13 @@ public final class NativePlacementTransactions {
         var packed=plugin.getServices().batch(()->{
         requireActive(plugin,plot);
         if(!house&&catalogId.equals("guild_waygate")&&!com.hexvane.eterniamod.runtime.GuildWaygate.canPlace(plugin,plot,custodyOwner))throw new IllegalStateException("Place this portal on its guild estate with Guild Waygate unlocked.");
-        if(!com.hexvane.eterniamod.housing.HousingAccess.can(plugin,plot,actor,house?"housing.structure":"housing.prop.place"))throw new IllegalStateException("Housing permission required");
         var definition=house?null:plugin.getPropCatalog().get(catalogId);
+        if(!house && definition==null)throw new IllegalStateException("Unknown decoration");
+        if(house && !com.hexvane.eterniamod.housing.HousingAccess.can(plugin,plot,actor,"housing.structure"))throw new IllegalStateException("Housing permission required");
         if(definition!=null && "addition".equals(definition.getCategory()) && !com.hexvane.eterniamod.housing.HousingAccess.can(plugin,plot,actor,"housing.addition"))
             throw new IllegalStateException("You need permission to place additions.");
         if(house&&!custodyOwner.equals(owner))throw new IllegalStateException("House unlock must belong to the property owner");
-        if(!house)com.hexvane.eterniamod.housing.HousingCustody.require(plugin,plot,actor,custodyOwner,com.hexvane.eterniamod.housing.HousingCustody.PLACE);
+        if(!house)HousingCustody.require(plugin,plot,actor,custodyOwner,HousingCustody.placementCapability(definition));
         if(house&&(!plugin.getServices().ownership().owns(owner,content)||plot.hasBuilding()))throw new IllegalStateException("House unlock required and only one house may be placed");
         if (packedInstance != null) return plugin.getServices().provenance().find(packedInstance)
             .filter(i -> custodyOwner.equals(i.owner()) && content.equals(i.contentId()) && "PACKED".equals(i.state()))

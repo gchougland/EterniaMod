@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.placement;
 
+import com.hexvane.eterniamod.housing.HousingCustody;
 import com.hexvane.eterniamod.hub.HubPlotFootprint;
 import com.hexvane.eterniamod.hub.HubPlotRecord;
 import com.hexvane.eterniamod.prefab.PrefabResolveUtil;
@@ -31,7 +32,7 @@ public final class PropPlacementValidator {
     public static String preview(World world,HubPlotRecord plot,UUID playerUuid,Vector3i previewSignAnchor,Rotation prefabYaw,PropDefinition def){return validateInternal(world,plot,playerUuid,previewSignAnchor,prefabYaw,def,true);}
     private static String validateInternal(World world,HubPlotRecord plot,UUID playerUuid,Vector3i previewSignAnchor,Rotation prefabYaw,PropDefinition def,boolean preview){
         var plugin = com.hexvane.eterniamod.EterniaModPlugin.get();
-        if (plugin == null || !(preview?com.hexvane.eterniamod.housing.HousingAccess.previewCan(plugin,plot,playerUuid,"housing.prop.place"):com.hexvane.eterniamod.housing.HousingAccess.can(plugin,plot,playerUuid,"housing.prop.place"))) {
+        if (plugin == null || !com.hexvane.eterniamod.housing.HousingAccess.canNow(plugin,plot,playerUuid,HousingCustody.placementCapability(def))) {
             return "notYourPlot";
         }
         if(def.getId().equals("guild_waygate")&&!com.hexvane.eterniamod.runtime.GuildWaygate.canPlace(plugin,plot,com.hexvane.eterniamod.housing.HousingAccess.owner(plot),preview))return "notYourPlot";

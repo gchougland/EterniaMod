@@ -9,6 +9,10 @@ import java.util.UUID;
 public final class HousingCustody {
     private HousingCustody() {}
     public static final String PLACE="housing.prop.place",PACK="housing.prop.pack",RESERVE="inventory.reserve_for_build";
+    public static String placementCapability(com.hexvane.eterniamod.prop.PropDefinition definition) {
+        return com.hexvane.eterniamod.placement.HexPlacement.isGenerator(definition)
+            ? com.hexvane.eterniamod.domain.GuildService.PLACE_STATIONS : PLACE;
+    }
     public static boolean allows(Owner property,UUID attachedGuild,Owner custody,boolean plotPermission,UUID currentGuild,boolean reservePermission){
         if(property==null||custody==null||!plotPermission)return false;
         if(custody.kind()==Owner.Kind.PLAYER)return custody.equals(property);
