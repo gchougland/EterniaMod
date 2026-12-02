@@ -138,6 +138,8 @@ public final class SeasonService extends DomainSupport {
     }
     /** Requirements and rewards are immutable; quest display text can be revised. */
     public void register(Definition definition){
+        require(definition.rewards().stream().noneMatch(r -> PlaytestService.HERALD_TITLE.equals(r.contentId())),
+            INVALID_INPUT, "Herald is reserved for approved creators. Choose another season reward.");
         store.transaction(tx->{Map<String,String> encoded=encode(definition);var previous=tx.find("season_definition",definition.id);
             if(previous.isPresent()) {
                 // Normalize fields absent from older definitions;

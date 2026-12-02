@@ -39,6 +39,31 @@ class PlaytestServiceTest {
         assertFalse(ownership.owns(other, PlaytestService.HERALD_TITLE));
     }
 
+    @Test void seasonAndOrdinaryGrantsCannotMakeAnApprovedCreator() {
+        services.welcomePlayer(tester, "Player");
+        var owner = Owner.player(tester);
+        var reward = new SeasonService.Reward(SeasonService.Track.FREE, 1, 0, PlaytestService.HERALD_TITLE,
+            OwnershipService.Kind.UNLOCK, 1);
+        var pass = new SeasonService.Definition("eternia:test", "Test", List.of(1L), List.of(reward), List.of());
+        assertThrows(DomainException.class, () -> services.seasons().register(pass));
+        assertThrows(DomainException.class, () -> services.ownership().grant(new OwnershipService.GrantRequest(
+            PlaytestService.heraldReceipt(owner.key()), owner, reward.contentId(), reward.kind(), 1, null)));
+        assertFalse(services.ownership().owns(owner, reward.contentId()));
+        // A title awarded by an older catalog entry is not evidence of staff approval.
+        store.transaction(tx -> {
+            tx.save("grant", DomainSupport.key("old-season"), 0, Map.of("owner", owner.key(),
+                "content", reward.contentId(), "kind", "UNLOCK", "quantity", "1", "available", "1",
+                "until", "", "revoked", "false", "receipt", "old-season"));
+            return null;
+        });
+        assertTrue(services.ownership().owns(owner, reward.contentId()));
+        assertThrows(DomainException.class, () -> services.creatorCodes().issue(tester, 1));
+        services.ownership().grantCreatorTitle(tester);
+        assertDoesNotThrow(() -> services.creatorCodes().issue(tester, 1));
+        services.ownership().revokeSource(PlaytestService.heraldReceipt(owner.key()));
+        assertThrows(DomainException.class, () -> services.creatorCodes().issue(tester, 1));
+    }
+
     @Test void guestRedemptionKeepsTheOriginalCreatorAndCannotSpendAUseTwice() {
         services.welcomePlayer(tester, "Creator");
         services.welcomePlayer(early, "Viewer");

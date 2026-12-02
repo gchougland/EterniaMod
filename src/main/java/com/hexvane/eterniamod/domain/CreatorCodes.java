@@ -22,7 +22,7 @@ public final class CreatorCodes extends DomainSupport {
         require(uses > 0, INVALID_INPUT, "Choose at least one use.");
         String code = ids.get().toString().replace("-", "").toUpperCase(Locale.ROOT);
         return store.transaction(tx -> {
-            require(ownership.ownsIn(tx, Owner.player(creator), PlaytestService.HERALD_TITLE),
+            require(ownership.approvedCreator(tx, creator),
                 INVALID_INPUT, "That creator needs the Herald title first.");
             tx.save(CODES, key(code), 0, fields("creator", creator, "remaining", uses));
             return code;

@@ -23,11 +23,20 @@ public final class OwnershipService extends DomainSupport {
         Owner owner = Owner.player(player);
         return store.transaction(tx -> {
             row(tx, "account", player.toString());
-            return grantIn(tx, new GrantRequest(PlaytestService.heraldReceipt(owner.key()), owner,
+            return recordGrant(tx, new GrantRequest(PlaytestService.heraldReceipt(owner.key()), owner,
                 PlaytestService.HERALD_TITLE, Kind.UNLOCK, 1, null));
         });
     }
     Grant grantIn(TransactionalStore.Transaction tx,GrantRequest r) {
+        require(!PlaytestService.HERALD_TITLE.equals(r.contentId()), FORBIDDEN, "Only staff can award the Herald title to an approved creator.");
+        return recordGrant(tx, r);
+    }
+    boolean approvedCreator(TransactionalStore.Transaction tx, UUID creator) {
+        var owner = Owner.player(creator);
+        return tx.find("grant", key(PlaytestService.heraldReceipt(owner.key())))
+            .filter(row -> matches(row, owner, PlaytestService.HERALD_TITLE) && usable(row)).isPresent();
+    }
+    private Grant recordGrant(TransactionalStore.Transaction tx,GrantRequest r) {
         var data=fields("owner",r.owner.key(),"content",r.contentId,"kind",r.kind,"quantity",r.quantity,"until",r.validUntil);
         boolean fresh=receipt(tx,"grant_receipt",r.receipt,data);String id=key(r.receipt);
         if(fresh)tx.save("grant",id,0,fields("owner",r.owner.key(),"content",r.contentId,"kind",r.kind,"quantity",r.quantity,"available",r.quantity,"until",r.validUntil,"revoked",false,"receipt",r.receipt));
