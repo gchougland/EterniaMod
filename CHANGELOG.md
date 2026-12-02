@@ -128,6 +128,8 @@
 
 ### Fixed
 
+- Packing a plot uses less temporary memory when saving changes to its terrain.
+
 - You can pack your whole plot from the Journal even when nobody is nearby to keep its land loaded.
 
 - Packing a plot no longer waits for unrelated plots to finish saving their ground.

@@ -373,7 +373,7 @@ public final class NativeRelocationCoordinator {
             var current=store.save(operation+"-property.json",b,cells,store.capture(world,b,mask,known,true,true));
             for(var item:instances){var placed=store.load(new SnapshotFiles.Saved(item.nativeData().get("after"),item.nativeData().get("afterHash")));try{NativeDecorativeEntities.requireIdentity(placed.document(),current.document(),item.id());}catch(IllegalStateException moved){plugin.getLogger().atWarning().log("Plot pack: %s for %s; packing it as it is",moved.getMessage(),item.id());}}
             var baseline=fitBaseline(plot,savedGround,b,cells,current,instances,operation);
-            BsonDocument personal=current.document().clone();BsonArray returned=new BsonArray();
+            BsonDocument personal=current.document();BsonArray returned=new BsonArray();
             for(var item:instances)if(!item.owner().equals(owner)) {
                 if(item.owner().kind()!=Owner.Kind.GUILD)throw new IllegalStateException("Property contains foreign player-owned content");
                 var before=store.load(new SnapshotFiles.Saved(item.nativeData().get("before"),item.nativeData().get("beforeHash")));
@@ -390,6 +390,7 @@ public final class NativeRelocationCoordinator {
                     if(overlaps(before.bounds(),otherBefore.bounds()))throw new IllegalStateException("Overlapping player/guild objects require ownership review");
                 }
                 var guildBefore=store.save(operation+"-guild-"+item.id()+"-before.json",before.bounds(),cells,onlyCapturedCells(before.document(),changed));
+                if(personal==current.document())personal=personal.clone();
                 replaceRegion(personal,b,guildBefore);
                 NativeDecorativeEntities.filterInstances(personal,item.id(),false);
                 returned.add(new BsonDocument("instance",new BsonString(item.id().toString())).append("snapshot",new BsonString(reference(guildSnapshot.file()))));
@@ -635,8 +636,46 @@ public final class NativeRelocationCoordinator {
         }catch(Throwable failure){if(started)NativePlacementTransactions.lock(plugin,operation);throw new IllegalStateException(started?"Restore locked for recovery; destination snapshot retained":"Packed plot remains safe: "+failure.getMessage(),failure);}
     }
     private static boolean overlaps(NativeSnapshotStore.Bounds a,NativeSnapshotStore.Bounds b){return a.minX()<b.maxX()&&b.minX()<a.maxX()&&a.minY()<b.maxY()&&b.minY()<a.maxY()&&a.minZ()<b.maxZ()&&b.minZ()<a.maxZ();}
-    static BsonDocument difference(BsonDocument current,BsonDocument baseline){var result=current.clone();var original=index(baseline.getArray("blocks"));var fluids=index(baseline.getArray("fluids",new BsonArray()));var currentFluids=index(current.getArray("fluids",new BsonArray()));var changed=new BsonArray();var changedFluids=new BsonArray();for(var v:current.getArray("blocks")){var d=v.asDocument();String key=key(d);if(!d.equals(original.get(key))||!Objects.equals(fluids.get(key),currentFluids.get(key))){changed.add(d);if(currentFluids.containsKey(key))changedFluids.add(currentFluids.get(key));}}result.put("blocks",changed);result.put("fluids",changedFluids);return result;}
-    static BsonDocument onlyCapturedCells(BsonDocument source,BsonDocument mask){var keys=index(mask.getArray("blocks")).keySet();var result=source.clone();for(String type:List.of("blocks","fluids")){var selected=new BsonArray();for(var value:source.getArray(type,new BsonArray()))if(keys.contains(key(value.asDocument())))selected.add(value);result.put(type,selected);}return result;}
+    /** Retain metadata and field order without copying large tables that the caller replaces. */
+    private static BsonDocument copyWithoutCells(BsonDocument source) {
+        var metadata = new BsonDocument();
+        source.forEach((field,value) -> metadata.put(field,
+            field.equals("blocks") || field.equals("fluids") ? new BsonArray() : value));
+        return metadata.clone();
+    }
+
+    static BsonDocument difference(BsonDocument current,BsonDocument baseline) {
+        var original=index(baseline.getArray("blocks"));
+        var oldFluids=index(baseline.getArray("fluids",new BsonArray()));
+        var newFluids=index(current.getArray("fluids",new BsonArray()));
+        var changed=new BsonArray();
+        var changedFluids=new BsonArray();
+        for(var value:current.getArray("blocks")){
+            var block=value.asDocument();
+            String cell=key(block);
+            var fluid=newFluids.get(cell);
+            if(!block.equals(original.get(cell)) || !Objects.equals(oldFluids.get(cell),fluid)){
+                changed.add(block);
+                if(fluid!=null)changedFluids.add(fluid);
+            }
+        }
+        var result=copyWithoutCells(current);
+        result.put("blocks",changed);
+        result.put("fluids",changedFluids);
+        return result;
+    }
+
+    static BsonDocument onlyCapturedCells(BsonDocument source,BsonDocument mask) {
+        var keys=index(mask.getArray("blocks")).keySet();
+        var result=copyWithoutCells(source);
+        for(String type:List.of("blocks","fluids")){
+            var selected=new BsonArray();
+            for(var value:source.getArray(type,new BsonArray()))
+                if(keys.contains(key(value.asDocument())))selected.add(value);
+            result.put(type,selected);
+        }
+        return result;
+    }
     static void requireSameBlocks(BsonDocument actual,BsonDocument expected,BsonDocument mask){requireSameBlocks(actual,expected,mask,null);}
     /**
      * Refuses when a block an object placed was replaced since. A block switching between its own states (a door
@@ -681,7 +720,41 @@ public final class NativeRelocationCoordinator {
     static void overlay(BsonDocument base,BsonDocument overlay){var cells=index(base.getArray("blocks"));var fluids=index(base.getArray("fluids",new BsonArray()));for(var v:overlay.getArray("blocks")){var d=v.asDocument();cells.put(key(d),d);fluids.remove(key(d));}for(var v:overlay.getArray("fluids",new BsonArray())){var d=v.asDocument();fluids.put(key(d),d);}base.put("blocks",new BsonArray(new ArrayList<>(cells.values())));base.put("fluids",new BsonArray(new ArrayList<>(fluids.values())));if(overlay.containsKey("entities"))base.put("entities",overlay.getArray("entities"));else base.remove("entities");}
     private static Map<String,BsonValue> index(BsonArray cells){Map<String,BsonValue> map=new TreeMap<>();for(var v:cells)map.put(key(v.asDocument()),v);return map;}
     private static String key(BsonDocument d){return d.getInt32("x").getValue()+","+d.getInt32("y").getValue()+","+d.getInt32("z").getValue();}
-    private static BsonDocument boundsIn(NativeSnapshotStore.Snapshot full,NativeSnapshotStore.Bounds region){var result=full.document().clone();for(String type:List.of("blocks","fluids")){var selected=new BsonArray();for(var v:result.getArray(type,new BsonArray())){var d=v.asDocument();int x=full.bounds().minX()+d.getInt32("x").getValue(),y=full.bounds().minY()+d.getInt32("y").getValue(),z=full.bounds().minZ()+d.getInt32("z").getValue();if(region.contains(x,y,z)){d=d.clone();d.put("x",new BsonInt32(x-region.minX()));d.put("y",new BsonInt32(y-region.minY()));d.put("z",new BsonInt32(z-region.minZ()));selected.add(d);}}result.put(type,selected);}if(result.containsKey("entities")){var selected=new BsonArray();for(var value:result.getArray("entities")){var holder=com.hypixel.hytale.server.core.universe.world.storage.EntityStore.REGISTRY.deserialize(value.asDocument());var p=holder.getComponent(com.hypixel.hytale.server.core.modules.entity.component.TransformComponent.getComponentType()).getPosition();double x=full.bounds().minX()+p.x,y=full.bounds().minY()+p.y,z=full.bounds().minZ()+p.z;if(region.contains(x,y,z)){p.set(x-region.minX(),y-region.minY(),z-region.minZ());selected.add(com.hypixel.hytale.server.core.universe.world.storage.EntityStore.REGISTRY.serialize(holder));}}if(selected.isEmpty())result.remove("entities");else result.put("entities",selected);}return result;}
+    private static BsonDocument boundsIn(NativeSnapshotStore.Snapshot full,NativeSnapshotStore.Bounds region) {
+        var result=copyWithoutCells(full.document());
+        var bounds=full.bounds();
+        for(String type:List.of("blocks","fluids")){
+            var selected=new BsonArray();
+            for(var value:full.document().getArray(type,new BsonArray())){
+                var cell=value.asDocument();
+                int x=bounds.minX()+cell.getInt32("x").getValue();
+                int y=bounds.minY()+cell.getInt32("y").getValue();
+                int z=bounds.minZ()+cell.getInt32("z").getValue();
+                if(!region.contains(x,y,z))continue;
+                var moved=cell.clone();
+                moved.put("x",new BsonInt32(x-region.minX()));
+                moved.put("y",new BsonInt32(y-region.minY()));
+                moved.put("z",new BsonInt32(z-region.minZ()));
+                selected.add(moved);
+            }
+            result.put(type,selected);
+        }
+        if(result.containsKey("entities")){
+            var selected=new BsonArray();
+            var registry=com.hypixel.hytale.server.core.universe.world.storage.EntityStore.REGISTRY;
+            for(var entity:result.getArray("entities")){
+                var holder=registry.deserialize(entity.asDocument());
+                var position=holder.getComponent(com.hypixel.hytale.server.core.modules.entity.component.TransformComponent.getComponentType()).getPosition();
+                double x=bounds.minX()+position.x,y=bounds.minY()+position.y,z=bounds.minZ()+position.z;
+                if(!region.contains(x,y,z))continue;
+                position.set(x-region.minX(),y-region.minY(),z-region.minZ());
+                selected.add(registry.serialize(holder));
+            }
+            if(selected.isEmpty())result.remove("entities");
+            else result.put("entities",selected);
+        }
+        return result;
+    }
     private static void replaceRegion(BsonDocument full,NativeSnapshotStore.Bounds bounds,NativeSnapshotStore.Snapshot replacement){
         var shifted=replacement.document().clone();
         for(String type:List.of("blocks","fluids"))for(var v:shifted.getArray(type,new BsonArray())){var d=v.asDocument();d.put("x",new BsonInt32(d.getInt32("x").getValue()+replacement.bounds().minX()-bounds.minX()));d.put("y",new BsonInt32(d.getInt32("y").getValue()+replacement.bounds().minY()-bounds.minY()));d.put("z",new BsonInt32(d.getInt32("z").getValue()+replacement.bounds().minZ()-bounds.minZ()));}
