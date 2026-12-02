@@ -18,6 +18,26 @@ public final class DiscoveryService extends DomainSupport {
         public Evidence {Objects.requireNonNull(worldId);Objects.requireNonNull(world);Objects.requireNonNull(nativeBlockId);}
     }
     public record Result(boolean firstCollection,String discoveryId,Reward reward,String sourceReceipt) {}
+    public record Found(String discovery,String world,String content,long quantity,java.time.Instant at) {}
+
+    /** Existing reward definitions include retired caches that have ever been collected. Look up just this player's receipts. */
+    public List<Found> history(UUID player) {
+        return store.transaction(tx -> {
+            var keys = tx.scan("discovery_reward").stream()
+                .map(row -> key("discovery:" + row.key() + ":" + player)).toList();
+            var found = new ArrayList<Found>();
+            for (int start = 0; start < keys.size(); start += 128) {
+                var claims = tx.findAll("discovery_claim",keys.subList(start,Math.min(start + 128,keys.size())));
+                for (var row : claims.values()) {
+                    if (player.toString().equals(row.value("player")))
+                        found.add(new Found(row.value("discovery"),row.value("world"),row.value("content"),
+                            row.number("quantity"),java.time.Instant.parse(row.value("at"))));
+                }
+            }
+            found.sort(Comparator.comparing(Found::at).reversed().thenComparing(Found::discovery));
+            return List.copyOf(found);
+        });
+    }
     private final OwnershipService ownership;
     DiscoveryService(TransactionalStore store,Clock clock,Supplier<UUID> ids,OwnershipService ownership){super(store,clock,ids);this.ownership=ownership;}
     public Result redeem(UUID actor,Definition definition,Evidence evidence) {

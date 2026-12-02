@@ -91,6 +91,10 @@ public final class StatsRuntime implements AutoCloseable {
     public BossCatalog bosses() { return bosses; }
     StatsService servicesStats() { return services.stats(); }
 
+    CompletableFuture<List<com.hexvane.eterniamod.domain.DiscoveryService.Found>> discoveries(UUID player) {
+        return read(() -> services.discoveries().history(player));
+    }
+
     private record BoardRead(long started, CompletableFuture<List<String>> rows) {}
     private final Map<String, BoardRead> boards = new ConcurrentHashMap<>();
 

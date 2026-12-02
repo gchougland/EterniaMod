@@ -26,6 +26,7 @@ public final class StatsPage extends EterniaInteractiveCustomUIPage<ChoicePage.D
     private final String name;
     private final BossCatalog catalog;
     private volatile StatsView.Model model;
+    private boolean loadingDiscoveries;
 
     private StatsPage(PlayerRef viewer, UUID target, String name, BossCatalog catalog) {
         super(viewer, CustomPageLifetime.CanDismissOrCloseThroughInteraction, ChoicePage.Data.CODEC);
@@ -62,6 +63,8 @@ public final class StatsPage extends EterniaInteractiveCustomUIPage<ChoicePage.D
     @Override public void build(Ref<EntityStore> ref, UICommandBuilder commands, UIEventBuilder events, Store<EntityStore> store) {
         commands.append(StatsView.DOCUMENT);
         bindHome(events);
+        commands.set("#Discoveries.Visible",self);
+        if (self) events.addEventBinding(CustomUIEventBindingType.Activating, "#Discoveries", new EventData().append("Action", "discoveries"), false);
         events.addEventBinding(CustomUIEventBindingType.Activating, "#Leaders", new EventData().append("Action", "leaders"), false);
         apply(commands, StatsView.commands(model, catalog, WorldDisplayNames::name));
         events.addEventBinding(CustomUIEventBindingType.Activating, "#Close", new EventData().append("Action", "Close"), false);
@@ -83,6 +86,7 @@ public final class StatsPage extends EterniaInteractiveCustomUIPage<ChoicePage.D
         store.getExternalData().getWorld().execute(() -> {
             if (isDismissed() || !ref.isValid()) return;
             if ("Close".equals(data.action)) { close(); return; }
+            if ("discoveries".equals(data.action) && self) { openDiscoveries(ref,store); return; }
             if ("leaders".equals(data.action)) {
                 LeaderboardPage.open(ref, store, playerRef, false, (r,s) -> open(r, s, playerRef, target, name));
                 return;
@@ -92,6 +96,35 @@ public final class StatsPage extends EterniaInteractiveCustomUIPage<ChoicePage.D
                 try { com.hexvane.eterniamod.socialui.SocialUiBootstrap.openJournal(ref, store, playerRef, com.hexvane.eterniamod.socialui.EterniaServicesPage.Section.valueOf(data.action.substring(4))); }
                 catch (IllegalArgumentException unknown) { /* not a Journal section */ }
             }
+        });
+    }
+
+    private void openDiscoveries(Ref<EntityStore> ref, Store<EntityStore> store) {
+        var runtime = StatsRuntime.active();
+        if (runtime == null || loadingDiscoveries) return;
+        var world = store.getExternalData().getWorld();
+        loadingDiscoveries = true;
+        runtime.discoveries(playerRef.getUuid()).whenComplete((found,failure) -> {
+            if (!world.isAlive()) return;
+            world.execute(() -> {
+                if (!ref.isValid() || isDismissed()) return;
+                loadingDiscoveries = false;
+                if (failure != null) { playerRef.sendMessage(Message.raw("Your discoveries could not be loaded. Try again.")); return; }
+                var rows = new java.util.ArrayList<ChoicePage.Choice>();
+                for (var entry : found) {
+                    String cache = com.hexvane.eterniamod.ui.UiPresentation.friendlyId(entry.discovery());
+                    String reward = com.hexvane.eterniamod.ui.UiPresentation.contentName(entry.content());
+                    String date = java.time.format.DateTimeFormatter.ofPattern("MMM d, uuuu",java.util.Locale.ENGLISH)
+                        .withZone(java.time.ZoneOffset.UTC).format(entry.at());
+                    rows.add(new ChoicePage.Choice(cache + " · " + WorldDisplayNames.name(entry.world()), "Details",
+                        (r,s) -> ChoicePage.open(r,s,playerRef,cache,"Found on " + date + " (UTC). You received " + entry.quantity() + " × " + reward + ".",
+                            List.of(new ChoicePage.Choice("Return to your adventure records","Records",(rr,ss)->open(rr,ss,playerRef,target,name)))),entry.content()));
+                }
+                rows.add(new ChoicePage.Choice("Return to your adventure records","Records",(r,s)->open(r,s,playerRef,target,name)));
+                ChoicePage.open(ref,store,playerRef,"Your discoveries",found.isEmpty()
+                    ? "Explore adventure worlds and use a discovery cache to record your first find."
+                    : "Caches you have collected, starting with the most recent.",rows);
+            });
         });
     }
 

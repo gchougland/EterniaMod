@@ -21,13 +21,20 @@ class DiscoveryTest {
             int first=0;for(var task:tasks)if(task.get())first++;assertEquals(1,first);
         }
         assertEquals(1,services.ownership().available(Owner.player(actor),definition.reward().contentId()));
-        UUID other=account(services);assertTrue(services.discoveries().redeem(other,definition,evidence(world)).firstCollection());
+        UUID other=account(services);
+        assertTrue(services.discoveries().history(other).isEmpty());
+        assertEquals(List.of(definition.id()),services.discoveries().history(actor).stream().map(DiscoveryService.Found::discovery).toList());
+        assertTrue(services.discoveries().redeem(other,definition,evidence(world)).firstCollection());
     }
     @Test void restartAndWorldReplacementDoNotResetAStableDiscovery(){
         Path file=directory.resolve("discoveries.data");UUID actor,originalWorld=UUID.randomUUID();
         try(var store=new LocalFileStore(file)){var services=new EterniaServices(store);actor=account(services);assertTrue(services.discoveries().redeem(actor,definition,evidence(originalWorld)).firstCollection());}
         try(var store=new LocalFileStore(file)){var services=new EterniaServices(store);assertFalse(services.discoveries().redeem(actor,definition,evidence(UUID.randomUUID())).firstCollection());assertEquals(1,services.ownership().available(Owner.player(actor),definition.reward().contentId()));
-            assertEquals(originalWorld.toString(),store.transaction(tx->tx.scan("discovery_claim").getFirst().value("worldUuid")));}
+            assertEquals(originalWorld.toString(),store.transaction(tx->tx.scan("discovery_claim").getFirst().value("worldUuid")));
+            var found=services.discoveries().history(actor);
+            assertEquals(1,found.size());
+            assertEquals(definition.reward().contentId(),found.getFirst().content());
+            assertEquals("adventure",found.getFirst().world());}
     }
     @Test void movedCopiedOrReplacedMarkerAndCreativeModeCannotMint(){
         var services=new EterniaServices(new InMemoryStore());UUID actor=account(services),world=UUID.randomUUID();
