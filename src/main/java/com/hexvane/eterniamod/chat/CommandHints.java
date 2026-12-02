@@ -96,7 +96,7 @@ final class CommandHints {
                 // Many of Eternia's commands take a player's name as plain text, which suggests nothing. Offer the
                 // players online, as the game does for its own player arguments.
                 if ((values == null || values.isEmpty()) && arg.getName() != null && arg.getName().toLowerCase(Locale.ROOT).contains("player"))
-                    values = onlineNames(sender);
+                    values = com.hexvane.eterniamod.command.EterniaCommandSuggest.visibleOtherPlayerNames(sender);
                 for (String value : values == null ? List.<String>of() : values) {
                     if (value == null || value.isBlank() || !startsWith(value, partial)) continue;
                     hints.add(new Hint(path + value + " ", path + value, describe(arg.getDescription())));
@@ -111,14 +111,6 @@ final class CommandHints {
             usage = Message.raw(usage(named, command.getRequiredArguments().stream().map(arg -> arg.getName()).toList(),
                 !command.getVariantCommands().isEmpty()));
         return new Result(List.copyOf(hints), usage);
-    }
-
-    /** Everyone online except the sender, by name. */
-    private static List<String> onlineNames(CommandSender sender) {
-        java.util.UUID self = sender instanceof com.hypixel.hytale.server.core.universe.PlayerRef player ? player.getUuid() : null;
-        return com.hypixel.hytale.server.core.universe.Universe.get().getPlayers().stream()
-            .filter(player -> !player.getUuid().equals(self)).map(com.hypixel.hytale.server.core.universe.PlayerRef::getUsername)
-            .sorted(String.CASE_INSENSITIVE_ORDER).toList();
     }
 
     /** A short usage line: the command as typed, then each argument it takes; in brackets when it can be left out. */

@@ -24,7 +24,9 @@ public final class WhisperCommand extends AbstractPlayerCommand {
     private static final WorkerPools.Key<ExecutorService> WORK = new WorkerPools.Key<>("Whispers",
         () -> new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(64),
             Thread.ofPlatform().daemon().name("eternia-whispers").factory()));
-    private final RequiredArg<String> player = withRequiredArg("player", "Online player name", EterniaArgTypes.ONLINE_PLAYER_NAME);
+    private final RequiredArg<String> player = withRequiredArg("player", "Online player name", ArgTypes.STRING)
+        .suggest((sender, partial, count, result) -> EterniaCommandSuggest.suggestPrefix(
+            result, partial, EterniaCommandSuggest.visibleOtherPlayerNames(sender)));
     private final RequiredArg<String> message = withRequiredArg("message", "Your private message", ArgTypes.GREEDY_STRING);
 
     public WhisperCommand() {
@@ -59,8 +61,7 @@ public final class WhisperCommand extends AbstractPlayerCommand {
                         return;
                     }
                     if (universe.getPlayer(recipient.getUuid()) != recipient
-                        || recipient.getHiddenPlayersManager().isPlayerHidden(sender.getUuid())
-                        || sender.getHiddenPlayersManager().isPlayerHidden(recipient.getUuid())) {
+                        || !EterniaCommandSuggest.visibleToEachOther(sender, recipient)) {
                         sender.sendMessage(Message.raw("That player is unavailable."));
                         return;
                     }

@@ -14,6 +14,19 @@ public final class EterniaCommandSuggest {
 
     private EterniaCommandSuggest() {}
 
+    public static java.util.List<String> visibleOtherPlayerNames(CommandSender sender) {
+        PlayerRef viewer = playerRef(sender);
+        return Universe.get().getPlayers().stream()
+            .filter(candidate -> viewer == null || visibleToEachOther(viewer, candidate))
+            .map(PlayerRef::getUsername).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+    }
+
+    static boolean visibleToEachOther(PlayerRef viewer, PlayerRef candidate) {
+        return !viewer.getUuid().equals(candidate.getUuid())
+            && !viewer.getHiddenPlayersManager().isPlayerHidden(candidate.getUuid())
+            && !candidate.getHiddenPlayersManager().isPlayerHidden(viewer.getUuid());
+    }
+
     public static void suggestPrefix(@Nonnull SuggestionResult result, @Nullable String partial, @Nonnull String... values) {
         suggestPrefix(result, partial, java.util.List.of(values));
     }
