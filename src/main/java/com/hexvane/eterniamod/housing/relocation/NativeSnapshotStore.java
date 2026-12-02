@@ -81,8 +81,27 @@ public final class NativeSnapshotStore {
             timing("read ground", bounds, started);
         }
     }
+    GroundCapture readPackedProperty(World world, Bounds bounds, ColumnMask mask, Set<UUID> instances) {
+        return new GroundCapture(readSelection(world, bounds, mask, instances, true, true));
+    }
+
     record GroundCapture(BlockSelection selection) implements java.util.function.Supplier<BsonDocument> {
         public BsonDocument get() { return encode(selection); }
+
+        boolean sameProperty(GroundCapture previous) {
+            if (!sameGround(previous) || selection.getEntityCount() != previous.selection.getEntityCount()) return false;
+            // Compare by persistent identity: entities at the same position can be enumerated in either order.
+            var originals = new HashMap<UUID,BsonDocument>();
+            previous.selection.forEachEntity(holder -> originals.put(
+                holder.getComponent(com.hypixel.hytale.server.core.entity.UUIDComponent.getComponentType()).getUuid(),
+                EntityStore.REGISTRY.serialize(holder)));
+            boolean[] equal = {true};
+            selection.forEachEntity(holder -> {
+                UUID id = holder.getComponent(com.hypixel.hytale.server.core.entity.UUIDComponent.getComponentType()).getUuid();
+                if (!EntityStore.REGISTRY.serialize(holder).equals(originals.remove(id))) equal[0] = false;
+            });
+            return equal[0] && originals.isEmpty();
+        }
 
         // Ground reads share the same origin and anchor and omit entities and tints. A holder can
         // contain arbitrary component data, so compare its complete serialized contents.

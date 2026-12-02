@@ -87,27 +87,46 @@ final class NativeHexSmoke {
             try { done.complete(exercise(plugin, world)); } catch (Throwable failure) { done.completeExceptionally(failure); }
         });
         var move = done.join();
+        var packGround = plugin.getRelocation().readPackBaseline(move.plot());
+        if ("pack-failure".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            var failed = UUID.randomUUID();
+            var owner = Owner.player(MIRA);
+            var services = plugin.getServices();
+            long credits = services.ownership().available(owner, HousingService.MOVE_CREDIT);
+            NativePlacementTransactions.snapshots(plugin).files().write(failed+"-personal.json", new byte[]{0});
+            try {
+                plugin.getRelocation().packForPlayer(world,move.plot(),failed,packGround,MIRA);
+                throw new IllegalStateException("Expected conflicting snapshot to stop packing");
+            } catch (IllegalStateException failure) {
+                if (!(failure.getCause() instanceof java.io.IOException)) throw failure;
+            }
+            if (services.housing().slot(move.plot()).orElseThrow().state() != HousingService.State.ACTIVE
+                || services.ownership().available(owner,HousingService.MOVE_CREDIT) != credits
+                || services.journal().find(failed).isPresent()) throw new IllegalStateException("A failed pack changed ownership or credit");
+            plugin.getLogger().atInfo().log("ETERNIA_NATIVE_PACK_FAILURE_PASS");
+        }
+        var packedOperation = plugin.getRelocation().packForPlayer(world,move.plot(),move.operation(),packGround,MIRA);
         boolean changeGround = "restore-changed-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"));
         var marker = HexFixtures.centre(lattice, move.cells().cells().getLast(), 12);
         if ("restore-busy-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
-            var busy = plugin.getRelocation().prepareRestore(move.operation(), world, move.cells(), 0);
+            var busy = plugin.getRelocation().prepareRestore(packedOperation, world, move.cells(), 0);
             var edits = new java.util.concurrent.atomic.AtomicInteger();
             try {
                 plugin.getRelocation().commitPrepared(world, busy, ready -> {
                     if (!ChunkSectionBlockUtil.setBlock(world, marker.x, marker.y + edits.getAndIncrement(), marker.z,
                         BlockType.getAssetMap().getAsset("Rock_Stone_Brick"), 0)) throw new IllegalStateException("Could not change busy destination");
-                    plugin.getRelocation().restoreCells(world, MIRA, Owner.player(MIRA), move.operation(), move.cells(), 0, HousingRules.Scope.PUBLIC, ready);
+                    plugin.getRelocation().restoreCells(world, MIRA, Owner.player(MIRA), packedOperation, move.cells(), 0, HousingRules.Scope.PUBLIC, ready);
                     return null;
                 });
                 throw new IllegalStateException("Restore should have stopped while the ground kept changing");
             } catch (NativeRelocationCoordinator.GroundChanged expected) {
                 var slot = plugin.getServices().housing().slot(move.plot()).orElseThrow();
-                if (slot.state() != HousingService.State.PACKED || !move.operation().equals(slot.operationId()))
+                if (slot.state() != HousingService.State.PACKED || !packedOperation.equals(slot.operationId()))
                     throw new IllegalStateException("Stopping a busy restore lost custody", expected);
             }
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_RESTORE_BUSY_GROUND_PASS");
         }
-        var prepared = plugin.getRelocation().prepareRestore(move.operation(), world, move.cells(), 0);
+        var prepared = plugin.getRelocation().prepareRestore(packedOperation, world, move.cells(), 0);
         var attempts = new java.util.concurrent.atomic.AtomicInteger();
         plugin.getRelocation().commitPrepared(world, prepared, ready -> {
             int attempt = attempts.getAndIncrement();
@@ -119,7 +138,7 @@ final class NativeHexSmoke {
                 world.getChunkStore().getStore().ensureAndGetComponent(section,
                     com.hypixel.hytale.server.core.universe.world.storage.ChunkStore.REGISTRY.getNonTickingComponentType());
             }
-            plugin.getRelocation().restoreCells(world, MIRA, Owner.player(MIRA), move.operation(), move.cells(), 0, HousingRules.Scope.PUBLIC, ready);
+            plugin.getRelocation().restoreCells(world, MIRA, Owner.player(MIRA), packedOperation, move.cells(), 0, HousingRules.Scope.PUBLIC, ready);
             move.verify().run();
             return null;
         });
@@ -303,7 +322,6 @@ final class NativeHexSmoke {
 
         // Second move: four hexagons back west, onto land the first pack freed.
         UUID second = UUID.randomUUID();
-        plugin.getRelocation().pack(world, services.housing().home(mira).orElseThrow().propertyId(), second, false);
         var back = restored.getCells().translate(new HexCoord(-3, 0));
         return new ReturnMove(second, back, manor, shelf.instanceId(), houseEntities, () -> {
             var home = manager.getPlot(manor);

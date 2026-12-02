@@ -32,6 +32,8 @@ public final class VoluntaryPlotMover implements AutoCloseable {
         NativeRelocationCoordinator.groundReady(propertyId).thenApplyAsync(ignored->{
             var owner=services.batch(()->{
                 var slot=services.housing().slot(propertyId).orElseThrow(()->new IllegalStateException("The original plot is unavailable."));
+                if (slot.state() != HousingService.State.ACTIVE || services.journal().hasHousingLockNow(slot.owner()))
+                    throw new IllegalStateException("An unfinished plot change must finish before you can move.");
                 if(services.ownership().available(slot.owner(),HousingService.MOVE_CREDIT)<1)
                     throw new IllegalStateException("A move credit is required.");
                 return slot.owner();
@@ -80,12 +82,8 @@ public final class VoluntaryPlotMover implements AutoCloseable {
                 return;
             }
             ready.join();
-            var slot=plugin.getServices().housing().slotNow(propertyId).orElseThrow(()->new IllegalStateException("The original plot is unavailable."));
-            if(slot.state()!=HousingService.State.ACTIVE||!owner.equals(slot.owner())||!canMove(owner,actor))
-                throw new IllegalStateException("You cannot move this plot right now.");
-            var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(slot.propertyId());
-            if(plot==null)throw new IllegalStateException("The original plot is unavailable.");
-            if(plugin.getServices().journal().hasHousingLockNow(owner))throw new IllegalStateException("An unfinished plot change needs recovery.");
+            var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(propertyId);
+            if(plot==null || !owner.equals(NativePlacementTransactions.owner(plot))) throw new IllegalStateException("The original plot is unavailable.");
             boolean occupied=false;
             for(var ref:NativeSnapshotStore.entities(world,NativeRelocationCoordinator.bounds(plot),ColumnMask.of(plot.getCells()))){
                 var player=ref.getStore().getComponent(ref,PlayerRef.getComponentType());
@@ -96,15 +94,24 @@ public final class VoluntaryPlotMover implements AutoCloseable {
                 if(attempt==0)actor.sendMessage(Message.raw("Stepping everyone onto the road beside the plot before packing."));
                 scheduler.schedule(()->world.execute(()->step(world,propertyId,actor,operation,attempt+1,thenPlace,prepared)),1,TimeUnit.SECONDS);return;
             }
-            plugin.getRelocation().pack(world,propertyId,operation,false,prepared.ground());pending.remove(propertyId);
-            Owner packedOwner=owner;
-            if(thenPlace){
-                actor.sendMessage(Message.raw("Your plot is packed. Pick the hexagons to set it down on."));
-                var ref=actor.getReference();
-                if(ref!=null&&ref.isValid()){var store=ref.getStore();store.getExternalData().getWorld().execute(()->{if(!ref.isValid())return;
-                    if(plot.isHex())com.hexvane.eterniamod.claimmap.ClaimMapRoutes.restore(plugin,ref,store,actor,packedOwner.kind()==Owner.Kind.GUILD,operation);
-                    else com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin,ref,store,actor,packedOwner.kind()==Owner.Kind.GUILD);});}
-            } else actor.sendMessage(Message.raw("Your plot is packed with everything on it. Set it down again from Home in your Journal."));
+            boolean hex = plot.isHex();
+            CompletableFuture.supplyAsync(() -> plugin.getRelocation().packForPlayer(world,propertyId,operation,prepared.ground(),actor.getUuid()),scheduler)
+                .whenCompleteAsync((packed,failure) -> {
+                    pending.remove(propertyId);
+                    if (failure != null) {
+                        plugin.getLogger().atWarning().withCause(failure).log("Player plot pack failed for %s",propertyId);
+                        var slot = plugin.getServices().housing().slotNow(propertyId);
+                        boolean locked = slot.isPresent() && slot.get().state() == HousingService.State.MOVING;
+                        actor.sendMessage(Message.raw(locked ? "Your plot needs staff help before it can be moved again."
+                            : "Your plot could not be packed. Check that everyone is off the land and try again."));
+                    } else if (thenPlace) {
+                        actor.sendMessage(Message.raw("Your plot is packed. Pick the hexagons to set it down on."));
+                        var ref=actor.getReference();
+                        if(ref!=null&&ref.isValid()){var store=ref.getStore();store.getExternalData().getWorld().execute(()->{if(!ref.isValid())return;
+                            if(hex)com.hexvane.eterniamod.claimmap.ClaimMapRoutes.restore(plugin,ref,store,actor,owner.kind()==Owner.Kind.GUILD,packed);
+                            else com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin,ref,store,actor,owner.kind()==Owner.Kind.GUILD);});}
+                    } else actor.sendMessage(Message.raw("Your plot is packed with everything on it. Set it down again from Home in your Journal."));
+                },world);
         }catch(RuntimeException failure){pending.remove(propertyId);actor.sendMessage(Message.raw(failure.getMessage()==null?"The plot could not be moved.":failure.getMessage()));}
     }
     /**

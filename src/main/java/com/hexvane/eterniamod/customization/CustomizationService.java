@@ -277,7 +277,7 @@ public final class CustomizationService implements AutoCloseable {
                 for(var value:before.document().getArray("blocks")){var c=value.asDocument();int x=b.minX()+c.getInt32("x").getValue(),z=b.minZ()+c.getInt32("z").getValue();if(!plot.containsColumn(x,z))outside.add(CellEdits.key(c));}
                 if(outside.isEmpty())continue;
                 var saved=files.save(UUID.randomUUID()+"-path-outside.json",b,CellEdits.select(before.document(),outside));
-                files.apply(world,saved,b.origin());NativePlacementTransactions.flush(world,b);
+                com.hexvane.eterniamod.placement.PropWork.world(world, () -> { files.apply(world,saved,b.origin()); return null; });NativePlacementTransactions.flush(world,b);
             }catch(Exception e){plugin.getLogger().atWarning().withCause(e).log("Could not put back the path outside plot %s",plot.getPlotId());}
         }
     }

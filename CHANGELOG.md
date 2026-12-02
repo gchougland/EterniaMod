@@ -133,6 +133,7 @@
 - Setting down a packed plot now waits for a nearby save to finish before trying again.
 - Your packed plot and its destination load in the background, along with the furnishings for their new spot. If the terrain changes while your plot is being set down, the game checks it again and saves the changes in the background.
 - Setting down a packed plot now applies just the blocks and fluids you brought with it.
+- Packing a plot now saves its terrain and furnishings in the background and checks for changes before clearing the land.
 - The local example village now claims four hexagons for its guild hall.
 - Saving and loading dry land during a plot move takes less processing time.
 - The server can find your plot during a move or retried claim even while other data is being saved.
