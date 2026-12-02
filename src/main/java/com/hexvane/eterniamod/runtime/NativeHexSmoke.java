@@ -82,11 +82,17 @@ final class NativeHexSmoke {
             cropOnNeighboringHex(plugin, world);
             return;
         }
-        var done = new CompletableFuture<Void>();
+        var done = new CompletableFuture<ReturnMove>();
         world.execute(() -> {
-            try { exercise(plugin, world); done.complete(null); } catch (Throwable failure) { done.completeExceptionally(failure); }
+            try { done.complete(exercise(plugin, world)); } catch (Throwable failure) { done.completeExceptionally(failure); }
         });
-        done.join();
+        var move = done.join();
+        var prepared = plugin.getRelocation().prepareRestore(move.operation(), world, move.cells(), 0);
+        PropWork.world(world, () -> {
+            plugin.getRelocation().restoreCells(world, MIRA, Owner.player(MIRA), move.operation(), move.cells(), 0, HousingRules.Scope.PUBLIC, prepared);
+            move.verify().run();
+            return null;
+        });
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_HEX_PASS: hex claims, masked baselines, pack beside an overlapping neighbour, destination list, same shape restore, grown baseline, second move, road strand check");
     }
 
@@ -144,7 +150,9 @@ final class NativeHexSmoke {
             throw new IllegalStateException("Packing the Crop Plot did not restore the surface grass block");
     }
 
-    private static void exercise(EterniaModPlugin plugin, World world) throws Exception {
+    private record ReturnMove(UUID operation, PlotCells cells, Runnable verify) {}
+
+    private static ReturnMove exercise(EterniaModPlugin plugin, World world) throws Exception {
         world.getWorldConfig().setSpawningNPC(false);
         world.getWorldConfig().setBlockTicking(false);
         var services = plugin.getServices();
@@ -241,13 +249,14 @@ final class NativeHexSmoke {
         UUID second = UUID.randomUUID();
         plugin.getRelocation().pack(world, services.housing().home(mira).orElseThrow().propertyId(), second, false);
         var back = restored.getCells().translate(new HexCoord(-3, 0));
-        plugin.getRelocation().restoreCells(world, MIRA, mira, second, back, 0, HousingRules.Scope.PUBLIC);
-        var home = manager.getPlot(manor);
-        if (home == null || !back.equals(home.getCells()) || home.getBuilding().getAnchorX() != house.x || !entityIds(world, home).equals(decorations))
-            throw new IllegalStateException("Second move of the grown plot did not return everything");
-        if (ChunkSectionBlockUtil.blockId(world, markX, 1, markZ) != markerId) throw new IllegalStateException("Second move changed the neighbour's hexagon");
-        if (services.housing().home(mira).orElseThrow().state() != HousingService.State.ACTIVE || !services.journal().unfinished().isEmpty())
-            throw new IllegalStateException("Hex moves left unfinished work");
+        return new ReturnMove(second, back, () -> {
+            var home = manager.getPlot(manor);
+            if (home == null || !back.equals(home.getCells()) || home.getBuilding().getAnchorX() != house.x || !entityIds(world, home).equals(decorations))
+                throw new IllegalStateException("Second move of the grown plot did not return everything");
+            if (ChunkSectionBlockUtil.blockId(world, markX, 1, markZ) != markerId) throw new IllegalStateException("Second move changed the neighbour's hexagon");
+            if (services.housing().home(mira).orElseThrow().state() != HousingService.State.ACTIVE || !services.journal().unfinished().isEmpty())
+                throw new IllegalStateException("Hex moves left unfinished work");
+        });
     }
 
     private static void grow(EterniaModPlugin plugin, World world, Owner owner, HubPlotRecord plot, HexCoord added) {
