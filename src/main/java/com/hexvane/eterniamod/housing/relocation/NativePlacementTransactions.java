@@ -265,15 +265,21 @@ public final class NativePlacementTransactions {
         }
         var mutationStarted = new AtomicBoolean();
         try {
-            world(world, () -> {
+            java.util.function.Supplier<Void> apply = () -> {
                 validateWorld.run();
                 if (!before.document().equals(nativeStore.capture(world,bounds,ColumnMask.of(cells),Set.of(),true,false)))
                     throw new IllegalStateException("The placement area changed.");
                 mutationStarted.set(true);
-                nativeStore.apply(world,after,bounds.origin());
-                nativeStore.verify(world,after,bounds.origin(),Set.of(instance),true);
+                try {
+                    nativeStore.apply(world,after,bounds.origin());
+                    nativeStore.verify(world,after,bounds.origin(),Set.of(instance),true);
+                } catch (NativeSnapshotStore.StorageBusy busy) {
+                    throw new IllegalStateException("The land started saving during placement", busy);
+                }
                 return null;
-            });
+            };
+            if (world.isInThread()) apply.get();
+            else com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, apply);
             flush(world,bounds);
             var data=Map.of("before",before.file().reference(),"beforeHash",before.file().sha256(),"after",after.file().reference(),"afterHash",after.file().sha256(),"kind",house?"HOUSE":"PROP","catalog",catalogId,"yaw",yaw.name(),"placedAt",Long.toString(System.currentTimeMillis()));
             long revision = op.revision();

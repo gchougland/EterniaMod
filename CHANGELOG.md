@@ -132,6 +132,8 @@
 
 ### Fixed
 
+- Placing a decoration now waits for a brief terrain save and checks the spot again before setting it down.
+
 - The production tracker now reflects changes to guild station access on its next refresh.
 
 - Working at a guild station now checks your role as soon as you use it. Stations on a plot being recovered stay locked.

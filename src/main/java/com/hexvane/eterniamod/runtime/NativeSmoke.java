@@ -170,10 +170,22 @@ public final class NativeSmoke {
             for (int i = 0; i < 3; i++) {
                 long start = System.nanoTime();
                 UUID packedInstance = original;
+                boolean savingDuringCheck = i == 0;
+                var checks = new java.util.concurrent.atomic.AtomicInteger();
                 var instance = underStorageContention(plugin,world,actor,property, () ->
                     com.hexvane.eterniamod.placement.PropPlacementCommit.placeOnPlot(plugin,world,manager,plot,
                         plot.snapshot(),actor,plugin.getPropCatalog().get(id),new Vector3i(20,2,20),Rotation.None,
-                        buffer,owner,packedInstance,() -> world.getEntityStore().getStore().assertThread()));
+                        buffer,owner,packedInstance,() -> {
+                            world.getEntityStore().getStore().assertThread();
+                            if (savingDuringCheck && checks.getAndIncrement() == 0) {
+                                var chunk = com.hexvane.eterniamod.world.ChunkSectionBlockUtil.worldChunkIfInMemory(world,20,20);
+                                if (!chunk.isSaving()) {
+                                    chunk.setSaving(true);
+                                    CompletableFuture.delayedExecutor(100, TimeUnit.MILLISECONDS, world).execute(() -> chunk.setSaving(false));
+                                }
+                            }
+                        }));
+                if (savingDuringCheck && checks.get() < 2) throw new IllegalStateException("Placement did not recheck after a chunk save");
                 long placed = System.nanoTime();
                 if (original != null && !original.equals(instance)) throw new IllegalStateException("Repeated placement minted another shelf");
                 original = instance;
