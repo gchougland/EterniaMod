@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- Torren now explains that you can start a guild on your own. His estate menu shows how many members you need to claim land.
+
 - Open a guild member’s role list and choose More roles to see every role you can give them.
 
 - The first item appears as soon as you collect a station haul. Stations also tell you when an upgrade is still in progress.

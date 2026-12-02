@@ -894,7 +894,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                     : new Tile("Find a guild", "Start a guild or accept an invitation.", "guild", "nav:GUILD", true));
                 tiles.add(new Tile("Guild estate", "Claim and furnish your guild's estate, roads and waygate.", "charter", "external:GUILD_HOUSING", false));
                 if (member) tiles.add(new Tile("Notice board", "Guild notices and pinned plans.", "board", "guild_board", false));
-                yield View.desk("Strength in numbers. Five members can claim a guild estate together.", tiles);
+                yield View.desk(guildEstateGuidance(), tiles);
             }
             case BROKER -> View.desk("Buying, selling or trading? Everything in the market goes through me.", List.of(
                 new Tile("Browse player shops", "Find items listed by players across Eternia.", "market", "nav:SHOP", true),
@@ -1173,9 +1173,14 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         return switch (kind) { case PREFIX_TITLE -> "Prefix title"; case SUFFIX_TITLE -> "Suffix title"; case OUTFIT -> "Outfit"; case WEARABLE -> "Wearable"; case PET -> "Pet"; case MOUNT -> "Mount"; };
     }
 
+    private static String guildEstateGuidance() {
+        var plugin = com.hexvane.eterniamod.EterniaModPlugin.get();
+        return com.hexvane.eterniamod.hexplots.HexPlotSettings.current().guildEstateGuidance(plugin != null && plugin.getRuntimeConfig().local());
+    }
+
     private View guildView(Input input) {
         var membership = services.guilds().membership(actor);
-        if (membership.isEmpty()) return new View("Find your guild", "Create a guild, or press Accept invite to join the guild that invited you. Five current members are needed to claim a guild house plot.",
+        if (membership.isEmpty()) return new View("Find your guild", "Create a guild, or press Accept invite to join the guild that invited you. " + guildEstateGuidance(),
             List.of(Row.info("Guilds provide shared housing, roles, trading shortcuts and member conveniences.")), new String[] {"Guild name", "Invitation code", ""},
             buttons("Create guild", "guild_create", "Accept invite", "guild_accept", "Refresh", "refresh"), null);
         UUID guild = membership.get().guildId();

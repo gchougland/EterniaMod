@@ -134,7 +134,11 @@ class HexClaimRulesTest {
         var land = land(Map.of());
         Set<HexCoord> flower = Set.copyOf(HexCoord.disk(new HexCoord(0, 2), 1));
         var settings = HexPlotSettings.DEFAULTS;
+        var configured = HexPlotSettings.parse(new java.io.StringReader("{\"GuildEstateMembers\":7}"));
         var solo = new HexClaimRules.Candidate(HexClaimRules.Kind.GUILD_ESTATE, false, 1, false, false);
+        assertEquals(7, HexClaimRules.claim(land, solo, flower, Set.of(), configured).count());
+        assertTrue(configured.guildEstateGuidance(false).contains("7 members, including the leader"));
+        assertTrue(configured.guildEstateGuidance(true).contains("as soon as you start a guild"));
         assertEquals(HexClaimRules.Reason.MEMBERS, HexClaimRules.claim(land, solo, flower, Set.of(), settings).reason());
         assertEquals(3, HexClaimRules.claim(land, solo, flower, Set.of(), settings).count(), "a guild needs three members");
         var trio = new HexClaimRules.Candidate(HexClaimRules.Kind.GUILD_ESTATE, false, 3, false, false);

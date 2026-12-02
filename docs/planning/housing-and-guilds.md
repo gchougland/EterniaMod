@@ -65,7 +65,7 @@ All claims require the housing world, a loaded and valid build region, no overla
 | Claim kind | Required anchor | Public road proximity | Who may use it as a new anchor? |
 | --- | --- | --- | --- |
 | Ordinary personal | Gap ≤ 5 to a public hub portal footprint **or** an established ordinary personal plot in a portal-reachable public component | Gap ≤ 5 to a public road corridor | Any eligible player once its main house is active and its public component is portal-reachable |
-| Guild root | Portal gap ≤ 240, five members at first claim, valid public road connector proposal | Root can be away from current roads; the connector is part of commissioning the root | Current members of this guild once its house is active |
+| Guild root | Portal gap ≤ 240, three members at first claim by default (including the leader), valid public road connector proposal | Root can be away from current roads; the connector is part of commissioning the root | Current members of this guild once its house is active |
 | Guild-attached personal | Gap ≤ 5 to this guild's active root **or** a connected, established member plot in this guild neighborhood | No public-road proximity requirement | Current members of this guild, only while connected to its active root |
 
 Use explicit `PUBLIC`, `GUILD_ROOT`, and `GUILD_ATTACHED` claim modes. A member's ordinary public plot remains public and does not gain an eviction dependency just because its owner joined a guild. Switching an existing public plot to guild-attached mode requires a preview of changed anchoring/departure consequences and explicit confirmation.

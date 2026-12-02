@@ -75,6 +75,16 @@ public record HexPlotSettings(
         }
     }
 
+    public int requiredGuildMembers(boolean localTesting) {
+        return localTesting ? 1 : guildEstateMembers;
+    }
+
+    public String guildEstateGuidance(boolean localTesting) {
+        int members = requiredGuildMembers(localTesting);
+        return members == 1 ? "You can claim your first estate as soon as you start a guild."
+            : "Your guild leader can claim your first estate once your guild has " + members + " members, including the leader.";
+    }
+
     /** Fallback when the data file is missing or unreadable (coin priced); the shipped HexPlots.json prices hexagons in Crowns. */
     public static final HexPlotSettings DEFAULTS = new HexPlotSettings(44, 28, defaultShapes(), 7, 19, 0, 0, 1000, 24, 2, 5, 3);
 

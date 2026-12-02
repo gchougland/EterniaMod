@@ -200,7 +200,7 @@ public final class HexClaimRules {
         }
         switch (candidate.kind()) {
             case GUILD_ESTATE -> {
-                int needed = candidate.localTesting() ? 1 : settings.guildEstateMembers();
+                int needed = settings.requiredGuildMembers(candidate.localTesting());
                 if (candidate.guildMembers() < needed) return Result.of(Reason.MEMBERS, needed);
                 if (candidate.guildHasEstate()) return Result.of(Reason.GUILD_SLOT);
                 return set.stream().anyMatch(land::frontage) ? Result.of(Reason.ALLOWED) : Result.of(Reason.ROAD);
