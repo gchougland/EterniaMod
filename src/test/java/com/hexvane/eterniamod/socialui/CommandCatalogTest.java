@@ -63,4 +63,11 @@ class CommandCatalogTest {
             assertFalse(CommandCatalog.shown(CommandCatalog.ENTRIES, group, "").isEmpty(), group.name());
         for (var entry : CommandCatalog.ENTRIES) assertTrue(entry.typed().startsWith("/"), entry.typed());
     }
+
+    @Test void registeredCommandsAndTheirChatAliasesFindTheSamePermittedEntry() {
+        var permitted = java.util.List.of(entry("/e c party"), entry("/e c server"), entry("/home"));
+        for (String query : java.util.List.of("/e c p", "/e chat party", "/ETERNIA chat P", "eternia c party"))
+            assertEquals(java.util.List.of(entry("/e c party")), CommandCatalog.shown(permitted, CommandCatalog.Group.TRAVEL, query));
+        assertTrue(CommandCatalog.shown(permitted, CommandCatalog.Group.TRAVEL, "/e c g").isEmpty());
+    }
 }

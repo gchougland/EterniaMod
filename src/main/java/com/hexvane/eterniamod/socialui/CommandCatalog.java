@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.socialui;
 
+import com.hexvane.eterniamod.chat.ChatChannel;
 import com.hypixel.hytale.server.core.command.system.AbstractCommand;
 import com.hypixel.hytale.server.core.command.system.CommandManager;
 import com.hypixel.hytale.server.core.command.system.CommandSender;
@@ -98,7 +99,20 @@ public final class CommandCatalog {
     public static List<Entry> shown(List<Entry> entries, Group group, String search) {
         String query = search == null ? "" : search.strip().toLowerCase(Locale.ROOT);
         if (query.isEmpty()) return entries.stream().filter(entry -> entry.group == group).toList();
-        return entries.stream().filter(entry -> (entry.typed + " " + entry.does + " " + entry.group.label).toLowerCase(Locale.ROOT).contains(query)).toList();
+        String command = registeredSearch(query);
+        return entries.stream().filter(entry -> (entry.typed + " " + entry.does + " " + entry.group.label).toLowerCase(Locale.ROOT).contains(query)
+            || String.join(" ", entry.path).startsWith(command)).toList();
+    }
+
+    private static String registeredSearch(String query) {
+        String[] words = query.replaceFirst("^/", "").split("\\s+");
+        if (words[0].equals("e")) words[0] = "eternia";
+        if (words[0].equals("eternia") && words.length >= 2) {
+            if (words[1].equals("c")) words[1] = "chat";
+            if (words[1].equals("chat") && words.length == 3)
+                words[2] = ChatChannel.parse(words[2]).map(ChatChannel::id).orElse(words[2]);
+        }
+        return String.join(" ", words);
     }
 
     /**
