@@ -778,10 +778,12 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         return switch (request.section) {
             case GREETER -> new View("Welcome to Eternia", "I'm Prowl. Build a home, find your people, and explore at your own pace.", List.of(
                 Row.info("Travel to the housing world and type /e claim. Pick a green hexagon beside a road and confirm your claim. Your first house hexagon is free."),
-                Row.info("Stand on your plot and press O. Open Home, then Houses. Pick a starter house and choose Place to position it inside your house hexagon."),
-                Row.info("For your free production hexagon, open Home and choose Add a hexagon. Select Production and confirm a green hexagon beside your plot. Open Modules in Home to place your Crop Plot there."),
+                Row.info("Type /home to return to your plot. Stand inside your house hexagon and press O to open your Journal. Choose Home, then Houses. On your starter house, choose Place to see a preview."),
+                Row.info("Use the arrows to position your house and rotate it to face the road. Choose Place when you are happy with the preview. If you choose Walk around, press your Journal key (default O) or type /e housing to reopen the placement controls."),
+                Row.info("For your free production hexagon, open Home and choose Add a hexagon. Pick a green hexagon beside your plot. Choose Add production hexagon, then Yes, add it."),
+                Row.info("Stand on your production hexagon. In Home, open Modules and choose Place on the Crop Plot."),
                 Row.info("Your starter house, mailbox and first plot move are free."),
-                Row.info("Guilds share a house and can grow a neighborhood of member plots."),
+                Row.info("Your personal plot is yours. Talk to Torren Ironbough about claiming a separate estate for your guild."),
                 Row.info("Select a Season Pass and earn progress through normal play. Old seasons never expire."),
                 Row.info("Bramble Hearthleaf helps with plots and homes. Torren Ironbough handles guilds. Nima Quicktail runs the market. Varek Dawnmantle keeps the Season Passes at the Gatehouse."),
                 Row.info("Press O any time to open your Journal: guild, quests, seasons and your collection. Read mail at the mailbox on your plot.")),
@@ -798,7 +800,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 });
                 rows.add(Row.info("Move credits available: " + services.ownership().available(Owner.player(actor), HousingService.MOVE_CREDIT)));
                 rows.add(Row.info("Press O any time to reopen your Journal. Choose Home, then Houses to place your starter house."));
-                rows.add(Row.info("To grow crops, open Home and choose Add a hexagon. Select Production and claim a green hexagon beside your plot. Your first production hexagon is free."));
+                rows.add(Row.info("To grow crops, open Home and choose Add a hexagon. Pick a green hexagon beside your plot, choose Add production hexagon, then Yes, add it. Your first production hexagon is free."));
                 rows.add(Row.info("Stand on your production hexagon. In Home, choose Modules, find the Crop Plot and choose Place. Use the station to work by hand and collect what it makes."));
                 rows.add(Row.info("Your Crop Plot grows crops and your Mine Shaft produces ore while you are online in any world. When a station fills up, collect its goods to make room for more."));
                 rows.add(Row.info("Each time you work a station by hand, you get extra goods and it produces 1% more for the rest of the day. Each station has its own daily limit."));

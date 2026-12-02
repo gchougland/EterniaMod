@@ -110,7 +110,7 @@
 
 - Dialogue choices light up when the speaker finishes. Choose Show full text to read the whole line right away.
 
-- Prowl and Bramble now explain how to claim your first hexagon, place a house and add a production hexagon.
+- Prowl and Bramble explain how to claim your first hexagons. Prowl also shows you how to preview your house and reopen its placement controls.
 
 - Shop previews, placement controls, and the background behind menus now use less graphics memory.
 - Party members are told in chat when someone joins, leaves, is removed or becomes the leader.
