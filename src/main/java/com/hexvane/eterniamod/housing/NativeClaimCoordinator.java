@@ -491,8 +491,7 @@ public final class NativeClaimCoordinator {
         var lattice=plugin.getInfrastructure().world(world.getName()).flatMap(HousingInfrastructure.WorldPlan::hexLattice).orElse(null);
         if(plot==null||lattice==null)return onWorld(world,()->{var done=HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_PLOT));tell(player,done);return done;});
         UUID actor=player.getUuid();
-        return onWorld(world,()->loadGround(world,lattice.bounds(cell))).thenCompose(f->f)
-            .thenCompose(v->PropWork.submit(actor,plot,()->{
+        return PropWork.submit(actor,plot,()->{
                 List<Runnable> checks=new ArrayList<>(1);
                 try{
                     var property=plugin.getServices().housing().property(plot).orElse(null);
@@ -500,11 +499,17 @@ public final class NativeClaimCoordinator {
                     var slot=property.slot();
                     if(slot.revision()!=quotedRevision)return refusedExpansion(HexClaimRules.Reason.CHANGED);
                     var owner=slot.owner();
-                    boolean mayRead=owner.kind()==Owner.Kind.GUILD
-                        ? plugin.getServices().guilds().can(actor,owner.id(),"housing.resize") : actor.equals(owner.id());
+                    if(owner.kind()==Owner.Kind.GUILD) {
+                        if(!plugin.getServices().guilds().can(actor,owner.id(),"housing.resize"))return guildSaleDenied(plot);
+                    } else if(!actor.equals(owner.id()))return refusedExpansion(HexClaimRules.Reason.OUTSIDE);
                     var location=property.location();
-                    var ground=mayRead&&location!=null&&world.getName().equals(location.worldId())
-                        ?NativeRelocationCoordinator.readSaleBaseline(plugin,plot,location.cells(),cell):null;
+                    if(slot.state()!=HousingService.State.ACTIVE)return refusedExpansion(HexClaimRules.Reason.RECOVERY);
+                    if(location==null||!location.isHex()||!world.getName().equals(location.worldId()))
+                        return refusedExpansion(HexClaimRules.Reason.NO_PLOT);
+                    if(!location.cells().contains(cell))return refusedExpansion(HexClaimRules.Reason.OUTSIDE);
+                    var loading=PropWork.world(world,()->loadGround(world,lattice.bounds(cell)));
+                    var ground=NativeRelocationCoordinator.readSaleBaseline(plugin,plot,location.cells(),cell);
+                    loading.join();
                     return PropWork.world(world,()->sellCellNow(world,actor,plot,cell,operation,quotedRevision,checks::add,ground));
                 }
                 catch(RuntimeException failure){
@@ -515,13 +520,17 @@ public final class NativeClaimCoordinator {
                     for(var check:checks)try{check.run();}
                     catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Restored ground verification failed for sold hexagon %s of plot %s",cell,plot);}
                 }
-            }))
+            })
             .thenApplyAsync(done->{tell(player,done);return done;},world)
             .exceptionallyAsync(error->{
                 plugin.getLogger().atWarning().withCause(error).log("Could not start sale of hexagon %s on plot %s",cell,plotId);
                 var done=HexCommitResult.failed(HexPlotText.plots("sell.failed","Your hexagon could not be sold just now. Nothing was charged. Try again in a moment."),plotId);
                 tell(player,done);return done;
             },world);
+    }
+
+    private static HexCommitResult guildSaleDenied(UUID plot) {
+        return HexCommitResult.failed(HexPlotText.plots("sell.guildRole","Only your guild leader can sell hexagons of the guild estate."),plot.toString());
     }
 
     /** World thread. The synchronous sale: who may shrink the plot, pack what stands on the hexagon, restore its ground, commit. */
@@ -542,7 +551,7 @@ public final class NativeClaimCoordinator {
         HexClaimRules.Kind kind;
         if(owner.kind()==Owner.Kind.GUILD) {
             if(!services.guilds().can(actor,owner.id(),"housing.resize"))
-                return HexCommitResult.failed(HexPlotText.plots("sell.guildRole","Only your guild leader can sell hexagons of the guild estate."),plotId.toString());
+                return guildSaleDenied(plotId);
             kind=HexClaimRules.Kind.GUILD_ESTATE;
         } else {
             if(!actor.equals(plot.getOwnerUuid()))return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.OUTSIDE));
