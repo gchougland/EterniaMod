@@ -329,12 +329,31 @@ class PlotOwnershipTest {
         var neighbours = start.neighbors().stream().filter(c -> c.r() != 0).toList();
         var wrongKind = services.housing().expandPlot(me, home.propertyId(), neighbours.get(0), home.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CONTEXT, me, 500L, mira, RankRewards.PRODUCTION_HEX);
         assertEquals(HexClaimRules.Reason.CROWNS, wrongKind.result().reason(), "a house hexagon voucher does not pay for a production hexagon");
-        var house = services.housing().expandPlot(me, home.propertyId(), neighbours.get(0), home.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CONTEXT, me, 500L, mira, RankRewards.HOUSE_HEX);
+        var house = services.housing().expandPlot(me, home.propertyId(), neighbours.get(0), home.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CONTEXT, me, 500L, mira, RankRewards.HOUSE_HEX, "", 0);
         assertTrue(house.ok(), house.result().message());
         assertEquals(0, house.charged());
         assertEquals(0, services.ownership().available(me, RankRewards.HOUSE_HEX));
         services.housing().completeExpansion(home.propertyId(), services.journal().unfinished().stream().filter(o -> o.kind().equals("EXPAND")).findFirst().orElseThrow().id());
         assertEquals(0, services.housing().paidPrice(home.propertyId(), neighbours.get(0)), "selling it later gives no Crowns back");
+    }
+
+    @Test void aMissingVoucherCannotTurnAConfirmedFreeExpansionIntoAPaidPurchase() {
+        UUID player = account("Mira", 1000);
+        Owner owner = Owner.player(player);
+        var home = activate(claim(owner, freeCell(), owner, player));
+        var cells = services.housing().property(home.propertyId()).orElseThrow().location().cells();
+        var next = cells.cells().getFirst().neighbors().stream().filter(c -> c.r() != 0).findFirst().orElseThrow();
+        UUID operation = UUID.randomUUID();
+        var denied = services.housing().expandPlot(owner, home.propertyId(), next, home.revision(), operation,
+            HexClaimRules.Kind.PUBLIC, CONTEXT, owner, 500, player, RankRewards.HOUSE_HEX, "", 0);
+        assertEquals(HexClaimRules.Reason.PRICE_CHANGED, denied.result().reason());
+        assertEquals(1000, services.premium().balance(player).available());
+        assertEquals(cells, services.housing().property(home.propertyId()).orElseThrow().location().cells());
+        assertTrue(services.journal().find(operation).isEmpty());
+        var approved = services.housing().expandPlot(owner, home.propertyId(), next, home.revision(), operation,
+            HexClaimRules.Kind.PUBLIC, CONTEXT, owner, 500, player, RankRewards.HOUSE_HEX, "", 500);
+        assertTrue(approved.ok());
+        assertEquals(500, services.premium().balance(player).available());
     }
 
     @Test void aGuildPlotVoucherComesFromTheSpender() {

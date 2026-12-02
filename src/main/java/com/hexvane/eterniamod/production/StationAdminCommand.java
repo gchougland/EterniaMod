@@ -42,7 +42,11 @@ public final class StationAdminCommand extends AbstractCommandCollection {
                                    java.util.List<com.hexvane.eterniamod.hexplots.HexCoord> left) {
         if (left.isEmpty()) { player.sendMessage(Message.raw("No hexagon beside this plot could be added.")); return; }
         var cell = left.removeFirst();
-        com.hexvane.eterniamod.claimmap.HexClaimCommits.current().expandPlot(player, world, plot.getPlotId().toString(), cell).whenComplete((done, failure) -> world.execute(() -> {
+        com.hexvane.eterniamod.claimmap.HexClaimCommits.current().expandPlot(player, world, plot.getPlotId().toString(), cell, 0).whenComplete((done, failure) -> world.execute(() -> {
+            if (done != null && done.reason() != null && done.reason().reason() == com.hexvane.eterniamod.hexplots.HexClaimRules.Reason.PRICE_CHANGED) {
+                player.sendMessage(Message.raw("This expansion costs currency. Open the Claim Map to review its price."));
+                return;
+            }
             if (failure != null || done == null || !done.ok()) { addHexagon(plugin, world, player, plot, left); return; }
             var fresh = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin).getPlot(plot.getPlotId());
             var box = fresh.getCells().lattice().bounds(java.util.List.of(cell));

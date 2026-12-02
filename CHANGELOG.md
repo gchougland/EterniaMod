@@ -122,6 +122,8 @@
 
 ### Fixed
 
+- If a hexagon expansion would cost more than you confirmed, the Claim Map asks you to review the new price.
+
 - Adding a hexagon now handles payment in the background. An interrupted expansion keeps your choice of house or production hexagon when it finishes saving.
 
 - The Claim Map shows the selected hexagon's price with your vouchers and free production bonus applied.

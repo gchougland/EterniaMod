@@ -66,6 +66,7 @@ public final class HexClaimRules {
         OWNED("owned", "This hexagon is already part of your plot."),
         TOUCH("touch", "New hexagons must share a side with your plot."),
         CHANGED("changed", "Your plot changed a moment ago. Look again and try once more."),
+        PRICE_CHANGED("priceChanged", "The price changed. Check the new price and confirm again."),
         COINS("coins", "You need {count} coins for this hexagon."),
         CROWNS("crowns", "You need {count} Crowns for this hexagon."),
         OUTSIDE("outside", "This goes on your own plot."),

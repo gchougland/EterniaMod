@@ -221,6 +221,10 @@ public final class NativeClaimCoordinator {
      * on the world thread with a friendly message. Safe to call from any thread.
      */
     public CompletableFuture<HexCommitResult> expandPlot(PlayerRef player,World world,String plotId,HexCoord cell) {
+        return expandPlot(player, world, plotId, cell, Long.MAX_VALUE);
+    }
+
+    public CompletableFuture<HexCommitResult> expandPlot(PlayerRef player,World world,String plotId,HexCoord cell,long maxCharge) {
         Objects.requireNonNull(player);Objects.requireNonNull(world);Objects.requireNonNull(plotId);Objects.requireNonNull(cell);
         UUID operation=UUID.randomUUID();UUID plot=parse(plotId);
         var lattice=plugin.getInfrastructure().world(world.getName()).flatMap(HousingInfrastructure.WorldPlan::hexLattice).orElse(null);
@@ -234,7 +238,7 @@ public final class NativeClaimCoordinator {
         return terraformer.shapeThen(world, request,
             () -> HexLand.view(plugin, world).map(v -> v.isFree(cell) && v.plots().containsKey(plot)).orElse(false),
             outcome -> outcome,
-            outcome -> expandOnWorker(world, actor, plot, cell, operation, outcome),
+            outcome -> expandOnWorker(world, actor, plot, cell, operation, maxCharge, outcome),
             done -> { tell(player, done); return done; }, null)
             .exceptionallyAsync(error->{
                 plugin.getLogger().atWarning().withCause(error).log("Hex expansion did not finish");
@@ -320,7 +324,7 @@ public final class NativeClaimCoordinator {
 
     /** The terraform worker owns the job until the footprint is saved and the journal acknowledges it.
      * No database transaction spans a world callback. */
-    private HexCommitResult expandOnWorker(World world, UUID actor, UUID plotId, HexCoord cell, UUID operation,
+    private HexCommitResult expandOnWorker(World world, UUID actor, UUID plotId, HexCoord cell, UUID operation, long maxCharge,
             com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.Outcome terrain) {
         if (world.isInThread()) throw new IllegalStateException("Expansion storage requires a worker");
         var services = plugin.getServices();
@@ -333,7 +337,7 @@ public final class NativeClaimCoordinator {
         var property = housing.property(plotId).orElse(null);
         if (property == null) return refusedExpansion(HexClaimRules.Reason.NO_PLOT);
         if (property.slot().state() != HousingService.State.ACTIVE) return refusedExpansion(HexClaimRules.Reason.RECOVERY);
-        var charge = onWorld(world, () -> prepareExpansion(world, actor, property, cell, operation)).join();
+        var charge = onWorld(world, () -> prepareExpansion(world, actor, property, cell, operation, maxCharge)).join();
         var payment = services.batch(charge);
         if (!payment.result().ok()) {
             com.hexvane.eterniamod.production.HexRoles.forget(plotId, cell);
@@ -354,7 +358,7 @@ public final class NativeClaimCoordinator {
 
     /** World thread. Capture role, location and rules. The returned function accesses only storage and these values. */
     private java.util.function.Supplier<ExpansionPayment> prepareExpansion(World world, UUID actor, HousingService.Property property,
-            HexCoord cell, UUID operation) {
+            HexCoord cell, UUID operation, long maxCharge) {
         var slot = property.slot();
         UUID plotId = slot.propertyId();
         var plot = EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(plotId);
@@ -397,7 +401,7 @@ public final class NativeClaimCoordinator {
                 return new ExpansionPayment(HexCommitResult.failed(message,plotId.toString()), null);
             }
             String voucher = guildPlot ? null : production ? RankRewards.PRODUCTION_HEX : RankRewards.HOUSE_HEX;
-            var out = services.housing().expandPlot(owner, plotId, cell, slot.revision(), operation, kind, context, owner, price, actor, voucher, roles);
+            var out = services.housing().expandPlot(owner, plotId, cell, slot.revision(), operation, kind, context, owner, price, actor, voucher, roles, maxCharge);
             if (!out.ok()) return new ExpansionPayment(HexCommitResult.refused(out.result()), null);
             var message = out.charged() > 0
                 ? HexPlotText.plots("expand.paid","Your plot grew to {cells} hexagons. {coins} paid.","cells",out.cells().size(),"coins",HexPlotSettings.current().priceText(out.charged()))

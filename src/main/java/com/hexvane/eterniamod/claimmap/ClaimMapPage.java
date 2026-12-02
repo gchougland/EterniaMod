@@ -8,6 +8,7 @@ import com.hexvane.eterniamod.domain.EterniaServices;
 import com.hexvane.eterniamod.domain.Owner;
 import com.hexvane.eterniamod.domain.RankRewards;
 import com.hexvane.eterniamod.hexplots.HexCoord;
+import com.hexvane.eterniamod.hexplots.HexClaimRules;
 import com.hexvane.eterniamod.hexplots.HexLand;
 import com.hexvane.eterniamod.hexplots.HexLandEvents;
 import com.hexvane.eterniamod.hexplots.HexLandView;
@@ -66,6 +67,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private long salePriceRequest;
     private long quotedRevision = -1;
     private long confirmedRevision = -1;
+    private long confirmedExpansionPrice = -1;
     private Account account;
     private long accountRequest;
     private ClaimMapGeometry wanted;
@@ -250,6 +252,10 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                 // Adding a hexagon: the kind the panel shows must be one this plot may still add.
                 if (mode == Mode.EXPAND && roleView(view, situation).blocked()) return;
                 if (!confirming) {
+                    if (mode == Mode.EXPAND) {
+                        confirmedExpansionPrice = situation.knownPrice();
+                        if (confirmedExpansionPrice < 0) return;
+                    }
                     if (mode == Mode.SELL) {
                         if (view.plots().get(plotId).cells().size() != salePrices.size()) { loadSalePrices(); return; }
                         confirmedRevision = quotedRevision;
@@ -257,6 +263,10 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                     confirming = true;
                     result = null;
                 } else {
+                    if (mode == Mode.EXPAND) {
+                        if (situation.knownPrice() < 0) return;
+                        confirmedExpansionPrice = Math.min(confirmedExpansionPrice, situation.knownPrice());
+                    }
                     commit(ref, store, view, cells);
                 }
             }
@@ -290,7 +300,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             if (roles != null) com.hexvane.eterniamod.production.HexRoles.want(addingTo, adding, ClaimMapRoles.picked(roles, adding, addRole, maxHouse()));
         }
         var future = mode == Mode.EXPAND
-            ? commits.expandPlot(playerRef, world, plotId.toString(), cells.iterator().next())
+            ? commits.expandPlot(playerRef, world, plotId.toString(), cells.iterator().next(), confirmedExpansionPrice)
             : mode == Mode.SELL
             ? commits.sellCell(playerRef, world, plotId.toString(), cells.iterator().next(), confirmedRevision)
             : packedOperation != null && mode == Mode.PACKED
@@ -308,6 +318,8 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                 resultOk = done.ok();
             }
             if (!resultOk && adding != null) com.hexvane.eterniamod.production.HexRoles.forget(addingTo, adding);
+            if (adding != null && done != null && done.reason() != null && done.reason().reason() == HexClaimRules.Reason.PRICE_CHANGED)
+                loadAccount(ref, store, view());
             if (mode == Mode.SELL && !resultOk) loadSalePrices();
             if (resultOk && mode == Mode.SELL && view().plots().get(plotId) == null) { close(); return; }
             if (resultOk) {

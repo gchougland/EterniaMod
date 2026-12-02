@@ -458,6 +458,11 @@ public final class HousingService extends DomainSupport {
     }
 
     public HexOutcome expandPlot(Owner owner,UUID propertyId,HexCoord cell,long expectedRevision,UUID operationId,HexClaimRules.Kind kind,HexContext context,Owner payer,long hexagonPrice,UUID actor,String voucher,String roles) {
+        return expandPlot(owner,propertyId,cell,expectedRevision,operationId,kind,context,payer,hexagonPrice,actor,voucher,roles,Long.MAX_VALUE);
+    }
+
+    public HexOutcome expandPlot(Owner owner,UUID propertyId,HexCoord cell,long expectedRevision,UUID operationId,HexClaimRules.Kind kind,HexContext context,Owner payer,long hexagonPrice,UUID actor,String voucher,String roles,long maxCharge) {
+        require(maxCharge >= 0, INVALID_INPUT, "A confirmed price is required.");
         Objects.requireNonNull(cell);Objects.requireNonNull(kind);Objects.requireNonNull(context);
         var outcome=store.transaction(tx->{
             var found=tx.find("housing_slot",propertyId.toString());
@@ -477,6 +482,7 @@ public final class HousingService extends DomainSupport {
             if(!verdict.valid())return HexOutcome.rejected(verdict);
             long price=hexagonPrice>=0?hexagonPrice:context.settings().expansionPrice(location.cells().size());
             if(price>0&&voucher!=null&&payer!=null&&payer.kind()==Owner.Kind.PLAYER&&spendVoucherIn(tx,payer,voucher,"hexplot-expand-voucher:"+operationId)!=null)price=0;
+            if(price>maxCharge)return HexOutcome.rejected(HexClaimRules.Reason.PRICE_CHANGED);
             if(price>0) {
                 require(payer!=null,INVALID_INPUT,"A paid expansion needs a payer");
                 if(context.settings().crownPriced()) {

@@ -34,6 +34,7 @@ reason.limit=Your plot is as large as it can grow.
 reason.owned=This hexagon is already part of your plot.
 reason.touch=New hexagons must share a side with your plot.
 reason.changed=Your plot changed a moment ago. Look again and try once more.
+reason.priceChanged=The price changed. Check the new price and confirm again.
 reason.coins=You need {count} coins for this hexagon.
 reason.crowns=You need {count} Crowns for this hexagon.
 reason.outside=This goes on your own plot.

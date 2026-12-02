@@ -28,7 +28,10 @@ public interface HexClaimCommits {
     CompletableFuture<Result> claimCells(PlayerRef player, World world, PlotCells cells, HexClaimRules.Kind kind);
 
     /** Adds one side sharing cell to the player's plot (or their guild estate when allowed), charging the price. */
-    CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell);
+    default CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell) {
+        return expandPlot(player, world, plotId, cell, Long.MAX_VALUE);
+    }
+    CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge);
 
     /** Sells one hexagon of the player's plot (or their guild estate when allowed) back, refunding its coins. */
     default CompletableFuture<Result> sellCell(PlayerRef player, World world, String plotId, HexCoord cell, long revision) {
@@ -62,8 +65,8 @@ public interface HexClaimCommits {
                 return claim.apply(player, world, cells, kind).thenApply(result);
             }
 
-            @Override public CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell) {
-                return expand.apply(player, world, plotId, cell).thenApply(result);
+            @Override public CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge) {
+                return expand.apply(player, world, plotId, cell, maxCharge).thenApply(result);
             }
         };
     }
@@ -73,7 +76,7 @@ public interface HexClaimCommits {
         HexClaimCommits base = adapt(claim, expand, result);
         return new HexClaimCommits() {
             @Override public CompletableFuture<Result> claimCells(PlayerRef player, World world, PlotCells cells, HexClaimRules.Kind kind) { return base.claimCells(player, world, cells, kind); }
-            @Override public CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell) { return base.expandPlot(player, world, plotId, cell); }
+            @Override public CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge) { return base.expandPlot(player, world, plotId, cell, maxCharge); }
             @Override public CompletableFuture<Result> sellCell(PlayerRef player, World world, String plotId, HexCoord cell, long revision) { return sell.apply(player, world, plotId, cell, revision).thenApply(result); }
         };
     }
@@ -82,7 +85,7 @@ public interface HexClaimCommits {
 
     @FunctionalInterface interface Sell<R> { CompletableFuture<R> apply(PlayerRef player, World world, String plotId, HexCoord cell, long revision); }
 
-    @FunctionalInterface interface Expand<R> { CompletableFuture<R> apply(PlayerRef player, World world, String plotId, HexCoord cell); }
+    @FunctionalInterface interface Expand<R> { CompletableFuture<R> apply(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge); }
 
     final class Holder {
         private static volatile HexClaimCommits current = new Development();
@@ -112,7 +115,7 @@ public interface HexClaimCommits {
             });
         }
 
-        @Override public CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell) {
+        @Override public CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge) {
             return onWorld(world, () -> {
                 var view = HexLand.view(world).orElse(null);
                 if (view == null) return refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_LATTICE));
