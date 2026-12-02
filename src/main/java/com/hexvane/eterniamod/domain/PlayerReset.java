@@ -134,6 +134,13 @@ public final class PlayerReset {
                 // Shared transfers remain immutable. Only replayable personal mint receipts are cleared.
                 for (String ns : List.of("ledger", "ledger_receipt"))
                     removeWhere(tx, ns, r -> "MINT".equals(r.value("kind")) && owner.equals(r.value("to")));
+                remove(tx, "beta_creator_allowance", id);
+                for (var payment : tx.scan("beta_creator_payment")) {
+                    if (!id.equals(payment.value("player"))) continue;
+                    remove(tx, "premium_credit", payment.key());
+                    remove(tx, "premium_credit_state", payment.key());
+                    tx.delete("beta_creator_payment", payment.key(), payment.revision());
+                }
                 String allowance = DomainSupport.key("starting-allowance:" + id);
                 remove(tx, "premium_credit", allowance);
                 remove(tx, "premium_credit_state", allowance);

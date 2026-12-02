@@ -64,6 +64,23 @@ public final class PlaytestService extends DomainSupport {
         });
     }
 
+    /** Tracks beta play money separately from purchases. A retry, a changed amount or a clock rollback cannot pay twice. */
+    public boolean grantCreatorBonus(UUID player, long bonus, boolean weekly) {
+        positive(bonus);
+        var monday = clock.instant().atZone(java.time.ZoneOffset.UTC).toLocalDate()
+            .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+        return store.transaction(tx -> {
+            String id = player.toString();
+            var last = tx.find("beta_creator_allowance", id);
+            if (last.isPresent() && (!weekly || last.get().number("week") >= monday.toEpochDay())) return false;
+            String source = "beta-creator:" + id + ":" + monday;
+            premium.creditIn(tx, player, bonus, source);
+            tx.save("beta_creator_allowance", id, last.map(TransactionalStore.Row::revision).orElse(0L), fields("week", monday.toEpochDay()));
+            tx.save("beta_creator_payment", key(source), 0, fields("player", id));
+            return true;
+        });
+    }
+
     /** What a wipe would remove, without changing anything. */
     public static Report preview(TransactionalStore store) {
         return store.transaction(tx -> {

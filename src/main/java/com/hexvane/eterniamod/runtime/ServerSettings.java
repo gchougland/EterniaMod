@@ -12,7 +12,8 @@ public final class ServerSettings {
     private static final Set<String> KEYS = Set.of(
         "ETERNIA_MODE", "ETERNIA_DATABASE_URL", "ETERNIA_DATABASE_USER", "ETERNIA_DATABASE_PASSWORD",
         "ETERNIA_WEBSITE_URL", "ETERNIA_BRIDGE_ADDRESS", "ETERNIA_BRIDGE_PORT", "ETERNIA_BRIDGE_TOKEN",
-        "ETERNIA_TEBEX_WEBHOOK_SECRET", "ETERNIA_ALPHA", "ETERNIA_STARTING_CROWNS", "ETERNIA_STARTING_COINS");
+        "ETERNIA_TEBEX_WEBHOOK_SECRET", "ETERNIA_ALPHA", "ETERNIA_STARTING_CROWNS", "ETERNIA_STARTING_COINS",
+        "ETERNIA_BETA_CREATORS", "ETERNIA_BETA_CREATOR_ALLOWANCE", "ETERNIA_BETA_CREATOR_BONUS");
     private static final String TEMPLATE = """
         # Eternia server settings. Keep this file private and outside source control.
         # Fill in values after = without surrounding quotes, then stop and start the server.
@@ -36,6 +37,13 @@ public final class ServerSettings {
         ETERNIA_ALPHA=false
         ETERNIA_STARTING_CROWNS=0
         ETERNIA_STARTING_COINS=0
+
+        # Beta creators receive this many EXTRA play Crowns on login. Use off at launch.
+        # Modes: off, once, weekly. Weekly begins on Monday at 00:00 UTC; missed weeks do not accumulate.
+        # Approved players only: comma separated Hytale account UUIDs.
+        ETERNIA_BETA_CREATORS=
+        ETERNIA_BETA_CREATOR_ALLOWANCE=off
+        ETERNIA_BETA_CREATOR_BONUS=0
         """;
 
     private ServerSettings() {}

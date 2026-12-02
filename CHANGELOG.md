@@ -4,6 +4,8 @@
 
 ### Added
 
+- During beta, approved creators can receive extra play Crowns when they sign in.
+
 - Staff can prepare a free beta season pass in the season designer. Players keep their earned beta cosmetics through a playtest reset.
 
 - Mine Shafts store each unlocked ore separately. Select an ore to sell it or upgrade its output, or collect everything at the mine cart.

@@ -45,6 +45,40 @@ class PlaytestServiceTest {
         assertEquals(1, services.ownership().available(owner, lamp.contentId()));
     }
 
+    @Test void onlyApprovedBetaCreatorsReceiveTheBonus() {
+        var env = new java.util.HashMap<>(Map.of("ETERNIA_BETA_CREATORS", tester.toString(),
+            "ETERNIA_BETA_CREATOR_BONUS", "700", "ETERNIA_BETA_CREATOR_ALLOWANCE", "once"));
+        assertTrue(PlaytestSettings.from(env).earnsCreatorBonus(tester));
+        assertFalse(PlaytestSettings.from(env).earnsCreatorBonus(early));
+        env.put("ETERNIA_ALPHA", "true");
+        assertFalse(PlaytestSettings.from(env).earnsCreatorBonus(tester));
+        env.remove("ETERNIA_ALPHA");
+        env.put("ETERNIA_BETA_CREATOR_ALLOWANCE", "off");
+        assertFalse(PlaytestSettings.from(env).earnsCreatorBonus(tester));
+    }
+
+    @Test void weeklyCreatorBonusPaysOnlyOncePerUtcWeekAndResetsWithPlayMoney() {
+        var sunday = new EterniaServices(store, java.time.Clock.fixed(Instant.parse("2026-12-06T23:59:59Z"),
+            java.time.ZoneOffset.UTC), UUID::randomUUID);
+        var monday = new EterniaServices(store, java.time.Clock.fixed(Instant.parse("2026-12-07T00:00:00Z"),
+            java.time.ZoneOffset.UTC), UUID::randomUUID);
+        sunday.welcomePlayer(tester, "Tester");
+        assertTrue(sunday.playtest().grantStartingAllowance(tester, 100, 0));
+        assertTrue(sunday.playtest().grantCreatorBonus(tester, 700, false));
+        assertFalse(sunday.playtest().grantCreatorBonus(tester, 300, true));
+        assertFalse(monday.playtest().grantCreatorBonus(tester, 300, false));
+        assertTrue(monday.playtest().grantCreatorBonus(tester, 300, true));
+        assertFalse(sunday.playtest().grantCreatorBonus(tester, 700, true));
+        assertEquals(1100, monday.premium().balance(tester).available());
+        PlayerReset.queue(monday, "Tester", "Staff");
+        PlayerReset.finish(monday, tester, java.util.Set.of());
+        monday.welcomePlayer(tester, "Tester");
+        assertTrue(monday.playtest().grantCreatorBonus(tester, 300, true));
+        assertEquals(300, monday.premium().balance(tester).available());
+        PlaytestService.wipeForBeta(store, Instant.now());
+        assertEquals(0, monday.premium().balance(tester).available());
+    }
+
     @Test void theStartingAllowanceIsGivenOnceEvenIfTheAmountChanges() {
         services.welcomePlayer(tester, "Tester");
         long coinsBefore = services.economy().balance(Owner.player(tester)).available();
