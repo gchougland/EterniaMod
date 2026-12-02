@@ -26,15 +26,31 @@ $T.@CodexScreen {
       Label #GrantStatus { Anchor: (Height: 72); Text: ""; Style: (FontSize: 16, TextColor: $T.@Primary, RenderBold: true, Wrap: true); }
     }
     $T.@CodexPanel { FlexWeight: 1;
-      Group { Anchor: (Height: 44, Bottom: 14); LayoutMode: Left;
-        $T.@SecondaryTextButton #CatStations { Anchor: (Width: 150, Height: 44, Right: 6); Text: "Stations"; }
-        $T.@SecondaryTextButton #CatDecorations { Anchor: (Width: 170, Height: 44, Right: 6); Text: "Decorations"; }
-        $T.@SecondaryTextButton #CatHousing { Anchor: (Width: 150, Height: 44, Right: 6); Text: "Housing"; }
-        $T.@SecondaryTextButton #CatCollection { Anchor: (Width: 170, Height: 44, Right: 6); Text: "Collection"; }
-        Group { FlexWeight: 1; }
-        Label #GrantCount { Anchor: (Width: 220); Text: ""; Style: (...$T.@MutedStyle, FontSize: 14, HorizontalAlignment: End, VerticalAlignment: Center); }
+      Group { Anchor: (Height: 44, Bottom: 6); LayoutMode: Left;
+        $T.@SecondaryTextButton #CatAll { FlexWeight: 1; Anchor: (Height: 44, Right: 4); Text: "All"; }
+        $T.@SecondaryTextButton #CatStations { FlexWeight: 1; Anchor: (Height: 44, Right: 4); Text: "Stations"; }
+        $T.@SecondaryTextButton #CatDecorations { FlexWeight: 1; Anchor: (Height: 44, Right: 4); Text: "Decorations"; }
+        $T.@SecondaryTextButton #CatHousing { FlexWeight: 1; Anchor: (Height: 44, Right: 4); Text: "Housing"; }
       }
-      Label #GrantTitle { Anchor: (Height: 30, Bottom: 8); Text: ""; Style: (...$T.@SubtitleStyle, FontSize: 20); }
+      Group { Anchor: (Height: 44, Bottom: 6); LayoutMode: Left;
+        $T.@SecondaryTextButton #CatPets { FlexWeight: 1; Anchor: (Height: 44, Right: 4); Text: "Pets"; }
+        $T.@SecondaryTextButton #CatMounts { FlexWeight: 1; Anchor: (Height: 44, Right: 4); Text: "Mounts"; }
+        $T.@SecondaryTextButton #CatWardrobe { FlexWeight: 1; Anchor: (Height: 44, Right: 4); Text: "Wardrobe"; }
+        $T.@SecondaryTextButton #CatOutfits { FlexWeight: 1; Anchor: (Height: 44, Right: 4); Text: "Outfits"; }
+        $T.@SecondaryTextButton #CatTitles { FlexWeight: 1; Anchor: (Height: 44, Right: 4); Text: "Titles"; }
+      }
+      Group { Anchor: (Height: 44, Bottom: 8); LayoutMode: Left;
+        $T.@TextField #SearchText { FlexWeight: 1; Anchor: (Height: 44, Right: 6); PlaceholderText: "Search this tab by name or ID"; MaxLength: 100; }
+        $T.@SecondaryTextButton #Search { Anchor: (Width: 100, Right: 4); Text: "Search"; }
+        $T.@SecondaryTextButton #Clear { Anchor: (Width: 80); Text: "Clear"; }
+      }
+      Group { Anchor: (Height: 44, Bottom: 6); LayoutMode: Left;
+        Label #GrantTitle { FlexWeight: 1; Style: (...$T.@SubtitleStyle, FontSize: 20); }
+        Label #GrantCount { Anchor: (Width: 200); Style: $T.@MutedStyle; }
+        $T.@SecondaryTextButton #Prev { Anchor: (Width: 90); Text: "Back"; }
+        $T.@SecondaryTextButton #Next { Anchor: (Width: 90); Text: "Next"; }
+      }
+      Label #Empty { Anchor: (Height: 36); Text: "No items match this tab and search."; Style: $T.@MutedStyle; }
       Group #GrantRows { FlexWeight: 1; LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle; }
     }
   }

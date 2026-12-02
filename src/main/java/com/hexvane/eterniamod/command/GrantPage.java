@@ -29,58 +29,56 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import com.hexvane.eterniamod.command.GrantCatalog.Entry;
 
 /**
  * The admin's "give content" screen, {@code /e admin give}: a player's name on the left (typed, or picked from who is
- * online), everything that can be given on the right in four lists, one Give button per thing. It records the same
+ * online), a searchable catalog on the right, one Give button per thing. It records the same
  * audited grant as {@code /e admin grant}, without ids, kinds or receipts to type.
  */
 final class GrantPage extends EterniaInteractiveCustomUIPage<GrantPage.Data> {
-    private static final String[] CATEGORIES = {"Stations", "Decorations", "Housing", "Collection"};
-    private static final int ONLINE_SLOTS = 6;
+    private static final List<String> CATEGORIES = List.of("All", "Stations", "Decorations", "Housing", "Pets", "Mounts", "Wardrobe", "Outfits", "Titles");
+    private static final int ONLINE_SLOTS = 6, PAGE_SIZE = 16;
 
-    /** One thing that can be given. */
-    private record Entry(String contentId, String name, OwnershipService.Kind kind) {}
-
-    private String category = "Stations";
-    private String player;
-    private String status = "";
+    private List<Entry> catalog = List.of();
+    private String category = "All", search = "", player, status = "Loading items...";
+    private int page;
 
     private GrantPage(PlayerRef admin) {
         super(admin, CustomPageLifetime.CanDismissOrCloseThroughInteraction, Data.CODEC);
-        this.player = admin.getUsername();
+        player = admin.getUsername();
     }
 
     static void open(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef admin) {
         Player component = store.getComponent(ref, Player.getComponentType());
-        if (component != null) component.getPageManager().openCustomPage(ref, store, new GrantPage(admin));
-    }
-
-    private List<Entry> entries() {
+        if (component == null) return;
+        var menu = new GrantPage(admin);
+        component.getPageManager().openCustomPage(ref, store, menu);
         var plugin = EterniaModPlugin.get();
-        var out = new ArrayList<Entry>();
-        switch (category) {
-            case "Housing" -> plugin.getBuildingCatalog().asMap().keySet().forEach(id -> out.add(entry("eternia:house/" + id, OwnershipService.Kind.UNLOCK)));
-            case "Collection" -> {
-                for (var def : plugin.getServices().collection().definitions())
-                    out.add(new Entry(def.id(), def.name(), def.kind() == CollectionService.Kind.PET ? OwnershipService.Kind.QUANTITY : OwnershipService.Kind.UNLOCK));
-            }
-            default -> {
-                boolean stations = category.equals("Stations");
-                for (var def : plugin.getPropCatalog().asMap().values()) {
-                    if ("generator".equals(def.getCategory()) != stations) continue;
-                    String name = def.getDisplayName() == null || def.getDisplayName().isBlank() ? UiPresentation.contentName("eternia:prop/" + def.getId()) : def.getDisplayName();
-                    out.add(new Entry("eternia:prop/" + def.getId(), name, OwnershipService.Kind.QUANTITY));
-                }
-            }
+        var services = plugin.getServices();
+        var world = store.getExternalData().getWorld();
+        var items = new ArrayList<Entry>();
+        plugin.getBuildingCatalog().asMap().keySet().forEach(id -> {
+            String key = "eternia:house/" + id;
+            items.add(new Entry(key, UiPresentation.contentName(key), OwnershipService.Kind.UNLOCK, "Housing"));
+        });
+        items.add(new Entry(com.hexvane.eterniamod.domain.HousingService.MOVE_CREDIT, "Plot move credit", OwnershipService.Kind.QUANTITY, "Housing"));
+        for (var def : plugin.getPropCatalog().asMap().values()) {
+            String key = "eternia:prop/" + def.getId();
+            String name = def.getDisplayName();
+            items.add(new Entry(key, name == null || name.isBlank() ? UiPresentation.contentName(key) : name,
+                OwnershipService.Kind.QUANTITY, "generator".equals(def.getCategory()) ? "Stations" : "Decorations"));
         }
-        out.sort(Comparator.comparing(Entry::name, String.CASE_INSENSITIVE_ORDER));
-        if (category.equals("Housing")) out.addFirst(new Entry(com.hexvane.eterniamod.domain.HousingService.MOVE_CREDIT,
-            "Plot move credit", OwnershipService.Kind.QUANTITY));
-        return out;
+        SocialUiBootstrap.supply(services, () -> services.collection().definitions()).whenComplete((defs, failure) -> world.execute(() -> {
+            if (!ref.isValid() || menu.isDismissed()) return;
+            if (failure == null) for (var def : defs) items.add(new Entry(def.id(), def.name(),
+                def.kind() == CollectionService.Kind.PET ? OwnershipService.Kind.QUANTITY : OwnershipService.Kind.UNLOCK, GrantCatalog.tab(def.kind())));
+            items.sort(Comparator.comparing(Entry::name, String.CASE_INSENSITIVE_ORDER).thenComparing(Entry::contentId));
+            menu.catalog = List.copyOf(items);
+            menu.status = failure == null ? "" : "Collection unavailable. Reopen the menu to try again.";
+            menu.rebuild();
+        }));
     }
-
-    private static Entry entry(String contentId, OwnershipService.Kind kind) { return new Entry(contentId, UiPresentation.contentName(contentId), kind); }
 
     @Override
     public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
@@ -98,9 +96,16 @@ final class GrantPage extends EterniaInteractiveCustomUIPage<GrantPage.Data> {
             c.set("#Online" + i + ".Text", online.get(i));
             e.addEventBinding(CustomUIEventBindingType.Activating, "#Online" + i, new EventData().append("Action", "Pick:" + online.get(i)), false);
         }
-        List<Entry> entries = entries();
+        c.set("#SearchText.Value", search);
+        List<Entry> results = GrantCatalog.matches(catalog, category, search);
+        int pages = Math.max(1, (results.size() + PAGE_SIZE - 1) / PAGE_SIZE);
+        page = Math.min(page, pages - 1);
+        List<Entry> entries = results.subList(page * PAGE_SIZE, Math.min(results.size(), (page + 1) * PAGE_SIZE));
+        c.set("#Prev.Visible", page > 0);
+        c.set("#Next.Visible", page + 1 < pages);
+        c.set("#Empty.Visible", entries.isEmpty() && !status.equals("Loading items..."));
         c.set("#GrantTitle.TextSpans", Message.raw(category));
-        c.set("#GrantCount.TextSpans", Message.raw(entries.size() + (entries.size() == 1 ? " thing" : " things")));
+        c.set("#GrantCount.TextSpans", Message.raw(results.size() + (results.size() == 1 ? " item" : " items") + (pages > 1 ? "   Page " + (page + 1) + " of " + pages : "")));
         for (int i = 0; i < entries.size(); i++) {
             Entry entry = entries.get(i);
             String selector = "#GrantRows[" + i + "]";
@@ -111,10 +116,16 @@ final class GrantPage extends EterniaInteractiveCustomUIPage<GrantPage.Data> {
             c.setObject(selector + " #RowAction.Anchor", UiAnchors.serviceAction(120));
             c.setObject(selector + ".Anchor", UiAnchors.heightWithBottom(76, 8));
             e.addEventBinding(CustomUIEventBindingType.Activating, selector + " #RowAction",
-                new EventData().append("Action", "Give:" + i).append("@Player", "#GrantPlayer.Value"), false);
+                new EventData().append("Action", "Give:" + entry.contentId()).append("@Player", "#GrantPlayer.Value"), false);
         }
-        for (String name : CATEGORIES)
-            e.addEventBinding(CustomUIEventBindingType.Activating, "#Cat" + name, new EventData().append("Action", "Cat:" + name).append("@Player", "#GrantPlayer.Value"), false);
+        for (String name : CATEGORIES) {
+            c.set("#Cat" + name + ".Disabled", name.equals(category));
+            e.addEventBinding(CustomUIEventBindingType.Activating, "#Cat" + name, new EventData().append("Action", "Cat:" + name)
+                .append("@Player", "#GrantPlayer.Value").append("@Search", "#SearchText.Value"), false);
+        }
+        for (String action : List.of("Search", "Clear", "Prev", "Next"))
+            e.addEventBinding(CustomUIEventBindingType.Activating, "#" + action, new EventData().append("Action", action)
+                .append("@Player", "#GrantPlayer.Value").append("@Search", "#SearchText.Value"), false);
         e.addEventBinding(CustomUIEventBindingType.Activating, "#Close", new EventData().append("Action", "Close"), false);
     }
 
@@ -124,16 +135,26 @@ final class GrantPage extends EterniaInteractiveCustomUIPage<GrantPage.Data> {
         var world = store.getExternalData().getWorld();
         world.execute(() -> {
             if (isDismissed() || !ref.isValid()) return;
-            if (data.player != null && !data.player.isBlank()) player = data.player.trim();
+            if (data.player != null) player = data.player.trim();
             String action = data.action;
             if (action.equals("Close")) { close(); return; }
             if (action.startsWith("Pick:")) { player = action.substring(5); status = ""; rebuild(); return; }
-            if (action.startsWith("Cat:")) { category = action.substring(4); status = ""; rebuild(); return; }
+            if (action.startsWith("Cat:") && CATEGORIES.contains(action.substring(4))) {
+                category = action.substring(4); search = data.search == null ? search : data.search.strip();
+                page = 0; status = ""; rebuild(); return;
+            }
+            if (action.equals("Search") || action.equals("Clear")) {
+                search = action.equals("Clear") || data.search == null ? "" : data.search.strip();
+                page = 0; rebuild(); return;
+            }
+            if (action.equals("Next") || action.equals("Prev")) {
+                page = Math.max(0, page + (action.equals("Next") ? 1 : -1)); rebuild(); return;
+            }
             if (!action.startsWith("Give:")) return;
-            List<Entry> entries = entries();
-            int index = Integer.parseInt(action.substring(5));
-            if (index < 0 || index >= entries.size()) return;
-            give(world, ref, entries.get(index), player);
+            if (player.isBlank()) { status = "Choose a player first."; rebuild(); return; }
+            GrantCatalog.matches(catalog, category, search).stream().skip((long)page * PAGE_SIZE).limit(PAGE_SIZE)
+                .filter(entry -> entry.contentId().equals(action.substring(5))).findFirst()
+                .ifPresent(entry -> give(world, ref, entry, player));
         });
     }
 
@@ -161,8 +182,10 @@ final class GrantPage extends EterniaInteractiveCustomUIPage<GrantPage.Data> {
     public static final class Data {
         public String action;
         public String player;
+        public String search;
         public static final BuilderCodec<Data> CODEC = BuilderCodec.builder(Data.class, Data::new)
             .append(new KeyedCodec<>("Action", Codec.STRING), (d, v) -> d.action = v, d -> d.action).add()
+            .append(new KeyedCodec<>("@Search", Codec.STRING), (d, v) -> d.search = v, d -> d.search).add()
             .append(new KeyedCodec<>("@Player", Codec.STRING), (d, v) -> d.player = v, d -> d.player).add().build();
     }
 }
