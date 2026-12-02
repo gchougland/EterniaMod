@@ -38,6 +38,7 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
     private Snapshot snapshot = Snapshot.EMPTY;
     private Tab tab = Tab.FRIENDS;
     private boolean onlineOnly, busy, initial = true, loaded;
+    private boolean refreshPending;
     private int page;
     private UUID selected;
     private String addName = "", confirm = "", status = "Opening your friends…";
@@ -50,6 +51,13 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
 
     /** Opens on the requests tab, for the chat notice. */
     FriendsPage onRequests() { tab = Tab.REQUESTS; return this; }
+
+    /** Another player changed one of our lists. Called on the viewer's world thread. */
+    void friendshipChanged() {
+        if (isDismissed() || registration.closed) return;
+        if (busy) refreshPending = true;
+        else refresh("");
+    }
 
     // ------------------------------------------------------------------------------------------------ drawing
 
@@ -119,7 +127,7 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
         }
         ui.set("#FriendHead.Visible", !list.isEmpty());
         String empty = onlineOnly ? "None of your friends are online right now." : "No friends yet. Type a player's name above and press Send request.";
-        ui.set("#ListStatus.TextSpans", Message.raw(busy ? "Loading…" : list.isEmpty() && loaded ? empty : !status.isEmpty() ? status : pages > 1 ? "Page " + (page + 1) + " of " + pages : ""));
+        ui.set("#ListStatus.TextSpans", Message.raw(busy ? "Loading…" : !status.isEmpty() ? status : list.isEmpty() && loaded ? empty : pages > 1 ? "Page " + (page + 1) + " of " + pages : ""));
         button(ui, events, "#ListPrev", "Earlier", "prev", pages > 1); ui.set("#ListPrev.Disabled", busy || page == 0);
         button(ui, events, "#ListNext", "More", "next", pages > 1); ui.set("#ListNext.Disabled", busy || page + 1 >= pages);
 
@@ -283,22 +291,23 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
             case "next" -> { page++; redraw(); }
             case "alerts" -> act(() -> { services.friends().setAlerts(actor, !snapshot.alerts); return null; }, v -> {}, snapshot.alerts ? "Online alerts are off." : "Online alerts are on.");
             case "add" -> add();
-            case "accept" -> { UUID from = UUID.fromString(arg); act(() -> { services.friends().accept(actor, from); return null; },
-                v -> FriendNotices.tell(from, playerRef.getUsername() + " accepted your friend request."), "You are now friends."); }
-            case "decline" -> act(() -> { services.friends().decline(actor, UUID.fromString(arg)); return null; }, v -> {}, "Request declined.");
-            case "cancel" -> act(() -> { services.friends().cancel(actor, UUID.fromString(arg)); return null; }, v -> {}, "Request cancelled.");
+            case "accept" -> { UUID from = UUID.fromString(arg); act(() -> { services.friends().accept(actor, from); FriendNotices.refreshFriends(from); return null; },
+                v -> FriendNotices.tell(from, playerRef.getUsername() + " accepted your friend request."), "You are now friends.");
+            }
+            case "decline" -> act(() -> { services.friends().decline(actor, UUID.fromString(arg)); FriendNotices.refreshFriends(UUID.fromString(arg)); return null; }, v -> {}, "Request declined.");
+            case "cancel" -> act(() -> { services.friends().cancel(actor, UUID.fromString(arg)); FriendNotices.refreshFriends(UUID.fromString(arg)); return null; }, v -> {}, "Request cancelled.");
             case "unblock" -> act(() -> { services.friends().unblock(actor, UUID.fromString(arg)); return null; }, v -> {}, "Unblocked.");
             case "share" -> {
                 var f = current(); if (f == null) return;
                 var shares = EnumSet.noneOf(FriendService.Share.class); shares.addAll(f.theyMay);
                 var s = FriendService.Share.valueOf(arg); if (!shares.remove(s)) shares.add(s);
-                act(() -> { services.friends().share(actor, f.id, shares); return null; }, v -> {}, "Saved.");
+                act(() -> { services.friends().share(actor, f.id, shares); FriendNotices.refreshFriends(f.id); return null; }, v -> {}, "Saved.");
             }
             case "remove", "block" -> {
                 if (other == null) return;
                 if (!was.equals(verb)) { confirm = verb; status = verb.equals("block") ? "Blocking also stops their mail and guild invites." : ""; redraw(); return; }
-                if (verb.equals("remove")) act(() -> { services.friends().remove(actor, other); return null; }, v -> selected = null, "Friend removed.");
-                else act(() -> { services.friends().block(actor, other); return null; }, v -> selected = null, "Blocked.");
+                if (verb.equals("remove")) act(() -> { services.friends().remove(actor, other); FriendNotices.refreshFriends(other); return null; }, v -> selected = null, "Friend removed.");
+                else act(() -> { services.friends().block(actor, other); FriendNotices.refreshFriends(other); return null; }, v -> selected = null, "Blocked.");
             }
             case "visit" -> {
                 var f = current(); if (f == null) return;
@@ -322,6 +331,7 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
         act(() -> {
             var account = services.accounts().findByName(who).orElseThrow(() -> new IllegalArgumentException("Nobody called " + who + " has played here yet."));
             boolean nowFriends = services.friends().request(actor, account.id());
+            FriendNotices.refreshFriends(account.id());
             FriendNotices.tell(account.id(), nowFriends ? me + " is now your friend." : me + " wants to be your friend. Open Friends in your Journal.");
             return nowFriends;
         }, nowFriends -> { addName = ""; if (nowFriends) status = "You are now friends with " + who + "."; }, "Request sent to " + who + ".");
@@ -341,11 +351,16 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
             .whenComplete((pair, error) -> world.execute(() -> {
                 if (isDismissed() || registration.closed || !ref.isValid() || version != generation) return;
                 busy = false;
-                if (error != null) { status = message(error); redraw(); return; }
-                snapshot = (Snapshot) pair[1]; loaded = true; status = notice;
-                @SuppressWarnings("unchecked") T result = (T) pair[0];
-                after.accept(result);
-                redraw();
+                if (error != null) status = message(error);
+                else {
+                    snapshot = (Snapshot) pair[1]; loaded = true; status = notice;
+                    @SuppressWarnings("unchecked") T result = (T) pair[0];
+                    after.accept(result);
+                }
+                if (refreshPending) {
+                    refreshPending = false;
+                    refresh(status);
+                } else redraw();
             }));
     }
 

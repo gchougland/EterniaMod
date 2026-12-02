@@ -4,6 +4,7 @@ import com.hexvane.eterniamod.runtime.WorkerPools;
 import com.hexvane.eterniamod.domain.EterniaServices;
 import com.hexvane.eterniamod.runtime.WorldDisplayNames;
 import com.hypixel.hytale.server.core.Message;
+import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import java.util.UUID;
@@ -34,6 +35,21 @@ public final class FriendNotices {
         var universe = Universe.get(); if (universe == null) return;
         PlayerRef ref = universe.getPlayer(player);
         if (ref != null) ref.sendMessage(Message.raw(text));
+    }
+
+    static void refreshFriends(UUID viewer) {
+        var universe = Universe.get();
+        if (universe == null) return;
+        var player = universe.getPlayer(viewer);
+        var worldId = player == null ? null : player.getWorldUuid();
+        var world = worldId == null ? null : universe.getWorld(worldId);
+        if (world == null) return;
+        world.execute(() -> {
+            var ref = player.getReference();
+            if (ref == null || !ref.isValid() || ref.getStore() != world.getEntityStore().getStore()) return;
+            var entity = ref.getStore().getComponent(ref, Player.getComponentType());
+            if (entity != null && entity.getPageManager().getCustomPage() instanceof FriendsPage page) page.friendshipChanged();
+        });
     }
 
     /** Every online player and the world they are in, read from the live server. */
