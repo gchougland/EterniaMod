@@ -174,7 +174,12 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             if(titleList()&&row.goal.startsWith("title")){titleRow(commands,events,"#Rows["+(i-start)+"]",row);continue;}
             if(collectionGrid()&&!row.contentId.isEmpty()) {
                 int perRow=cardsPerRow();int card=(i-start)%perRow;String grid="#Rows["+((i-start)/perRow)+"]";
-                if(card==0){commands.append("#Rows","EterniaMod/CollectionCardRow.ui");for(int slot=0;slot<CARDS_PER_ROW;slot++){commands.set(grid+" #Slot"+slot+".Visible",slot<perRow);commands.set(grid+" #Card"+slot+".Visible",slot<perRow&&i+slot<rows.size());}}
+                if(card==0){
+                    commands.append("#Rows","EterniaMod/CollectionCardRow.ui");
+                    for(int slot=0;slot<CARDS_PER_ROW;slot++){
+                        commands.set(grid+" #Slot"+slot+".Visible",slot<perRow&&i+slot<rows.size());
+                    }
+                }
                 String tile=grid+" #Card"+card;ContentImages.row(commands,tile,row.contentId);
                 commands.set(tile+" #CardName.Text",row.text);commands.set(tile+" #CardDetail.Text",row.goal);
                 boolean cardAction=!row.label.isEmpty()&&(row.route.isEmpty()||allowed(row.route));commands.set(tile+" #RowAction.Text",row.label);commands.set(tile+" #RowAction.Visible",cardAction);

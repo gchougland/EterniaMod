@@ -126,6 +126,8 @@
 
 ### Fixed
 
+- Home and Collection cards now wrap to fit smaller windows so their pictures stay inside each card.
+
 - Mailbox flags now stay accurate when a letter is sent again after archiving or you claim a letter with no items.
 
 - Working a production station now checks only stations near the block you use.

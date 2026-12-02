@@ -9,11 +9,12 @@ $T = "Theme/Citadel.ui";
   Label #CardDetail { Anchor: (Height: 36, Bottom: 2); Style: (...$T.@MutedStyle, FontSize: 12, WrapMaxLines: 2, HorizontalAlignment: Center, VerticalAlignment: Center); }
   $T.@SecondaryTextButton #RowAction { Anchor: (Height: 26); }
 };
-Group { Anchor: (Height: 250, Bottom: 10); LayoutMode: Left;
-  Group #Slot0 { FlexWeight: 1; Anchor: (Right: 10); @Card #Card0 {} }
-  Group #Slot1 { FlexWeight: 1; Anchor: (Right: 10); @Card #Card1 {} }
-  Group #Slot2 { FlexWeight: 1; Anchor: (Right: 10); @Card #Card2 {} }
-  Group #Slot3 { FlexWeight: 1; Anchor: (Right: 10); @Card #Card3 {} }
-  Group #Slot4 { FlexWeight: 1; Anchor: (Right: 10); @Card #Card4 {} }
-  Group #Slot5 { FlexWeight: 1; @Card #Card5 {} }
+@Slot = Group { Anchor: (Width: 190, Height: 250, Right: 10, Bottom: 10); };
+Group { LayoutMode: LeftWrap;
+  @Slot #Slot0 { @Card #Card0 {} }
+  @Slot #Slot1 { @Card #Card1 {} }
+  @Slot #Slot2 { @Card #Card2 {} }
+  @Slot #Slot3 { @Card #Card3 {} }
+  @Slot #Slot4 { @Card #Card4 {} }
+  @Slot #Slot5 { @Card #Card5 {} }
 }

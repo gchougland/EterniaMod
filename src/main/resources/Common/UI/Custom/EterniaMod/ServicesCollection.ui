@@ -19,7 +19,7 @@ $T.@SecondaryTextButton #Secondary { FlexWeight: 1; Anchor: (Height: 48, Right: 
 $T.@SecondaryTextButton #Tertiary { FlexWeight: 1; Anchor: (Height: 48); }
 }
 }
-Group #CollectionPreview { Visible: false; Anchor: (Width: 560, Left: 24); Background: $T.@JournalPanelSurface; Padding: (Full: 24); LayoutMode: Top;
+Group #CollectionPreview { Visible: false; FlexWeight: 1; Anchor: (MaxWidth: 560, Left: 24); Background: $T.@JournalPanelSurface; Padding: (Full: 24); LayoutMode: Top;
 Label { Anchor: (Height: 22); Text: "3D preview"; Style: $T.@CodexKickerStyle; }
 Label #PreviewName { Anchor: (Height: 40, Bottom: 10); Style: (...$T.@TitleStyle, FontSize: 26); }
 Group { FlexWeight: 1; Background: $T.@JournalInsetSurface; Anchor: (Bottom: 10);
