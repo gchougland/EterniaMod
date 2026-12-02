@@ -15,9 +15,30 @@ import java.util.function.BiConsumer;
 /** A paged server-owned choice list. UI values never become arbitrary command strings. */
 public final class ChoicePage extends EterniaInteractiveCustomUIPage<ChoicePage.Data> {
     public record Choice(String label,String button,BiConsumer<Ref<EntityStore>,Store<EntityStore>> action,String contentId) {public Choice(String label,String button,BiConsumer<Ref<EntityStore>,Store<EntityStore>> action){this(label,button,action,"");}}
-    private final String title,description;private final List<Choice> choices;private int page;private BiConsumer<Ref<EntityStore>,Store<EntityStore>> back;
+    private final String title;private String description;private List<Choice> choices;private int page;private BiConsumer<Ref<EntityStore>,Store<EntityStore>> back;
+    private boolean showEmptyHint = true;
     public ChoicePage(PlayerRef player,String title,String description,List<Choice> choices){super(player,CustomPageLifetime.CanDismissOrCloseThroughInteraction,Data.CODEC);this.title=title;this.description=description;this.choices=List.copyOf(choices);}
     public static void open(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,String title,String description,List<Choice> choices){var component=store.getComponent(ref,Player.getComponentType());if(component!=null){var next=new ChoicePage(player,title,description,choices);next.back=returnAction(component.getPageManager().getCustomPage());component.getPageManager().openCustomPage(ref,store,next);}}
+    public static <T> void openLoading(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player,
+            String title, String description, java.util.concurrent.CompletableFuture<T> records,
+            java.util.function.Function<T, List<Choice>> makeChoices) {
+        var component = store.getComponent(ref, Player.getComponentType());
+        if (component == null) return;
+        var world = store.getExternalData().getWorld();
+        var next = new ChoicePage(player, title, "Loading your list…", List.of());
+        next.showEmptyHint = false;
+        next.back = returnAction(component.getPageManager().getCustomPage());
+        component.getPageManager().openCustomPage(ref, store, next);
+        records.whenComplete((result, failure) -> world.execute(() -> {
+            if (next.isDismissed() || !ref.isValid() || !ref.equals(player.getReference())) return;
+            var current = store.getComponent(ref, Player.getComponentType());
+            if (current == null || current.getPageManager().getCustomPage() != next) return;
+            if (failure == null) next.choices = List.copyOf(makeChoices.apply(result));
+            next.description = failure == null ? description : "Could not load your list. Open this menu again to retry.";
+            next.showEmptyHint = failure == null;
+            next.rebuild();
+        }));
+    }
     public static BiConsumer<Ref<EntityStore>,Store<EntityStore>> returnAction(com.hypixel.hytale.server.core.entity.entities.player.pages.CustomUIPage current){
         if(current instanceof IllustratedMenuPage menu)return menu::reopen;
         if(current instanceof com.hexvane.eterniamod.customization.ArchitectLedgerPage ledger)return ledger::reopen;
@@ -29,7 +50,7 @@ public final class ChoicePage extends EterniaInteractiveCustomUIPage<ChoicePage.
         c.set("#SinglePageSpacer.Visible",choices.size() <= 6);com.hexvane.eterniamod.ui.MenuPagination.show(c, choices.size(), 6);c.set("#Previous.Disabled",page==0);c.set("#Next.Disabled",(page+1)*6>=choices.size());
         int start=page*6,end=Math.min(start+6,choices.size());
         for(int i=start;i<end;i++){String selector="#Rows["+(i-start)+"]";c.append("#Rows","EterniaMod/ServiceRow.ui");ContentImages.row(c,selector,choices.get(i).contentId);c.set(selector+" #RowText.Text",choices.get(i).label);c.set(selector+" #RowAction.Text",choices.get(i).button);int width=UiPresentation.buttonWidth(choices.get(i).button);c.setObject(selector+" #RowAction.Anchor",UiAnchors.serviceAction(width));c.setObject(selector+".Anchor",UiAnchors.heightWithBottom(Math.max(76,UiPresentation.wrappedHeight(choices.get(i).label,810-width-(choices.get(i).contentId.isEmpty()?0:78),23)+24),8));e.addEventBinding(CustomUIEventBindingType.Activating,selector+" #RowAction",new EventData().append("Action","Choose:"+i),false);}
-        if(choices.isEmpty())c.set("#Description.Text",description+"\nNo entries are available yet.");
+        if(choices.isEmpty()&&showEmptyHint)c.set("#Description.Text",description+"\nNo entries are available yet.");
         for(String action:new String[]{"Previous","Next","Back","Close"})e.addEventBinding(CustomUIEventBindingType.Activating,"#"+action,new EventData().append("Action",action),false);
     }
     @Override public void handleDataEvent(Ref<EntityStore> ref,Store<EntityStore> store,Data data){if(data.action==null||isDismissed())return;store.getExternalData().getWorld().execute(()->{

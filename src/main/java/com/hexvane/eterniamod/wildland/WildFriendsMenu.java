@@ -2,6 +2,7 @@ package com.hexvane.eterniamod.wildland;
 
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.WildLandService;
+import com.hexvane.eterniamod.socialui.SocialUiBootstrap;
 import com.hexvane.eterniamod.ui.ChoicePage;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
@@ -11,7 +12,6 @@ import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,11 +28,22 @@ public final class WildFriendsMenu {
     public static void open(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, UUID claim) {
         WildLandIndex.Land land = WildLandIndex.byId(claim);
         if (land == null) { player.sendMessage(Message.raw("That land is gone.")); return; }
-        Map<UUID, String> names = names(plugin, land.trust().keySet());
+        String who = land.owner().kind() == com.hexvane.eterniamod.domain.Owner.Kind.GUILD ? land.ownerName() + "'s land" : "your land";
+        var trusted = land.trust().keySet().stream().filter(key -> !key.equals(WildLandService.EVERYONE)).map(UUID::fromString).toList();
+        var names = SocialUiBootstrap.supply(plugin.getServices(), () -> plugin.getServices().accounts().findAll(trusted));
+        ChoicePage.openLoading(ref, store, player, "Friends on " + who,
+            "Friends can build, open chests or use doors and benches here, as you choose. On guild land, guild roles decide what members may do.",
+            names, accounts -> sharingChoices(plugin, player, land, accounts));
+    }
+
+    private static List<ChoicePage.Choice> sharingChoices(EterniaModPlugin plugin, PlayerRef player, WildLandIndex.Land land,
+            Map<UUID, com.hexvane.eterniamod.domain.AccountService.Account> accounts) {
+        UUID claim = land.id();
         List<ChoicePage.Choice> choices = new ArrayList<>();
         for (var entry : land.trust().entrySet()) {
             if (entry.getKey().equals(WildLandService.EVERYONE)) continue;
-            String name = names.getOrDefault(UUID.fromString(entry.getKey()), "A player");
+            var account = accounts.get(UUID.fromString(entry.getKey()));
+            String name = account == null ? "A player" : account.displayName();
             choices.add(new ChoicePage.Choice(name + ": " + describe(entry.getValue()), "Change",
                 (r, s) -> edit(plugin, r, s, player, claim, entry.getKey(), name)));
         }
@@ -45,9 +56,7 @@ public final class WildFriendsMenu {
             (r, s) -> ChoicePage.open(r, s, player, "Give up all of this land?", "Anyone may claim it after. Your blocks stay where they are.",
                 List.of(new ChoicePage.Choice("Give up the whole claim", "Give it up", (rr, ss) -> abandon(plugin, rr, ss, player, claim)),
                     new ChoicePage.Choice("Keep your land", "Back", (rr, ss) -> open(plugin, rr, ss, player, claim))))));
-        String who = land.owner().kind() == com.hexvane.eterniamod.domain.Owner.Kind.GUILD ? land.ownerName() + "'s land" : "your land";
-        ChoicePage.open(ref, store, player, "Friends on " + who,
-            "Friends can build, open chests or use doors and benches here, as you choose. On guild land, guild roles decide what members may do.", choices);
+        return choices;
     }
 
     private static void edit(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, UUID claim, String who, String name) {
@@ -72,26 +81,36 @@ public final class WildFriendsMenu {
     private static void pickOnline(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, UUID claim) {
         WildLandIndex.Land land = WildLandIndex.byId(claim);
         if (land == null) return;
+        UUID actor = player.getUuid();
+        var friends = SocialUiBootstrap.supply(plugin.getServices(), () -> {
+            var ids = plugin.getServices().friends().friendsNow(actor).stream().map(com.hexvane.eterniamod.domain.FriendService.Friend::id).toList();
+            var accounts = plugin.getServices().accounts().findAll(ids);
+            Map<UUID, String> names = new java.util.LinkedHashMap<>();
+            for (UUID id : ids) names.put(id, accounts.containsKey(id) ? accounts.get(id).displayName() : "A friend");
+            return names;
+        });
+        ChoicePage.openLoading(ref, store, player, "Add a friend", "New friends may do everything at first. You can change that after.",
+            friends, names -> friendChoices(plugin, player, land, names));
+    }
+
+    private static List<ChoicePage.Choice> friendChoices(EterniaModPlugin plugin, PlayerRef player, WildLandIndex.Land land, Map<UUID, String> friends) {
+        UUID claim = land.id();
         List<ChoicePage.Choice> choices = new ArrayList<>();
-        Set<UUID> listed = new HashSet<>();
-        var friends = plugin.getServices().friends().friends(player.getUuid());
-        var names = plugin.getServices().accounts().findAll(friends.stream().map(com.hexvane.eterniamod.domain.FriendService.Friend::id).toList());
-        for (var friend : friends) {
-            String key = friend.id().toString();
+        for (var friend : friends.entrySet()) {
+            String key = friend.getKey().toString();
             if (land.trust().containsKey(key)) continue;
-            String name = names.containsKey(friend.id()) ? names.get(friend.id()).displayName() : "A friend";
-            listed.add(friend.id());
+            String name = friend.getValue();
             choices.add(new ChoicePage.Choice(name + " (friend)", "Add", (r, s) -> save(plugin, r, s, player, claim, key, WildPerm.ALL,
                 () -> edit(plugin, r, s, player, claim, key, name))));
         }
         for (PlayerRef other : Universe.get().getPlayers()) {
-            if (other.getUuid().equals(player.getUuid()) || listed.contains(other.getUuid()) || land.trust().containsKey(other.getUuid().toString())) continue;
+            if (other.getUuid().equals(player.getUuid()) || friends.containsKey(other.getUuid()) || land.trust().containsKey(other.getUuid().toString())) continue;
             String name = other.getUsername();
             choices.add(new ChoicePage.Choice(name, "Add", (r, s) -> save(plugin, r, s, player, claim, other.getUuid().toString(), WildPerm.ALL,
                 () -> edit(plugin, r, s, player, claim, other.getUuid().toString(), name))));
         }
         if (choices.isEmpty()) choices.add(new ChoicePage.Choice("No friends to add and nobody else is online. Use /e land friend NAME to add anyone.", "Back", (r, s) -> open(plugin, r, s, player, claim)));
-        ChoicePage.open(ref, store, player, "Add a friend", "New friends may do everything at first. You can change that after.", choices);
+        return choices;
     }
 
     private static void save(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, UUID claim, String who, Set<WildPerm> perms, Runnable then) {
@@ -124,11 +143,4 @@ public final class WildFriendsMenu {
         return out.toString();
     }
 
-    private static Map<UUID, String> names(EterniaModPlugin plugin, Set<String> keys) {
-        List<UUID> ids = new ArrayList<>();
-        for (String k : keys) if (!k.equals(WildLandService.EVERYONE)) try { ids.add(UUID.fromString(k)); } catch (IllegalArgumentException ignored) { }
-        Map<UUID, String> out = new java.util.HashMap<>();
-        try { plugin.getServices().accounts().findAll(ids).forEach((id, a) -> out.put(id, a.displayName())); } catch (RuntimeException unavailable) { }
-        return out;
-    }
 }

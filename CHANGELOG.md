@@ -120,6 +120,8 @@
 
 ### Fixed
 
+- You can keep playing while the adventure land sharing menu looks up player names.
+
 - Guild land in adventure worlds now follows permission changes as soon as they are saved.
 
 - Party commands now look up players and list members in the background.
