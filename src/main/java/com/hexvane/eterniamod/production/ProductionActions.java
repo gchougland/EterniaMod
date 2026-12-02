@@ -73,7 +73,7 @@ final class ProductionActions {
         ParticleUtil.spawnParticleEffect(layout.workParticles() != null ? layout.workParticles() : "Block_Break_Dust", from, store);
         if (layout.handSound() != null) StationVisuals.sound(store, layout.handSound(), from);
         note(player, 1 + (int) Math.round(rush * (NOTES - 1)));
-        ProductionHud.rush(player, rush, runtime.energyLeft(s));
+        ProductionHud.rush(player, s, runtime.energyLeft(s));
         ProductionHud.haul(player, "+" + ProductionMath.format(goods), p.unit() + " by hand", "", 1.2);
     }
 

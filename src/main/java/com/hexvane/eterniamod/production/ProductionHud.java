@@ -35,10 +35,24 @@ final class ProductionHud extends CustomUIHud {
         long haulUntil;
         String bannerTitle = "", bannerText = "";
         long bannerUntil;
-        double rush;
+        private Station workedStation;
         int energy;
         long rushUntil;
         List<Slot> slots = List.of();
+
+        void worked(Station station, int energyLeft, long now) {
+            workedStation = station;
+            energy = energyLeft;
+            rushUntil = now + 6000;
+        }
+
+        int rushWidth(long now) {
+            if (now >= rushUntil) workedStation = null;
+            if (workedStation == null) return -1;
+            synchronized (workedStation) {
+                return (int) Math.round(RUSH_BAR * Math.clamp(workedStation.progress().rush, 0, 1));
+            }
+        }
     }
 
     record Slot(String name, String state, double fill, boolean full) {}
@@ -66,10 +80,8 @@ final class ProductionHud extends CustomUIHud {
         push(player);
     }
 
-    static void rush(PlayerRef player, double rush, int energy) {
-        View v = view(player.getUuid());
-        v.rush = rush; v.energy = energy;
-        v.rushUntil = System.currentTimeMillis() + 6000;
+    static void rush(PlayerRef player, Station station, int energy) {
+        view(player.getUuid()).worked(station, energy, System.currentTimeMillis());
         push(player);
     }
 
@@ -97,8 +109,6 @@ final class ProductionHud extends CustomUIHud {
                         : p.harvest() && ProductionMath.harvestIn(runtime.rules, s.row.progress, mods) <= 1 ? "Harvest Day next"
                         : (int) Math.floor(fill * 100) + "%";
                     slots.add(new Slot(p.station(), state, fill, full || s.golden > 0));
-                    View v = view(player.getUuid());
-                    if (v.rushUntil > System.currentTimeMillis()) v.rush = s.row.progress.rush;
                 }
             }
             View v = view(player.getUuid());
@@ -114,23 +124,24 @@ final class ProductionHud extends CustomUIHud {
         if (component == null) return;
         View v = view(player.getUuid());
         long now = System.currentTimeMillis();
-        boolean haul = v.haulUntil > now, banner = v.bannerUntil > now, rush = v.rushUntil > now;
+        int rushWidth = v.rushWidth(now);
+        boolean haul = v.haulUntil > now, banner = v.bannerUntil > now;
         var huds = component.getHudManager();
         ProductionHud hud = huds.getCustomHud(ID) instanceof ProductionHud existing ? existing : null;
-        if (!haul && !banner && !rush && v.slots.isEmpty()) {
+        if (!haul && !banner && rushWidth < 0 && v.slots.isEmpty()) {
             if (hud != null) { huds.removeCustomHud(player, ID); }
             return;
         }
         if (hud == null) { hud = new ProductionHud(player); huds.addCustomHud(player, hud); }
         String signature = (haul ? v.haulNumber + "|" + v.haulNote + "|" + v.haulWord : "") + "#" + (banner ? v.bannerTitle + "|" + v.bannerText : "")
-            + "#" + (rush ? Math.round(v.rush * 20) + "|" + v.energy : "") + "#" + v.slots;
+            + "#" + (rushWidth >= 0 ? rushWidth + "|" + v.energy : "") + "#" + v.slots;
         if (signature.equals(hud.sent)) return;
         hud.sent = signature;
-        hud.update(false, commands(v, haul, banner, rush));
+        hud.update(false, commands(v, haul, banner, rushWidth));
     }
 
     /** Package private for the render check. */
-    static UICommandBuilder commands(View v, boolean haul, boolean banner, boolean rush) {
+    static UICommandBuilder commands(View v, boolean haul, boolean banner, int rushWidth) {
         var c = new UICommandBuilder();
         c.set("#ProdHaul.Visible", haul);
         if (haul) {
@@ -143,10 +154,10 @@ final class ProductionHud extends CustomUIHud {
             c.set("#BannerTitle.TextSpans", Message.raw(v.bannerTitle));
             c.set("#BannerText.TextSpans", Message.raw(v.bannerText));
         }
-        c.set("#ProdRush.Visible", rush);
-        if (rush) {
+        c.set("#ProdRush.Visible", rushWidth >= 0);
+        if (rushWidth >= 0) {
             c.set("#RushEnergy.TextSpans", Message.raw("Energy " + v.energy));
-            c.setObject("#RushFill.Anchor", UiAnchors.size((int) Math.round(RUSH_BAR * Math.clamp(v.rush, 0, 1)), 8));
+            c.setObject("#RushFill.Anchor", UiAnchors.size(rushWidth, 8));
         }
         for (int i = 0; i < SLOTS; i++) {
             String slot = "#Slot" + i;
