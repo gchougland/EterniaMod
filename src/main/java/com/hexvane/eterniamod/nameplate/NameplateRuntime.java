@@ -51,7 +51,7 @@ import org.joml.Vector3f;
  * replaced, so old text never lingers under new text. Nothing here needs any new asset at runtime.
  */
 public final class NameplateRuntime {
-    private static final String ANCHOR_MODEL = "Eternia_Nameplate_Anchor";
+    static final String ANCHOR_MODEL = "Eternia_Nameplate_Anchor";
     /** Where the anchors sit, above the player's feet. */
     private static final float HEAD_HEIGHT = 2.3f;
     /** How far apart the line anchors sit, in blocks; the lines themselves are spaced by their text styles. */
@@ -73,6 +73,8 @@ public final class NameplateRuntime {
 
     public static void register(EterniaModPlugin plugin) {
         plugin.getEntityStoreRegistry().registerSystem(new Tick());
+        plugin.getEntityStoreRegistry().registerSystem(new NameplateCombatStyles());
+        plugin.getEntityStoreRegistry().registerSystem(new NameplateCombatStyles.Spawn());
         plugin.getEventRegistry().registerGlobal(RemovedPlayerFromWorldEvent.class, event -> {
             var player = event.getHolder().getComponent(PlayerRef.getComponentType());
             if (player != null) remove(event.getWorld(), player.getUuid());
@@ -194,11 +196,21 @@ public final class NameplateRuntime {
         var store = world.getEntityStore().getStore();
         var holder = EntityStore.REGISTRY.newHolder();
         holder.addComponent(TransformComponent.getComponentType(), new TransformComponent(new Vector3d(12, 8, 12), new Rotation3f()));
+        var allStyles = new UIComponentList((String[]) null);
+        int[] expected = java.util.Arrays.stream(allStyles.getComponentIds()).filter(id ->
+            !EntityUIComponent.getAssetMap().getAsset(id).getId().startsWith("Eternia_Nameplate_")).toArray();
+        if (expected.length == allStyles.getComponentIds().length) throw new IllegalStateException("Fixture did not include nameplate styles");
+        holder.addComponent(UIComponentList.getComponentType(), allStyles);
         var wearer = store.addEntity(holder, AddReason.SPAWN);
+        if (!java.util.Arrays.equals(expected, store.getComponent(wearer, UIComponentList.getComponentType()).getComponentIds()))
+            throw new IllegalStateException("Damage target received the wrong combat styles");
         var lines = NameplateLines.of("xxMinotaurxx", "", "", null, "");
         var shown = reconcile(wearer, store, new Shown(wearer, List.of(), List.of()), lines);
         try {
             var original = shown.anchors().getFirst();
+            int[] anchorStyles = store.getComponent(original.ref(), UIComponentList.getComponentType()).getComponentIds();
+            if (anchorStyles.length != 1 || anchorStyles[0] != EntityUIComponent.getAssetMap().getIndex(original.line().style()))
+                throw new IllegalStateException("Nameplate lost its private text style");
             var moved = new Vector3d(96, 18, 85);
             store.getComponent(wearer, TransformComponent.getComponentType()).setPosition(moved);
             shown = reconcile(wearer, store, shown, lines);
