@@ -388,7 +388,8 @@ public final class ClaimMapLogic {
             });
             if (status == null && s.mode() == Mode.EXPAND && plotFull(s)) status = text("status.full");
             else if (status == null && s.mode() == Mode.SELL && sellable(s).isEmpty()) status = text("status.noSell");
-            else if (status == null && g != null && s.account() != null && accountReason(s) == null && !anyGreen(s, g)) status = text("status.noneHere");
+            else if (status == null && s.mode() == Mode.CLAIM && g != null && s.account() != null
+                    && accountReason(s) == null && !anyGreen(s, g)) status = text("status.noneHere");
         } else {
             sideKicker = text("side.selected");
             HexLandView.Viewer viewer = viewer(s);

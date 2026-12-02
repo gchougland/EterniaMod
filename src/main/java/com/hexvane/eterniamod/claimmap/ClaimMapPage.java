@@ -196,8 +196,9 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             case "PanWest" -> pan(ref, store, -ClaimMapGeometry.PAN_COLUMNS, 0);
             case "PanEast" -> pan(ref, store, ClaimMapGeometry.PAN_COLUMNS, 0);
             case "FindLand" -> {
+                if (working) return;
                 if (mode == Mode.PACKED) {
-                    if (working || packedCells() == null) return;
+                    if (packedCells() == null) return;
                     customLayout = customLayout == null ? new java.util.LinkedHashSet<>() : null;
                     selected = null;
                     option = 0;
@@ -206,6 +207,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                     paint(ref, store);
                     break;
                 }
+                if (mode != Mode.CLAIM) return;
                 HexLandView view = view();
                 if (view == null) return;
                 double[] at = position(ref, store);

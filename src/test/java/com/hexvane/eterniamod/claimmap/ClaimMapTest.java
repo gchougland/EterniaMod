@@ -176,6 +176,17 @@ class ClaimMapTest {
         assertNull(ClaimMapLogic.viewer(ClaimMapScenes.situation(w, Mode.EXPAND, HousingRules.Scope.PUBLIC, w.myPlot(), owner, null, 0)).intent());
     }
 
+    @Test void roadsideSearchHintOnlyAppearsWhenTheButtonFindsLand() {
+        var empty = ClaimMapScenes.edge();
+        var newcomer = Account.newcomer(empty.me());
+        var claim = ClaimMapScenes.situation(empty, Mode.CLAIM, HousingRules.Scope.PUBLIC, null, newcomer, null, 0);
+        assertNotNull(ClaimMapLogic.panel(claim).status());
+        var packed = new Account(empty.me(), null, false, 0, false, false, HousingService.State.PACKED, null,
+            PlotCells.of(empty.view().lattice(), List.of(empty.far())), null);
+        var restore = ClaimMapScenes.situation(empty, Mode.PACKED, HousingRules.Scope.PUBLIC, null, packed, null, 0);
+        assertNull(ClaimMapLogic.panel(restore).status());
+    }
+
     @Test void frontageCellsAreGreenAndClaimableWithOneClick() {
         var w = ClaimMapScenes.street();
         var s = ClaimMapScenes.situation(w, Mode.CLAIM, HousingRules.Scope.PUBLIC, null, Account.newcomer(UUID.randomUUID()), w.frontage(), 0);
