@@ -39,14 +39,29 @@ class HexClaimRulesTest {
         var end = new HexCoord(2, 0);
         assertEquals(HexClaimRules.Reason.SELL_ALLOWED, HexClaimRules.sell(line, end, HexClaimRules.Kind.PUBLIC, s, Set.of(), Set.of()).reason());
         assertTrue(HexClaimRules.sell(line, end, HexClaimRules.Kind.PUBLIC, s, Set.of(), Set.of()).valid());
-        assertEquals(HexClaimRules.Reason.SPLIT, HexClaimRules.sell(line, new HexCoord(1, 0), HexClaimRules.Kind.PUBLIC, s, Set.of(), Set.of()).reason());
+        assertEquals(HexClaimRules.Reason.SELL_ALLOWED, HexClaimRules.sell(line, new HexCoord(1, 0), HexClaimRules.Kind.PUBLIC, s, Set.of(), Set.of()).reason());
         assertEquals(HexClaimRules.Reason.NOT_OWNED, HexClaimRules.sell(line, new HexCoord(5, 5), HexClaimRules.Kind.PUBLIC, s, Set.of(), Set.of()).reason());
         assertEquals(HexClaimRules.Reason.HOUSE_HERE, HexClaimRules.sell(line, end, HexClaimRules.Kind.PUBLIC, s, Set.of(end), Set.of()).reason());
         assertEquals(HexClaimRules.Reason.PATH_HERE, HexClaimRules.sell(line, end, HexClaimRules.Kind.PUBLIC, s, Set.of(), Set.of(end)).reason());
         assertEquals(HexClaimRules.Reason.SMALLEST, HexClaimRules.sell(Set.of(HexCoord.ORIGIN), HexCoord.ORIGIN, HexClaimRules.Kind.PUBLIC, s, Set.of(), Set.of()).reason());
-        assertEquals(HexClaimRules.Reason.SMALLEST, HexClaimRules.sell(HexShape.FLOWER.cells(), new HexCoord(1, 0), HexClaimRules.Kind.GUILD_ESTATE, s, Set.of(), Set.of()).reason(), "an estate keeps its flower");
+        assertEquals(HexClaimRules.Reason.SELL_ALLOWED, HexClaimRules.sell(HexShape.FLOWER.cells(), new HexCoord(1, 0), HexClaimRules.Kind.GUILD_ESTATE, s, Set.of(), Set.of()).reason(), "an estate may sell a starting cell");
         assertEquals(0, s.sellRefund(1));
         assertEquals(s.expansionPrice(2), s.sellRefund(3), "the coins the newest hexagon cost");
+    }
+
+    @Test void separatedPlotPartsCanRejoinWithoutGrowingBeyondTheSupportedSpan() {
+        var kind = HexClaimRules.Kind.PUBLIC;
+        var settings = HexPlotSettings.DEFAULTS;
+        int last = settings.maxCells(kind) - 1;
+        var land = new HexClaimRules.Land(L, Set.of(), Map.of());
+        var ends = Set.of(HexCoord.ORIGIN, new HexCoord(last, 0));
+        var closer = new HexCoord(last - 1, 0);
+        var farther = new HexCoord(last + 1, 0);
+        assertTrue(HexClaimRules.expand(land, kind, ends, closer, settings).valid());
+        assertEquals(HexClaimRules.Reason.SPAN, HexClaimRules.expand(land, kind, ends, farther, settings).reason());
+        var options = HexClaimRules.expansionOptions(land, kind, ends, settings);
+        assertTrue(options.contains(closer));
+        assertFalse(options.contains(farther));
     }
 
     @Test void streetAndFrontage() {

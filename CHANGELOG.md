@@ -82,6 +82,8 @@
 
 ### Fixed
 
+- You can sell a hexagon that connects two parts of your plot. Both parts still belong to you. Guilds can also sell individual starting hexagons.
+
 - Select a hexagon on the sale map to see exactly how much it will refund.
 
 - Selling a guild hexagon returns its Crowns to the guild treasury.

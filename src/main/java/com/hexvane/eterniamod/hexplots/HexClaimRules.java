@@ -76,7 +76,7 @@ public final class HexClaimRules {
         SELL_ALLOWED("sellAllowed", "You can sell this hexagon."),
         NOT_OWNED("notOwned", "This hexagon is not part of your plot."),
         SMALLEST("smallest", "Your plot is already as small as it can be."),
-        SPLIT("split", "Selling this hexagon would split your plot in two. Pick one on the edge."),
+        SPAN("span", "This hexagon is too far from the other side of your plot."),
         HOUSE_HERE("houseHere", "Your house stands on this hexagon. Pack it first or sell another one."),
         PATH_HERE("pathHere", "Your garden path crosses this hexagon. Remove it first in Palettes and paths.");
 
@@ -230,21 +230,23 @@ public final class HexClaimRules {
         Result problem = cellProblem(land, cell);
         if (problem != null) return problem;
         if (!HexContiguity.canAdd(current, cell)) return Result.of(Reason.TOUCH);
+        // Connected plots already fit within this span. Selling gaps must not let a small plot
+        // stretch its terrain snapshot across an unbounded number of chunks.
+        if (current.stream().anyMatch(owned -> owned.distance(cell) >= settings.maxCells(kind))) return Result.of(Reason.SPAN);
         return Result.of(Reason.EXPAND_ALLOWED);
     }
 
     public static Result expand(Land land, Kind kind, UUID plot, HexCoord cell) { return expand(land, kind, plot, cell, HexPlotSettings.DEFAULTS); }
 
     /**
-     * Gives one cell back. It must be the plot's own, the plot must keep at least its start shape's size, stay in one
-     * piece, and the cell must not hold the house ({@code houseCells}) or a garden path ({@code pathCells}).
+     * Gives one cell back. The other cells keep their plot identity even if separated.
+     * The cell must not hold the house ({@code houseCells}) or a garden path ({@code pathCells}).
      */
     public static Result sell(Set<HexCoord> current, HexCoord cell, Kind kind, HexPlotSettings settings, Set<HexCoord> houseCells, Set<HexCoord> pathCells) {
         if (!current.contains(cell)) return Result.of(Reason.NOT_OWNED);
-        if (current.size() <= settings.startCells(kind, false)) return Result.of(Reason.SMALLEST);
+        if (current.size() <= 1) return Result.of(Reason.SMALLEST);
         if (houseCells.contains(cell)) return Result.of(Reason.HOUSE_HERE);
         if (pathCells.contains(cell)) return Result.of(Reason.PATH_HERE);
-        if (!HexContiguity.canRemove(current, cell, Set.of())) return Result.of(Reason.SPLIT);
         return Result.of(Reason.SELL_ALLOWED);
     }
 
@@ -252,7 +254,7 @@ public final class HexClaimRules {
     public static Set<HexCoord> expansionOptions(Land land, Kind kind, Set<HexCoord> current, HexPlotSettings settings) {
         Set<HexCoord> out = new LinkedHashSet<>();
         if (current.isEmpty() || current.size() >= settings.maxCells(kind)) return out;
-        HexContiguity.frontier(current).stream().sorted(HexCoord.READING_ORDER).filter(land::free).forEach(out::add);
+        HexContiguity.frontier(current).stream().sorted(HexCoord.READING_ORDER).filter(cell -> expand(land, kind, current, cell, settings).valid()).forEach(out::add);
         return out;
     }
 

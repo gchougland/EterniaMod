@@ -140,6 +140,30 @@ class PlotOwnershipTest {
         assertEquals(2000, services.premium().balance(mira).available());
     }
 
+    @Test void sellingTheConnectingHexagonRetainsBothEndsOfTheSameProperty() {
+        UUID player = account("Builder", 1000);
+        Owner owner = Owner.player(player);
+        var start = freeCell();
+        var middle = new HexCoord(start.q() + 1, start.r());
+        var end = new HexCoord(start.q() + 2, start.r());
+        var slot = activate(claim(owner, start, owner, player));
+        for (var cell : List.of(middle, end)) {
+            UUID op = UUID.randomUUID();
+            var grew = services.housing().expandPlot(owner, slot.propertyId(), cell, slot.revision(), op,
+                HexClaimRules.Kind.PUBLIC, CONTEXT, owner, 500, player);
+            assertTrue(grew.ok(), grew.result().message());
+            slot = services.housing().completeExpansion(slot.propertyId(), op);
+        }
+        var sold = services.housing().sellCell(owner, slot.propertyId(), middle, slot.revision(), UUID.randomUUID(),
+            HexClaimRules.Kind.PUBLIC, CROWNS, Set.of(), Set.of(), owner);
+        assertTrue(sold.ok(), sold.result().message());
+        var saved = services.housing().property(slot.propertyId()).orElseThrow();
+        assertEquals(Set.of(start, end), saved.location().cells().asSet());
+        assertEquals(1, services.housing().plotCount(owner));
+        assertEquals(500, services.premium().balance(player).available());
+        assertEquals(java.util.Map.of(start, 0L, end, 500L), services.housing().salePrices(slot.propertyId()));
+    }
+
     @Test void guildHexSaleReturnsCrownsToTheGuildOnce() {
         UUID leader = account("Leader", 1500);
         var guild = services.guilds().create(leader, "Builders", "create");

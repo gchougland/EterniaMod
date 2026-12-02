@@ -44,7 +44,7 @@ reason.roadSetback=Houses need five clear blocks from roads.
 reason.sellAllowed=You can sell this hexagon.
 reason.notOwned=This hexagon is not part of your plot.
 reason.smallest=Your plot is already as small as it can be.
-reason.split=Selling this hexagon would split your plot in two. Pick one on the edge.
+reason.span=This hexagon is too far from the other side of your plot.
 reason.houseHere=Your house stands on this hexagon. Pack it first or sell another one.
 reason.pathHere=Your garden path crosses this hexagon. Remove it first in Palettes and paths.
 
@@ -169,7 +169,7 @@ map.cost.selectRefund=Select a hexagon to see its refund
 map.claim.sell=Sell this hexagon
 map.claim.sellConfirm=Yes, sell it
 map.status.confirmSell=Sell this hexagon for {coins}? Anything built on it is removed.
-map.status.noSell=No hexagon can be sold right now. Your plot needs to keep its starting size and stay in one piece.
+map.status.noSell=No hexagon can be sold right now.
 map.legend.sell=Can be sold
 map.dev.finishing=This land can be yours. Claiming from the map is still being finished, so nothing changed yet.
 
