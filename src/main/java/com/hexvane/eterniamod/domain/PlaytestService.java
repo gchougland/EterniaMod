@@ -51,11 +51,23 @@ public final class PlaytestService extends DomainSupport {
             for(var claim:claims){
                 var grant=grants.get(claim.key());
                 var receipt=receipts.get(claim.key());
-                if(grant==null || receipt==null || !claim.value("owner").equals(grant.value("owner"))
-                    || !claim.value("owner").equals(receipt.value("owner")))incomplete++;
+                if (!matchingRewardRecords(claim, grant, receipt)) incomplete++;
             }
             return new LaunchPreview(coins,reserved,crowns,owed,guild,claims.size(),incomplete);
         });
+    }
+
+    private static boolean matchingRewardRecords(TransactionalStore.Row claim, TransactionalStore.Row grant,
+                                                 TransactionalStore.Row receipt) {
+        if (grant == null || receipt == null || !claim.value("owner").equals(grant.value("owner"))) return false;
+        String source = grant.value("receipt");
+        if (!source.startsWith("season:") || !key(source).equals(claim.key())) return false;
+        // Compare the original award. A placed decoration legitimately has fewer available copies.
+        for (String field : List.of("owner", "content", "kind", "quantity", "until")) {
+            String issued = receipt.fields().get(field);
+            if (issued == null || !issued.equals(grant.fields().get(field))) return false;
+        }
+        return true;
     }
 
     private final PremiumService premium;

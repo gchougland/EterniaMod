@@ -160,6 +160,27 @@ class PlaytestServiceTest {
         assertFalse(services.playtest().isAlphaTester(tester));
     }
 
+    @Test void launchPreviewChecksRewardDetailsEvenWhenTheOwnerMatches() {
+        var owner = Owner.player(tester);
+        var title = "eternia:title/field_tester";
+        var changes = Map.of("content", "eternia:title/someone_else", "kind", "QUANTITY",
+            "quantity", "3", "until", "2027-01-01T00:00:00Z", "receipt", "different-source");
+        for (var change : changes.entrySet()) {
+            String source = "season:" + DomainSupport.key(change.getKey());
+            var grant = services.ownership().grant(new OwnershipService.GrantRequest(
+                source, owner, title, OwnershipService.Kind.UNLOCK, 1, null));
+            store.transaction(tx -> {
+                tx.save(SeasonService.BETA_CLAIMS, grant.id(), 0, Map.of("owner", owner.key()));
+                DomainSupport.save(tx, tx.find("grant", grant.id()).orElseThrow(), change.getKey(), change.getValue());
+                return null;
+            });
+        }
+        var preview = PlaytestService.previewLaunch(store);
+        assertEquals(changes.size(), preview.betaClaims());
+        assertEquals(changes.size(), preview.incompleteClaims());
+        assertEquals(preview, PlaytestService.previewLaunch(store));
+    }
+
     @Test void onlyApprovedBetaCreatorsReceiveTheBonus() {
         var env = new java.util.HashMap<>(Map.of("ETERNIA_BETA_CREATORS", tester.toString(),
             "ETERNIA_BETA_CREATOR_BONUS", "700", "ETERNIA_BETA_CREATOR_ALLOWANCE", "once"));
