@@ -122,6 +122,8 @@
 
 ### Fixed
 
+- The Claim Map shows the selected hexagon's price with your vouchers and free production bonus applied.
+
 - You can keep playing while the adventure land sharing menu looks up player names.
 
 - Guild land in adventure worlds now follows permission changes as soon as they are saved.

@@ -45,12 +45,14 @@ public final class ClaimMapLogic {
      */
     public record Account(UUID player, UUID guild, boolean mayClaimEstate, int members, boolean upgradedPersonal, boolean upgradedEstate,
                           HousingService.State personal, HousingService.State estate, PlotCells packedPersonal, PlotCells packedEstate,
-                          int personalPlots, int estatePlots, UUID personalOperation, UUID estateOperation) {
+                          int personalPlots, int estatePlots, UUID personalOperation, UUID estateOperation,
+                          Set<String> vouchers, boolean productionBonus) {
+        public Account { vouchers = Set.copyOf(vouchers); }
         public Account(UUID player, UUID guild, boolean mayClaimEstate, int members, boolean upgradedPersonal, boolean upgradedEstate,
                        HousingService.State personal, HousingService.State estate, PlotCells packedPersonal, PlotCells packedEstate,
                        int personalPlots, int estatePlots) {
             this(player, guild, mayClaimEstate, members, upgradedPersonal, upgradedEstate, personal, estate, packedPersonal, packedEstate,
-                personalPlots, estatePlots, null, null);
+                personalPlots, estatePlots, null, null, Set.of(), false);
         }
         public Account(UUID player, UUID guild, boolean mayClaimEstate, int members, boolean upgradedPersonal, boolean upgradedEstate,
                        HousingService.State personal, HousingService.State estate, PlotCells packedPersonal, PlotCells packedEstate) {

@@ -35,6 +35,7 @@ final class ClaimMapRoles {
 
     /** What the next hexagon costs this plot: its first production hexagon is free for everyone. */
     static long price(Situation s, PlotRoles roles) {
+        if (s.knownPrice() >= 0) return s.knownPrice();
         return s.settings().expansionPrice(roles.cells().size(), roles.count(Role.PRODUCTION) == 0);
     }
 

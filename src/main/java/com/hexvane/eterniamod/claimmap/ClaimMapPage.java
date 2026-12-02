@@ -5,9 +5,8 @@ import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.claimmap.ClaimMapLogic.Account;
 import com.hexvane.eterniamod.claimmap.ClaimMapLogic.Mode;
 import com.hexvane.eterniamod.domain.EterniaServices;
-import com.hexvane.eterniamod.domain.GuildService;
-import com.hexvane.eterniamod.domain.HousingService;
 import com.hexvane.eterniamod.domain.Owner;
+import com.hexvane.eterniamod.domain.RankRewards;
 import com.hexvane.eterniamod.hexplots.HexCoord;
 import com.hexvane.eterniamod.hexplots.HexLand;
 import com.hexvane.eterniamod.hexplots.HexLandEvents;
@@ -68,6 +67,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private long quotedRevision = -1;
     private long confirmedRevision = -1;
     private Account account;
+    private long accountRequest;
     private ClaimMapGeometry wanted;
     private ClaimMapGeometry shown;
     private HexCoord selected;
@@ -241,7 +241,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                 paint(ref, store);
             }
             case "Claim" -> {
-                if (working) return;
+                if (working || account == null) return;
                 HexLandView view = view();
                 if (view == null) return;
                 var situation = situation(view);
@@ -363,6 +363,8 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     // ---------------------------------------------------------------------------------------------------------------
 
     private void loadAccount(Ref<EntityStore> ref, Store<EntityStore> store, HexLandView view) {
+        long request = ++accountRequest;
+        account = null;
         EterniaServices services = plugin.getServices();
         UUID player = playerRef.getUuid();
         UUID operation = packedOperation;
@@ -370,12 +372,13 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         if (view != null) for (var plot : view.plots().values()) owners.add(plot.ownerId());
         com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(services, () -> {
             HexLand.loadNames(services, owners);
-            return loadAccount(services, player, operation);
+            return ClaimMapAccountLoader.load(services, player, operation);
         }).whenComplete((loaded, failure) -> world.execute(() -> {
-            if (isDismissed() || !ref.isValid()) return;
+            if (isDismissed() || !ref.isValid() || request != accountRequest) return;
             if (failure != null) {
                 plugin.getLogger().atWarning().withCause(failure).log("Claim map account check failed");
-                account = Account.newcomer(player);
+                result = Message.raw("Your plot details could not be loaded. Reopen the Claim Map to try again.");
+                resultOk = false;
             } else {
                 account = loaded;
             }
@@ -383,38 +386,6 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             paint(ref, store);
             refreshPanel();
         }));
-    }
-
-    static Account loadAccount(EterniaServices services, UUID player) {
-        return loadAccount(services, player, null);
-    }
-
-    static Account loadAccount(EterniaServices services, UUID player, UUID operation) {
-        return services.batch(() -> {
-            UUID guild = services.guilds().membership(player).map(GuildService.Membership::guildId).orElse(null);
-            Owner me = Owner.player(player);
-            var rules = com.hexvane.eterniamod.hexplots.PlotRules.current();
-            var personal = services.housing().slots(me);
-            var estate = guild == null ? java.util.List.<HousingService.Slot>of() : services.housing().slots(Owner.guild(guild));
-            // The guild's first plot is claimed by whoever may claim for it; later ones are bought with guild Crowns.
-            boolean mayClaim = guild != null && (services.guilds().can(player, guild, "housing.claim")
-                || !estate.isEmpty() && services.guilds().can(player, guild, com.hexvane.eterniamod.domain.GuildCrownService.SPEND));
-            int members = guild == null ? 0 : services.guilds().roster(player).size();
-            boolean upPersonal = services.ownership().owns(me, "eternia:plot/personal_32");
-            boolean upEstate = guild != null && services.ownership().owns(Owner.guild(guild), "eternia:plot/guild_64");
-            var packedPersonal = HousingService.packedSlot(personal, operation).orElse(null);
-            var packedEstate = HousingService.packedSlot(estate, operation).orElse(null);
-            return new Account(player, guild, mayClaim, members, upPersonal, upEstate,
-                Account.summary(personal, rules.player().maxPlots()), guild == null ? null : Account.summary(estate, rules.guild().maxPlots()),
-                packed(services, packedPersonal), packed(services, packedEstate), personal.size(), estate.size(),
-                packedPersonal == null ? null : packedPersonal.operationId(), packedEstate == null ? null : packedEstate.operationId());
-        });
-    }
-
-    /** Geometry loaded alongside the packing operation for this preview. */
-    private static PlotCells packed(EterniaServices services, HousingService.Slot slot) {
-        if (slot == null) return null;
-        return services.housing().property(slot.propertyId()).map(HousingService.Property::location).map(HousingService.ClaimLocation::cells).orElse(null);
     }
 
     /**
@@ -558,15 +529,6 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             packedRule(view), packedSpots, knownPrice(), customLayout);
     }
 
-    /**
-     * What the commit will cost (or, selling, give back), as the commit itself works it out: a new plot past the first
-     * costs the extra plot price; a hexagon is free while it is one of its kind's free ones; a sold hexagon gives back
-     * what it was bought for. -1 when the page cannot tell yet.
-     */
-    private boolean hasVoucher(String voucher) {
-        return plugin.getServices().ownership().available(com.hexvane.eterniamod.domain.Owner.player(playerRef.getUuid()), voucher) > 0;
-    }
-
     private void loadSalePrices() {
         if (mode != Mode.SELL || plotId == null) return;
         long request = ++salePriceRequest;
@@ -586,6 +548,11 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             }));
     }
 
+    /**
+     * What the commit will cost (or, selling, give back), as the commit itself works it out: a new plot past the first
+     * costs the extra plot price; a hexagon is free while it is one of its kind's free ones; a sold hexagon gives back
+     * what it was bought for. -1 when the page cannot tell yet.
+     */
     private long knownPrice() {
         try {
             var rules = com.hexvane.eterniamod.hexplots.PlotRules.current();
@@ -596,7 +563,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                     boolean estate = scope == HousingRules.Scope.GUILD_ROOT;
                     long price = rules.plotPrice(estate, estate ? account.estatePlots() : account.personalPlots());
                     // A plot voucher from a supporter rank pays for it (HousingService.claimCells).
-                    return price > 0 && hasVoucher(estate ? com.hexvane.eterniamod.domain.RankRewards.GUILD_PLOT : com.hexvane.eterniamod.domain.RankRewards.PLOT) ? 0 : price;
+                    return price > 0 && account.vouchers().contains(estate ? RankRewards.GUILD_PLOT : RankRewards.PLOT) ? 0 : price;
                 }
                 case SELL -> {
                     return selected == null ? -1 : salePrices.getOrDefault(selected, -1L);
@@ -604,14 +571,14 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                 case EXPAND -> {
                     var record = plotId == null ? null : com.hexvane.eterniamod.hub.EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin).getPlot(plotId);
                     var roles = record == null ? null : com.hexvane.eterniamod.production.HexRoles.of(plugin, record);
-                    if (roles == null || selected == null) return -1;
+                    if (roles == null || selected == null || account == null) return -1;
                     var role = ClaimMapRoles.picked(roles, selected, addRole, maxHouse());
                     boolean guildPlot = record.getGuildOwnerUuid() != null;
                     boolean production = role == com.hexvane.eterniamod.production.PlotRoles.Role.PRODUCTION;
                     var owner = com.hexvane.eterniamod.housing.HousingAccess.owner(record);
-                    boolean bonus = !guildPlot && owner != null && plugin.getServices().ownership().owns(owner, rules.productionBonus());
+                    boolean bonus = Owner.player(account.player()).equals(owner) && account.productionBonus();
                     long price = rules.hexagonPrice(guildPlot, production, roles.count(role), bonus);
-                    return price > 0 && !guildPlot && hasVoucher(production ? com.hexvane.eterniamod.domain.RankRewards.PRODUCTION_HEX : com.hexvane.eterniamod.domain.RankRewards.HOUSE_HEX) ? 0 : price;
+                    return price > 0 && !guildPlot && account.vouchers().contains(production ? RankRewards.PRODUCTION_HEX : RankRewards.HOUSE_HEX) ? 0 : price;
                 }
             }
         } catch (RuntimeException unknown) {

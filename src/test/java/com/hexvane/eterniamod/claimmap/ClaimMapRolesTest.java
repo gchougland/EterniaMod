@@ -15,6 +15,13 @@ import com.hexvane.eterniamod.production.PlotRoles;
 import com.hexvane.eterniamod.production.PlotRoles.Role;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import com.hexvane.eterniamod.domain.EterniaServices;
+import com.hexvane.eterniamod.persistence.InMemoryStore;
+import com.hexvane.eterniamod.domain.Owner;
+import com.hexvane.eterniamod.domain.OwnershipService;
+import com.hexvane.eterniamod.domain.RankRewards;
+import com.hexvane.eterniamod.hexplots.PlotRules;
+import java.util.UUID;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -24,6 +31,25 @@ import org.junit.jupiter.api.Test;
 /** House and production hexagons on the Claim Map: the marks on the picture and the chooser in the side panel. */
 class ClaimMapRolesTest {
     private static final int MAX_HOUSE = 4;
+
+    @Test void pricePreviewIncludesOnlyAvailableVouchersAndTheOwnersSeasonBonus() {
+        var services = new EterniaServices(new InMemoryStore());
+        var player = UUID.randomUUID();
+        var owner = Owner.player(player);
+        services.welcomePlayer(player, "Builder");
+        String voucher = RankRewards.HOUSE_HEX;
+        String bonus = PlotRules.current().productionBonus();
+        var ownership = services.ownership();
+        ownership.grant(new OwnershipService.GrantRequest("voucher", owner, voucher,
+            OwnershipService.Kind.QUANTITY, 1, null));
+        ownership.grant(new OwnershipService.GrantRequest("bonus", owner, bonus,
+            OwnershipService.Kind.UNLOCK, 1, null));
+        var preview = ClaimMapAccountLoader.load(services, player, null);
+        assertEquals(Set.of(voucher), preview.vouchers());
+        assertTrue(preview.productionBonus());
+        ownership.reserve(owner, voucher, 1, "reserve");
+        assertTrue(ClaimMapAccountLoader.load(services, player, null).vouchers().isEmpty());
+    }
 
     private static ClaimMapLogic.Situation expanding(ClaimMapScenes.World w, HexCoord selected) {
         Account owner = new Account(w.me(), w.myGuild(), false, 6, false, false, HousingService.State.ACTIVE, null, null, null);
@@ -72,6 +98,17 @@ class ClaimMapRolesTest {
         var picked = ClaimMapRoles.view(expanding(w, grow), roles, other, MAX_HOUSE, 2);
         assertEquals(other, picked.picked());
         assertEquals(roles.canAddAs(grow, other, MAX_HOUSE) != null, picked.blocked());
+    }
+
+    @Test void roleChooserUsesTheSelectedHexagonQuoteIncludingAZeroPrice() {
+        var world = ClaimMapScenes.street();
+        var base = expanding(world, ClaimMapLogic.growth(expanding(world, null)).iterator().next());
+        for (long quote : new long[]{0, 125}) {
+            var priced = new ClaimMapLogic.Situation(base.mode(), base.scope(), base.plotId(), base.account(), base.view(),
+                base.names(), base.shown(), base.selected(), base.option(), true, false, null, false,
+                base.picture(), false, base.settings(), base.localTesting(), base.packedRule(), base.packedSpots(), quote, null);
+            assertEquals(quote, ClaimMapRoles.price(priced, roles(world)));
+        }
     }
 
     @Test
