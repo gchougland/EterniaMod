@@ -39,6 +39,35 @@ class PlaytestServiceTest {
         assertFalse(ownership.owns(other, PlaytestService.HERALD_TITLE));
     }
 
+    @Test void guestRedemptionKeepsTheOriginalCreatorAndCannotSpendAUseTwice() {
+        services.welcomePlayer(tester, "Creator");
+        services.welcomePlayer(early, "Viewer");
+        var codes = services.creatorCodes();
+        assertThrows(DomainException.class, () -> codes.issue(tester, 1));
+        services.ownership().grantCreatorTitle(tester);
+        String code = codes.issue(tester, 2);
+        assertThrows(DomainException.class, () -> codes.redeem(tester, code));
+        assertTrue(codes.redeem(early, code.toLowerCase(java.util.Locale.ROOT)));
+        assertFalse(codes.redeem(early, code));
+        String another = codes.issue(tester, 1);
+        assertThrows(DomainException.class, () -> codes.redeem(early, another));
+        PlayerReset.queue(services, "Viewer", "Staff");
+        PlayerReset.finish(services, early, java.util.Set.of());
+        PlaytestService.wipeForBeta(store, Instant.now());
+        services.welcomePlayer(early, "Renamed");
+        assertFalse(codes.redeem(early, code));
+        assertEquals(tester, codes.attributedCreator(early).orElseThrow());
+        assertTrue(services.ownership().owns(Owner.player(early), CreatorCodes.TITLE));
+        UUID second = UUID.randomUUID(), third = UUID.randomUUID();
+        services.welcomePlayer(second, "Second");
+        services.welcomePlayer(third, "Third");
+        assertTrue(codes.redeem(second, code));
+        assertThrows(DomainException.class, () -> codes.redeem(third, code));
+        assertTrue(codes.attributedCreator(third).isEmpty());
+        assertFalse(services.ownership().owns(Owner.player(third), CreatorCodes.TITLE));
+        assertTrue(codes.redeem(third, another));
+    }
+
     @Test void betaOutfitsCanBeClaimedAndDecorationsRequirePlaceableCopies() {
         var id = SeasonService.BETA_PASS;
         var thresholds = java.util.stream.LongStream.rangeClosed(1, 25).boxed().toList();

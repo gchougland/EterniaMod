@@ -4,6 +4,8 @@
 
 ### Added
 
+- Use `/e guest CODE` with a creator's invitation to unlock the Herald's Guest title.
+
 - Approved creators can wear the Herald title. Staff can grant it by username.
 
 - Staff can review currency balances and claimed beta rewards before the launch reset.

@@ -26,11 +26,13 @@ public final class CommandCatalog {
      */
     public record Entry(Group group, String typed, String does, List<String> path) {
         public boolean needsName() { return typed.contains(" NAME"); }
+        public boolean needsCode() { return typed.endsWith(" CODE"); }
+        public boolean needsInput() { return needsName() || needsCode(); }
         public boolean needsMessage() { return typed.endsWith(" MESSAGE"); }
         /** The command line to run, without the slash. */
         public String line(String name) {
             String command = needsMessage() ? typed.substring(1, typed.length() - " MESSAGE".length()) : typed.substring(1);
-            return command.replace(" NAME", " " + name);
+            return needsCode() ? command.replace(" CODE", " " + name) : command.replace(" NAME", " " + name);
         }
         /** Whether running it opens a page of its own, which replaces the Journal instead of the Journal closing first. */
         public boolean opensPage() { return OPENS_PAGE.contains(typed); }
@@ -43,6 +45,7 @@ public final class CommandCatalog {
     private static Entry e(Group group, String typed, String does, String... path) { return new Entry(group, typed, does, List.of(path)); }
 
     public static final List<Entry> ENTRIES = List.of(
+        e(Group.MENUS, "/e guest CODE", "Redeem a creator code for the Herald's Guest title.", "eternia", "guest"),
         e(Group.TRAVEL, "/hub", "Go back to the Hub.", "hub"),
         e(Group.TRAVEL, "/home", "Return to your own plot.", "home"),
         e(Group.TRAVEL, "/e worlds", "Open the world picker.", "eternia", "worlds"),

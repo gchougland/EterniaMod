@@ -29,6 +29,7 @@ final class PlaytestCommand extends AbstractCommandCollection {
         addSubCommand(new Preview());
         addSubCommand(new LaunchPreview());
         addSubCommand(new Herald());
+        addSubCommand(new CreatorGuestCommand.Issue());
         addSubCommand(new Wipe());
     }
 

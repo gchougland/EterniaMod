@@ -34,6 +34,8 @@ final class RankReset {
         // Former subscribers keep earned permanent items even when there is no active rank to sync on login.
         for (Row grant : tx.scan("grant")) {
             String recipient = grant.value("owner");
+            if ((owner == null || owner.equals(recipient)) && CreatorCodes.TITLE.equals(grant.value("content"))
+                    && CreatorCodes.receipt(recipient).equals(grant.value("receipt"))) keys.add(grant.key());
             if ((owner == null || owner.equals(recipient)) && PlaytestService.HERALD_TITLE.equals(grant.value("content"))
                     && PlaytestService.heraldReceipt(recipient).equals(grant.value("receipt"))) keys.add(grant.key());
             if (!eternalBuyers.contains(grant.value("owner"))) continue;
@@ -46,6 +48,7 @@ final class RankReset {
 
     static boolean keepNamespace(String ns) {
         return ns.equals(PlaytestService.ALPHA_TESTERS) || ns.equals(RankService.ROUNDS)
+            || ns.equals(CreatorCodes.CODES) || ns.equals(CreatorCodes.REFERRALS)
             || ns.startsWith("commerce_") || ns.startsWith("tebex_") || ns.equals("subscription") || ns.startsWith("subscription_");
     }
 

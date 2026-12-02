@@ -1026,13 +1026,19 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         catch (RuntimeException unknown) { return; }
         // The player's permissions are asked again here, not taken from the list on screen.
         if (!CommandCatalog.permitted(playerRef, entry)) { showCommands("You cannot use that command right now."); return; }
-        if (route.startsWith("cmd_pick:") && entry.needsName()) { mode = "commands_pick"; focus = Integer.toString(CommandCatalog.ENTRIES.indexOf(entry)); one = two = ""; showCommands(""); return; }
-        if (route.startsWith("cmd_run:") && !entry.needsName()) {
+        if (route.startsWith("cmd_pick:") && entry.needsInput()) { mode = "commands_pick"; focus = Integer.toString(CommandCatalog.ENTRIES.indexOf(entry)); one = two = ""; showCommands(""); return; }
+        if (route.startsWith("cmd_run:") && !entry.needsInput()) {
             if (!confirmed && entry.typed().equals("/e party disband")) {
                 pending = new Pending(route, input(), "Disband your party? Everyone in it will leave.");
                 generation++; rebuild(); return;
             }
             runCommand(entry, entry.line("")); return;
+        }
+        if (route.equals("cmd_typed") && entry.needsCode()) {
+            String code = one.strip();
+            if (!code.matches("[A-Fa-f0-9]{32}")) { showCommands("Paste the full code from your creator."); return; }
+            runCommand(entry, entry.line(code));
+            return;
         }
         if (route.equals("cmd_typed") && entry.needsName()) {
             String name = one.strip();
@@ -1070,6 +1076,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             CommandCatalog.Entry entry;
             try { entry = CommandCatalog.ENTRIES.get(Integer.parseInt(focus)); } catch (RuntimeException unknown) { mode = "commands"; return commandView(); }
             String typed = one.strip();
+            if (entry.needsCode()) return new View(entry.typed(), entry.does(), List.of(), new String[] {"Creator code", "", ""},
+                buttons("Redeem", "cmd_typed", "Back", "collection_view:commands", "", ""), null);
             List<Row> rows = new ArrayList<>();
             var online = com.hypixel.hytale.server.core.universe.Universe.get().getPlayers().stream()
                 .filter(player -> !player.getUuid().equals(actor) && !playerRef.getHiddenPlayersManager().isPlayerHidden(player.getUuid())
@@ -1088,7 +1096,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         }
         List<Row> rows = new ArrayList<>();
         for (var entry : CommandCatalog.shown(allowedCommands, commandGroup, one))
-            rows.add(new Row(entry.typed() + "\n" + entry.does(), entry.needsName() ? "Choose" : "Run", (entry.needsName() ? "cmd_pick:" : "cmd_run:") + CommandCatalog.ENTRIES.indexOf(entry)));
+            rows.add(new Row(entry.typed() + "\n" + entry.does(), entry.needsInput() ? "Choose" : "Run", (entry.needsInput() ? "cmd_pick:" : "cmd_run:") + CommandCatalog.ENTRIES.indexOf(entry)));
         if (rows.isEmpty()) rows.add(Row.info(one.isBlank() ? "There are no commands for you here yet." : "No command matches that search."));
         return new View(one.isBlank() ? commandGroup.label : "Search results", "Press Run to use a command now, or type it in chat starting with a slash. /e is short for /eternia.", rows,
             new String[] {"Search", "", ""}, buttons("Search", "cmd_search", one.isBlank() ? "" : "Show all", one.isBlank() ? "" : "cmd_clear", "", ""), null);

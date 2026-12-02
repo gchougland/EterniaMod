@@ -10,6 +10,7 @@ public final class EterniaServices {
     private final com.hexvane.eterniamod.persistence.BatchedStore batched;
     private final AccountService accounts;
     private final OwnershipService ownership;
+    private final CreatorCodes creatorCodes;
     private final EconomyService economy;
     private final JournalService journal;
     private final HousingService housing;
@@ -51,6 +52,7 @@ public final class EterniaServices {
         batched=new com.hexvane.eterniamod.persistence.BatchedStore(store);
         store=batched;
         accounts=new AccountService(store,clock,ids);ownership=new OwnershipService(store,clock,ids);
+        creatorCodes=new CreatorCodes(store,clock,ids,ownership);
         economy=new EconomyService(store,clock,ids);journal=new JournalService(store,clock,ids);
         guilds=new GuildService(store,clock,ids);housing=new HousingService(batched,clock,ids,ownership,journal,economy);
         escrow=new EscrowService(store,clock,ids);mail=new MailService(store,clock,ids,escrow);
@@ -108,6 +110,7 @@ public final class EterniaServices {
         });
     }
     public AccountService accounts(){return accounts;}
+    public CreatorCodes creatorCodes(){return creatorCodes;}
     /** The batched domain store, for feature services outside this package (moderation_ namespaces). */
     public com.hexvane.eterniamod.persistence.TransactionalStore store(){return batched;}
     public OwnershipService ownership(){return ownership;}
