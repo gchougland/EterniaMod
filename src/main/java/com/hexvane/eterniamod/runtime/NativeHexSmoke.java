@@ -341,12 +341,42 @@ final class NativeHexSmoke {
         var placed = PropWork.world(world, () -> {
             if (!"Eternia_Station_Soil".equals(ChunkSectionBlockUtil.blockType(world, soil).getId()))
                 throw new IllegalStateException("Crop soil did not replace the surface grass block");
+            var refusal = PropPlacementValidator.geometry(world, plot, sign, Rotation.None, farm);
+            if (!"stationAlready".equals(refusal)) throw new IllegalStateException("Expected the personal profession limit, got " + refusal);
             return plot.getProps().getFirst();
+        });
+        var mine = plugin.getPropCatalog().get("station_miner");
+        var mineSign = PropWork.world(world, () -> {
+            var houseSign = HexFixtures.centre(plot.getCells().lattice(), house, 2);
+            var houseResult = PropPlacementValidator.geometry(world, plot, houseSign, Rotation.None, mine);
+            if (!"stationNeedsProduction".equals(houseResult)) throw new IllegalStateException("House hex accepted a mine or returned the wrong reason: " + houseResult);
+            for (int dx : new int[]{12, -12, 10, -10}) {
+                var trial = new Vector3i(sign).add(dx,0,0);
+                if (PropPlacementValidator.geometry(world, plot, trial, Rotation.None, mine) == null) return trial;
+            }
+            throw new IllegalStateException("No room found for the second profession on the production hex");
+        });
+        var mineOrigin = mine.resolvePrefabAnchorWorld(mineSign, Rotation.None);
+        var mineBuffer = PrefabResolveUtil.resolvePrefabBuffer(com.hexvane.eterniamod.production.StationPlacement.prefab(mine,mineOrigin.y));
+        services.ownership().grant(new OwnershipService.GrantRequest("mine-hex", owner, "eternia:prop/station_miner", OwnershipService.Kind.QUANTITY, 1, null));
+        PropWork.world(world, () -> PropPlacementCommit.placeOnPlot(plugin, world, manager, plot, plot.snapshot(), MIRA,
+            mine, mineOrigin, Rotation.None, mineBuffer, owner, null, () -> {})).join();
+        PropWork.world(world, () -> {
+            var full = PropPlacementValidator.geometry(world, plot, sign, Rotation.None, farm);
+            if (!"hexGeneratorsFull:2".equals(full)) throw new IllegalStateException("Expected the two station hex limit, got " + full);
+            return null;
         });
         PropWork.world(world, () -> PropPackageCommit.packOnPlot(plugin, world, manager, plot, plot.snapshot(), MIRA,
             placed, () -> {}, custody -> false)).join();
         if (PropWork.world(world, () -> ChunkSectionBlockUtil.blockId(world, soil.x, soil.y, soil.z)) != before)
             throw new IllegalStateException("Packing the Crop Plot did not restore the surface grass block");
+        PropWork.world(world, () -> {
+            String refusal = PropPlacementValidator.geometry(world, plot, sign, Rotation.None, farm);
+            if (refusal != null || plot.getProps().size() != 1 || !mine.getId().equals(plot.getProps().getFirst().getPropId()))
+                throw new IllegalStateException("Packing did not free exactly the crop station slot: " + refusal);
+            return null;
+        });
+        plugin.getLogger().atInfo().log("ETERNIA_NATIVE_STATION_LIMITS_PASS");
     }
 
     private static Set<String> operationFiles(java.nio.file.Path folder, UUID operation) throws java.io.IOException {
