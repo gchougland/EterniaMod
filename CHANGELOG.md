@@ -128,6 +128,8 @@
 
 ### Fixed
 
+- Recovering an interrupted house or decoration placement now checks for later edits before returning the item or marking the house as placed.
+
 - Setting down a packed plot now tells you when someone needs to step outside the selected area.
 
 - Packing a hexagon plot only moves players standing inside its borders.

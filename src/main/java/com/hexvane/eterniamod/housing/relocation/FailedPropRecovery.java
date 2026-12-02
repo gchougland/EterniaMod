@@ -63,8 +63,12 @@ public final class FailedPropRecovery {
         var actual=snapshots.capture(world,bounds,before.mask(),Set.of(),true,false);
         var comparison=NativeSnapshotStore.comparisonDocument(actual);
         boolean restored=comparison.equals(NativeSnapshotStore.comparisonDocument(before.document()));
-        if(!restored)snapshots.apply(world,before,bounds.origin());
-        snapshots.verify(world,before,bounds.origin(),Set.of(),true);
+        if(!restored){
+            if(!comparison.equals(NativeSnapshotStore.comparisonDocument(after.document())))
+                throw new IllegalStateException("This spot has changed since placement. Staff need to review it before recovery.");
+            snapshots.apply(world,before,bounds.origin());
+        }
+        snapshots.verifyExact(world,before,bounds.origin(),Set.of(),true);
         return null;
         });
         NativePlacementTransactions.flush(world,bounds);

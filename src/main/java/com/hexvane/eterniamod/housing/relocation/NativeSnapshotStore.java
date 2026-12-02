@@ -282,7 +282,7 @@ public final class NativeSnapshotStore {
             .log("Could not verify moved plot terrain against %s",snapshot.file().reference());
     }
 
-    /** The strict check for in-game self tests: throws when the world differs from the snapshot. */
+    /** Throws on a mismatch so recovery can retain custody until the world is verified. */
     public void verifyExact(World world,Snapshot snapshot,Vector3i destination,Set<UUID> instances,boolean entities){verifyTimed(world,snapshot,destination,instances,entities);}
     private void verifyTimed(World world,Snapshot snapshot,Vector3i destination,Set<UUID> instances,boolean entities) {
         readForVerification(world,snapshot,destination,instances,entities).run();

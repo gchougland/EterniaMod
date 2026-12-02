@@ -328,6 +328,7 @@ public final class NativeSmoke {
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_SMOKE_STAGE: claim committed");
         var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin); var plot=manager.getPlot(property);
         NativeHouseRecoverySmoke.exercise(plugin,world,plot,actor);
+        NativePropRecoverySmoke.exercise(plugin,world,plot,actor);
         var prefab=PrefabResolveUtil.resolvePrefabBuffer("EterniaMod/Houses/House_Log_Cabin.prefab.json");
         var definition=plugin.getBuildingCatalog().get("log_cabin");
         var preview=new com.hexvane.eterniamod.placement.BuildingPlacementSession(world,property,new Vector3i(9,3,9),0,"log_cabin");
@@ -369,7 +370,6 @@ public final class NativeSmoke {
         plot.addProp(new HubPlotProp(replaced.instanceId(),"potion_shelf",20,2,20,Rotation.None));manager.updatePlot(plot);manager.saveIfDirty();NativePlacementTransactions.complete(plugin,replaced.operation());
         if(!entityIds(world,plot).equals(decorationIds))throw new IllegalStateException("Replaced shelf lost stable native entity identities");
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_SMOKE_STAGE: decorative entity pickup and replacement committed");
-        NativePropRecoverySmoke.exercise(plugin,world,plot,actor);
         UUID operation=UUID.randomUUID();plugin.getRelocation().pack(world,plugin.getServices().housing().home(owner).orElseThrow().propertyId(),operation,false);
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_SMOKE_STAGE: whole property packed");
         if(plugin.getServices().housing().home(owner).orElseThrow().state()!=HousingService.State.PACKED || manager.getPlot(property)!=null)throw new IllegalStateException("Pack did not retain exclusive custody");

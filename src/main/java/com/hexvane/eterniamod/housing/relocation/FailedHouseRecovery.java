@@ -60,7 +60,7 @@ public final class FailedHouseRecovery {
         }
         if(existing!=null&&existing.state().equals("PLACED")&&(!after.file().reference().equals(existing.nativeData().get("after"))||!after.file().sha256().equals(existing.nativeData().get("afterHash"))))return false;
         // Verify before changing any ownership/plot metadata. Includes entity identity, contents and rotation.
-        snapshots.verify(world,after,bounds.origin(),Set.of(instance),true);
+        snapshots.verifyExact(world,after,bounds.origin(),Set.of(instance),true);
         NativePlacementTransactions.flush(world,bounds);
         var data=Map.of("before",before.file().reference(),"beforeHash",before.file().sha256(),"after",after.file().reference(),"afterHash",after.file().sha256(),
             "kind","HOUSE","catalog",catalog,"yaw",pose.yaw.name(),"placedAt",manifest.getString("placedAt",new BsonString("0")).getValue());
