@@ -78,6 +78,8 @@
 
 ### Fixed
 
+- Letters stay right side up in the mailbox after you read them.
+
 - If you fall into a Mine Shaft, the mine returns you to its rim.
 
 - Claimed adventure land now shows its borders and owner on the world map.

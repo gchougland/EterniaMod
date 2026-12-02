@@ -1,9 +1,9 @@
 Button #Env {
   Anchor: (Width: 570, Height: 210, Right: 20, Bottom: 20);
   Style: ButtonStyle(
-    Default: (Background: "Mail/EnvelopeRead.png"),
-    Hovered: (Background: "Mail/EnvelopeReadHover.png"),
-    Pressed: (Background: "Mail/EnvelopeReadHover.png")
+    Default: (Background: "Mail/Envelope.png"),
+    Hovered: (Background: "Mail/EnvelopeHover.png"),
+    Pressed: (Background: "Mail/EnvelopeHover.png")
   );
   Group #EnvSeal { Anchor: (Width: 56, Height: 56, Top: 84, Left: 257); Background: "Mail/Seal.png"; }
   Group #EnvTag { Anchor: (Width: 120, Height: 30, Top: 14, Right: 14); Background: PatchStyle(TexturePath: "Mail/Tag.png", Border: 6);
