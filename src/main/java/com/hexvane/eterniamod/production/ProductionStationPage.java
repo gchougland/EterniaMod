@@ -265,7 +265,9 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                     .icon(switch (order.kind) { case "collect" -> p.good(ProductionMath.tier(r, s.level)).item(); case "golden" -> "Ingredient_Bar_Gold"; case "levels" -> p.upgradeItem(ProductionMath.tier(r, s.level)); default -> "Tool_Pickaxe_Copper"; }));
                 if (estate.orders.isEmpty()) rows.add(Row.plain("No orders today", "New orders come tomorrow."));
                 else if (open == 0) rows.add(Row.plain("All done for today", "Come back tomorrow for new orders."));
-                rows.add(Row.plain("Hand work energy", runtime.energyLeft(station) + " uses left here today. Streak: day " + estate.streak + ".").icon("Tool_Pickaxe_Copper"));
+                int usesLeft = runtime.energyLeft(station);
+                rows.add(Row.plain("Daily work boost", "+" + (r.dailyEnergy() - usesLeft) + "% output here until midnight UTC. "
+                    + usesLeft + " uses left. Streak: day " + estate.streak + ".").icon("Tool_Pickaxe_Copper"));
             }
         } else if (tab.equals("Estate")) {
             var plot = runtime.plot(station.row.plot);
