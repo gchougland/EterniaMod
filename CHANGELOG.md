@@ -4,6 +4,8 @@
 
 ### Added
 
+- Signs above Hub service buildings show who works there and what they do.
+
 - Find Hub townspeople on the map and compass. Each service has its own icon, with the character's name and job on the map.
 
 - Search for an item or pet by name in your Journal Collection.

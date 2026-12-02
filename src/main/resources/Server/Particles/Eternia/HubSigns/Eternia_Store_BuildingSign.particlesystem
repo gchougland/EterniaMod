@@ -1,0 +1,10 @@
+{
+  "Spawners": [
+    {
+      "SpawnerId": "Eternia_Store_BuildingSign"
+    }
+  ],
+  "LifeSpan": 2.6,
+  "CullDistance": 64,
+  "BoundingRadius": 4
+}

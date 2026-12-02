@@ -43,6 +43,7 @@ public final class ManagedHubServices implements AutoCloseable {
         ManagedNpcTag.TYPE=plugin.getEntityStoreRegistry().registerComponent(ManagedNpcTag.class,"EterniaManagedServiceNPC",ManagedNpcTag.CODEC);
         ManagedPortalTag.TYPE=plugin.getChunkStoreRegistry().registerComponent(ManagedPortalTag.class,"EterniaManagedPortal",ManagedPortalTag.CODEC);
         var result=new ManagedHubServices(plugin);active=result;
+        plugin.getEntityStoreRegistry().registerSystem(new HubBuildingSigns(result.registry));
         plugin.getEntityStoreRegistry().registerSystem(new com.hypixel.hytale.component.system.RefSystem<EntityStore>() {
             public com.hypixel.hytale.component.query.Query<EntityStore> getQuery(){return com.hypixel.hytale.component.query.Query.and(ManagedNpcTag.TYPE,NPCEntity.getComponentType());}
             public void onEntityAdded(Ref<EntityStore> ref,AddReason reason,Store<EntityStore> store,CommandBuffer<EntityStore> commands){

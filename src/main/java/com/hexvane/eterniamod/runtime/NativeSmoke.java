@@ -53,6 +53,16 @@ public final class NativeSmoke {
                 if(com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSystem.getAssetMap().getAsset(id)==null||com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSpawner.getAssetMap().getAsset(id+"_Spawner")==null)throw new IllegalStateException("Mote boundary assets failed native loading: "+id);
             }
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_BORDER_ASSETS_PASS: all mote systems and spawners loaded");
+            if ("hub-signs".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                for (var npc : com.hexvane.eterniamod.setup.HubNpcIdentity.values()) {
+                    String id = npc.role() + "_BuildingSign";
+                    if (com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSystem.getAssetMap().getAsset(id) == null
+                        || com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSpawner.getAssetMap().getAsset(id) == null)
+                        throw new IllegalStateException("Hub sign failed native loading: " + id);
+                }
+                plugin.getLogger().atInfo().log("ETERNIA_NATIVE_HUB_SIGNS_PASS");
+                return;
+            }
             com.hexvane.eterniamod.loot.NativeLootChestSmoke.run(plugin);
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_LOOT_CHEST_PASS: marked chests stay empty, plain and stocked chests stay shared, stored copies are separate per player and never roll twice");
             World world=com.hexvane.eterniamod.localplayground.LocalPlayground.createFlatWorld("eternia_smoke").join();
