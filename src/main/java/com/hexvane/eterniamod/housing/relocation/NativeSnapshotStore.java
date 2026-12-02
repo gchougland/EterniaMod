@@ -82,6 +82,19 @@ public final class NativeSnapshotStore {
         }
     }
     GroundCapture readPackedProperty(World world, Bounds bounds, ColumnMask mask, Set<UUID> instances) {
+        var chunks = world.getChunkStore().getStore();
+        for (int cx=ChunkUtil.chunkCoordinate(bounds.minX()); cx<=ChunkUtil.chunkCoordinate(bounds.maxX()-1); cx++)
+            for (int cz=ChunkUtil.chunkCoordinate(bounds.minZ()); cz<=ChunkUtil.chunkCoordinate(bounds.maxZ()-1); cz++)
+                for (int cy=ChunkUtil.chunkCoordinate(bounds.minY()); cy<=ChunkUtil.chunkCoordinate(bounds.maxY()-1); cy++) {
+                    var ref = ChunkSectionBlockUtil.sectionRefAt(world,ChunkUtil.minBlock(cx),ChunkUtil.minBlock(cy),ChunkUtil.minBlock(cz));
+                    if (ref == null) continue;
+                    var section = chunks.getComponent(ref,com.hypixel.hytale.server.core.universe.world.chunk.section.EntitySection.getComponentType());
+                    if (section != null && !section.getEntityHolders().isEmpty()) {
+                        // Wake parked furnishings before enumerating occupants, including when nobody is near the plot.
+                        chunks.tryRemoveComponent(ref,ChunkStore.REGISTRY.getNonTickingComponentType());
+                        if (!section.getEntityHolders().isEmpty()) throw new StorageBusy("Waiting for the plot furnishings to load");
+                    }
+                }
         return new GroundCapture(readSelection(world, bounds, mask, instances, true, true));
     }
 

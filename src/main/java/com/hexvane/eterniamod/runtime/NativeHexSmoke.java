@@ -323,6 +323,12 @@ final class NativeHexSmoke {
         // Second move: four hexagons back west, onto land the first pack freed.
         UUID second = UUID.randomUUID();
         var back = restored.getCells().translate(new HexCoord(-3, 0));
+        if ("pack-failure".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            var section = ChunkSectionBlockUtil.sectionRefAt(world,restored.getBuilding().getAnchorX(),
+                restored.getBuilding().getAnchorY(),restored.getBuilding().getAnchorZ());
+            var store = world.getChunkStore().getStore();
+            store.ensureComponent(section,com.hypixel.hytale.server.core.universe.world.storage.ChunkStore.REGISTRY.getNonTickingComponentType());
+        }
         return new ReturnMove(second, back, manor, shelf.instanceId(), houseEntities, () -> {
             var home = manager.getPlot(manor);
             if (home == null || !back.equals(home.getCells()) || home.getBuilding().getAnchorX() != house.x || !entityIds(world, home).equals(decorations))
