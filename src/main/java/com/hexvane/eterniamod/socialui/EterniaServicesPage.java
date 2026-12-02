@@ -397,9 +397,10 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var service = com.hexvane.eterniamod.customization.CustomizationBootstrap.service();
         if (service == null) return List.of();
         List<Row> rows = new ArrayList<>();
-        for (var palette : service.catalog().palettes()) if (services.ownership().owns(owner, "eternia:palette/" + palette.id()))
+        var owned = services.ownership().ownedContent(owner);
+        for (var palette : service.catalog().palettes()) if (owned.contains("eternia:palette/" + palette.id()))
             rows.add(Row.card(palette.name(), "Changes your house's stone and wood", "Preview", "home_palette:" + palette.id(), "eternia:palette/" + palette.id()));
-        for (var path : service.catalog().paths()) if (services.ownership().owns(owner, "eternia:path/" + path.id()))
+        for (var path : service.catalog().paths()) if (owned.contains("eternia:path/" + path.id()))
             rows.add(Row.card(path.name(), "A garden path from where you stand", "Lay path", "home_path:" + path.id(), "eternia:path/" + path.id()));
         var slot = services.housing().home(owner).orElse(null);
         if (slot != null && services.provenance().instances(slot.propertyId()).stream().anyMatch(i -> i.state().equals("PLACED") && "PATH".equals(i.nativeData().get("kind"))))

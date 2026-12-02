@@ -120,6 +120,8 @@
 
 ### Fixed
 
+- The housing menu now loads your palettes and paths in the background.
+
 - House palettes now affect only blocks from the house design and preserve water in the changed blocks.
 
 - Station progress bars now move beside the tutorial while it is open, so you can read both.

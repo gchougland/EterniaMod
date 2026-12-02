@@ -37,6 +37,9 @@ public final class OwnershipService extends DomainSupport {
     boolean ownsIn(TransactionalStore.Transaction tx,Owner owner,String contentId) {
         return tx.scan("grant").stream().anyMatch(r->matches(r,owner,contentId)&&usable(r));
     }
+    public Set<String> ownedContent(Owner owner) {
+        return store.transaction(tx -> Set.copyOf(ownedContentIn(tx, owner)));
+    }
     Set<String> ownedContentIn(TransactionalStore.Transaction tx, Owner owner) {
         var content = new HashSet<String>();
         for (var row : tx.scan("grant")) {

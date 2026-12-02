@@ -3,6 +3,8 @@ package com.hexvane.eterniamod.customization;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.housing.HousingAccess;
 import com.hexvane.eterniamod.hub.EterniaWorldRegistries;
+import com.hexvane.eterniamod.hub.HubPlotRecord;
+import com.hexvane.eterniamod.socialui.SocialUiBootstrap;
 import com.hexvane.eterniamod.ui.ChoicePage;
 import com.hypixel.hytale.component.*;
 import com.hypixel.hytale.server.core.Message;
@@ -17,9 +19,34 @@ public final class CustomizationMenus {
         var service=CustomizationBootstrap.service();if(service==null){player.sendMessage(Message.raw("Customization is unavailable."));return;}
         var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(store.getExternalData().getWorld(),plugin).findPlotAtPlayerOrTarget(ref,store);
         if(plot==null){player.sendMessage(Message.raw("Stand in your plot to customize it."));return;}
-        var owner=HousingAccess.owner(plot);List<ChoicePage.Choice> choices=new ArrayList<>();
-        var contents=new ArrayList<String>();service.catalog().palettes().forEach(p->contents.add("eternia:palette/"+p.id()));service.catalog().paths().forEach(p->contents.add("eternia:path/"+p.id()));
-        var owned=plugin.getServices().batch(()->contents.stream().filter(id->plugin.getServices().ownership().owns(owner,id)).collect(java.util.stream.Collectors.toUnmodifiableSet()));
+        var owner = HousingAccess.owner(plot);
+        if (owner == null) { player.sendMessage(Message.raw("This plot has no owner.")); return; }
+        var component = store.getComponent(ref, Player.getComponentType());
+        if (component == null) return;
+        var origin = component.getPageManager().getCustomPage();
+        var world = store.getExternalData().getWorld();
+        var services = plugin.getServices();
+        SocialUiBootstrap.supply(services, () -> services.ownership().ownedContent(owner)).whenComplete((owned, error) -> {
+            try {
+                world.execute(() -> {
+                    if (!world.isInThread() || !ref.isValid()) return;
+                    var current = store.getComponent(ref, Player.getComponentType());
+                    if (current == null || current.getPageManager().getCustomPage() != origin) return;
+                    if (error != null) { player.sendMessage(Message.raw("Your materials could not be loaded. Try again.")); return; }
+                    var target = EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).findPlotAtPlayerOrTarget(ref,store);
+                    if (target == null || !target.getPlotId().equals(plot.getPlotId()) || !owner.equals(HousingAccess.owner(target))) {
+                        player.sendMessage(Message.raw("Stand in your plot to customize it."));
+                        return;
+                    }
+                    showMaterials(service, target, owned, ref, store, player);
+                });
+            } catch (RuntimeException closing) { /* World stopped before the lookup finished. */ }
+        });
+    }
+
+    private static void showMaterials(CustomizationService service, HubPlotRecord plot, Set<String> owned,
+                                      Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
+        List<ChoicePage.Choice> choices = new ArrayList<>();
         for(var palette:service.catalog().palettes())if(owned.contains("eternia:palette/"+palette.id()))
             choices.add(new ChoicePage.Choice(palette.name(),"Preview palette",(r,s)->preview(player,r,s,()->service.palette(s.getExternalData().getWorld(),plot.getPlotId(),player.getUuid(),palette))));
         for(var path:service.catalog().paths())if(owned.contains("eternia:path/"+path.id()))
