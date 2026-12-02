@@ -116,10 +116,7 @@ public final class ActivityBootstrap implements AutoCloseable {
     }
     private void flushDeaths(int batches) {
         for(int i=0;i<batches;i++){
-            int count=deaths.flush(64, batch->services.batch(()->{
-                for(var death:batch)services.activitySources().verifiedDeath(death);
-                return null;
-            }));
+            int count=deaths.persistBatch(services,64);
             if(count<64)break;
         }
     }

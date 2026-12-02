@@ -1,6 +1,7 @@
 package com.hexvane.eterniamod.activities;
 
 import com.hexvane.eterniamod.domain.ActivitySourceService.Death;
+import com.hexvane.eterniamod.domain.EterniaServices;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +28,13 @@ final class DeathInbox {
         int count = overflow;
         overflow = 0;
         return count;
+    }
+
+    int persistBatch(EterniaServices services, int limit) {
+        return flush(limit, batch -> services.batch(() -> {
+            for (Death death : batch) services.activitySources().verifiedDeath(death);
+            return null;
+        }));
     }
 
     int flush(int limit, Consumer<List<Death>> persist) {
