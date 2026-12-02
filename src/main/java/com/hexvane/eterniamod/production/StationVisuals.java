@@ -80,7 +80,7 @@ final class StationVisuals {
         // What the slow refresh last saw, for the fast one to glide between: how far into the load the station was,
         // how long a load takes, and when that was read.
         double cycle = 1, cycleAt;
-        long syncNanos, movedNanos;
+        long syncNanos, movedNanos, lastPourNanos;
         boolean working, full, ready;
         int tier = 1;
     }
@@ -262,6 +262,11 @@ final class StationVisuals {
         double step = v.movedNanos == 0 ? 0 : Math.min(0.5, (now - v.movedNanos) / 1e9);
         v.movedNanos = now;
         if (v.working) v.clock += step;
+        if (p.harvest()) {
+            waterCrops(store, s, v, layout, now);
+            cart(store, s, v, layout, now);
+            return;
+        }
         // Where the load is now: what the slow pass read, plus the time since.
         double into = v.working ? v.cycleAt + (now - v.syncNanos) / 1e9 : v.cycleAt;
         double phase = Math.clamp(into / v.cycle, 0, 1);
@@ -299,6 +304,26 @@ final class StationVisuals {
         }
 
         cart(store, s, v, layout, now);
+    }
+
+    private static void waterCrops(Store<EntityStore> store, Station s, Shown v, Profession.Layout layout, long now) {
+        double angle = v.working ? v.clock * Math.PI / 2 : 0;
+        double tip = (1 - Math.cos(angle)) * 0.5;
+        PrefabRotation facing = PrefabRotation.fromRotation(s.yaw);
+        Vector3d at = new Vector3d(layout.lift()[0] - 0.5 + 0.65 * Math.sin(angle),
+            layout.liftHigh() + (layout.liftLow() - layout.liftHigh()) * tip, layout.lift()[2] - 0.5);
+        facing.rotate(at);
+        at.add(s.x + 0.5, s.y, s.z + 0.5);
+        float yaw = (float) Math.atan2(facing.getX(0, 1), facing.getZ(0, 1));
+        float pitch = (float) (tip * Math.toRadians(50));
+        v.bucket = move(store, v.bucket, at, () -> block(store, layout.liftBlock(), at, 1.4f, yaw));
+        if (v.bucket == null || !v.bucket.isValid()) return;
+        TransformComponent transform = store.getComponent(v.bucket, TransformComponent.getComponentType());
+        if (transform != null) transform.setRotation(new Rotation3f(pitch, yaw, 0));
+        if (tip >= 0.7 && now - v.lastPourNanos >= 400_000_000L) {
+            v.lastPourNanos = now;
+            ParticleUtil.spawnParticleEffect("Watering_Can", at, yaw, pitch, 0, 1f, 0.4f, store);
+        }
     }
 
     /** The cart on the rail, when the prefab has one, and the good that hovers over a full stockpile. */
