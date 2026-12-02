@@ -768,7 +768,10 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                     rows.add(Row.info(size + " in " + com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId()) + (location.guildId()==null?"":" · Guild neighbourhood")));
                 });
                 rows.add(Row.info("Move credits available: " + services.ownership().available(Owner.player(actor), HousingService.MOVE_CREDIT)));
-                rows.add(Row.info("Stand on your plot, press O and open Home. Choose Houses to place your home or Modules to place a station on a production hexagon."));
+                rows.add(Row.info("Press O any time to reopen your Journal. Choose Home, then Houses to place your starter house."));
+                rows.add(Row.info("To grow crops, open Home and choose Add a hexagon. Select Production and claim a green hexagon beside your plot. Your first production hexagon is free."));
+                rows.add(Row.info("Stand on your production hexagon. In Home, choose Modules, find the Crop Plot and choose Place. Use the station to work by hand and collect what it makes."));
+                rows.add(Row.info("Working by hand gives you extra goods. Each station has its own daily limit. Once you reach it, come back tomorrow for more."));
                 if (request.desk == Desk.JOURNAL && housing == null) rows.add(Row.info("Visit Bramble Hearthleaf in the Hub to claim your free plot."));
                 yield new View("Housing Ledger", "Build and personalize your home. Purchases and placement tokens stay linked to your account.", rows, noFields(),
                     request.desk == Desk.JOURNAL
