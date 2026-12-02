@@ -185,23 +185,66 @@ public final class NativeRelocationCoordinator {
         return releaseCell(plugin,world,plot,cell,Runnable::run);
     }
     public static boolean releaseCell(EterniaModPlugin plugin,World world,HubPlotRecord plot,HexCoord cell,java.util.function.Consumer<Runnable> verify) {
+        return releaseCell(plugin,world,plot,cell,verify,null);
+    }
+
+    public record SaleBaseline(NativeSnapshotStore.Snapshot original,PlotCells remaining,byte[] encodedRemaining) {}
+
+    /** Prepares the remaining plot's file without changing the live pointer or writing speculative files. */
+    public static SaleBaseline readSaleBaseline(EterniaModPlugin plugin,UUID plot,PlotCells cells,HexCoord cell) throws IOException {
+        awaitGroundSaves();
+        var store=NativePlacementTransactions.snapshots(plugin);
+        Path pointer=store.files().resolve("baseline-"+plot+".pointer");
+        if(!Files.exists(pointer)||cells==null||!cells.contains(cell))return null;
+        var original=loadPointer(store,pointer);
+        var remaining=cells.size()==1?null:cells.without(cell);
+        return new SaleBaseline(original,remaining,remaining==null?null:encodeRemainingGround(original,remaining));
+    }
+
+    private static byte[] encodeRemainingGround(NativeSnapshotStore.Snapshot original,PlotCells remaining) {
+        var old=original.bounds();
+        var box=remaining.bounds();
+        var bounds=new NativeSnapshotStore.Bounds(box.x(),old.minY(),box.z(),box.endX(),old.maxY(),box.endZ());
+        var doc=new BsonDocument();
+        doc.putAll(original.document());
+        doc.remove("entities");
+        for(String type:List.of("blocks","fluids")){
+            var entries=new BsonArray();
+            for(var value:original.document().getArray(type,new BsonArray())){
+                var entry=value.asDocument();
+                int x=old.minX()+entry.getInt32("x").getValue(),z=old.minZ()+entry.getInt32("z").getValue();
+                if(!remaining.containsColumn(x,z))continue;
+                var moved=entry.clone();
+                moved.put("x",new BsonInt32(x-box.x()));
+                moved.put("z",new BsonInt32(z-box.z()));
+                entries.add(moved);
+            }
+            doc.put(type,entries);
+        }
+        return NativeSnapshotStore.encodeSnapshot(bounds,remaining,doc).bytes();
+    }
+
+    public static boolean releaseCell(EterniaModPlugin plugin,World world,HubPlotRecord plot,HexCoord cell,
+            java.util.function.Consumer<Runnable> verify,SaleBaseline prepared) {
         awaitGroundSaves();
         var cells=plot.getCells();if(cells==null||!cells.contains(cell))throw new IllegalStateException("This hexagon is not part of the plot");
         try {
             var store=NativePlacementTransactions.snapshots(plugin);Path pointer=store.files().resolve("baseline-"+plot.getPlotId()+".pointer");
             if(!Files.exists(pointer)){plugin.getLogger().atInfo().log("Plot %s sells %s with no saved ground; ground left as it is",plot.getPlotId(),cell);return false;}
-            var old=loadPointer(store,pointer);var ob=old.bounds();var lattice=cells.lattice();
+            var current=parseReference(Files.readString(pointer));
+            boolean sameFile=prepared!=null&&current.equals(prepared.original().file());
+            var old=sameFile?prepared.original():store.load(current);
+            var ob=old.bounds();var lattice=cells.lattice();
             var rest=cells.size()==1?null:cells.without(cell);
-            BsonDocument back=old.document().clone(),keep=old.document().clone();back.remove("entities");keep.remove("entities");
+            BsonDocument back=new BsonDocument();back.putAll(old.document());back.remove("entities");
             for(String type:List.of("blocks","fluids")){
-                var toBack=new BsonArray();var toKeep=new BsonArray();
+                var toBack=new BsonArray();
                 for(var value:old.document().getArray(type,new BsonArray())){
                     var d=value.asDocument();int x=ob.minX()+d.getInt32("x").getValue(),z=ob.minZ()+d.getInt32("z").getValue();
                     var at=lattice.cellAt(x,z);
                     if(at.equals(cell)){if(!plugin.getInfrastructure().protectedColumn(world.getName(),x,z))toBack.add(d);}
-                    else if(rest!=null && rest.contains(at))toKeep.add(d);
                 }
-                back.put(type,toBack);keep.put(type,toKeep);
+                back.put(type,toBack);
             }
             boolean restored=!back.getArray("blocks").isEmpty();
             if(restored){
@@ -216,9 +259,9 @@ public final class NativeRelocationCoordinator {
                 var box=only.bounds();NativePlacementTransactions.flush(world,new NativeSnapshotStore.Bounds(box.x(),ob.minY(),box.z(),box.endX(),ob.maxY(),box.endZ()));
             }else plugin.getLogger().atInfo().log("Plot %s sells %s but its saved ground does not cover it; ground left as it is",plot.getPlotId(),cell);
             if(rest==null)return restored; // Retain the original baseline until the sale commits, including on retries.
-            var box=rest.bounds();var nb=new NativeSnapshotStore.Bounds(box.x(),ob.minY(),box.z(),box.endX(),ob.maxY(),box.endZ());
-            var shrunk=store.save(plot.getPlotId()+"-baseline-"+rest.size()+"-"+UUID.randomUUID()+".json",nb,rest,shiftInto(keep,ob,nb,null));
-            writePointer(pointer,shrunk.file());
+            byte[] bytes=sameFile&&rest.equals(prepared.remaining())?prepared.encodedRemaining():encodeRemainingGround(old,rest);
+            var shrunk=store.files().write(plot.getPlotId()+"-baseline-"+rest.size()+"-"+UUID.randomUUID()+".json",bytes);
+            writePointer(pointer,shrunk);
             return restored;
         } catch(IOException e){throw new UncheckedIOException(e);}
     }

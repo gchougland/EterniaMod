@@ -133,6 +133,11 @@ public final class NativeSnapshotStore {
         try{return saveTimed(name,bounds,cells,document);}finally{timing("save",bounds,started);}
     }
     private Snapshot saveTimed(String name,Bounds bounds,com.hexvane.eterniamod.hexplots.PlotCells cells,BsonDocument document) throws IOException {
+        var encoded=encodeSnapshot(bounds,cells,document);
+        return new Snapshot(files.write(name,encoded.bytes()),bounds,encoded.document(),cells);
+    }
+    record EncodedSnapshot(BsonDocument document,byte[] bytes) {}
+    static EncodedSnapshot encodeSnapshot(Bounds bounds,com.hexvane.eterniamod.hexplots.PlotCells cells,BsonDocument document) {
         document=canonicalEmptyFluids(SelectionPrefabSerializer.serialize(SelectionPrefabSerializer.deserialize(document)));
         HexRelocation.requireInside(document,ColumnMask.of(cells),bounds.minX(),bounds.minZ());
         var envelope=new BsonDocument("format",new BsonString("eternia-native-snapshot-1"));
@@ -140,8 +145,7 @@ public final class NativeSnapshotStore {
         // Optional cell mask: rectangle snapshots and every snapshot saved before hex plots have no "cells". The hash covers it.
         if(cells!=null)envelope.put("cells",new BsonDocument("lattice",new BsonString(cells.latticeId())).append("cells",new BsonString(cells.text())));
         envelope.put("clearFluidAtEveryBlock",BsonBoolean.TRUE);envelope.put("prefab",document);
-        var saved=files.write(name,envelope.toJson().getBytes(StandardCharsets.UTF_8));
-        return new Snapshot(saved,bounds,document,cells);
+        return new EncodedSnapshot(document,envelope.toJson().getBytes(StandardCharsets.UTF_8));
     }
     public Snapshot load(SnapshotFiles.Saved file) throws IOException {
         long started=System.nanoTime();

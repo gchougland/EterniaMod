@@ -128,7 +128,7 @@
 
 ### Fixed
 
-- Selling a housing hexagon causes a shorter pause for other players in that world.
+- Selling a housing hexagon causes a shorter pause for other players, especially when the plot has several hexagons.
 
 - Reduced the pause other players can feel when someone claims a housing plot.
 
