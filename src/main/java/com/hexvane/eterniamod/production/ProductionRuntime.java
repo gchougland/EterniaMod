@@ -185,6 +185,10 @@ public final class ProductionRuntime implements AutoCloseable {
 
     /** Check a real interaction separately from the HUD. Never pass a native plot or player to a database worker. */
     void checkUse(World world, Station s, PlayerRef player, java.util.function.Consumer<Boolean> result) {
+        checkUse(world, s, player, "housing.prop.place", result);
+    }
+
+    void checkUse(World world, Station s, PlayerRef player, String guildCapability, java.util.function.Consumer<Boolean> result) {
         if (!running() || !s.row.placed) return;
         UUID actor = player.getUuid();
         if (Owner.player(actor).key().equals(s.row.owner)) { result.accept(true); return; }
@@ -203,7 +207,7 @@ public final class ProductionRuntime implements AutoCloseable {
                 try {
                     if (!running()) return;
                     boolean allowed = plugin.getServices().batch(() ->
-                        HousingAccess.canManageStations(plugin.getServices(), owner, property, actor));
+                        HousingAccess.canUseStation(plugin.getServices(), owner, property, actor, guildCapability));
                     if (!running() || !world.isAlive()) return;
                     world.execute(() -> {
                         try {

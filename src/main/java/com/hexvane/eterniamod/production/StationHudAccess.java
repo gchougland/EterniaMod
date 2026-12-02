@@ -53,7 +53,9 @@ final class StationHudAccess {
             services.batch(() -> {
                 for (int n = 0; n < 16 && it.hasNext(); n++) {
                     var v = it.next();
-                    boolean may = HousingAccess.canManageStations(services, v.owner, v.plot, v.player);
+                    boolean may = HousingAccess.canManageStations(services, v.owner, v.plot, v.player)
+                        || v.owner.kind() == Owner.Kind.GUILD && HousingAccess.canUseStation(
+                            services, v.owner, v.plot, v.player, com.hexvane.eterniamod.domain.GuildService.BOOST_STATIONS);
                     answers.put(v, new Answer(may, until));
                     if (may) allowed.add(v);
                 }

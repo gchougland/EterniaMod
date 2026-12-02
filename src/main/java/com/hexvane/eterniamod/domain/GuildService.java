@@ -9,6 +9,7 @@ import static com.hexvane.eterniamod.domain.DomainException.Code.*;
 public final class GuildService extends DomainSupport {
     public record Guild(UUID id,String name,UUID leader) {}
     public record Membership(UUID playerId,UUID guildId,String role,boolean active,long revision) {}
+    public static final String BOOST_STATIONS = "housing.production.boost";
     public record Role(String id,String name,int rank,Set<String> capabilities) { public Role { capabilities=Set.copyOf(capabilities); } }
     public record DepartureJob(String id,UUID playerId,UUID guildId,Instant dueAt,String state,String worker,long revision) {}
     private static final Set<String> LEADER_ONLY=Set.of("role.edit","leadership.transfer","guild.disband","housing.claim","housing.move","housing.resize","commerce.purchase_for_guild");
@@ -361,9 +362,26 @@ public final class GuildService extends DomainSupport {
             }
             return changed;});
     }
+    /** Preserve the old hand-work access once, including for existing custom builder roles. */
+    public int grantProductionBoosting() {
+        return store.transaction(tx -> {
+            if (tx.find("migration","guild-production-boost").isPresent()) return 0;
+            int changed = 0;
+            for (var row : tx.scan("guild_role")) {
+                var caps = new TreeSet<>(Arrays.asList(row.value("caps").split("\n")));
+                if (caps.contains("housing.prop.place") && caps.add(BOOST_STATIONS)) {
+                    save(tx,row,"caps",String.join("\n",caps));
+                    changed++;
+                }
+            }
+            tx.save("migration","guild-production-boost",0,fields("at",clock.millis()));
+            return changed;
+        });
+    }
+
     private void seedRoles(TransactionalStore.Transaction tx,UUID guild) {
         var officer=new HashSet<>(BASE);officer.addAll(Set.of("board.moderate","member.invite","member.remove","member.role.assign","audit.view",GuildCrownService.SPEND,WildLandService.MANAGE));
-        var architect=new HashSet<>(BASE);architect.addAll(Set.of("housing.structure","housing.palette","housing.addition","housing.prop.place","housing.prop.move","housing.prop.pack","housing.block.build","housing.block.break","housing.road.manage","inventory.reserve_for_build"));
+        var architect=new HashSet<>(BASE);architect.addAll(Set.of(BOOST_STATIONS,"housing.structure","housing.palette","housing.addition","housing.prop.place","housing.prop.move","housing.prop.pack","housing.block.build","housing.block.break","housing.road.manage","inventory.reserve_for_build"));
         var quarter=new HashSet<>(BASE);quarter.addAll(Set.of("inventory.withdraw","shop.manage","mail.attachments.claim","treasury.withdraw","housing.container.open","audit.view"));
         var leader=new HashSet<>(officer);leader.addAll(architect);leader.addAll(quarter);leader.addAll(LEADER_ONLY);
         for(var r:List.of(new Role("leader","Leader",0,leader),new Role("officer","Officer",10,officer),new Role("architect","Architect",20,architect),new Role("quartermaster","Quartermaster",30,quarter),new Role("member","Member",100,BASE)))

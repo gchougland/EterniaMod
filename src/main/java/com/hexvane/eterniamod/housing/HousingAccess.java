@@ -64,7 +64,12 @@ public final class HousingAccess {
     }
 
     public static boolean canManageStations(EterniaServices services, Owner owner, UUID property, UUID player) {
-        return allowed(services, owner, property, player, "housing.prop.place", false, false);
+        return canUseStation(services, owner, property, player, "housing.prop.place");
+    }
+
+    public static boolean canUseStation(EterniaServices services, Owner owner, UUID property, UUID player, String guildCapability) {
+        String capability = owner != null && owner.kind() == Owner.Kind.GUILD ? guildCapability : "housing.prop.place";
+        return allowed(services, owner, property, player, capability, false, false);
     }
 
     public static boolean canPreviewPacking(EterniaServices services, Owner owner, UUID property, UUID player) {

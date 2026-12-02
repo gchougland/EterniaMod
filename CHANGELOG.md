@@ -4,6 +4,8 @@
 
 ### Added
 
+- Guild leaders can let a role work and boost production stations without giving it permission to decorate or collect goods.
+
 - Earn free titles by defeating their listed creatures. Kills already in your Records count when you sign in.
 
 - Bramble now walks you through placing your first Crop Plot and explains how to work it by hand.

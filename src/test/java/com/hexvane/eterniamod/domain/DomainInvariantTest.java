@@ -110,6 +110,27 @@ class DomainInvariantTest {
         var bad=assertThrows(DomainException.class,()->services.guilds().acceptInvite(member,"not a code"));assertEquals(DomainException.Code.NOT_FOUND,bad.code());
         assertEquals(guild,services.guilds().acceptInvite(member,"").guildId());assertTrue(services.guilds().can(member,guild,"guild.view"));
     }
+    @Test void guildsCanDelegateHandWorkSeparatelyFromDecoratingOrCollecting() {
+        UUID leader = account("Leader"), member = account("Worker"), plot = UUID.randomUUID();
+        var guilds = services.guilds();
+        UUID guild = guilds.create(leader,"Farmers","create").id();
+        guilds.acceptInvite(member,guilds.invite(leader,member));
+        var owner = Owner.guild(guild);
+        String boost = GuildService.BOOST_STATIONS;
+        assertFalse(guilds.can(member,guild,boost));
+        guilds.defineRole(leader,new GuildService.Role("worker","Worker",40,Set.of(boost)));
+        guilds.assignRole(leader,member,"worker");
+        assertTrue(com.hexvane.eterniamod.housing.HousingAccess.canUseStation(services,owner,plot,member,boost));
+        assertFalse(com.hexvane.eterniamod.housing.HousingAccess.canManageStations(services,owner,plot,member));
+        guilds.defineRole(leader,new GuildService.Role("builder","Builder",45,Set.of("housing.prop.place")));
+        guilds.assignRole(leader,member,"builder");
+        assertEquals(1,guilds.grantProductionBoosting());
+        assertTrue(guilds.can(member,guild,boost));
+        guilds.defineRole(leader,new GuildService.Role("builder","Builder",45,Set.of("housing.prop.place")));
+        assertEquals(0,guilds.grantProductionBoosting());
+        assertFalse(guilds.can(member,guild,boost));
+    }
+
     @Test void rejoinBeforeDepartureDeadlineCancelsPacking(){
         UUID leader=account("Leader"),member=account("Member");UUID guild=services.guilds().create(leader,"Guild","create").id();services.guilds().acceptInvite(member,services.guilds().invite(leader,member));
         services.housing().beginClaim(Owner.player(member),UUID.randomUUID(),UUID.randomUUID(),guild);services.guilds().leave(member);clock.advance(Duration.ofHours(47));services.guilds().acceptInvite(member,services.guilds().invite(leader,member));clock.advance(Duration.ofHours(2));assertTrue(services.guilds().leaseDueDepartures("worker",10).isEmpty());

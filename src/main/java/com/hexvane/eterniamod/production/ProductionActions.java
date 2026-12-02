@@ -35,15 +35,21 @@ final class ProductionActions {
     private ProductionActions() {}
 
     static void use(ProductionRuntime runtime, World world, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, Station s, String action) {
-        runtime.checkUse(world, s, player, manages -> {
+        String requested = s.golden > 0 ? "GOLDEN" : action;
+        String capability = "WORK".equals(requested) || "GOLDEN".equals(requested)
+            ? com.hexvane.eterniamod.domain.GuildService.BOOST_STATIONS : "housing.prop.place";
+        runtime.checkUse(world, s, player, capability, manages -> {
             if (ref.isValid() && ref.equals(player.getReference()) && !s.busy)
-                useChecked(runtime, world, ref, store, player, s, action, manages);
+                useChecked(runtime, world, ref, store, player, s, requested, manages);
         });
     }
 
     private static void useChecked(ProductionRuntime runtime, World world, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, Station s, String action, boolean manages) {
-        if (s.golden > 0 && manages) { golden(runtime, world, ref, store, player, s); return; }
         switch (action) {
+            case "GOLDEN" -> {
+                if (!manages) notOwner(player);
+                else if (s.golden > 0) golden(runtime, world, ref, store, player, s);
+            }
             case "WORK" -> { if (manages) work(runtime, ref, store, player, s); else notOwner(player); }
             case "COLLECT" -> { if (manages) collect(runtime, world, ref, store, player, s); else notOwner(player); }
             default -> ProductionStationPage.open(runtime, ref, store, player, s, manages);
@@ -51,7 +57,7 @@ final class ProductionActions {
     }
 
     private static void notOwner(PlayerRef player) {
-        ProductionHud.banner(player, "NOT YOUR STATION", "Only its owner can do that", 2.5);
+        ProductionHud.banner(player, "STATION ACCESS", "You need permission to do that here", 2.5);
     }
 
     // ---- hand work ----
