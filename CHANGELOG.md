@@ -2,6 +2,10 @@
 
 ## [1.2.4] - Unreleased
 
+### Changed
+
+- Ore buttons in the Mine Shaft highlight when hovered, click when pressed, and mark the selected ore in gold.
+
 ### Fixed
 
 - The watering can now tips its spout toward the crops when watering a crop plot.

@@ -171,6 +171,9 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                 c.set("#TierItem" + i + ".ItemId", p.goods().get(i).item());
                 c.set("#Tier" + i + ".TextSpans", Message.raw(p.goods().get(i).name()).color(now ? "#d8b66b" : has ? "#f0e8d5" : next ? "#b5c3b8" : "#6f7f78"));
                 boolean mine = "miner".equals(s.profession);
+                boolean selected = mine && tab.equals("Ore") && selectedOre == i;
+                c.set("#OreStripe" + i + ".Visible", selected);
+                c.set("#OreSelected" + i + ".Visible", selected);
                 c.set("#TierRow" + i + ".Disabled", !mine || (!has && s.oreValue[i] < 1));
                 String oreNote = ProductionMath.format(s.oreValue[i] / ProductionMath.orePrice(i)) + " stored  ›";
                 c.set("#TierNote" + i + ".TextSpans", Message.raw(mine && (has || s.oreValue[i] >= 1) ? oreNote : now ? p.doing() + " now" : has ? "Unlocked" : "Level " + r.milestones()[i - 1]).color(now ? "#d8b66b" : has ? "#8fa39a" : next ? "#b5c3b8" : "#6f7f78"));
