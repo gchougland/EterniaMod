@@ -2,6 +2,7 @@ package com.hexvane.eterniamod.runtime;
 
 import com.google.gson.Gson;
 import com.hexvane.eterniamod.placement.PropCarry;
+import com.hexvane.eterniamod.placement.BuildingPlacementAnchorUtil;
 import com.hexvane.eterniamod.placement.PropWork;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.*;
@@ -216,9 +217,12 @@ public final class NativeSmoke {
         if (!ChunkSectionBlockUtil.setBlockByKey(world, 22, 12, 22, "Soil_Grass", 0)
                 || !ground.equals(PropCarry.placementSurface(world, above, down)))
             throw new IllegalStateException("Placement did not target bare grass soil");
+        var soilAnchor = BuildingPlacementAnchorUtil.pickAnchor(world, new com.hypixel.hytale.protocol.BlockPosition(22, 12, 22));
         if (!ChunkSectionBlockUtil.setBlockByKey(world, 22, 13, 22, "Plant_Grass_Lush_Short", 0)
                 || !ground.equals(PropCarry.placementSurface(world, above, down)))
             throw new IllegalStateException("Grass blades changed placement height");
+        if (!soilAnchor.equals(BuildingPlacementAnchorUtil.pickAnchor(world, new com.hypixel.hytale.protocol.BlockPosition(22, 13, 22))))
+            throw new IllegalStateException("A kit aimed at grass blades opened its preview above the soil anchor");
         var wall = new Vector3i(23, 13, 22);
         if (!ChunkSectionBlockUtil.setBlockByKey(world, 23, 13, 22, "Rock_Stone", 0)
                 || !wall.equals(PropCarry.placementSurface(world, new Vector3d(20.5, 13.5, 22.5), new Vector3d(1, 0, 0))))

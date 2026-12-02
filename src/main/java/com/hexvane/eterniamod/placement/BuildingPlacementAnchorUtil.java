@@ -1,6 +1,7 @@
 package com.hexvane.eterniamod.placement;
 
 import com.hexvane.eterniamod.EterniaModConstants;
+import com.hexvane.eterniamod.hexplots.terraform.TerraformBlocks;
 import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
 import com.hypixel.hytale.protocol.BlockMaterial;
 import com.hypixel.hytale.protocol.BlockPosition;
@@ -14,12 +15,17 @@ public final class BuildingPlacementAnchorUtil {
 
     @Nonnull
     public static Vector3i pickAnchor(@Nonnull World world, @Nonnull BlockPosition tb) {
-        Vector3i above = new Vector3i(tb.x, tb.y + 1, tb.z);
+        int surfaceY = tb.y;
+        BlockType target = ChunkSectionBlockUtil.blockType(world, tb.x, surfaceY, tb.z);
+        while (target != null && TerraformBlocks.isKeptGrass(target.getId())) {
+            target = ChunkSectionBlockUtil.blockType(world, tb.x, --surfaceY, tb.z);
+        }
+        Vector3i above = new Vector3i(tb.x, surfaceY + 1, tb.z);
         Vector3i picked;
         if (isReplaceable(world, above.x, above.y, above.z)) {
             picked = above;
         } else {
-            Vector3i on = new Vector3i(tb.x, tb.y, tb.z);
+            Vector3i on = new Vector3i(tb.x, surfaceY, tb.z);
             if (isReplaceable(world, on.x, on.y, on.z)) {
                 picked = on;
             } else {
