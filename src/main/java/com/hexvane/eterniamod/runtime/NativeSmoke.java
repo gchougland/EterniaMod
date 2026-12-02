@@ -330,8 +330,9 @@ public final class NativeSmoke {
         NativeHouseRecoverySmoke.exercise(plugin,world,plot,actor);
         NativePropRecoverySmoke.exercise(plugin,world,plot,actor);
         var prefab=PrefabResolveUtil.resolvePrefabBuffer("EterniaMod/Houses/House_Log_Cabin.prefab.json");
-        var definition=plugin.getBuildingCatalog().get("log_cabin");
-        var preview=new com.hexvane.eterniamod.placement.BuildingPlacementSession(world,property,new Vector3i(9,3,9),0,"log_cabin");
+        // A 24 block legacy plot has 14 usable blocks between its setbacks. The garden cottage fits that space.
+        var definition=plugin.getBuildingCatalog().get("garden_cottage");
+        var preview=new com.hexvane.eterniamod.placement.BuildingPlacementSession(world,property,new Vector3i(9,3,9),0,"garden_cottage");
         if(!com.hexvane.eterniamod.placement.BuildingPlacementValidator.findValidPosition(world,plot,actor,preview,definition,plugin)||com.hexvane.eterniamod.placement.BuildingPlacementValidator.validate(world,manager,plot,actor,preview.getAnchor(),preview.getPrefabYaw(),definition,plugin)!=null)throw new IllegalStateException("A free plot must offer a valid house preview with the catalog anchor offset");
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_HOUSE_PREVIEW_PASS: native player-facing validator accepts the automatically selected position");
         if(prefab==null)throw new IllegalStateException("House prefab did not resolve");
