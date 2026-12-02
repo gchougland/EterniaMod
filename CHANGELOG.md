@@ -4,6 +4,8 @@
 
 ### Added
 
+- The Titles page lists locked titles and how to earn them. Your own titles appear first in each group.
+
 - Wearing the Founder title shows its badge beside your name in chat.
 
 - New housing worlds can use a landscape of oak woods, hills and rivers. Claim land in the woods and hills. River hexagons stay wild.

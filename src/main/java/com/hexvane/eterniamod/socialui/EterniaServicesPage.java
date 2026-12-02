@@ -920,6 +920,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var definitions = services.collection().definitions();
         Map<String, CollectionService.Definition> catalog = new HashMap<>();
         definitions.forEach(definition -> catalog.put(definition.id(), definition));
+        if (input.mode.equals("titles")) return titleView(catalog, services.collection().selection(actor), services.ownership().ownedContent(owner), definitions);
         var grants = services.ownership().grants(owner);
         if (Set.of("", "houses", "modules", "decorations", "materials", "upgrades").contains(input.mode)) {
             List<Row> rows = new ArrayList<>();
@@ -985,7 +986,6 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 buttons("Refresh", "refresh", "", "", "", ""), null);
         }
         var selection = services.collection().selection(actor);
-        if (input.mode.equals("titles")) return titleView(catalog, selection, owner, definitions);
         List<Row> rows = new ArrayList<>();
         for (var definition : definitions) {
             boolean title=definition.kind()==CollectionService.Kind.PREFIX_TITLE||definition.kind()==CollectionService.Kind.SUFFIX_TITLE;
@@ -1002,7 +1002,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     }
 
     /** Your name as chat shows it, then your prefix titles and suffix titles, each in its own chat colour. */
-    private View titleView(Map<String,CollectionService.Definition> catalog,CollectionService.Selection selection,Owner owner,List<CollectionService.Definition> definitions){
+    private View titleView(Map<String,CollectionService.Definition> catalog,CollectionService.Selection selection,Set<String> owned,List<CollectionService.Definition> definitions){
         var colours=com.hexvane.eterniamod.collections.TitleColors.get();
         String prefix=selection.prefix()==null?"":selection.prefix(),suffix=selection.suffix()==null?"":selection.suffix();
         String name=services.accounts().find(actor).map(a->a.displayName()).orElse("You");
@@ -1010,11 +1010,16 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var rows=new ArrayList<Row>();
         rows.add(Row.titlePreview(shown,colours.forWorn(prefix.isEmpty()?null:prefix,suffix.isEmpty()?null:suffix)));
         for(var kind:List.of(CollectionService.Kind.PREFIX_TITLE,CollectionService.Kind.SUFFIX_TITLE)){
-            var owned=definitions.stream().filter(d->d.kind()==kind&&services.ownership().owns(owner,d.id())).sorted(Comparator.comparing(d->d.name().toLowerCase(Locale.ROOT))).toList();
-            rows.add(Row.titleHeading(kind==CollectionService.Kind.PREFIX_TITLE?"Prefix titles · before your name":"Suffix titles · after your name",owned.size()));
-            if(owned.isEmpty())rows.add(Row.titleEmpty(kind==CollectionService.Kind.PREFIX_TITLE?"No prefix titles yet. Earn them from bosses, Season Passes and the Crown Store.":"No suffix titles yet. Earn them from bosses, Season Passes and the Crown Store."));
+            var titles = definitions.stream().filter(d -> d.kind() == kind)
+                .sorted(Comparator.comparing((CollectionService.Definition d) -> !owned.contains(d.id()))
+                    .thenComparing(CollectionService.Definition::name, String.CASE_INSENSITIVE_ORDER)).toList();
+            rows.add(Row.titleHeading(kind==CollectionService.Kind.PREFIX_TITLE?"Prefix titles · before your name":"Suffix titles · after your name",titles.stream().filter(d -> owned.contains(d.id())).count()));
             String worn=kind==CollectionService.Kind.PREFIX_TITLE?prefix:suffix;
-            for(var d:owned){boolean on=d.id().equals(worn);rows.add(Row.title(d.id(),d.name(),on,on?"collection_clear:"+d.kind()+":"+d.slot():"collection_equip:"+d.id()));}
+            for (var d : titles) {
+                boolean on = owned.contains(d.id()) && d.id().equals(worn);
+                String route = on ? "collection_clear:"+d.kind()+":"+d.slot() : owned.contains(d.id()) ? "collection_equip:"+d.id() : "";
+                rows.add(Row.title(d.id(), d.name(), on, route));
+            }
         }
         return new View("Your titles","Wear one prefix and one suffix. Your name shows in the colour of your prefix, or of your suffix when you wear no prefix.",rows,noFields(),buttons("Refresh","refresh","","","",""),null);
     }
@@ -1138,16 +1143,21 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if(colour==null)colour=DEFAULT_TITLE_COLOUR;
         switch(row.goal){
             case "title-preview"->{commands.append("#Rows","EterniaMod/TitlePreview.ui");commands.set(selector+" #PreviewName.TextSpans",Message.raw(row.text).color(colour));}
-            case "title-heading"->{commands.append("#Rows","EterniaMod/TitleHeading.ui");commands.set(selector+" #HeadingText.Text",row.text);commands.set(selector+" #HeadingCount.Text",row.count+(row.count==1?" title":" titles"));}
-            case "title-empty"->{commands.append("#Rows","EterniaMod/ServiceRow.ui");commands.set(selector+" #RowText.TextSpans",Message.raw(row.text));commands.set(selector+" #RowAction.Visible",false);}
+            case "title-heading"->{commands.append("#Rows","EterniaMod/TitleHeading.ui");commands.set(selector+" #HeadingText.Text",row.text);commands.set(selector+" #HeadingCount.Text",row.count+" owned");}
             default->{
                 commands.append("#Rows","EterniaMod/TitleRow.ui");
+                if (row.count > 0) commands.setObject(selector+".Background",new com.hypixel.hytale.server.core.ui.PatchStyle().setColor(com.hypixel.hytale.server.core.ui.Value.of("#304d46")));
+                String icon = com.hexvane.eterniamod.collections.Titles.collectionIcon(row.contentId);
+                if (icon != null) {
+                    commands.set(selector+" #TitleIcon.ItemId",icon);
+                    commands.set(selector+" #TitleIcon.Visible",true);
+                }
                 commands.setObject(selector+" #TitleColour.Background",new com.hypixel.hytale.server.core.ui.PatchStyle().setColor(com.hypixel.hytale.server.core.ui.Value.of(colour)));
                 commands.set(selector+" #TitleText.TextSpans",Message.raw(row.text).color(colour));
                 commands.set(selector+" #TitleSource.TextSpans",com.hexvane.eterniamod.collections.Titles.description(row.contentId));
-                commands.set(selector+" #TitleWorn.Text",row.count>0?"Wearing":"");
+                commands.set(selector+" #TitleWorn.Text",row.route.isEmpty()?"Locked":row.count>0?"Wearing":"");
                 commands.set(selector+" #RowAction.Text",row.label);
-                boolean action=allowed(row.route);commands.set(selector+" #RowAction.Visible",action);commands.set(selector+" #RowAction.Disabled",busy);
+                boolean action=!row.route.isEmpty()&&allowed(row.route);commands.set(selector+" #RowAction.Visible",action);commands.set(selector+" #RowAction.Disabled",busy);
                 if(action)bind(events,selector+" #RowAction",row.route);
             }
         }
@@ -1301,7 +1311,6 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         static Row info(String text){return new Row(text,"","");}
         static Row titlePreview(String name,String colour){return new Row(name,"","",List.of(),"title-preview",0,0,0,colour==null?DEFAULT_TITLE_COLOUR:colour,-1);}
         static Row titleHeading(String text,long count){return new Row(text,"","",List.of(),"title-heading",count,0,0,"",-1);}
-        static Row titleEmpty(String text){return new Row(text,"","",List.of(),"title-empty",0,0,0,"",-1);}
         static Row title(String id,String name,boolean worn,String route){return new Row(name,worn?"Remove":"Wear",route,List.of(),"title",worn?1:0,0,0,id,-1);}
         static Row card(String title,String detail,String action,String route,String image){return new Row(title,action,route,List.of(),detail,0,0,0,image,-1);}
         static Row rewards(String level,Row free,Row paid){return new Row(level,"","",List.of(free,paid),"",0,0,0,"",-1);}

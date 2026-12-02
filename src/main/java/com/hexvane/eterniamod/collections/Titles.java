@@ -32,6 +32,29 @@ public final class Titles {
         return slug == null ? null : LANG + "." + slug + ".description";
     }
 
+    /** An existing item from the creature's faction or habitat, shown beside its title. */
+    public static String collectionIcon(String contentId) {
+        return switch (slug(contentId)) {
+            case "trork_slayer", "chieftain_breaker", "of_the_trork_warband" -> "Weapon_Axe_Stone_Trork";
+            case "goblin_bane", "of_the_scrap_heap", "gobliterators_end", "thief_catcher" -> "Deco_Goblin_Plush";
+            case "kweebec_friend", "of_the_kweebec_grove" -> "Deco_Kweebec_Plush";
+            case "windwalker", "feran_tracker" -> "Deco_Bone_Skulls_Feran";
+            case "outlander_hunter", "cultbreaker" -> "Furniture_Outlander_Banner";
+            case "bonebreaker", "gravewarden", "pirates_bane", "ghoulhunter", "of_the_shadow_vigil" -> "Deco_Bone_Skulls";
+            case "scarak_hunter", "broodbreaker" -> "Deco_Scarak_Cocoon";
+            case "voidwarden" -> "Ingredient_Void_Essence";
+            case "dragonslayer", "crocodile_wrangler" -> "Ingredient_Hide_Scaled";
+            case "feastbreaker" -> "Lore_Note_Goblin_Feastmaster_Menu";
+            case "of_the_wolf_pack", "bearwrestler", "sabertooth_stalker", "slothians_friend" -> "Ingredient_Voidtaken_Grizzly_Hide";
+            case "of_the_yeti_peaks" -> "Ingredient_Ice_Essence";
+            case "spiderbane" -> "Deco_SpiderWeb";
+            case "of_the_emberwulf" -> "Ingredient_Crystal_Red";
+            case "golem_breaker" -> "Ingredient_Crystal_Blue";
+            case "chicken_whisperer" -> "Ingredient_Feathers_Light";
+            case null, default -> null;
+        };
+    }
+
     /** How the title is earned, for a card detail or a store line; empty for anything that is not a title. */
     public static Message description(String contentId) {
         String key = descriptionKey(contentId);
