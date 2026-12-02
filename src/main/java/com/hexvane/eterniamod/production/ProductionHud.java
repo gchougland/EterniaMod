@@ -31,6 +31,7 @@ final class ProductionHud extends CustomUIHud {
 
     /** What one player should see right now. Times are {@link System#currentTimeMillis()} deadlines, 0 for hidden. */
     static final class View {
+        boolean tutorialVisible;
         String haulNumber = "", haulNote = "", haulWord = "";
         long haulUntil;
         String bannerTitle = "", bannerText = "";
@@ -133,8 +134,9 @@ final class ProductionHud extends CustomUIHud {
             return;
         }
         if (hud == null) { hud = new ProductionHud(player); huds.addCustomHud(player, hud); }
+        v.tutorialVisible = com.hexvane.eterniamod.tutorial.TutorialRuntime.hudVisible(component);
         String signature = (haul ? v.haulNumber + "|" + v.haulNote + "|" + v.haulWord : "") + "#" + (banner ? v.bannerTitle + "|" + v.bannerText : "")
-            + "#" + (rushWidth >= 0 ? rushWidth + "|" + v.energy : "") + "#" + v.slots;
+            + "#" + (rushWidth >= 0 ? rushWidth + "|" + v.energy : "") + "#" + v.slots + "#" + v.tutorialVisible;
         if (signature.equals(hud.sent)) return;
         hud.sent = signature;
         hud.update(false, commands(v, haul, banner, rushWidth));
@@ -143,6 +145,11 @@ final class ProductionHud extends CustomUIHud {
     /** Package private for the render check. */
     static UICommandBuilder commands(View v, boolean haul, boolean banner, int rushWidth) {
         var c = new UICommandBuilder();
+        // Leave a 12 pixel gap beside the 330 pixel tutorial panel and keep all six rows at the top.
+        var tracker = UiAnchors.size(240, 300);
+        tracker.setTop(com.hypixel.hytale.server.core.ui.Value.of(64));
+        tracker.setRight(com.hypixel.hytale.server.core.ui.Value.of(v.tutorialVisible ? 366 : 24));
+        c.setObject("#ProdTracker.Anchor", tracker);
         c.set("#ProdHaul.Visible", haul);
         if (haul) {
             c.set("#HaulNumber.TextSpans", Message.raw(v.haulNumber));

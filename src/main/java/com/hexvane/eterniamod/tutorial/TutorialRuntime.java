@@ -146,6 +146,10 @@ public final class TutorialRuntime {
         return TutorialService.TOWNSPEOPLE.stream().filter(present::contains).toList();
     }
 
+    public static boolean hudVisible(Player player) {
+        return player.getHudManager().getCustomHud(TutorialHud.ID) != null;
+    }
+
     /** Shows, updates or removes the panel for where the player is and what they have done. */
     static void refresh(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
         Player component = store.getComponent(ref, Player.getComponentType());
