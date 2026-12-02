@@ -5,6 +5,13 @@ import java.util.*;
 
 /** Sparse snapshot operations retain fluids and coordinates outside the edit mask unchanged. */
 final class CellEdits {
+    static BsonDocument paletteChanges(BsonDocument house,BsonArray blocks){
+        var keys=new HashSet<String>();
+        for(var cell:blocks)keys.add(key(cell.asDocument()));
+        var changes=select(house,keys);
+        changes.put("blocks",blocks);
+        return changes;
+    }
     static String key(BsonDocument cell){return cell.getInt32("x").getValue()+","+cell.getInt32("y").getValue()+","+cell.getInt32("z").getValue();}
     static Map<String,BsonDocument> index(BsonDocument document,String group){Map<String,BsonDocument> result=new TreeMap<>();for(var cell:document.getArray(group,new BsonArray()))result.put(key(cell.asDocument()),cell.asDocument());return result;}
     static BsonDocument select(BsonDocument document,Set<String> keys){var result=document.clone();for(String group:List.of("blocks","fluids")){var cells=new BsonArray();for(var value:document.getArray(group,new BsonArray()))if(keys.contains(key(value.asDocument())))cells.add(value);result.put(group,cells);}result.remove("entities");return result;}

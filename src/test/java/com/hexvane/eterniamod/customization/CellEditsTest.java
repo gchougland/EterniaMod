@@ -6,6 +6,15 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CellEditsTest {
+    @Test void paletteKeepsFluidInsideTheEditedCellAndSkipsMatchingTerrainOutsideTheMask() {
+        var house=doc();
+        house.getArray("blocks").get(1).asDocument().put("name",new BsonString("Stone"));
+        var changes=CellEdits.paletteChanges(house,new BsonArray(List.of(block(1,"Brick"))));
+        assertEquals(Set.of("1,0,0"),CellEdits.index(changes,"blocks").keySet());
+        assertEquals(house.getArray("fluids"),changes.getArray("fluids"));
+        CellEdits.overlay(house,changes);
+        assertEquals("Stone",CellEdits.index(house,"blocks").get("0,0,0").getString("name").getValue());
+    }
     private static BsonDocument block(int x,String name){return BsonDocument.parse("{x:"+x+",y:0,z:0,name:'"+name+"',support:1}");}
     private static BsonDocument doc(){return new BsonDocument("blocks",new BsonArray(List.of(block(0,"Stone"),block(1,"Chest")))).append("fluids",new BsonArray(List.of(BsonDocument.parse("{x:1,y:0,z:0,name:'Water',level:5}")))).append("entities",new BsonArray());}
     @Test void sparseOverlayPreservesOtherOwnersCellsAndFluids() {

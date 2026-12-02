@@ -5,8 +5,13 @@ import com.hexvane.eterniamod.domain.*;
 import com.hexvane.eterniamod.housing.*;
 import com.hexvane.eterniamod.housing.relocation.*;
 import com.hexvane.eterniamod.hub.*;
+import com.hexvane.eterniamod.prefab.PrefabResolveUtil;
 import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
+import com.hypixel.hytale.math.util.FastRandom;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
+import com.hypixel.hytale.server.core.prefab.PrefabRotation;
+import com.hypixel.hytale.server.core.prefab.selection.buffer.PrefabBufferCall;
+import com.hypixel.hytale.server.core.prefab.selection.buffer.impl.IPrefabBuffer;
 import com.hypixel.hytale.server.core.universe.world.World;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -36,19 +41,35 @@ public final class CustomizationService implements AutoCloseable {
         var instance=plugin.getServices().provenance().instances(property).stream().filter(i->i.state().equals("PLACED")&&"HOUSE".equals(i.nativeData().get("kind"))).findFirst().orElseThrow(()->new IllegalStateException("House provenance is missing"));
         if(!instance.owner().equals(HousingAccess.owner(plot)))throw new IllegalStateException("House custody does not match plot");
         var files=snapshots();var expected=files.load(pointer(instance.nativeData(),"after"));
-        var base=files.load(instance.nativeData().containsKey("paletteBase")?pointer(instance.nativeData(),"paletteBase"):pointer(instance.nativeData(),"after"));
+        var base=instance.nativeData().containsKey("paletteBase")?files.load(pointer(instance.nativeData(),"paletteBase")):expected;
         var expectedCells=CellEdits.index(expected.document(),"blocks");var mask=new BsonArray();
         var bounds=expected.bounds();var roads=plugin.getInfrastructure().structureRoads(world.getName());
-        for(var entry:CellEdits.index(base.document(),"blocks").entrySet()) {
-            String name=entry.getValue().getString("name").getValue();String replacement=palette.blocks().get(name);if(replacement==null)continue;
+        var house=plot.getBuilding();
+        var definition=plugin.getBuildingCatalog().get(house.getBuildingId());
+        var buffer=definition==null?null:PrefabResolveUtil.resolvePrefabBuffer(definition.getPrefabPath());
+        if(buffer==null)throw new IllegalStateException("The house style could not be loaded.");
+        var original=base==expected?expectedCells:CellEdits.index(base.document(),"blocks");
+        var surfaces=new TreeMap<String,String>();
+        buffer.forEach(IPrefabBuffer.iterateAllColumns(),(x,y,z,blockId,holder,support,rotation,filler,t,fluidId,fluidLevel)->{
+            if(blockId==0||filler!=0)return;
+            var block=BlockType.getAssetMap().getAsset(blockId);
+            if(block==null||!palette.blocks().containsKey(block.getId()))return;
+            String key=(house.getAnchorX()+x-bounds.minX())+","+(house.getAnchorY()+y-bounds.minY())+","+(house.getAnchorZ()+z-bounds.minZ());
+            var cell=original.get(key);
+            if(cell!=null&&block.getId().equals(cell.getString("name").getValue()))surfaces.put(key,block.getId());
+        },null,null,new PrefabBufferCall(new FastRandom(),PrefabRotation.fromRotation(house.resolveRotationYaw())));
+        for(var entry:surfaces.entrySet()) {
+            String name=entry.getValue();String replacement=palette.blocks().get(name);
             var current=expectedCells.get(entry.getKey());if(current==null||current.containsKey("components")||current.getInt32("filler",new BsonInt32(0)).getValue()!=0)throw new IllegalStateException("Palette surfaces must be simple blocks");
             simpleBlock(name);simpleBlock(replacement);int x=bounds.minX()+current.getInt32("x").getValue(),z=bounds.minZ()+current.getInt32("z").getValue();
             if(!clearOfEdges(plot,x,z,roads)||plugin.getInfrastructure().protectedColumn(world.getName(),x,z))throw new IllegalStateException("A palette surface crosses protected setbacks");
             var changed=current.clone();changed.put("name",new BsonString(replacement));if(!CellEdits.sameCell(current,changed))mask.add(changed);
         }
         if(mask.isEmpty())throw new IllegalStateException("This palette is already applied or has no matching authored surfaces");
-        BsonDocument changes=expected.document().clone();changes.put("blocks",mask);changes.put("fluids",new BsonArray());changes.remove("entities");
-        var current=files.capture(world,bounds,Set.of(),false,false);var keys=CellEdits.index(changes,"blocks").keySet();CellEdits.requireSame(current,CellEdits.select(expected.document(),keys));
+        var changes=CellEdits.paletteChanges(expected.document(),mask);
+        var keys=CellEdits.index(changes,"blocks").keySet();
+        var expectedSurface=CellEdits.select(expected.document(),keys);
+        var current=files.capture(world,bounds,Set.of(),false,false);CellEdits.requireSame(current,expectedSurface);
         var afterDocument=expected.document().clone();CellEdits.overlay(afterDocument,changes);
         UUID operation=UUID.randomUUID();var before=files.save(operation+"-before.json",bounds,CellEdits.select(current,keys));var after=files.save(operation+"-after.json",bounds,changes);
         var instanceAfter=files.save(operation+"-house-after.json",bounds,afterDocument);Map<String,String> data=new HashMap<>(instance.nativeData());
