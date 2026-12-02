@@ -94,7 +94,7 @@
 
 - Prowl and Bramble now explain how to claim your first hexagon, place a house and add a production hexagon.
 
-- Shop preview pictures and the background behind menus now use less graphics memory.
+- Shop previews, placement controls, and the background behind menus now use less graphics memory.
 - Party members are told in chat when someone joins, leaves, is removed or becomes the leader.
 - Players you blocked can no longer invite you to their party.
 - Switching tabs on the Friends page no longer reloads it, and opening it does less work behind the scenes.
