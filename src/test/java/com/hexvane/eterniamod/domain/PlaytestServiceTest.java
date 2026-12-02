@@ -19,6 +19,26 @@ class PlaytestServiceTest {
     private final EterniaServices services = new EterniaServices(store);
     private final UUID tester = UUID.randomUUID(), early = UUID.randomUUID();
 
+    @Test void approvedHeraldTitleSurvivesBothResetsAndRetry() {
+        services.welcomePlayer(tester, "Creator");
+        services.welcomePlayer(early, "Other");
+        var owner = Owner.player(tester);
+        var other = Owner.player(early);
+        var ownership = services.ownership();
+        var grant = ownership.grantCreatorTitle(tester);
+        assertEquals(grant.id(), ownership.grantCreatorTitle(tester).id());
+        assertFalse(ownership.owns(other, PlaytestService.HERALD_TITLE));
+        PlayerReset.queue(services, "Creator", "Staff");
+        PlayerReset.finish(services, tester, java.util.Set.of());
+        assertTrue(ownership.owns(owner, PlaytestService.HERALD_TITLE));
+        PlaytestService.wipeForBeta(store, Instant.now());
+        assertTrue(ownership.owns(owner, PlaytestService.HERALD_TITLE));
+        services.welcomePlayer(tester, "Renamed");
+        assertEquals(grant.id(), ownership.grantCreatorTitle(tester).id());
+        assertEquals(1, ownership.grants(owner).stream().filter(g -> g.contentId().equals(PlaytestService.HERALD_TITLE)).count());
+        assertFalse(ownership.owns(other, PlaytestService.HERALD_TITLE));
+    }
+
     @Test void betaOutfitsCanBeClaimedAndDecorationsRequirePlaceableCopies() {
         var id = SeasonService.BETA_PASS;
         var thresholds = java.util.stream.LongStream.rangeClosed(1, 25).boxed().toList();

@@ -28,7 +28,32 @@ final class PlaytestCommand extends AbstractCommandCollection {
         addSubCommand(new Status());
         addSubCommand(new Preview());
         addSubCommand(new LaunchPreview());
+        addSubCommand(new Herald());
         addSubCommand(new Wipe());
+    }
+
+    private static final class Herald extends AbstractAsyncCommand {
+        private final RequiredArg<String> player = withRequiredArg("player", "Creator's Eternia username", ArgTypes.STRING);
+        Herald() {
+            super("herald", "Give an approved creator the Herald title");
+            setPermissionGroups();
+            requirePermission("eternia.admin.herald");
+        }
+        @Override protected CompletableFuture<Void> executeAsync(CommandContext context) {
+            var plugin = EterniaModPlugin.get();
+            var services = plugin.getServices();
+            String name = player.get(context).strip();
+            return SocialUiBootstrap.supply(services, () -> {
+                var account = services.accounts().findByName(name);
+                if (account.isEmpty()) return "That player must join Eternia before receiving the Herald title.";
+                services.ownership().grantCreatorTitle(account.get().id());
+                return account.get().displayName() + " has the Herald title. Equip it in Journal > Collection.";
+            }).thenAccept(message -> context.sendMessage(Message.raw(message))).exceptionally(error -> {
+                plugin.getLogger().atWarning().withCause(error).log("Could not confirm Herald title for %s", name);
+                context.sendMessage(Message.raw("The title could not be confirmed. Check the username and try again."));
+                return null;
+            });
+        }
     }
 
     private static final class Status extends CommandBase {

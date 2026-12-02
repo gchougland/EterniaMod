@@ -2,6 +2,7 @@
   "$Comment": "The colour each title gives a player's title and name, in chat and above their head. Rank titles (rank_*) come with their rank. When a player wears a prefix and a suffix title, the prefix's colour is used. Titles not listed keep the default colours.",
   "Titles": {
     "eternia:title/alpha_tester": "#e9d8a6",
+    "eternia:title/herald": "#e9d8a6",
     "eternia:title/bearwrestler": "#8fd16a",
     "eternia:title/bonebreaker": "#8fd16a",
     "eternia:title/broodbreaker": "#6fc3df",

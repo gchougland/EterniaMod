@@ -19,6 +19,14 @@ public final class OwnershipService extends DomainSupport {
     public Optional<Reservation> findReservation(String id) { return store.transaction(tx->tx.find("quantity_reservation",id).map(OwnershipService::reservation)); }
     OwnershipService(TransactionalStore s,Clock c,Supplier<UUID> i) { super(s,c,i); }
     public Grant grant(GrantRequest request) { return store.transaction(tx->grantIn(tx,request)); }
+    public Grant grantCreatorTitle(UUID player) {
+        Owner owner = Owner.player(player);
+        return store.transaction(tx -> {
+            row(tx, "account", player.toString());
+            return grantIn(tx, new GrantRequest(PlaytestService.heraldReceipt(owner.key()), owner,
+                PlaytestService.HERALD_TITLE, Kind.UNLOCK, 1, null));
+        });
+    }
     Grant grantIn(TransactionalStore.Transaction tx,GrantRequest r) {
         var data=fields("owner",r.owner.key(),"content",r.contentId,"kind",r.kind,"quantity",r.quantity,"until",r.validUntil);
         boolean fresh=receipt(tx,"grant_receipt",r.receipt,data);String id=key(r.receipt);

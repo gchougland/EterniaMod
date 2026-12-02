@@ -33,6 +33,9 @@ final class RankReset {
         }
         // Former subscribers keep earned permanent items even when there is no active rank to sync on login.
         for (Row grant : tx.scan("grant")) {
+            String recipient = grant.value("owner");
+            if ((owner == null || owner.equals(recipient)) && PlaytestService.HERALD_TITLE.equals(grant.value("content"))
+                    && PlaytestService.heraldReceipt(recipient).equals(grant.value("receipt"))) keys.add(grant.key());
             if (!eternalBuyers.contains(grant.value("owner"))) continue;
             String receipt = grant.value("receipt");
             if (receipt.startsWith("rank-reward:eternal:") || receipt.startsWith("rank-reward-trial:eternal:"))

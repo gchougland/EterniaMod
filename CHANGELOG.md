@@ -4,6 +4,8 @@
 
 ### Added
 
+- Approved creators can wear the Herald title. Staff can grant it by username.
+
 - Staff can review currency balances and claimed beta rewards before the launch reset.
 
 - You can now find a gold bar in world loot chests.

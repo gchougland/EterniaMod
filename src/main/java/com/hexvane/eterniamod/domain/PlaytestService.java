@@ -17,6 +17,8 @@ public final class PlaytestService extends DomainSupport {
     /** One row per player who joined during the alpha. */
     public static final String ALPHA_TESTERS = "alpha_tester";
     public static final String ALPHA_TITLE = "eternia:title/alpha_tester";
+    public static final String HERALD_TITLE = "eternia:title/herald";
+    static String heraldReceipt(String owner) { return "approved-creator:herald:" + owner; }
     static final String ALLOWANCE = "starting_allowance";
 
     /** What a wipe found or did: records per namespace, and how many alpha testers are kept. */
