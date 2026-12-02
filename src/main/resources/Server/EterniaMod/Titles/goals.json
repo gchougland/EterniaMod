@@ -36,7 +36,7 @@
       "title": "eternia:title/gobliterators_end",
       "source": "FREE",
       "targets": [
-        "npc:Goblin_Gobliterator"
+        "npc:Goblin_Gobliterator_Phase3"
       ],
       "required": 1
     },

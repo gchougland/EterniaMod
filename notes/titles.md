@@ -69,8 +69,7 @@ tracking is the right place:
 Caveats: today the kill activity only fires for targets that give pass XP (default `group:enemies`:
 undead, Trork, Goblin, Outlander). Feran, Scarak, Void, wildlife and boss kills are not reported, so the
 stats hook must count all NPC deaths, not only XP ones. The Gobliterator has several phase roles;
-`npc:Goblin_Gobliterator` would count each phase death, so that goal should count the final phase only
-(`Goblin_Gobliterator_Phase3`, `_Phase3_HM`) once stats exists.
+the goal counts the final phase in either difficulty (`Goblin_Gobliterator_Phase3` or `Goblin_Gobliterator_Phase3_HM`).
 
 ## Titles
 
@@ -81,7 +80,7 @@ stats hook must count all NPC deaths, not only XP ones. The Gobliterator has sev
 | `eternia:title/chieftain_breaker` | the Chieftain Breaker | Defeat 10 Trork Chieftains. | Free | npc:Trork_Chieftain x 10 |
 | `eternia:title/goblin_bane` | the Goblin Bane | Defeat 100 Goblins. | Free | npc:Goblin x 100 |
 | `eternia:title/of_the_scrap_heap` | of the Scrap Heap | Found in the Crown Store, for fans of goblin junk. | Crown Store | none |
-| `eternia:title/gobliterators_end` | the Gobliterator's End | Defeat the Gobliterator in its workshop. | Free | npc:Goblin_Gobliterator x 1 |
+| `eternia:title/gobliterators_end` | the Gobliterator's End | Defeat the Gobliterator in its workshop. | Free | npc:Goblin_Gobliterator_Phase3 x 1 |
 | `eternia:title/thief_catcher` | the Thief Catcher | Catch 10 Goblin Thieves before they get away. | Free | npc:Goblin_Thief x 10 |
 | `eternia:title/kweebec_friend` | the Kweebec Friend | A season pass reward for helping the Kweebec villages. | Season pass | none |
 | `eternia:title/of_the_kweebec_grove` | of the Kweebec Grove | Found in the Crown Store, grown with love by the Kweebecs. | Crown Store | none |
