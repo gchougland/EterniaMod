@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.housing.relocation;
 
+import com.hexvane.eterniamod.housing.NativeHousingChecks;
 import com.hexvane.eterniamod.housing.HousingCustody;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.*;
@@ -186,11 +187,15 @@ public final class NativePlacementTransactions {
         return plugin.getServices().provenance().ownedInstances(custodyOwner).stream().filter(i->i.contentId().equals(content)&&i.state().equals("PACKED")).findFirst().orElse(null);
         });
         var nativeStore=snapshots(plugin);UUID operation=UUID.randomUUID(),instance=packed!=null?packed.id():UUID.randomUUID();
+        var prop=house?null:plugin.getPropCatalog().get(catalogId);
+        int ceiling=house || prop!=null && ("addition".equals(prop.getCategory()) || com.hexvane.eterniamod.placement.HexPlacement.isGenerator(prop)) ? plot.buildingCeilingY() : Integer.MAX_VALUE;
         var decorativeEntities=world(world, () -> NativeDecorativeEntities.prepare(buffer,yaw,instance,catalogId,house));
         int[] min={Integer.MAX_VALUE,Integer.MAX_VALUE,Integer.MAX_VALUE},max={Integer.MIN_VALUE,Integer.MIN_VALUE,Integer.MIN_VALUE};
         var call=new PrefabBufferCall(new FastRandom(),PrefabRotation.fromRotation(yaw));
         buffer.forEach(IPrefabBuffer.iterateAllColumns(),(x,y,z,b,h,s,r,f,t,fluid,level)->{
-            if(!carve&&b==0&&f==0&&fluid==0)return;
+            if(!NativeHousingChecks.writesCell(carve,b,f,fluid))return;
+            String height=NativeHousingChecks.heightProblem(Math.addExact(origin.y,y),ceiling);
+            if(height!=null)throw new IllegalStateException("buildingTooHigh".equals(height) ? "Lower the building to fit your plot." : "Place it within the world build height.");
             int wx=Math.addExact(origin.x,x),wz=Math.addExact(origin.z,z);
             if(!plot.getFootprint().containsHorizontal(wx,wz)||plugin.getInfrastructure().protectedColumn(world.getName(),wx,wz))throw new IllegalStateException("Prefab crosses plot or protected infrastructure");
             min[0]=Math.min(min[0],x);min[1]=Math.min(min[1],y);min[2]=Math.min(min[2],z);max[0]=Math.max(max[0],x);max[1]=Math.max(max[1],y);max[2]=Math.max(max[2],z);
@@ -219,7 +224,7 @@ public final class NativePlacementTransactions {
         BlockSelection desired=SelectionPrefabSerializer.deserialize(before.document());
         var blockHolders = new ArrayList<com.hypixel.hytale.component.Holder<ChunkStore>>();
         buffer.forEach(IPrefabBuffer.iterateAllColumns(),(x,y,z,b,h,s,r,f,t,fluid,level)->{
-            if(!carve&&b==0&&f==0&&fluid==0)return;
+            if(!NativeHousingChecks.writesCell(carve,b,f,fluid))return;
             var block=BlockType.getAssetMap().getAsset(b);
             if(block==null)throw new IllegalStateException("Unknown prefab block asset");
             var holder=h!=null?h.clone():f==0&&block.getBlockEntity()!=null?block.getBlockEntity().clone():null;

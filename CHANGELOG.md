@@ -142,6 +142,8 @@
 
 ### Fixed
 
+- Placement previews now check water and any space a building would clear against the plot limits.
+
 - Waygates now recognize a new guild unlock or a revoked unlock as soon as the change is saved, including while you are carrying the portal.
 
 - Housing recovery now recognizes an empty chest even after it has been opened.

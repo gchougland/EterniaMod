@@ -481,7 +481,10 @@ public final class NativeSmoke {
         UUID property=plugin.getClaims().claim(world,actor,new PlotRect(8,8,24,24),0,HousingRules.Scope.PUBLIC,false,UUID.randomUUID());
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_SMOKE_STAGE: claim committed");
         var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin); var plot=manager.getPlot(property);
-        NativeHouseRecoverySmoke.exercise(plugin,world,plot,actor);
+        var previousGround=plot.getTerrainLevel();
+        plot.setTerrainLevel(122);
+        try { NativeHouseRecoverySmoke.exercise(plugin,world,plot,actor); }
+        finally { plot.setTerrainLevel(previousGround); manager.updatePlot(plot); manager.saveIfDirty(); }
         NativePropRecoverySmoke.exercise(plugin,world,plot,actor);
         var prefab=PrefabResolveUtil.resolvePrefabBuffer("EterniaMod/Houses/House_Log_Cabin.prefab.json");
         // A 24 block legacy plot has 14 usable blocks between its setbacks. The garden cottage fits that space.
