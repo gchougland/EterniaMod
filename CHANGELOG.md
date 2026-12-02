@@ -132,6 +132,8 @@
 
 - Working a production station now checks only stations near the block you use.
 
+- The station tracker and daily orders now look up only the stations on your plot.
+
 - The housing world can keep running while a new plot reservation is saved.
 
 - Decoration and station previews stay ready while you aim at a valid spot on your plot.

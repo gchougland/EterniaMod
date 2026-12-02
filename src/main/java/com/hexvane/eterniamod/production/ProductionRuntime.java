@@ -45,6 +45,7 @@ public final class ProductionRuntime implements AutoCloseable {
     final StationVisuals visuals;
     private final ProductionStore store;
     private final StationLocations locations = new StationLocations();
+    private final PlotStations plotStations = new PlotStations();
     private final Map<UUID, Station> stations = new ConcurrentHashMap<>();
     private final Map<UUID, PlotState> plots = new ConcurrentHashMap<>();
     private final Random random = new Random();
@@ -128,7 +129,11 @@ public final class ProductionRuntime implements AutoCloseable {
         this.store = store;
         if (season != null && !season.isBlank()) store.startSeason(Integer.parseInt(season.trim()));
         this.visuals = new StationVisuals(this);
-        for (StationRow row : store.stations()) stations.put(row.id, new Station(row));
+        for (StationRow row : store.stations()) {
+            Station station = new Station(row);
+            stations.put(row.id, station);
+            if (row.placed) plotStations.assign(station, row.plot);
+        }
         for (PlotRow row : store.plots()) plots.put(row.id, new PlotState(row));
     }
 
@@ -158,9 +163,14 @@ public final class ProductionRuntime implements AutoCloseable {
     public List<Station> stations() { return List.copyOf(stations.values()); }
 
     public List<Station> stationsOf(UUID plotId) {
-        var out = new ArrayList<Station>();
-        for (Station s : stations.values()) if (s.row.placed && plotId.equals(s.row.plot)) out.add(s);
-        return out;
+        return plotStations.stationsOf(plotId);
+    }
+
+    private void updatePlotMembership(Station station) {
+        stations.computeIfPresent(station.id(), (id, current) -> {
+            if (current == station) plotStations.assign(station, station.row.placed ? station.row.plot : null);
+            return current;
+        });
     }
 
     /** A map refresh only reads already loaded role data. It must never create or persist a plot. */
@@ -252,6 +262,7 @@ public final class ProductionRuntime implements AutoCloseable {
             s.row.placeOn(HousingAccess.owner(plot) == null ? "" : HousingAccess.owner(plot).key(), plot.getPlotId());
             s.row.world = world.getName();
             s.row.placed = true;
+            runtime.updatePlotMembership(s);
             s.row.tierShown = 1;
             runtime.locations.remove(s);
             s.located = false;
@@ -273,6 +284,7 @@ public final class ProductionRuntime implements AutoCloseable {
             if (!world.getName().equals(s.row.world)) return;
             runtime.locations.remove(s);
             s.row.placed = false;
+            runtime.updatePlotMembership(s);
             s.located = s.running = s.pulse = s.veinFlash = false;
             s.golden = 0;
             s.dirty = true;
@@ -597,6 +609,7 @@ public final class ProductionRuntime implements AutoCloseable {
                 if (owner.equals(station.row.owner)) stations.computeIfPresent(id, (key, current) -> {
                     if (current != station || !owner.equals(current.row.owner)) return current;
                     locations.remove(current);
+                    plotStations.assign(current, null);
                     return null;
                 });
             });
@@ -623,6 +636,7 @@ public final class ProductionRuntime implements AutoCloseable {
                     synchronized (s) {
                         s.row.placed = true; s.row.world = world.getName();
                         s.row.placeOn(HousingAccess.owner(plot) == null ? "" : HousingAccess.owner(plot).key(), plot.getPlotId());
+                        updatePlotMembership(s);
                         s.located = false; s.dirty = true;
                     }
                 }

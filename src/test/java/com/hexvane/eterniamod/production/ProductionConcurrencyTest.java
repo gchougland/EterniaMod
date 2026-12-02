@@ -11,6 +11,42 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class ProductionConcurrencyTest {
+    @Test void movedAndPackedStationsLeaveTheOldPlotTracker() {
+        var plots = new PlotStations();
+        UUID first = UUID.randomUUID(), second = UUID.randomUUID();
+        var mine = new ProductionRuntime.Station(new ProductionStore.StationRow());
+        var farm = new ProductionRuntime.Station(new ProductionStore.StationRow());
+        plots.assign(mine, first);
+        plots.assign(farm, first);
+        var previous = plots.stationsOf(first);
+        plots.assign(mine, second);
+        plots.assign(mine, second);
+        assertEquals(List.of(mine, farm), previous);
+        assertEquals(List.of(farm), plots.stationsOf(first));
+        assertEquals(List.of(mine), plots.stationsOf(second));
+        plots.assign(mine, null);
+        assertTrue(plots.stationsOf(second).isEmpty());
+    }
+
+    @Test void plotTrackerRestoresOnlyPlacedStationsAndClearsAResetOwner() throws Exception {
+        var store = new ProductionStore(new InMemoryStore());
+        UUID owner = UUID.randomUUID(), plot = UUID.randomUUID();
+        for (boolean placed : List.of(true, false)) {
+            var row = new ProductionStore.StationRow();
+            row.id = UUID.randomUUID();
+            row.plot = plot;
+            row.owner = Owner.player(owner).key();
+            row.placed = placed;
+            store.save(row);
+        }
+        try (var runtime = new ProductionRuntime(null, store, null)) {
+            assertEquals(1, runtime.stationsOf(plot).size());
+            assertTrue(runtime.stationsOf(plot).getFirst().row.placed);
+            runtime.forgetPlayer(owner, Set.of(plot)).get(5, TimeUnit.SECONDS);
+            assertTrue(runtime.stationsOf(plot).isEmpty());
+        }
+    }
+
     @Test void interactionsFollowStationBoundsThroughMovesAndPacking() {
         var locations = new StationLocations();
         var layout = new Professions(getClass().getClassLoader()).get("farmer").layout();
