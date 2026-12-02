@@ -692,7 +692,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             busy = false;
             if (failure == null) {
                 if (mutation) operationNumber++;
-                if(!Arrays.equals(view.fields,loaded.view.fields))one=two=three="";
+                // Role drafts own their field values across the temporary loading view.
+                if (!(section == Section.GUILD && mode.equals("role_edit"))
+                    && !Arrays.equals(view.fields, loaded.view.fields)) one = two = three = "";
                 view = loaded.view;
                 status = loaded.notice.isEmpty() ? deskHome || view.season != null ? "" : "Your latest account information. Entries " + (view.rows.isEmpty() ? "0" : Math.min(page * visiblePageSize() + 1, view.rows.size()) + "–" + Math.min((page + 1) * visiblePageSize(), view.rows.size())) + " of " + view.rows.size() : loaded.notice;
                 if (view.role != null && draftCapabilities == null) {

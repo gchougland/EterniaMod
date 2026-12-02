@@ -130,6 +130,8 @@
 
 ### Fixed
 
+- Changing a guild permission keeps the role name and priority you entered.
+
 - Decorations with storage can now be placed and moved while keeping the items inside.
 
 - Creating a guild in the local testing village now lets the world keep running while the guild is saved.
