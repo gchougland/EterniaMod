@@ -557,6 +557,29 @@ public final class NativeRelocationCoordinator {
         var membership=plugin.getServices().guilds().membership(actor).orElse(null);
         return membership==null?Set.of():view.guildLand(membership.guildId());
     }
+    public record PackedImages(UUID operation, SnapshotFiles.Saved manifestFile, BsonDocument manifest,
+                               NativeSnapshotStore.Snapshot original, NativeSnapshotStore.Snapshot personal,
+                               NativeSnapshotStore.Snapshot baseline) {}
+
+    public PackedImages readPackedImages(UUID operation) {
+        var op = plugin.getServices().journal().find(operation).orElseThrow();
+        var file = new SnapshotFiles.Saved(op.snapshotRef(), op.snapshotHash());
+        try {
+            return readPackedImages(operation, file);
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
+    }
+
+    private PackedImages readPackedImages(UUID operation, SnapshotFiles.Saved file) throws IOException {
+        var store = snapshots();
+        var manifest = BsonDocument.parse(new String(store.files().read(file), StandardCharsets.UTF_8));
+        var original = store.load(parseReference(manifest.getString("original").getValue()));
+        var personal = store.load(parseReference(manifest.getString("personal").getValue()));
+        var baseline = store.load(parseReference(manifest.getString("baseline").getValue()));
+        return new PackedImages(operation, file, manifest, original, personal, baseline);
+    }
+
     /**
      * Sets a packed hex plot down on an equal number of destination hexagons. Everything is checked before the first world write. The destination is captured,
      * written and verified only inside its cells, so neighbouring plots whose boxes overlap this one are never read or
@@ -564,6 +587,11 @@ public final class NativeRelocationCoordinator {
      * keeps every snapshot. World thread.
      */
     public void restoreCells(World world,UUID actor,Owner owner,UUID operation,PlotCells destination,int groundY,HousingRules.Scope scope) {
+        restoreCells(world, actor, owner, operation, destination, groundY, scope, null);
+    }
+
+    public void restoreCells(World world, UUID actor, Owner owner, UUID operation, PlotCells destination,
+                             int groundY, HousingRules.Scope scope, PackedImages prepared) {
         var services=plugin.getServices();var slot=services.housing().byOperation(owner,operation).orElseThrow();
         if(slot.state()!=HousingService.State.PACKED||!slot.operationId().equals(operation))throw new IllegalStateException("No matching packed plot");
         if(!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty())throw new IllegalStateException("Recover the interrupted public road before restoring a plot in this world");
@@ -575,14 +603,18 @@ public final class NativeRelocationCoordinator {
         var store=snapshots();boolean started=false;
         try {
             var op=services.journal().find(operation).orElseThrow();
-            var manifest=BsonDocument.parse(new String(store.files().read(new SnapshotFiles.Saved(op.snapshotRef(),op.snapshotHash())),StandardCharsets.UTF_8));
+            var manifestFile = new SnapshotFiles.Saved(op.snapshotRef(), op.snapshotHash());
+            var images = prepared == null ? readPackedImages(operation, manifestFile) : prepared;
+            if (!images.operation().equals(operation) || !images.manifestFile().equals(manifestFile))
+                throw new IllegalStateException("Your packed plot changed. Open My Plots to try again.");
+            var manifest = images.manifest();
             var oldPlot=JSON.fromJson(manifest.getDocument("plot").toJson(),HubPlotRecord.class);
             var packed=oldPlot.getCells();if(packed==null)throw new IllegalStateException("This packed plot is a rectangle; set it down in a world with rectangle plots");
             var infra=plugin.getInfrastructure().world(world.getName()).orElseThrow();if(!infra.supportsHousing())throw new IllegalStateException("Use a world with housing enabled");
             if(!infra.hexPlots()||!infra.hexLattice().map(lattice::equals).orElse(false))throw new IllegalStateException("Pick hexagons in a world that uses this hexagon grid");
             var layout=new PackedLayout(packed,destination);
-            var original=store.load(parseReference(manifest.getString("original").getValue()));
-            var personal=store.load(parseReference(manifest.getString("personal").getValue()));
+            var original=images.original();
+            var personal=images.personal();
             if(!Objects.equals(original.cells(),packed)||!Objects.equals(personal.cells(),packed))throw new IllegalStateException("Packed snapshots do not match the plot's hexagons");
             var box=destination.bounds();int width=original.bounds().maxX()-original.bounds().minX(),depth=original.bounds().maxZ()-original.bounds().minZ();
             if(packed.bounds().width()!=width||packed.bounds().depth()!=depth||original.bounds().minX()!=packed.bounds().x()||original.bounds().minZ()!=packed.bounds().z()||!personal.bounds().equals(original.bounds()))throw new IllegalStateException("Packed snapshot box does not match its hexagons");
@@ -611,7 +643,7 @@ public final class NativeRelocationCoordinator {
             var after=store.save(operation+"-destination.json",movedBounds,destination,merged);
             Set<UUID> ids=new HashSet<>();for(var value:manifest.getArray("instances"))ids.add(UUID.fromString(value.asString().getValue()));
             // Object before/after images are written before the first world change, so a bad image refuses instead of locking.
-            var oldBaseline=store.load(parseReference(manifest.getString("baseline").getValue()));
+            var oldBaseline=images.baseline();
             var rebased=new ArrayList<Map.Entry<ProvenanceService.Instance,Map<String,String>>>();
             for(var item:services.provenance().instances(slot.propertyId()))if(ids.contains(item.id())) {
                 var oldBefore=store.load(new SnapshotFiles.Saved(item.nativeData().get("before"),item.nativeData().get("beforeHash")));var oldBounds=oldBefore.bounds();

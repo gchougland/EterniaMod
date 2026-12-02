@@ -18,6 +18,7 @@ reason.legacy=Your old house needs to move before you can claim another plot.
 reason.roadWork=Builders are still finishing a road here. Try again soon.
 reason.wilderness=This hexagon is wilderness. Choose land in the oak woods or hills.
 reason.biomeLoading=This land is still loading. Try again in a moment.
+plots.claim.packedReadFailed=Your packed plot could not be loaded. It is still packed.
 reason.sizeOne=Choose one hexagon for your plot.
 reason.size=Choose {count} hexagons that touch each other.
 reason.shape=Your hexagons need to make the shape your plot allows.
