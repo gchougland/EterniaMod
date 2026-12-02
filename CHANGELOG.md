@@ -330,7 +330,7 @@
 - Fixed a disconnect when new messages appeared in the chat window.
 - Commands typed in Eternia chat, such as /e housing, now run instead of being sent as a message.
 - The world keeps running while a decoration is being saved or returned to your build inventory.
-- The packaging wand can keep following your aim while it checks which decorations you can pick up.
+- The packaging wand checks the decorations on the plot you aim at and keeps following your aim while it checks.
 
 - Fixed a freeze that could stop the housing world from responding when players visited production stations.
 - Long descriptions on Journal cards no longer slip under the card's button. They now wrap onto a second line and stay inside the card.

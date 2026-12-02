@@ -29,12 +29,15 @@ class HousingCustodyTest {
         services.guilds().acceptInvite(member,services.guilds().invite(leader,member));
         services.guilds().assignRole(leader,member,"architect");
         Owner guild=Owner.guild(guildId),personal=Owner.player(member);
+        UUID property = UUID.randomUUID();
+        assertTrue(HousingAccess.canPreviewPacking(services,guild,property,member));
         assertTrue(services.guilds().can(member,guildId,HousingCustody.PLACE));
         assertTrue(services.guilds().can(member,guildId,HousingCustody.PACK));
         assertFalse(services.guilds().can(member,guildId,"housing.prop.remove"));
         assertTrue(allowed(services,member,guild,guild,HousingCustody.PACK));
         assertTrue(allowed(services,member,personal,guild,HousingCustody.PACK));
         services.guilds().assignRole(leader,member,"member");
+        assertFalse(HousingAccess.canPreviewPacking(services,guild,property,member));
         assertFalse(allowed(services,member,guild,guild,HousingCustody.PACK));
         assertFalse(allowed(services,member,personal,guild,HousingCustody.PACK));
         services.guilds().assignRole(leader,member,"architect");

@@ -38,22 +38,25 @@ public final class PropPackagingOverlay {
 
     /** A slow lookup never queues another request for this player or stalls their world. */
     private static synchronized boolean visible(PlayerRef viewer, OverlayKey key, UUID instance,
-            EterniaServices services) {
+            HubPlotRecord plot, EterniaServices services) {
         var current = access.get(viewer);
         if (current != null && !current.result().isDone()) return false;
         if (current != null && current.key().equals(key)) {
             var snapshot = current.result().getNow(null);
             if (snapshot != null && System.nanoTime() < snapshot.expires()) return snapshot.allowed().contains(instance);
         }
-        var result = SocialUiBootstrap.supply(services, () -> services.batch(() -> {
+        var candidates = plot.getProps().stream().map(HubPlotProp::getInstanceId)
+            .filter(java.util.Objects::nonNull).collect(Collectors.toUnmodifiableSet());
+        var result = SocialUiBootstrap.supply(services, () -> {
             if (!HousingAccess.canPreviewPacking(services, key.owner(), key.property(), key.actor()))
                 return Set.<UUID>of();
-            var guild = services.guilds().membership(key.actor()).map(m -> m.guildId()).orElse(null);
-            boolean reserve = guild != null && services.guilds().can(key.actor(), guild, HousingCustody.RESERVE);
-            return services.provenance().instances(key.property()).stream()
+            var guild = services.guilds().membershipNow(key.actor()).map(m -> m.guildId()).orElse(null);
+            boolean reserve = guild != null && services.guilds().canNow(key.actor(), guild, HousingCustody.RESERVE);
+            return services.provenance().findAll(candidates).stream()
+                .filter(item -> key.property().equals(item.propertyId()))
                 .filter(item -> HousingCustody.allows(key.owner(), key.attached(), item.owner(), true, guild, reserve))
                 .map(item -> item.id()).collect(Collectors.toUnmodifiableSet());
-        })).handle((allowed, failure) -> new Snapshot(failure == null ? allowed : Set.of(),
+        }).handle((allowed, failure) -> new Snapshot(failure == null ? allowed : Set.of(),
             System.nanoTime() + TimeUnit.SECONDS.toNanos(5)));
         access.put(viewer, new Access(key, result));
         return false;
@@ -90,7 +93,7 @@ public final class PropPackagingOverlay {
         HubPlotProp highlighted = highlightMatch != null ? highlightMatch.prop() : null;
         var property=plot.getPlotId();var actor=uc.getUuid();var owner=HousingAccess.owner(plot);var attached=plot.getAttachedGuildUuid();
         HubPlotProp target = highlighted != null && visible(playerRef, new OverlayKey(property,actor,owner,attached),
-            highlighted.getInstanceId(), plugin.getServices()) ? highlighted : null;
+            highlighted.getInstanceId(), plot, plugin.getServices()) ? highlighted : null;
         world.execute(() -> PropPackHighlight.show(world, actor, target, plugin));
     }
 

@@ -43,7 +43,11 @@ public final class HousingAccess {
         boolean use=USE_DURING_LOCK.contains(capability);
         var services=plugin.getServices();
         if(!use&&lockedNow(services,owner,property))return false;
-        return owner.equals(Owner.player(player))||guest
+        return guest || permittedNow(services,owner,player,capability);
+    }
+
+    private static boolean permittedNow(EterniaServices services,Owner owner,UUID player,String capability) {
+        return owner.equals(Owner.player(player))
             ||owner.kind()==Owner.Kind.GUILD&&services.guilds().canNow(player,owner.id(),capability)
             ||owner.kind()==Owner.Kind.PLAYER&&services.friends().allowsNow(owner.id(),player,capability);
     }
@@ -69,7 +73,7 @@ public final class HousingAccess {
     }
 
     public static boolean canPreviewPacking(EterniaServices services, Owner owner, UUID property, UUID player) {
-        return allowed(services, owner, property, player, HousingCustody.PACK, false, false);
+        return owner != null && !lockedNow(services, owner, property) && permittedNow(services,owner,player,HousingCustody.PACK);
     }
 
     private static boolean allowed(EterniaServices services, Owner owner, UUID property, UUID player,

@@ -18,7 +18,7 @@ Audited 6 October 2026. Covers the game plugin and website, including direct SQL
 | --- | --- | --- |
 | Plot deed grid | One account eligibility batch on the menu worker; reuse while moving; refresh every 10 seconds and on Review | Confirmation loads eligibility again and reserves the actual coordinates |
 | House and prop placement pages | Advisory access checks cached 5 seconds; native geometry still checked; candidate search reuses access | Commit uses the uncached validators, then fresh batched placement authorization |
-| Packaging wand overlay | 5 second access and provenance projections per actor/property; one instance scan instead of a transaction per decoration | Actual packing validates current custody and native snapshots |
+| Packaging wand overlay | Five-second cache per player and plot. The worker reads committed permission records and fetches only the instance IDs listed on the aimed plot in one batch. | Actual packing validates current custody and native snapshots |
 | Housing inventory | 2 second house ownership and decoration stock projections; one ownership scan per load | Selected item and placement permissions rechecked |
 | Main menu Collection and player shop directory | 2 second projections keyed by actor and complete request | Equip, adoption, shop travel and buying validate current records |
 | Crown Store | 2 second actor catalog/balance/ownership snapshot; shared ownership scan | Checkout checks current price, revision, ownership and funds |
