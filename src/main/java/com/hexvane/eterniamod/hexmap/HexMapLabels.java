@@ -34,8 +34,23 @@ public final class HexMapLabels {
     /** A placed label: lines, font scale and centre in global map pixels. */
     record Fit(String[] lines, int scale, int gcx, int gcz, int shown, boolean whole) {}
 
+    /** Shared by a world's tiles and viewers until its labels or land change. Also remembers names that cannot fit. */
+    static final class Placements {
+        private record Key(int landKey, int width) {}
+        private final java.util.Map<Key, java.util.Optional<Fit>> fits = new java.util.HashMap<>();
+        Fit get(Spec spec, int width, double bpp, int border, HexMapPainter.Land land) {
+            return fits.computeIfAbsent(new Key(spec.key(), width),
+                k -> java.util.Optional.ofNullable(place(spec, bpp, border, land))).orElse(null);
+        }
+        void clear() { fits.clear(); }
+    }
+
     /** Draws every label that touches the tile into {@code pixels} ({@code 0xRRGGBBAA}, row by row). */
     public static void draw(int[] pixels, int width, int height, int chunkX, int chunkZ, List<Spec> specs, HexMapPainter.Land land) {
+        draw(pixels, width, height, chunkX, chunkZ, specs, land, new Placements());
+    }
+
+    static void draw(int[] pixels, int width, int height, int chunkX, int chunkZ, List<Spec> specs, HexMapPainter.Land land, Placements placements) {
         if (specs.isEmpty()) return;
         double bpp = HexMapPixels.TILE_BLOCKS / (double) width;
         int border = HexMapPainter.thickness(width);
@@ -48,7 +63,7 @@ public final class HexMapLabels {
                 if (gx + reach >= tileX && gx - reach < tileX + width && gz + rise >= tileZ && gz - rise < tileZ + height) { near = true; break; }
             }
             if (!near) continue;
-            Fit fit = place(spec, bpp, border, land);
+            Fit fit = placements.get(spec, width, bpp, border, land);
             if (fit == null) continue;
             int s = fit.scale();
             int textH = fit.lines().length * LINE * s - s;
@@ -75,6 +90,7 @@ public final class HexMapLabels {
                 boolean whole = shown == total;
                 if (scale > 1 && !whole) continue;
                 Fit f = new Fit(lines, scale, gcx, gcz, shown, whole);
+                if (whole && scale == maxScale(bpp) && lines.length == 1) return f;
                 if (best == null || better(f, best)) best = f;
             }
         }

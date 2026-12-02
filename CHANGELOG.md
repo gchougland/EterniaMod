@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- Plot names on the housing map now take less time to draw when players join.
+
 - Guilds can select a second estate on the Claim Map.
 
 - Claiming another plot now honors the Crown price you confirmed. A refused purchase keeps your Coins.

@@ -86,6 +86,35 @@ class HexMapLabelsTest {
         assertEquals("MIRA'S PLOT 2", HexMapLabels.clean("Mira's_plot  #2"));
     }
 
+    @Test void adjacentTilesAndViewersReuseTheSameFitUntilTheLandChanges() {
+        var placements = new HexMapLabels.Placements();
+        var labels = List.of(new HexMapLabels.Spec(0, "Near Town", 32, 16));
+        int[] reads = {0};
+        int[] owner = {0};
+        HexMapPainter.Land land = (x,z) -> { reads[0]++; return owner[0]; };
+        for (int size : new int[]{16, 32, 96}) {
+            int before = reads[0];
+            for (int cx : new int[]{0,1,0}) {
+                int[] actual = new int[size*size], expected = actual.clone();
+                HexMapLabels.draw(actual,size,size,cx,0,labels,land,placements);
+                HexMapLabels.draw(expected,size,size,cx,0,labels,(x,z)->0);
+                assertArrayEquals(expected, actual);
+                if (before >= 0) { assertTrue(reads[0] > before); before = -1; }
+                else assertEquals(0, reads[0]);
+                reads[0] = 0;
+            }
+        }
+        placements.clear();
+        owner[0] = 1;
+        int[] empty = new int[1024];
+        HexMapLabels.draw(empty,32,32,0,0,labels,land,placements);
+        assertArrayEquals(new int[1024], empty);
+        assertTrue(reads[0] > 0);
+        reads[0] = 0;
+        HexMapLabels.draw(empty,32,32,1,0,labels,land,placements);
+        assertEquals(0, reads[0]);
+    }
+
     /** Writes pictures to build/hex-labels for a look; not a check. */
     @Test void picture() throws Exception {
         Path dir = Path.of("build", "hex-labels");

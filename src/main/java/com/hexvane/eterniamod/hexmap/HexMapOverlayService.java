@@ -133,6 +133,7 @@ public final class HexMapOverlayService implements AutoCloseable {
         int cursor;
         /** Plot names on the map, rebuilt when the land or the known names change. */
         List<HexMapLabels.Spec> labels = List.of();
+        final HexMapLabels.Placements placements = new HexMapLabels.Placements();
         /** Bumped whenever {@link #labels} changes, so cached player tiles repaint. */
         int labelVersion;
         String labelSignature = "";
@@ -153,9 +154,10 @@ public final class HexMapOverlayService implements AutoCloseable {
             regions.clear();
             slotPlots.clear();
             geometry.clear();
+            placements.clear();
             roleText.clear();
             markers.clear();
-            labelSignature = "";
+            labelSignature = null;
             labels = List.of();
             labelVersion++;
             for (var plot : next.plots().values()) {
@@ -226,10 +228,10 @@ public final class HexMapOverlayService implements AutoCloseable {
             for (var town : portalTowns) {
                 towns.add(new HexMapLabels.Spec(-100 - plazas.size(), town.name(), town.centerX() + .5, town.centerZ() - 14.5));
                 plazas.add(town.plaza());
-                signature.append("town:").append(town.name()).append(':').append(town.centerX()).append(',').append(town.centerZ()).append(';');
+                signature.append("town:").append(town.name()).append(':').append(town.centerX()).append(',').append(town.centerZ()).append(':').append(town.plaza()).append(';');
             }
             String sig = signature.toString();
-            if (!sig.equals(labelSignature)) { labelSignature = sig; labels = List.copyOf(next); townLabels = List.copyOf(towns); townPlazas = List.copyOf(plazas); labelVersion++; }
+            if (!sig.equals(labelSignature)) { placements.clear(); labelSignature = sig; labels = List.copyOf(next); townLabels = List.copyOf(towns); townPlazas = List.copyOf(plazas); labelVersion++; }
         }
 
         /**
@@ -458,8 +460,8 @@ public final class HexMapOverlayService implements AutoCloseable {
             return plot == null ? null : HexMapPainter.Style.of(HexBorderPlanner.relation(view, plot, viewer));
         });
         HexMapRoleMarkers.draw(out, base.width, base.height, cx, cz, state.view.lattice(), state.markers);
-        HexMapLabels.draw(out, base.width, base.height, cx, cz, state.labels, state::keyAt);
-        HexMapLabels.draw(out, base.width, base.height, cx, cz, state.townLabels, state::townKeyAt);
+        HexMapLabels.draw(out, base.width, base.height, cx, cz, state.labels, state::keyAt, state.placements);
+        HexMapLabels.draw(out, base.width, base.height, cx, cz, state.townLabels, state::townKeyAt, state.placements);
         return HexMapPixels.pack(base.width, base.height, out);
     }
 
