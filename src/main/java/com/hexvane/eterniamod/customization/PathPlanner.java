@@ -92,6 +92,50 @@ public final class PathPlanner {
             throw new IllegalArgumentException("This path cannot reach close enough to the road.");
         return new Plan(List.copyOf(line),List.copyOf(blocks),width);
     }
+    /** Join each painted point to the previous one and show the exact width that will be paved. */
+    static Plan brush(List<Cell> points,int width) {
+        if (points.isEmpty() || points.size() > 128 || width < 1 || width > 3)
+            throw new IllegalArgumentException("Choose a path width and up to 128 points.");
+        Cell start = points.getFirst();
+        for (Cell cell : points) {
+            if (Math.abs((long)cell.x-start.x)>CustomizationService.PATH_SEARCH || Math.abs((long)cell.z-start.z)>CustomizationService.PATH_SEARCH)
+                throw new IllegalArgumentException("Keep the path closer to its starting point.");
+        }
+        var line = new ArrayList<Cell>();
+        line.add(start);
+        var blocks = new LinkedHashSet<>(stamp(start,width));
+        for (int i=1;i<points.size();i++) {
+            var segment=raster(List.of(point(points.get(i-1)),point(points.get(i))),c->true,(a,b)->true);
+            for (var c : segment) {
+                if (c.equals(line.getLast())) continue;
+                line.add(c);
+                blocks.addAll(stamp(c,width));
+                if (blocks.size()>2048) throw new IllegalArgumentException("This path is too long. Use a shorter route.");
+            }
+        }
+        return new Plan(List.copyOf(line),List.copyOf(blocks),width);
+    }
+
+    static Plan painted(Area land,List<Cell> points,List<PlotRect> roads,int width,ToIntFunction<Cell> height) {
+        Plan plan=brush(points,width);
+        if(plan.centerline().size()<2)throw new IllegalArgumentException("Choose another point to extend the path.");
+        for (Cell c:plan.blocks()) {
+            if (!land.contains(c.x,c.z) || roads.stream().anyMatch(r->r.contains(c.x,c.z)) || height.applyAsInt(c)==NO_GROUND)
+                throw new IllegalArgumentException("The path crosses blocked ground at X "+c.x+", Z "+c.z+". Undo a point and paint around it.");
+        }
+        Cell previous=plan.centerline().getFirst();
+        for(Cell c:plan.centerline()) {
+            int y=height.applyAsInt(c);
+            if(Math.abs((long)y-height.applyAsInt(previous))>1 || stamp(c,width).stream().anyMatch(t->Math.abs((long)y-height.applyAsInt(t))>1))
+                throw new IllegalArgumentException("The ground is too steep at X "+c.x+", Z "+c.z+". Choose a gentler route.");
+            previous=c;
+        }
+        var end=plan.centerline().getLast();
+        if(roads.stream().noneMatch(r->new PlotRect(end.x,end.z,1,1).gap(r)<=5+width/2))
+            throw new IllegalArgumentException("Finish the path beside the public road.");
+        return plan;
+    }
+
     private record Point(double x,double z){double distance(Point p){return Math.hypot(x-p.x,z-p.z);}Point toward(Point p,double t){return new Point(x+(p.x-x)*t,z+(p.z-z)*t);}}
     private static Point point(Cell c){return new Point(c.x,c.z);}
     private static List<Cell> stamp(Cell c,int width){List<Cell> cells=new ArrayList<>();int low=-(width-1)/2;for(int x=low;x<low+width;x++)for(int z=low;z<low+width;z++)cells.add(new Cell(c.x+x,c.z+z));return cells;}

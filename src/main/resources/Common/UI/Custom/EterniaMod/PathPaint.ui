@@ -1,0 +1,50 @@
+$T = "Theme/Citadel.ui";
+@Tile = Button { Anchor: (Width: 23, Height: 23, Right: 1); Background: #405a49; };
+@Row = Group { LayoutMode: Left; Anchor: (Height: 24); @Tile #C0 {} @Tile #C1 {} @Tile #C2 {} @Tile #C3 {} @Tile #C4 {} @Tile #C5 {} @Tile #C6 {} @Tile #C7 {} @Tile #C8 {} @Tile #C9 {} @Tile #C10 {} @Tile #C11 {} @Tile #C12 {} @Tile #C13 {} @Tile #C14 {} };
+Group {
+  Anchor: (Width: 780, Height: 568); Background: $T.@JournalPanelSurface; Padding: (Full: 24); LayoutMode: Top;
+  Group { LayoutMode: Left; Anchor: (Height: 38);
+    Label #Title { FlexWeight: 1; Style: (...$T.@TitleStyle); }
+    $T.@HomeButton #MenuHome { Anchor: (Width: 36, Height: 36); }
+  }
+  Group { LayoutMode: Left; FlexWeight: 1;
+    Group { Anchor: (Width: 370); LayoutMode: Top;
+      Label { Anchor: (Height: 28); Text: "North"; Style: (...$T.@DefaultLabelStyle, HorizontalAlignment: Center); }
+      Group #Rows { LayoutMode: Top; Anchor: (Height: 360);
+        @Row {}
+        @Row {}
+        @Row {}
+        @Row {}
+        @Row {}
+        @Row {}
+        @Row {}
+        @Row {}
+        @Row {}
+        @Row {}
+        @Row {}
+        @Row {}
+        @Row {}
+        @Row {}
+        @Row {}
+      }
+    }
+    Group { FlexWeight: 1; Padding: (Left: 16); LayoutMode: Top;
+      Label { Anchor: (Height: 65); Text: "Click the ground by your door, then click each bend. Finish beside the road."; Style: (...$T.@DefaultLabelStyle); }
+      Label { Anchor: (Height: 48); Text: "Green: land    Grey: road    Blue: you"; Style: (...$T.@DefaultLabelStyle); }
+      Label { Anchor: (Height: 52); Text: "Gold: painted path    Brown: house or decoration"; Style: (...$T.@DefaultLabelStyle); }
+      Group { LayoutMode: Left; Anchor: (Height: 42, Bottom: 8);
+        $T.@CancelTextButton #West { Text: "West"; FlexWeight: 1; }
+        $T.@CancelTextButton #North { Text: "North"; FlexWeight: 1; }
+        $T.@CancelTextButton #South { Text: "South"; FlexWeight: 1; }
+        $T.@CancelTextButton #East { Text: "East"; FlexWeight: 1; }
+      }
+      $T.@CancelTextButton #Undo { Text: "Undo last point"; Anchor: (Height: 40, Bottom: 8); }
+      $T.@CancelTextButton #Auto { Text: "Find a route for me"; Anchor: (Height: 40, Bottom: 8); }
+      Label #Status { FlexWeight: 1; Style: (...$T.@DefaultLabelStyle); }
+    }
+  }
+  Group { Anchor: (Height: 42); LayoutMode: Left;
+    $T.@CancelTextButton #Back { Text: "Back"; FlexWeight: 1; Anchor: (Right: 8); }
+    $T.@TextButton #Review { Text: "Review painted path"; FlexWeight: 1; }
+  }
+}

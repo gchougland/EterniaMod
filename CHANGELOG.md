@@ -4,6 +4,8 @@
 
 ### Added
 
+- Paint your garden path on a map. Click each bend, undo a point, and review the path before paving it.
+
 - Pin a season quest from your Journal to see its goal and progress while you play. Open Quests again to unpin it.
 
 - Open Leaderboards in Records or Production to see the top ten adventurers, Mine Shafts, and Crop Plots.

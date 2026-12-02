@@ -7,7 +7,6 @@ import com.hexvane.eterniamod.ui.ChoicePage;
 import com.hypixel.hytale.component.*;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.entity.entities.Player;
-import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.*;
@@ -51,10 +50,8 @@ public final class CustomizationMenus {
     }
     private static void pathWidth(CustomizationService service,UUID plot,CustomizationCatalog.PathStyle style,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
         List<ChoicePage.Choice> choices=new ArrayList<>();
-        for(int value=1;value<=3;value++){final int width=value;choices.add(new ChoicePage.Choice(width==1?"A narrow garden path":width==2?"Room for a comfortable walkway":"A broad entrance path",width+" block"+(width==1?"":"s")+" wide",(r,s)->preview(player,r,s,()->{
-            var t=s.getComponent(r,TransformComponent.getComponentType()).getPosition();return service.path(s.getExternalData().getWorld(),plot,player.getUuid(),style,(int)Math.floor(t.x),(int)Math.floor(t.y),(int)Math.floor(t.z),width);
-        })));}
-        ChoicePage.open(ref,store,player,"Path width","Stand at your door where the path should begin. It finds its own way to the road and goes around your house and decorations.",choices);
+        for(int value=1;value<=3;value++){final int width=value;choices.add(new ChoicePage.Choice(width==1?"A narrow garden path":width==2?"Room for a comfortable walkway":"A broad entrance path",width+" block"+(width==1?"":"s")+" wide",(r,s)->PathPaintPage.open(service,plot,style,width,r,s,player)));}
+        ChoicePage.open(ref,store,player,"Path width","Choose how wide to paint your path. The map opens where you are standing.",choices);
     }
     private interface PreviewFactory {CustomizationService.Preview get()throws Exception;}
     private static void preview(PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store,PreviewFactory factory){try{var preview=factory.get();store.getComponent(ref,Player.getComponentType()).getPageManager().openCustomPage(ref,store,new CustomizationPreviewPage(player,preview).withReturnFrom(store.getComponent(ref,Player.getComponentType()).getPageManager().getCustomPage()));}catch(Exception error){player.sendMessage(Message.raw(error.getMessage()==null?"Could not prepare customization preview":error.getMessage()));}}
