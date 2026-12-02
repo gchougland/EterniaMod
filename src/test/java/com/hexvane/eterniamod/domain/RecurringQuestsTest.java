@@ -49,7 +49,8 @@ class RecurringQuestsTest {
             assertEquals(chosen,SeasonService.availableQuests(pass,at.plusSeconds(86399)));
             chosen.forEach(q->{assertFalse(q.name().isBlank());assertFalse(q.goal().isBlank());(q.cadence()==SeasonService.Cadence.DAILY?daily:weekly).add(q.id());});
         }
-        assertEquals(30,daily.size());assertEquals(15,weekly.size());
+        assertFalse(daily.contains("eternia:quest/daily_zombies"));
+        assertEquals(29,daily.size());assertEquals(15,weekly.size());
     }
     @Test void nativeTargetsIncludeVariantsAndExcludeAnimals(){
         for(String role:List.of("Skeleton","Skeleton_Archer_Wander","Skeleton_Frost_Fighter","Ghoul","Zombie_Sand"))assertTrue(QuestTargets.matches("group:undead",role),role);

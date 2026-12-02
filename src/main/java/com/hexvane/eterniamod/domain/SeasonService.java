@@ -269,7 +269,18 @@ public final class SeasonService extends DomainSupport {
             var groups=new EnumMap<ActivityKind,List<Quest>>(ActivityKind.class);
             for(var quest:season.quests)if(quest.cadence==cadence)groups.computeIfAbsent(quest.activity,k->new ArrayList<>()).add(quest);
             long slot=LocalDate.parse(period(cadence,at)).toEpochDay();if(cadence==Cadence.WEEKLY)slot=Math.floorDiv(slot,7);
-            for(var entry:groups.entrySet()){var group=entry.getValue();group.sort(Comparator.comparing(Quest::id));result.add(group.get((int)Math.floorMod(slot+entry.getKey().ordinal()*3,group.size())));}
+            for(var entry:groups.entrySet()){
+                var group=entry.getValue();
+                group.sort(Comparator.comparing(Quest::id));
+                int index=Math.floorMod(slot+entry.getKey().ordinal()*3,group.size());
+                var chosen=group.get(index);
+                // Keep every other day on its released schedule, including quests already in progress.
+                if(season.id.equals("eternia:foundations") && chosen.id.equals("eternia:quest/daily_zombies")){
+                    if(group.size()==1)continue;
+                    chosen=group.get((index+1)%group.size());
+                }
+                result.add(chosen);
+            }
         }
         for(var quest:season.quests)if(quest.cadence==Cadence.ONCE)result.add(quest);
         return List.copyOf(result);
