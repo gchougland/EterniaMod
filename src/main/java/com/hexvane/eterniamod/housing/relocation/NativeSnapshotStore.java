@@ -36,8 +36,31 @@ public final class NativeSnapshotStore {
     /** Top of every plot and snapshot, exclusive. Saved baselines carry this bound, so it is this mod's own rule;
      * Hytale 0.7.0 no longer has a fixed world height to read it from. A missing section is still refused cell by cell. */
     public static final int MAX_Y=320;
-    public record Bounds(int minX,int minY,int minZ,int maxX,int maxY,int maxZ) {
-        public Bounds { if(minX>=maxX||minY>=maxY||minZ>=maxZ||(long)(maxX-minX)*(maxY-minY)*(maxZ-minZ)>3_000_000L) throw new IllegalArgumentException("Invalid or oversized snapshot bounds"); }
+    public record Bounds(int minX,int minY,int minZ,int maxX,int maxY,int maxZ,long maskedColumns) {
+        public Bounds(int minX,int minY,int minZ,int maxX,int maxY,int maxZ) {
+            this(minX,minY,minZ,maxX,maxY,maxZ,0);
+        }
+        public Bounds {
+            long width=(long)maxX-minX, depth=(long)maxZ-minZ, height=(long)maxY-minY;
+            // Capture scans the horizontal envelope but reads height only for selected columns.
+            if(width<=0 || depth<=0 || height<=0 || width>3_000_000L/depth)
+                throw new IllegalArgumentException("Invalid or oversized snapshot bounds");
+            long columns=width*depth;
+            if(columns<=3_000_000L/height) maskedColumns=0;
+            else if(maskedColumns<=0 || maskedColumns>columns || maskedColumns>6_000_000L/height)
+                throw new IllegalArgumentException("Invalid or oversized snapshot bounds");
+        }
+        public static Bounds forCells(com.hexvane.eterniamod.hexplots.PlotCells cells,int bottom,int top) {
+            var box=cells.bounds();
+            var grid=cells.lattice();
+            long columns=(long)cells.size()*grid.cellWidth()*grid.rowPitch();
+            return new Bounds(box.x(),bottom,box.z(),box.endX(),top,box.endZ(),columns);
+        }
+        Bounds at(Vector3i destination) {
+            return new Bounds(destination.x,destination.y,destination.z,
+                Math.toIntExact((long)destination.x+maxX-minX),Math.toIntExact((long)destination.y+maxY-minY),
+                Math.toIntExact((long)destination.z+maxZ-minZ),maskedColumns);
+        }
         public boolean contains(double x,double y,double z){return x>=minX&&x<maxX&&y>=minY&&y<maxY&&z>=minZ&&z<maxZ;}
         public Vector3i origin(){return new Vector3i(minX,minY,minZ);}
     }
@@ -233,9 +256,14 @@ public final class NativeSnapshotStore {
     private Snapshot loadTimed(SnapshotFiles.Saved file) throws IOException {
         var envelope=BsonDocument.parse(new String(files.read(file),StandardCharsets.UTF_8));
         if(!envelope.getString("format").getValue().equals("eternia-native-snapshot-1")||!envelope.getBoolean("clearFluidAtEveryBlock").getValue())throw new IOException("Unsupported snapshot format");
-        var b=envelope.getArray("bounds");var bounds=new Bounds(b.get(0).asInt32().getValue(),b.get(1).asInt32().getValue(),b.get(2).asInt32().getValue(),b.get(3).asInt32().getValue(),b.get(4).asInt32().getValue(),b.get(5).asInt32().getValue());
-        var document=canonicalEmptyFluids(envelope.getDocument("prefab"));
+        var b=envelope.getArray("bounds");
         var cells=readCells(envelope);
+        int x=b.get(0).asInt32().getValue(), y=b.get(1).asInt32().getValue(), z=b.get(2).asInt32().getValue();
+        int endX=b.get(3).asInt32().getValue(), endY=b.get(4).asInt32().getValue(), endZ=b.get(5).asInt32().getValue();
+        var box=cells==null?null:cells.bounds();
+        var bounds=box!=null && x==box.x() && z==box.z() && endX==box.endX() && endZ==box.endZ()
+            ? Bounds.forCells(cells,y,endY) : new Bounds(x,y,z,endX,endY,endZ);
+        var document=canonicalEmptyFluids(envelope.getDocument("prefab"));
         try{HexRelocation.requireInside(document,ColumnMask.of(cells),bounds.minX(),bounds.minZ());}catch(IllegalStateException outside){throw new IOException("Snapshot content lies outside its saved hexagons",outside);}
         return new Snapshot(file,bounds,document,cells);
     }
@@ -409,7 +437,7 @@ public final class NativeSnapshotStore {
 
     /** Capture the written cells now. Comparing their detached copies needs no further access to the world. */
     Runnable readForVerification(World world,Snapshot snapshot,Vector3i destination,Set<UUID> instances,boolean entities) {
-        Bounds b=snapshot.bounds();Bounds moved=new Bounds(destination.x,destination.y,destination.z,destination.x+b.maxX()-b.minX(),destination.y+b.maxY()-b.minY(),destination.z+b.maxZ()-b.minZ());
+        Bounds b=snapshot.bounds();Bounds moved=b.at(destination);
         var selection=readSelection(world,moved,snapshot.mask().shifted(destination.x-b.minX(),destination.z-b.minZ()),instances,entities,false);
         var origin=new Vector3i(destination);
         return () -> compareCapture(snapshot,origin,entities,encode(selection));

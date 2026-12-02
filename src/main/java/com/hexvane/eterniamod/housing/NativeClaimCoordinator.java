@@ -124,15 +124,17 @@ public final class NativeClaimCoordinator {
             try{
                 var plot=manager.getPlot(pending.propertyId());
                 if(plot==null||pending.location()==null||!pending.location().isHex())continue;
-                var rolesSaved = saveRoles(pending.propertyId(), pending.roles());
-                showExpansion(pending,manager::getPlot,manager::updatePlot);
-                manager.saveIfDirty();
-                // Record the new hexagons' ground so a grown plot can still be packed (idempotent).
-                com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.extendBaseline(plugin,world,plot);
-                shown.add(new RecoveredExpansion(pending,rolesSaved));
+                shown.add(new RecoveredExpansion(pending,recoverExpansion(world,pending)));
             }catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Paid hexagon %s for plot %s is still waiting",pending.cell(),pending.propertyId());}
         }
         return new ClaimFixes(Set.copyOf(guilds),List.copyOf(claims),List.copyOf(shown));
+    }
+
+    /** A restarting world may have no players and none of this hexagon's terrain loaded yet. */
+    private CompletableFuture<Void> recoverExpansion(World world,HousingService.PendingExpansion pending) {
+        var cells=pending.location().cells();
+        return loadGround(world,cells.lattice().bounds(pending.cell())).thenComposeAsync(ready ->
+            saveExpandedPlot(world,pending.propertyId(),pending.owner(),cells,pending.cell(),pending.roles(),null),world);
     }
 
     /** The receipt remains pending across shutdown until the world file no longer contains the plot. */
@@ -409,7 +411,7 @@ public final class NativeClaimCoordinator {
         var housing = services.housing();
         var pending = housing.pendingExpansion(world.getName(), plotId).orElse(null);
         if (pending != null) {
-            onWorld(world, () -> saveExpandedPlot(world, plotId, pending.owner(), pending.location().cells(), pending.cell(), pending.roles(), null)).thenCompose(saved -> saved).join();
+            onWorld(world, () -> recoverExpansion(world,pending)).thenCompose(saved -> saved).join();
             housing.completeExpansion(plotId, pending.operationId());
         }
         var property = housing.property(plotId).orElse(null);
@@ -475,6 +477,13 @@ public final class NativeClaimCoordinator {
         var chosen = com.hexvane.eterniamod.production.HexRoles.chosen(plotId,cell);
         if (before == null || chosen == null || before.cells().contains(cell))
             return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.CHANGED), null);
+        try {
+            var band=NativeRelocationCoordinator.bounds(plot);
+            NativeSnapshotStore.Bounds.forCells(plot.getCells().with(cell),band.minY(),band.maxY());
+        } catch (IllegalArgumentException oversized) {
+            return () -> new ExpansionPayment(HexCommitResult.failed(HexPlotText.plots("expand.tooLarge",
+                "Your plot would be too large to save here."),plotId.toString()),null);
+        }
         boolean production = chosen == PlotRoles.Role.PRODUCTION;
         int have = before.count(chosen);
         String roles = before.withAddedCell(cell, chosen).text();

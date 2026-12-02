@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- Fixed a plot expansion that could charge Crowns and then fail to save the new hexagon.
+
 - You can keep playing while the Memories bench saves. Memories collected during the save stay with you.
 
 - Placing a decoration now waits for a brief terrain save and checks the spot again before setting it down.

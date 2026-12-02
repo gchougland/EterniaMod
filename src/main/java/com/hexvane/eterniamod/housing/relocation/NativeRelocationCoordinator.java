@@ -79,6 +79,7 @@ public final class NativeRelocationCoordinator {
     public static NativeSnapshotStore.Bounds bounds(HubPlotRecord plot){
         var f=plot.getFootprint();int ground=f.resolveVisualCenterY();
         int minY=Math.max(ChunkUtil.MIN_Y,Math.min(ground-BELOW_GROUND,NativeSnapshotStore.MAX_Y-2)),maxY=Math.min(NativeSnapshotStore.MAX_Y,Math.max(ground+ABOVE_GROUND,minY+2));
+        if(plot.getCells()!=null)return NativeSnapshotStore.Bounds.forCells(plot.getCells(),minY,maxY);
         return new NativeSnapshotStore.Bounds(f.getMinX(),minY,f.getMinZ(),f.getMaxX()+1,maxY,f.getMaxZ()+1);
     }
     /** Before claim activation, while construction is still locked. Existing unproven plots are never auto-baselined. */
@@ -152,8 +153,8 @@ public final class NativeRelocationCoordinator {
                     plugin.getLogger().atInfo().log("Plot %s keeps its older saved ground; packing will refit the new hexagon",plotNow.getPlotId());
                     return;
                 }
-                var grownCells=old.cells().with(cell);var all=grownCells.bounds();
-                var grown=new NativeSnapshotStore.Bounds(all.x(),old.bounds().minY(),all.z(),all.endX(),old.bounds().maxY(),all.endZ());
+                var grownCells=old.cells().with(cell);
+                var grown=NativeSnapshotStore.Bounds.forCells(grownCells,old.bounds().minY(),old.bounds().maxY());
                 var merged=HexRelocation.mergeBaseline(old.document(),old.bounds(),captured.get(),addedBounds,grown);
                 var baseline=store.save(plotNow.getPlotId()+"-baseline-"+grownCells.size()+"-"+UUID.randomUUID()+".json",grown,grownCells,merged);
                 writePointer(pointer,baseline.file());
@@ -176,9 +177,9 @@ public final class NativeRelocationCoordinator {
             if(old.cells()==null||!old.cells().lattice().equals(cells.lattice())||!cells.asSet().containsAll(old.cells().asSet()))throw new IllegalStateException("Plot baseline is not a smaller set of the same hexagons");
             var added=cells.cells().stream().filter(c->!old.cells().contains(c)).toList();
             var addedCells=com.hexvane.eterniamod.hexplots.PlotCells.of(cells.lattice(),added);
-            var addedBox=addedCells.bounds();var addedBounds=new NativeSnapshotStore.Bounds(addedBox.x(),old.bounds().minY(),addedBox.z(),addedBox.endX(),old.bounds().maxY(),addedBox.endZ());
+            var addedBounds=NativeSnapshotStore.Bounds.forCells(addedCells,old.bounds().minY(),old.bounds().maxY());
             // The grown ground keeps the height band it was saved with (older plots were saved bedrock to sky).
-            var box=bounds(plot);var grown=new NativeSnapshotStore.Bounds(box.minX(),old.bounds().minY(),box.minZ(),box.maxX(),old.bounds().maxY(),box.maxZ());
+            var grown=NativeSnapshotStore.Bounds.forCells(cells,old.bounds().minY(),old.bounds().maxY());
             var capture=store.capture(world,addedBounds,ColumnMask.of(addedCells),Set.of(),true,false);
             var merged=HexRelocation.mergeBaseline(old.document(),old.bounds(),capture,addedBounds,grown);
             var baseline=store.save(plot.getPlotId()+"-baseline-"+cells.size()+"-"+UUID.randomUUID()+".json",grown,cells,merged);
@@ -214,7 +215,7 @@ public final class NativeRelocationCoordinator {
     private static byte[] encodeRemainingGround(NativeSnapshotStore.Snapshot original,PlotCells remaining) {
         var old=original.bounds();
         var box=remaining.bounds();
-        var bounds=new NativeSnapshotStore.Bounds(box.x(),old.minY(),box.z(),box.endX(),old.maxY(),box.endZ());
+        var bounds=NativeSnapshotStore.Bounds.forCells(remaining,old.minY(),old.maxY());
         var doc=new BsonDocument();
         doc.putAll(original.document());
         doc.remove("entities");
@@ -851,8 +852,7 @@ public final class NativeRelocationCoordinator {
         int bottom = Math.addExact(original.minY(), dy), top = Math.addExact(original.maxY(), dy);
         if (bottom < ChunkUtil.MIN_Y || top > NativeSnapshotStore.MAX_Y)
             throw new IllegalStateException("This spot is too high or too low for your plot");
-        var box = destination.bounds();
-        return new NativeSnapshotStore.Bounds(box.x(), bottom, box.z(), box.endX(), top, box.endZ());
+        return NativeSnapshotStore.Bounds.forCells(destination,bottom,top);
     }
 
     private void excludeProtected(World world, NativeSnapshotStore.Bounds bounds, BsonDocument edits) {

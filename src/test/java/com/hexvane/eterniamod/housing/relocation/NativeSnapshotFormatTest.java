@@ -3,6 +3,22 @@ import org.bson.*;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 final class NativeSnapshotFormatTest {
+    @Test void expandedPlotsUseOnlyTheirOwnedColumnsForTheSnapshotBudget() {
+        var grid=com.hexvane.eterniamod.hexplots.HexLattice.DEFAULT;
+        var personal=com.hexvane.eterniamod.hexplots.PlotCells.parse(grid.id(),
+            "119:1;120:1;121:1;122:1;123:1;119:2;120:2;121:2;122:2;121:3");
+        var bounds=NativeSnapshotStore.Bounds.forCells(personal,48,160);
+        assertTrue(bounds.maskedColumns()>0);
+        assertThrows(IllegalArgumentException.class,()->new NativeSnapshotStore.Bounds(
+            bounds.minX(),48,bounds.minZ(),bounds.maxX(),160,bounds.maxZ()));
+        assertEquals(bounds,bounds.at(bounds.origin()));
+        var guild=com.hexvane.eterniamod.hexplots.PlotCells.of(grid,java.util.stream.IntStream.range(0,22)
+            .mapToObj(i->new com.hexvane.eterniamod.hexplots.HexCoord(i,0)).toList());
+        assertDoesNotThrow(()->NativeSnapshotStore.Bounds.forCells(guild,48,160));
+        assertThrows(IllegalArgumentException.class,()->new NativeSnapshotStore.Bounds(
+            Integer.MIN_VALUE,0,0,Integer.MAX_VALUE,1,1));
+    }
+
     @Test void plotRestoreUsesFinalBlockAndFluidRowsOnlyAtPackedCoordinates() {
         var saved = BsonDocument.parse("{version:8,blocks:[{x:0,y:1,z:0,name:'Ground'},"
             + "{x:0,y:2,z:0,name:'Placed'},{x:0,y:3,z:0,name:'Wet'}],"
