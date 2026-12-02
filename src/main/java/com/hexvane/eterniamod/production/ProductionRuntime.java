@@ -117,14 +117,21 @@ public final class ProductionRuntime implements AutoCloseable {
     }
 
     ProductionRuntime(EterniaModPlugin plugin) {
+        this(plugin, new ProductionStore(plugin.getServices().store()), System.getenv("ETERNIA_PRODUCTION_SEASON"));
+        start();
+    }
+
+    ProductionRuntime(EterniaModPlugin plugin, ProductionStore store, String season) {
         this.plugin = plugin;
         this.professions = new Professions(ProductionRuntime.class.getClassLoader());
-        this.store = new ProductionStore(plugin.getServices().store());
-        String season = System.getenv("ETERNIA_PRODUCTION_SEASON");
+        this.store = store;
         if (season != null && !season.isBlank()) store.startSeason(Integer.parseInt(season.trim()));
         this.visuals = new StationVisuals(this);
         for (StationRow row : store.stations()) stations.put(row.id, new Station(row));
         for (PlotRow row : store.plots()) plots.put(row.id, new PlotState(row));
+    }
+
+    private void start() {
         active = this;
         accessWorker.scheduleWithFixedDelay(() -> {
             if (!running()) return;

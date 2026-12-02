@@ -11,6 +11,46 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class ProductionConcurrencyTest {
+    @Test void milestoneUpgradeLeavesStationAvailableWhileItWaitsForThePlot() throws Exception {
+        var store = new ProductionStore(new InMemoryStore());
+        var row = new ProductionStore.StationRow();
+        row.id = UUID.randomUUID();
+        row.plot = UUID.randomUUID();
+        row.owner = Owner.player(UUID.randomUUID()).key();
+        row.placed = true;
+        int milestone = ProductionRules.DEFAULT.milestones()[0];
+        row.progress.level = row.progress.peakLevel = milestone - 1;
+        row.progress.purse = ProductionMath.levelCost(ProductionRules.DEFAULT, row.progress.level);
+        store.save(row);
+
+        try (var runtime = new ProductionRuntime(null, store, null)) {
+            var station = runtime.stations().getFirst();
+            var plot = runtime.plot(row.plot);
+            var upgrade = new FutureTask<>(() -> runtime.upgrade(station, 1));
+            var buyer = Thread.ofPlatform().daemon().unstarted(upgrade);
+            var threads = java.lang.management.ManagementFactory.getThreadMXBean();
+            synchronized (plot) {
+                buyer.start();
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (true) {
+                    var info = threads.getThreadInfo(buyer.threadId());
+                    if (info != null && info.getThreadState() == Thread.State.BLOCKED
+                            && info.getLockOwnerId() == Thread.currentThread().threadId()) break;
+                    assertTrue(buyer.isAlive() && System.nanoTime() < deadline, "Upgrade did not wait for the plot");
+                    Thread.sleep(1);
+                }
+                // If the buyer still owns the station, a collector holding the plot would deadlock here.
+                var reader = new FutureTask<>(() -> { synchronized (station) { return station.progress().level; } });
+                Thread.ofPlatform().daemon().start(reader);
+                assertEquals(milestone - 1, reader.get(2, TimeUnit.SECONDS));
+            }
+            assertArrayEquals(new int[] {1, 1}, upgrade.get(5, TimeUnit.SECONDS));
+            assertEquals(1, plot.plot().seals);
+        }
+        assertEquals(milestone, store.stations().getFirst().progress.level);
+        assertEquals(1, store.plots().getFirst().plot.seals);
+    }
+
     @Test void stalledWorldGetsOneRefreshAndDropsItAtShutdown() {
         var updates = new ProductionUpdates<String>();
         var queue = new ArrayDeque<Runnable>();
