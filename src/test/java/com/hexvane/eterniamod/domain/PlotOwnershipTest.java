@@ -138,6 +138,29 @@ class PlotOwnershipTest {
         assertEquals(2000, services.premium().balance(mira).available());
     }
 
+    @Test void guildHexSaleReturnsCrownsToTheGuildOnce() {
+        UUID leader = account("Leader", 1500);
+        var guild = services.guilds().create(leader, "Builders", "create");
+        services.guildCrowns().give(leader, 1000, "deposit");
+        Owner estate = Owner.guild(guild.id());
+        HexCoord start = freeCell();
+        var plot = activate(claim(estate, start, estate, leader));
+        var added = start.neighbors().stream().filter(c -> c.r() == start.r()).findFirst().orElseThrow();
+        UUID expand = UUID.randomUUID();
+        var purchase = services.housing().expandPlot(estate, plot.propertyId(), added, plot.revision(), expand,
+            HexClaimRules.Kind.GUILD_ESTATE, CONTEXT, estate, 1000, leader);
+        assertTrue(purchase.ok(), purchase.result().message());
+        var grown = services.housing().completeExpansion(plot.propertyId(), expand);
+        UUID sale = UUID.randomUUID();
+        for (int attempt = 0; attempt < 2; attempt++) {
+            var sold = services.housing().sellCell(estate, plot.propertyId(), added, grown.revision(), sale,
+                HexClaimRules.Kind.GUILD_ESTATE, CROWNS, Set.of(), Set.of(), Owner.player(leader));
+            assertTrue(sold.ok(), sold.result().message());
+            assertEquals(1000, services.guildCrowns().balance(guild.id()));
+            assertEquals(500, services.premium().balance(leader).available());
+        }
+    }
+
     @Test void guildCrownsGoOneWayAndOnlyTheSpendPermissionSpendsThem() {
         UUID leader = account("Leader", 5000), member = account("Member", 1000);
         var guild = services.guilds().create(leader, "Builders", "create-1");

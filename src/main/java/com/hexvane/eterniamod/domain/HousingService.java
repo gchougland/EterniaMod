@@ -446,7 +446,7 @@ public final class HousingService extends DomainSupport {
 
     /**
      * Gives one cell of an ACTIVE hex plot back. Checks the revision and that no expansion is waiting, validates with
-     * {@link HexClaimRules#sell}, credits {@code settings.sellRefund(cells owned)} to {@code payee} once per operation,
+     * {@link HexClaimRules#sell}, refunds the recorded price to the plot owner once per operation,
      * saves the smaller set of cells and journals a completed SHRINK. The caller has already restored the cell's
      * ground and packed what stood on it; it then updates the plot projection. Replaying the operation id returns the
      * saved cells without paying twice. {@code charged} in the outcome is the refund.
@@ -471,7 +471,7 @@ public final class HousingService extends DomainSupport {
             long refund=paidFor(r.value("paid"),cell);
             if(refund>0) {
                 require(payee!=null,INVALID_INPUT,"A paid sale needs a payee");
-                if(settings.crownPriced())GuildCrownService.refundIn(tx,payee,refund,"hexplot-sell:"+operationId);
+                if(settings.crownPriced())GuildCrownService.refundIn(tx,owner,refund,"hexplot-sell:"+operationId);
                 else economy.creditIn(tx,payee,refund,"hexplot-sell:"+operationId);
             }
             var op=journal.prepareIn(tx,operationId,"SHRINK",owner,expansionDetail(propertyId,cell));

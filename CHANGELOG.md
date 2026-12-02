@@ -82,6 +82,8 @@
 
 ### Fixed
 
+- Selling a guild hexagon returns its Crowns to the guild treasury.
+
 - Home lets you choose which plot to pack or move. Both actions show the one move credit cost before you confirm. My Plots lets you choose which packed hexagon plot to place again.
 
 - You can sell your only house or production hexagon when the rest of the plot can stand on its own.

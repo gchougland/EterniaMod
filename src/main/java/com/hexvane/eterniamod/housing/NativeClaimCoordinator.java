@@ -445,12 +445,12 @@ public final class NativeClaimCoordinator {
             catch(RuntimeException failure){com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.lock(plugin,op);throw failure;}
         }
         com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.releaseCell(plugin,world,plot,cell);
-        var out=services.housing().sellCell(owner,plotId,cell,slot.revision(),operation,kind,settings,houseCells,pathCells,Owner.player(actor));
+        var out=services.housing().sellCell(owner,plotId,cell,slot.revision(),operation,kind,settings,houseCells,pathCells,owner);
         if(!out.ok())return HexCommitResult.refused(out.result());
         applyCells(manager,plot,out.cells());
         String packedNote=packed==0?"":packed==1?" 1 decoration from it went back to your inventory.":" "+packed+" decorations from it went back to your inventory.";
         var line=out.charged()>0
-            ?HexPlotText.plots("sell.paid","You sold a hexagon for {coins} coins. Your plot now has {cells} hexagons.{packed}","coins",HexPlotSettings.current().priceText(out.charged()),"cells",out.cells().size(),"packed",packedNote)
+            ?HexPlotText.plots("sell.paid","You sold a hexagon for {coins}. Your plot now has {cells} hexagons.{packed}","coins",HexPlotSettings.current().priceText(out.charged()),"cells",out.cells().size(),"packed",packedNote)
             :HexPlotText.plots("sell.done","You gave back a hexagon. Your plot now has {cells} hexagons.{packed}","cells",out.cells().size(),"packed",packedNote);
         return HexCommitResult.success(line,plotId.toString(),out.result());
     }
