@@ -1,6 +1,7 @@
 package com.hexvane.eterniamod.placement;
 
 import com.hexvane.eterniamod.EterniaModPlugin;
+import com.hexvane.eterniamod.hexplots.terraform.TerraformBlocks;
 import com.hexvane.eterniamod.hub.EterniaWorldRegistries;
 import com.hexvane.eterniamod.hub.HubPlotRecord;
 import com.hexvane.eterniamod.housing.HousingAccess;
@@ -11,10 +12,12 @@ import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.protocol.packets.interface_.Page;
 import com.hypixel.hytale.server.core.Message;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.modules.interaction.components.CarriedBlock;
 import com.hypixel.hytale.server.core.prefab.selection.buffer.impl.IPrefabBuffer;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.util.TargetUtil;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.Map;
@@ -22,6 +25,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import org.joml.Vector3d;
 import org.joml.Vector3i;
 
 /**
@@ -146,16 +150,24 @@ public final class PropCarry {
 
     @Nullable
     static Aim aim(Ref<EntityStore> ref, Store<EntityStore> store) {
-        // The game's own target block, the same one the crosshair outlines.
-        Vector3i hit = TargetUtil.getTargetBlock(ref, REACH, store);
         var look = TargetUtil.getLook(ref, store);
-        if (hit == null || look == null) return null;
-        var world = store.getExternalData().getWorld();
+        if (look == null) return null;
+        Vector3i hit = placementSurface(store.getExternalData().getWorld(), look.getPosition(), look.getDirection());
+        if (hit == null) return null;
         Vector3i normal = face(look.getPosition(), look.getDirection(), hit);
         Vector3i free = new Vector3i(hit.x + normal.x, hit.y + normal.y, hit.z + normal.z);
         // Wherever you aim, the decoration goes there: on the floor, against a wall at that height, or hanging from a
         // ceiling (see clearOfWall, which lifts it so its top touches the ceiling).
         return new Aim(hit, free, new Vector3i(free));
+    }
+
+    @Nullable
+    public static Vector3i placementSurface(World world, Vector3d origin, Vector3d direction) {
+        return TargetUtil.getTargetBlock(world.getChunkStore(), (blockId, fluidId) -> {
+            if (blockId == 0) return false;
+            BlockType block = BlockType.getAssetMap().getAsset(blockId);
+            return block == null || !TerraformBlocks.isKeptGrass(block.getId());
+        }, origin.x, origin.y, origin.z, direction.x, direction.y, direction.z, REACH);
     }
 
     /** The face of block {@code hit} the view ray enters through, as an outward unit vector (top when unsure). */

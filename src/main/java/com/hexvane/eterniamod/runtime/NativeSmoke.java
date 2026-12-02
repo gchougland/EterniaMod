@@ -1,6 +1,7 @@
 package com.hexvane.eterniamod.runtime;
 
 import com.google.gson.Gson;
+import com.hexvane.eterniamod.placement.PropCarry;
 import com.hexvane.eterniamod.placement.PropWork;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.*;
@@ -8,6 +9,7 @@ import com.hexvane.eterniamod.housing.*;
 import com.hexvane.eterniamod.housing.relocation.*;
 import com.hexvane.eterniamod.hub.*;
 import com.hexvane.eterniamod.prefab.PrefabResolveUtil;
+import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
 import com.hypixel.hytale.math.util.ChunkUtil;
 import com.hypixel.hytale.server.core.*;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.Rotation;
@@ -16,6 +18,7 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
+import org.joml.Vector3d;
 import org.joml.Vector3i;
 
 /** Opt-in native acceptance fixture, only in an empty local authority. Never registered by production. */
@@ -101,6 +104,7 @@ public final class NativeSmoke {
         } catch(Exception failure) { throw new CompletionException(failure); }
     }
     private static void propRoundTrip(EterniaModPlugin plugin, World world) {
+        CompletableFuture.runAsync(() -> verifyGrassPlacementSurface(world), world).join();
         var actor = UUID.randomUUID();
         var owner = Owner.player(actor);
         var services = plugin.getServices();
@@ -133,6 +137,22 @@ public final class NativeSmoke {
                 plugin.getLogger().atInfo().log("ETERNIA_PROP_ROUNDTRIP placeMs=%d pickupMs=%d", (placed-start)/1_000_000, (packed-placed)/1_000_000);
             }
         } catch (Exception error) { throw new CompletionException(error); }
+    }
+
+    private static void verifyGrassPlacementSurface(World world) {
+        var ground = new Vector3i(22, 12, 22);
+        var above = new Vector3d(22.5, 15.5, 22.5);
+        var down = new Vector3d(0, -1, 0);
+        if (!ChunkSectionBlockUtil.setBlockByKey(world, 22, 12, 22, "Soil_Grass", 0)
+                || !ground.equals(PropCarry.placementSurface(world, above, down)))
+            throw new IllegalStateException("Placement did not target bare grass soil");
+        if (!ChunkSectionBlockUtil.setBlockByKey(world, 22, 13, 22, "Plant_Grass_Lush_Short", 0)
+                || !ground.equals(PropCarry.placementSurface(world, above, down)))
+            throw new IllegalStateException("Grass blades changed placement height");
+        var wall = new Vector3i(23, 13, 22);
+        if (!ChunkSectionBlockUtil.setBlockByKey(world, 23, 13, 22, "Rock_Stone", 0)
+                || !wall.equals(PropCarry.placementSurface(world, new Vector3d(20.5, 13.5, 22.5), new Vector3d(1, 0, 0))))
+            throw new IllegalStateException("Placement did not target the wall behind grass blades");
     }
 
     private static <T> T underStorageContention(EterniaModPlugin plugin, World world, UUID actor,
