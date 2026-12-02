@@ -58,6 +58,8 @@
 
 ### Fixed
 
+- Items you pick up after returning to a survival world now go into that world's inventory.
+
 - Player nameplates follow their wearer when they move or teleport.
 
 - Removed the Go there button from production stations in the Journal.

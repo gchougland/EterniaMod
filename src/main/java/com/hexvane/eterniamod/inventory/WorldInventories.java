@@ -111,6 +111,9 @@ public final class WorldInventories implements Component<EntityStore> {
         var incoming = new ArrayList<Runnable>();
         for (var part : parts()) incoming.add(part.prepare(holder, saved.orElse(null)));
         incoming.forEach(Runnable::run);
+        // Pickup and crafting cache combined views that retain the previous world's component instances.
+        // Rebuild those views on first use against the inventory now attached to the player.
+        holder.tryRemoveComponent(InventoryComponent.Combined.getComponentType());
         save(holder, book);
         return true;
     }
