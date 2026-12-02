@@ -196,6 +196,12 @@ public final class HousingService extends DomainSupport {
     public Optional<Slot> byOperation(Owner owner,UUID operationId){return slots(owner).stream().filter(s->s.operationId().equals(operationId)).findFirst();}
     /** The owner's oldest packed plot, the one the next claim sets down again. */
     public Optional<Slot> packed(Owner owner){return packedSlot(slots(owner), null);}
+    /** Destination previews use the same oldest packed plot as the claim, from one committed snapshot. */
+    public Optional<Property> packedPropertyNow(Owner owner) {
+        String key = owner.key();
+        return reservedGround.get().stream().filter(row -> ownerKey(row).equals(key) && row.value("state").equals("PACKED"))
+            .min(OLDEST_PLOT).map(HousingService::property);
+    }
     public static Optional<Slot> packedSlot(List<Slot> slots, UUID operation) {
         return slots.stream().filter(s -> s.state() == State.PACKED && (operation == null || operation.equals(s.operationId()))).findFirst();}
     /** What one hexagon of a plot was bought for (0 for a free one): what selling it gives back. */
@@ -219,9 +225,12 @@ public final class HousingService extends DomainSupport {
     static List<TransactionalStore.Row> ownerRowsIn(TransactionalStore.Transaction tx,Owner owner){
         var out=new ArrayList<TransactionalStore.Row>();
         for(var r:tx.scan("housing_slot"))if(ownerKey(r).equals(owner.key()))out.add(r);
-        out.sort(Comparator.comparing((TransactionalStore.Row r)->r.value("since").isEmpty()?0L:Long.parseLong(r.value("since"))).thenComparing(r->r.value("property")));
+        out.sort(OLDEST_PLOT);
         return out;
     }
+    private static final Comparator<TransactionalStore.Row> OLDEST_PLOT = Comparator
+        .comparingLong((TransactionalStore.Row row) -> row.value("since").isEmpty() ? 0L : Long.parseLong(row.value("since")))
+        .thenComparing(row -> row.value("property"));
     /** The home plot: the oldest one standing in a world, else the oldest at all. */
     /** When a new plot of this owner counts as claimed: now, and always after their newest plot, so "oldest" is clear. */
     private long nextSince(TransactionalStore.Transaction tx,Owner owner){

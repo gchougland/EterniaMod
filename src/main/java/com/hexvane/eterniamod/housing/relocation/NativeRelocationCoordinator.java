@@ -612,9 +612,8 @@ public final class NativeRelocationCoordinator {
     }
     /** The cells of the owner's packed hex plot, or empty when nothing hex is packed. Domain read, any thread. */
     public Optional<PlotCells> packedCells(Owner owner){
-        var packed=plugin.getServices().housing().packed(owner).orElse(null);var property=packed==null?null:plugin.getServices().housing().property(packed.propertyId()).orElse(null);
-        if(property==null||property.slot().state()!=HousingService.State.PACKED||property.location()==null)return Optional.empty();
-        return Optional.ofNullable(property.location().cells());
+        return plugin.getServices().housing().packedPropertyNow(owner)
+            .map(HousingService.Property::location).map(HousingService.ClaimLocation::cells);
     }
     /**
      * Could the owner's packed plot be set down on {@code cells} right now? The preview twin of {@link #restoreCells}
