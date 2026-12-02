@@ -63,6 +63,8 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private HousingRules.Scope scope;
     private UUID plotId;
     private UUID packedOperation;
+    private java.util.Map<HexCoord, Long> salePrices = java.util.Map.of();
+    private long salePriceRequest;
     private Account account;
     private ClaimMapGeometry wanted;
     private ClaimMapGeometry shown;
@@ -139,6 +141,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         }
         if (stopListening == null) stopListening = HexLandEvents.listen(this::landChanged);
         loadAccount(ref, store, view);
+        loadSalePrices();
         paint(ref, store);
     }
 
@@ -315,6 +318,12 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                     selected = null;
                 }
                 confirming = false;
+                if (mode == Mode.SELL) {
+                    var current = view();
+                    var property = current == null ? null : current.plots().get(plotId);
+                    if (change.wholeWorld() || change.cells().stream().anyMatch(salePrices::containsKey)
+                        || property != null && change.cells().stream().anyMatch(property.cells()::contains)) loadSalePrices();
+                }
                 paint(ref, ref.getStore());
                 refreshPanel();
             });
@@ -525,6 +534,21 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         return plugin.getServices().ownership().available(com.hexvane.eterniamod.domain.Owner.player(playerRef.getUuid()), voucher) > 0;
     }
 
+    private void loadSalePrices() {
+        if (mode != Mode.SELL || plotId == null) return;
+        long request = ++salePriceRequest;
+        UUID property = plotId;
+        salePrices = java.util.Map.of();
+        var services = plugin.getServices();
+        com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(services, () -> services.housing().salePrices(property))
+            .whenComplete((prices, failure) -> world.execute(() -> {
+                if (isDismissed() || request != salePriceRequest) return;
+                if (failure == null) salePrices = prices;
+                else plugin.getLogger().atWarning().withCause(failure).log("Could not load hexagon sale prices");
+                refreshPanel();
+            }));
+    }
+
     private long knownPrice() {
         try {
             var rules = com.hexvane.eterniamod.hexplots.PlotRules.current();
@@ -538,8 +562,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                     return price > 0 && hasVoucher(estate ? com.hexvane.eterniamod.domain.RankRewards.GUILD_PLOT : com.hexvane.eterniamod.domain.RankRewards.PLOT) ? 0 : price;
                 }
                 case SELL -> {
-                    if (plotId == null || selected == null) return 0;
-                    return plugin.getServices().housing().paidPrice(plotId, selected);
+                    return selected == null ? -1 : salePrices.getOrDefault(selected, -1L);
                 }
                 case EXPAND -> {
                     var record = plotId == null ? null : com.hexvane.eterniamod.hub.EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin).getPlot(plotId);

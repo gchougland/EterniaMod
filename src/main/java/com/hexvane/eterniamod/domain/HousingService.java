@@ -139,6 +139,16 @@ public final class HousingService extends DomainSupport {
     public static Optional<Slot> packedSlot(List<Slot> slots, UUID operation) {
         return slots.stream().filter(s -> s.state() == State.PACKED && (operation == null || operation.equals(s.operationId()))).findFirst();}
     /** What one hexagon of a plot was bought for (0 for a free one): what selling it gives back. */
+    /** One read supplies every refund shown while a player explores this plot on the sale map. */
+    public Map<HexCoord,Long> salePrices(UUID propertyId) {
+        return store.transaction(tx -> {
+            var row = tx.find("housing_slot", propertyId.toString()).orElse(null);
+            if (row == null || !row.value("state").equals("ACTIVE") || row.value("cells").isEmpty()) return Map.of();
+            var prices = new HashMap<HexCoord,Long>();
+            for (var cell : location(row).cells().cells()) prices.put(cell, paidFor(row.value("paid"), cell));
+            return Map.copyOf(prices);
+        });
+    }
     public long paidPrice(UUID propertyId,HexCoord cell){return store.transaction(tx->tx.find("housing_slot",propertyId.toString()).map(r->paidFor(r.value("paid"),cell)).orElse(0L));}
     /** How many plots the owner holds, packed ones included. */
     public int plotCount(Owner owner){return store.transaction(tx->ownerRowsIn(tx,owner).size());}

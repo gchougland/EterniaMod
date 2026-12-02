@@ -165,6 +165,7 @@ map.hint.sell=Green hexagons can be sold back. Click one to see what you get for
 map.cell.sell=Can be sold
 map.body.sell=Get what it cost back. Decorations on it are packed for you. Anything else built there is removed.
 map.cost.refund={coins} back
+map.cost.selectRefund=Select a hexagon to see its refund
 map.claim.sell=Sell this hexagon
 map.claim.sellConfirm=Yes, sell it
 map.status.confirmSell=Sell this hexagon for {coins}? Anything built on it is removed.

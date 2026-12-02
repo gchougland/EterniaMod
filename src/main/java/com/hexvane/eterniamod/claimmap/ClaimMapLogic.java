@@ -275,7 +275,7 @@ public final class ClaimMapLogic {
 
     /** The cells a Claim press would commit now, or empty. */
     public static Set<HexCoord> chosen(Situation s) {
-        if (s.selected() == null) return Set.of();
+        if (s.selected() == null || s.mode() == Mode.SELL && s.knownPrice() < 0) return Set.of();
         if (oneCell(s)) return targets(s).contains(s.selected()) ? Set.of(s.selected()) : Set.of();
         List<Option> options = options(s);
         if (options.isEmpty()) return Set.of();
@@ -305,10 +305,7 @@ public final class ClaimMapLogic {
     public static long price(Situation s) {
         // The page knows the hexagon's role, what a sold one was bought for and how many plots the owner holds.
         if (s.knownPrice() >= 0) return s.knownPrice();
-        if (s.mode() == Mode.SELL) {
-            HexLandView.PlotInfo plot = s.plotId() == null ? null : s.view().plots().get(s.plotId());
-            return plot == null ? 0 : s.settings().sellRefund(plot.cells().size());
-        }
+        if (s.mode() == Mode.SELL) return -1;
         if (s.mode() == Mode.EXPAND) {
             HexLandView.PlotInfo plot = s.plotId() == null ? null : s.view().plots().get(s.plotId());
             return plot == null ? 0 : s.settings().expansionPrice(plot.cells().size());
@@ -337,7 +334,8 @@ public final class ClaimMapLogic {
         boolean estate = s.scope() == HousingRules.Scope.GUILD_ROOT;
 
         long price = price(s);
-        Message cost = s.mode() == Mode.SELL ? text("cost.refund").param("coins", s.settings().priceText(price))
+        Message cost = s.mode() == Mode.SELL && price < 0 ? text("cost.selectRefund")
+            : s.mode() == Mode.SELL ? text("cost.refund").param("coins", s.settings().priceText(price))
             : price <= 0 ? text("cost.free") : text("cost.coins").param("coins", s.settings().priceText(price));
         Message ownLabel = text(estate ? "own.labelGuild" : "own.label");
         Message own = ownText(s);

@@ -129,6 +129,8 @@ class PlotOwnershipTest {
         assertEquals(0, services.housing().paidPrice(home.propertyId(), neighbours.get(0)));
         assertEquals(500, services.housing().paidPrice(home.propertyId(), neighbours.get(1)));
         slot = services.housing().slot(home.propertyId()).orElseThrow();
+        assertEquals(java.util.Map.of(start, 0L, neighbours.get(0), 0L, neighbours.get(1), 500L),
+            services.housing().salePrices(home.propertyId()));
         var soldFree = services.housing().sellCell(me, home.propertyId(), neighbours.get(0), slot.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CROWNS, Set.of(), Set.of(), me);
         assertTrue(soldFree.ok(), soldFree.result().message());
         assertEquals(0, soldFree.charged(), "a free hexagon gives nothing back");
