@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.production;
 
+import com.hexvane.eterniamod.domain.GuildService;
 import com.hexvane.eterniamod.production.ProductionMath.Haul;
 import com.hexvane.eterniamod.production.ProductionMath.Piece;
 import com.hexvane.eterniamod.production.ProductionRuntime.Station;
@@ -36,8 +37,11 @@ final class ProductionActions {
 
     static void use(ProductionRuntime runtime, World world, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, Station s, String action) {
         String requested = s.golden > 0 ? "GOLDEN" : action;
-        String capability = "WORK".equals(requested) || "GOLDEN".equals(requested)
-            ? com.hexvane.eterniamod.domain.GuildService.BOOST_STATIONS : "housing.prop.place";
+        String capability = switch (requested) {
+            case "WORK", "GOLDEN" -> GuildService.BOOST_STATIONS;
+            case "COLLECT" -> GuildService.COLLECT_STATIONS;
+            default -> "housing.prop.place";
+        };
         runtime.checkUse(world, s, player, capability, manages -> {
             if (ref.isValid() && ref.equals(player.getReference()) && !s.busy)
                 useChecked(runtime, world, ref, store, player, s, requested, manages);

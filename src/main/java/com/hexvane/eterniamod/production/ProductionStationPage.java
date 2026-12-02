@@ -1,5 +1,8 @@
 package com.hexvane.eterniamod.production;
 
+import com.hexvane.eterniamod.domain.GuildService;
+import com.hexvane.eterniamod.domain.Owner;
+
 import com.hexvane.eterniamod.production.ProductionRuntime.Station;
 import com.hexvane.eterniamod.ui.EterniaInteractiveCustomUIPage;
 import com.hexvane.eterniamod.ui.UiAnchors;
@@ -45,6 +48,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
     private final ProductionRuntime runtime;
     private final Station station;
     private final boolean manages;
+    private final boolean collects;
     private String tab = "Tools";
     private int selectedOre;
     private boolean firstBuild = true;
@@ -62,6 +66,10 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         this.runtime = runtime;
         this.station = station;
         this.manages = manages;
+        String ownerKey = station.row.owner;
+        this.collects = ownerKey != null && ownerKey.startsWith("GUILD:")
+            ? runtime.plugin.getServices().guilds().canNow(player.getUuid(), Owner.parse(ownerKey).id(), GuildService.COLLECT_STATIONS)
+            : manages;
     }
 
     /** Opens the station for a player: the talent choice first while a card is owed, else the station's screen. */
@@ -111,7 +119,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             c.set(selector + " #PRowAction.Visible", !row.button().isEmpty());
             if (row.button().isEmpty()) continue;
             c.set(selector + " #PRowAction.Text", row.button());
-            c.set(selector + " #PRowAction.Disabled", !row.enabled() || !manages);
+            c.set(selector + " #PRowAction.Disabled", !row.enabled() || !(row.action().equals("SellOre") ? collects : manages));
             e.addEventBinding(CustomUIEventBindingType.Activating, selector + " #PRowAction", new EventData().append("Action", row.action()), false);
         }
         updateOreButtons(c);
@@ -296,7 +304,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             double value = s.oreValue[selectedOre];
             String amount = ProductionMath.format(value / ProductionMath.orePrice(selectedOre));
             ui.set("#TabRows[0] #PRowTitle.TextSpans", Message.raw(amount + " stored, worth " + ProductionMath.format(value)));
-            ui.set("#TabRows[0] #PRowAction.Disabled", !manages || value < 1);
+            ui.set("#TabRows[0] #PRowAction.Disabled", !collects || value < 1);
             double cost = Math.ceil(ProductionMath.toolCost(runtime.rules, s.oreRanks[selectedOre]));
             ui.set("#TabRows[1] #PRowAction.Text", "Upgrade " + ProductionMath.format(cost));
             ui.set("#TabRows[1] #PRowTitle.TextSpans", Message.raw("Output rank " + s.oreRanks[selectedOre]));
@@ -336,8 +344,10 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                 return;
             }
             if (action.startsWith("Tab") && java.util.Set.of("TabTools","TabAlbum","TabOrders","TabEstate","TabTalents").contains(action)) { tab = action.substring(3); rebuild(); return; }
-            if (!manages) return;
-            runtime.checkUse(world, station, playerRef, allowed -> {
+            boolean selling = action.equals("SellOre");
+            if (!(selling ? collects : manages)) return;
+            String capability = selling ? GuildService.COLLECT_STATIONS : "housing.prop.place";
+            runtime.checkUse(world, station, playerRef, capability, allowed -> {
                 if (allowed && !isDismissed() && ref.isValid()) manage(ref, store, action);
             });
         });

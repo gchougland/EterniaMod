@@ -129,7 +129,8 @@ public final class EterniaModPlugin extends JavaPlugin {
         // Once: plots saved one per owner are stored per plot, and existing guilds' leaders and officers may spend guild Crowns.
         try {
             int moved = getServices().housing().migrateToPlotKeys();
-            int roles = getServices().guilds().grantCrownSpending() + getServices().guilds().grantWildLand() + getServices().guilds().grantProductionBoosting();
+            int roles = getServices().guilds().grantCrownSpending() + getServices().guilds().grantWildLand()
+                + getServices().guilds().grantProductionBoosting() + getServices().guilds().grantProductionCollecting();
             // Larger plot sizes are gone: every plot grows hexagon by hexagon, so these two upgrades would do nothing.
             for (String retired : java.util.List.of("eternia:store/personal_32", "eternia:store/guild_plot"))
                 if (getServices().premium().items().stream().anyMatch(i -> i.id().equals(retired))) getServices().premium().setListed(retired, false);

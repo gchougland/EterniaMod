@@ -4,7 +4,7 @@
 
 ### Added
 
-- Guild leaders can let a role work and boost production stations without giving it permission to decorate or collect goods.
+- Guild leaders can choose who boosts production stations and who collects their goods. Both permissions are separate from decorating.
 
 - Earn free titles by defeating their listed creatures. Kills already in your Records count when you sign in.
 

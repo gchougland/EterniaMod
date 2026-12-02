@@ -44,6 +44,7 @@ public final class UiPresentation {
     public static String capability(String id){return switch(id){
         case "guild.view"->"View guild members";case "guild.chat"->"Use guild chat";case "board.read"->"Read notices";case "board.post"->"Write notices";case "board.moderate"->"Pin and remove notices";
         case "party.create"->"Create parties";case "member.invite"->"Invite members";case "member.remove"->"Remove members";case "member.role.assign"->"Assign member roles";
+        case com.hexvane.eterniamod.domain.GuildService.COLLECT_STATIONS -> "Collect production goods";
         case com.hexvane.eterniamod.domain.GuildService.BOOST_STATIONS -> "Work and boost production stations";
         case "housing.structure"->"Place and move houses";case "housing.palette"->"Change house materials";case "housing.addition"->"Build house additions";case "housing.prop.place"->"Place decorations";case "housing.prop.move"->"Move decorations";case "housing.prop.pack"->"Pack decorations";
         case "housing.block.build"->"Build on the estate";case "housing.block.break"->"Remove estate blocks";case "housing.road.manage"->"Build community roads";case "inventory.deposit"->"Donate building supplies";case "inventory.reserve_for_build"->"Use guild building supplies";case "inventory.withdraw"->"Withdraw guild supplies";

@@ -1,5 +1,7 @@
 package com.hexvane.eterniamod.production;
 
+import com.hexvane.eterniamod.domain.GuildService;
+
 import com.hexvane.eterniamod.domain.EterniaServices;
 import com.hexvane.eterniamod.domain.Owner;
 import com.hexvane.eterniamod.housing.HousingAccess;
@@ -54,8 +56,9 @@ final class StationHudAccess {
                 for (int n = 0; n < 16 && it.hasNext(); n++) {
                     var v = it.next();
                     boolean may = HousingAccess.canManageStations(services, v.owner, v.plot, v.player)
-                        || v.owner.kind() == Owner.Kind.GUILD && HousingAccess.canUseStation(
-                            services, v.owner, v.plot, v.player, com.hexvane.eterniamod.domain.GuildService.BOOST_STATIONS);
+                        || v.owner.kind() == Owner.Kind.GUILD && (
+                            HousingAccess.canUseStation(services, v.owner, v.plot, v.player, GuildService.BOOST_STATIONS)
+                            || HousingAccess.canUseStation(services, v.owner, v.plot, v.player, GuildService.COLLECT_STATIONS));
                     answers.put(v, new Answer(may, until));
                     if (may) allowed.add(v);
                 }
