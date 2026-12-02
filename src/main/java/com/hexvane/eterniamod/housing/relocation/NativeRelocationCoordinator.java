@@ -501,7 +501,7 @@ public final class NativeRelocationCoordinator {
             services.housing().beginRestore(slot.propertyId(),operation,actor);started=true;
             services.housing().updateRestoreLocation(slot.propertyId(),operation,new HousingService.ClaimLocation(world.getName(),destination.x(),destination.z(),destination.width(),destination.depth(),guild==null?HousingService.ClaimScope.PUBLIC:HousingService.ClaimScope.GUILD,guild,oldPlot.hasBuilding()));
             Set<UUID> ids=new HashSet<>();for(var value:manifest.getArray("instances"))ids.add(UUID.fromString(value.asString().getValue()));
-            store.apply(world,after,target);store.verifyMove(world,after,target,ids);NativePlacementTransactions.flush(world,movedBounds);
+            store.applyRestore(world,after,target,movedPersonal);store.verifyMove(world,after,target,ids);NativePlacementTransactions.flush(world,movedBounds);
             int dx=horizontalX,dz=horizontalZ;
             var projection=new HubPlotRecord(oldPlot.getPlotId(),world.getName(),HubPlotFootprint.forCreate(destination.x(),destination.endX()-1,destination.z(),destination.endZ()-1,groundY),owner.kind()==Owner.Kind.PLAYER?owner.id():null);
             projection.setGuildOwnerUuid(owner.kind()==Owner.Kind.GUILD?owner.id():null);projection.setAttachedGuildUuid(owner.kind()==Owner.Kind.PLAYER?guild:null);
@@ -563,7 +563,7 @@ public final class NativeRelocationCoordinator {
 
     public record PreparedRestore(PackedImages images, NativeSnapshotStore.Bounds bounds, PlotCells cells,
                                   BsonDocument captured, BsonDocument edits, NativeSnapshotStore.EncodedSnapshot baseline,
-                                  NativeSnapshotStore.EncodedSnapshot after) {
+                                  NativeSnapshotStore.EncodedSnapshot after, BsonDocument writes) {
         RestoreBlockChanges.Images destinationImages(NativeSnapshotStore.Bounds currentBounds, PlotCells currentCells,
                                                     BsonDocument ground, BsonDocument currentEdits) {
             if (!bounds.equals(currentBounds) || !cells.equals(currentCells) || !edits.equals(currentEdits)) return null;
@@ -597,7 +597,8 @@ public final class NativeRelocationCoordinator {
             merged.putAll(baseline.document()); // overlay replaces the tables without editing their entries
             overlay(merged, edits);
             var after = NativeSnapshotStore.encodeSnapshot(bounds, destination, merged);
-            return new PreparedRestore(images, bounds, destination, captured, edits, baseline, after);
+            var writes = NativeSnapshotStore.restoreBlocks(after.document(), edits);
+            return new PreparedRestore(images, bounds, destination, captured, edits, baseline, after, writes);
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         }
@@ -725,7 +726,14 @@ public final class NativeRelocationCoordinator {
             for(var p:oldPlot.getProps())if(ids.contains(p.getInstanceId())){var offset=layout.at(p.getAnchorX(),p.getAnchorZ());projection.addProp(new HubPlotProp(p.getInstanceId(),p.getPropId(),p.getAnchorX()+offset.dx(),p.getAnchorY()+dy,p.getAnchorZ()+offset.dz(),p.resolveRotationYaw()));}
             services.housing().beginRestore(slot.propertyId(),operation,actor);started=true;
             services.housing().updateRestoreLocation(slot.propertyId(),operation,HousingService.ClaimLocation.ofCells(world.getName(),destination,guild==null?HousingService.ClaimScope.PUBLIC:HousingService.ClaimScope.GUILD,guild,oldPlot.hasBuilding()));
-            store.apply(world,after,target);store.verifyMove(world,after,target,ids);NativePlacementTransactions.flush(world,movedBounds);
+            // A sparse rebase only replaces blocks outside the packed block edits. A fluid-only edit can
+            // also need its newly captured underlying block, so select its rows again when the image changed.
+            if (updated != null && (updated.after() == prepared.after() || movedPersonal.getArray("fluids", new BsonArray()).isEmpty())) {
+                store.apply(world, after, target, prepared.writes());
+            } else {
+                store.applyRestore(world, after, target, movedPersonal);
+            }
+            store.verifyMove(world,after,target,ids);NativePlacementTransactions.flush(world,movedBounds);
             var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
             com.hexvane.eterniamod.production.HexRoles.restore(projection,packed,manifest.containsKey("roles")?manifest.getString("roles").getValue():null);
             manager.addPlot(projection);manager.saveIfDirty();writePointer(store.files().resolve("baseline-"+projection.getPlotId()+".pointer"),newBaseline.file());

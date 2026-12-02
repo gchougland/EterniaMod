@@ -3,6 +3,19 @@ import org.bson.*;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 final class NativeSnapshotFormatTest {
+    @Test void plotRestoreUsesFinalBlockAndFluidRowsOnlyAtPackedCoordinates() {
+        var saved = BsonDocument.parse("{version:8,blocks:[{x:0,y:1,z:0,name:'Ground'},"
+            + "{x:0,y:2,z:0,name:'Placed'},{x:0,y:3,z:0,name:'Wet'}],"
+            + "fluids:[{x:0,y:1,z:0,name:'Water'},{x:0,y:3,z:0,name:'Water'}],entities:[{}]}");
+        var edits = BsonDocument.parse("{blocks:[{x:0,y:2,z:0,name:'Placed'}],fluids:[{x:0,y:3,z:0,name:'Water'}]}");
+        var selected = NativeSnapshotStore.restoreBlocks(saved, edits);
+        assertEquals(saved.getArray("blocks").subList(1,3), selected.getArray("blocks"));
+        assertEquals(saved.getArray("fluids").subList(1,2), selected.getArray("fluids"));
+        assertEquals(saved.get("version"), selected.get("version"));
+        assertEquals(saved.get("entities"), selected.get("entities"));
+        assertEquals(3, saved.getArray("blocks").size());
+        assertTrue(NativeSnapshotStore.restoreBlocks(saved, new BsonDocument()).getArray("blocks").isEmpty());
+    }
     @Test void changingGroundUpdatesBothSavedImagesAndPreservesAnOverlappingPackedEdit() {
         var previous = BsonDocument.parse("{blocks:[{x:0,y:0,z:0,name:'Soil_Grass'},{x:1,y:0,z:0,name:'Soil_Grass'}], fluids:[]}");
         var current = BsonDocument.parse(previous.toJson().replace("Soil_Grass", "Soil_Dirt"));
@@ -38,7 +51,7 @@ final class NativeSnapshotFormatTest {
         var bounds = new NativeSnapshotStore.Bounds(0, 0, 0, 1, 1, 1);
         var ground = BsonDocument.parse("{blocks:[{x:0,y:0,z:0,name:'Soil_Grass'}]}");
         var edits = BsonDocument.parse("{blocks:[{x:0,y:0,z:0,name:'Rock_Stone'}]}");
-        var prepared = new NativeRelocationCoordinator.PreparedRestore(null, bounds, cells, ground, edits, null, null);
+        var prepared = new NativeRelocationCoordinator.PreparedRestore(null, bounds, cells, ground, edits, null, null, null);
         assertNotNull(prepared.destinationImages(bounds, cells, ground.clone(), edits.clone()));
         assertNull(prepared.destinationImages(bounds, cells, BsonDocument.parse("{blocks:[],entities:[]}"), edits));
         assertNull(prepared.destinationImages(bounds, cells, ground, BsonDocument.parse("{blocks:[]}")));

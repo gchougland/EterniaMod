@@ -187,13 +187,44 @@ public final class NativeSnapshotStore {
         catch(RuntimeException corrupt){throw new IOException("Snapshot hexagon mask is unreadable",corrupt);}
     }
     public void apply(World world,Snapshot snapshot,Vector3i destination) {
-        long started=System.nanoTime();
-        try{applyTimed(world,snapshot,destination);}finally{timing("write",snapshot.bounds(),started);}
+        apply(world, snapshot, destination, snapshot.document());
     }
-    private void applyTimed(World world,Snapshot snapshot,Vector3i destination) {
+
+    /** During restore the destination was just captured on this world tick. Only the packed edits need applying. */
+    void applyRestore(World world, Snapshot snapshot, Vector3i destination, BsonDocument edits) {
+        apply(world, snapshot, destination, restoreBlocks(snapshot.document(), edits));
+    }
+
+    private record LocalCell(int x, int y, int z) {
+        static LocalCell of(BsonValue value) {
+            var row = value.asDocument();
+            return new LocalCell(row.getInt32("x").getValue(), row.getInt32("y").getValue(), row.getInt32("z").getValue());
+        }
+    }
+
+    static BsonDocument restoreBlocks(BsonDocument saved, BsonDocument edits) {
+        var changed = new HashSet<LocalCell>();
+        for (String field : List.of("blocks", "fluids"))
+            for (var value : edits.getArray(field, new BsonArray())) changed.add(LocalCell.of(value));
+        var selected = new BsonDocument();
+        selected.putAll(saved);
+        for (String field : List.of("blocks", "fluids")) {
+            var rows = new BsonArray();
+            if (!changed.isEmpty()) for (var value : saved.getArray(field, new BsonArray()))
+                if (changed.contains(LocalCell.of(value))) rows.add(value);
+            selected.put(field, rows);
+        }
+        return selected;
+    }
+
+    void apply(World world, Snapshot snapshot, Vector3i destination, BsonDocument blocks) {
+        long started=System.nanoTime();
+        try{applyTimed(world,snapshot,destination,blocks);}finally{timing("write",snapshot.bounds(),started);}
+    }
+    private void applyTimed(World world,Snapshot snapshot,Vector3i destination,BsonDocument blocks) {
         var mask=snapshot.mask().shifted(destination.x-snapshot.bounds().minX(),destination.z-snapshot.bounds().minZ());
         NativeDecorativeEntities.preflightRestore(world,snapshot.document(),destination);
-        var blockDoc=snapshot.document().clone();blockDoc.remove("entities");
+        var blockDoc=new BsonDocument();blockDoc.putAll(blocks);blockDoc.remove("entities");
         // Only blocks that differ from the world are written: writing is the slow part, and most of a plot is unchanged.
         blockDoc=onlyChanged(world,blockDoc,destination);
         if(blockDoc.getArray("blocks",new BsonArray()).isEmpty()&&blockDoc.getArray("fluids",new BsonArray()).isEmpty()){spawnEntities(world,snapshot,destination);return;}
@@ -231,7 +262,7 @@ public final class NativeSnapshotStore {
             var cell=value.asDocument();
             if((!fluidCells.isEmpty() && fluidCells.contains(cellKey(cell))) || !same(world,cell,destination))keep.add(cell);
         }
-        var out=doc.clone();out.put("blocks",keep);return out;
+        var out=new BsonDocument();out.putAll(doc);out.put("blocks",keep);return out;
     }
     private static final Set<String> PLAIN=Set.of("x","y","z","name","rotation","filler");
     private static boolean same(World world,BsonDocument cell,Vector3i d){
