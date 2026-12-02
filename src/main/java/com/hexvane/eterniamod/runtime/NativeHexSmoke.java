@@ -31,11 +31,10 @@ import com.hexvane.eterniamod.production.PlotRoles;
 import com.hexvane.eterniamod.setup.InfrastructureRules;
 import com.hexvane.eterniamod.setup.InfrastructureSetup;
 import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
-import com.hypixel.hytale.math.util.ChunkUtil;
+import com.hexvane.eterniamod.housing.NativeClaimCoordinator;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.Rotation;
 import com.hypixel.hytale.server.core.universe.world.World;
-import com.hypixel.hytale.server.core.universe.world.storage.GetChunkFlags;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -73,13 +72,12 @@ final class NativeHexSmoke {
                 "hex-plaza", new HousingInfrastructure.Area(HousingInfrastructure.AreaKind.PORTAL, plaza))));
         plugin.getInfrastructure().saveWorld(plugin.getInfrastructure().snapshot().revision(), WORLD, plan);
         com.hexvane.eterniamod.customization.HousingWorldPolicy.refreshAll().join();
-        var loads = new ArrayList<CompletableFuture<?>>();
-        for (int x = -2; x <= 9; x++) for (int z = -1; z <= 5; z++) loads.add(world.getChunkStore().getChunkReferenceAsync(ChunkUtil.indexChunk(x, z), GetChunkFlags.SET_TICKING));
-        CompletableFuture.allOf(loads.toArray(CompletableFuture[]::new)).join();
-        loads.clear();
-        for (int x = -2; x <= 9; x++) for (int z = -1; z <= 5; z++) for (int sy = 0; sy < NativeSnapshotStore.MAX_Y / ChunkUtil.SIZE; sy++)
-            loads.add(world.getChunkStore().getChunkSectionReferenceAsync(x, sy, z, GetChunkFlags.SET_TICKING));
-        CompletableFuture.allOf(loads.toArray(CompletableFuture[]::new)).join();
+        var destination = PlotCells.of(lattice, MANOR).translate(new HexCoord(3, 0));
+        var expanded = destination.with(destination.cells().get(1).neighbor(0));
+        var footprint = new ArrayList<>(expanded.cells());
+        footprint.addAll(expanded.translate(new HexCoord(-3, 0)).cells());
+        footprint.add(COTTAGE);
+        NativeClaimCoordinator.loadGroundFor(world, lattice.bounds(footprint)).join();
         if ("crop-hex".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
             cropOnNeighboringHex(plugin, world);
             return;
@@ -153,15 +151,16 @@ final class NativeHexSmoke {
         plugin.getRuntime().welcome(MIRA, "HexSmokeMira");
         plugin.getRuntime().welcome(NOOR, "HexSmokeNoor");
         Owner mira = Owner.player(MIRA);
-        services.ownership().grant(new OwnershipService.GrantRequest("hex-smoke-size", mira, "eternia:plot/personal_32", OwnershipService.Kind.CAPABILITY, 1, null));
         services.ownership().grant(new OwnershipService.GrantRequest("hex-smoke-moves", mira, HousingService.MOVE_CREDIT, OwnershipService.Kind.QUANTITY, 2, null));
         services.ownership().grant(new OwnershipService.GrantRequest("hex-smoke-shelf", mira, "eternia:prop/potion_shelf", OwnershipService.Kind.QUANTITY, 1, null));
         services.economy().credit(mira, 1_000_000, "hex-smoke-coins");
+        services.premium().creditLocalExample(MIRA, 10000, "local-playground:hex-smoke-expansions");
 
         UUID cottage = HexFixtures.claim(plugin, world, NOOR, List.of(COTTAGE), HousingRules.Scope.PUBLIC, 0);
-        UUID manor = HexFixtures.claim(plugin, world, MIRA, MANOR, HousingRules.Scope.PUBLIC, 0);
+        UUID manor = HexFixtures.claim(plugin, world, MIRA, List.of(MANOR.getFirst()), HousingRules.Scope.PUBLIC, 0);
         var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
         var plot = manager.getPlot(manor);
+        for (var cell : MANOR.subList(1, MANOR.size())) grow(plugin, world, mira, plot, cell);
         var lattice = plot.getCells().lattice();
         var box = plot.getCells().bounds();
         if (!box.overlaps(manager.getPlot(cottage).getCells().bounds())) throw new IllegalStateException("Fixture needs neighbours whose boxes overlap");
@@ -182,6 +181,7 @@ final class NativeHexSmoke {
         manager.saveIfDirty();
         services.housing().updateBuildingPresent(manor,true);
         NativePlacementTransactions.complete(plugin, placed.operation());
+        var houseEntities = entityIds(world, plot);
         var shelfAt = HexFixtures.centre(lattice, MANOR.get(2), 1);
         var shelf = NativePlacementTransactions.place(plugin, world, plot, MIRA, "potion_shelf", shelfAt, Rotation.None, PrefabResolveUtil.resolvePrefabBuffer(plugin.getPropCatalog().get("potion_shelf").getPrefabPath()), false);
         plot.addProp(new HubPlotProp(shelf.instanceId(), "potion_shelf", shelfAt.x, shelfAt.y, shelfAt.z, Rotation.None));
@@ -190,7 +190,8 @@ final class NativeHexSmoke {
         NativePlacementTransactions.complete(plugin, shelf.operation());
         Set<UUID> decorations = entityIds(world, plot);
         if (houseBlocks(world, house) == 0) throw new IllegalStateException("Fixture house has no blocks");
-        if (decorations.size() != 3) throw new IllegalStateException("Potion shelf entities did not spawn on the manor");
+        if (!decorations.containsAll(houseEntities) || decorations.size() != houseEntities.size() + 3)
+            throw new IllegalStateException("Placing the potion shelf must keep the cabin furniture and add three entities");
 
         // Strand check: a road over the manor's hexagon is refused with the plot named.
         var claims = InfrastructureSetup.claims(plugin, world);
@@ -232,22 +233,14 @@ final class NativeHexSmoke {
         if (!HexLand.view(plugin, world).orElseThrow().plotAt(destination.cells().getFirst()).plotId().equals(manor)) throw new IllegalStateException("Claim map does not see the restored plot");
 
         // Grow by one hexagon: the domain commit, the extended baseline, then the projection.
-        var slot = services.housing().home(mira).orElseThrow();
-        var grow = UUID.randomUUID();
         var added = destination.cells().get(1).neighbor(0);   // east of the north east hexagon
-        var out = services.housing().expandPlot(mira, manor, added, slot.revision(), grow, HexClaimRules.Kind.PUBLIC, HexLand.context(plugin, world).orElseThrow(), mira);
-        if (!out.ok()) throw new IllegalStateException("Expansion refused: " + out.result().message());
-        restored.setFootprint(restored.getFootprint().withCells(out.cells()));
-        NativeRelocationCoordinator.extendBaseline(plugin, world, restored);
+        grow(plugin, world, mira, restored, added);
         NativeRelocationCoordinator.extendBaseline(plugin, world, restored);   // idempotent
-        manager.updatePlot(restored);
-        manager.saveIfDirty();
-        services.housing().completeExpansion(services.housing().home(mira).orElseThrow().propertyId(), grow);
 
         // Second move: four hexagons back west, onto land the first pack freed.
         UUID second = UUID.randomUUID();
         plugin.getRelocation().pack(world, services.housing().home(mira).orElseThrow().propertyId(), second, false);
-        var back = out.cells().translate(new HexCoord(-3, 0));
+        var back = restored.getCells().translate(new HexCoord(-3, 0));
         plugin.getRelocation().restoreCells(world, MIRA, mira, second, back, 0, HousingRules.Scope.PUBLIC);
         var home = manager.getPlot(manor);
         if (home == null || !back.equals(home.getCells()) || home.getBuilding().getAnchorX() != house.x || !entityIds(world, home).equals(decorations))
@@ -255,6 +248,21 @@ final class NativeHexSmoke {
         if (ChunkSectionBlockUtil.blockId(world, markX, 1, markZ) != markerId) throw new IllegalStateException("Second move changed the neighbour's hexagon");
         if (services.housing().home(mira).orElseThrow().state() != HousingService.State.ACTIVE || !services.journal().unfinished().isEmpty())
             throw new IllegalStateException("Hex moves left unfinished work");
+    }
+
+    private static void grow(EterniaModPlugin plugin, World world, Owner owner, HubPlotRecord plot, HexCoord added) {
+        var housing = plugin.getServices().housing();
+        var slot = housing.slot(plot.getPlotId()).orElseThrow();
+        var operation = UUID.randomUUID();
+        var out = housing.expandPlot(owner, plot.getPlotId(), added, slot.revision(), operation,
+            HexClaimRules.Kind.PUBLIC, HexLand.context(plugin, world).orElseThrow(), owner);
+        if (!out.ok()) throw new IllegalStateException("Expansion refused: " + out.result().message());
+        plot.setFootprint(plot.getFootprint().withCells(out.cells()));
+        NativeRelocationCoordinator.extendBaseline(plugin, world, plot);
+        var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
+        manager.updatePlot(plot);
+        manager.saveIfDirty();
+        housing.completeExpansion(plot.getPlotId(), operation);
     }
 
     private static Set<UUID> entityIds(World world, HubPlotRecord plot) {
