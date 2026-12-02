@@ -106,7 +106,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         }
         // Estate ranks and orders are rows too; their texts are filled by numbers().
         for (int i = 0; i < 3; i++) c.append("#PjEstate", "EterniaMod/ProductionRow.ui");
-        PlotProduction estate = estate();
+        var estate = estate();
         int orders = estate == null ? 0 : orderCount(estate);
         for (int i = 0; i < Math.max(1, orders); i++) c.append("#PjOrders", "EterniaMod/ProductionRow.ui");
         shownOrders = Math.max(1, orders);
@@ -130,13 +130,13 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
 
     private int shownOrders;
 
-    private static int orderCount(PlotProduction estate) { synchronized (estate) { return estate.orders.size(); } }
+    private static int orderCount(ProductionRuntime.PlotState estate) { synchronized (estate) { return estate.plot().orders.size(); } }
 
     /** The Estate of the plot the player's stations stand on, or null when they have none placed. */
-    private PlotProduction estate() {
+    private ProductionRuntime.PlotState estate() {
         if (stations.isEmpty()) return null;
         runtime.dealOrders(stations.getFirst());
-        return runtime.plot(stations.getFirst().row.plot).plot();
+        return runtime.plot(stations.getFirst().row.plot);
     }
 
     private static void plain(UICommandBuilder c, String list, int index, String item, String title, String text) {
@@ -195,11 +195,12 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         c.set("#PjCount.TextSpans", Message.raw(full > 0 ? full + (full == 1 ? " station is full" : " stations are full") : ""));
         c.set("#PjHint.TextSpans", Message.raw(stations.isEmpty() ? "" : "Stations work while you are online anywhere in Eternia. Collecting means a walk to the crate."));
 
-        PlotProduction estate = stations.isEmpty() ? null : runtime.plot(stations.getFirst().row.plot).plot();
+        var plot = stations.isEmpty() ? null : runtime.plot(stations.getFirst().row.plot);
         int seals = 0, streak = 0, energy = stations.stream().mapToInt(runtime::energyLeft).sum();
         int[] ranks = new int[3];
         var orders = new ArrayList<String[]>();
-        if (estate != null) synchronized (estate) {
+        if (plot != null) synchronized (plot) {
+            var estate = plot.plot();
             seals = estate.seals;
             streak = estate.streak;
             ranks = estate.estate.clone();
@@ -221,10 +222,10 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         stat(c, 1, "Tool_Pickaxe_Copper", Integer.toString(energy), "Hand work energy left today");
         stat(c, 2, "Deco_Lantern", findsTotal == 0 ? "None yet" : finds + " of " + findsTotal, "Rare finds");
         for (int i = 0; i < 3; i++) plain(c, "#PjEstate", i, PATH_ITEMS[i], PATH_NAMES[i] + "   rank " + ranks[i] + " of " + PlotProduction.ESTATE_RANKS, ESTATE_TEXT[i]);
-        c.set("#PjOrdersNote.TextSpans", Message.raw(estate == null ? "Orders start once a station is placed." : "Small jobs for today. Each one pays Seals for your Estate."));
+        c.set("#PjOrdersNote.TextSpans", Message.raw(plot == null ? "Orders start once a station is placed." : "Small jobs for today. Each one pays Seals for your Estate."));
         for (int i = 0; i < shownOrders; i++) {
             if (i < orders.size()) plain(c, "#PjOrders", i, orders.get(i)[0], orders.get(i)[1], orders.get(i)[2]);
-            else plain(c, "#PjOrders", i, "", estate == null ? "Nothing yet" : "No orders today", estate == null ? "Place a station to get your first orders." : "New orders come tomorrow.");
+            else plain(c, "#PjOrders", i, "", plot == null ? "Nothing yet" : "No orders today", plot == null ? "Place a station to get your first orders." : "New orders come tomorrow.");
         }
     }
 

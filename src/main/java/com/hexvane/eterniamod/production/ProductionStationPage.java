@@ -135,6 +135,9 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
     private void numbers(UICommandBuilder c) {
         var r = runtime.rules;
         Profession p = runtime.profession(station);
+        var estate = runtime.plot(station.row.plot);
+        int streak;
+        synchronized (estate) { streak = estate.plot().streak; }
         synchronized (station) {
             StationProgress s = station.row.progress;
             var mods = runtime.mods(station);
@@ -191,9 +194,6 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             c.setObject("#StockFill.Anchor", UiAnchors.size((int) Math.round(BAR * fill), 24));
             c.set("#StockText.TextSpans", Message.raw(ProductionMath.format(s.stockpile) + " of " + ProductionMath.format(cap)
                 + "      A fuller cart pays more: +" + Math.round(r.fullCartBonus() * fill * 100) + "% now, +" + Math.round(r.fullCartBonus() * 100) + "% when full"));
-            int streak;
-            var estate = runtime.plot(station.row.plot);
-            synchronized (estate) { streak = estate.plot().streak; }
             stat(c, 0, good, s.bestHaul > 0 ? ProductionMath.format(s.bestHaul) : "None yet", "Best haul");
             stat(c, 1, "Deco_Lantern", s.finds.size() + " of " + p.finds().size(), "Rare finds");
             stat(c, 2, "Ingredient_Bar_Gold", streak > 0 ? "Day " + streak : "No streak",
@@ -222,74 +222,73 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         Profession p = runtime.profession(station);
         var rows = new ArrayList<Row>();
         String title, note;
-        synchronized (station) {
-            StationProgress s = station.row.progress;
-            int owed = manages ? ProductionMath.talentPicksOwed(r, s) : 0;
-            if (owed > 0 && firstBuild) tab = "Talents";
-            firstBuild = false;
-            if (tab.equals("Ore")) {
-                var good = p.goods().get(selectedOre);
-                int rank = s.oreRanks[selectedOre];
-                title = good.name();
-                note = "Each unit is worth " + ProductionMath.orePrice(selectedOre) + " in the mine purse. Select another ore on the left to compare.";
-                rows.add(new Row("Collect " + good.name(), "Sell this stock separately. Collect at the mine cart to sell everything and claim rare finds.", "Collect", "SellOre", true).icon(good.item()));
-                double cost = Math.ceil(ProductionMath.toolCost(r, rank));
-                rows.add(new Row("Output rank " + rank, "Each rank adds 25% of this ore’s base output.", "Upgrade " + ProductionMath.format(cost), "RaiseOre", selectedOre < ProductionMath.openOres(r, s) && s.purse >= cost).icon(good.item()));
-            } else if (owed > 0 && tab.equals("Talents")) {
-                title = "Talents";
-                note = owed == 1 ? "A talent card is waiting for you." : owed + " talent cards are waiting for you.";
-                rows.add(new Row("Choose a talent", "A milestone was reached. Pick one of three cards.", "Choose", "Talent", true).icon("Ingredient_Bar_Gold"));
-                for (String id : s.talents) { var card = p.card(id); if (card != null) rows.add(Row.plain(card.name() + "   " + pathName(card.path()), card.text()).icon(p.pathItem(card.path()))); }
-            } else if (tab.equals("Talents")) {
-                title = "Talents";
-                note = "Bounty " + Professions.held(p, s, "bounty") + ", Fortune " + Professions.held(p, s, "fortune") + ", Vigor " + Professions.held(p, s, "vigor")
-                    + ". Three cards of one path give its set bonus.";
-                for (String id : s.talents) { var card = p.card(id); if (card != null) rows.add(Row.plain(card.name() + "   " + pathName(card.path()), card.text()).icon(p.pathItem(card.path()))); }
-                if (s.talents.isEmpty()) rows.add(Row.plain("No talents yet", "The first card is dealt at level " + r.milestones()[0] + "."));
-                else { double cost = runtime.reshuffleCost(station); rows.add(new Row("Reshuffle", "Hand every card back and choose again.", ProductionMath.format(cost), "Reshuffle", s.purse >= cost).icon("Rail_Kart")); }
-            } else if (tab.equals("Album")) {
-                title = "Album   " + s.finds.size() + " of " + p.finds().size();
-                note = "Rare finds turn up now and then and come out when you collect. Each one adds 1% output for good.";
-                for (var find : p.finds()) rows.add(s.finds.contains(find.id()) ? Row.plain(find.name(), find.text()).icon(find.item()) : Row.plain("Not found yet", p.harvest() ? "Keep the plot growing." : "Keep the mine working."));
-            } else if (tab.equals("Orders")) {
-                var plot = runtime.plot(station.row.plot);
-                synchronized (plot) {
-                    var estate = plot.plot();
-                    long open = estate.orders.stream().filter(order -> !order.paid).count();
-                    title = "Today's orders";
-                    note = "Small jobs for today. Each one pays Seals, which you spend on the Estate tab. New orders come every day.";
-                    for (var order : estate.orders) rows.add(Row.plain((order.paid ? "Done: " : "") + PlotProduction.orderText(order, p.unit()),
-                        ProductionMath.format(Math.min(order.done, order.goal)) + " of " + ProductionMath.format(order.goal) + (order.paid ? "   Paid " : "   Pays ") + order.seals + (order.seals == 1 ? " Seal" : " Seals"))
-                        .icon(switch (order.kind) { case "collect" -> p.good(ProductionMath.tier(r, s.level)).item(); case "golden" -> "Ingredient_Bar_Gold"; case "levels" -> p.upgradeItem(ProductionMath.tier(r, s.level)); default -> "Tool_Pickaxe_Copper"; }));
-                    if (estate.orders.isEmpty()) rows.add(Row.plain("No orders today", "New orders come tomorrow."));
-                    else if (open == 0) rows.add(Row.plain("All done for today", "Come back tomorrow for new orders."));
-                    rows.add(Row.plain("Hand work energy", runtime.energyLeft(station) + " uses left here today. Streak: day " + estate.streak + ".").icon("Tool_Pickaxe_Copper"));
+        StationProgress s;
+        synchronized (station) { s = station.progress().copy(); }
+        int owed = manages ? ProductionMath.talentPicksOwed(r, s) : 0;
+        if (owed > 0 && firstBuild) tab = "Talents";
+        firstBuild = false;
+        if (tab.equals("Ore")) {
+            var good = p.goods().get(selectedOre);
+            int rank = s.oreRanks[selectedOre];
+            title = good.name();
+            note = "Each unit is worth " + ProductionMath.orePrice(selectedOre) + " in the mine purse. Select another ore on the left to compare.";
+            rows.add(new Row("Collect " + good.name(), "Sell this stock separately. Collect at the mine cart to sell everything and claim rare finds.", "Collect", "SellOre", true).icon(good.item()));
+            double cost = Math.ceil(ProductionMath.toolCost(r, rank));
+            rows.add(new Row("Output rank " + rank, "Each rank adds 25% of this ore’s base output.", "Upgrade " + ProductionMath.format(cost), "RaiseOre", selectedOre < ProductionMath.openOres(r, s) && s.purse >= cost).icon(good.item()));
+        } else if (owed > 0 && tab.equals("Talents")) {
+            title = "Talents";
+            note = owed == 1 ? "A talent card is waiting for you." : owed + " talent cards are waiting for you.";
+            rows.add(new Row("Choose a talent", "A milestone was reached. Pick one of three cards.", "Choose", "Talent", true).icon("Ingredient_Bar_Gold"));
+            for (String id : s.talents) { var card = p.card(id); if (card != null) rows.add(Row.plain(card.name() + "   " + pathName(card.path()), card.text()).icon(p.pathItem(card.path()))); }
+        } else if (tab.equals("Talents")) {
+            title = "Talents";
+            note = "Bounty " + Professions.held(p, s, "bounty") + ", Fortune " + Professions.held(p, s, "fortune") + ", Vigor " + Professions.held(p, s, "vigor")
+                + ". Three cards of one path give its set bonus.";
+            for (String id : s.talents) { var card = p.card(id); if (card != null) rows.add(Row.plain(card.name() + "   " + pathName(card.path()), card.text()).icon(p.pathItem(card.path()))); }
+            if (s.talents.isEmpty()) rows.add(Row.plain("No talents yet", "The first card is dealt at level " + r.milestones()[0] + "."));
+            else { double cost = runtime.reshuffleCost(station); rows.add(new Row("Reshuffle", "Hand every card back and choose again.", ProductionMath.format(cost), "Reshuffle", s.purse >= cost).icon("Rail_Kart")); }
+        } else if (tab.equals("Album")) {
+            title = "Album   " + s.finds.size() + " of " + p.finds().size();
+            note = "Rare finds turn up now and then and come out when you collect. Each one adds 1% output for good.";
+            for (var find : p.finds()) rows.add(s.finds.contains(find.id()) ? Row.plain(find.name(), find.text()).icon(find.item()) : Row.plain("Not found yet", p.harvest() ? "Keep the plot growing." : "Keep the mine working."));
+        } else if (tab.equals("Orders")) {
+            var plot = runtime.plot(station.row.plot);
+            synchronized (plot) {
+                var estate = plot.plot();
+                long open = estate.orders.stream().filter(order -> !order.paid).count();
+                title = "Today's orders";
+                note = "Small jobs for today. Each one pays Seals, which you spend on the Estate tab. New orders come every day.";
+                for (var order : estate.orders) rows.add(Row.plain((order.paid ? "Done: " : "") + PlotProduction.orderText(order, p.unit()),
+                    ProductionMath.format(Math.min(order.done, order.goal)) + " of " + ProductionMath.format(order.goal) + (order.paid ? "   Paid " : "   Pays ") + order.seals + (order.seals == 1 ? " Seal" : " Seals"))
+                    .icon(switch (order.kind) { case "collect" -> p.good(ProductionMath.tier(r, s.level)).item(); case "golden" -> "Ingredient_Bar_Gold"; case "levels" -> p.upgradeItem(ProductionMath.tier(r, s.level)); default -> "Tool_Pickaxe_Copper"; }));
+                if (estate.orders.isEmpty()) rows.add(Row.plain("No orders today", "New orders come tomorrow."));
+                else if (open == 0) rows.add(Row.plain("All done for today", "Come back tomorrow for new orders."));
+                rows.add(Row.plain("Hand work energy", runtime.energyLeft(station) + " uses left here today. Streak: day " + estate.streak + ".").icon("Tool_Pickaxe_Copper"));
+            }
+        } else if (tab.equals("Estate")) {
+            var plot = runtime.plot(station.row.plot);
+            synchronized (plot) {
+                var estate = plot.plot();
+                title = "Estate   " + estate.seals + (estate.seals == 1 ? " Seal to spend" : " Seals to spend");
+                note = "Lasting upgrades for every station on your plot, bought with Seals. Earn Seals from orders, milestones and Renown.";
+                for (int i = 0; i < 3; i++) {
+                    int rank = estate.estate[i];
+                    boolean maxed = rank >= PlotProduction.ESTATE_RANKS;
+                    int cost = PlotProduction.estateCost(rank);
+                    rows.add(new Row(PATH_NAMES[i] + "   rank " + rank + " of " + PlotProduction.ESTATE_RANKS, ESTATE_TEXT[i], maxed ? "Max" : cost + (cost == 1 ? " Seal" : " Seals"), "Estate:" + i, !maxed && estate.seals >= cost).icon(PATH_ITEMS[i]));
                 }
-            } else if (tab.equals("Estate")) {
-                var plot = runtime.plot(station.row.plot);
-                synchronized (plot) {
-                    var estate = plot.plot();
-                    title = "Estate   " + estate.seals + (estate.seals == 1 ? " Seal to spend" : " Seals to spend");
-                    note = "Lasting upgrades for every station on your plot, bought with Seals. Earn Seals from orders, milestones and Renown.";
-                    for (int i = 0; i < 3; i++) {
-                        int rank = estate.estate[i];
-                        boolean maxed = rank >= PlotProduction.ESTATE_RANKS;
-                        int cost = PlotProduction.estateCost(rank);
-                        rows.add(new Row(PATH_NAMES[i] + "   rank " + rank + " of " + PlotProduction.ESTATE_RANKS, ESTATE_TEXT[i], maxed ? "Max" : cost + (cost == 1 ? " Seal" : " Seals"), "Estate:" + i, !maxed && estate.seals >= cost).icon(PATH_ITEMS[i]));
-                    }
-                }
-                if (ProductionMath.canRebuild(r, s)) rows.add(new Row("Rebuild for Renown", "Back to level 1 for a star worth +" + Math.round(r.renownBonus() * 100)
-                    + "% output for good. Tools, talents and the album stay.", "Rebuild", "Rebuild", true).icon("Ingredient_Bar_Gold"));
-                else rows.add(Row.plain("Renown", "From level " + r.renownLevel() + " the station can be rebuilt from level 1 for a lasting star.").icon("Ingredient_Bar_Gold"));
-            } else {
-                title = "Tools";
-                note = "Four tools, ten ranks each.";
-                for (int i = 0; i < 4; i++) {
-                    int rank = s.tools[i];
-                    boolean maxed = rank >= r.toolRanks();
-                    double cost = ProductionMath.toolCost(r, rank);
-                    rows.add(new Row(p.tools().get(i) + "   rank " + rank + " of " + r.toolRanks(), (i == ProductionRules.FORTUNE && p.harvest() ? HARVEST_LUCK_ROLE : TOOL_ROLES[i]) + ".", maxed ? "Max" : ProductionMath.format(cost) + " " + p.unit(), "Tool:" + i, !maxed && s.purse >= cost).icon(p.toolItems().get(i)));
-                }
+            }
+            if (ProductionMath.canRebuild(r, s)) rows.add(new Row("Rebuild for Renown", "Back to level 1 for a star worth +" + Math.round(r.renownBonus() * 100)
+                + "% output for good. Tools, talents and the album stay.", "Rebuild", "Rebuild", true).icon("Ingredient_Bar_Gold"));
+            else rows.add(Row.plain("Renown", "From level " + r.renownLevel() + " the station can be rebuilt from level 1 for a lasting star.").icon("Ingredient_Bar_Gold"));
+        } else {
+            title = "Tools";
+            note = "Four tools, ten ranks each.";
+            for (int i = 0; i < 4; i++) {
+                int rank = s.tools[i];
+                boolean maxed = rank >= r.toolRanks();
+                double cost = ProductionMath.toolCost(r, rank);
+                rows.add(new Row(p.tools().get(i) + "   rank " + rank + " of " + r.toolRanks(), (i == ProductionRules.FORTUNE && p.harvest() ? HARVEST_LUCK_ROLE : TOOL_ROLES[i]) + ".", maxed ? "Max" : ProductionMath.format(cost) + " " + p.unit(), "Tool:" + i, !maxed && s.purse >= cost).icon(p.toolItems().get(i)));
             }
         }
         c.set("#TabTitle.TextSpans", Message.raw(title));

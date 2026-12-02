@@ -414,21 +414,24 @@ public final class ProductionRuntime implements AutoCloseable {
 
     /** Buys levels. Returns {levels bought, milestones crossed}. */
     public int[] upgrade(Station s, int count) {
+        PlotState plot = plot(s.row.plot);
         int bought, crossed;
-        synchronized (s) {
-            int before = ProductionMath.milestonesPassed(rules, s.row.progress.level);
-            int peak = ProductionMath.milestonesPassed(rules, s.row.progress.peakLevel);
-            bought = ProductionMath.buyLevels(rules, s.row.progress, count);
-            crossed = ProductionMath.milestonesPassed(rules, s.row.progress.level) - before;
-            if (bought > 0) s.dirty = true;
-            int newPeak = ProductionMath.milestonesPassed(rules, s.row.progress.peakLevel) - peak;
-            if (newPeak > 0) award(s, newPeak);
+        synchronized (plot) {
+            synchronized (s) {
+                int before = ProductionMath.milestonesPassed(rules, s.row.progress.level);
+                int peak = ProductionMath.milestonesPassed(rules, s.row.progress.peakLevel);
+                bought = ProductionMath.buyLevels(rules, s.row.progress, count);
+                if (bought == 0) return new int[] {0, 0};
+                crossed = ProductionMath.milestonesPassed(rules, s.row.progress.level) - before;
+                int newPeak = ProductionMath.milestonesPassed(rules, s.row.progress.peakLevel) - peak;
+                plot.row.plot.seals += Math.max(0, newPeak);
+                s.dirty = true;
+            }
+            deal(plot, s);
+            plot.row.plot.progress("levels", bought);
+            plot.dirty = true;
         }
-        if (bought > 0) {
-            PlotState plot = plot(s.row.plot);
-            synchronized (plot) { deal(plot, s); plot.row.plot.progress("levels", bought); plot.dirty = true; }
-            save(s);
-        }
+        save(s);
         return new int[] {bought, crossed};
     }
 

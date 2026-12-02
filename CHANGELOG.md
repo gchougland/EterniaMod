@@ -122,6 +122,8 @@
 
 ### Fixed
 
+- Fixed a possible freeze when someone used a production station while another player viewed or upgraded it.
+
 - A refused hexagon purchase now leaves the hillside, trees and plants untouched.
 
 - If the server cannot save the original hillside before shaping a new plot, it leaves the ground as it is.
