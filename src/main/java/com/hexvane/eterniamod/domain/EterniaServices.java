@@ -43,6 +43,7 @@ public final class EterniaServices {
     private final LootChestService lootChests;
     private final TutorialService tutorial;
     private final com.hexvane.eterniamod.stats.StatsService stats;
+    private final KillTitleGoals killTitles;
     private final com.hexvane.eterniamod.chat.ChatPreferences chatPreferences;
     public EterniaServices(TransactionalStore store,Clock clock,Supplier<UUID> ids) { this(store,clock,ids,RankRewards.load()); }
     /** With a given rank reward set instead of the bundled one, so a test runs one rank service, as the game does. */
@@ -80,7 +81,8 @@ public final class EterniaServices {
         telemetry=new TelemetryService(store,clock,ids);
         lootChests=new LootChestService(store,clock,ids);
         tutorial=new TutorialService(store,clock,ids);
-        stats=new com.hexvane.eterniamod.stats.StatsService(store,clock);
+        killTitles=new KillTitleGoals(ownership);
+        stats=new com.hexvane.eterniamod.stats.StatsService(store,clock,killTitles);
         chatPreferences=new com.hexvane.eterniamod.chat.ChatPreferences(store);
     }
     public EterniaServices(TransactionalStore store) { this(store,Clock.systemUTC(),UUID::randomUUID); }
@@ -97,6 +99,11 @@ public final class EterniaServices {
             if(first)economy.welcomeNewPlayer(player);
             // An Eternal subscription that lapsed without a provider callback is caught here.
             ranks.syncPaid(player);
+            if (!first) batched.transaction(tx -> {
+                tx.find(com.hexvane.eterniamod.stats.StatsService.PLAYER, player.toString())
+                    .ifPresent(saved -> killTitles.award(tx, player, saved.fields()));
+                return null;
+            });
             return first;
         });
     }

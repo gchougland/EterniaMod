@@ -3,6 +3,7 @@ package com.hexvane.eterniamod.stats;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.hexvane.eterniamod.domain.EterniaServices;
+import com.hexvane.eterniamod.domain.Owner;
 import com.hexvane.eterniamod.persistence.InMemoryStore;
 import com.hexvane.eterniamod.persistence.TransactionalStore;
 import java.time.*;
@@ -55,6 +56,33 @@ class StatsServiceTest {
         assertEquals(150, stats.worlds().get(1).get(StatsFields.BLOCKS));
         assertEquals(2L, services.stats().kills(ada, "Feran_Hunter"));
         assertEquals(0L, services.stats().kills(bo, "Feran_Hunter"));
+    }
+
+    @Test void freeKillTitleCountsAcrossRolesAndWorldsOnce() {
+        var services = services(new InMemoryStore());
+        var tally = new StatsTally();
+        var owner = Owner.player(ada);
+        String title = "eternia:title/feran_tracker";
+        for (int i = 0; i < 25; i++) tally.kill(ada, "wilds", "Feran_Windwalker");
+        for (int i = 0; i < 24; i++) tally.kill(ada, "wilds", "Feran_Burrower");
+        services.stats().apply(tally.drain());
+        assertFalse(services.ownership().owns(owner, title));
+        tally.kill(ada, "dungeon", "Feran_Longtooth");
+        services.stats().apply(tally.drain());
+        assertTrue(services.ownership().owns(owner, title));
+        services.welcomePlayer(ada, "Ada");
+        assertEquals(1, services.ownership().grants(owner).stream().filter(g -> g.contentId().equals(title)).count());
+        assertFalse(services.ownership().owns(owner, "eternia:title/windwalker"));
+        assertFalse(services.ownership().owns(Owner.player(bo), title));
+    }
+
+    @Test void returningPlayersEarnTitlesFromExistingFamilyKills() {
+        var store = new InMemoryStore();
+        var services = services(store);
+        store.transaction(tx -> tx.save(StatsService.PLAYER, ada.toString(), 0,
+            Map.of(StatsFields.KILL_PREFIX + "Trork_Warrior", "100")));
+        services.welcomePlayer(ada, "Ada");
+        assertTrue(services.ownership().owns(Owner.player(ada), "eternia:title/trork_slayer"));
     }
 
     @Test void newPlayerHasEmptyStatsAndUnknownPlayerHasNone() {

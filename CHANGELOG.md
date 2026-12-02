@@ -4,6 +4,8 @@
 
 ### Added
 
+- Earn free titles by defeating their listed creatures. Kills already in your Records count when you sign in.
+
 - During beta, approved creators can receive extra play Crowns when they sign in.
 
 - Staff can prepare a free beta season pass in the season designer. Players keep their earned beta cosmetics through a playtest reset.

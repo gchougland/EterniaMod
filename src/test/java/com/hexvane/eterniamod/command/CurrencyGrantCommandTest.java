@@ -20,6 +20,8 @@ class CurrencyGrantCommandTest {
         // Native command classes require Hytale's JUL manager from JVM startup. Keep it isolated
         // from the domain/JDBC suite's ordinary logging configuration.
         String cp=String.join(java.io.File.pathSeparator,
+            Path.of(CurrencyGrantCommandTest.class.getResource("/manifest.json").toURI())
+                .getParent().toString(),
             Path.of(CurrencyGrantCommandTest.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString(),
             Path.of(CurrencyGrantCommand.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString(),
             Path.of(AbstractCommandCollection.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString());

@@ -41,9 +41,15 @@ public final class StatsService {
 
     private final TransactionalStore store;
     private final Clock clock;
+    private final com.hexvane.eterniamod.domain.KillTitleGoals titles;
     private volatile java.util.function.Predicate<UUID> online = id -> true;
 
     public StatsService(TransactionalStore store, Clock clock) {
+        this(store, clock, null);
+    }
+
+    public StatsService(TransactionalStore store, Clock clock, com.hexvane.eterniamod.domain.KillTitleGoals titles) {
+        this.titles = titles;
         this.store = Objects.requireNonNull(store); this.clock = Objects.requireNonNull(clock);
     }
 
@@ -94,7 +100,8 @@ public final class StatsService {
         totals.forEach((player, delta) -> {
             var known = new TreeSet<>(worlds(tx.find(PLAYER, player.toString()).map(r -> r.value("worlds")).orElse("")));
             known.addAll(visited.get(player));
-            merge(tx, PLAYER, player.toString(), delta, Map.of("worlds", String.join("|", known)), now);
+            var saved = merge(tx, PLAYER, player.toString(), delta, Map.of("worlds", String.join("|", known)), now);
+            if (titles != null && delta.counts().containsKey(StatsFields.KILLS)) titles.award(tx, player, saved);
         });
         // Each player's own firsts, then the server's: earliest victory wins, and a saved first is never replaced.
         kills.sort(Comparator.comparing(StatsTally.BossKill::at).thenComparing(k -> k.player().toString()));
@@ -124,13 +131,14 @@ public final class StatsService {
         return claimed;
     }
 
-    private static void merge(TransactionalStore.Transaction tx, String namespace, String key, StatsTally.Delta delta, Map<String, String> identity, String now) {
+    private static Map<String,String> merge(TransactionalStore.Transaction tx, String namespace, String key, StatsTally.Delta delta, Map<String, String> identity, String now) {
         var row = tx.find(namespace, key);
         var fields = new TreeMap<String, String>(row.map(TransactionalStore.Row::fields).orElse(Map.of()));
         fields.putAll(identity);
         delta.counts().forEach((field, amount) -> fields.put(field, Long.toString(add(number(fields.get(field)), amount))));
         fields.put("updatedAt", now);
         tx.save(namespace, key, row.map(TransactionalStore.Row::revision).orElse(0L), fields);
+        return fields;
     }
 
     /** A player's stats, empty counters for a player who has an account but no activity yet. */
