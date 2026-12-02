@@ -66,9 +66,9 @@ class ProductionMathTest {
             tx.save(ProductionStore.STATIONS, "farm", 0, java.util.Map.of("owner", "PLAYER:a", "profession", "farmer", "lifetime", "100","plot","field"));
             return null;
         });
-        var scores = new ProductionStore(database);
-        assertEquals(java.util.List.of("1.  a     20", "1.  b (guild)     20", "3.  c     9"), scores.leaderboard("miner"));
-        assertEquals(java.util.List.of("1.  Sunny Field (a)     100"), scores.leaderboard("farmer"));
+        var boards = new ProductionStore(database).leaderboards();
+        assertEquals(java.util.List.of("1.  a     20", "1.  b (guild)     20", "3.  c     9"), boards.get("miner"));
+        assertEquals(java.util.List.of("1.  Sunny Field (a)     100"), boards.get("farmer"));
     }
 
     @Test
@@ -113,7 +113,7 @@ class ProductionMathTest {
         assertArrayEquals(new int[8], fresh.progress.oreRanks);
         assertTrue(fresh.progress.talents.isEmpty());
         assertTrue(fresh.progress.finds.contains("lost_lantern"));
-        assertTrue(scores.leaderboard("miner").isEmpty());
+        assertTrue(scores.leaderboards().get("miner").isEmpty());
         var estate = scores.plots().getFirst().plot;
         assertEquals(plot.plot.roles, estate.roles);
         assertEquals(0, estate.estate[0]);
@@ -254,7 +254,7 @@ class ProductionMathTest {
         other.placeOn(owner, first);
         other.progress.lifetime = 7;
         scores.save(other);
-        assertEquals(java.util.List.of("1.  North (Builders (guild))     40", "2.  South (Builders (guild))     12"), scores.leaderboard("miner"));
+        assertEquals(java.util.List.of("1.  North (Builders (guild))     40", "2.  South (Builders (guild))     12"), scores.leaderboards().get("miner"));
     }
 
     @Test

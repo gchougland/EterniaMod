@@ -16,6 +16,7 @@ import java.util.UUID;
  */
 public final class ProductionStore {
     static final String STATIONS = "production_station", PLOTS = "production_plot";
+    public static final List<String> RANKED_PROFESSIONS = List.of("miner", "farmer");
     private final TransactionalStore store;
 
     public ProductionStore(TransactionalStore store) { this.store = store; }
@@ -101,7 +102,7 @@ public final class ProductionStore {
                                     List<TransactionalStore.Row> stations) {
         var prizes = new ArrayList<OwnershipService.GrantRequest>();
         Map<String, List<UUID>> guilds = null;
-        for (var profession : List.of("miner", "farmer")) {
+        for (var profession : RANKED_PROFESSIONS) {
             var totals = scores(stations, profession);
             double best = totals.values().stream().mapToDouble(Double::doubleValue).max().orElse(0);
             var recipients = new java.util.HashSet<UUID>();
@@ -126,14 +127,20 @@ public final class ProductionStore {
         return prizes;
     }
 
-    /** Highest scoring plots for this profession, including what their packed or relocated stations earned there. */
-    public List<String> leaderboard(String profession) {
-        record Score(String owner, String plot, double goods) {}
+    private record Score(String owner, String plot, double goods) {}
+
+    /** Both pages use the same standings and owner names from one read transaction. */
+    public Map<String,List<String>> leaderboards() {
         return store.transaction(tx -> {
-            var totals = scores(tx.scan(STATIONS), profession);
-            var top = totals.entrySet().stream().map(e -> new Score(e.getKey().owner(), e.getKey().plot(), e.getValue()))
-                .sorted(java.util.Comparator.comparingDouble(Score::goods).reversed().thenComparing(Score::plot).thenComparing(Score::owner))
-                .limit(10).toList();
+            var stations = tx.scan(STATIONS);
+            var leaders = new TreeMap<String,List<Score>>();
+            for (var profession : RANKED_PROFESSIONS) {
+                var totals = scores(stations, profession);
+                leaders.put(profession, totals.entrySet().stream().map(e -> new Score(e.getKey().owner(), e.getKey().plot(), e.getValue()))
+                    .sorted(java.util.Comparator.comparingDouble(Score::goods).reversed().thenComparing(Score::plot).thenComparing(Score::owner))
+                    .limit(10).toList());
+            }
+            var top = leaders.values().stream().flatMap(List::stream).toList();
             var names = new java.util.HashMap<String,String>();
             for (String kind : List.of("PLAYER:", "GUILD:")) {
                 var ids = top.stream().map(Score::owner).filter(k -> k.startsWith(kind))
@@ -143,21 +150,27 @@ public final class ProductionStore {
             }
             var plots = top.stream().map(Score::plot).filter(id -> !id.isEmpty()).distinct().toList();
             var plotRows = plots.isEmpty() ? Map.<String,TransactionalStore.Row>of() : tx.findAll("housing_slot",plots);
-            var lines = new ArrayList<String>();
-            int rank = 0;
-            double previous = -1;
-            for (var score : top) {
-                if (score.goods() != previous) rank = lines.size() + 1;
-                previous = score.goods();
-                String owner = names.getOrDefault(score.owner(), "Unknown owner");
-                if (score.owner().startsWith("GUILD:")) owner += " (guild)";
-                var plot = plotRows.get(score.plot());
-                if (plot != null && plot.value("owner").equals(score.owner()) && !plot.value("plotName").isEmpty())
-                    owner = plot.value("plotName") + " (" + owner + ")";
-                lines.add(rank + ".  " + owner + "     " + ProductionMath.format(score.goods()));
-            }
-            return List.copyOf(lines);
+            var boards = new TreeMap<String,List<String>>();
+            leaders.forEach((profession, rows) -> boards.put(profession, format(rows, names, plotRows)));
+            return Map.copyOf(boards);
         });
+    }
+
+    private static List<String> format(List<Score> top, Map<String,String> names, Map<String,TransactionalStore.Row> plotRows) {
+        var lines = new ArrayList<String>();
+        int rank = 0;
+        double previous = -1;
+        for (var score : top) {
+            if (score.goods() != previous) rank = lines.size() + 1;
+            previous = score.goods();
+            String owner = names.getOrDefault(score.owner(), "Unknown owner");
+            if (score.owner().startsWith("GUILD:")) owner += " (guild)";
+            var plot = plotRows.get(score.plot());
+            if (plot != null && plot.value("owner").equals(score.owner()) && !plot.value("plotName").isEmpty())
+                owner = plot.value("plotName") + " (" + owner + ")";
+            lines.add(rank + ".  " + owner + "     " + ProductionMath.format(score.goods()));
+        }
+        return List.copyOf(lines);
     }
 
     /** A station row: who and where it is, and its progress. {@code revision} is 0 until it has been saved once. */

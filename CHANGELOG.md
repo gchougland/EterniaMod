@@ -317,7 +317,7 @@
 
 - Station progress bars now move beside the tutorial while it is open, so you can read both.
 
-- Production leaderboards now rank each plot separately. Moving a station leaves its earlier score on the plot where it earned it.
+- Mining and farming standings refresh together. Production leaderboards now rank each plot separately. Moving a station leaves its earlier score on the plot where it earned it.
 
 - Player shop visits now look up the seller's house in the background. Purchases check that the shop is still in the world you visited before charging you.
 

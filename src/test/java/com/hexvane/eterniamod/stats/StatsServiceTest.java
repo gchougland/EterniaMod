@@ -33,6 +33,52 @@ class StatsServiceTest {
         return services;
     }
 
+    @Test void productionBoardViewersShareAWorkerReadAcrossBothPages() throws Exception {
+        var db = new CountingStore();
+        var services = services(db);
+        db.inner.transaction(tx -> {
+            tx.save("production_station", "mine", 0, Map.of("profession","miner","owner","PLAYER:"+ada,"lifetime","20"));
+            tx.save("production_station", "farm", 0, Map.of("profession","farmer","owner","PLAYER:"+bo,"lifetime","30"));
+            return null;
+        });
+        try (var runtime = new StatsRuntime(null, services, null)) {
+            int before = db.transactions.get();
+            var release = new java.util.concurrent.CountDownLatch(1);
+            var entered = new java.util.concurrent.CountDownLatch(1);
+            var gate = runtime.read(() -> {
+                entered.countDown();
+                try { return release.await(10,java.util.concurrent.TimeUnit.SECONDS); }
+                catch (InterruptedException e) { throw new AssertionError(e); }
+            });
+            try {
+                assertTrue(entered.await(5,java.util.concurrent.TimeUnit.SECONDS));
+                var views = java.util.stream.IntStream.range(0,100).mapToObj(n -> runtime.leaderboard(n%2==0 ? "miner" : "farmer")).toList();
+                assertTrue(views.stream().noneMatch(java.util.concurrent.CompletableFuture::isDone));
+                assertEquals(before,db.transactions.get());
+                release.countDown();
+                assertTrue(gate.get(5,java.util.concurrent.TimeUnit.SECONDS));
+                for (int i=0;i<views.size();i++)
+                    assertEquals(List.of(i%2==0 ? "1.  Ada     20" : "1.  Bo     30"), views.get(i).get(5,java.util.concurrent.TimeUnit.SECONDS));
+                assertEquals(before+1,db.transactions.get());
+            } finally { release.countDown(); }
+        }
+    }
+
+    @Test void slowBoardReadsStayFreshAfterCompletionAndFailuresCanRetry() {
+        var clock = new java.util.concurrent.atomic.AtomicLong();
+        var cache = new AsyncBoardCache<String>(clock::get);
+        var slow = new java.util.concurrent.CompletableFuture<String>();
+        var first = cache.get("records", () -> slow);
+        clock.set(java.util.concurrent.TimeUnit.MINUTES.toNanos(1));
+        assertSame(first,cache.get("records", () -> fail("duplicate pending read")));
+        slow.complete("one");
+        assertSame(first,cache.get("records", () -> fail("read again immediately after completion")));
+        clock.addAndGet(java.util.concurrent.TimeUnit.SECONDS.toNanos(30));
+        var failed = cache.get("records", () -> java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException()));
+        assertTrue(failed.isCompletedExceptionally());
+        assertEquals("two",cache.get("records", () -> java.util.concurrent.CompletableFuture.completedFuture("two")).join());
+    }
+
     @Test void flushWritesTotalsAndWorldsAndAccumulates() {
         var services = services(new InMemoryStore()); var tally = new StatsTally();
         tally.add(ada, "hub", StatsFields.CHESTS, 2); tally.add(ada, "wilds", StatsFields.CHESTS, 3); tally.add(ada, "wilds", StatsFields.LOOT_CHESTS, 1);

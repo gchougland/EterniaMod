@@ -3,6 +3,7 @@ package com.hexvane.eterniamod.stats;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.EterniaServices;
 import com.hexvane.eterniamod.loot.LootChestBlock;
+import com.hexvane.eterniamod.production.ProductionStore;
 import com.hypixel.hytale.component.*;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.EntityEventSystem;
@@ -64,12 +65,12 @@ public final class StatsRuntime implements AutoCloseable {
 
     private record ChestVisit(String world, int x, int y, int z, long nanos) {}
 
-    private StatsRuntime(EterniaModPlugin plugin, BossCatalog bosses) {
-        this.plugin = plugin; this.services = plugin.getServices(); this.bosses = bosses;
+    StatsRuntime(EterniaModPlugin plugin, EterniaServices services, BossCatalog bosses) {
+        this.plugin = plugin; this.services = services; this.bosses = bosses;
     }
 
     public static StatsRuntime register(EterniaModPlugin plugin) {
-        var runtime = new StatsRuntime(plugin, BossCatalog.load(StatsRuntime.class.getClassLoader()));
+        var runtime = new StatsRuntime(plugin, plugin.getServices(), BossCatalog.load(StatsRuntime.class.getClassLoader()));
         runtime.services.stats().onlineCheck(id -> { var universe = Universe.get(); return universe != null && universe.getPlayer(id) != null; });
         var registry = plugin.getEntityStoreRegistry();
         registry.registerSystem(runtime.new CreatureDeaths());
@@ -95,24 +96,17 @@ public final class StatsRuntime implements AutoCloseable {
         return read(() -> services.discoveries().history(player));
     }
 
-    private record BoardRead(long started, CompletableFuture<List<String>> rows) {}
-    private final Map<String, BoardRead> boards = new ConcurrentHashMap<>();
+    private final AsyncBoardCache<List<String>> boards = new AsyncBoardCache<>();
+    private final AsyncBoardCache<Map<String,List<String>>> productionBoards = new AsyncBoardCache<>();
 
     CompletableFuture<List<String>> leaderboard(String key) {
-        return boards.compute(key, this::readBoard).rows();
-    }
-
-    private BoardRead readBoard(String key, BoardRead cached) {
-        long now = System.nanoTime();
-        if (cached != null && !cached.rows.isCompletedExceptionally()
-            && (!cached.rows.isDone() || now - cached.started < TimeUnit.SECONDS.toNanos(30))) return cached;
-        var rows = read(() -> {
-            if (key.equals("miner") || key.equals("farmer"))
-                return new com.hexvane.eterniamod.production.ProductionStore(services.store()).leaderboard(key);
-            return services.stats().top(key, 10).stream().map(r -> r.rank() + ".  " + r.name() + "     "
-                + (key.equals(StatsFields.PLAYTIME) ? StatsText.duration(r.value()) : StatsText.number(r.value()))).toList();
-        });
-        return new BoardRead(now, rows);
+        if (ProductionStore.RANKED_PROFESSIONS.contains(key)) {
+            // Station scores do not depend on pending player stats. Never flush them to open this page.
+            return productionBoards.get("production", () -> CompletableFuture.supplyAsync(
+                () -> new ProductionStore(services.store()).leaderboards(), worker)).thenApply(all -> all.get(key));
+        }
+        return boards.get(key, () -> read(() -> services.stats().top(key, 10).stream().map(r -> r.rank() + ".  " + r.name() + "     "
+            + (key.equals(StatsFields.PLAYTIME) ? StatsText.duration(r.value()) : StatsText.number(r.value()))).toList()));
     }
 
     /** Saves what is pending, then reads a player's stats, off the world thread. */
