@@ -68,6 +68,8 @@
 
 ### Changed
 
+- Corn Buddy now costs 750 Crowns in the Crown Store.
+
 - Working a production station by hand now shows the goods earned and the updated Rush meter together.
 
 - Work at each production station up to 20 times a day. Each use adds 1% to that station's output until the daily reset.

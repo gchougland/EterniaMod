@@ -30,6 +30,23 @@ class PremiumServiceTest {
             ()->s.premium().purchase(player,sku,2,750,"new")).getMessage());
         assertEquals(1,s.ownership().available(Owner.player(player),"eternia:pet/corn_buddy_crowned"));
     }
+    @Test void loadedCornBuddyPriceAppliesOnlyToNewOrders(@org.junit.jupiter.api.io.TempDir java.nio.file.Path data) {
+        String sku = "eternia:store/corn_buddy", pet = "eternia:pet/corn_buddy";
+        s.premium().register(new PremiumService.Item(sku,1,"Corn Buddy","Original listing","Companions",500,
+            List.of(new CommerceService.Benefit(pet,OwnershipService.Kind.QUANTITY,1,false))));
+        topup("one");
+        var original = s.premium().purchase(player,sku,1,500,"original");
+        com.hexvane.eterniamod.runtime.GameplayContent.load(s,data);
+        assertEquals(original,s.premium().purchase(player,sku,1,500,"original"));
+        UUID buyer = UUID.randomUUID();
+        s.accounts().recordAuthenticatedLogin(buyer,"NewBuyer");
+        s.commerce().fulfill(new CommerceService.VerifiedPurchase("tebex","two","topup","topup",1,Owner.player(buyer),2,"",null,null));
+        assertThrows(DomainException.class,()->s.premium().purchase(buyer,sku,1,500,"stale"));
+        s.premium().purchase(buyer,sku,2,750,"current");
+        assertEquals(250,s.premium().balance(buyer).available());
+        assertEquals(1,s.ownership().available(Owner.player(player),pet));
+        assertEquals(1,s.ownership().available(Owner.player(buyer),pet));
+    }
     @Test void concurrentOrdersCannotOverspend()throws Exception{
         topup("one");item(1,400,OwnershipService.Kind.QUANTITY);AtomicInteger wins=new AtomicInteger();
         try(var pool=Executors.newFixedThreadPool(8)){var jobs=new ArrayList<Future<?>>();for(int n=0;n<8;n++){String id="click"+n;jobs.add(pool.submit(()->{try{s.premium().purchase(player,"eternia:store/chair",1,400,id);wins.incrementAndGet();}catch(DomainException e){assertEquals(DomainException.Code.INSUFFICIENT_BALANCE,e.code());}}));}for(var j:jobs)j.get();}
