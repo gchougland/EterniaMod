@@ -38,17 +38,17 @@ public final class PlotAreas {
      * landing search may use. For a hex plot the box corner belongs to a neighbour, so this is inside the plot's
      * first hexagon (north most row, then west), just below its north tip on the straight west side.
      */
-    public record Arrival(double x, double z, PlotRect area) {}
+    public record Arrival(double x, double z, PlotRect area, int originalY, Integer terrainLevel) {}
 
     public static Arrival arrival(HubPlotRecord plot) {
         PlotCells cells = plot.getCells();
         if (cells == null) {
             var fp = plot.getFootprint();
-            return new Arrival(fp.getMinX() + 2.5, fp.getMinZ() + 2.5, NativeHousingChecks.rect(fp));
+            return new Arrival(fp.getMinX() + 2.5, fp.getMinZ() + 2.5, NativeHousingChecks.rect(fp), fp.resolveVisualCenterY(), null);
         }
         var lattice = cells.lattice();
         HexCoord first = cells.cells().getFirst();
-        return new Arrival(lattice.minX(first) + 2.5, lattice.minZ(first) + lattice.tipDepth() + 2.5, new PlotRect(lattice.minX(first), lattice.minZ(first) + lattice.tipDepth(), lattice.cellWidth(), lattice.bodyDepth()));
+        return new Arrival(lattice.minX(first) + 2.5, lattice.minZ(first) + lattice.tipDepth() + 2.5, new PlotRect(lattice.minX(first), lattice.minZ(first) + lattice.tipDepth(), lattice.cellWidth(), lattice.bodyDepth()), plot.getFootprint().resolveVisualCenterY(), plot.getTerrainLevel());
     }
 
     /** True when {@code rect} shares at least one block column with the plot (cell exact for hex plots). */

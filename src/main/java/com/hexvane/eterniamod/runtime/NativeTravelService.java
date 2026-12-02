@@ -139,7 +139,7 @@ public final class NativeTravelService {
         var slot=property.slot();var location=property.location();if(location==null)return;
         var world=Universe.get().getWorld(location.worldId());if(world==null||slot.state()!=HousingService.State.ACTIVE)return;
         world.execute(()->{var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(slot.propertyId());if(plot==null)return;
-            var fp=plot.getFootprint();var edge=com.hexvane.eterniamod.housing.PlotAreas.arrival(plot);boolean own=owner.equals(Owner.player(player.getUuid()));arrive(player,world,new Vector3d(edge.x(),fp.resolveVisualCenterY(),edge.z()),edge.area()).thenAccept(ok->player.sendMessage(Message.raw(ok&&!own?"Welcome to your friend's plot.":ok?"Your plot. Open /e housing to choose a house or decoration.":"The plot arrival is obstructed. Use the coordinates in My plots to reach it.")));
+            boolean own=owner.equals(Owner.player(player.getUuid()));travel(player,plotEdgeLanding(world,PlotAreas.arrival(plot))).thenAccept(ok->player.sendMessage(Message.raw(ok&&!own?"Welcome to your friend's plot.":ok?"Your plot. Open /e housing to choose a house or decoration.":"The plot arrival is obstructed. Use the coordinates in My plots to reach it.")));
         });
     }
     public enum JoinTarget { FIRST_JOIN, NEWCOMER, HOME }
@@ -225,21 +225,34 @@ public final class NativeTravelService {
             try{
                 var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(slot.propertyId());
                 if(plot==null||!plot.isOwnedBy(player)){points.complete(null);return;}
-                var fp=plot.getFootprint();var arrival=com.hexvane.eterniamod.housing.PlotAreas.arrival(plot);var plotEdge=new Vector3d(arrival.x(),fp.resolveVisualCenterY(),arrival.z());
+                var fp=plot.getFootprint();var arrival=PlotAreas.arrival(plot);
                 var building=plot.hasBuilding()?plot.getBuilding():null;var def=building==null?null:plugin.getBuildingCatalog().get(building.getBuildingId());
                 Vector3d house=null;
                 if(def!=null&&def.getSpawnLocalPos()!=null){int[] spawn=def.getSpawnLocalPos();var offset=PrefabLocalOffset.rotate(building.resolveRotationYaw(),spawn[0],spawn[1],spawn[2]);
                     house=new Vector3d(building.getAnchorX()+offset.x+.5,building.getAnchorY()+offset.y,building.getAnchorZ()+offset.z+.5);}
-                points.complete(new HomePoints(house,plotEdge,NativeHousingChecks.rect(fp)));
+                points.complete(new HomePoints(house,arrival,NativeHousingChecks.rect(fp)));
             }catch(RuntimeException failure){points.completeExceptionally(failure);}
         });
         return points.thenCompose(found->{
             if(found==null)return CompletableFuture.completedFuture(null);
-            java.util.function.Supplier<CompletableFuture<Landing>> edge = () -> landing(world,found.edge(),found.area(),new Rotation3f());
+            java.util.function.Supplier<CompletableFuture<Landing>> edge = () -> plotEdgeLanding(world,found.edge());
             return found.house()==null?edge.get():or(landing(world,found.house(),found.area(),new Rotation3f()),edge);
         });
     }
-    private record HomePoints(Vector3d house,Vector3d edge,PlotRect area) {}
+    private record HomePoints(Vector3d house,PlotAreas.Arrival edge,PlotRect area) {}
+
+    private CompletableFuture<Landing> plotEdgeLanding(World world, PlotAreas.Arrival edge) {
+        var original = new Vector3d(edge.x(), edge.originalY(), edge.z());
+        if (edge.terrainLevel() == null)
+            return landing(world, original, edge.area(), new Rotation3f());
+        var shaped = new Vector3d(edge.x(), edge.terrainLevel() + 1, edge.z());
+        var area = edge.area();
+        var centre = new Vector3d(area.x() + area.width() / 2.0, shaped.y, area.z() + area.depth() / 2.0);
+        var edgeSearch = landing(world, shaped, area, new Rotation3f());
+        if (shaped.y != original.y)
+            edgeSearch = or(edgeSearch, () -> landing(world, original, area, new Rotation3f()));
+        return or(edgeSearch, () -> landing(world, centre, area, new Rotation3f()));
+    }
     private CompletableFuture<Landing> withoutHomeLanding(UUID player) {
         boolean introduced=plugin.getServices().accounts().find(player).map(AccountService.Account::introduced).orElse(false);
         return introduced?newcomerLanding():firstJoinLanding();

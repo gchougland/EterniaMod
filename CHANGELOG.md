@@ -206,6 +206,8 @@
 
 - Keeping a plot packed no longer locks your other plots or tells you they need repairs.
 
+- The home command and plot visits can now find the ground after a claim changes the height of a hillside.
+
 - Selling your last hexagon gives up the plot. The map asks you to confirm before selling.
 
 - You can sell a hexagon that connects two parts of your plot. Both parts still belong to you. Guilds can also sell individual starting hexagons.
