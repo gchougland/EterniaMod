@@ -37,7 +37,7 @@ public final class PropRecoveryMenu {
                 try {
                     if(failure!=null)throw new IllegalStateException("The plot could not be loaded. Please retry.",failure);
                     int packed=com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.healPickups(plugin,world,plot);
-                    boolean stillLocked=plugin.getServices().journal().unfinished().stream().anyMatch(op->op.owner().equals(owner));
+                    boolean stillLocked=plugin.getServices().journal().unfinished().stream().anyMatch(op->op.owner().equals(owner)&&op.blocksHousing());
                     if(packed>0&&!stillLocked){message="Your plot is unlocked. Nothing was lost: anything that was being packed is back in your Decorations.";success=true;
                         player.sendMessage(Message.raw(message));
                         if(ref.isValid()&&ref.equals(player.getReference())&&store.getComponent(ref,Player.getComponentType()).getPageManager().getCustomPage()==progress)result(plugin,ref,store,player,propertyId,message,true);

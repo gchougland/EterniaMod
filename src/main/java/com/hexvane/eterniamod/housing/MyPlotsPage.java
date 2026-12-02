@@ -101,7 +101,7 @@ public final class MyPlotsPage {
                 }
             }
             var unfinished=new HashSet<Owner>();
-            for(var op:services.journal().unfinished())if(owners.contains(op.owner()))unfinished.add(op.owner());
+            for(var op:services.journal().unfinished())if(owners.contains(op.owner())&&op.blocksHousing())unfinished.add(op.owner());
             var credits=new HashMap<Owner,Long>();
             for(var owner:owners)credits.put(owner,services.ownership().available(owner,HousingService.MOVE_CREDIT));
             return new Loaded(List.copyOf(out),Set.copyOf(unfinished),Map.copyOf(credits));
@@ -162,7 +162,7 @@ public final class MyPlotsPage {
                     else com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin,rr,ss,player,guild);
                 }));
                 actions.add(new ChoicePage.Choice("Update the saved state of this property","Refresh",(rr,ss)->open(plugin,rr,ss,player)));
-                ChoicePage.open(r,s,player,name,where+"\n"+(slot.state()==HousingService.State.ACTIVE?"The land is already claimed, even if a house has not been placed yet.":"State: "+slot.state()+". Unfinished operations retain your belongings; an administrator can inspect operation "+slot.operationId()+"."),actions);
+                ChoicePage.open(r,s,player,name,where+"\n"+(slot.state()==HousingService.State.ACTIVE?"The land is already claimed, even if a house has not been placed yet.":slot.state()==HousingService.State.PACKED?"Choose Place packed plot to set it down again.":"State: "+slot.state()+". Unfinished operations retain your belongings; an administrator can inspect operation "+slot.operationId()+"."),actions);
             }));
         }
         ChoicePage.open(ref,store,player,"My plots","Find your land, restore a packed home, or review moving it. Closing a placement preview does not remove an already confirmed claim.",choices);

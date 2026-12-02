@@ -14,13 +14,28 @@ class MemoryChecksTest {
     @Test void unfinishedOperationsShowAndClearAtOnce() {
         var services = new EterniaServices(new InMemoryStore());
         var owner = Owner.player(UUID.randomUUID());
-        assertFalse(services.journal().hasUnfinishedNow(owner));
+        assertFalse(services.journal().hasHousingLockNow(owner));
         var op = services.journal().prepare(UUID.randomUUID(), "PICKUP", owner, "test");
-        assertTrue(services.journal().hasUnfinishedNow(owner), "a new unfinished operation shows at once");
-        assertFalse(services.journal().hasUnfinishedNow(Owner.player(UUID.randomUUID())), "only for its owner");
+        assertTrue(services.journal().hasHousingLockNow(owner), "a new unfinished operation shows at once");
+        assertFalse(services.journal().hasHousingLockNow(Owner.player(UUID.randomUUID())), "only for its owner");
         services.journal().advance(op.id(), op.revision(), JournalService.State.CANCELLED);
-        assertFalse(services.journal().hasUnfinishedNow(owner), "a finished one clears at once");
-        assertEquals(services.journal().unfinished().stream().anyMatch(o -> o.owner().equals(owner)), services.journal().hasUnfinishedNow(owner));
+        assertFalse(services.journal().hasHousingLockNow(owner), "a finished one clears at once");
+        assertEquals(services.journal().unfinished().stream().anyMatch(o -> o.owner().equals(owner)), services.journal().hasHousingLockNow(owner));
+    }
+
+    @Test void aPackedPlotStaysInTheJournalWithoutLockingOtherPlots() {
+        var journal = new EterniaServices(new InMemoryStore()).journal();
+        var owner = Owner.player(UUID.randomUUID());
+        var op = journal.prepare(UUID.randomUUID(), "MOVE", owner, "pack");
+        op = journal.attachVerifiedSnapshot(op.id(), op.revision(), "move.json", "a".repeat(64));
+        op = journal.advance(op.id(), op.revision(), JournalService.State.WORLD_APPLIED);
+        op = journal.advance(op.id(), op.revision(), JournalService.State.PACKED);
+        assertEquals(java.util.List.of(op), journal.unfinished());
+        assertFalse(op.blocksHousing());
+        assertFalse(journal.hasHousingLockNow(owner));
+        op = journal.advance(op.id(), op.revision(), JournalService.State.RECOVERY_REQUIRED);
+        assertTrue(op.blocksHousing());
+        assertTrue(journal.hasHousingLockNow(owner));
     }
 
     @Test void guildPermissionsAgreeWithStorage() {

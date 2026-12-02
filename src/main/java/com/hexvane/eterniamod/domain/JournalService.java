@@ -8,21 +8,25 @@ import static com.hexvane.eterniamod.domain.DomainException.Code.*;
 
 public final class JournalService extends DomainSupport {
     public enum State { PREPARED, SNAPSHOT_READY, WORLD_APPLIED, PACKED, COMPLETED, RECOVERY_REQUIRED, CANCELLED }
-    public record Operation(UUID id,String kind,Owner owner,State state,long revision,String snapshotRef,String snapshotHash,String detail) {}
+    public record Operation(UUID id,String kind,Owner owner,State state,long revision,String snapshotRef,String snapshotHash,String detail) {
+        public boolean blocksHousing(){return JournalService.blocksHousing(state.name());}
+    }
+    // PACKED is a stable waiting state. Its own slot stays locked until the player restores it.
+    private static boolean blocksHousing(String state){return !state.equals("COMPLETED")&&!state.equals("CANCELLED")&&!state.equals("PACKED");}
     JournalService(TransactionalStore s,Clock c,Supplier<UUID> i) { super(s,c,i); }
     private MemoryTable operations;
     private record Unfinished(List<TransactionalStore.Row> source,Set<Owner> owners) {}
     private volatile Unfinished unfinishedOwners=new Unfinished(null,Set.of());
     /** Keeps the operations in memory for checks that must answer on a world thread. Called once while the services start. */
     void keepInMemory(com.hexvane.eterniamod.persistence.BatchedStore batched){operations=new MemoryTable(batched,"operation");}
-    /** Whether the owner has an unfinished operation, from the committed operations kept in memory: no storage, any
+    /** Whether the owner has an operation that blocks housing, from the committed operations kept in memory: no storage, any
      * thread. The owner set is rebuilt only after a commit changes an operation. */
-    public boolean hasUnfinishedNow(Owner owner){
-        if(operations==null)return unfinished().stream().anyMatch(op->op.owner().equals(owner));
+    public boolean hasHousingLockNow(Owner owner){
+        if(operations==null)return unfinished().stream().anyMatch(op->op.owner().equals(owner)&&op.blocksHousing());
         var rows=operations.rows();var cached=unfinishedOwners;
         if(cached.source()!=rows){
             var owners=new HashSet<Owner>();
-            for(var r:rows)if(!Set.of("COMPLETED","CANCELLED").contains(r.value("state"))){try{owners.add(Owner.parse(r.value("owner")));}catch(RuntimeException unreadable){/* skipped, as unfinished() would fail on it too */}}
+            for(var r:rows)if(blocksHousing(r.value("state"))){try{owners.add(Owner.parse(r.value("owner")));}catch(RuntimeException unreadable){/* skipped, as unfinished() would fail on it too */}}
             cached=new Unfinished(rows,Set.copyOf(owners));unfinishedOwners=cached;
         }
         return cached.owners().contains(owner);
