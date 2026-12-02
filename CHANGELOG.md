@@ -130,6 +130,8 @@
 
 ### Fixed
 
+- You can retry setting down a packed plot if its furnishings changed and the first attempt was refused.
+
 - Setting down a packed guild plot checks your current guild role before reserving the land.
 
 - The Journal shows the correct entry range when you turn the page.

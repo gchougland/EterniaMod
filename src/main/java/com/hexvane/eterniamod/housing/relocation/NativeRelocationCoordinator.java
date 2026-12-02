@@ -688,6 +688,14 @@ public final class NativeRelocationCoordinator {
                                   NativeSnapshotStore.EncodedSnapshot after, BsonDocument writes,
                                   Map<ProvenanceService.Instance, PreparedFurnishing> objects,
                                   SnapshotFiles.Staged stagedBaseline, SnapshotFiles.Staged stagedAfter) implements AutoCloseable {
+        void retainPublishedFiles() {
+            stagedBaseline.retainPublication();
+            stagedAfter.retainPublication();
+            for (var furnishing : objects.values()) {
+                furnishing.before().retainPublication();
+                furnishing.after().retainPublication();
+            }
+        }
         @Override public void close() {
             closeStage(stagedBaseline);
             closeStage(stagedAfter);
@@ -805,15 +813,16 @@ public final class NativeRelocationCoordinator {
         if (packedItems.size()!=ids.size() || packedItems.stream().anyMatch(item ->
             !propertyId.equals(item.propertyId()) || !"PACKED".equals(item.state())))
             throw new IllegalStateException("Your packed items changed. Open My Plots to check them.");
-        var stagedBaseline = store.files().stage(operation+"-destination-baseline.json", baseline.bytes());
+        String attempt = operation + "-" + UUID.randomUUID();
+        var stagedBaseline = store.files().stage(attempt+"-destination-baseline.json", baseline.bytes());
         try {
-            var stagedAfter = store.files().stage(operation+"-destination.json", after.bytes());
+            var stagedAfter = store.files().stage(attempt+"-destination.json", after.bytes());
             try {
                 for (var item : packedItems) {
                     var prior = previous == null ? null : previous.objects().get(item);
                     var source = prior == null ? readObjectEdits(store, images.baseline(), item) : prior.edits();
                     var furnishing = furnishingImages(source, layout, dy, bounds, baseline.document(), destination, mask);
-                    String prefix = operation + "-" + item.id();
+                    String prefix = attempt + "-" + item.id();
                     var before = store.files().stage(prefix + "-before.json", furnishing.before().bytes());
                     try {
                         var resulting = store.files().stage(prefix + "-after.json", furnishing.after().bytes());
@@ -936,8 +945,8 @@ public final class NativeRelocationCoordinator {
                 if (!prepared.bounds().equals(movedBounds) || !prepared.cells().equals(destination)
                     || !prepared.edits().equals(movedPersonal) || !currentGround.sameGround(prepared.originalGround()))
                     throw new GroundChanged(currentGround, movedBounds, layout, dy, movedPersonal, oldPlot.getPlotId());
-                newBaseline = new NativeSnapshotStore.Snapshot(prepared.stagedBaseline().publish(), movedBounds, prepared.baseline().document(), destination);
-                after = new NativeSnapshotStore.Snapshot(prepared.stagedAfter().publish(), movedBounds, prepared.after().document(), destination);
+                newBaseline = new NativeSnapshotStore.Snapshot(prepared.stagedBaseline().publishForAttempt(), movedBounds, prepared.baseline().document(), destination);
+                after = new NativeSnapshotStore.Snapshot(prepared.stagedAfter().publishForAttempt(), movedBounds, prepared.after().document(), destination);
             } else {
                 newBaseline = store.save(operation+"-destination-baseline.json", movedBounds, destination, currentGround.get());
                 var merged = new BsonDocument();
@@ -957,8 +966,8 @@ public final class NativeRelocationCoordinator {
                 var object = prepared == null ? null : prepared.objects().get(item);
                 SnapshotFiles.Saved before, afterInstance;
                 if (object != null) {
-                    before = object.before().publish();
-                    afterInstance = object.after().publish();
+                    before = object.before().publishForAttempt();
+                    afterInstance = object.after().publishForAttempt();
                 } else {
                     var edits = readObjectEdits(store, oldBaseline, item);
                     var furnishing = furnishingImages(edits, layout, dy, movedBounds, newBaseline.document(), destination, mask);
@@ -983,6 +992,9 @@ public final class NativeRelocationCoordinator {
                     throw new IllegalStateException("Your packed items changed. Open My Plots to check them.");
                 services.housing().beginRestore(slot.propertyId(),operation,actor);
                 services.housing().updateRestoreLocation(slot.propertyId(),operation,location);
+                // A lost commit reply can leave the reservation durable. Keep the verified files
+                // once all checks and writes have succeeded, before the database attempts commit.
+                if (prepared != null) prepared.retainPublishedFiles();
                 return journal;
             });
             started=true;

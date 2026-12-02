@@ -130,19 +130,30 @@ final class NativeHexSmoke {
         if ("restore-changed-custody".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
             var services = plugin.getServices();
             var shelf = services.provenance().find(move.shelf()).orElseThrow();
-            services.provenance().acknowledgeRestored(shelf.id(),shelf.revision(),UUID.randomUUID());
+            var snapshotFolder = NativePlacementTransactions.snapshots(plugin).files().resolve("probe").getParent();
+            var beforeAttempt = operationFiles(snapshotFolder, packedOperation);
+            var temporarilyPlaced = services.provenance().acknowledgeRestored(shelf.id(),shelf.revision(),move.plot());
             try {
                 plugin.getRelocation().commitPrepared(world,prepared,ready -> plugin.getRelocation()
                     .applyRestoreCells(world,MIRA,Owner.player(MIRA),packedOperation,move.cells(),0,HousingRules.Scope.PUBLIC,ready,null));
-                throw new AssertionError("A shelf moved to another plot was accepted");
+                throw new AssertionError("A shelf that left packed custody was accepted");
             } catch (java.util.concurrent.CompletionException expected) {
                 if (!expected.getCause().getMessage().contains("Your packed items changed")
                     || services.housing().slot(move.plot()).orElseThrow().state()!=HousingService.State.PACKED
                     || services.journal().find(packedOperation).orElseThrow().state()!=com.hexvane.eterniamod.domain.JournalService.State.PACKED)
                     throw expected;
             }
+            if (!beforeAttempt.equals(operationFiles(snapshotFolder, packedOperation)))
+                throw new IllegalStateException("The refused restore left published destination snapshots behind");
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_RESTORE_CHANGED_CUSTODY_PASS");
-            return;
+            services.provenance().acknowledgePacked(shelf.id(), temporarilyPlaced.revision(), shelf.snapshotRef());
+            PropWork.world(world, () -> {
+                if (!ChunkSectionBlockUtil.setBlock(world, marker.x, marker.y, marker.z,
+                    BlockType.getAssetMap().getAsset("Rock_Stone_Brick"), 0))
+                    throw new IllegalStateException("Could not change the destination before retry");
+                return null;
+            });
+            prepared = plugin.getRelocation().prepareRestore(packedOperation, world, move.cells(), 0);
         }
         var attempts = new java.util.concurrent.atomic.AtomicInteger();
         Runnable finish = plugin.getRelocation().commitPrepared(world, prepared, ready -> {
@@ -174,6 +185,7 @@ final class NativeHexSmoke {
             return;
         }
         finish.run();
+        NativeClaimCoordinator.loadGroundFor(world, move.cells().bounds()).join();
         PropWork.world(world, () -> { move.verify().run(); return null; });
         if (changeGround && attempts.get() < 3) throw new IllegalStateException("Both destination edits must trigger revalidation");
         var manager = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin));
@@ -192,6 +204,8 @@ final class NativeHexSmoke {
             return null;
         });
         NativePlacementTransactions.complete(plugin, pickup);
+        if ("restore-changed-custody".equals(System.getenv("ETERNIA_NATIVE_CASE")))
+            plugin.getLogger().atInfo().log("ETERNIA_NATIVE_RESTORE_CUSTODY_RETRY_PASS");
         if (changeGround) {
             var baseline = NativeRelocationCoordinator.resetBaseline(plugin, move.plot());
             var origin = baseline.bounds().origin();
@@ -256,6 +270,13 @@ final class NativeHexSmoke {
             placed, () -> {}, custody -> false)).join();
         if (PropWork.world(world, () -> ChunkSectionBlockUtil.blockId(world, soil.x, soil.y, soil.z)) != before)
             throw new IllegalStateException("Packing the Crop Plot did not restore the surface grass block");
+    }
+
+    private static Set<String> operationFiles(java.nio.file.Path folder, UUID operation) throws java.io.IOException {
+        try (var paths = java.nio.file.Files.list(folder)) {
+            return paths.map(path -> path.getFileName().toString()).filter(name -> name.startsWith(operation.toString()))
+                .collect(java.util.stream.Collectors.toSet());
+        }
     }
 
     private record ReturnMove(UUID operation, PlotCells cells, UUID plot, UUID shelf, Set<UUID> houseEntities, Runnable verify) {}
@@ -364,8 +385,11 @@ final class NativeHexSmoke {
         }
         return new ReturnMove(second, back, manor, shelf.instanceId(), houseEntities, () -> {
             var home = manager.getPlot(manor);
-            if (home == null || !back.equals(home.getCells()) || home.getBuilding().getAnchorX() != house.x || !entityIds(world, home).equals(decorations))
+            if (home == null || !back.equals(home.getCells()) || home.getBuilding().getAnchorX() != house.x)
                 throw new IllegalStateException("Second move of the grown plot did not return everything");
+            var returned = entityIds(world, home);
+            if (!returned.equals(decorations))
+                throw new IllegalStateException("Restored decorations differ: expected " + decorations + ", found " + returned);
             if (ChunkSectionBlockUtil.blockId(world, markX, 1, markZ) != markerId) throw new IllegalStateException("Second move changed the neighbour's hexagon");
             if (services.housing().home(mira).orElseThrow().state() != HousingService.State.ACTIVE || !services.journal().unfinished().isEmpty())
                 throw new IllegalStateException("Hex moves left unfinished work");

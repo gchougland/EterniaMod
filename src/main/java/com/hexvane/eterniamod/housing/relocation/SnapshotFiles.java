@@ -63,6 +63,7 @@ public final class SnapshotFiles {
         private final Path temporary;
         private final Path target;
         private final Saved saved;
+        private boolean discardPublication;
 
         private Staged(Path temporary, Path target, Saved saved) {
             this.temporary = temporary;
@@ -83,7 +84,20 @@ public final class SnapshotFiles {
             return saved;
         }
 
-        @Override public void close() throws IOException { Files.deleteIfExists(temporary); }
+        /** Only for private, attempt-specific names. A refused reservation releases its published copies. */
+        Saved publishForAttempt() throws IOException {
+            Saved result = publish();
+            discardPublication = true;
+            return result;
+        }
+
+        void retainPublication() { discardPublication = false; }
+
+        @Override public void close() throws IOException {
+            try {
+                if (discardPublication) Files.deleteIfExists(target);
+            } finally { Files.deleteIfExists(temporary); }
+        }
     }
 
     public byte[] read(Saved saved) throws IOException {
