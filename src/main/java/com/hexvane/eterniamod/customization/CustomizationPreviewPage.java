@@ -29,7 +29,18 @@ final class CustomizationPreviewPage extends EterniaInteractiveCustomUIPage<Cust
     }
     private void draw(){var b=preview.after().bounds();int count=0;for(var value:preview.after().document().getArray("blocks")){if(count++>=128)break;var cell=value.asDocument();double x=b.minX()+cell.getInt32("x").getValue()+.5,y=b.minY()+cell.getInt32("y").getValue()+1.03,z=b.minZ()+cell.getInt32("z").getValue()+.5;line(x-.35,y,z,x+.35,y,z);line(x,y,z-.35,x,y,z+.35);}}
     private void line(double x,double y,double z,double ex,double ey,double ez){var matrix=DebugLineCylinderUtil.segmentMatrix(x,y,z,ex,ey,ez,.018,Math.hypot(ex-x,ez-z));if(matrix!=null)playerRef.getPacketHandler().write(new DisplayDebug(DebugShape.Cylinder,Matrix4dUtil.asFloatData(matrix),new Vector3f(.57f,.79f,.55f),.8f,(byte)DebugUtils.FLAG_NO_WIREFRAME,null,.8f));}
-    @Override public void handleDataEvent(Ref<EntityStore> ref,Store<EntityStore> store,Data data){if(submitted||isDismissed()||data.action==null)return;if(data.action.equals("Cancel")){if(edit!=null)edit.accept(ref,store);else returnOrClose(ref,store);return;}if(!data.action.equals("Confirm"))return;submitted=true;store.getExternalData().getWorld().execute(()->{try{if(!ref.isValid())return;CustomizationBootstrap.service().confirm(store.getExternalData().getWorld(),preview);playerRef.sendMessage(Message.raw("Customization applied and saved."));}catch(Exception error){playerRef.sendMessage(Message.raw(error.getMessage()==null?"Customization could not finish":error.getMessage()));}finally{close();}});}
+    @Override public void handleDataEvent(Ref<EntityStore> ref,Store<EntityStore> store,Data data){if(submitted||isDismissed()||data.action==null)return;if(data.action.equals("Cancel")){if(edit!=null)edit.accept(ref,store);else returnOrClose(ref,store);return;}if(!data.action.equals("Confirm"))return;submitted=true;
+        var world=store.getExternalData().getWorld();
+        com.hexvane.eterniamod.placement.PropWork.submit(preview.actor(),preview.property(),()->{
+            CustomizationBootstrap.service().confirm(world,preview);
+            return null;
+        }).whenCompleteAsync((ignored,error)->{
+            if(!ref.isValid())return;
+            while(error instanceof java.util.concurrent.CompletionException && error.getCause()!=null)error=error.getCause();
+            playerRef.sendMessage(Message.raw(error==null?"Customization applied and saved.":java.util.Objects.requireNonNullElse(error.getMessage(),"Customization could not finish.")));
+            if(!isDismissed())close();
+        },world);
+    }
     @Override public void onDismiss(Ref<EntityStore> ref,Store<EntityStore> store){if(timer!=null)timer.cancel(false);super.onDismiss(ref,store);}
     public static final class Data {public String action;public static final BuilderCodec<Data> CODEC=BuilderCodec.builder(Data.class,Data::new).append(new KeyedCodec<>("Action",Codec.STRING),(d,v)->d.action=v,d->d.action).add().build();}
 }

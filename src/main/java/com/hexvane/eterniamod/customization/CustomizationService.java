@@ -34,6 +34,12 @@ public final class CustomizationService implements AutoCloseable {
         requireAccess(plot,actor,content,capability);
         return plot;
     }
+    private HubPlotRecord plotSnapshot(World world,UUID property){
+        return PropWork.world(world,()->{
+            var current=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property);
+            return current==null?null:current.snapshot();
+        });
+    }
     private void requireAccess(HubPlotRecord plot,UUID actor,String content,String capability){
         if(closed)throw new IllegalStateException("Customization is unavailable");
         if(plot==null||!HousingAccess.can(plugin,plot,actor,capability))throw new IllegalStateException("Housing permission required");
@@ -90,10 +96,7 @@ public final class CustomizationService implements AutoCloseable {
     }
     Preview path(World world,UUID property,UUID actor,CustomizationCatalog.PathStyle style,int startX,int startY,int startZ,int width,List<PathPlanner.Cell> painted)throws IOException {
         String content="eternia:path/"+style.id();
-        var plot=PropWork.world(world,()->{
-            var current=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property);
-            return current==null?null:current.snapshot();
-        });
+        var plot=plotSnapshot(world,property);
         requireAccess(plot,actor,content,"housing.road.manage");
         simpleBlock(style.blockId());
         if(!plot.hasBuilding())throw new IllegalStateException("Place your house before building its path");
@@ -166,7 +169,9 @@ public final class CustomizationService implements AutoCloseable {
     }
     public void confirm(World world,Preview preview)throws IOException {
         if(!world.getName().equals(preview.world)||Instant.now().isAfter(preview.expires))throw new IllegalStateException("Preview expired. Open a fresh preview.");
-        var plot=require(world,preview.property,preview.actor,preview.content,preview.capability);var services=plugin.getServices();var files=snapshots();
+        var plot=plotSnapshot(world,preview.property);
+        requireAccess(plot,preview.actor,preview.content,preview.capability);
+        var services=plugin.getServices();var files=snapshots();
         if(preview.instance!=null){var current=services.provenance().find(preview.instance.id()).orElseThrow();if(current.revision()!=preview.instance.revision())throw new IllegalStateException("House or path changed after preview");}
         if(preview.kind.equals("PALETTE")) {
             for(var existing:services.provenance().instances(preview.property)) {
@@ -182,6 +187,38 @@ public final class CustomizationService implements AutoCloseable {
             var placed=services.provenance().instances(preview.property).stream().filter(i->i.state().equals("PLACED")).toList();
             if(placed.stream().anyMatch(i->"PATH".equals(i.nativeData().get("kind"))))throw new IllegalStateException("A path was placed after this preview");
         }
+        var journal=services.journal();var op=journal.prepare(preview.operation,"CUSTOMIZE_"+preview.kind,HousingAccess.owner(plot),preview.property.toString());
+        UUID instance=preview.instance==null?UUID.randomUUID():preview.instance.id();var manifest=new BsonDocument("before",new BsonString(preview.before.file().reference())).append("beforeHash",new BsonString(preview.before.file().sha256())).append("after",new BsonString(preview.after.file().reference())).append("afterHash",new BsonString(preview.after.file().sha256())).append("instance",new BsonString(instance.toString())).append("kind",new BsonString(preview.kind));
+        manifest.put("world",new BsonString(world.getName()));
+        if(preview.instance!=null){BsonDocument previous=new BsonDocument();preview.instance.nativeData().forEach((key,value)->previous.put(key,new BsonString(value)));manifest.put("previousDescriptor",previous);manifest.put("previousState",new BsonString(preview.instance.state()));manifest.put("previousSnapshot",new BsonString(preview.instance.snapshotRef()));manifest.put("previousProperty",new BsonString(preview.instance.propertyId().toString()));}
+        try{var saved=files.files().write(preview.operation+"-customization.json",manifest.toJson().getBytes(StandardCharsets.UTF_8));op=journal.attachVerifiedSnapshot(op.id(),op.revision(),saved.reference(),saved.sha256());}
+        catch(IOException|RuntimeException failure){journal.advance(op.id(),op.revision(),JournalService.State.CANCELLED);throw failure;}
+        var applying=new java.util.concurrent.atomic.AtomicBoolean();
+        try {
+            PropWork.world(world,()->{
+                var live=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(preview.property);
+                if(live==null||!Objects.equals(HousingAccess.owner(plot),HousingAccess.owner(live)))
+                    throw new IllegalStateException("Your plot changed. Open a fresh preview.");
+                validateTerrain(world,live,preview,files);
+                applying.set(true);
+                files.apply(world,preview.after,preview.after.bounds().origin());
+                files.verifyExact(world,preview.after,preview.after.bounds().origin(),Set.of(),false);
+                return null;
+            });
+            NativePlacementTransactions.flush(world,preview.after.bounds());
+            if(preview.kind.equals("PALETTE"))services.provenance().acknowledgeCustomization(instance,preview.instance.revision(),preview.descriptor);
+            else if(preview.kind.equals("REMOVE_PATH"))services.provenance().acknowledgePacked(instance,preview.instance.revision(),NativeRelocationCoordinator.reference(preview.instanceAfter.file()));
+            else if(preview.instance!=null)services.provenance().acknowledgeRestored(instance,preview.instance.revision(),preview.property,preview.descriptor);
+            else services.provenance().recordVerifiedPlacement(instance,HousingAccess.owner(plot),preview.actor,preview.property,preview.content,"unlock:"+preview.content,preview.descriptor,"customization:"+preview.operation);
+            op=journal.advance(op.id(),op.revision(),JournalService.State.WORLD_APPLIED);journal.advance(op.id(),op.revision(),JournalService.State.COMPLETED);
+        }catch(Throwable failure){
+            if(!applying.get()){
+                journal.advance(op.id(),op.revision(),JournalService.State.CANCELLED);
+                throw failure;
+            }
+            NativePlacementTransactions.lock(plugin,op.id());throw new IllegalStateException("Customization is locked for recovery; before and after snapshots are retained",failure);}
+    }
+    private void validateTerrain(World world,HubPlotRecord plot,Preview preview,NativeSnapshotStore files){
         var currentRoads=plugin.getInfrastructure().structureRoads(world.getName());
         for(var cell:preview.after.document().getArray("blocks")){
             var c=cell.asDocument();int x=preview.after.bounds().minX()+c.getInt32("x").getValue(),z=preview.after.bounds().minZ()+c.getInt32("z").getValue();
@@ -190,20 +227,6 @@ public final class CustomizationService implements AutoCloseable {
             if(preview.kind.equals("PALETTE")&&!clearOfEdges(plot,x,z,currentRoads))throw new IllegalStateException("Road or border setbacks changed after preview");
         }
         if(!preview.kind.equals("REMOVE_PATH"))CellEdits.requireSame(files.capture(world,preview.before.bounds(),Set.of(),false,false),preview.before.document());
-        var journal=services.journal();var op=journal.prepare(preview.operation,"CUSTOMIZE_"+preview.kind,HousingAccess.owner(plot),preview.property.toString());
-        UUID instance=preview.instance==null?UUID.randomUUID():preview.instance.id();var manifest=new BsonDocument("before",new BsonString(preview.before.file().reference())).append("beforeHash",new BsonString(preview.before.file().sha256())).append("after",new BsonString(preview.after.file().reference())).append("afterHash",new BsonString(preview.after.file().sha256())).append("instance",new BsonString(instance.toString())).append("kind",new BsonString(preview.kind));
-        manifest.put("world",new BsonString(world.getName()));
-        if(preview.instance!=null){BsonDocument previous=new BsonDocument();preview.instance.nativeData().forEach((key,value)->previous.put(key,new BsonString(value)));manifest.put("previousDescriptor",previous);manifest.put("previousState",new BsonString(preview.instance.state()));manifest.put("previousSnapshot",new BsonString(preview.instance.snapshotRef()));manifest.put("previousProperty",new BsonString(preview.instance.propertyId().toString()));}
-        try{var saved=files.files().write(preview.operation+"-customization.json",manifest.toJson().getBytes(StandardCharsets.UTF_8));op=journal.attachVerifiedSnapshot(op.id(),op.revision(),saved.reference(),saved.sha256());}
-        catch(IOException|RuntimeException failure){journal.advance(op.id(),op.revision(),JournalService.State.CANCELLED);throw failure;}
-        try {
-            files.apply(world,preview.after,preview.after.bounds().origin());files.verify(world,preview.after,preview.after.bounds().origin(),Set.of(),false);NativePlacementTransactions.flush(world,preview.after.bounds());
-            if(preview.kind.equals("PALETTE"))services.provenance().acknowledgeCustomization(instance,preview.instance.revision(),preview.descriptor);
-            else if(preview.kind.equals("REMOVE_PATH"))services.provenance().acknowledgePacked(instance,preview.instance.revision(),NativeRelocationCoordinator.reference(preview.instanceAfter.file()));
-            else if(preview.instance!=null)services.provenance().acknowledgeRestored(instance,preview.instance.revision(),preview.property,preview.descriptor);
-            else services.provenance().recordVerifiedPlacement(instance,HousingAccess.owner(plot),preview.actor,preview.property,preview.content,"unlock:"+preview.content,preview.descriptor,"customization:"+preview.operation);
-            op=journal.advance(op.id(),op.revision(),JournalService.State.WORLD_APPLIED);journal.advance(op.id(),op.revision(),JournalService.State.COMPLETED);
-        }catch(Throwable failure){NativePlacementTransactions.lock(plugin,op.id());throw new IllegalStateException("Customization is locked for recovery; before and after snapshots are retained",failure);}
     }
     /** Operator recovery hook. Never restores over a third value or silently discards component/fluid edits. */
     public void rollback(World world,UUID operation)throws IOException {
