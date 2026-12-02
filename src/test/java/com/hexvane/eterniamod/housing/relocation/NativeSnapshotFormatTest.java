@@ -3,6 +3,35 @@ import org.bson.*;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 final class NativeSnapshotFormatTest {
+    @Test void changingGroundUpdatesBothSavedImagesAndPreservesAnOverlappingPackedEdit() {
+        var previous = BsonDocument.parse("{blocks:[{x:0,y:0,z:0,name:'Soil_Grass'},{x:1,y:0,z:0,name:'Soil_Grass'}], fluids:[]}");
+        var current = BsonDocument.parse(previous.toJson().replace("Soil_Grass", "Soil_Dirt"));
+        var edit = previous.getArray("blocks").get(1);
+        var edits = new BsonDocument("blocks", new BsonArray(java.util.List.of(edit)));
+        var image = encoded(previous);
+        var saved = new RestoreBlockChanges.Images(image, image);
+        var updated = RestoreBlockChanges.update(previous, current, edits, saved);
+        var placed = current.clone();
+        placed.getArray("blocks").set(1, edit);
+        assertArrayEquals(encoded(current).bytes(), updated.baseline().bytes());
+        assertArrayEquals(encoded(placed).bytes(), updated.after().bytes());
+        assertEquals(current, updated.baseline().document());
+        assertEquals(placed, updated.after().document());
+        assertArrayEquals(encoded(previous).bytes(), image.bytes());
+
+        var nested = previous.clone();
+        nested.put("other", nested.getArray("blocks").get(0));
+        var ambiguous = encoded(nested);
+        assertNull(RestoreBlockChanges.update(previous, current, edits, new RestoreBlockChanges.Images(ambiguous, image)));
+        var wet = current.clone();
+        wet.getArray("fluids").add(BsonDocument.parse("{x:0,y:0,z:0,name:'Water',level:7}"));
+        assertNull(RestoreBlockChanges.update(previous, wet, edits, saved));
+    }
+
+    private static NativeSnapshotStore.EncodedSnapshot encoded(BsonDocument prefab) {
+        var envelope = new BsonDocument("prefab", prefab);
+        return new NativeSnapshotStore.EncodedSnapshot(prefab, envelope.toJson().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
     @Test void preparedRestoreIsReusableOnlyForTheSameGroundAndPermittedEdits() {
         var cells = com.hexvane.eterniamod.hexplots.PlotCells.of(com.hexvane.eterniamod.hexplots.HexLattice.DEFAULT,
             java.util.List.of(new com.hexvane.eterniamod.hexplots.HexCoord(0, 0)));
@@ -10,10 +39,10 @@ final class NativeSnapshotFormatTest {
         var ground = BsonDocument.parse("{blocks:[{x:0,y:0,z:0,name:'Soil_Grass'}]}");
         var edits = BsonDocument.parse("{blocks:[{x:0,y:0,z:0,name:'Rock_Stone'}]}");
         var prepared = new NativeRelocationCoordinator.PreparedRestore(null, bounds, cells, ground, edits, null, null);
-        assertTrue(prepared.matches(bounds, cells, ground.clone(), edits.clone()));
-        assertFalse(prepared.matches(bounds, cells, BsonDocument.parse("{blocks:[{x:0,y:0,z:0,name:'Soil_Dirt'}]}"), edits));
-        assertFalse(prepared.matches(bounds, cells, ground, BsonDocument.parse("{blocks:[]}")));
-        assertFalse(prepared.matches(new NativeSnapshotStore.Bounds(0, 1, 0, 1, 2, 1), cells, ground, edits));
+        assertNotNull(prepared.destinationImages(bounds, cells, ground.clone(), edits.clone()));
+        assertNull(prepared.destinationImages(bounds, cells, BsonDocument.parse("{blocks:[],entities:[]}"), edits));
+        assertNull(prepared.destinationImages(bounds, cells, ground, BsonDocument.parse("{blocks:[]}")));
+        assertNull(prepared.destinationImages(new NativeSnapshotStore.Bounds(0, 1, 0, 1, 2, 1), cells, ground, edits));
     }
     @Test void aDrySnapshotStillRequiresValidBlockCoordinates() {
         var malformed = BsonDocument.parse("{blocks:[{x:0,z:0}]}");

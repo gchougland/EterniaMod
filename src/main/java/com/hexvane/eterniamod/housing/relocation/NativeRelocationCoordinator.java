@@ -564,10 +564,10 @@ public final class NativeRelocationCoordinator {
     public record PreparedRestore(PackedImages images, NativeSnapshotStore.Bounds bounds, PlotCells cells,
                                   BsonDocument captured, BsonDocument edits, NativeSnapshotStore.EncodedSnapshot baseline,
                                   NativeSnapshotStore.EncodedSnapshot after) {
-        boolean matches(NativeSnapshotStore.Bounds currentBounds, PlotCells currentCells,
-                        BsonDocument ground, BsonDocument currentEdits) {
-            return bounds.equals(currentBounds) && cells.equals(currentCells)
-                && edits.equals(currentEdits) && captured.equals(ground);
+        RestoreBlockChanges.Images destinationImages(NativeSnapshotStore.Bounds currentBounds, PlotCells currentCells,
+                                                    BsonDocument ground, BsonDocument currentEdits) {
+            if (!bounds.equals(currentBounds) || !cells.equals(currentCells) || !edits.equals(currentEdits)) return null;
+            return RestoreBlockChanges.update(captured, ground, edits, new RestoreBlockChanges.Images(baseline, after));
         }
     }
 
@@ -691,9 +691,10 @@ public final class NativeRelocationCoordinator {
             excludeProtected(world, movedBounds, movedPersonal);
             var ground = store.capture(world, movedBounds, mask, Set.of(), true, true);
             NativeSnapshotStore.Snapshot newBaseline, after;
-            if (prepared != null && prepared.matches(movedBounds, destination, ground, movedPersonal)) {
-                newBaseline = store.saveEncoded(operation+"-destination-baseline.json", movedBounds, destination, prepared.baseline());
-                after = store.saveEncoded(operation+"-destination.json", movedBounds, destination, prepared.after());
+            var updated = prepared == null ? null : prepared.destinationImages(movedBounds, destination, ground, movedPersonal);
+            if (updated != null) {
+                newBaseline = store.saveEncoded(operation+"-destination-baseline.json", movedBounds, destination, updated.baseline());
+                after = store.saveEncoded(operation+"-destination.json", movedBounds, destination, updated.after());
             } else {
                 newBaseline = store.save(operation+"-destination-baseline.json", movedBounds, destination, ground);
                 var merged = new BsonDocument();

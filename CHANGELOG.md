@@ -131,7 +131,7 @@
 ### Fixed
 
 - Setting down a packed plot now waits for a nearby save to finish before trying again.
-- Your packed plot loads in the background when you set it down, and the server prepares the new ground there too. If the ground changes in the meantime, the move uses the latest terrain.
+- Your packed plot and its destination load in the background. Small changes such as grass turning to dirt can now be included without rebuilding the whole plot.
 - Saving and loading dry land during a plot move takes less processing time.
 - The server can find your plot during a move or retried claim even while other data is being saved.
 
