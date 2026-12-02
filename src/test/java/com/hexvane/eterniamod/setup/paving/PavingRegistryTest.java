@@ -23,6 +23,27 @@ class PavingRegistryTest {
         assertEquals(State.RESTORED,new PavingRegistry(temp).get(op.id()).state());
         assertThrows(IOException.class,()->new PavingRegistry(temp).put(op));
     }
+    @Test void housingChecksReadPendingRoadsWhileTheJournalWriterHoldsItsLock()throws Exception {
+        var first=operation();var other=operation();
+        var journal=new PavingRegistry(temp);
+        journal.put(first);journal.put(other);
+        var registry=new PavingRegistry(temp);
+        try(var reader=java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            synchronized(registry) {
+                var result=reader.submit(()->registry.protectedColumn("hub",0,0,first.id()));
+                assertTrue(result.get(2,java.util.concurrent.TimeUnit.SECONDS));
+            }
+        }
+        registry.put(other.state(State.COMPLETE));
+        assertFalse(registry.protectedColumn("hub",0,0,first.id()));
+        assertTrue(registry.protectedColumn("hub",0,0,null));
+        assertFalse(registry.protectedColumn("housing",0,0,null));
+        assertFalse(registry.protectedColumn("hub",4,0,null));
+        assertEquals(List.of(first.rect()),registry.protectedRects("hub"));
+        Files.writeString(temp.resolve("operations.json"),"{}");
+        assertThrows(IOException.class,()->registry.put(first.state(State.RESTORED)));
+        assertTrue(registry.protectedColumn("hub",0,0,null));
+    }
     @Test void refusesChangedIdentityAndOutOfBandJournalEdit()throws Exception {
         var op=operation();var registry=new PavingRegistry(temp);registry.put(op);
         var moved=new Operation(op.id(),op.actor(),op.world(),new PlotRect(1,0,4,16),op.y(),op.before(),op.after(),State.COMPLETE);

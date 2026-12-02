@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- Placing and packing items can check for protected roads while paving work is being saved.
+
 - Fixed a plot expansion that could charge Crowns and then fail to save the new hexagon.
 
 - You can keep playing while the Memories bench saves. Memories collected during the save stay with you.

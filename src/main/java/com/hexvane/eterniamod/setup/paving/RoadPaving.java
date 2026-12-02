@@ -45,9 +45,9 @@ public final class RoadPaving {
     }
     public static synchronized void startup(EterniaModPlugin plugin)throws IOException {if(active!=null)throw new IllegalStateException("Road paving is already started");active=new RoadPaving(plugin);}
     public static synchronized void close(){active=null;starts.clear();writing.remove();}
-    public static List<PlotRect> protectedRects(String world){var service=active;return service==null?List.of():service.registry.all().stream().filter(op->op.state()==State.PENDING&&op.world().equals(world)).map(Operation::rect).toList();}
+    public static List<PlotRect> protectedRects(String world){var service=active;return service==null?List.of():service.registry.protectedRects(world);}
     /** The narrow world-thread write scope ignores only its own pending operation. */
-    public static boolean protectedColumn(String world,int x,int z){var service=active;return service!=null&&service.registry.all().stream().anyMatch(op->op.state()==State.PENDING&&!op.id().equals(writing.get())&&op.world().equals(world)&&op.rect().contains(x,z));}
+    public static boolean protectedColumn(String world,int x,int z){var service=active;return service!=null&&service.registry.protectedColumn(world,x,z,writing.get());}
     private NativeSnapshotStore files(){return NativePlacementTransactions.snapshots(plugin);}
     private void metadata(Operation op,SnapshotFiles.Saved saved,boolean after)throws IOException {
         try{

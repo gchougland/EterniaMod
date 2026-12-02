@@ -25,6 +25,7 @@ final class PavingRegistry {
     record FileData(int version,Map<UUID,Operation> operations){}
     private static final Gson JSON=new GsonBuilder().setPrettyPrinting().create();
     private final Path file;private Map<UUID,Operation> operations=Map.of();private byte[] last;
+    private volatile List<Operation> pendingRoads=List.of();
     PavingRegistry(Path directory)throws IOException {
         Files.createDirectories(directory);file=directory.resolve("operations.json");
         if(Files.exists(file)) {
@@ -32,8 +33,23 @@ final class PavingRegistry {
             last=Files.readAllBytes(file);
             try{var data=JSON.fromJson(new String(last,StandardCharsets.UTF_8),FileData.class);if(data==null||data.version!=1||data.operations==null)throw new IllegalArgumentException("Invalid paving journal");
                 data.operations.forEach((id,op)->{if(op==null||!id.equals(op.id))throw new IllegalArgumentException("Paving journal identity differs");});operations=Map.copyOf(data.operations);
+                pendingRoads=pendingIn(operations);
             }catch(RuntimeException e){throw new IOException("Paving journal could not load",e);}
         }
+    }
+    private static List<Operation> pendingIn(Map<UUID,Operation> entries) {
+        return entries.values().stream().filter(op->op.state()==State.PENDING).toList();
+    }
+    List<PlotRect> protectedRects(String world) {
+        return pendingRoads.stream().filter(op->op.world().equals(world)).map(Operation::rect).toList();
+    }
+    boolean protectedColumn(String world,int x,int z,UUID writing) {
+        var roads=pendingRoads;
+        for(int i=0;i<roads.size();i++) {
+            var op=roads.get(i);
+            if(op.world().equals(world) && !op.id().equals(writing) && op.rect().contains(x,z))return true;
+        }
+        return false;
     }
     synchronized List<Operation> all(){return List.copyOf(operations.values());}
     synchronized Operation get(UUID id){return operations.get(id);}
@@ -46,9 +62,22 @@ final class PavingRegistry {
         var next=new TreeMap<UUID,Operation>(operations);next.put(op.id,op);
         byte[] bytes=JSON.toJson(new FileData(1,next)).getBytes(StandardCharsets.UTF_8);
         Path pending=file.resolveSibling("operations.pending-"+UUID.randomUUID());
-        try{try(var channel=FileChannel.open(pending,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)){var buffer=ByteBuffer.wrap(bytes);while(buffer.hasRemaining())channel.write(buffer);channel.force(true);}
+        var previousRoads=pendingRoads;
+        var nextRoads=pendingIn(next);
+        // Protect new work while it is being recorded. Retain old protection until the replacement is durable.
+        if(op.state()==State.PENDING)pendingRoads=nextRoads;
+        try {
+            try(var channel=FileChannel.open(pending,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)){
+                var buffer=ByteBuffer.wrap(bytes);while(buffer.hasRemaining())channel.write(buffer);channel.force(true);
+            }
             Files.move(pending,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
-        }finally{Files.deleteIfExists(pending);}
+        } catch(IOException | RuntimeException failure) {
+            pendingRoads=previousRoads;
+            throw failure;
+        } finally {
+            Files.deleteIfExists(pending);
+        }
+        pendingRoads=nextRoads;
         operations=Map.copyOf(next);last=bytes;
     }
     static PlotRect rectangle(int x,int z,int endX,int endZ,int y){
