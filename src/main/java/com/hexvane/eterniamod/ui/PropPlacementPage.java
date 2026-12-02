@@ -317,7 +317,8 @@ public final class PropPlacementPage extends EterniaInteractiveCustomUIPage<Prop
     private void schedulePlace(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store) {
         store.getExternalData().getWorld().execute(
             () -> {
-                if (!ref.isValid()) {
+                if (isDismissed() || !ref.isValid()
+                    || store.getComponent(ref, Player.getComponentType()).getPageManager().getCustomPage() != this) {
                     return;
                 }
                 var plugin = EterniaModPlugin.get();

@@ -73,11 +73,12 @@ public final class PropPlacementCommit {
         var source = session.getCustodyOwner() != null ? session.getCustodyOwner() : NativePlacementTransactions.owner(plot);
         boolean tracked = PropPlacementSessions.get(actorId) == session;
         Runnable validate = () -> {
+            if (tracked && PropPlacementSessions.get(actorId) != session)
+                throw new java.util.concurrent.CancellationException("Decoration put away");
             if (!ref.isValid() || plotManager.getPlot(snapshot.getPlotId()) != plot
                 || !java.util.Objects.equals(plot.getOwnerUuid(),snapshot.getOwnerUuid())
                 || !java.util.Objects.equals(plot.getGuildOwnerUuid(),snapshot.getGuildOwnerUuid())
                 || !java.util.Objects.equals(plot.getAttachedGuildUuid(),snapshot.getAttachedGuildUuid())
-                || tracked && PropPlacementSessions.get(actorId) != session
                 || PropPlacementValidator.geometry(world, plot, anchor, yaw, def) != null)
                 throw new IllegalStateException("The placement spot changed. Choose a spot again.");
         };
@@ -85,6 +86,10 @@ public final class PropPlacementCommit {
         return placeOnPlot(plugin,world,plotManager,plot,snapshot,actorId,def,propAnchor,yaw,buffer,source,session.packedInstance,validate).handleAsync((instance, failure) -> {
             if (failure != null) {
                 session.allowRetry();
+                Throwable cause = failure;
+                while (cause instanceof java.util.concurrent.CompletionException && cause.getCause() != null)
+                    cause = cause.getCause();
+                if (cause instanceof java.util.concurrent.CancellationException) return false;
                 plugin.getLogger().atWarning().withCause(failure).log("Prop placement did not complete");
                 if (ref.isValid()) actor.sendMessage(com.hypixel.hytale.server.core.Message.raw(PropWork.message(failure)));
                 return false;

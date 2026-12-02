@@ -206,7 +206,13 @@ public final class NativePlacementTransactions {
         // Existing entities are never overwritten as a side effect of an ordinary placement.
         // Hex plots: the object box may reach past a stair edge; only the plot's own columns are read and written.
         var cells=plot.getCells();
-        java.util.function.Supplier<BsonDocument> capture = () -> nativeStore.capture(world,bounds,ColumnMask.of(cells),Set.of(),true,false);
+        java.util.function.Supplier<BsonDocument> capture = () -> {
+            try { return nativeStore.capture(world,bounds,ColumnMask.of(cells),Set.of(),true,false); }
+            catch (NativeSnapshotStore.StorageBusy saving) {
+                validateWorld.run();
+                throw saving;
+            }
+        };
         var terrain = world.isInThread() ? capture.get()
             : com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,capture);
         var before=nativeStore.save(operation+"-before.json",bounds,cells,terrain);
