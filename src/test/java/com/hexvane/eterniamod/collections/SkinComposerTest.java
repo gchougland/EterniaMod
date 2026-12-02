@@ -2,6 +2,7 @@ package com.hexvane.eterniamod.collections;
 
 import com.hexvane.eterniamod.domain.CollectionService;
 import com.hypixel.hytale.protocol.PlayerSkin;
+import com.hypixel.hytale.server.core.modules.entity.player.PlayerSkinComponent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
@@ -10,6 +11,24 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SkinComposerTest {
     @TempDir Path data;
+    @Test void leavingWorldRestoresOnlyAnActiveWardrobeOverride() {
+        var original = new PlayerSkin();
+        original.overtop = "OriginalJacket";
+        var appearance = new CollectionRuntime.Appearance(original, null);
+        var updated = new PlayerSkin(original);
+        updated.overtop = "NewJacket";
+        var current = new PlayerSkinComponent(updated);
+        appearance.lastApplied = new PlayerSkin(original);
+        assertNull(appearance.restoreSkin(current));
+        assertNull(appearance.restoreSkin(new PlayerSkinComponent(original)));
+
+        appearance.lastApplied.overtop = "WardrobeJacket";
+        assertNull(appearance.restoreSkin(current));
+        assertNull(appearance.restoreSkin(null));
+        var restored = appearance.restoreSkin(new PlayerSkinComponent(new PlayerSkin(appearance.lastApplied)));
+        assertEquals(original, restored.getPlayerSkin());
+        assertNotSame(original, restored.getPlayerSkin());
+    }
     @Test void wearableChangesOnlyItsSlotAndNeverMutatesOriginal() {
         var original=new PlayerSkin();original.face="OriginalFace";original.haircut="OriginalHair.Blue";original.overtop="OriginalJacket.Red";
         var wearable=new CollectionService.Definition("eternia:wearable/test","Test",CollectionService.Kind.WEARABLE,"overtop","PuffyJacket.Turquoise");

@@ -437,7 +437,10 @@ public final class CollectionRuntime implements AutoCloseable {
         var player=event.getHolder().getComponent(PlayerRef.getComponentType());if(player==null)return;
         CustomWearables.departed(event.getHolder());
         UUID actor=player.getUuid();Appearance state=appearances.remove(actor);displayNames.remove(actor);looks.remove(actor);statuses.remove(actor);skinless.remove(actor);logged.remove(actor);
-        if(state!=null){event.getHolder().putComponent(PlayerSkinComponent.getComponentType(),new PlayerSkinComponent(new PlayerSkin(state.original)));
+        if(state!=null){
+            var skinType = PlayerSkinComponent.getComponentType();
+            var restored = state.restoreSkin(event.getHolder().getComponent(skinType));
+            if (restored != null) event.getHolder().putComponent(skinType, restored);
             event.getHolder().putComponent(DisplayNameComponent.getComponentType(),state.originalName==null?new DisplayNameComponent(Message.raw(player.getUsername())):state.originalName);}
         World world=event.getWorld();world.execute(()->{var pets=worldPets.get(world.getName());if(pets==null)return;var iterator=pets.values().iterator();while(iterator.hasNext()){var pet=iterator.next();if(pet.plan.property==null&&pet.plan.pet.owner().equals(Owner.player(actor))){remove(world.getEntityStore().getStore(),pet);iterator.remove();}}});
     }
@@ -448,7 +451,9 @@ public final class CollectionRuntime implements AutoCloseable {
             var store=world.getEntityStore().getStore();var pets=worldPets.remove(world.getName());if(pets!=null)pets.values().forEach(pet->remove(store,pet));
             for(PlayerRef player:world.getPlayerRefs()){var ref=player.getReference();Appearance state=appearances.remove(player.getUuid());if(ref==null||!ref.isValid()||state==null)continue;
                 CustomWearables.apply(ref,store,false);
-                store.putComponent(ref,PlayerSkinComponent.getComponentType(),new PlayerSkinComponent(new PlayerSkin(state.original)));
+                var skinType = PlayerSkinComponent.getComponentType();
+                var restored = state.restoreSkin(store.getComponent(ref, skinType));
+                if (restored != null) store.putComponent(ref, skinType, restored);
                 store.putComponent(ref,DisplayNameComponent.getComponentType(),state.originalName==null?new DisplayNameComponent(Message.raw(player.getUsername())):state.originalName);}
         });
         displayNames.clear();looks.clear();statuses.clear();skinless.clear();logged.clear();
@@ -457,6 +462,21 @@ public final class CollectionRuntime implements AutoCloseable {
     private record Selection(String prefix,String suffix,String colour,Map<String,String> outfit,Map<String,CollectionService.Definition> wearables){}
     private record Property(UUID id,HousingService.ClaimLocation location){}
     private record PetPlan(CollectionService.Pet pet,CollectionService.Definition definition,Property property){}
-    private static final class Appearance {PlayerSkin original,lastApplied;final DisplayNameComponent originalName;Appearance(PlayerSkin original,DisplayNameComponent name){this.original=original;this.originalName=name;}}
+    static final class Appearance {
+        PlayerSkin original, lastApplied;
+        final DisplayNameComponent originalName;
+
+        Appearance(PlayerSkin original, DisplayNameComponent name) {
+            this.original = original;
+            this.originalName = name;
+        }
+
+        PlayerSkinComponent restoreSkin(PlayerSkinComponent current) {
+            // Only undo a Wardrobe change that is still on the player at departure.
+            if (current == null || lastApplied == null || original.equals(lastApplied)
+                    || !lastApplied.equals(current.getPlayerSkin())) return null;
+            return new PlayerSkinComponent(new PlayerSkin(original));
+        }
+    }
     private static final class VisiblePet {final Ref<EntityStore> ref;PetPlan plan;Vector3d target;PetMotion.Bounds bounds;PetBehavior behavior;boolean hold;long nextWander;Vector3d lastOwner;String movement=PetBehavior.IDLE;long nextEffect,petEnd;float yawSpeed;VisiblePet(Ref<EntityStore> ref,PetPlan plan,Vector3d target,PetMotion.Bounds bounds){this.ref=ref;this.plan=plan;this.target=target;this.bounds=bounds;}}
 }

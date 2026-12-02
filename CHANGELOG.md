@@ -128,6 +128,8 @@
 
 ### Fixed
 
+- Changing worlds now keeps your latest clothes if your look changed just before you left.
+
 - The Claim Map tells you if someone takes your selected hexagon before you confirm.
 
 - Recovering an interrupted house or decoration placement now checks for later edits before returning the item or marking the house as placed.
