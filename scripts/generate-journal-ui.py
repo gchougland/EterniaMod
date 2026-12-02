@@ -39,7 +39,9 @@ def muted(name):
             r, g, b, a = pixels[x, y]
             t = min(1.0, (0.3*r + 0.59*g + 0.11*b) / 220)
             target[x, y] = tuple(round(low[i] + (high[i]-low[i])*t) for i in range(3)) + (a,)
-    out.save(ICONS/(name+'Muted.png'))
+    # Journal tabs draw at 36 units. The Gatehouse also draws the season icon at 52.
+    size = 104 if name == 'season' else 72
+    out.resize((size, size), Image.Resampling.LANCZOS).save(ICONS/(name+'Muted.png'))
 
 
 # New pictograms. Existing ones (housing, guild, mail, season, collection, worlds, coins, crown,
