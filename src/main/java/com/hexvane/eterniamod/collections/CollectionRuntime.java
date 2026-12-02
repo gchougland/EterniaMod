@@ -71,8 +71,8 @@ public final class CollectionRuntime implements AutoCloseable {
     public String status(UUID player) { return closed?"Collection renderer is unavailable.":statuses.getOrDefault(player,"Collection changes apply in a few seconds."); }
     public String displayName(PlayerRef player) { return displayNames.getOrDefault(player.getUuid(),player.getUsername()); }
     /** The titles an online player wears and the colour they give, as text shown to players. Empty fields when none. */
-    public record TitleLook(String prefix,String suffix,String colour) {
-        public static final TitleLook NONE=new TitleLook("","",null);
+    public record TitleLook(String prefix,String suffix,String colour,String chatMark) {
+        public static final TitleLook NONE=new TitleLook("","",null,null);
     }
     public TitleLook look(UUID player) { return looks.getOrDefault(player,TitleLook.NONE); }
     public void refresh() {
@@ -104,7 +104,8 @@ public final class CollectionRuntime implements AutoCloseable {
                     Map<String,String> outfit=Map.of();var outfitDefinition=catalog.get(selected.outfit());
                     if(outfitDefinition!=null)outfit=SkinComposer.outfit(plugin.getDataDirectory(),outfitDefinition.assetId());
                     Map<String,CollectionService.Definition> wearables=new HashMap<>();selected.wearables().forEach((slot,id)->{var definition=catalog.get(id);if(definition!=null)wearables.put(slot,definition);});
-                    selections.put(actor,new Selection(prefix,suffix,TitleColors.get().forWorn(prefix.isEmpty()?null:selected.prefix(),suffix.isEmpty()?null:selected.suffix()),outfit,Map.copyOf(wearables)));
+                    String chatMark = !prefix.isEmpty() && "eternia:title/rank_founder".equals(selected.prefix()) ? "founder" : null;
+                    selections.put(actor,new Selection(prefix,suffix,TitleColors.get().forWorn(prefix.isEmpty()?null:selected.prefix(),suffix.isEmpty()?null:selected.suffix()),chatMark,outfit,Map.copyOf(wearables)));
                 } catch(RuntimeException failure) {
                     String status="Collection asset unavailable: "+safe(failure.getMessage());
                     statuses.put(actor,status);if(!status.equals(logged.put(actor,status)))plugin.getLogger().atWarning().log("Collection look for %s could not be read: %s",actor,safe(failure.getMessage()));
@@ -240,7 +241,7 @@ public final class CollectionRuntime implements AutoCloseable {
 
     private void applyAppearance(PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store,Selection selection) {
         UUID actor=player.getUuid();var component=store.getComponent(ref,PlayerSkinComponent.getComponentType());
-        if(selection==null)looks.remove(actor);else looks.put(actor,new TitleLook(selection.prefix,selection.suffix,selection.colour));
+        if(selection==null)looks.remove(actor);else looks.put(actor,new TitleLook(selection.prefix,selection.suffix,selection.colour,selection.chatMark));
         String name = selection == null ? player.getUsername()
             : (selection.prefix + " " + player.getUsername() + " " + selection.suffix).strip().replaceAll(" {2,}", " ");
         String previousName = displayNames.put(actor, name);
@@ -459,7 +460,7 @@ public final class CollectionRuntime implements AutoCloseable {
         displayNames.clear();looks.clear();statuses.clear();skinless.clear();logged.clear();
     }
     private static String safe(String text){return text==null?"Invalid content":text.length()>180?text.substring(0,180):text;}
-    private record Selection(String prefix,String suffix,String colour,Map<String,String> outfit,Map<String,CollectionService.Definition> wearables){}
+    private record Selection(String prefix,String suffix,String colour,String chatMark,Map<String,String> outfit,Map<String,CollectionService.Definition> wearables){}
     private record Property(UUID id,HousingService.ClaimLocation location){}
     private record PetPlan(CollectionService.Pet pet,CollectionService.Definition definition,Property property){}
     static final class Appearance {

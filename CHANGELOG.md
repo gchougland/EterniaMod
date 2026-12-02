@@ -4,6 +4,8 @@
 
 ### Added
 
+- Wearing the Founder title shows its badge beside your name in chat.
+
 - New housing worlds can use a landscape of oak woods, hills and rivers. Claim land in the woods and hills. River hexagons stay wild.
 
 - Added a small Hatworm companion that wears a top hat and slithers beside you.

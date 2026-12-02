@@ -57,11 +57,12 @@ public final class ChatFormat {
         return inline(collections == null ? player.getUsername() : collections.displayName(player));
     }
 
-    /**
-     * The mark drawn before the sender's name in the dock, as the art name after {@code Chat/Rank_}, or null for none.
-     * Nobody has a rank yet: this is where one is chosen when ranks arrive.
-     */
-    public static String rank(PlayerRef player) { return null; }
+    /** The chat artwork for the sender's equipped title. */
+    public static String rank(PlayerRef player) {
+        var plugin = EterniaModPlugin.get();
+        var collections = plugin == null ? null : plugin.getCollectionRuntime();
+        return collections == null ? null : collections.look(player.getUuid()).chatMark();
+    }
 
     /** A feedback line for the player. */
     public static Message note(Message body) { return body.color(NOTE_COLOR); }
