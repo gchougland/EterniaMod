@@ -51,6 +51,10 @@ class PremiumShopSnapshotTest {
         services.ownership().grant(new OwnershipService.GrantRequest("rank-reward", Owner.player(rankOwner),
             benefit.contentId(), benefit.kind(), 1, null));
         assertTrue(PremiumShopSnapshot.load(services, rankOwner).owned().contains(pet.id()));
+        services.ownership().reserve(Owner.player(rankOwner), benefit.contentId(), 1, "reserved-pet");
+        assertFalse(PremiumShopSnapshot.load(services, rankOwner).owned().contains(pet.id()));
+        assertFalse(services.premium().alreadyOwned(rankOwner, pet));
+        assertTrue(PremiumShopSnapshot.load(services, actor).owned().contains(pet.id()));
     }
     private static final class RefreshFailureStore implements TransactionalStore {
         private final InMemoryStore delegate=new InMemoryStore();private final AtomicBoolean failNextCatalogRead=new AtomicBoolean();boolean failAfterOrder;

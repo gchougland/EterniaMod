@@ -27,7 +27,17 @@ public final class OwnershipService extends DomainSupport {
     }
     public boolean owns(Owner owner,String contentId) { return store.transaction(tx->ownsIn(tx,owner,contentId)); }
     boolean ownsIn(TransactionalStore.Transaction tx,Owner owner,String contentId) {
-        return tx.scan("grant").stream().anyMatch(r->matches(r,owner,contentId)&&active(r)&&( !r.value("kind").equals(Kind.QUANTITY.name())||r.number("available")>0));
+        return tx.scan("grant").stream().anyMatch(r->matches(r,owner,contentId)&&usable(r));
+    }
+    Set<String> ownedContentIn(TransactionalStore.Transaction tx, Owner owner) {
+        var content = new HashSet<String>();
+        for (var row : tx.scan("grant")) {
+            if (row.value("owner").equals(owner.key()) && usable(row)) content.add(row.value("content"));
+        }
+        return content;
+    }
+    private boolean usable(TransactionalStore.Row row) {
+        return active(row) && (!row.value("kind").equals(Kind.QUANTITY.name()) || row.number("available") > 0);
     }
     /** Content ids starting with {@code prefix} that the owner holds an active (unrevoked, unexpired) grant of, from one scan. */
     Set<String> activeContentIn(TransactionalStore.Transaction tx,Owner owner,String prefix) {

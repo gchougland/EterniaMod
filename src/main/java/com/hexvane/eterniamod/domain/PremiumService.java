@@ -75,13 +75,24 @@ public final class PremiumService extends DomainSupport {
     public List<Item> items(){return store.transaction(PremiumService::latestIn);}
     private static List<Item> latestIn(TransactionalStore.Transaction tx){var latest=new TreeMap<String,Item>();for(var r:tx.scan("premium_item")){Item i=decode(r);latest.merge(i.id(),i,(a,b)->a.revision()>b.revision()?a:b);}return List.copyOf(latest.values());}
     public boolean alreadyOwned(UUID player,Item item){return store.transaction(tx->owned(tx,player,item));}
+    public Set<String> ownedListings(UUID player, List<Item> items) {
+        return store.transaction(tx -> {
+            var content = ownership.ownedContentIn(tx, Owner.player(player));
+            var listings = new HashSet<String>();
+            for (var item : items) if (owned(item, content::contains)) listings.add(item.id());
+            return Set.copyOf(listings);
+        });
+    }
     private boolean owned(TransactionalStore.Transaction tx, UUID player, Item item) {
         Owner owner = Owner.player(player);
+        return owned(item, id -> ownership.ownsIn(tx, owner, id));
+    }
+    private static boolean owned(Item item, java.util.function.Predicate<String> ownsContent) {
         return item.benefits().stream().allMatch(benefit -> {
             // Companions use quantity grants to create individual pets in the collection.
             boolean repeatable = benefit.kind() == OwnershipService.Kind.QUANTITY
                 && !benefit.contentId().startsWith("eternia:pet/");
-            return !repeatable && ownership.ownsIn(tx, owner, benefit.contentId());
+            return !repeatable && ownsContent.test(benefit.contentId());
         });
     }
     /** Expected price/revision comes from the server-rendered confirmation; never from a client price field. */
