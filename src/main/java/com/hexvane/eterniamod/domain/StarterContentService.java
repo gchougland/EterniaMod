@@ -16,12 +16,12 @@ public final class StarterContentService extends DomainSupport {
     /** The free starter items before an admin changes anything. */
     public static final List<String> DEFAULTS = List.of(
         "eternia:house/darkwood_cabin", "eternia:house/lightwood_cabin", "eternia:house/log_cabin",
-        "eternia:prop/aqua_lamp", "eternia:prop/station_miner", "eternia:prop/station_farmer");
+        "eternia:prop/aqua_lamp", "eternia:prop/station_miner", "eternia:prop/station_farmer", "eternia:prop/log_cabin_porch");
     /**
      * Defaults added after servers had already written theirs: each is made free once on such a server too, then left
      * to the admins like the rest. Marker row per item.
      */
-    static final List<String> ADDED_LATER = List.of("eternia:prop/station_farmer");
+    static final List<String> ADDED_LATER = List.of("eternia:prop/station_farmer", "eternia:prop/log_cabin_porch");
 
     StarterContentService(TransactionalStore store, Clock clock, Supplier<UUID> ids) { super(store, clock, ids); }
 

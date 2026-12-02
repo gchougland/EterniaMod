@@ -25,6 +25,9 @@ class AdditionPlacementTest {
             PrefabRotation.fromRotation(rotations[i]).rotate(target);
             target.add(origin);
             var facing = rotations[(i+1)%4];
+            assertEquals(target,house.nearbySocket("porch",origin,rotations[i],new Vector3i(target).add(2,1,0)));
+            assertNull(house.nearbySocket("porch",origin,rotations[i],new Vector3i(target).add(4,0,0)));
+            assertNull(house.nearbySocket("shed",origin,rotations[i],target));
             assertNull(house.socketProblem("porch",origin,rotations[i],target,facing));
             assertEquals("additionSocket",house.socketProblem("porch",origin,rotations[i],target,rotations[i]));
             assertEquals("additionSocket",house.socketProblem("porch",origin,rotations[i],new Vector3i(target).add(0,1,0),facing));

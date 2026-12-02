@@ -36,7 +36,9 @@ Uploads use `ETERNIA_WEBSITE_URL` and `ETERNIA_BRIDGE_TOKEN`, sent as `Authoriza
 
 A native house definition can include an optional `additionSockets` array. Each entry names an addition by its prop catalog ID, gives the addition prefab's origin in the unrotated house's local block coordinates, and sets its rotation relative to the house. For example, `{"addition":"front_porch","origin":[0,0,6],"rotationYaw":"None"}` accepts that porch at the given origin. Use coordinates measured on the actual house and addition prefabs. The example does not define a bundled porch.
 
-Rotating or relocating the house rotates or moves its attachment points with it. The placed addition must meet the house footprint, clear obstacles, and fit the plot. Only one addition may occupy a point. List compatible alternatives at the same origin if players may choose between them. An empty array disallows additions. Omitting the field preserves free placement against the house. The current placement tool requires the player to aim and rotate into position.
+Rotating or relocating the house rotates or moves its attachment points with it. The placed addition must meet the house footprint, clear obstacles, and fit the plot. Only one addition may occupy a point. List compatible alternatives at the same origin if players may choose between them. An empty array disallows additions. Omitting the field preserves free placement against the house. A carried addition lines up with the nearest matching attachment point within three blocks of its aimed origin. The player can turn it with R before placing. The bundled Log Cabin Porch attaches at the front door of the Log Cabin. It uses hardwood planks flush with the threshold, darkwood rails, a single lantern and three steps facing the yard. The middle stays clear for players entering the house. The porch is included once in the starter collection unless an operator has disabled it. Rebuild the finalized prefab with `node scripts/build-log-cabin-porch.mjs`.
+
+![Log Cabin with the porch attached, seen from both sides of the entrance](log-cabin-porch.png)
 
 ### Website workshop
 

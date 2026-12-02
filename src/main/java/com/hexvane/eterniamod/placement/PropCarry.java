@@ -129,6 +129,17 @@ public final class PropCarry {
         if (aim != null) {
             Vector3i sign = new Vector3i(aim.floor.x, aim.floor.y + com.hexvane.eterniamod.EterniaModConstants.PLOT_SIGN_BLOCK_Y_ABOVE_LOGICAL_ANCHOR, aim.floor.z);
             var anchor = clearOfWall(centred(sign, session, def, buffer), aim, session, def, buffer);
+            if ("addition".equals(def.getCategory())) {
+                var plot = plot(session);
+                var house = plot == null ? null : plot.getBuilding();
+                var style = house == null ? null : plugin.getBuildingCatalog().get(house.getBuildingId());
+                if (style != null) {
+                    var origin = def.resolvePrefabAnchorWorld(anchor,session.getPrefabYaw());
+                    var snap = style.nearbySocket(def.getId(),new Vector3i(house.getAnchorX(),house.getAnchorY(),house.getAnchorZ()),
+                        house.resolveRotationYaw(),origin);
+                    if (snap != null) anchor.add(snap.sub(origin));
+                }
+            }
             session.setAnchor(anchor);
             if (HexPlacement.isGenerator(def)) {
                 var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(session.getWorld(), plugin);

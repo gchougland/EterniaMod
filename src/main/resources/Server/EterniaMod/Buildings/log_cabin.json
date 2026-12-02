@@ -13,5 +13,16 @@
     0
   ],
   "rotationYaw": "None",
-  "housingKind": "personal"
+  "housingKind": "personal",
+  "additionSockets": [
+    {
+      "addition": "log_cabin_porch",
+      "origin": [
+        6,
+        0,
+        0
+      ],
+      "rotationYaw": "None"
+    }
+  ]
 }

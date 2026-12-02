@@ -32,6 +32,28 @@ public final class BuildingDefinition {
     private AdditionSocket[] additionSockets;
     public boolean hasAdditionSockets() { return additionSockets != null; }
 
+    /** Point the kit at the doorstep to line it up. Rotation stays under the player's control. */
+    @Nullable
+    public Vector3i nearbySocket(String addition, Vector3i house, Rotation houseYaw, Vector3i aim) {
+        if (additionSockets == null) return null;
+        Vector3i nearest = null;
+        long best = 10; // Up to three blocks from the aimed prefab origin.
+        for (var socket : additionSockets) {
+            if (!addition.equals(socket.addition())) continue;
+            var target = socketWorld(socket,house,houseYaw);
+            long distance = target.distanceSquared(aim);
+            if (distance < best) { best = distance; nearest = target; }
+        }
+        return nearest;
+    }
+
+    private static Vector3i socketWorld(AdditionSocket socket, Vector3i house, Rotation houseYaw) {
+        int[] p = socket.origin();
+        var offset = new Vector3i(p[0], p[1], p[2]);
+        PrefabRotation.fromRotation(houseYaw).rotate(offset);
+        return offset.add(house);
+    }
+
     @Nullable
     public String socketProblem(String addition, Vector3i house, Rotation houseYaw, Vector3i anchor, Rotation additionYaw) {
         if (additionSockets == null) return null; // Older houses use the contact rule alone.
@@ -39,10 +61,7 @@ public final class BuildingDefinition {
         for (var socket : additionSockets) {
             if (!addition.equals(socket.addition())) continue;
             compatible = true;
-            int[] p = socket.origin();
-            var worldOffset = new Vector3i(p[0], p[1], p[2]);
-            PrefabRotation.fromRotation(houseYaw).rotate(worldOffset);
-            if (!worldOffset.add(house).equals(anchor)) continue;
+            if (!socketWorld(socket,house,houseYaw).equals(anchor)) continue;
             if ((houseYaw.getDegrees() + socket.rotationYaw().getDegrees()) % 360 == additionYaw.getDegrees()) return null;
         }
         return compatible ? "additionSocket" : "additionIncompatible";
