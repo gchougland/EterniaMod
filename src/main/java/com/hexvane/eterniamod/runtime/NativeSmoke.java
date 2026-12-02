@@ -106,6 +106,10 @@ public final class NativeSmoke {
             loads.clear();for(int x=-1;x<=8;x++)for(int z=-1;z<=5;z++)for(int sy=0;sy<NativeSnapshotStore.MAX_Y/ChunkUtil.SIZE;sy++)loads.add(world.getChunkStore().getChunkSectionReferenceAsync(x,sy,z,com.hypixel.hytale.server.core.universe.world.storage.GetChunkFlags.SET_TICKING));
             CompletableFuture.allOf(loads.toArray(CompletableFuture[]::new)).join();
             com.hexvane.eterniamod.setup.NativeHubSpawnsSmoke.globalRoute(plugin,world);
+            if ("house-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                NativeHouseGroundSmoke.run(plugin, world);
+                return;
+            }
             if ("prop-roundtrip".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 propRoundTrip(plugin, world);
                 return;
