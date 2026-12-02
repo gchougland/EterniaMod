@@ -33,6 +33,27 @@ class HexCommitTest {
 
     private final EterniaServices services = new EterniaServices(new InMemoryStore(), Clock.systemUTC(), UUID::randomUUID);
 
+    @Test void replayAndOwnerLookupsRemainAvailableWhileStorageIsBusy() throws Exception {
+        var storage = new InMemoryStore();
+        var housing = new EterniaServices(storage, Clock.systemUTC(), UUID::randomUUID).housing();
+        var owner = Owner.player(UUID.randomUUID());
+        var other = Owner.player(UUID.randomUUID());
+        var operation = UUID.randomUUID();
+        var property = UUID.randomUUID();
+        var claim = housing.claimCells(owner, property, operation, null,
+            HousingService.ClaimLocation.ofCells("housing", PlotCells.of(L, Set.of(HOME)), HousingService.ClaimScope.PUBLIC, null, false),
+            HexClaimRules.Candidate.of(HexClaimRules.Kind.PUBLIC, false), CONTEXT, owner);
+        assertTrue(claim.ok());
+        synchronized (storage) {
+            java.util.concurrent.CompletableFuture.runAsync(() -> {
+                assertEquals(property, housing.hexPropertyIdForOperationNow(operation).orElseThrow());
+                assertEquals(claim.slot(), housing.byOperationNow(owner, operation).orElseThrow());
+                assertTrue(housing.byOperationNow(other, operation).isEmpty());
+                assertTrue(housing.hexPropertyIdForOperationNow(UUID.randomUUID()).isEmpty());
+            }).get(3, java.util.concurrent.TimeUnit.SECONDS);
+        }
+    }
+
     @Test void kindsMapToClaimScopes() {
         for (var kind : HexClaimRules.Kind.values()) assertEquals(kind, HexClaimCheck.kind(NativeClaimCoordinator.scope(kind)));
     }

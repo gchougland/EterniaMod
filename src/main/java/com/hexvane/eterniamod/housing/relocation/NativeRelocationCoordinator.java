@@ -39,7 +39,7 @@ public final class NativeRelocationCoordinator {
     }
     /** Explicit admin recovery of an interrupted source pack. Restores verified source custody before releasing its move credit. */
     public void recoverPackToSource(World world,Owner owner,UUID operation) {
-        var services=plugin.getServices();var slot=services.housing().byOperation(owner,operation).orElseThrow();var op=services.journal().find(operation).orElseThrow();
+        var services=plugin.getServices();var slot=services.housing().byOperationNow(owner,operation).orElseThrow();var op=services.journal().find(operation).orElseThrow();
         if(slot.state()!=HousingService.State.MOVING||!slot.operationId().equals(operation)||!Set.of("MOVE","FORCED_RETURN").contains(op.kind()))throw new IllegalStateException("Only an interrupted source pack can use this recovery");
         try {
             var store=snapshots();var manifest=BsonDocument.parse(new String(store.files().read(new SnapshotFiles.Saved(op.snapshotRef(),op.snapshotHash())),StandardCharsets.UTF_8));
@@ -463,7 +463,7 @@ public final class NativeRelocationCoordinator {
     }
     /** Restore centers retained or larger dimensions and translates the complete change set to the selected ground elevation. */
     public void restore(World world,UUID actor,Owner owner,UUID operation,PlotRect destination,int groundY,HousingRules.Scope scope,boolean paid) {
-        var services=plugin.getServices();var slot=services.housing().byOperation(owner,operation).orElseThrow();
+        var services=plugin.getServices();var slot=services.housing().byOperationNow(owner,operation).orElseThrow();
         if(slot.state()!=HousingService.State.PACKED||!slot.operationId().equals(operation))throw new IllegalStateException("No matching packed plot");
         if(!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty())throw new IllegalStateException("Recover the interrupted public road before restoring a plot in this world");
         if(com.hexvane.eterniamod.guildroads.GuildRoads.roadRects(world.getName()).stream().anyMatch(r->r.overlaps(destination)))throw new IllegalStateException("Remove the intersecting guild road segment before restoring a plot here; rebuild it after the claim");
@@ -592,7 +592,7 @@ public final class NativeRelocationCoordinator {
 
     public void restoreCells(World world, UUID actor, Owner owner, UUID operation, PlotCells destination,
                              int groundY, HousingRules.Scope scope, PackedImages prepared) {
-        var services=plugin.getServices();var slot=services.housing().byOperation(owner,operation).orElseThrow();
+        var services=plugin.getServices();var slot=services.housing().byOperationNow(owner,operation).orElseThrow();
         if(slot.state()!=HousingService.State.PACKED||!slot.operationId().equals(operation))throw new IllegalStateException("No matching packed plot");
         if(!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty())throw new IllegalStateException("Recover the interrupted public road before restoring a plot in this world");
         var lattice=destination.lattice();

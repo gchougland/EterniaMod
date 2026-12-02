@@ -178,6 +178,18 @@ public final class HousingService extends DomainSupport {
     /** Every plot an owner holds with where each stands, oldest first. */
     public List<Property> properties(Owner owner){return store.transaction(tx->ownerRowsIn(tx,owner).stream().map(HousingService::property).toList());}
     public List<Property> properties(){return store.transaction(tx->tx.scan("housing_slot").stream().map(HousingService::property).toList());}
+    /** Look up the current plot for a claim or move from committed housing rows, without opening storage. */
+    private Optional<TransactionalStore.Row> operationRowNow(UUID operationId) {
+        String operation = operationId.toString();
+        return reservedGround.get().stream().filter(row -> operation.equals(row.value("operation"))).findFirst();
+    }
+    public Optional<UUID> hexPropertyIdForOperationNow(UUID operationId) {
+        return operationRowNow(operationId).filter(row -> !row.value("world").isEmpty() && !row.value("cells").isEmpty())
+            .map(row -> UUID.fromString(row.value("property")));
+    }
+    public Optional<Slot> byOperationNow(Owner owner, UUID operationId) {
+        return operationRowNow(operationId).filter(row -> owner.key().equals(ownerKey(row))).map(HousingService::slot);
+    }
     /** Where the owner's home plot stands, when it stands anywhere. */
     public Optional<ClaimLocation> homeLocation(Owner owner) { return store.transaction(tx->ownerRowsIn(tx,owner).stream().filter(r->!r.value("world").isEmpty()).findFirst().map(HousingService::location)); }
     /** The owner's plot that operation {@code operationId} works on (a move, pack or restore). */

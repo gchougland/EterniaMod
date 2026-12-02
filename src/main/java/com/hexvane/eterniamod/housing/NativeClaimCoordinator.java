@@ -338,8 +338,8 @@ public final class NativeClaimCoordinator {
         var scope=scope(kind);boolean paid=paidFor(kind,cells.size());
         var services=plugin.getServices();var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
         // Replay: the same operation already reserved (a retry after a lost reply) only needs its native tail.
-        var replay=services.housing().properties().stream().filter(p->p.slot().operationId().equals(operation)&&p.location()!=null&&p.location().isHex()).findFirst();
-        UUID property=replay.map(p->p.slot().propertyId()).orElseGet(()->preferred!=null?preferred:UUID.randomUUID());
+        var replay=services.housing().hexPropertyIdForOperationNow(operation);
+        UUID property=replay.orElseGet(()->preferred!=null?preferred:UUID.randomUUID());
         if(replay.isEmpty()) {
             var eligibility=ClaimEligibility.load(services,actor,scope,paid,packedOperation);
             if(packedOperation!=null && eligibility.slot()==null)return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.CHANGED));
