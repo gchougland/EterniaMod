@@ -56,7 +56,9 @@ House walls, roof overhangs, foundations, and additions must be at least five bl
 
 ## Claim eligibility
 
-One personal housing slot is allowed per account and one guild root slot per guild. The slot remains occupied across active, packed, moving and restoring states; it is not freed by packing the property. Claim-token reissue while packed resumes that same property/relocation operation and cannot create another fresh claim. Claim tokens are account- or guild-bound handles to durable eligibility, not tradable deeds that can mint additional plots. The personal primary house must be player-owned. An upgraded size is an entitlement attached to the owner, not a special unrestricted placement tool.
+Under Prowl's November 19 plot rules, a player can hold five personal plots and a guild can hold two guild plots. The first plot of each kind is free. Each additional personal plot costs 1,500 Crowns and the second guild plot costs 2,500 guild Crowns. A matching rank voucher pays for one eligible claim within those limits. The bundled allowances and prices are in `Server/EterniaMod/Housing/HexPlots.json`.
+
+Each property occupies its slot while active, packed, moving or restoring. Reissuing a claim token for a packed property resumes its relocation. Claim tokens are bound to the eligible account or guild. The personal primary house belongs to the player, and an upgraded size is an entitlement attached to its owner.
 
 All claims require the housing world, a loaded and valid build region, no overlap with other plots/reservations, a supported footprint, entitlement to the tier, and a usable area for a compatible house. Public portal footprints and their arrival-clearance reservations cannot be claimed; the explicit public-road easement is the allowed infrastructure overlap. Show road and setback exclusions before confirmation.
 
