@@ -216,4 +216,15 @@ class DomainInvariantTest {
         services.housing().updateBuildingPresent(property.propertyId(),false);assertThrows(DomainException.class,()->services.market().buy(buyer,listing.id(),1,listing.revision(),"purchase"));
         assertEquals(100,services.economy().balance(Owner.player(buyer)).available());assertEquals(3,services.escrow().find(escrow).orElseThrow().remaining());assertTrue(services.escrow().deliveries(Owner.player(buyer)).isEmpty());
     }
+    @Test void shopCheckoutRequiresTheWorldContainingTheQuotedHouse() {
+        UUID seller = account("Seller"), buyer = account("Buyer");
+        home(seller, 0);
+        coins(buyer, 100);
+        var listing = services.market().list(seller, item(seller, 3, true), 10, "listing");
+        assertThrows(DomainException.class, () -> services.market().buyAtShop(buyer, listing.id(), 1, listing.revision(), "purchase", "other"));
+        assertEquals(100, services.economy().balance(Owner.player(buyer)).available());
+        var order = services.market().buyAtShop(buyer, listing.id(), 1, listing.revision(), "purchase", "housing");
+        assertEquals(order, services.market().buyAtShop(buyer, listing.id(), 1, listing.revision(), "purchase", "housing"));
+        assertEquals(90, services.economy().balance(Owner.player(buyer)).available());
+    }
 }

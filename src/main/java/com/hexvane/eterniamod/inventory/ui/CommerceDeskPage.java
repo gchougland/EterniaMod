@@ -72,7 +72,7 @@ public final class CommerceDeskPage extends EterniaInteractiveCustomUIPage<Comme
             if(route.startsWith("trade_view:")){mode=Mode.TRADE;focus=route.substring(11);one="";selected.clear();page=0;refresh(ref,store,"");return;}
             Draft draft=draft();
             if(Set.of("mail_send","listing_publish","buy","trade_confirm","trade_offer","trade_cancel").contains(route)||route.startsWith("listing_cancel:")){
-                if(route.equals("buy"))NativeShopTravel.requireAtShop(plugin,ref,store,playerRef,focus);
+                if(route.equals("buy"))NativeShopTravel.requireAtShop(plugin,ref,store,playerRef,view.quote);
                 var evidence=new ArrayList<Entry>();for(var entry:view.entries)if(entry.route.isEmpty()||Set.of("mail_send","trade_offer").contains(route)&&entry.route.startsWith("select:")&&draft.selected.contains(entry.route.substring(7))||entry.route.equals(route)&&route.startsWith("listing_cancel:"))evidence.add(Entry.info(entry.text).item(entry.itemId).price(entry.coins,entry.perItem));
                 if(route.equals("buy")&&view.quote!=null)evidence.add(Entry.info("Total purchase price").price(Math.multiplyExact(positive(draft.one),view.quote.unitPrice()),false));
                 if(route.equals("listing_publish"))evidence.add(Entry.info("Listing price").price(positive(draft.one),true));
@@ -86,17 +86,39 @@ public final class CommerceDeskPage extends EterniaInteractiveCustomUIPage<Comme
     private Draft draft(){return new Draft(mode,focus,one.trim(),two,three,List.copyOf(selected));}
     private void perform(Ref<EntityStore> ref,Store<EntityStore> store,String route,Draft draft,MarketService.Listing quote,TradeService.Trade trade){
         String id=receipt(route,draft);
-        if(route.equals("deposit")||route.startsWith("delivery:")||route.equals("buy")){
+        if (route.equals("buy")) {
+            if (quote == null) throw new IllegalStateException("Refresh the shop quote first.");
+            NativeShopTravel.requireAtShop(plugin, ref, store, playerRef, quote);
+            long quantity = positive(draft.one);
+            var world = store.getExternalData().getWorld();
+            String worldName = world.getName();
+            busy = true;
+            long expected = ++generation;
+            rebuild();
+            SocialUiBootstrap.supply(services, () -> services.market().buyAtShop(actor, quote.id(), quantity, quote.revision(), id, worldName))
+                .whenCompleteAsync((purchase, failure) -> {
+                    if (!current(ref, store) || generation != expected) return;
+                    busy = false;
+                    if (failure != null) { notice(failure); return; }
+                    mode = Mode.DELIVERIES;
+                    focus = "";
+                    selected.clear();
+                    receiptSignature = "";
+                    try {
+                        boolean delivered = plugin.getItemEscrow().claim(ref, store, playerRef, purchase.deliveryId());
+                        refresh(ref, store, delivered ? "Purchase complete. Items are in your inventory." : "Purchase complete. Make room, then collect it from Deliveries.");
+                    } catch (RuntimeException deliveryFailure) {
+                        refresh(ref, store, "Purchase complete. Check Deliveries for your items.");
+                    }
+                }, world);
+            return;
+        }
+        if(route.equals("deposit")||route.startsWith("delivery:")){
             busy=true;generation++;rebuild();
             try{
                 String notice;
                 if(route.equals("deposit")){plugin.getItemEscrow().depositHand(ref,store,playerRef);notice="Held stack saved. It can now be listed, mailed, traded, or withdrawn.";}
-                else if(route.startsWith("delivery:")){boolean delivered=plugin.getItemEscrow().claim(ref,store,playerRef,route.substring(9));notice=delivered?"Items delivered to your inventory.":"Make room in your inventory; the delivery remains saved.";}
-                else{
-                    if(quote==null)throw new IllegalStateException("Refresh the shop quote first.");NativeShopTravel.requireAtShop(plugin,ref,store,playerRef,quote.id());
-                    var purchase=services.market().buy(actor,quote.id(),positive(draft.one),quote.revision(),id);mode=Mode.DELIVERIES;focus="";selected.clear();
-                    boolean delivered=plugin.getItemEscrow().claim(ref,store,playerRef,purchase.deliveryId());notice=delivered?"Purchase complete. Items are in your inventory.":"Purchase complete. Make room, then collect it from Deliveries.";
-                }
+                else {boolean delivered=plugin.getItemEscrow().claim(ref,store,playerRef,route.substring(9));notice=delivered?"Items delivered to your inventory.":"Make room in your inventory; the delivery remains saved.";}
                 receiptSignature="";busy=false;refresh(ref,store,notice);
             }catch(RuntimeException failure){busy=false;notice(failure);}return;
         }

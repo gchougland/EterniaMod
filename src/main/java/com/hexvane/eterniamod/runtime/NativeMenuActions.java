@@ -54,9 +54,26 @@ public final class NativeMenuActions implements SocialUiActions {
         CommerceDeskPage.open(plugin,ref,store,player,CommerceDeskPage.Mode.MAIL,"",recipient,subject,body);return Result.openedPage();
     }
     @Override public Result visitShop(String listingId,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
-        try{NativeShopTravel.requireAtShop(plugin,ref,store,player,listingId);CommerceDeskPage.open(plugin,ref,store,player,CommerceDeskPage.Mode.BUY,listingId,"1","","");return Result.openedPage();}catch(RuntimeException ignored){}
         var component=store.getComponent(ref,Player.getComponentType());var origin=component==null?null:component.getPageManager().getCustomPage();
-        try{NativeShopTravel.visit(plugin,player,listingId).whenComplete((arrived,failure)->{
+        var sourceWorld = store.getExternalData().getWorld();
+        NativeShopTravel.loadShop(plugin, listingId).thenAcceptAsync(shop -> {
+            if (!ref.isValid() || component == null || component.getPageManager().getCustomPage() != origin) return;
+            try {
+                NativeShopTravel.requireAtShop(plugin, ref, store, player, shop.listing());
+            } catch (IllegalStateException away) {
+                travelToShop(shop, player, listingId, origin);
+                return;
+            }
+            CommerceDeskPage.open(plugin,ref,store,player,CommerceDeskPage.Mode.BUY,listingId,"1","","");
+        }, sourceWorld).exceptionally(error -> {
+            player.sendMessage(Message.raw("That shop is unavailable. Refresh the directory and try again."));
+            return null;
+        });
+        return Result.notice("Checking the seller's shop entrance…");
+    }
+    private void travelToShop(NativeShopTravel.Shop shop, PlayerRef player, String listingId,
+                              com.hypixel.hytale.server.core.entity.entities.player.pages.CustomUIPage origin) {
+        NativeShopTravel.visit(plugin,player,shop).whenComplete((arrived,failure)->{
             var current=player.getReference();if(current==null||!current.isValid())return;var currentStore=current.getStore();
             try{currentStore.getExternalData().getWorld().execute(()->{
                 if(!current.isValid())return;var playerComponent=currentStore.getComponent(current,Player.getComponentType());
@@ -65,7 +82,6 @@ public final class NativeMenuActions implements SocialUiActions {
                 if(playerComponent!=null&&playerComponent.getPageManager().getCustomPage()==origin&&origin!=null)CommerceDeskPage.open(plugin,current,currentStore,player,CommerceDeskPage.Mode.BUY,listingId,"1","","");
                 else player.sendMessage(Message.raw("You arrived at the shop. Open Player shops and select this listing to purchase here."));
             });}catch(RuntimeException ignored){}
-        });return Result.notice("Travelling to the seller's checked shop entrance…");}
-        catch(RuntimeException failure){return Result.notice(failure.getMessage());}
+        });
     }
 }

@@ -36,65 +36,82 @@ public final class NativeShopTravel {
         plugin.getTravel().returnFromShop(player,visit.originWorld,new Vector3d(visit.origin)).thenAccept(ok->{if(ok)guests.remove(player.getUuid(),visit);else player.sendMessage(com.hypixel.hytale.server.core.Message.raw("The return point is obstructed. Your shop doors remain usable; try returning after the obstruction is cleared."));});
     }
     private record Destination(MarketService.Listing listing,World world,HubPlotRecord plot,Vector3d point){}
-    public static MarketService.Listing requireAtShop(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef buyer,String listingId){
+    public record Shop(MarketService.Listing listing, String world) {}
+
+    public static CompletableFuture<Shop> loadShop(EterniaModPlugin plugin, String id) {
+        var services = plugin.getServices();
+        return com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(services, () -> services.batch(() -> {
+            var listing = services.market().findActive(id).orElseThrow(() -> new IllegalStateException("This listing is no longer available."));
+            var property = services.housing().homeProperty(Owner.player(listing.seller())).orElseThrow();
+            var home = property.slot();
+            var location = property.location();
+            if (!home.propertyId().equals(listing.propertyId()) || home.state() != HousingService.State.ACTIVE
+                || location == null || !location.buildingPresent()) throw new IllegalStateException("The seller's house is currently unavailable.");
+            return new Shop(listing, location.worldId());
+        }));
+    }
+
+    public static void requireAtShop(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef buyer,MarketService.Listing listing){
         store.assertThread();var identity=store.getComponent(ref,PlayerRef.getComponentType());if(identity==null||!identity.getUuid().equals(buyer.getUuid()))throw new IllegalStateException("Player location is unavailable.");
-        var listing=listing(plugin,listingId);var world=store.getExternalData().getWorld();var destination=destination(plugin,listing,world);
+        var world=store.getExternalData().getWorld();var destination=destination(plugin,listing,world);
         var position=store.getComponent(ref,TransformComponent.getComponentType());
         if(position==null||!destination.plot.containsColumn((int)Math.floor(position.getPosition().x),(int)Math.floor(position.getPosition().z))||position.getPosition().distanceSquared(destination.point)>144)
             throw new IllegalStateException("Visit this house's shop entrance before purchasing.");
-        return listing;
     }
-    public static CompletableFuture<Boolean> visit(EterniaModPlugin plugin,PlayerRef buyer,String listingId){
+    public static CompletableFuture<Boolean> visit(EterniaModPlugin plugin,PlayerRef buyer,Shop shop){
         var sourceRef=buyer.getReference();if(sourceRef==null||!sourceRef.isValid())return CompletableFuture.completedFuture(false);
         var source=sourceRef.getStore();source.assertThread();
         var originTransform=source.getComponent(sourceRef,TransformComponent.getComponentType());if(originTransform==null)return CompletableFuture.completedFuture(false);
-        String originWorld=source.getExternalData().getWorld().getName();Vector3d origin=new Vector3d(originTransform.getPosition());
-        if(!plugin.getTravel().canUseTravel(sourceRef,source,buyer.getUuid()))throw new IllegalStateException("Visit player shops from the hub, a public portal, or an unlocked home teleporter.");
-        var listing=listing(plugin,listingId);var location=plugin.getServices().housing().homeLocation(Owner.player(listing.seller())).orElseThrow();World target=Universe.get().getWorld(location.worldId());
+        World sourceWorld = source.getExternalData().getWorld();
+        String originWorld=sourceWorld.getName();Vector3d origin=new Vector3d(originTransform.getPosition());
+        var listing=shop.listing();World target=Universe.get().getWorld(shop.world());
         if(target==null)return CompletableFuture.completedFuture(false);
         var result=new CompletableFuture<Boolean>();if(visits.putIfAbsent(buyer.getUuid(),result)!=null)throw new IllegalStateException("A shop visit is already in progress.");
-        result.orTimeout(12,TimeUnit.SECONDS).whenComplete((value,error)->visits.remove(buyer.getUuid(),result));target.execute(()->{
+        result.orTimeout(12,TimeUnit.SECONDS).whenComplete((value,error)->visits.remove(buyer.getUuid(),result));plugin.getTravel().canUseTravelAsync(sourceRef,source,buyer.getUuid()).thenAcceptAsync(allowed -> {
             if(result.isDone())return;
+            if(!allowed){result.complete(false);return;}
             try{
-                var first=destination(plugin,listing(plugin,listingId),target);var p=first.point;
-                com.hexvane.eterniamod.runtime.TravelLanding.load(target,p,2).whenComplete((chunk,error)->target.execute(()->{
+                var first=destination(plugin,listing,target);var p=first.point;
+                com.hexvane.eterniamod.runtime.TravelLanding.load(target,p,2).thenCompose(chunk -> loadShop(plugin, listing.id())).whenComplete((currentShop,error)->target.execute(()->{
                     if(result.isDone())return;
-                    if(error!=null){result.complete(false);return;}
+                    if(error!=null || !currentShop.world().equals(shop.world()) || !currentShop.listing().propertyId().equals(listing.propertyId())){result.complete(false);return;}
                     try{
-                        var current=destination(plugin,listing(plugin,listingId),target);if(!current.plot.getPlotId().equals(first.plot.getPlotId())||current.point.distanceSquared(p)>0.01){result.complete(false);return;}
+                        var current=destination(plugin,listing,target);if(!current.plot.getPlotId().equals(first.plot.getPlotId())||current.point.distanceSquared(p)>0.01){result.complete(false);return;}
                         Vector3d safe=null;for(int radius=0;radius<=2&&safe==null;radius++)for(int dx=-radius;dx<=radius&&safe==null;dx++)for(int dz=-radius;dz<=radius&&safe==null;dz++){
                             int x=(int)Math.floor(p.x)+dx,y=(int)Math.floor(p.y),z=(int)Math.floor(p.z)+dz;
                             for(int dy:new int[]{0,1,-1,2,-2,3,-3})if(current.plot.containsColumn(x,z)&&safe(plugin,target,x,y+dy,z)){safe=new Vector3d(x+.5,y+dy,z+.5);break;}
                         }
-                        if(safe==null){result.complete(false);return;}Vector3d arrival=safe;var ref=buyer.getReference();if(ref==null||!ref.isValid()){result.complete(false);return;}
-                        var store=ref.getStore();store.getExternalData().getWorld().execute(()->{
-                            try{if(result.isDone())return;if(!ref.isValid()||!plugin.getTravel().canUseTravel(ref,store,buyer.getUuid())){result.complete(false);return;}
-                                guests.put(buyer.getUuid(),new Visit(current.plot.getPlotId(),target.getName(),originWorld,origin));
-                                store.putComponent(ref,Teleport.getComponentType(),Teleport.createForPlayer(target,arrival,new Rotation3f()));awaitArrival(plugin,buyer,listingId,target,result,25);
-                            }catch(RuntimeException failure){result.complete(false);}
+                        if(safe==null){result.complete(false);return;}
+                        Vector3d arrival=safe;
+                        sourceWorld.execute(() -> {
+                            if (result.isDone() || !sourceRef.isValid()) { result.complete(false); return; }
+                            plugin.getTravel().canUseTravelAsync(sourceRef,source,buyer.getUuid()).thenAccept(permitted -> {
+                                if (result.isDone()) return;
+                                if (!permitted || !sourceRef.isValid()) { result.complete(false); return; }
+                                source.putComponent(sourceRef,Teleport.getComponentType(),Teleport.createForPlayer(target,arrival,new Rotation3f()));
+                                guests.put(buyer.getUuid(),new Visit(listing.propertyId(),target.getName(),originWorld,origin));
+                                awaitArrival(plugin,buyer,listing,target,result,25);
+                            }).exceptionally(failure -> { result.completeExceptionally(failure); return null; });
                         });
                     }catch(RuntimeException failure){result.complete(false);}
                 }));
             }catch(RuntimeException failure){result.complete(false);}
-        });return result;
+        },target).exceptionally(failure -> { result.completeExceptionally(failure); return null; });return result;
     }
-    private static void awaitArrival(EterniaModPlugin plugin,PlayerRef buyer,String listingId,World target,CompletableFuture<Boolean> result,int remaining){
+    private static void awaitArrival(EterniaModPlugin plugin,PlayerRef buyer,MarketService.Listing listing,World target,CompletableFuture<Boolean> result,int remaining){
         if(result.isDone())return;if(remaining==0){result.complete(false);return;}
         HytaleServer.SCHEDULED_EXECUTOR.schedule(()->{
             var ref=buyer.getReference();if(ref==null||!ref.isValid()){result.complete(false);return;}var store=ref.getStore();
             try{store.getExternalData().getWorld().execute(()->{
                 if(!ref.isValid()){result.complete(false);return;}
                 if(store.getExternalData().getWorld()==target&&store.getComponent(ref,Teleport.getComponentType())==null){
-                    try{requireAtShop(plugin,ref,store,buyer,listingId);result.complete(true);}catch(RuntimeException failure){result.complete(false);}return;
-                }awaitArrival(plugin,buyer,listingId,target,result,remaining-1);
+                    try{requireAtShop(plugin,ref,store,buyer,listing);result.complete(true);}catch(RuntimeException failure){result.complete(false);}return;
+                }awaitArrival(plugin,buyer,listing,target,result,remaining-1);
             });}catch(RuntimeException failure){result.complete(false);}
         },200,TimeUnit.MILLISECONDS);
     }
-    private static MarketService.Listing listing(EterniaModPlugin plugin,String id){return plugin.getServices().market().findActive(id).orElseThrow(()->new IllegalStateException("This listing is no longer available."));}
     private static Destination destination(EterniaModPlugin plugin,MarketService.Listing listing,World world){
-        Owner seller=Owner.player(listing.seller());var slot=plugin.getServices().housing().home(seller).orElseThrow();var location=plugin.getServices().housing().homeLocation(seller).orElseThrow();
-        if(slot.state()!=HousingService.State.ACTIVE||!slot.propertyId().equals(listing.propertyId())||!location.worldId().equals(world.getName())||!location.buildingPresent())throw new IllegalStateException("The seller's house is currently unavailable.");
-        var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(slot.propertyId());if(plot==null||!plot.isOwnedBy(listing.seller())||!plot.hasBuilding())throw new IllegalStateException("The seller's house is not ready for visitors.");
+        var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(listing.propertyId());if(plot==null||!plot.isOwnedBy(listing.seller())||!plot.hasBuilding())throw new IllegalStateException("The seller's house is not ready for visitors.");
         var house=plot.getBuilding();var definition=plugin.getBuildingCatalog().get(house.getBuildingId());int[] local=definition==null?null:definition.getSpawnLocalPos();if(local==null)throw new IllegalStateException("This house has no configured shop entrance.");
         var buffer=com.hexvane.eterniamod.prefab.PrefabResolveUtil.resolvePrefabBuffer(definition.getPrefabPath());if(buffer==null)throw new IllegalStateException("The shop building is unavailable.");
         var footprint=com.hexvane.eterniamod.placement.PlotFootprintUtil.computeFootprint(new org.joml.Vector3i(house.getAnchorX(),house.getAnchorY(),house.getAnchorZ()),house.resolveRotationYaw(),buffer);

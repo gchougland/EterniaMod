@@ -36,14 +36,40 @@ public final class NativeTravelService {
     private final EterniaModPlugin plugin;
     public NativeTravelService(EterniaModPlugin plugin){this.plugin=plugin;}
     public boolean canUseTravel(Ref<EntityStore> ref,Store<EntityStore> store,UUID player) {
-        var world=store.getExternalData().getWorld();var plan=plugin.getInfrastructure().world(world.getName()).orElse(null);
-        var transform=store.getComponent(ref,TransformComponent.getComponentType());if(plan==null||transform==null)return false;
-        var pos=transform.getPosition();var point=new PlotRect((int)Math.floor(pos.x),(int)Math.floor(pos.z),1,1);
-        if(plan.allowsPublicTravelFrom(point))return true;
-        var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).findPlotContainingHorizontal(point.x(),point.z());
-        if(plot==null)return false;
-        if(plot.isOwnedBy(player))return plugin.getServices().ownership().owns(Owner.player(player),"eternia:convenience/teleporter");
-        UUID guild=plot.getGuildOwnerUuid();return guild!=null&&plugin.getServices().guilds().can(player,guild,"convenience.use")&&plugin.getServices().ownership().owns(Owner.guild(guild),"eternia:convenience/teleporter");
+        return permitsTravel(travelOrigin(ref, store, player), player);
+    }
+
+    private record TravelOrigin(boolean publicPortal, Owner owner) {}
+
+    private TravelOrigin travelOrigin(Ref<EntityStore> ref, Store<EntityStore> store, UUID player) {
+        var world = store.getExternalData().getWorld();
+        var plan = plugin.getInfrastructure().world(world.getName()).orElse(null);
+        var transform = store.getComponent(ref, TransformComponent.getComponentType());
+        if (plan == null || transform == null) return null;
+        var pos = transform.getPosition();
+        var point = new PlotRect((int)Math.floor(pos.x), (int)Math.floor(pos.z), 1, 1);
+        if (plan.allowsPublicTravelFrom(point)) return new TravelOrigin(true, null);
+        var plot = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin).findPlotContainingHorizontal(point.x(), point.z());
+        if (plot == null) return null;
+        if (plot.isOwnedBy(player)) return new TravelOrigin(false, Owner.player(player));
+        var guild = plot.getGuildOwnerUuid();
+        return guild == null ? null : new TravelOrigin(false, Owner.guild(guild));
+    }
+
+    private boolean permitsTravel(TravelOrigin origin, UUID player) {
+        if (origin == null || origin.publicPortal()) return origin != null;
+        var owner = origin.owner();
+        return (owner.kind() != Owner.Kind.GUILD || plugin.getServices().guilds().can(player, owner.id(), "convenience.use"))
+            && plugin.getServices().ownership().owns(owner, "eternia:convenience/teleporter");
+    }
+
+    public CompletableFuture<Boolean> canUseTravelAsync(Ref<EntityStore> ref, Store<EntityStore> store, UUID player) {
+        var world = store.getExternalData().getWorld();
+        var origin = travelOrigin(ref, store, player);
+        if (origin == null || origin.publicPortal()) return CompletableFuture.completedFuture(origin != null);
+        var services = plugin.getServices();
+        return com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(services, () -> services.batch(() -> permitsTravel(origin, player)))
+            .thenApplyAsync(allowed -> allowed && ref.isValid() && origin.equals(travelOrigin(ref, store, player)), world);
     }
     public void selectWorld(PlayerRef player,String worldName) {
         var ref=player.getReference();if(ref==null||!ref.isValid())return;var store=ref.getStore();

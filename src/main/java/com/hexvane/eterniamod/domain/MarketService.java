@@ -23,12 +23,16 @@ public final class MarketService extends DomainSupport {
     }
     public Optional<Listing> findActive(String id){return store.transaction(tx->tx.find("listing",id).filter(r->r.value("state").equals("ACTIVE")).map(MarketService::listing));}
     public Purchase buy(UUID buyer,String listingId,long quantity,long quotedRevision,String receiptId){
+        return buyAtShop(buyer,listingId,quantity,quotedRevision,receiptId,null);
+    }
+    public Purchase buyAtShop(UUID buyer,String listingId,long quantity,long quotedRevision,String receiptId,String shopWorld){
         positive(quantity);
         return store.transaction(tx->{var input=fields("buyer",buyer,"listing",listingId,"quantity",quantity,"quote",quotedRevision);String id=key(receiptId);
             if(!receipt(tx,"purchase_receipt",receiptId,input))return purchase(row(tx,"purchase",id));
             row(tx,"account",buyer.toString());var offer=row(tx,"listing",listingId);require(offer.revision()==quotedRevision,CONFLICT,"Listing changed; request a fresh quote");
             require(offer.value("state").equals("ACTIVE"),INVALID_STATE,"Listing is unavailable");UUID seller=UUID.fromString(offer.value("seller"));require(!seller.equals(buyer),INVALID_INPUT,"Cannot buy your own listing");
             var home=activeHome(tx,seller);require(home.value("property").equals(offer.value("property")),INVALID_STATE,"Shop moved; listing must be refreshed");
+            if(shopWorld!=null)require(shopWorld.equals(home.value("world")),INVALID_STATE,"The shop moved. Visit its new entrance before purchasing.");
             require(quantity<=offer.number("stock"),INSUFFICIENT_BALANCE,"Not enough listing stock");long total=Math.multiplyExact(quantity,offer.number("unitPrice"));
             economy.transferIn(tx,Owner.player(buyer),Owner.player(seller),total,"market:"+id);
             var delivery=escrow.deliverHeldIn(tx,offer.value("escrow"),"listing:"+listingId,Owner.player(buyer),quantity,"market-delivery:"+id);

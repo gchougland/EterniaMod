@@ -102,6 +102,8 @@
 
 ### Fixed
 
+- Player shop visits now look up the seller's house in the background. Purchases check that the shop is still in the world you visited before charging you.
+
 - Aiming a wide decoration or production station at a hexagon border now selects the hexagon under your crosshair.
 
 - Furniture sets like the Stone Kitchen now rotate around their center and count toward the hexagon shown during placement.
