@@ -256,8 +256,9 @@ public final class CollectionRuntime implements AutoCloseable {
         Appearance state=appearances.computeIfAbsent(actor,ignored->new Appearance(new PlayerSkin(component.getPlayerSkin()),store.getComponent(ref,DisplayNameComponent.getComponentType())));
         if(state.lastApplied!=null&&!state.lastApplied.equals(component.getPlayerSkin()))state.original=new PlayerSkin(component.getPlayerSkin());
         PlayerSkin desired=new PlayerSkin(state.original);
+        List<String> meshes=List.of();
         if(selection!=null) {
-            try {desired=SkinComposer.compose(state.original,selection.outfit,selection.wearables);CosmeticsModule.get().validateSkin(desired);statuses.put(actor,"Collection appearance and titles applied.");logged.remove(actor);}
+            try {desired=SkinComposer.compose(state.original,selection.outfit,selection.wearables);CosmeticsModule.get().validateSkin(desired);meshes=CustomWearables.selected(selection.wearables.values().stream().map(d->d.assetId()).toList());statuses.put(actor,"Collection appearance and titles applied.");logged.remove(actor);}
             catch(Exception failure){
                 String status="Appearance could not be applied: "+safe(failure.getMessage());
                 // Only the status map saw these before, which left alpha reports with nothing in the server log.
@@ -265,10 +266,13 @@ public final class CollectionRuntime implements AutoCloseable {
                 desired=new PlayerSkin(state.original);
             }
         }
-        if(!component.getPlayerSkin().equals(desired))store.putComponent(ref,PlayerSkinComponent.getComponentType(),new PlayerSkinComponent(desired));
-        CustomWearables.apply(ref,store,selection==null?List.of():CustomWearables.selected(selection.wearables.values().stream().map(d->d.assetId()).toList()));
+        // The wardrobe model itself omits covered layers. Do not also send a stripped default
+        // skin: a competing skin update can redraw the ordinary avatar without the replacements.
+        PlayerSkin nativeSkin=meshes.isEmpty()?desired:state.original;
+        if(!component.getPlayerSkin().equals(nativeSkin))store.putComponent(ref,PlayerSkinComponent.getComponentType(),new PlayerSkinComponent(nativeSkin));
+        CustomWearables.apply(ref,store,meshes,actor,desired);
         if(renamed || state.lastApplied == null)store.putComponent(ref,DisplayNameComponent.getComponentType(),new DisplayNameComponent(Message.raw(name)));
-        state.lastApplied=new PlayerSkin(desired);
+        state.lastApplied=new PlayerSkin(nativeSkin);
     }
 
     /** Called during the owning world tick. Cosmetic transforms never grant collision, combat or pickup behavior. */
@@ -453,7 +457,7 @@ public final class CollectionRuntime implements AutoCloseable {
         if(Universe.get()!=null)for(World world:List.copyOf(Universe.get().getWorlds().values()))if(world.isAlive())world.execute(()->{
             var store=world.getEntityStore().getStore();var pets=worldPets.remove(world.getName());if(pets!=null)pets.values().forEach(pet->remove(store,pet));
             for(PlayerRef player:world.getPlayerRefs()){var ref=player.getReference();Appearance state=appearances.remove(player.getUuid());if(ref==null||!ref.isValid()||state==null)continue;
-                CustomWearables.apply(ref,store,List.of());
+                CustomWearables.apply(ref,store,List.of(),player.getUuid(),null);
                 var skinType = PlayerSkinComponent.getComponentType();
                 var restored = state.restoreSkin(store.getComponent(ref, skinType));
                 if (restored != null) store.putComponent(ref, skinType, restored);

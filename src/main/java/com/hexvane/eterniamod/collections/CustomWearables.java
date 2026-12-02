@@ -2,6 +2,8 @@ package com.hexvane.eterniamod.collections;
 
 import com.hypixel.hytale.component.*;
 import com.hypixel.hytale.protocol.ModelAttachment;
+import com.hypixel.hytale.protocol.PlayerSkin;
+import com.hypixel.hytale.server.core.modules.entity.player.PlayerSkinComponent;
 import com.hypixel.hytale.server.core.asset.type.model.config.Model;
 import com.hypixel.hytale.server.core.modules.entity.component.ModelComponent;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
@@ -39,21 +41,29 @@ final class CustomWearables {
         final Model base;
         final List<String> assets;
         final com.hypixel.hytale.protocol.Model packet;
-        Dressed(Model base,List<String> assets){
-            super(base);this.base=base;this.assets=List.copyOf(assets);packet=attach(base.toPacket(),assets);
+        final PlayerSkin skin;
+        Dressed(Model base,List<String> assets,PlayerSkin skin,UUID wearer){
+            super(base);this.base=base;this.assets=List.copyOf(assets);this.skin=new PlayerSkin(skin);
+            var avatar=new com.hypixel.hytale.protocol.Model(base.toPacket());
+            WardrobeAvatar.dress(avatar,skin,wearer);
+            packet=attach(avatar,assets);
         }
+        @Override public String getModelAssetId(){return packet.assetId;}
         @Override public com.hypixel.hytale.protocol.Model toPacket(){return packet;}
     }
-    static void apply(Ref<EntityStore> ref,Store<EntityStore> store,List<String> assets){
+    static void apply(Ref<EntityStore> ref,Store<EntityStore> store,List<String> assets,UUID wearer,PlayerSkin visibleSkin){
         var type=ModelComponent.getComponentType();
         var component=store.getComponent(ref,type);
         if(component==null)return;
         var base=component.getModel();
+        var appearance=store.getComponent(ref,PlayerSkinComponent.getComponentType());
+        if(!assets.isEmpty() && visibleSkin==null)return;
         if(base instanceof Dressed current){
-            if(current.assets.equals(assets))return;
+            if(current.assets.equals(assets) && current.skin.equals(visibleSkin))return;
             base=current.base;
         }else if(assets.isEmpty() || !"Characters/Player.blockymodel".equals(base.getModel()))return;
-        store.putComponent(ref,type,new ModelComponent(assets.isEmpty()?base:new Dressed(base,assets)));
+        store.putComponent(ref,type,new ModelComponent(assets.isEmpty()?base:new Dressed(base,assets,visibleSkin,wearer)));
+        if(assets.isEmpty() && appearance!=null)appearance.setNetworkOutdated();
     }
     static void departed(Holder<EntityStore> holder){
         var type=ModelComponent.getComponentType();var component=holder.getComponent(type);
