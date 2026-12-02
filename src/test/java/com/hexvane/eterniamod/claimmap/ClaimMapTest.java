@@ -31,6 +31,22 @@ class ClaimMapTest {
 
     // ---- cell to pixel mapping and hit testing ----
 
+    @Test void guildCanSelectFreeFrontageForItsSecondEstate() {
+        var world=ClaimMapScenes.street();
+        var guild=new Account(world.me(),world.myGuild(),true,3,false,false,null,null,null,null,0,1);
+        var capped=new Account(world.me(),world.myGuild(),true,3,false,false,null,HousingService.State.ACTIVE,null,null,0,2);
+        var scope=HousingRules.Scope.GUILD_ROOT;
+        for(var street:world.view().land().street())for(var cell:street.neighbors()) {
+            var selection=ClaimMapScenes.situation(world,Mode.CLAIM,scope,null,guild,cell,0);
+            var valid=ClaimMapLogic.options(selection).stream().filter(o->o.result().valid()).findFirst();
+            if(valid.isEmpty())continue;
+            var full=ClaimMapScenes.situation(world,Mode.CLAIM,scope,null,capped,cell,0);
+            assertEquals(HexClaimRules.Reason.GUILD_PLOT_LIMIT,ClaimMapLogic.claimCheck(full,valid.get().cells()).reason());
+            return;
+        }
+        fail("An existing estate prevented every second estate selection");
+    }
+
     @Test void windowStartsOnAnEvenRowAndCentresThePlayer() {
         for (int[] at : new int[][] {{0, 0}, {177, 41}, {-500, 333}, {1234, -987}}) {
             var g = ClaimMapGeometry.centredOn(L, at[0] + 0.5, at[1] + 0.5);

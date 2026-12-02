@@ -256,8 +256,10 @@ public final class ClaimMapLogic {
         HexLandView view = s.view();
         Account a = s.account();
         UUID guild = a == null ? null : a.guild();
-        boolean hasEstate = guild != null && view.plots().values().stream().anyMatch(p -> p.ownerKind() == HexLandView.OwnerKind.GUILD && guild.equals(p.ownerId()));
-        var candidate = new HexClaimRules.Candidate(kind(s.scope()), upgraded(a, s.scope()), a == null ? 0 : a.members(), hasEstate, s.localTesting());
+        if(s.scope()==HousingRules.Scope.GUILD_ROOT && a!=null && a.estate()==HousingService.State.ACTIVE)
+            return accountReason(a,s.scope());
+        // The account summary includes estates in every world and uses the configured plot limit.
+        var candidate = new HexClaimRules.Candidate(kind(s.scope()), upgraded(a, s.scope()), a == null ? 0 : a.members(), false, s.localTesting());
         Set<HexCoord> anchors = s.scope() == HousingRules.Scope.GUILD_MEMBER ? view.guildLand(guild) : Set.of();
         return HexClaimRules.claim(view.land(), candidate, cells, anchors, s.settings());
     }

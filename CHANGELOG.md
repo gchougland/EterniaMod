@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- Guilds can select a second estate on the Claim Map.
+
 - Claiming another plot now honors the Crown price you confirmed. A refused purchase keeps your Coins.
 
 - Packing a plot from the Journal or setting it down on the Claim Map keeps terrain checks in the background when another move is already being checked.
