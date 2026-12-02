@@ -138,6 +138,24 @@ class StatsServiceTest {
         assertTrue(services.stats().player(new UUID(9, 9)).isEmpty());
     }
 
+    @Test void contestWinnerCanBeInTheLastTransactionOfAFlush() {
+        var services = services(new InMemoryStore());
+        var changes = new LinkedHashMap<StatsTally.Slot, StatsTally.Delta>();
+        for (int i = 0; i <= StatsService.SLOTS_PER_TRANSACTION; i++) {
+            var tally = new StatsTally();
+            String world = "world" + i;
+            if (i == 0 || i == StatsService.SLOTS_PER_TRANSACTION) {
+                boolean last = i != 0;
+                tally.boss(new StatsTally.BossKill(last ? bo : ada, world, "gobliterator", "hard", last ? NOW : NOW.plusSeconds(1)));
+            } else tally.add(cy, world, StatsFields.KILLS, 1);
+            changes.putAll(tally.drain());
+        }
+        var claimed = services.stats().apply(changes);
+        assertEquals(1, claimed.size());
+        assertEquals(bo, claimed.getFirst().player());
+        assertEquals(claimed, services.stats().firsts());
+    }
+
     @Test void serverFirstIsTheEarliestAndIsNeverReplaced() {
         var services = services(new InMemoryStore()); var tally = new StatsTally();
         // Same flush: Bo's victory happened first even though Ada's was tallied first.

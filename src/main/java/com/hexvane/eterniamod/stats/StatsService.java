@@ -60,10 +60,18 @@ public final class StatsService {
     public List<First> apply(Map<StatsTally.Slot, StatsTally.Delta> changes) {
         if (changes.isEmpty()) return List.of();
         var slots = new ArrayList<>(changes.entrySet());
+        // A flush can span multiple transactions. Choose each winner before partitioning the slots.
+        var winners = new HashMap<String, StatsTally.BossKill>();
+        var order = Comparator.comparing(StatsTally.BossKill::at).thenComparing(k -> k.player().toString())
+            .thenComparing(StatsTally.BossKill::world);
+        for (var delta : changes.values()) for (var kill : delta.bosses()) {
+            winners.merge(StatsFields.bossKey(kill.boss(), kill.difficulty()), kill,
+                (a, b) -> order.compare(a, b) <= 0 ? a : b);
+        }
         var claimed = new ArrayList<First>();
         for (int from = 0; from < slots.size(); from += SLOTS_PER_TRANSACTION) {
             var part = slots.subList(from, Math.min(slots.size(), from + SLOTS_PER_TRANSACTION));
-            try { claimed.addAll(store.transaction(tx -> write(tx, part))); }
+            try { claimed.addAll(store.transaction(tx -> write(tx, part, winners))); }
             catch (RuntimeException failure) {
                 var unsaved = new LinkedHashMap<StatsTally.Slot, StatsTally.Delta>();
                 slots.subList(from, slots.size()).forEach(e -> unsaved.put(e.getKey(), e.getValue()));
@@ -84,7 +92,7 @@ public final class StatsService {
         public List<First> claimed() { return claimed; }
     }
 
-    private List<First> write(TransactionalStore.Transaction tx, List<Map.Entry<StatsTally.Slot, StatsTally.Delta>> part) {
+    private List<First> write(TransactionalStore.Transaction tx, List<Map.Entry<StatsTally.Slot, StatsTally.Delta>> part, Map<String, StatsTally.BossKill> winners) {
         String now = clock.instant().toString();
         var totals = new LinkedHashMap<UUID, StatsTally.Delta>();
         var visited = new HashMap<UUID, Set<String>>();
@@ -122,7 +130,7 @@ public final class StatsService {
         var claimed = new ArrayList<First>();
         for (var kill : kills) {
             String key = StatsFields.bossKey(kill.boss(), kill.difficulty());
-            if (tx.find(FIRST, key).isPresent()) continue;
+            if (!kill.equals(winners.get(key)) || tx.find(FIRST, key).isPresent()) continue;
             String name = tx.find(ACCOUNT, kill.player().toString()).map(r -> r.value("name")).orElse("");
             tx.save(FIRST, key, 0, Map.of("boss", StatsFields.part(kill.boss()).toLowerCase(Locale.ROOT), "difficulty", StatsFields.part(kill.difficulty()).toLowerCase(Locale.ROOT),
                 "player", kill.player().toString(), "name", name, "world", kill.world(), "at", kill.at().toString()));
