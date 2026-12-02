@@ -261,6 +261,20 @@ class PlotOwnershipTest {
         assertEquals(0, HousingService.paidFor(moved, new HexCoord(5, 3)), "the free one still gives nothing back");
     }
 
+    @Test void reshapedHexagonsKeepTheirIndividualRefunds() {
+        var from = PlotCells.of(L, List.of(new HexCoord(0,0), new HexCoord(1,0), new HexCoord(2,0)));
+        var third = new HexCoord(0,1);
+        var destination = HousingService.ClaimLocation.ofCells("housing",
+            PlotCells.of(L, List.of(new HexCoord(0,0), new HexCoord(1,0), third)), HousingService.ClaimScope.PUBLIC, null, false);
+        var row = new com.hexvane.eterniamod.persistence.TransactionalStore.Row("housing_slot", "p", 3, java.util.Map.of(
+            "lattice", from.latticeId(), "cells", from.text(), "paid", "1:0=200;2:0=500"));
+        var moved = HousingService.movedPaid(row, destination);
+        assertEquals(0, HousingService.paidFor(moved, new HexCoord(0,0)));
+        assertEquals(200, HousingService.paidFor(moved, new HexCoord(1,0)));
+        assertEquals(500, HousingService.paidFor(moved, third));
+        assertEquals(0, HousingService.paidFor(moved, new HexCoord(2,0)));
+    }
+
     private void voucher(UUID player, String content, long count) {
         services.ownership().grant(new OwnershipService.GrantRequest("test-voucher:" + UUID.randomUUID(), Owner.player(player), content, OwnershipService.Kind.QUANTITY, count, null));
     }

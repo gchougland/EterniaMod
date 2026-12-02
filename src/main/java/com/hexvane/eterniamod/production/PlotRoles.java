@@ -99,6 +99,14 @@ public final class PlotRoles {
         return new PlotRoles(cells, production, maxProduction);
     }
 
+    /** Explicit move, including onto some of the old coordinates. A sale or expansion uses resolve instead. */
+    public PlotRoles movedTo(PlotCells destination) {
+        var mapping = cells.destinationsIn(destination);
+        var moved = new TreeSet<HexCoord>(HexCoord.READING_ORDER);
+        for (var cell : production) moved.add(mapping.get(cell));
+        return new PlotRoles(destination, moved, maxProduction);
+    }
+
     private static HexCoord first(List<HexCoord> cells) {
         var sorted = new TreeSet<HexCoord>(HexCoord.READING_ORDER);
         sorted.addAll(cells);

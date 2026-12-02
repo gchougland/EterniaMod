@@ -9,6 +9,7 @@ import com.hexvane.eterniamod.placement.PlotFootprintUtil;
 import com.hexvane.eterniamod.prefab.PrefabResolveUtil;
 import com.hexvane.eterniamod.production.PlotRoles.Role;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import org.joml.Vector3i;
 
@@ -51,6 +52,20 @@ public final class HexRoles {
         // A choice is used up once its hexagon is part of the plot and saved with its role.
         if (wanted != null) wanted.keySet().removeIf(plot.getCells()::contains);
         return roles;
+    }
+
+    /** Install the packed layout before publishing the restored property to world listeners. */
+    public static void restore(HubPlotRecord restored, com.hexvane.eterniamod.hexplots.PlotCells source, String saved) {
+        var runtime = ProductionRuntime.get();
+        if (runtime == null) return;
+        var state = runtime.plot(restored.getPlotId());
+        synchronized (state) {
+            // Older packing manifests did not record roles. Their production record still holds the source layout.
+            var before = PlotRoles.resolve(source, saved == null ? state.plot().roles : saved,
+                Set.of(), Map.of(), maxProduction(restored));
+            state.plot().roles = before.movedTo(restored.getCells()).text();
+        }
+        runtime.save(state);
     }
 
     /** The most housing hexagons this plot may have (4 on a player plot, 10 on a guild plot). */

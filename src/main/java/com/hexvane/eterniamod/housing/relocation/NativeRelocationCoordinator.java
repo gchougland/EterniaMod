@@ -336,6 +336,10 @@ public final class NativeRelocationCoordinator {
                 .append("personal",new BsonString(reference(delta.file())))
                 .append("instances",new BsonArray(instances.stream().filter(i->i.owner().equals(owner)).map(i->(BsonValue)new BsonString(i.id().toString())).toList()))
                 .append("guildReturns",returned);
+            if(cells!=null) {
+                var roles=com.hexvane.eterniamod.production.HexRoles.of(plugin,plot);
+                if(roles!=null)manifest.put("roles",new BsonString(roles.text()));
+            }
             var file=store.files().write(operation+"-pack.json",manifest.toJson().getBytes(StandardCharsets.UTF_8));
             services.housing().beginRelocation(slot.propertyId(),operation,forced);began=true;
             var op=services.journal().find(operation).orElseThrow();services.journal().attachVerifiedSnapshot(operation,op.revision(),file.reference(),file.sha256());
@@ -558,6 +562,7 @@ public final class NativeRelocationCoordinator {
             if(oldPlot.getBuilding()!=null&&services.provenance().instances(slot.propertyId()).stream().anyMatch(i->ids.contains(i.id())&&"HOUSE".equals(i.nativeData().get("kind")))){var h=oldPlot.getBuilding();projection.setBuilding(new HubPlotBuilding(h.getBuildingId(),h.getAnchorX()+dx,h.getAnchorY()+dy,h.getAnchorZ()+dz,h.resolveRotationYaw(),List.of()));}
             for(var p:oldPlot.getProps())if(ids.contains(p.getInstanceId()))projection.addProp(new HubPlotProp(p.getInstanceId(),p.getPropId(),p.getAnchorX()+dx,p.getAnchorY()+dy,p.getAnchorZ()+dz,p.resolveRotationYaw()));
             var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+            com.hexvane.eterniamod.production.HexRoles.restore(projection,packed,manifest.containsKey("roles")?manifest.getString("roles").getValue():null);
             manager.addPlot(projection);manager.saveIfDirty();writePointer(store.files().resolve("baseline-"+projection.getPlotId()+".pointer"),newBaseline.file());
             for(var entry:rebased)services.provenance().acknowledgeRestored(entry.getKey().id(),entry.getKey().revision(),slot.propertyId(),entry.getValue());
             op=services.journal().find(operation).orElseThrow();services.journal().advance(operation,op.revision(),JournalService.State.WORLD_APPLIED);services.housing().activate(slot.propertyId(),operation);

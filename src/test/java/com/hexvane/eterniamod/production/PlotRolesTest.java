@@ -101,6 +101,19 @@ class PlotRolesTest {
     }
 
     @Test
+    void movingOverTheOldSiteOrReshapingPreservesTheProductionHexagon() {
+        var source = PlotRoles.resolve(cells(HOME,EAST,FAR), fresh(HOME).text(), Set.of(), Map.of(EAST,Role.HOUSE,FAR,Role.PRODUCTION));
+        var overlapping = source.movedTo(cells(WEST,HOME,EAST));
+        assertEquals(Role.PRODUCTION,overlapping.of(EAST));
+        assertEquals(Role.HOUSE,overlapping.of(HOME));
+        var third = new HexCoord(0,1);
+        var bent = source.movedTo(cells(HOME,EAST,third));
+        var reloaded = PlotRoles.resolve(bent.cells(),bent.text(),Set.of(),null);
+        assertEquals(Role.PRODUCTION,reloaded.of(third));
+        assertEquals(2,reloaded.count(Role.HOUSE));
+    }
+
+    @Test
     void whereTheHouseStandsIsAlwaysAHouseHexagon() {
         var two = PlotRoles.resolve(cells(HOME, EAST), fresh(HOME).text(), Set.of(), null);
         var healed = PlotRoles.resolve(cells(HOME, EAST), two.text(), Set.of(EAST), null);

@@ -82,6 +82,15 @@ public final class PlotCells {
         return new PlotCells(lattice, cells.stream().map(c -> c.plus(offset)).toList());
     }
 
+    /** Pair each source hexagon with its destination in reading order. A translation keeps the same offset for every pair. */
+    public java.util.Map<HexCoord,HexCoord> destinationsIn(PlotCells destination) {
+        if (!lattice.equals(destination.lattice) || size() != destination.size())
+            throw new IllegalArgumentException("A moved plot needs the same grid and number of hexagons");
+        var result = new java.util.LinkedHashMap<HexCoord,HexCoord>();
+        for (int i = 0; i < size(); i++) result.put(cells.get(i), destination.cells.get(i));
+        return java.util.Map.copyOf(result);
+    }
+
     /** Saved text form, {@code q:r;q:r;...}, in reading order. */
     public String text() {
         StringBuilder out = new StringBuilder();

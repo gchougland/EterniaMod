@@ -556,21 +556,18 @@ public final class HousingService extends DomainSupport {
         var out=new StringBuilder();for(var e:map.entrySet()){if(!out.isEmpty())out.append(';');out.append(e.getKey()).append('=').append(e.getValue());}
         return out.toString();
     }
-    /**
-     * A restored plot keeps its shape and turn, so every hexagon moves by the same step: the bought hexagons' prices move
-     * with them, so selling one after a move still gives back what it cost.
-     */
-    static String movedPaid(TransactionalStore.Row r,ClaimLocation destination){
-        String saved=r.value("paid");
-        if(saved.isEmpty()||r.value("cells").isEmpty()||destination.cells()==null)return saved;
-        var from=PlotCells.parse(r.value("lattice"),r.value("cells")).cells().stream().min(HexCoord.READING_ORDER).orElseThrow();
-        var to=destination.cells().cells().stream().min(HexCoord.READING_ORDER).orElseThrow();
-        var step=to.minus(from);
-        var out=new StringBuilder();
-        for(String part:saved.split(";")){int eq=part.indexOf('=');if(eq<=0)continue;
-            var cell=HexCoord.parse(part.substring(0,eq)).plus(step);
-            if(!out.isEmpty())out.append(';');out.append(cell).append('=').append(part.substring(eq+1));}
-        return out.toString();
+    /** Move each recorded purchase price with the hexagon that earned the refund. */
+    static String movedPaid(TransactionalStore.Row row,ClaimLocation destination) {
+        String saved = row.value("paid");
+        if (row.value("cells").isEmpty() || destination.cells() == null) return saved;
+        var source = PlotCells.parse(row.value("lattice"), row.value("cells"));
+        var mapping = source.destinationsIn(destination.cells());
+        var result = new StringJoiner(";");
+        for (var cell : source.cells()) {
+            long price = paidFor(saved, cell);
+            if (price > 0) result.add(mapping.get(cell) + "=" + price);
+        }
+        return result.toString();
     }
     static long paidFor(String saved,HexCoord cell){
         for(String part:saved==null?new String[0]:saved.split(";")){int eq=part.indexOf('=');if(eq>0&&part.substring(0,eq).equals(cell.toString()))return Long.parseLong(part.substring(eq+1));}
