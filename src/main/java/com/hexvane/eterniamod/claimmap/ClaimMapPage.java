@@ -684,7 +684,11 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             return cells -> com.hexvane.eterniamod.hexplots.HexClaimRules.Result.of(com.hexvane.eterniamod.hexplots.HexClaimRules.Reason.ROAD_WORK);
         var packed = packedCells();
         var anchors = packedAnchors(view);
-        return cells -> com.hexvane.eterniamod.housing.relocation.HexRelocation.check(view.land(), ClaimMapLogic.kind(scope), packed, cells, anchors);
+        return cells -> {
+            var biome = com.hexvane.eterniamod.housing.HousingBiomes.refusal(world, view.lattice(), cells);
+            if (biome == HexClaimRules.Reason.WILDERNESS) return HexClaimRules.Result.of(biome);
+            return com.hexvane.eterniamod.housing.relocation.HexRelocation.check(view.land(), ClaimMapLogic.kind(scope), packed, cells, anchors);
+        };
     }
 
     private void findPackedSpots(ClaimMapGeometry g, HexLandView view) {
@@ -694,7 +698,8 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         var middle = g.cellAtPixel(g.pixelWidth() / 2.0, g.pixelHeight() / 2.0);
         Set<HexCoord> cells = new HashSet<>();
         for (PlotCells spot : com.hexvane.eterniamod.housing.relocation.HexRelocation.destinations(view.land(), ClaimMapLogic.kind(scope),
-                packed, packedAnchors(view), middle, PACKED_RADIUS, PACKED_LIMIT))
+                packed, packedAnchors(view), middle, PACKED_RADIUS, PACKED_LIMIT,
+                com.hexvane.eterniamod.housing.HousingBiomes.preview(world,view.lattice())))
             cells.addAll(spot.cells());
         packedSpots = Set.copyOf(cells);
     }

@@ -23,16 +23,27 @@ public final class HousingBiomes {
 
     public static HexClaimRules.Reason refusal(World world, HexLattice lattice, Collection<HexCoord> cells) {
         if (!applies(world)) return null;
+        boolean loading = false;
         for (HexCoord cell : cells) {
             int x = (int) Math.floor(lattice.centerX(cell));
             int z = (int) Math.floor(lattice.centerZ(cell));
             int id = ChunkSectionBlockUtil.environmentId(world, x, SAMPLE_Y, z);
-            if (id == Environment.UNKNOWN_ID) return HexClaimRules.Reason.BIOME_LOADING;
-            var environment = Environment.getAssetMap().getAsset(id);
-            if (environment == null) return HexClaimRules.Reason.BIOME_LOADING;
+            var environment = id == Environment.UNKNOWN_ID ? null : Environment.getAssetMap().getAsset(id);
+            if (environment == null) {
+                loading = true;
+                continue;
+            }
             if (!"Env_Zone1_Plains".equals(environment.getId()) && !"Env_Zone1_Caves_Plains".equals(environment.getId()))
                 return HexClaimRules.Reason.WILDERNESS;
         }
-        return null;
+        return loading ? HexClaimRules.Reason.BIOME_LOADING : null;
+    }
+
+    /** Used for one destination search on the world thread. Distant land is checked when the claim loads it. */
+    public static java.util.function.Predicate<HexCoord> preview(World world, HexLattice lattice) {
+        if (!applies(world)) return ignored -> true;
+        var eligibility = new java.util.HashMap<HexCoord, Boolean>();
+        return cell -> eligibility.computeIfAbsent(cell, c ->
+            refusal(world, lattice, java.util.List.of(c)) != HexClaimRules.Reason.WILDERNESS);
     }
 }

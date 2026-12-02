@@ -79,6 +79,11 @@ public final class HexRelocation {
      * order), at most {@code limit}. What a destination picker or the claim map lists.
      */
     public static List<PlotCells> destinations(HexClaimRules.Land land, HexClaimRules.Kind kind, PlotCells packed, Set<HexCoord> anchors, HexCoord near, int radius, int limit) {
+        return destinations(land, kind, packed, anchors, near, radius, limit, ignored -> true);
+    }
+
+    public static List<PlotCells> destinations(HexClaimRules.Land land, HexClaimRules.Kind kind, PlotCells packed,
+            Set<HexCoord> anchors, HexCoord near, int radius, int limit, java.util.function.Predicate<HexCoord> eligible) {
         if (radius < 0 || limit <= 0 || !packed.lattice().equals(land.lattice())) return List.of();
         Set<PlotCells> seen = new LinkedHashSet<>();
         for (HexCoord target : HexCoord.disk(near, radius)) {
@@ -91,7 +96,7 @@ public final class HexRelocation {
         List<PlotCells> valid = new ArrayList<>();
         for (PlotCells candidate : seen) if (check(land, kind, packed, candidate.cells(), anchors).valid()) valid.add(candidate);
         valid.sort(Comparator.<PlotCells>comparingInt(c -> distance(c, near)).thenComparing(c -> c.cells().getFirst(), HexCoord.READING_ORDER));
-        return List.copyOf(valid.subList(0, Math.min(limit, valid.size())));
+        return valid.stream().filter(candidate -> candidate.cells().stream().allMatch(eligible)).limit(limit).toList();
     }
 
     /** Distance in cells from {@code near} to the nearest cell of {@code cells}. */

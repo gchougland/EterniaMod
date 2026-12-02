@@ -537,6 +537,8 @@ public final class NativeRelocationCoordinator {
         var packed=packedCells(owner).orElse(null);if(packed==null)return HexClaimRules.Result.of(HexClaimRules.Reason.NO_PLOT);
         var view=HexLand.view(plugin,world).orElse(null);if(view==null)return HexClaimRules.Result.of(HexClaimRules.Reason.NO_LATTICE);
         if(!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty())return HexClaimRules.Result.of(HexClaimRules.Reason.ROAD_WORK);
+        var biome = com.hexvane.eterniamod.housing.HousingBiomes.refusal(world, view.lattice(), cells);
+        if (biome != null) return HexClaimRules.Result.of(biome);
         return HexRelocation.check(view.land(),HexClaimCheck.kind(scope),packed,cells,anchors(view,actor,scope));
     }
     /**
@@ -547,7 +549,8 @@ public final class NativeRelocationCoordinator {
     public List<PlotCells> restoreDestinations(World world,Owner owner,UUID actor,HousingRules.Scope scope,int x,int z,int radius,int limit){
         var packed=packedCells(owner).orElse(null);var view=HexLand.view(plugin,world).orElse(null);
         if(packed==null||view==null||!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty())return List.of();
-        return HexRelocation.destinations(view.land(),HexClaimCheck.kind(scope),packed,anchors(view,actor,scope),view.lattice().cellAt(x,z),radius,limit);
+        return HexRelocation.destinations(view.land(),HexClaimCheck.kind(scope),packed,anchors(view,actor,scope),view.lattice().cellAt(x,z),radius,limit,
+            com.hexvane.eterniamod.housing.HousingBiomes.preview(world,view.lattice()));
     }
     private Set<HexCoord> anchors(com.hexvane.eterniamod.hexplots.HexLandView view,UUID actor,HousingRules.Scope scope){
         if(scope!=HousingRules.Scope.GUILD_MEMBER)return Set.of();
@@ -565,6 +568,8 @@ public final class NativeRelocationCoordinator {
         if(slot.state()!=HousingService.State.PACKED||!slot.operationId().equals(operation))throw new IllegalStateException("No matching packed plot");
         if(!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty())throw new IllegalStateException("Recover the interrupted public road before restoring a plot in this world");
         var lattice=destination.lattice();
+        var biome = com.hexvane.eterniamod.housing.HousingBiomes.refusal(world, lattice, destination.cells());
+        if (biome != null) throw new IllegalStateException(biome.message());
         if(com.hexvane.eterniamod.guildroads.GuildRoads.roadRects(world.getName()).stream().anyMatch(r->lattice.cellsTouching(r).stream().anyMatch(destination::contains)))throw new IllegalStateException("Remove the intersecting guild road segment before restoring a plot here; rebuild it after the claim");
         if(owner.kind()==Owner.Kind.PLAYER&&!owner.id().equals(actor)||owner.kind()==Owner.Kind.GUILD&&!services.guilds().can(actor,owner.id(),"housing.claim"))throw new IllegalStateException("Owner permission required");
         var store=snapshots();boolean started=false;
