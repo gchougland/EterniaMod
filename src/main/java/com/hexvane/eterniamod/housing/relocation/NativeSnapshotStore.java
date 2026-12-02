@@ -484,13 +484,22 @@ public final class NativeSnapshotStore {
             throw new IllegalStateException("Native world write did not match verified snapshot; recovery required; diagnostic="+diagnostic+"; "+differenceSummary(expected,actual));
         }
     }
-    /** Hytale initializes this scheduler clock on FarmingBlock insertion. Keep it in saved
-     * snapshots, but do not confuse clock initialization with a changed crop or inventory. */
+    /** Compare native initialization defaults without changing the saved snapshot. */
     static BsonDocument comparisonDocument(BsonDocument source) {
         var copy=source.clone();
         for(var value:copy.getArray("blocks",new BsonArray())) {
             var block=value.asDocument();var holder=block.getDocument("components",new BsonDocument());
             var components=holder.getDocument("Components",new BsonDocument());
+            // Reading a plain chest creates an empty SimpleItemContainer of the declared capacity.
+            // Keep filled slots, extra metadata and loot container state significant.
+            var chest=components.get("ItemContainerBlock");
+            if(chest instanceof BsonDocument c && c.size()==2 && c.isInt32("Capacity")
+                && c.getInt32("Capacity").getValue()>0 && c.isDocument("ItemContainer")) {
+                var inventory=c.getDocument("ItemContainer");
+                if(inventory.size()==2 && c.get("Capacity").equals(inventory.get("Capacity"))
+                    && inventory.isDocument("Items") && inventory.getDocument("Items").isEmpty())
+                    c.remove("ItemContainer");
+            }
             var farming=components.getDocument("FarmingBlock",null);
             if(farming!=null){
                 farming.remove("LastTickGameTime");

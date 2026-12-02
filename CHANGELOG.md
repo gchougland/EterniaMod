@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- Housing recovery now recognizes an empty chest even after it has been opened.
+
 - Torren now explains that you can start a guild on your own. His estate menu shows how many members you need to claim land.
 
 - Open a guild member’s role list and choose More roles to see every role you can give them.
