@@ -14,7 +14,8 @@ import org.bson.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.time.Duration;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.*;
+import com.hexvane.eterniamod.runtime.WorkerPools;
 
 /** World-thread native item custody. Database acknowledgements follow the forced inventory+receipt save. */
 public final class NativeItemEscrow {
@@ -133,41 +134,68 @@ public final class NativeItemEscrow {
             receipts.values().remove(operation);return true;
         }catch(RuntimeException failure){disconnect(player);throw failure;}
     }
-    /** Only call during a NEW player login, after the native player document has been loaded. */
-    public void recoverLogin(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player) {
-        store.assertThread();recoverReceipts(receipts(ref,store),player);
-    }
-    /** PlayerConnectEvent runs after storage load and before world addition or player item actions. */
-    public void recoverLoadedInventory(Holder<EntityStore> holder,PlayerRef player) {
-        var markers=holder.getComponent(InventoryReceipts.type());
-        if(markers==null){markers=new InventoryReceipts();holder.addComponent(InventoryReceipts.type(),markers);}
-        recoverReceipts(markers,player);
-    }
-    private void recoverReceipts(InventoryReceipts markers,PlayerRef player) {
-        if(recoveredSessions.get(player.getUuid())==player.getPacketHandler())return;
+    private static final WorkerPools.Key<ExecutorService> RECOVERY = new WorkerPools.Key<>("Inventory login recovery",
+        WorkerPools.Phase.STORAGE, () -> new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(64),
+            Thread.ofPlatform().daemon().name("eternia-inventory-recovery").factory()));
+
+    /** Hytale waits for this future while the holder is detached, before any player can use its inventory. */
+    public CompletableFuture<Void> recoverLoadedInventory(Holder<EntityStore> holder, PlayerRef player) {
+        var connection = player.getPacketHandler();
+        if (recoveredSessions.get(player.getUuid()) == connection) return CompletableFuture.completedFuture(null);
         try {
-            requireStorage();Owner owner=Owner.player(player.getUuid());var escrow=plugin.getServices().escrow();
-            if(markers.values().containsKey("uncertain"))throw new IllegalStateException("An interrupted native mutation needs administrator review");
-            // Raise the durable watermark before making any loaded removal marker spendable.
-            escrow.acknowledgeNativeInventoryCheckpoint(owner,markers.revision());
-            for(var entry:new ArrayList<>(markers.values().entrySet()))if(entry.getKey().startsWith("deposit.")) {
-                String id=entry.getKey().substring(8);var deposit=escrow.find(id).orElseThrow();
-                if(!deposit.owner().equals(owner))throw new IllegalStateException("Deposit receipt belongs to another inventory");
-                escrow.acknowledgeNativeRemoval(id,entry.getValue().asString().getValue());markers.values().remove(entry.getKey());
-            }
-            var marked=new HashSet<String>();
-            for(String key:markers.values().keySet())if(key.startsWith("delivery."))marked.add(key.substring("delivery.".length()));
-            for(var delivery:escrow.recoveryDeliveries(owner,marked)) {
-                var marker=markers.values().getString("delivery."+delivery.id(),null);
-                if(delivery.state().equals("READY")&&marker!=null)throw new IllegalStateException("A ready delivery has an unexpected native insertion receipt");
-                if(delivery.state().equals("HANDOFF")) {
-                    if(marker!=null&&!marker.getValue().equals(delivery.attemptId().toString()))throw new IllegalStateException("Native delivery receipt does not match its pending attempt");
-                    escrow.resolveNativeDelivery(delivery.id(),delivery.attemptId(),marker==null?EscrowService.NativeOutcome.NOT_INSERTED:EscrowService.NativeOutcome.INSERTED);
+            requireStorage();
+            var markers = holder.ensureAndGetComponent(InventoryReceipts.type());
+            var evidence = markers.values().clone();
+            long revision = markers.revision();
+            Owner owner = Owner.player(player.getUuid());
+            var services = plugin.getServices();
+            return CompletableFuture.supplyAsync(() -> reconcile(services, owner, revision, evidence), RECOVERY.get())
+                .thenAccept(cleared -> {
+                    if (!connection.stillActive()) return;
+                    cleared.forEach(markers.values()::remove);
+                    recoveredSessions.put(player.getUuid(), connection);
+                    if (!connection.stillActive()) recoveredSessions.remove(player.getUuid(), connection);
+                });
+        } catch (RuntimeException failure) {
+            return CompletableFuture.failedFuture(failure);
+        }
+    }
+
+    static Set<String> reconcile(EterniaServices services, Owner owner, long revision, BsonDocument evidence) {
+        if (evidence.containsKey("uncertain")) throw new IllegalStateException("An interrupted native mutation needs administrator review");
+        var escrow = services.escrow();
+        // Even if a receipt fails validation below, an older inventory must remain unusable.
+        escrow.acknowledgeNativeInventoryCheckpoint(owner, revision);
+        return services.batch(() -> {
+            var cleared = new HashSet<String>();
+            var marked = new HashSet<String>();
+            for (var entry : evidence.entrySet()) {
+                String key = entry.getKey();
+                if (key.startsWith("deposit.")) {
+                    String id = key.substring("deposit.".length());
+                    var deposit = escrow.find(id).orElseThrow();
+                    if (!deposit.owner().equals(owner)) throw new IllegalStateException("Deposit receipt belongs to another inventory");
+                    escrow.acknowledgeNativeRemoval(id, entry.getValue().asString().getValue());
+                    cleared.add(key);
+                } else if (key.startsWith("delivery.")) {
+                    marked.add(key.substring("delivery.".length()));
                 }
-                if(delivery.state().equals("DELIVERED")||delivery.state().equals("HANDOFF"))markers.values().remove("delivery."+delivery.id());
             }
-            recoveredSessions.put(player.getUuid(),player.getPacketHandler());
-        }catch(RuntimeException failure){disconnect(player);throw failure;}
+            for (var delivery : escrow.recoveryDeliveries(owner, marked)) {
+                String key = "delivery." + delivery.id();
+                var marker = evidence.getString(key, null);
+                if (delivery.state().equals("READY") && marker != null)
+                    throw new IllegalStateException("A ready delivery has an unexpected native insertion receipt");
+                if (delivery.state().equals("HANDOFF")) {
+                    if (marker != null && !marker.getValue().equals(delivery.attemptId().toString()))
+                        throw new IllegalStateException("Native delivery receipt does not match its pending attempt");
+                    escrow.resolveNativeDelivery(delivery.id(), delivery.attemptId(),
+                        marker == null ? EscrowService.NativeOutcome.NOT_INSERTED : EscrowService.NativeOutcome.INSERTED);
+                }
+                if (delivery.state().equals("DELIVERED") || delivery.state().equals("HANDOFF")) cleared.add(key);
+            }
+            return Set.copyOf(cleared);
+        });
     }
     public void forgetSession(PlayerRef player){recoveredSessions.remove(player.getUuid(),player.getPacketHandler());}
     private void requireReady(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player) {

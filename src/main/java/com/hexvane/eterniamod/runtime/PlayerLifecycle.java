@@ -67,20 +67,23 @@ public final class PlayerLifecycle implements AutoCloseable {
                 player.getPacketHandler().disconnect(com.hypixel.hytale.server.core.Message.raw("Eternia is being reset for the next test. Please come back soon."));
                 return CompletableFuture.completedFuture(event);
             }
-            try (var timing = stage("join inventory recovery", id)) {
-                plugin.getItemEscrow().recoverLoadedInventory(event.getHolder(), player);
-            } catch (RuntimeException failure) {
-                plugin.getLogger().atWarning().withCause(failure).log("Player inventory recovery failed");
-                return CompletableFuture.completedFuture(event);
-            }
-            if (!player.getPacketHandler().stillActive()) return CompletableFuture.completedFuture(event);
             boolean hasPosition = event.getHolder().getComponent(TransformComponent.getComponentType()) != null;
             Instant arrival = Instant.now();
-            return accounts.connect(id, player.getUsername(), player).thenCompose(account -> {
-                if (!player.getPacketHandler().stillActive()) return CompletableFuture.completedFuture(event);
-                if (hasPosition && resumesWhereLeft(account.lastDisconnect(), arrival))
-                    return CompletableFuture.completedFuture(event);
-                return selectLanding(event);
+            var timing = stage("join inventory recovery", id);
+            return plugin.getItemEscrow().recoverLoadedInventory(event.getHolder(), player).handle((ignored, failure) -> {
+                timing.close();
+                if (failure != null) {
+                    plugin.getLogger().atWarning().withCause(failure).log("Player inventory recovery failed for %s", id);
+                    player.getPacketHandler().disconnect(com.hypixel.hytale.server.core.Message.raw("Your inventory could not be recovered. Try reconnecting. If this continues, please contact an administrator."));
+                }
+                return failure == null && player.getPacketHandler().stillActive();
+            }).thenCompose(recovered -> {
+                if (!recovered) return CompletableFuture.completedFuture(event);
+                return accounts.connect(id, player.getUsername(), player).thenCompose(account -> {
+                    if (!player.getPacketHandler().stillActive() || (hasPosition && resumesWhereLeft(account.lastDisconnect(), arrival)))
+                        return CompletableFuture.completedFuture(event);
+                    return selectLanding(event);
+                });
             }).handle((done, failure) -> {
                 if (failure != null) {
                     accounts.disconnect(id, player);

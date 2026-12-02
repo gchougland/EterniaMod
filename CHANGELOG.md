@@ -122,6 +122,8 @@
 
 ### Fixed
 
+- If an item transfer cannot be confirmed when you join, its receipts are kept for the next recovery attempt.
+
 - Leaving the server no longer waits for your account save to finish. A quick reconnect still uses your actual departure time.
 
 - The ten minute window for returning to your last location now uses the time you actually left, even if the server records your departure twice.

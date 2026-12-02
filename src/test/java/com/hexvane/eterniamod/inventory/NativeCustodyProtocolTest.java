@@ -11,6 +11,39 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Crash cut points use native document revisions as evidence without loading the Hytale runtime. */
 class NativeCustodyProtocolTest {
     @TempDir Path directory;
+    @Test void failedLoginRollsBackTransferAcknowledgementsButKeepsTheNewInventoryCheckpoint() {
+        Path file = directory.resolve("login.data");
+        Owner owner = Owner.player(UUID.randomUUID());
+        UUID attempt = UUID.randomUUID();
+        String depositId, deliveryId;
+        var evidence = new org.bson.BsonDocument();
+        try (var store = new LocalFileStore(file)) {
+            var services = new EterniaServices(store);
+            var escrow = services.escrow();
+            var item = new EscrowService.Item("Ore_Iron", 1, "", true);
+            var previous = escrow.prepareDeposit(owner, item, "previous");
+            escrow.acknowledgeNativeRemoval(previous.id(), "previousProof");
+            deliveryId = escrow.withdraw(owner, previous.id(), "withdraw").id();
+            escrow.beginNativeDelivery(owner, deliveryId, attempt);
+            depositId = escrow.prepareDeposit(owner, item, "current").id();
+            evidence.put("deposit." + depositId, new org.bson.BsonString("currentProof"));
+            evidence.put("delivery." + deliveryId, new org.bson.BsonString("wrong attempt"));
+            assertThrows(IllegalStateException.class, () -> NativeItemEscrow.reconcile(services, owner, 3, evidence));
+        }
+        try (var store = new LocalFileStore(file)) {
+            var services = new EterniaServices(store);
+            var escrow = services.escrow();
+            assertThrows(DomainException.class, () -> escrow.verifyNativeInventoryCheckpoint(owner, 2));
+            assertEquals("AWAITING_NATIVE_REMOVAL", escrow.find(depositId).orElseThrow().state());
+            assertEquals("HANDOFF", escrow.recoveryDeliveries(owner, Set.of()).getFirst().state());
+            evidence.put("delivery." + deliveryId, new org.bson.BsonString(attempt.toString()));
+            var expected = Set.of("deposit." + depositId, "delivery." + deliveryId);
+            assertEquals(expected, NativeItemEscrow.reconcile(services, owner, 3, evidence));
+            assertEquals(expected, NativeItemEscrow.reconcile(services, owner, 3, evidence));
+            assertEquals("AVAILABLE", escrow.find(depositId).orElseThrow().state());
+            assertEquals("DELIVERED", escrow.deliveries(owner).getFirst().state());
+        }
+    }
     @Test void crashAfterNativeInsertionBeforeDomainAckRecoversOnceAndRejectsOlderBackup(){
         Path file=directory.resolve("custody.data");Owner owner=Owner.player(UUID.randomUUID());UUID attempt=UUID.randomUUID();String deliveryId;
         try(var store=new LocalFileStore(file)){
