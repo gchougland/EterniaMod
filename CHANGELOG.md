@@ -122,6 +122,8 @@
 
 ### Fixed
 
+- A refused hexagon purchase now leaves the hillside, trees and plants untouched.
+
 - If the server cannot save the original hillside before shaping a new plot, it leaves the ground as it is.
 
 - If a hexagon expansion would cost more than you confirmed, the Claim Map asks you to review the new price.

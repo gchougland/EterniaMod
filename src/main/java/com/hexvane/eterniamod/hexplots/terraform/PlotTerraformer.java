@@ -62,6 +62,20 @@ public final class PlotTerraformer {
 
     public PlotTerraformer(EterniaModPlugin plugin) { this.plugin = plugin; }
 
+    /** Run the entire expansion on the serial terrain worker. The caller invokes shaping only after the cell is paid for. */
+    public <T> CompletableFuture<T> expand(World world, Request request, Supplier<Boolean> stillReserved,
+            java.util.function.Function<Supplier<Outcome>, T> job) {
+        return CompletableFuture.supplyAsync(() -> job.apply(() -> {
+            var settings = TerraformSettings.current();
+            try {
+                return shape(world, request, settings, stillReserved, null);
+            } catch (RuntimeException failure) {
+                plugin.getLogger().atWarning().withCause(failure).log("Paid expansion %s could not finish shaping; keeping the hexagon", request.cells());
+                return Outcome.none(settings.mode(), "shaping failed");
+            }
+        }), JOBS.get());
+    }
+
     /**
      * What to shape: {@code cells} for an owner. {@code growing} is the plot being grown (its owner group is read from the
      * world), or null for a fresh claim, whose owner group {@code group} gives (asked on the background thread, as it
