@@ -60,13 +60,14 @@ public final class NameplateRuntime {
     /** Reevaluate the viewer's scale and renew the text before the three second style expires. */
     private static final long RESEND_MILLIS = 2300;
     /** What each player's anchors show now, and where they are. */
-    private static final Map<UUID, Shown> SHOWN = new ConcurrentHashMap<>();
+    private record Wearer(World world, UUID player) {}
+    private static final Map<Wearer, Shown> SHOWN = new ConcurrentHashMap<>();
     /** Per viewer: when each anchor's text was last sent to them. */
     private static final Map<UUID, Map<Ref<EntityStore>, Long>> SENT = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> CHECKED = new ConcurrentHashMap<>();
 
     private record Anchor(NameplateLines.Line line, Ref<EntityStore> ref) {}
-    private record Shown(String world, Ref<EntityStore> wearer, List<NameplateLines.Line> lines, List<Anchor> anchors) {}
+    private record Shown(Ref<EntityStore> wearer, List<NameplateLines.Line> lines, List<Anchor> anchors) {}
 
     private NameplateRuntime() {}
 
@@ -89,14 +90,13 @@ public final class NameplateRuntime {
         if (universe == null) return;
         for (World world : List.copyOf(universe.getWorlds().values())) {
             if (!world.isAlive()) continue;
-            for (UUID id : List.copyOf(SHOWN.keySet())) remove(world, id);
+            for (Wearer key : List.copyOf(SHOWN.keySet())) if (key.world() == world) remove(world, key.player());
         }
     }
 
     private static void remove(World world, UUID player) {
-        var shown = SHOWN.get(player);
-        if (shown == null || !shown.world().equals(world.getName())) return;
-        SHOWN.remove(player, shown);
+        var shown = SHOWN.remove(new Wearer(world, player));
+        if (shown == null) return;
         try { world.execute(() -> { if (world.isInThread()) despawn(world.getEntityStore().getStore(), shown); }); } catch (RuntimeException closing) { /* The world is stopping. */ }
     }
 
@@ -132,11 +132,15 @@ public final class NameplateRuntime {
         String guild = plugin.getServices().guilds().cachedGuildName(id);
         var lines = NameplateLines.of(player.getUsername(), look == null ? "" : look.prefix(),
             look == null ? "" : look.suffix(), look == null ? null : look.colour(), guild);
-        var shown = SHOWN.get(id);
-        if (shown == null || !shown.wearer().equals(ref)) shown = new Shown(world.getName(), ref, List.of(), List.of());
+        var key = new Wearer(world, id);
+        var shown = SHOWN.get(key);
+        if (shown == null || !shown.wearer().equals(ref)) {
+            if (shown != null) despawn(store, shown);
+            shown = new Shown(ref, List.of(), List.of());
+        }
         var next = reconcile(ref, store, shown, lines);
         if (next != null) {
-            SHOWN.put(id, next);
+            SHOWN.put(key, next);
             if (next.anchors().stream().anyMatch(anchor -> NameplateLines.NAME_STYLE.equals(anchor.line().style()))) {
                 hideGameNameplate(ref, store);
             }
@@ -161,7 +165,13 @@ public final class NameplateRuntime {
         var kept = new java.util.ArrayList<Anchor>();
         boolean changed = false;
         for (var anchor : shown.anchors()) {
-            if (anchor.ref().isValid() && lines.contains(anchor.line())) { kept.add(anchor); continue; }
+            if (lines.contains(anchor.line()) && attached(store, player, anchor)) {
+                var at = transform.getPosition();
+                store.getComponent(anchor.ref(), TransformComponent.getComponentType()).getPosition()
+                    .set(at.x, at.y + height(anchor.line()), at.z);
+                kept.add(anchor);
+                continue;
+            }
             if (anchor.ref().isValid() && anchor.ref().getStore() == store) store.removeEntity(anchor.ref(), RemoveReason.REMOVE);
             changed = true;
         }
@@ -170,7 +180,40 @@ public final class NameplateRuntime {
             var anchor = spawn(player, store, asset, transform.getPosition(), line);
             if (anchor != null) { kept.add(anchor); changed = true; }
         }
-        return changed ? new Shown(shown.world(), player, lines, List.copyOf(kept)) : shown;
+        return changed ? new Shown(player, lines, List.copyOf(kept)) : shown;
+    }
+
+    private static boolean attached(Store<EntityStore> store, Ref<EntityStore> wearer, Anchor anchor) {
+        if (!anchor.ref().isValid()) return false;
+        var mount = store.getComponent(anchor.ref(), MountedComponent.getComponentType());
+        return mount != null && wearer.equals(mount.getMountedToEntity());
+    }
+
+    /** Exercises real mount removal and movement on the disposable server's world thread. */
+    public static void nativeAnchorSmoke(World world) {
+        var store = world.getEntityStore().getStore();
+        var holder = EntityStore.REGISTRY.newHolder();
+        holder.addComponent(TransformComponent.getComponentType(), new TransformComponent(new Vector3d(12, 8, 12), new Rotation3f()));
+        var wearer = store.addEntity(holder, AddReason.SPAWN);
+        var lines = NameplateLines.of("xxMinotaurxx", "", "", null, "");
+        var shown = reconcile(wearer, store, new Shown(wearer, List.of(), List.of()), lines);
+        try {
+            var original = shown.anchors().getFirst();
+            var moved = new Vector3d(96, 18, 85);
+            store.getComponent(wearer, TransformComponent.getComponentType()).setPosition(moved);
+            shown = reconcile(wearer, store, shown, lines);
+            var position = store.getComponent(original.ref(), TransformComponent.getComponentType()).getPosition();
+            if (!position.equals(moved.x, moved.y + height(original.line()), moved.z))
+                throw new IllegalStateException("Nameplate stayed at its original position");
+            store.removeComponent(original.ref(), MountedComponent.getComponentType());
+            if (attached(store, wearer, original)) throw new IllegalStateException("Detached text can still be sent");
+            shown = reconcile(wearer, store, shown, lines);
+            if (original.ref().isValid() || !attached(store, wearer, shown.anchors().getFirst()))
+                throw new IllegalStateException("Detached nameplate was not replaced");
+        } finally {
+            despawn(store, shown);
+            store.removeEntity(wearer, RemoveReason.REMOVE);
+        }
     }
 
     /**
@@ -209,14 +252,14 @@ public final class NameplateRuntime {
         var sent = SENT.computeIfAbsent(viewer, ignored -> new ConcurrentHashMap<>());
         sent.keySet().removeIf(anchor -> !anchor.isValid());
         for (var entry : SHOWN.entrySet()) {
-            if (entry.getKey().equals(viewer) || !entry.getValue().world().equals(world.getName())) continue;
+            if (entry.getKey().world() != world || entry.getKey().player().equals(viewer)) continue;
             var wearer = entry.getValue().wearer();
             if (!wearer.isValid() || !tracker.visible.contains(wearer)) continue;
             var subject = store.getComponent(wearer, TransformComponent.getComponentType());
             if (subject == null) continue;
             String suffix = NameplateLines.distanceSuffix(viewpoint.getPosition().distanceSquared(subject.getPosition()));
             for (var anchor : entry.getValue().anchors()) {
-                if (!anchor.ref().isValid() || !tracker.visible.contains(anchor.ref())) { sent.remove(anchor.ref()); continue; }
+                if (!tracker.visible.contains(anchor.ref()) || !attached(store, wearer, anchor)) { sent.remove(anchor.ref()); continue; }
                 Long at = sent.get(anchor.ref());
                 // Newly seen: wait one check so the anchor and its text style reach the viewer before its text does.
                 if (at == null) { sent.put(anchor.ref(), now - RESEND_MILLIS + CHECK_MILLIS); continue; }

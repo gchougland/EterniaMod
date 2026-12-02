@@ -58,6 +58,8 @@
 
 ### Fixed
 
+- Player nameplates follow their wearer when they move or teleport.
+
 - Removed the Go there button from production stations in the Journal.
 
 - Admins can break ordinary blocks in another player's plot with `/e admin build on`.
