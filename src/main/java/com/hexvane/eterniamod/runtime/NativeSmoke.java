@@ -360,13 +360,15 @@ public final class NativeSmoke {
         if(plugin.getServices().provenance().instances(property).stream().filter(i->"PATH".equals(i.nativeData().get("kind"))).count()!=1)throw new IllegalStateException("Path removal and replacement duplicated provenance");
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_SMOKE_STAGE: palette and path confirmed, removed and reused under native placement restriction");
         plugin.getServices().ownership().grant(new OwnershipService.GrantRequest("native-smoke-prop",owner,"eternia:prop/potion_shelf",OwnershipService.Kind.QUANTITY,1,null));
+        var houseEntities = entityIds(world,plot);
         var prop=plugin.getPropCatalog().get("potion_shelf");
         var shelf=NativePlacementTransactions.place(plugin,world,plot,actor,"potion_shelf",new Vector3i(20,2,20),Rotation.None,PrefabResolveUtil.resolvePrefabBuffer(prop.getPrefabPath()),false);
         plot.addProp(new HubPlotProp(shelf.instanceId(),"potion_shelf",20,2,20,Rotation.None));manager.updatePlot(plot);manager.saveIfDirty();NativePlacementTransactions.complete(plugin,shelf.operation());
-        if(NativeSnapshotStore.entities(world,NativeRelocationCoordinator.bounds(plot)).size()!=3)throw new IllegalStateException("Potion shelf decorative entities did not spawn");
         Set<UUID> decorationIds=entityIds(world,plot);
+        if(!decorationIds.containsAll(houseEntities) || decorationIds.size()!=houseEntities.size()+3)
+            throw new IllegalStateException("Placing the potion shelf must add three entities and preserve the house furniture");
         UUID pickup=NativePlacementTransactions.pickup(plugin,world,plot,shelf.instanceId());plot.removeProp(shelf.instanceId());manager.updatePlot(plot);manager.saveIfDirty();NativePlacementTransactions.complete(plugin,pickup);
-        if(!entityIds(world,plot).isEmpty())throw new IllegalStateException("Packaged shelf left native entities behind");
+        if(!entityIds(world,plot).equals(houseEntities))throw new IllegalStateException("Packaged shelf left native entities behind");
         var replaced=NativePlacementTransactions.place(plugin,world,plot,actor,"potion_shelf",new Vector3i(20,2,20),Rotation.None,PrefabResolveUtil.resolvePrefabBuffer(prop.getPrefabPath()),false);
         plot.addProp(new HubPlotProp(replaced.instanceId(),"potion_shelf",20,2,20,Rotation.None));manager.updatePlot(plot);manager.saveIfDirty();NativePlacementTransactions.complete(plugin,replaced.operation());
         if(!entityIds(world,plot).equals(decorationIds))throw new IllegalStateException("Replaced shelf lost stable native entity identities");
@@ -378,7 +380,7 @@ public final class NativeSmoke {
         plugin.getRelocation().restore(world,actor,owner,operation,new PlotRect(8,40,32,32),2,HousingRules.Scope.PUBLIC,true);
         var restored=manager.getPlot(property);
         if(restored==null || !restored.hasBuilding() || restored.getBuilding().getAnchorX()!=24 || restored.getBuilding().getAnchorY()!=3 || restored.getBuilding().getAnchorZ()!=56)throw new IllegalStateException("Restore did not translate the native house correctly");
-        if(NativeSnapshotStore.entities(world,NativeRelocationCoordinator.bounds(restored)).size()!=3)throw new IllegalStateException("Restoration duplicated or lost decorative entities");
+        if(NativeSnapshotStore.entities(world,NativeRelocationCoordinator.bounds(restored)).size()!=decorationIds.size())throw new IllegalStateException("Restoration duplicated or lost decorative entities");
         if(!entityIds(world,restored).equals(decorationIds))throw new IllegalStateException("Whole-plot restore changed native entity identities");
         var restoredPath=plugin.getServices().provenance().instances(property).stream().filter(i->i.state().equals("PLACED")&&"PATH".equals(i.nativeData().get("kind"))).findFirst().orElseThrow();
         var pathBounds=NativePlacementTransactions.snapshots(plugin).load(new SnapshotFiles.Saved(restoredPath.nativeData().get("after"),restoredPath.nativeData().get("afterHash"))).bounds();

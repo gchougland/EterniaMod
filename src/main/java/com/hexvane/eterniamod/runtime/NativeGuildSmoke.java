@@ -62,9 +62,12 @@ final class NativeGuildSmoke {
         var memberPlot = manager.getPlot(memberProperty);
         check(memberPlot != null && guild.id().equals(memberPlot.getAttachedGuildUuid()),
             "Personal fixture plot must be attached to this guild");
-        var house = placeHouse(plugin, world, memberPlot, architect, "log_cabin", new Vector3i(112, 1, 20));
+        services.ownership().grant(new OwnershipService.GrantRequest("native-member-cottage", memberOwner,
+            "eternia:house/stone_cottage", OwnershipService.Kind.UNLOCK, 1, null));
+        var house = placeHouse(plugin, world, memberPlot, architect, "stone_cottage", new Vector3i(112, 1, 20));
         stage = stage(plugin, "attached member plot and native personal house committed", stage);
 
+        var houseEntities = entityIds(world, memberPlot);
         String content = "eternia:prop/potion_shelf";
         services.ownership().grant(new OwnershipService.GrantRequest("native-smoke-guild-shelf",
             guildOwner, content, OwnershipService.Kind.QUANTITY, 1, null));
@@ -76,7 +79,9 @@ final class NativeGuildSmoke {
         manager.updatePlot(memberPlot);
         manager.saveIfDirty();
         NativePlacementTransactions.complete(plugin, shelf.operation());
-        Set<UUID> decorativeIds = entityIds(world, memberPlot);
+        Set<UUID> decorativeIds = new HashSet<>(entityIds(world, memberPlot));
+        check(decorativeIds.containsAll(houseEntities), "Placing the guild shelf must preserve the member house furniture");
+        decorativeIds.removeAll(houseEntities);
         check(decorativeIds.size() == 3, "Guild shelf must create three distinct native decorative entities");
         var originalShelf = services.provenance().find(shelf.instanceId()).orElseThrow();
         check(originalShelf.owner().equals(guildOwner) && originalShelf.placedBy().equals(architect)
@@ -114,7 +119,7 @@ final class NativeGuildSmoke {
         var manifest = BsonDocument.parse(new String(snapshots.files().read(
             new SnapshotFiles.Saved(journal.snapshotRef(), journal.snapshotHash())), StandardCharsets.UTF_8));
         var personalSnapshot = snapshots.load(NativeRelocationCoordinator.parseReference(manifest.getString("personal").getValue()));
-        check(snapshotEntityIds(personalSnapshot.document()).isEmpty(),
+        check(snapshotEntityIds(personalSnapshot.document()).equals(houseEntities),
             "Player's packed template must contain no guild decorative entities");
         Set<String> personalInstances = new HashSet<>();
         manifest.getArray("instances").forEach(value -> personalInstances.add(value.asString().getValue()));
@@ -136,11 +141,11 @@ final class NativeGuildSmoke {
         check(restored.getBuilding().getAnchorX() == 112 && restored.getBuilding().getAnchorY() == 1
                 && restored.getBuilding().getAnchorZ() == 60 && restored.getProps().isEmpty(),
             "Public restore must translate the player's house without transferring the guild shelf projection");
-        check(entityIds(world, restored).isEmpty() && entityIds(world, memberPlot).isEmpty(),
+        check(entityIds(world, restored).equals(houseEntities) && entityIds(world, memberPlot).isEmpty(),
             "Guild entities must remain absent from both the vacated and restored player plots");
         var restoredHouse = services.provenance().find(house.instanceId()).orElseThrow();
         check(restoredHouse.state().equals("PLACED") && restoredHouse.owner().equals(memberOwner)
-                && restoredHouse.sourceReference().equals("unlock:eternia:house/log_cabin"),
+                && restoredHouse.sourceReference().equals("unlock:eternia:house/stone_cottage"),
             "Restoration must preserve the player's house instance and original unlock source");
         var houseAfter = snapshots.load(new SnapshotFiles.Saved(restoredHouse.nativeData().get("after"),
             restoredHouse.nativeData().get("afterHash")));
