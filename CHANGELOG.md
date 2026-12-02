@@ -130,6 +130,8 @@
 
 ### Fixed
 
+- Setting down a packed plot now waits for a nearby save to finish before trying again.
+
 - Claiming a hillside plot now preserves brickwork at the surface and beneath the ground being leveled.
 
 - Raised desert plots keep their local sand under the surface when they need extra fill.

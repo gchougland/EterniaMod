@@ -333,6 +333,7 @@ public final class NativeClaimCoordinator {
             var packed=eligibility.slot();
             if(packed!=null&&packed.state()==HousingService.State.PACKED) {
                 try{plugin.getRelocation().restoreCells(world,actor,eligibility.owner(),packed.operationId(),cells,groundY,scope);}
+                catch(NativeSnapshotStore.StorageBusy busy){throw busy;}
                 catch(RuntimeException e){return HexCommitResult.failed(HexPlotText.plots("claim.restoreFailed","Your home could not be set down here: {reason}","reason",String.valueOf(e.getMessage())),packed.propertyId().toString());}
                 return HexCommitResult.success(HexPlotText.plots("claim.restored","Your home is back! It stands on its new hexagons."),packed.propertyId().toString(),verdict);
             }
