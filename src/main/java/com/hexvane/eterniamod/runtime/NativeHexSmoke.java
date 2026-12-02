@@ -89,15 +89,41 @@ final class NativeHexSmoke {
         var move = done.join();
         boolean changeGround = "restore-changed-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"));
         var marker = HexFixtures.centre(lattice, move.cells().cells().getLast(), 12);
-        try (var prepared = plugin.getRelocation().prepareRestore(move.operation(), world, move.cells(), 0)) {
-            PropWork.world(world, () -> {
-                if (changeGround && !ChunkSectionBlockUtil.setBlock(world, marker.x, marker.y, marker.z,
-                    BlockType.getAssetMap().getAsset("Rock_Stone_Brick"), 0)) throw new IllegalStateException("Could not change destination ground");
-                plugin.getRelocation().restoreCells(world, MIRA, Owner.player(MIRA), move.operation(), move.cells(), 0, HousingRules.Scope.PUBLIC, prepared);
-                move.verify().run();
-                return null;
-            });
+        if ("restore-busy-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            var busy = plugin.getRelocation().prepareRestore(move.operation(), world, move.cells(), 0);
+            var edits = new java.util.concurrent.atomic.AtomicInteger();
+            try {
+                plugin.getRelocation().commitPrepared(world, busy, ready -> {
+                    if (!ChunkSectionBlockUtil.setBlock(world, marker.x, marker.y + edits.getAndIncrement(), marker.z,
+                        BlockType.getAssetMap().getAsset("Rock_Stone_Brick"), 0)) throw new IllegalStateException("Could not change busy destination");
+                    plugin.getRelocation().restoreCells(world, MIRA, Owner.player(MIRA), move.operation(), move.cells(), 0, HousingRules.Scope.PUBLIC, ready);
+                    return null;
+                });
+                throw new IllegalStateException("Restore should have stopped while the ground kept changing");
+            } catch (NativeRelocationCoordinator.GroundChanged expected) {
+                var slot = plugin.getServices().housing().slot(move.plot()).orElseThrow();
+                if (slot.state() != HousingService.State.PACKED || !move.operation().equals(slot.operationId()))
+                    throw new IllegalStateException("Stopping a busy restore lost custody", expected);
+            }
+            plugin.getLogger().atInfo().log("ETERNIA_NATIVE_RESTORE_BUSY_GROUND_PASS");
         }
+        var prepared = plugin.getRelocation().prepareRestore(move.operation(), world, move.cells(), 0);
+        var attempts = new java.util.concurrent.atomic.AtomicInteger();
+        plugin.getRelocation().commitPrepared(world, prepared, ready -> {
+            int attempt = attempts.getAndIncrement();
+            if (changeGround && attempt < 2 && !ChunkSectionBlockUtil.setBlock(world, marker.x, marker.y + attempt, marker.z,
+                BlockType.getAssetMap().getAsset("Rock_Stone_Brick"), 0)) throw new IllegalStateException("Could not change destination ground");
+            if (changeGround && attempt == 2) {
+                var shelf = HexFixtures.centre(lattice, MANOR.get(2), 1);
+                var section = ChunkSectionBlockUtil.sectionRefAt(world, shelf.x, shelf.y, shelf.z);
+                world.getChunkStore().getStore().ensureAndGetComponent(section,
+                    com.hypixel.hytale.server.core.universe.world.storage.ChunkStore.REGISTRY.getNonTickingComponentType());
+            }
+            plugin.getRelocation().restoreCells(world, MIRA, Owner.player(MIRA), move.operation(), move.cells(), 0, HousingRules.Scope.PUBLIC, ready);
+            move.verify().run();
+            return null;
+        });
+        if (changeGround && attempts.get() < 3) throw new IllegalStateException("Both destination edits must trigger revalidation");
         var manager = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin));
         var home = PropWork.world(world, () -> manager.getPlot(move.plot()));
         var pickup = NativePlacementTransactions.pickup(plugin, world, home, MIRA, move.shelf());
@@ -117,10 +143,10 @@ final class NativeHexSmoke {
         if (changeGround) {
             var baseline = NativeRelocationCoordinator.resetBaseline(plugin, move.plot());
             var origin = baseline.bounds().origin();
-            boolean retained = baseline.document().getArray("blocks").stream().map(row -> row.asDocument()).anyMatch(row ->
-                row.getInt32("x").getValue() == marker.x - origin.x && row.getInt32("y").getValue() == marker.y - origin.y
-                    && row.getInt32("z").getValue() == marker.z - origin.z && row.getString("name").getValue().equals("Rock_Stone_Brick"));
-            if (!retained) throw new IllegalStateException("The durable baseline missed a change made after terrain preparation");
+            long retained = baseline.document().getArray("blocks").stream().map(row -> row.asDocument()).filter(row ->
+                row.getInt32("x").getValue() == marker.x - origin.x && (row.getInt32("y").getValue() == marker.y - origin.y || row.getInt32("y").getValue() == marker.y + 1 - origin.y)
+                    && row.getInt32("z").getValue() == marker.z - origin.z && row.getString("name").getValue().equals("Rock_Stone_Brick")).count();
+            if (retained != 2) throw new IllegalStateException("The durable baseline missed a change made after terrain preparation");
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_RESTORE_CHANGED_GROUND_PASS");
         }
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_HEX_PASS: hex claims, masked baselines, pack beside an overlapping neighbour, destination list, same shape restore, grown baseline, second move, relocated shelf pickup, road strand check");

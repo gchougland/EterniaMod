@@ -133,6 +133,17 @@ public final class PlotTerraformer {
     public <P, Q, T> CompletableFuture<T> shapeThen(World world, Request request, TerraformSettings settings, Supplier<Boolean> stillWanted,
             java.util.function.Function<Outcome, P> prepare, java.util.function.Function<P, Q> background,
             java.util.function.Function<Q, T> commit, java.util.function.Predicate<T> kept) {
+        return shapeOnWorker(world, request, settings, stillWanted, outcome -> {
+            P prepared = commitWhenReady(world, () -> prepare.apply(outcome));
+            Q ready = background.apply(prepared);
+            return commitWhenReady(world, () -> commit.apply(ready));
+        }, kept);
+    }
+
+    /** Holds the shaping job through all worker and world steps of a packed restore. */
+    public <T> CompletableFuture<T> shapeOnWorker(World world, Request request, TerraformSettings settings,
+            Supplier<Boolean> stillWanted, java.util.function.Function<Outcome, T> finish,
+            java.util.function.Predicate<T> kept) {
         return CompletableFuture.supplyAsync(() -> {
             Outcome outcome;
             // A copy of the land is only taken when the commit may not go through ({@code kept} given).
@@ -148,9 +159,7 @@ public final class PlotTerraformer {
             try {
                 T result;
                 try {
-                    P prepared = commitWhenReady(world, () -> prepare.apply(done));
-                    Q ready = background.apply(prepared);
-                    result = commitWhenReady(world, () -> commit.apply(ready));
+                    result = finish.apply(done);
                 }
                 catch (RuntimeException failure) { discardCopy = putBack(world, request, copy); throw failure; }
                 if (kept != null && !kept.test(result)) discardCopy = putBack(world, request, copy);

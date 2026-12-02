@@ -85,15 +85,20 @@ public final class NativeSnapshotStore {
         public BsonDocument get() { return encode(selection); }
 
         // Ground reads share the same origin and anchor and omit entities and tints. A holder can
-        // contain arbitrary component data, so let the canonical serializer compare it.
+        // contain arbitrary component data, so compare its complete serialized contents.
         boolean sameGround(GroundCapture previous) {
             var old = previous.selection;
             if (selection.getX() != old.getX() || selection.getY() != old.getY() || selection.getZ() != old.getZ()
                 || selection.getBlockCount() != old.getBlockCount() || selection.getFluidCount() != old.getFluidCount())
                 return false;
             int ox = old.getX(), oy = old.getY(), oz = old.getZ();
-            if (!selection.compare((x, y, z, block) -> block.holder() == null &&
-                block.equals(old.getBlockHolderAtWorldPos(ox + x, oy + y, oz + z)))) return false;
+            if (!selection.compare((x, y, z, block) -> {
+                var prior = old.getBlockHolderAtWorldPos(ox + x, oy + y, oz + z);
+                if (block.holder() == null) return block.equals(prior);
+                return prior != null && prior.holder() != null && block.blockId() == prior.blockId()
+                    && block.rotation() == prior.rotation() && block.filler() == prior.filler() && block.supportValue() == prior.supportValue()
+                    && ChunkStore.REGISTRY.serialize(block.holder()).equals(ChunkStore.REGISTRY.serialize(prior.holder()));
+            })) return false;
             boolean[] same = {true};
             selection.forEachFluid((x, y, z, fluid, level) -> {
                 if (old.getFluidAtWorldPos(ox + x, oy + y, oz + z) != fluid ||

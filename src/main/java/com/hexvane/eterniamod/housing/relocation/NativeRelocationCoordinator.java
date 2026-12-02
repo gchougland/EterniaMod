@@ -642,33 +642,91 @@ public final class NativeRelocationCoordinator {
                 excludeProtected(world, bounds, edits);
                 return ground;
             });
-            var captured = read.get();
-            var baseline = NativeSnapshotStore.encodeSnapshot(bounds, destination, captured);
-            var merged = new BsonDocument();
-            merged.putAll(baseline.document()); // overlay replaces the tables without editing their entries
-            overlay(merged, edits);
-            var after = NativeSnapshotStore.encodeSnapshot(bounds, destination, merged);
-            var writes = NativeSnapshotStore.restoreBlocks(after.document(), edits);
-            var objects = new HashMap<ProvenanceService.Instance, PreparedFurnishing>();
-            var ids = packedInstanceIds(images.manifest());
-            for (var item : plugin.getServices().provenance().instances(oldPlot.getPlotId())) {
-                if (!ids.contains(item.id())) continue;
-                var objectEdits = readObjectEdits(store, images.baseline(), item);
-                objects.put(item, new PreparedFurnishing(objectEdits, furnishingImages(objectEdits, layout, dy,
-                    bounds, baseline.document(), destination, mask)));
-            }
-            var stagedBaseline = store.files().stage(operation+"-destination-baseline.json", baseline.bytes());
-            try {
-                var stagedAfter = store.files().stage(operation+"-destination.json", after.bytes());
-                try {
-                    loadRestoreSections(world, destination, bounds);
-                    return new PreparedRestore(images, bounds, destination, read, captured, edits, baseline, after, writes,
-                        Map.copyOf(objects), stagedBaseline, stagedAfter);
-                } catch (RuntimeException failure) { stagedAfter.close(); throw failure; }
-            } catch (IOException | RuntimeException failure) { stagedBaseline.close(); throw failure; }
+            return stageRestore(world, images, destination, layout, dy, bounds, read, edits, oldPlot.getPlotId(), null);
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         }
+    }
+
+    public static final class GroundChanged extends IllegalStateException {
+        final NativeSnapshotStore.GroundCapture ground;
+        final NativeSnapshotStore.Bounds bounds;
+        final PackedLayout layout;
+        final int dy;
+        final BsonDocument edits;
+        final UUID plot;
+
+        GroundChanged(NativeSnapshotStore.GroundCapture ground, NativeSnapshotStore.Bounds bounds,
+                      PackedLayout layout, int dy, BsonDocument edits, UUID plot) {
+            super("The ground changed while setting down your plot. Try again in a moment.");
+            this.ground = ground;
+            this.bounds = bounds;
+            this.layout = layout;
+            this.dy = dy;
+            this.edits = edits;
+            this.plot = plot;
+        }
+    }
+
+    /** Worker owns the staged files throughout. Every attempt rechecks live land and custody before publishing. */
+    public <T> T commitPrepared(World world, PreparedRestore initial, java.util.function.Function<PreparedRestore,T> commit) {
+        var current = initial;
+        try {
+            for (int attempt = 0; ; attempt++) {
+                var ready = current;
+                try {
+                    return com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, () -> commit.apply(ready));
+                } catch (java.util.concurrent.CompletionException failure) {
+                    if (!(failure.getCause() instanceof GroundChanged change)) throw failure;
+                    if (attempt >= 3) throw change;
+                    current = stageRestore(world, ready.images(), ready.cells(), change.layout, change.dy, change.bounds,
+                        change.ground, change.edits, change.plot, ready);
+                    ready.close();
+                }
+            }
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        } finally { current.close(); }
+    }
+
+    private PreparedRestore stageRestore(World world, PackedImages images, PlotCells destination, PackedLayout layout,
+            int dy, NativeSnapshotStore.Bounds bounds, NativeSnapshotStore.GroundCapture read, BsonDocument edits,
+            UUID propertyId, PreparedRestore previous) throws IOException {
+        var operation = images.operation();
+        var store = snapshots();
+        var mask = ColumnMask.of(destination);
+        var captured = read.get();
+        var updated = previous == null ? null : previous.destinationImages(bounds, destination, captured, edits);
+        NativeSnapshotStore.EncodedSnapshot baseline, after;
+        if (updated == null) {
+            baseline = NativeSnapshotStore.encodeSnapshot(bounds, destination, captured);
+            var merged = new BsonDocument();
+            merged.putAll(baseline.document());
+            overlay(merged, edits);
+            after = NativeSnapshotStore.encodeSnapshot(bounds, destination, merged);
+        } else {
+            baseline = updated.baseline();
+            after = updated.after();
+        }
+        var writes = NativeSnapshotStore.restoreBlocks(after.document(), edits);
+        var objects = new HashMap<ProvenanceService.Instance, PreparedFurnishing>();
+        var ids = packedInstanceIds(images.manifest());
+        for (var item : plugin.getServices().provenance().instances(propertyId)) {
+            if (!ids.contains(item.id())) continue;
+            var priorObject = previous == null ? null : previous.objects().get(item);
+            var objectEdits = priorObject == null ? readObjectEdits(store, images.baseline(), item) : priorObject.edits();
+            objects.put(item, new PreparedFurnishing(objectEdits, furnishingImages(objectEdits, layout, dy,
+                bounds, baseline.document(), destination, mask)));
+        }
+        var stagedBaseline = store.files().stage(operation+"-destination-baseline.json", baseline.bytes());
+        try {
+            var stagedAfter = store.files().stage(operation+"-destination.json", after.bytes());
+            try {
+                loadRestoreSections(world, destination, bounds);
+                return new PreparedRestore(images, bounds, destination, read, captured, edits, baseline, after, writes,
+                    Map.copyOf(objects), stagedBaseline, stagedAfter);
+            } catch (RuntimeException failure) { stagedAfter.close(); throw failure; }
+        } catch (IOException | RuntimeException failure) { stagedBaseline.close(); throw failure; }
     }
 
     private static void loadRestoreSections(World world, PlotCells cells, NativeSnapshotStore.Bounds bounds) {
@@ -769,19 +827,15 @@ public final class NativeRelocationCoordinator {
             // Columns a road or portal protects at the destination are left as they are; the rest of the plot is set down.
             excludeProtected(world, movedBounds, movedPersonal);
             var currentGround = store.readGround(world, movedBounds, mask, true);
-            var ground = prepared != null && currentGround.sameGround(prepared.originalGround())
-                ? prepared.captured() : currentGround.get();
             NativeSnapshotStore.Snapshot newBaseline, after;
-            var updated = prepared == null ? null : prepared.destinationImages(movedBounds, destination, ground, movedPersonal);
-            if (updated != null) {
-                newBaseline = updated.baseline() == prepared.baseline()
-                    ? new NativeSnapshotStore.Snapshot(prepared.stagedBaseline().publish(), movedBounds, updated.baseline().document(), destination)
-                    : store.saveEncoded(operation+"-destination-baseline.json", movedBounds, destination, updated.baseline());
-                after = updated.after() == prepared.after()
-                    ? new NativeSnapshotStore.Snapshot(prepared.stagedAfter().publish(), movedBounds, updated.after().document(), destination)
-                    : store.saveEncoded(operation+"-destination.json", movedBounds, destination, updated.after());
+            if (prepared != null) {
+                if (!prepared.bounds().equals(movedBounds) || !prepared.cells().equals(destination)
+                    || !prepared.edits().equals(movedPersonal) || !currentGround.sameGround(prepared.originalGround()))
+                    throw new GroundChanged(currentGround, movedBounds, layout, dy, movedPersonal, oldPlot.getPlotId());
+                newBaseline = new NativeSnapshotStore.Snapshot(prepared.stagedBaseline().publish(), movedBounds, prepared.baseline().document(), destination);
+                after = new NativeSnapshotStore.Snapshot(prepared.stagedAfter().publish(), movedBounds, prepared.after().document(), destination);
             } else {
-                newBaseline = store.save(operation+"-destination-baseline.json", movedBounds, destination, ground);
+                newBaseline = store.save(operation+"-destination-baseline.json", movedBounds, destination, currentGround.get());
                 var merged = new BsonDocument();
                 merged.putAll(newBaseline.document());
                 overlay(merged, movedPersonal);
@@ -796,10 +850,10 @@ public final class NativeRelocationCoordinator {
                 var object = prepared == null ? null : prepared.objects().get(item);
                 if (prepared != null && object == null) throw new IllegalStateException("Your packed items changed. Try setting down your plot again.");
                 FurnishingImages furnishing;
-                if (object != null && updated != null && updated.baseline() == prepared.baseline()) {
+                if (object != null) {
                     furnishing = object.images();
                 } else {
-                    var edits = object == null ? readObjectEdits(store, oldBaseline, item) : object.edits();
+                    var edits = readObjectEdits(store, oldBaseline, item);
                     furnishing = furnishingImages(edits, layout, dy, movedBounds, newBaseline.document(), destination, mask);
                 }
                 var before = store.saveEncoded(operation+"-"+item.id()+"-before.json", furnishing.bounds(), destination, furnishing.before());
@@ -813,9 +867,7 @@ public final class NativeRelocationCoordinator {
             for(var p:oldPlot.getProps())if(ids.contains(p.getInstanceId())){var offset=layout.at(p.getAnchorX(),p.getAnchorZ());projection.addProp(new HubPlotProp(p.getInstanceId(),p.getPropId(),p.getAnchorX()+offset.dx(),p.getAnchorY()+dy,p.getAnchorZ()+offset.dz(),p.resolveRotationYaw()));}
             services.housing().beginRestore(slot.propertyId(),operation,actor);started=true;
             services.housing().updateRestoreLocation(slot.propertyId(),operation,HousingService.ClaimLocation.ofCells(world.getName(),destination,guild==null?HousingService.ClaimScope.PUBLIC:HousingService.ClaimScope.GUILD,guild,oldPlot.hasBuilding()));
-            // A sparse rebase only replaces blocks outside the packed block edits. A fluid-only edit can
-            // also need its newly captured underlying block, so select its rows again when the image changed.
-            if (updated != null && (updated.after() == prepared.after() || movedPersonal.getArray("fluids", new BsonArray()).isEmpty())) {
+            if (prepared != null) {
                 store.apply(world, after, target, prepared.writes());
             } else {
                 store.applyRestore(world, after, target, movedPersonal);
@@ -828,6 +880,7 @@ public final class NativeRelocationCoordinator {
             for(var entry:rebased)services.provenance().acknowledgeRestored(entry.getKey().id(),entry.getKey().revision(),slot.propertyId(),entry.getValue());
             op=services.journal().find(operation).orElseThrow();services.journal().advance(operation,op.revision(),JournalService.State.WORLD_APPLIED);services.housing().activate(slot.propertyId(),operation);
         }catch(Throwable failure){
+            if (!started && failure instanceof GroundChanged changed) throw changed;
             if (!started && failure instanceof NativeSnapshotStore.StorageBusy busy) throw busy;
             if(started)NativePlacementTransactions.lock(plugin,operation);
             throw new IllegalStateException(started?"Restore locked for recovery; destination snapshot retained":"Packed plot remains safe: "+failure.getMessage(),failure);

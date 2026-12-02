@@ -193,45 +193,40 @@ public final class NativeClaimCoordinator {
                         outcome -> prepareNewClaim(world, player, cells, account, operation, outcome),
                         Supplier::get, result -> result, NativeClaimCoordinator::keepsShapedLand);
                 }
-                record Check(PlotTerraformer.Outcome terrain, HexClaimRules.Result verdict, int groundY) {}
-                record Prepared(Check check, NativeRelocationCoordinator.PreparedRestore images, String reason) {}
-                var staged = new java.util.concurrent.atomic.AtomicReference<NativeRelocationCoordinator.PreparedRestore>();
-                return terraformer.shapeThen(world, request, () -> account.slot() != null
-                    && HexClaimCheck.validate(plugin, world, cells.cells(), account).valid(),
-                    outcome -> new Check(outcome, account.slot() == null ? HexClaimRules.Result.of(HexClaimRules.Reason.CHANGED)
-                        : HexClaimCheck.validate(plugin, world, cells.cells(), account), groundY(world, player, cells)),
-                    check -> {
-                        if (!check.verdict().valid()) return new Prepared(check, null, null);
+                record Check(HexClaimRules.Result verdict, int groundY) {}
+                return terraformer.shapeOnWorker(world, request, com.hexvane.eterniamod.hexplots.terraform.TerraformSettings.current(),
+                    () -> account.slot() != null && HexClaimCheck.validate(plugin, world, cells.cells(), account).valid(), outcome -> {
+                        var check = PlotTerraformer.readWhenReady(world, () -> new Check(account.slot() == null
+                            ? HexClaimRules.Result.of(HexClaimRules.Reason.CHANGED)
+                            : HexClaimCheck.validate(plugin, world, cells.cells(), account), groundY(world, player, cells)));
+                        if (!check.verdict().valid()) return HexCommitResult.refused(check.verdict());
+                        NativeRelocationCoordinator.PreparedRestore images;
                         try {
-                            var images = plugin.getRelocation().prepareRestore(account.slot().operationId(), world, cells, check.groundY());
-                            staged.set(images);
-                            return new Prepared(check, images, null);
+                            images = plugin.getRelocation().prepareRestore(account.slot().operationId(), world, cells, check.groundY());
                         } catch (RuntimeException failure) {
                             plugin.getLogger().atWarning().withCause(failure).log("Could not prepare packed plot %s", account.slot().propertyId());
                             var cause = failure instanceof CompletionException ? failure.getCause() : failure;
-                            return new Prepared(check, null, cause instanceof IllegalStateException ? cause.getMessage() : null);
+                            if (cause instanceof IllegalStateException && cause.getMessage() != null)
+                                return HexCommitResult.failed(HexPlotText.plots("claim.restoreFailed",
+                                    "Your home could not be set down here: {reason}", "reason", cause.getMessage()), null);
+                            return HexCommitResult.failed(HexPlotText.plots("claim.packedReadFailed",
+                                "Your packed plot could not be loaded. It is still packed."), null);
                         }
-                    }, prepared -> {
-                    if (!prepared.check().verdict().valid()) return HexCommitResult.refused(prepared.check().verdict());
-                    if (prepared.reason() != null) return HexCommitResult.failed(HexPlotText.plots("claim.restoreFailed",
-                        "Your home could not be set down here: {reason}", "reason", prepared.reason()), null);
-                    if (prepared.images() == null) return HexCommitResult.failed(HexPlotText.plots("claim.packedReadFailed",
-                        "Your packed plot could not be loaded. It is still packed."), null);
-                    try {
-                        var done = claimCellsNow(world, actor, cells, kind, groundY(world, player, cells), operation, null,
-                            account.slot().operationId(), prepared.images());
-                        if (done.ok()) recordLevel(world, done.plotId(), prepared.check().terrain(), true);
-                        return done;
-                    } catch (NativeSnapshotStore.StorageBusy busy) {
-                        throw new PlotTerraformer.RetryLater(busy);
-                    } catch (RuntimeException failure) {
-                        plugin.getLogger().atWarning().withCause(failure).log("Packed claim did not finish");
-                        return unfinishedClaim(account.slot().propertyId());
-                    }
-                }, NativeClaimCoordinator::keepsShapedLand).whenComplete((result, failure) -> {
-                    var images = staged.get();
-                    if (images != null) images.close();
-                });
+                        try {
+                            return plugin.getRelocation().commitPrepared(world, images, ready -> {
+                                var done = claimCellsNow(world, actor, cells, kind, groundY(world, player, cells), operation, null,
+                                    account.slot().operationId(), ready);
+                                if (done.ok()) recordLevel(world, done.plotId(), outcome, true);
+                                return done;
+                            });
+                        } catch (NativeRelocationCoordinator.GroundChanged busy) {
+                            return HexCommitResult.failed(HexPlotText.plots("claim.restoreFailed",
+                                "Your home could not be set down here: {reason}", "reason", busy.getMessage()), account.slot().propertyId().toString());
+                        } catch (RuntimeException failure) {
+                            plugin.getLogger().atWarning().withCause(failure).log("Packed claim did not finish");
+                            return unfinishedClaim(account.slot().propertyId());
+                        }
+                    }, NativeClaimCoordinator::keepsShapedLand);
             }))
             .thenApplyAsync(done -> { tell(player, done); return done; }, world)
             .exceptionallyAsync(error->{
@@ -359,7 +354,7 @@ public final class NativeClaimCoordinator {
             var packed=eligibility.slot();
             if(packed!=null&&packed.state()==HousingService.State.PACKED) {
                 try{plugin.getRelocation().restoreCells(world,actor,eligibility.owner(),packed.operationId(),cells,groundY,scope,images);}
-                catch(NativeSnapshotStore.StorageBusy busy){throw busy;}
+                catch(NativeSnapshotStore.StorageBusy | NativeRelocationCoordinator.GroundChanged retry){throw retry;}
                 catch(RuntimeException e){return HexCommitResult.failed(HexPlotText.plots("claim.restoreFailed","Your home could not be set down here: {reason}","reason",String.valueOf(e.getMessage())),packed.propertyId().toString());}
                 return HexCommitResult.success(HexPlotText.plots("claim.restored","Your home is back! It stands on its new hexagons."),packed.propertyId().toString(),verdict);
             }

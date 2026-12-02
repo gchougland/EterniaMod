@@ -102,10 +102,18 @@ public final class NativeDecorativeEntities {
         for(var value:prefab.getArray("entities",new BsonArray())){
             validateDocument(value.asDocument(),true);var holder=EntityStore.REGISTRY.deserialize(value.asDocument());NativeSnapshotStore.assertLossless(holder,EntityStore.REGISTRY);
             UUID id=holder.getComponent(UUIDComponent.getComponentType()).getUuid();
-            if(!ids.add(id)||world.getEntityStore().getRefFromUUID(id)!=null)throw new IllegalStateException("A decorative entity UUID is already present; recovery must inspect existing custody");
+            if (!ids.add(id)) throw new IllegalStateException("A decorative entity UUID occurs twice in the snapshot");
             var p=holder.getComponent(TransformComponent.getComponentType()).getPosition();int x=(int)Math.floor(p.x+destination.x),y=(int)Math.floor(p.y+destination.y),z=(int)Math.floor(p.z+destination.z);
-            if(EterniaModPlugin.get().getInfrastructure().protectedColumn(world.getName(),x,z)||com.hexvane.eterniamod.world.ChunkSectionBlockUtil.sectionRefAt(world,x,y,z)==null)throw new IllegalStateException("Decorative entity destination became protected or unavailable");
+            var section = com.hexvane.eterniamod.world.ChunkSectionBlockUtil.sectionRefAt(world,x,y,z);
+            if (section == null || EterniaModPlugin.get().getInfrastructure().protectedColumn(world.getName(),x,z))
+                throw new IllegalStateException("Decorative entity destination became protected or unavailable");
+            // UpdateLocationSystems unloads an added entity immediately when its section is not ticking.
+            world.getChunkStore().getStore().tryRemoveComponent(section,
+                com.hypixel.hytale.server.core.universe.world.storage.ChunkStore.REGISTRY.getNonTickingComponentType());
         }
+        // Waking a section can restore its stored entity holders.
+        for (UUID id : ids) if (world.getEntityStore().getRefFromUUID(id) != null)
+            throw new IllegalStateException("A decorative entity UUID is already present; recovery must inspect existing custody");
     }
     static UUID instance(BsonValue value){var holder=EntityStore.REGISTRY.deserialize(value.asDocument());var link=holder.getComponent(EterniaPlacedInstance.getComponentType());if(link==null)throw new IllegalStateException("Decorative entity has no placement provenance");return link.getInstanceId();}
     static void filterInstances(BsonDocument document,UUID instance,boolean retain){var kept=new BsonArray();for(var entity:document.getArray("entities",new BsonArray()))if(instance(entity).equals(instance)==retain)kept.add(entity);if(kept.isEmpty())document.remove("entities");else document.put("entities",kept);}
