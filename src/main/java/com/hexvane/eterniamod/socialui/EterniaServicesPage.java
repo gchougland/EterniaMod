@@ -184,7 +184,15 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             String selector = "#Rows[" + (i - start + offset) + "]";
             if(!row.cells.isEmpty()) {commands.append("#Rows","EterniaMod/RewardLevel.ui");commands.set(selector+" #Level.Text",row.text);
                 for(int index=0;index<2;index++){Row cell=row.cells.get(index);String track=index==0?"Free":"Paid";ContentImages.row(commands,selector+" #"+track+"Reward",cell.contentId);commands.set(selector+" #"+track+"Name.Text",cell.text);commands.set(selector+" #"+track+"Action.Text",cell.label);commands.set(selector+" #"+track+"Action.Visible",!cell.label.isEmpty());commands.set(selector+" #"+track+"Action.Disabled",busy||cell.route.isEmpty());if(!cell.route.isEmpty())bind(events,selector+" #"+track+"Action",cell.route);}continue;}
-            if(row.total>0) {commands.append("#Rows","EterniaMod/QuestRow.ui");commands.set(selector+" #RowText.Text",row.text);commands.set(selector+" #QuestGoal.Text",row.goal);commands.set(selector+" #QuestReward.Text","+"+CurrencyUi.amount(row.xp)+" XP");commands.set(selector+" #QuestCoins.Text",CurrencyUi.amount(row.coins)+" Coins"+(row.count>=row.total?" received":" on completion"));commands.set(selector+" #QuestCount.Text",Math.min(row.count,row.total)+" / "+row.total+(row.count>=row.total?" · Complete":""));bar(commands,selector+" #QuestFill",selector+" #QuestRest",row.count,row.total);continue;}
+            if(row.total>0) {commands.append("#Rows","EterniaMod/QuestRow.ui");commands.set(selector+" #RowText.Text",row.text);commands.set(selector+" #QuestGoal.Text",row.goal);commands.set(selector+" #QuestReward.Text","+"+CurrencyUi.amount(row.xp)+" XP");commands.set(selector+" #QuestCoins.Text",CurrencyUi.amount(row.coins)+" Coins"+(row.count>=row.total?" received":" on completion"));commands.set(selector+" #QuestCount.Text",Math.min(row.count,row.total)+" / "+row.total+(row.count>=row.total?" · Complete":""));bar(commands,selector+" #QuestFill",selector+" #QuestRest",row.count,row.total);
+                commands.set(selector+" #QuestPin.Visible", !row.route.isEmpty());
+                if (!row.route.isEmpty()) {
+                    commands.set(selector+" #QuestPin.Text", row.label);
+                    commands.set(selector+" #QuestPin.Disabled", busy);
+                    bind(events, selector+" #QuestPin", row.route);
+                }
+                continue;
+            }
             commands.append("#Rows", section==Section.MAIL?"EterniaMod/MailRow.ui":"EterniaMod/ServiceRow.ui");
             if(section!=Section.MAIL){ContentImages.row(commands,selector,row.contentId);CurrencyUi.price(commands,selector,row.coins," each");}
             commands.set(selector + " #RowText.TextSpans", commandsMode() && row.text.startsWith("/") && row.text.contains("\n")
@@ -683,6 +691,11 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     }
 
     private String mutate(String route, Input input, String receipt) {
+        if (route.startsWith("quest_pin:") || route.startsWith("quest_unpin:")) {
+            boolean pin = route.startsWith("quest_pin:");
+            services.seasons().pinQuest(actor, route.substring(route.indexOf(':') + 1), pin);
+            return pin ? "Quest pinned. Open Quests in your Journal to unpin it." : "Quest unpinned.";
+        }
         switch (route) {
             case "guild_create" -> { services.guilds().create(actor, input.one.trim(), receipt); return "Guild created. Open Guild again to manage members and permissions."; }
             case "guild_invite" -> { GuildNotices.invite(services, actor, account(input.one)); return "Invitation sent. They can open Guild in their Journal and press Accept invite."; }
@@ -1154,8 +1167,20 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if(active.isEmpty())return new View("Quest journal","Choose an active season pass to begin earning quest XP."+(meet.isEmpty()?"":" Meeting the townspeople below is optional."),meet,noFields(),buttons("Choose pass","nav:SEASON","","","",""),null);
         var pass=active.get();
         var rows=new ArrayList<Row>(meet);
-        rows.addAll(services.seasons().quests(actor,pass.id()).stream().map(Row::quest).toList());
+        rows.addAll(questRows(pass.id(), true));
         return new View("Quest journal",pass.name()+" · Daily quests reset at 00:00 UTC. Weekly quests reset Monday at 00:00 UTC. Play in Adventure mode. XP and Coins arrive automatically.",rows.isEmpty()?List.of(Row.info("No quests have been published for this pass.")):rows,noFields(),buttons("Refresh","refresh","Season passes","nav:SEASON","",""),null);
+    }
+
+    private List<Row> questRows(String season, boolean active) {
+        var pinned = active ? services.seasons().pinnedQuests(List.of(actor)).get(actor) : null;
+        return services.seasons().quests(actor, season).stream().map(progress -> {
+            var quest = progress.quest();
+            boolean canPin = active && !progress.completed();
+            boolean selected = pinned != null && pinned.quest().id().equals(quest.id());
+            return new Row(UiPresentation.questTitle(quest), selected ? "Unpin" : "Pin to HUD",
+                canPin ? (selected ? "quest_unpin:" : "quest_pin:") + quest.id() : "", List.of(),
+                UiPresentation.questGoal(quest), progress.count(), quest.required(), quest.bonusXp(), "", quest.coins());
+        }).toList();
     }
 
     private View seasonView(Input input) {
@@ -1172,7 +1197,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         }
         var current = progress.stream().filter(p -> p.id().equals(input.focus)).findFirst().orElseThrow(() -> new IllegalArgumentException("Season is not available."));
         if (input.mode.equals("quests")) {
-            var quests = services.seasons().quests(actor, input.focus).stream().map(Row::quest).toList();
+            var quests = questRows(input.focus, current.active());
             return new View(current.name() + " · Quests", "Complete these goals while you explore. Quest XP and Coins are awarded automatically.", quests.isEmpty() ? List.of(Row.info("No quests have been added to this pass yet.")) : quests,
                 noFields(), buttons(current.active()?"Active pass":"Activate pass",current.active()?"":"season_activate","","","",""),null).progress(current);
         }
@@ -1201,7 +1226,6 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         static Row titleEmpty(String text){return new Row(text,"","",List.of(),"title-empty",0,0,0,"",-1);}
         static Row title(String id,String name,boolean worn,String route){return new Row(name,worn?"Remove":"Wear",route,List.of(),"title",worn?1:0,0,0,id,-1);}
         static Row card(String title,String detail,String action,String route,String image){return new Row(title,action,route,List.of(),detail,0,0,0,image,-1);}
-        static Row quest(SeasonService.QuestProgress progress){var quest=progress.quest();return new Row(UiPresentation.questTitle(quest),"","",List.of(),UiPresentation.questGoal(quest),progress.count(),quest.required(),quest.bonusXp(),"",quest.coins());}
         static Row rewards(String level,Row free,Row paid){return new Row(level,"","",List.of(free,paid),"",0,0,0,"",-1);}
     }
     private record Input(String one, String two, String three, String mode, String focus, Set<String> capabilities) {}

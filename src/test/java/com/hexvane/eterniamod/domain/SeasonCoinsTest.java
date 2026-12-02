@@ -19,6 +19,32 @@ class SeasonCoinsTest {
         return new SeasonService.Activity(UUID.randomUUID(),actor,SeasonService.ActivityKind.MINE,target,1,10,UUID.randomUUID().toString(),qualified);
     }
     private static UUID player(EterniaServices s){UUID id=UUID.randomUUID();s.accounts().recordAuthenticatedLogin(id,"QuestTester");return id;}
+    @Test void pinnedQuestSurvivesReconnectAndFollowsOnlyItsOwnersUnfinishedObjective() {
+        Path file = directory.resolve("pin.data");
+        UUID actor;
+        String quest = "eternia:quest/test";
+        try (var store = new LocalFileStore(file)) {
+            var s = new EterniaServices(store);
+            actor = player(s);
+            s.seasons().register(pass("eternia:test", SeasonService.ObjectiveKind.COUNT, 0L));
+            s.seasons().select(actor, "eternia:test");
+            s.seasons().pinQuest(actor, quest, true);
+            s.seasons().select(actor, "eternia:test");
+            s.seasons().recordActivity(event(actor, "Iron", true));
+        }
+        try (var store = new LocalFileStore(file)) {
+            var s = new EterniaServices(store);
+            var pins = s.seasons().pinnedQuests(List.of(actor, UUID.randomUUID()));
+            assertEquals(Set.of(actor), pins.keySet());
+            assertEquals(1, pins.get(actor).count());
+            s.seasons().pinQuest(actor, quest, false);
+            assertTrue(s.seasons().pinnedQuests(List.of(actor)).isEmpty());
+            s.seasons().pinQuest(actor, quest, true);
+            s.seasons().recordActivity(event(actor, "Copper", true));
+            assertTrue(s.seasons().pinnedQuests(List.of(actor)).isEmpty());
+            assertThrows(DomainException.class, () -> s.seasons().pinQuest(actor, quest, true));
+        }
+    }
     @Test void qualifiedCountAndDistinctGoalsPayOnceAcrossRetriesAndRestart(){
         for(var kind:SeasonService.ObjectiveKind.values()){
             Path file=directory.resolve(kind+".data");UUID actor;SeasonService.Activity last;

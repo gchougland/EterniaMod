@@ -173,7 +173,9 @@ public final class SeasonService extends DomainSupport {
     public List<Definition> definitions(){return store.transaction(tx->tx.scan("season_definition").stream().map(SeasonService::definition).toList());}
     public void select(UUID actor,String seasonId){
         store.transaction(tx->{row(tx,"account",actor.toString());row(tx,"season_definition",seasonId);var existing=tx.find("active_season",actor.toString());
-            tx.save("active_season",actor.toString(),existing.map(TransactionalStore.Row::revision).orElse(0L),fields("season",seasonId));progressRow(tx,actor,seasonId);return null;});
+            if (existing.isEmpty() || !seasonId.equals(existing.get().value("season")))
+                tx.save("active_season",actor.toString(),existing.map(TransactionalStore.Row::revision).orElse(0L),fields("season",seasonId));
+            progressRow(tx,actor,seasonId);return null;});
     }
     public boolean recordActivity(Activity event){
         if(!event.qualified)return false;
@@ -218,6 +220,53 @@ public final class SeasonService extends DomainSupport {
             var quests=availableQuests(season,now);
             var states=tx.findAll("season_objective",quests.stream().map(q->objectiveKey(actor,seasonId,q,now)).toList());
             return quests.stream().map(q->{var state=Optional.ofNullable(states.get(objectiveKey(actor,seasonId,q,now)));boolean completed=state.map(r->Boolean.parseBoolean(r.value("complete"))).orElse(false);if(completed&&awardQuestCoins(tx,actor,seasonId,q,now))queueQuestNotice(tx,actor,seasonId,q,false,now);return new QuestProgress(q,state.map(r->r.number("count")).orElse(0L),completed);}).toList();});
+    }
+    /** Pins one current objective on the active pass. The saved objective key includes its daily or weekly period. */
+    public void pinQuest(UUID actor, String questId, boolean pin) {
+        store.transaction(tx -> {
+            var active = row(tx, "active_season", actor.toString());
+            if (!pin) {
+                if (questId.equals(active.value("pinQuest"))) save(tx, active, "pinQuest", "");
+                return null;
+            }
+            var season = definition(row(tx, "season_definition", active.value("season")));
+            Instant now = clock.instant();
+            var quest = availableQuests(season, now).stream().filter(q -> q.id.equals(questId)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("This quest is no longer available."));
+            String objective = objectiveKey(actor, season.id, quest, now);
+            require(tx.find("season_objective", objective).map(r -> !Boolean.parseBoolean(r.value("complete"))).orElse(true),
+                INVALID_INPUT, "This quest is already complete.");
+            var fields = new TreeMap<>(active.fields());
+            fields.put("pinQuest", quest.id);
+            fields.put("pinObjective", objective);
+            tx.save("active_season", active.key(), active.revision(), fields);
+            return null;
+        });
+    }
+
+    public Map<UUID, QuestProgress> pinnedQuests(Collection<UUID> players) {
+        if (players.isEmpty()) return Map.of();
+        return store.transaction(tx -> {
+            var active = tx.findAll("active_season", players.stream().map(UUID::toString).toList()).values().stream()
+                .filter(r -> !r.value("pinQuest").isEmpty()).toList();
+            if (active.isEmpty()) return Map.of();
+            Instant now = clock.instant();
+            var available = new HashMap<String, List<Quest>>();
+            tx.findAll("season_definition", active.stream().map(r -> r.value("season")).distinct().toList())
+                .forEach((id,r) -> available.put(id, availableQuests(definition(r), now)));
+            var objectives = tx.findAll("season_objective", active.stream().map(r -> r.value("pinObjective")).toList());
+            var result = new HashMap<UUID, QuestProgress>();
+            for (var r : active) {
+                UUID player = UUID.fromString(r.key());
+                for (var q : available.getOrDefault(r.value("season"), List.of())) {
+                    if (!q.id.equals(r.value("pinQuest")) || !objectiveKey(player, r.value("season"), q, now).equals(r.value("pinObjective"))) continue;
+                    var state = objectives.get(r.value("pinObjective"));
+                    if (state == null || !Boolean.parseBoolean(state.value("complete")))
+                        result.put(player, new QuestProgress(q, state == null ? 0 : state.number("count"), false));
+                }
+            }
+            return Map.copyOf(result);
+        });
     }
     private boolean awardQuestCoins(TransactionalStore.Transaction tx,UUID actor,String seasonId,Quest quest,Instant at) {
         return quest.coins>0&&economy.creditIn(tx,Owner.player(actor),quest.coins,"season-quest:"+objectiveKey(actor,seasonId,quest,at));

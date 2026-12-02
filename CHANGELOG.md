@@ -4,6 +4,8 @@
 
 ### Added
 
+- Pin a season quest from your Journal to see its goal and progress while you play. Open Quests again to unpin it.
+
 - Open Leaderboards in Records or Production to see the top ten adventurers, Mine Shafts, and Crop Plots.
 
 - Signs above Hub service buildings show who works there and what they do.
