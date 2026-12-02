@@ -130,6 +130,7 @@ public final class HubPlotManager {
     public boolean removePlot(@Nonnull UUID plotId) {
         HubPlotRecord removed = byPlotId.remove(plotId);
         if (removed != null) {
+            for (var prop : removed.getProps()) com.hexvane.eterniamod.production.ProductionRuntime.packed(world, prop.getInstanceId());
             PlotCells cells = cellIndex.remove(plotId);
             revision++;
             dirty = true;
@@ -137,6 +138,12 @@ public final class HubPlotManager {
             return true;
         }
         return false;
+    }
+
+    /** Remove a packed decoration and stop any production tied to it on the owning world. */
+    public void removeProp(HubPlotRecord plot, UUID instance) {
+        if (plot.removeProp(instance)) com.hexvane.eterniamod.production.ProductionRuntime.packed(world, instance);
+        updatePlot(plot);
     }
 
     public void updatePlot(@Nonnull HubPlotRecord plot) {

@@ -164,6 +164,30 @@ public final class NativeSmoke {
                     throw new IllegalStateException("Packing did not return the original shelf");
                 plugin.getLogger().atInfo().log("ETERNIA_PROP_ROUNDTRIP placeMs=%d pickupMs=%d", (placed-start)/1_000_000, (packed-placed)/1_000_000);
             }
+            var farm = plugin.getPropCatalog().get("station_farmer");
+            var farmBuffer = PrefabResolveUtil.resolvePrefabBuffer(farm.getPrefabPath());
+            services.ownership().grant(new OwnershipService.GrantRequest("fixture-farm", owner, "eternia:prop/station_farmer", OwnershipService.Kind.QUANTITY, 1, null));
+            UUID previous = null;
+            for (int i = 0; i < 2; i++) {
+                UUID packedId = previous;
+                UUID instance = underStorageContention(plugin,world,actor,property, () ->
+                    com.hexvane.eterniamod.placement.PropPlacementCommit.placeOnPlot(plugin,world,manager,plot,plot.snapshot(),actor,
+                        farm,new Vector3i(20,2,20),Rotation.None,farmBuffer,owner,packedId,() -> {}));
+                if (previous != null && !previous.equals(instance)) throw new IllegalStateException("Station identity changed on replacement");
+                previous = instance;
+                var runtime = com.hexvane.eterniamod.production.ProductionRuntime.get();
+                PropWork.world(world, () -> {
+                    com.hexvane.eterniamod.production.ProductionRuntime.placed(plugin,world,plot,instance,farm,null);
+                    return null;
+                });
+                var station = runtime.stationsOf(property).stream().filter(s -> instance.equals(s.id())).findFirst().orElseThrow();
+                underStorageContention(plugin,world,actor,property, () ->
+                    com.hexvane.eterniamod.placement.PropPackageCommit.packOnPlot(plugin,world,manager,plot,
+                        plot.snapshot(),actor,plot.getProps().getFirst(),() -> {},custody -> false));
+                if (station.row.placed || runtime.stationsOf(property).contains(station)
+                    || !services.provenance().find(instance).orElseThrow().state().equals("PACKED"))
+                    throw new IllegalStateException("Packed station still active");
+            }
         } catch (Exception error) { throw new CompletionException(error); }
     }
 

@@ -436,7 +436,7 @@ public final class NativeClaimCoordinator {
                 plugin.getLogger().atWarning().withCause(failure).log("Selling %s of plot %s: could not pack %s (%s)",cell,plotId,item.id(),item.contentId());
                 return HexCommitResult.failed(HexPlotText.plots("sell.packFailed","{name} on this hexagon could not be packed: {reason}","name",com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.name(plugin,item),"reason",String.valueOf(failure.getMessage())),plotId.toString());
             }
-            try{plot.removeProp(item.id());manager.updatePlot(plot);manager.saveIfDirty();com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.complete(plugin,op);packed++;}
+            try{manager.removeProp(plot,item.id());manager.saveIfDirty();com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.complete(plugin,op);packed++;}
             catch(RuntimeException failure){com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.lock(plugin,op);throw failure;}
         }
         com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.releaseCell(plugin,world,plot,cell);

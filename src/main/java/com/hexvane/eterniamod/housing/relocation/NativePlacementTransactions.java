@@ -131,7 +131,7 @@ public final class NativePlacementTransactions {
         world(world, () -> {
             var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
             var live=manager.getPlot(plot.getPlotId());
-            live.removeProp(item.id());manager.updatePlot(live);return manager.saveAsync();
+            manager.removeProp(live,item.id());return manager.saveAsync();
         }).join();
         var applied=services.journal().advance(op.id(),op.revision(),JournalService.State.WORLD_APPLIED);
         services.journal().advance(op.id(),applied.revision(),JournalService.State.COMPLETED);

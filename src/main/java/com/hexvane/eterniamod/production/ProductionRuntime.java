@@ -250,11 +250,17 @@ public final class ProductionRuntime implements AutoCloseable {
     /** World thread, once a station has been packed away. Its progress is kept for when it is placed again. */
     public static void packed(World world, UUID instanceId) {
         ProductionRuntime runtime = active;
-        Station s = runtime == null ? null : runtime.stations.get(instanceId);
+        Station s = runtime == null || instanceId == null ? null : runtime.stations.get(instanceId);
         if (s == null) return;
-        synchronized (s) { s.row.placed = false; s.located = false; s.dirty = true; }
-        runtime.visuals.hide(world, s);
+        synchronized (s) {
+            if (!world.getName().equals(s.row.world)) return;
+            s.row.placed = false;
+            s.located = s.running = s.pulse = s.veinFlash = false;
+            s.golden = 0;
+            s.dirty = true;
+        }
         runtime.save(s);
+        runtime.visuals.hide(world, s);
     }
 
     // ---- the worker ----
@@ -276,12 +282,12 @@ public final class ProductionRuntime implements AutoCloseable {
                 if (world != null) busyWorlds.add(world.getName());
             }
             for (Station s : stations.values()) {
-                if (!s.row.placed) { s.running = false; continue; }
-                boolean runs = runs(s, online, busyWorlds);
-                s.running = runs;
-                if (!runs && s.golden <= 0) continue;
                 Tick tick = null;
                 synchronized (s) {
+                    if (!s.row.placed) continue;
+                    boolean runs = runs(s, online, busyWorlds);
+                    s.running = runs;
+                    if (!runs && s.golden <= 0) continue;
                     if (s.golden > 0) s.golden = Math.max(0, s.golden - seconds);
                     if (runs) tick = ProductionMath.advance(rules, profession(s), s.row.progress, mods(s), seconds, random);
                 }
@@ -566,8 +572,7 @@ public final class ProductionRuntime implements AutoCloseable {
         }
         for (Station s : stations.values()) {
             if (s.row.placed && world.getName().equals(s.row.world) && !seen.contains(s.row.id)) {
-                synchronized (s) { s.row.placed = false; s.located = false; s.dirty = true; }
-                visuals.hide(world, s);
+                packed(world, s.id());
             }
         }
     }

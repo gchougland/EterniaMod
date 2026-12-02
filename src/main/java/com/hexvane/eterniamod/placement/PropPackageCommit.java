@@ -116,8 +116,7 @@ public final class PropPackageCommit {
             try {
                 PropWork.world(world, () -> {
                     if (plotManager.getPlot(snapshot.getPlotId()) != live) throw new IllegalStateException("The plot changed while saving.");
-                    live.removeProp(id);
-                    plotManager.updatePlot(live);
+                    plotManager.removeProp(live,id);
                     return plotManager.saveAsync();
                 }).join();
                 NativePlacementTransactions.complete(plugin,operation);
@@ -127,7 +126,6 @@ public final class PropPackageCommit {
             }
             var custody = plugin.getServices().provenance().find(id).orElseThrow().owner();
             boolean moving = PropWork.world(world, () -> {
-                com.hexvane.eterniamod.production.ProductionRuntime.packed(world,id);
                 return startMoving.test(custody);
             });
             if (moving) return Message.raw("Choose a spot for your decoration.");

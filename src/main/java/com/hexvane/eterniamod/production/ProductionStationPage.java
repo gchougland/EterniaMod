@@ -85,6 +85,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             ProductionStationPage page = entry.getValue();
             if (!world.getWorldConfig().getUuid().equals(page.playerRef.getWorldUuid())) continue;
             if (page.isDismissed()) { OPEN.remove(entry.getKey(), page); continue; }
+            if (!page.station.row.placed) { page.close(); continue; }
             var update = new UICommandBuilder();
             page.numbers(update);
             page.sendUpdate(update, null, false);

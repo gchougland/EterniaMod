@@ -81,8 +81,7 @@ public final class BuildingPickupCommit {
                     return Result.FAILED;
                 }
                 try {
-                    plot.removeProp(item.id());
-                    plotManager.updatePlot(plot);
+                    plotManager.removeProp(plot,item.id());
                     plotManager.saveIfDirty();
                     NativePlacementTransactions.complete(plugin, op);
                     packedFirst++;

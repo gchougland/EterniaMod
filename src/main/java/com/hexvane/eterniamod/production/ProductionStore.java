@@ -23,7 +23,7 @@ public final class ProductionStore {
         public String owner = "";
         public UUID plot;
         public String world = "";
-        public boolean placed;
+        public volatile boolean placed;
         public int tierShown = 1;
         public final StationProgress progress = new StationProgress();
         long revision;
