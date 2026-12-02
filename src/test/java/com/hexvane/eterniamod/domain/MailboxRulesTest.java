@@ -50,4 +50,26 @@ class MailboxRulesTest {
         assertEquals(2, services.escrow().deliveries(Owner.player(b)).size());
         assertThrows(DomainException.class, () -> services.mail().claimDeliveries(a, letter.id()));
     }
+
+    @Test void retryingAnArchivedLetterDoesNotRaiseTheMailboxFlag() {
+        UUID sender = account("Ann"), recipient = account("Bo");
+        var events = new ArrayList<String>();
+        services.mail().onUnreadChanged(new MailService.UnreadListener() {
+            public void unread(UUID player, String letter) { events.add("unread"); }
+            public void read(UUID player, String letter) { events.add("read"); }
+        });
+        var letter = services.mail().send(sender, recipient, "Hi", "Hello", List.of(), "retry");
+        services.mail().archive(recipient, letter.id());
+        services.mail().send(sender, recipient, "Hi", "Hello", List.of(), "retry");
+        assertEquals(List.of("unread", "read"), events);
+        assertTrue(services.mail().unreadLetters().isEmpty());
+    }
+
+    @Test void claimingATextLetterPersistsItsReadState() {
+        UUID sender = account("Ann"), recipient = account("Bo");
+        var letter = services.mail().send(sender, recipient, "Hi", "Hello", List.of(), "text");
+        assertTrue(services.mail().claimDeliveries(recipient, letter.id()).isEmpty());
+        assertTrue(services.mail().inbox(recipient).getFirst().read());
+        assertTrue(services.mail().unreadLetters().isEmpty());
+    }
 }

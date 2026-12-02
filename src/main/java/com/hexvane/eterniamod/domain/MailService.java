@@ -24,15 +24,16 @@ public final class MailService extends DomainSupport {
         text(subject,"mail subject",100);text(body,"mail body",2000);attachments=List.copyOf(attachments);
         require(attachments.size()<=5&&new HashSet<>(attachments).size()==attachments.size(),INVALID_INPUT,"At most five distinct attachment stacks");
         List<String> items=attachments;
-        Message sent=store.transaction(tx->{var input=fields("sender",sender,"recipient",recipient,"subject",subject,"body",body,"attachments",String.join("\n",items));
-            String id=key(receiptId);if(!receipt(tx,"mail_receipt",receiptId,input))return message(row(tx,"mail",id));
+        record SendResult(Message message, boolean created) {}
+        var sent=store.transaction(tx->{var input=fields("sender",sender,"recipient",recipient,"subject",subject,"body",body,"attachments",String.join("\n",items));
+            String id=key(receiptId);if(!receipt(tx,"mail_receipt",receiptId,input))return new SendResult(message(row(tx,"mail",id)),false);
             row(tx,"account",sender.toString());row(tx,"account",recipient.toString());
             require(tx.find("mail_block",recipient+":"+sender).filter(r->r.value("blocked").equals("true")).isEmpty(),FORBIDDEN,"Recipient does not accept this sender");
             long active=tx.scan("mail").stream().filter(r->r.value("recipient").equals(recipient.toString())&&!r.value("archived").equals("true")).count();require(active<20,CAPACITY,"Recipient mailbox is full");
             for(String item:items){var r=escrow.holdIn(tx,item,Owner.player(sender),"mail:"+id);require(Boolean.parseBoolean(r.value("transferable")),FORBIDDEN,"Bound attachment cannot be mailed");}
-            input.putAll(fields("claimed",items.isEmpty(),"read",false,"archived",false,"at",clock.instant()));return message(tx.save("mail",id,0,input));});
-        if(!sent.read())committed(recipient,sent.id(),true);
-        return sent;
+            input.putAll(fields("claimed",items.isEmpty(),"read",false,"archived",false,"at",clock.instant()));return new SendResult(message(tx.save("mail",id,0,input)),true);});
+        if(sent.created())committed(recipient,sent.message().id(),true);
+        return sent.message();
     }
     /**
      * Everything {@link #send} would refuse that does not depend on the attachments, checked before any item leaves the
@@ -64,7 +65,11 @@ public final class MailService extends DomainSupport {
         for(String id:claimed)committed(recipient,id,false);
     }
     private List<EscrowService.Delivery> claimIn(TransactionalStore.Transaction tx,UUID recipient,String id){
-        var r=recipient(tx,recipient,id);if(r.value("claimed").equals("true"))return List.of();
+        var r=recipient(tx,recipient,id);
+        if(r.value("claimed").equals("true")){
+            if(!r.value("read").equals("true"))save(tx,r,"read",true);
+            return List.of();
+        }
         var out=new ArrayList<EscrowService.Delivery>();
         for(String item:items(r)){var stock=row(tx,"escrow",item);out.add(escrow.deliverHeldIn(tx,item,"mail:"+id,Owner.player(recipient),stock.number("remaining"),"mail:"+id+":"+item));}
         save(tx,r,"claimed",true,"read",true);return out;
