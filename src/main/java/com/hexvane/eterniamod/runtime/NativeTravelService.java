@@ -258,8 +258,33 @@ public final class NativeTravelService {
             // well above the saved grade, even in the middle of the claimed hexagon.
             int floor = ChunkSectionBlockUtil.columnHeight(world, (int)Math.floor(centre.x), (int)Math.floor(centre.z));
             if (floor < 0) return CompletableFuture.completedFuture(null);
-            return landing(world, new Vector3d(centre.x, floor + 1, centre.z), area, new Rotation3f());
+            return or(landing(world, new Vector3d(centre.x, floor + 1, centre.z), area, new Rotation3f()),
+                () -> waterArrival(world, area.centerX(), floor, area.centerZ()));
         }, world);
+    }
+
+    /** Some claimed hexagons are underwater. Arrive at the open surface above ordinary water. */
+    private CompletableFuture<Landing> waterArrival(World world, int x, int floor, int z) {
+        int top = com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MAX_Y;
+        if (floor + 3 >= top) return CompletableFuture.completedFuture(null);
+        return com.hexvane.eterniamod.housing.NativeClaimCoordinator.loadSections(world,
+            new PlotRect(x,z,1,1),floor+1,top).thenApplyAsync(ignored -> {
+                if (plugin.getInfrastructure().protectedColumn(world.getName(),x,z)) return null;
+                for (int y=floor+1; y+1<top; y++) {
+                    if (ChunkSectionBlockUtil.blockId(world,x,y,z)!=0) return null;
+                    var section=ChunkSectionBlockUtil.sectionRefAt(world,x,y,z);
+                    if (section==null) return null;
+                    var fluids=section.getStore().getComponent(section,FluidSection.getComponentType());
+                    int id=fluids==null?0:fluids.getFluidId(x,y,z);
+                    if (id==0) {
+                        if (y==floor+1 || !clearAndDry(world,x,y+1,z)) return null;
+                        return new Landing(world,new Vector3d(x+.5,y,z+.5),new Rotation3f());
+                    }
+                    var fluid=com.hypixel.hytale.server.core.asset.type.fluid.Fluid.getAssetMap().getAsset(id);
+                    if (fluid==null || !("Water_Source".equals(fluid.getId()) || "Water".equals(fluid.getId()))) return null;
+                }
+                return null;
+            },world);
     }
     private CompletableFuture<Landing> withoutHomeLanding(UUID player) {
         boolean introduced=plugin.getServices().accounts().find(player).map(AccountService.Account::introduced).orElse(false);
@@ -332,11 +357,12 @@ public final class NativeTravelService {
         if(homeInterior&&plugin.getInfrastructure().isHousing(w.getName())&&plugin.getInfrastructure().protectedColumn(w.getName(),x,z))return false;
         var floor=ChunkSectionBlockUtil.blockType(w,x,y-1,z);
         if(floor==null||!floor.getMaterial().name().equals("Solid"))return false;
-        for(int dy=0;dy<2;dy++) {
-            var section=ChunkSectionBlockUtil.sectionRefAt(w,x,y+dy,z);if(section==null)return false;
-            if(ChunkSectionBlockUtil.blockId(w,x,y+dy,z)!=0)return false;
-            var fluids=section.getStore().getComponent(section,FluidSection.getComponentType());
-            if(fluids!=null&&fluids.getFluidId(x,y+dy,z)!=0)return false;
-        }return true;
+        return clearAndDry(w,x,y,z) && clearAndDry(w,x,y+1,z);
+    }
+    private static boolean clearAndDry(World w,int x,int y,int z) {
+        var section=ChunkSectionBlockUtil.sectionRefAt(w,x,y,z);
+        if(section==null||ChunkSectionBlockUtil.blockId(w,x,y,z)!=0)return false;
+        var fluids=section.getStore().getComponent(section,FluidSection.getComponentType());
+        return fluids==null||fluids.getFluidId(x,y,z)==0;
     }
 }
