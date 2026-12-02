@@ -1,12 +1,10 @@
 # Changelog
 
-## [1.2.2] - Unreleased
+## [1.2.3] - 12/02/2026
 
 ### Added
 
-- Buy Eclipse Court wardrobe pieces separately or save Crowns on the set. Set prices leave out pieces you already own. The Starweaver Hat is sold separately.
-
-- Added four Eclipse Court wardrobe pieces, including a jeweled diadem and a starwoven hat.
+- The Eclipse Court Set includes the Dawnfire Diadem, Eclipse Doublet and Eclipse Court Trousers. Buy all three for 1,000 Crowns or buy them individually for 1,500 Crowns in total. The set price drops for each piece you already own. The Starweaver Hat is sold separately for 500 Crowns.
 
 - Custom wardrobe pieces can be worn while armor is hidden.
 
