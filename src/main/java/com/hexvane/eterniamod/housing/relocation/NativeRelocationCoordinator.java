@@ -249,7 +249,9 @@ public final class NativeRelocationCoordinator {
             boolean restored=!back.getArray("blocks").isEmpty();
             if(restored){
                 var only=PlotCells.of(lattice,List.of(cell));
-                var ground=store.save(plot.getPlotId()+"-sold-"+cell.q()+"_"+cell.r()+"-"+UUID.randomUUID()+".json",ob,only,back);
+                // The original file already holds these exact blocks. Apply its masked subset in memory.
+                HexRelocation.requireInside(back,ColumnMask.of(only),ob.minX(),ob.minZ());
+                var ground=new NativeSnapshotStore.Snapshot(null,ob,back,only);
                 store.apply(world,ground,ob.origin());
                 try {
                     verify.accept(store.readForVerification(world,ground,ob.origin(),Set.of(),false));
