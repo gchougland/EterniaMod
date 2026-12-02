@@ -30,7 +30,14 @@ public final class ActivitySourceService extends DomainSupport {
     public boolean verifiedNaturalBreak(UUID actor,Block block,String target,long xp){
         return store.transaction(tx->{String id=blockKey(block);if(tx.find("activity_block",id).map(r->r.value("placed").equals("true")).orElse(false))return false;return enqueue(tx,actor,SeasonService.ActivityKind.MINE,target,xp,"mine:"+id);});
     }
-    public boolean verifiedDeath(UUID actor,UUID world,UUID entity,String target,long xp){return store.transaction(tx->enqueue(tx,actor,SeasonService.ActivityKind.KILL,target,xp,"death:"+world+":"+entity));}
+    public record Death(UUID actor, UUID world, UUID entity, String target, long xp, java.time.Instant occurredAt) {}
+    public boolean verifiedDeath(UUID actor,UUID world,UUID entity,String target,long xp){
+        return verifiedDeath(new Death(actor,world,entity,target,xp,clock.instant()));
+    }
+    public boolean verifiedDeath(Death death){
+        return store.transaction(tx->enqueue(tx,death.actor,SeasonService.ActivityKind.KILL,death.target,death.xp,
+            "death:"+death.world+":"+death.entity,death.occurredAt));
+    }
     /** The verified farming generation and original persistent position identify a crop cycle across restarts. */
     public boolean verifiedHarvest(UUID actor,Block block,String target,int nativeGeneration,long xp){
         require(nativeGeneration>=0,INVALID_INPUT,"Invalid farming generation");
@@ -42,12 +49,15 @@ public final class ActivitySourceService extends DomainSupport {
         return store.transaction(tx->enqueue(tx,actor,SeasonService.ActivityKind.HARVEST,target,xp,"harvest:"+blockKey(block)+":"+cycle));
     }
     private boolean enqueue(TransactionalStore.Transaction tx,UUID actor,SeasonService.ActivityKind kind,String target,long xp,String source){
+        return enqueue(tx,actor,kind,target,xp,source,clock.instant());
+    }
+    private boolean enqueue(TransactionalStore.Transaction tx,UUID actor,SeasonService.ActivityKind kind,String target,long xp,String source,java.time.Instant occurredAt){
         Objects.requireNonNull(actor);text(target,"activity target",200);require(xp>=0&&xp<=100000,INVALID_INPUT,"Invalid configured XP");String id=key(source);
         if(tx.find("activity_outbox",id).isPresent())return false;
         if(tx.find("account",actor.toString()).isEmpty())return false;
         UUID event=UUID.nameUUIDFromBytes(source.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         long coins=coinRewards.getOrDefault(kind,Map.of()).getOrDefault(target,0L);
-        tx.save("activity_outbox",id,0,fields("event",event,"actor",actor,"kind",kind,"target",target,"xp",xp,"coins",coins,"source",source,"occurredAt",clock.instant(),"state","READY"));return true;
+        tx.save("activity_outbox",id,0,fields("event",event,"actor",actor,"kind",kind,"target",target,"xp",xp,"coins",coins,"source",source,"occurredAt",occurredAt,"state","READY"));return true;
     }
     /** XP and coins have independent stable receipts. A retry after XP committed still credits
      * pending coins, and a retry after the ledger committed never pays twice. */

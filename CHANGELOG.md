@@ -90,6 +90,8 @@
 
 ### Fixed
 
+- Defeating an enemy now queues its quest credit so combat can continue while rewards are saved.
+
 - Placing a house clears terrain from rooms between the floor and roof.
 
 - Choose Change layout on the map to set down a packed plot in a new shape. Keep hexagons under the same building together.
