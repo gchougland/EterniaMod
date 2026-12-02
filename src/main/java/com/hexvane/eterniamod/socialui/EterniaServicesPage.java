@@ -311,8 +311,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
 
     private View plotView(com.hexvane.eterniamod.EterniaModPlugin plugin, Owner owner, String side, boolean guild) {
         String name = guild ? "Guild estate" : "Your plot";
-        var slot = services.housing().home(owner).orElse(null);
-        var location = services.housing().homeLocation(owner).orElse(null);
+        var property = services.housing().journalHome(owner, plugin.getTravel().housingWorlds()).orElse(null);
+        var slot = property == null ? null : property.slot();
+        var location = property == null ? null : property.location();
         List<Row> rows = new ArrayList<>();
         if (!guild && slot != null) rows.add(Row.card("My plots", "Choose a plot to visit or manage", "Open", "home_directory", "eternia:plot/free"));
         if (slot == null || slot.state() == HousingService.State.PACKED) {
@@ -347,18 +348,18 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             rows.add(Row.card("Fix my plot", "Something did not finish. Nothing is lost.", "Fix", "home_fix:" + side, "eternia:guild_voucher/fix"));
         rows.add(Row.card(guild ? "Go to plot" : "Go home", guild ? "Travel to its edge" : "Travel to your default plot", "Go", "home_go:" + side, "eternia:plot/visit"));
         if (cells > 0) rows.add(Row.card("Add a hexagon", productionCells == 0 ? "Place your free production hexagon"
-            : "Choose a hexagon to see its price", "Open map", "home_add:" + side, "eternia:plot/add"));
-        if (cells > 0) rows.add(Row.card("Sell a hexagon", "Choose a hexagon to see its refund", "Sell", "home_sell:" + side, "eternia:coins/sell"));
+            : "Choose a hexagon to see its price", "Open map", "home_add:" + side + ":" + slot.propertyId(), "eternia:plot/add"));
+        if (cells > 0) rows.add(Row.card("Sell a hexagon", "Choose a hexagon to see its refund", "Sell", "home_sell:" + side + ":" + slot.propertyId(), "eternia:coins/sell"));
         rows.add(Row.card("Move plot", "Uses one move credit", "Move", "home_move:" + side, "eternia:move/plot"));
         rows.add(Row.card("Pack plot", "Uses one move credit", "Pack", "home_packplot:" + side, "eternia:move/pack"));
-        if (house != null) rows.add(Row.card("Pack house", houseName + " and what is inside", "Pack", "home_pack:" + side, house.contentId()));
+        if (house != null) rows.add(Row.card("Pack house", houseName + " and what is inside", "Pack", "home_pack:" + side + ":" + slot.propertyId(), house.contentId()));
         if (guild) rows.add(Row.card("Guild roads", "Plan roads on your estate", "Roads", "home_roads:" + side, "eternia:path/roads"));
         return new View(name, summary, rows, noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
     }
 
     /** House style cards. {@code all} also lists the style standing on the plot (with Pack). */
     private List<Row> houseCards(com.hexvane.eterniamod.EterniaModPlugin plugin, Owner owner, String side, boolean all) {
-        var slot = services.housing().home(owner).orElse(null);
+        var slot = services.housing().journalHome(owner, plugin.getTravel().housingWorlds()).map(HousingService.Property::slot).orElse(null);
         String standing = slot == null ? null : services.provenance().instances(slot.propertyId()).stream()
             .filter(i -> i.state().equals("PLACED") && "HOUSE".equals(i.nativeData().get("kind"))).map(ProvenanceService.Instance::contentId).findFirst().orElse(null);
         List<Row> rows = new ArrayList<>();
@@ -366,7 +367,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             String content = "eternia:house/" + def.getId();
             if (!services.ownership().owns(owner, content)) continue;
             String name = def.getDisplayName() == null ? UiPresentation.friendlyId(def.getId()) : def.getDisplayName();
-            if (content.equals(standing)) { if (all) rows.add(Row.card(name, "On your plot", "Pack", "home_pack:" + side, content)); continue; }
+            if (content.equals(standing)) { if (all) rows.add(Row.card(name, "On your plot", "Pack", "home_pack:" + side + ":" + slot.propertyId(), content)); continue; }
             rows.add(Row.card(name, standing == null ? "Ready to place" : "Pack your house to switch", standing == null ? "Place" : "", standing == null ? "home_place_house:" + side + ":" + def.getId() : "", content));
         }
         return rows;
@@ -402,7 +403,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             rows.add(Row.card(palette.name(), "Changes your house's stone and wood", "Preview", "home_palette:" + palette.id(), "eternia:palette/" + palette.id()));
         for (var path : service.catalog().paths()) if (owned.contains("eternia:path/" + path.id()))
             rows.add(Row.card(path.name(), "A garden path from where you stand", "Lay path", "home_path:" + path.id(), "eternia:path/" + path.id()));
-        var slot = services.housing().home(owner).orElse(null);
+        var slot = services.housing().journalHome(owner, plugin.getTravel().housingWorlds()).map(HousingService.Property::slot).orElse(null);
         if (slot != null && services.provenance().instances(slot.propertyId()).stream().anyMatch(i -> i.state().equals("PLACED") && "PATH".equals(i.nativeData().get("kind"))))
             rows.add(Row.card("Remove path", "Puts the ground back", "Remove", "home_path_remove", "eternia:path/remove"));
         return rows;
@@ -437,11 +438,20 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             com.hexvane.eterniamod.housing.HousingInventory.placeProp(plugin, ref, store, playerRef, inventory, parts[2]);
             return;
         }
-        var membership = services.guilds().membership(actor).orElse(null);
-        Owner owner = parts.length > 1 && parts[1].equals("g") && membership != null ? Owner.guild(membership.guildId()) : Owner.player(actor);
-        var slot = services.housing().home(owner).orElse(null);
-        var location = services.housing().homeLocation(owner).orElse(null);
+        Owner owner = Owner.player(actor);
+        if (parts.length > 1 && parts[1].equals("g")) {
+            var member = services.guilds().membershipsNow(List.of(actor)).get(actor);
+            if (member == null) { homeStatus("Join a guild to manage its estate."); return; }
+            owner = Owner.guild(member.guildId());
+        }
+        var property = services.housing().journalHome(owner, plugin.getTravel().housingWorlds()).orElse(null);
+        var slot = property == null ? null : property.slot();
+        var location = property == null ? null : property.location();
         var pages = store.getComponent(ref, com.hypixel.hytale.server.core.entity.entities.Player.getComponentType()).getPageManager();
+        if ((action.equals("home_add") || action.equals("home_sell") || action.equals("home_pack"))
+            && (slot == null || parts.length != 3 || !slot.propertyId().toString().equals(parts[2]))) {
+            homeStatus("Your home plot changed. Refresh Home and choose the plot again."); return;
+        }
         String inWorld = location == null ? "" : "Go to " + com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId()) + " first.";
         boolean here = location != null && store.getExternalData().getWorld().getName().equals(location.worldId());
         switch (action) {

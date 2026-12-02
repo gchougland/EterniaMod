@@ -149,6 +149,14 @@ public final class HousingService extends DomainSupport {
     }
     /** The owner's home plot with where it stands (null location while packed). */
     public Optional<Property> homeProperty(Owner owner){return store.transaction(tx->homeRowIn(tx,owner).map(HousingService::property));}
+    /** Journal Home uses the travel destination, or the owner's normal home when there is no travel destination. */
+    public Optional<Property> journalHome(Owner owner, Set<String> housingWorlds) {
+        if (owner.kind() == Owner.Kind.PLAYER) {
+            var destination = travelHome(owner.id(), housingWorlds);
+            if (destination.isPresent()) return destination;
+        }
+        return homeRow(reservedGround.get(), owner).map(HousingService::property);
+    }
     /** One plot with where it stands. */
     public Optional<Property> property(UUID propertyId){return store.transaction(tx->tx.find("housing_slot",propertyId.toString()).map(HousingService::property));}
     /** Every plot an owner holds with where each stands, oldest first. */
@@ -193,9 +201,14 @@ public final class HousingService extends DomainSupport {
         return Math.max(clock.millis(),newest+1);
     }
     static Optional<TransactionalStore.Row> homeRowIn(TransactionalStore.Transaction tx,Owner owner){
-        var rows=ownerRowsIn(tx,owner);
-        for(var r:rows)if(r.value("state").equals("ACTIVE")&&!r.value("world").isEmpty())return Optional.of(r);
-        return rows.isEmpty()?Optional.empty():Optional.of(rows.getFirst());
+        return homeRow(tx.scan("housing_slot"), owner);
+    }
+    private static Optional<TransactionalStore.Row> homeRow(List<TransactionalStore.Row> rows, Owner owner) {
+        String key = owner.key();
+        return rows.stream().filter(r -> ownerKey(r).equals(key))
+            .min(Comparator.comparing((TransactionalStore.Row r) -> !r.value("state").equals("ACTIVE") || r.value("world").isEmpty())
+                .thenComparingLong(r -> r.value("since").isEmpty() ? 0 : Long.parseLong(r.value("since")))
+                .thenComparing(r -> r.value("property")));
     }
     private static Property property(TransactionalStore.Row r){return new Property(slot(r),r.value("world").isEmpty()?null:location(r),r.value("plotName"));}
     /** Who owns a plot row; other domain services use this instead of reading the row's key. */
