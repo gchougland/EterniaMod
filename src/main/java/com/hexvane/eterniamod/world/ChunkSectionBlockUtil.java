@@ -249,7 +249,11 @@ public final class ChunkSectionBlockUtil {
      */
     @Nullable
     public static Holder<ChunkStore> blockEntityHolderAt(@Nonnull World world, int worldX, int worldY, int worldZ) {
-        BlockComponentSection section = blockComponentSectionAt(world, worldX, worldY, worldZ);
+        return copyBlockEntityHolder(blockComponentSectionAt(world, worldX, worldY, worldZ), worldX, worldY, worldZ);
+    }
+
+    @Nullable
+    public static Holder<ChunkStore> copyBlockEntityHolder(@Nullable BlockComponentSection section, int worldX, int worldY, int worldZ) {
         if (section == null) {
             return null;
         }

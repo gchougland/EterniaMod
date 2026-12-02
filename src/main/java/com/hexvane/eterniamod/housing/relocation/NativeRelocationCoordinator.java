@@ -79,7 +79,7 @@ public final class NativeRelocationCoordinator {
         if(ground!=null)saveBaseline(plugin,ground);
     }
     /** A plot's ground as read from the world, not saved yet. */
-    public record CapturedGround(UUID plotId,NativeSnapshotStore.Bounds bounds,com.hexvane.eterniamod.hexplots.PlotCells cells,BsonDocument document){}
+    public record CapturedGround(UUID plotId,NativeSnapshotStore.Bounds bounds,PlotCells cells,java.util.function.Supplier<BsonDocument> encode){}
     /**
      * World thread, quick: reads a new plot's ground, or null when it was saved already. Saving it is the slow part and
      * belongs off the world thread ({@link #saveBaseline}); claiming used to freeze the world for seconds doing both.
@@ -91,14 +91,14 @@ public final class NativeRelocationCoordinator {
         if(Files.exists(pointer))return null;
         if(plot.hasBuilding()||!plot.getProps().isEmpty())throw new IllegalStateException("Cannot invent original terrain for an existing house");
         var cells=plot.getCells();
-        return new CapturedGround(plot.getPlotId(),b,cells,store.capture(world,b,ColumnMask.of(cells),Set.of(),true,false));
+        return new CapturedGround(plot.getPlotId(),b,cells,store.readGround(world,b,ColumnMask.of(cells)));
     }
     /** Any thread: saves ground read by {@link #readBaseline} as the plot's saved ground. */
     public static void saveBaseline(EterniaModPlugin plugin,CapturedGround ground) {
         try {
             var store=NativePlacementTransactions.snapshots(plugin);
             Path pointer=store.files().resolve("baseline-"+ground.plotId()+".pointer");
-            var baseline=store.save(ground.plotId()+"-baseline.json",ground.bounds(),ground.cells(),ground.document());
+            var baseline=store.save(ground.plotId()+"-baseline.json",ground.bounds(),ground.cells(),ground.encode().get());
             writePointer(pointer,baseline.file());
         } catch(IOException e){throw new UncheckedIOException(e);}
     }
@@ -124,7 +124,7 @@ public final class NativeRelocationCoordinator {
         var added=com.hexvane.eterniamod.hexplots.PlotCells.of(cells.lattice(),java.util.List.of(cell));
         var box=added.bounds();var band=bounds(plot);
         var readNow=new NativeSnapshotStore.Bounds(box.x(),band.minY(),box.z(),box.endX(),band.maxY(),box.endZ());
-        var captured=store.capture(world,readNow,ColumnMask.of(added),Set.of(),true,false);
+        var captured=store.readGround(world,readNow,ColumnMask.of(added));
         var plotNow=plot;
         return java.util.concurrent.CompletableFuture.runAsync(()->{
             try {
@@ -134,7 +134,6 @@ public final class NativeRelocationCoordinator {
                 if(old.cells()!=null&&old.cells().contains(cell))return;
                 if(old.cells()==null||!old.cells().lattice().equals(cells.lattice()))throw new IllegalStateException("Plot baseline is not on the plot's hexagon grid");
                 var addedBounds=new NativeSnapshotStore.Bounds(box.x(),old.bounds().minY(),box.z(),box.endX(),old.bounds().maxY(),box.endZ());
-                BsonDocument capture=captured;
                 if(old.bounds().minY()!=readNow.minY()||old.bounds().maxY()!=readNow.maxY()){
                     // An older plot saved a different height band. Never wait on the world from here (the world may be
                     // waiting on this queue): leave the saved ground as it is; packing refits it.
@@ -143,7 +142,7 @@ public final class NativeRelocationCoordinator {
                 }
                 var grownCells=old.cells().with(cell);var all=grownCells.bounds();
                 var grown=new NativeSnapshotStore.Bounds(all.x(),old.bounds().minY(),all.z(),all.endX(),old.bounds().maxY(),all.endZ());
-                var merged=HexRelocation.mergeBaseline(old.document(),old.bounds(),capture,addedBounds,grown);
+                var merged=HexRelocation.mergeBaseline(old.document(),old.bounds(),captured.get(),addedBounds,grown);
                 var baseline=store.save(plotNow.getPlotId()+"-baseline-"+grownCells.size()+"-"+UUID.randomUUID()+".json",grown,grownCells,merged);
                 writePointer(pointer,baseline.file());
             } catch(IOException e){throw new UncheckedIOException(e);}

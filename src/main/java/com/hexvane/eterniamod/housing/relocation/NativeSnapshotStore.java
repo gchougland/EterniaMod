@@ -14,6 +14,9 @@ import com.hypixel.hytale.server.core.modules.block.BlockModule;
 import com.hypixel.hytale.server.core.prefab.config.SelectionPrefabSerializer;
 import com.hypixel.hytale.server.core.prefab.selection.standard.BlockSelection;
 import com.hypixel.hytale.server.core.universe.world.World;
+import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockComponentSection;
+import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
+import com.hypixel.hytale.server.core.universe.world.chunk.section.FluidSection;
 import com.hypixel.hytale.server.core.universe.world.storage.*;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -50,7 +53,7 @@ public final class NativeSnapshotStore {
     /** Captures only the columns inside {@code mask}; columns outside it (a neighbour's corner of a hex box) are never read. */
     public BsonDocument capture(World world,Bounds bounds,ColumnMask mask,Set<UUID> allowedInstances,boolean captureEntities,boolean rejectPlayers) {
         long started=System.nanoTime();
-        try{return captureTimed(world,bounds,mask,allowedInstances,captureEntities,rejectPlayers);}
+        try{return encode(readSelection(world,bounds,mask,allowedInstances,captureEntities,rejectPlayers));}
         finally{timing("read",bounds,started);}
     }
     /** Logs how long a snapshot step took on a big box, so slow housing steps can be found. */
@@ -59,7 +62,17 @@ public final class NativeSnapshotStore {
         if(ms>=50)EterniaModPlugin.get().getLogger().atInfo().log("Plot snapshot %s took %d ms (box %d x %d x %d)",step,ms,bounds.maxX()-bounds.minX(),bounds.maxY()-bounds.minY(),bounds.maxZ()-bounds.minZ());
         if(ms>=50)com.hexvane.eterniamod.perf.PerfLog.task("Plot snapshot "+step,ms);
     }
-    private BsonDocument captureTimed(World world,Bounds bounds,ColumnMask mask,Set<UUID> allowedInstances,boolean captureEntities,boolean rejectPlayers) {
+    /** Copies the baseline on its owning thread. The writer can then encode those detached blocks and holders. */
+    java.util.function.Supplier<BsonDocument> readGround(World world, Bounds bounds, ColumnMask mask) {
+        long started = System.nanoTime();
+        try {
+            var selection = readSelection(world, bounds, mask, Set.of(), true, false);
+            return () -> encode(selection);
+        } finally {
+            timing("read ground", bounds, started);
+        }
+    }
+    private BlockSelection readSelection(World world,Bounds bounds,ColumnMask mask,Set<UUID> allowedInstances,boolean captureEntities,boolean rejectPlayers) {
         world.getEntityStore().getStore().assertThread();
         if(world.getChunkStore().supportsCubicSections()||bounds.minY()<ChunkUtil.MIN_Y||bounds.maxY()>MAX_Y) throw new IllegalStateException("Cubic or out-of-band sections need a dedicated snapshot adapter");
         BlockSelection selection=new BlockSelection();selection.setPosition(bounds.minX(),bounds.minY(),bounds.minZ());selection.setAnchor(0,0,0);
@@ -69,24 +82,30 @@ public final class NativeSnapshotStore {
             var chunk=ChunkSectionBlockUtil.worldChunkIfInMemory(world,x,z);
             if(chunk==null) throw new IllegalStateException("Every affected chunk must be loaded");
             if(chunk.isSaving())throw new StorageBusy("Affected chunk storage is in flight; retry after it completes");
-            for(int y=bounds.minY();y<bounds.maxY();y++) {
-                var section=ChunkSectionBlockUtil.sectionRefAt(world,x,y,z);
+            for(int bottom=bounds.minY();bottom<bounds.maxY();) {
+                int top=Math.min(bounds.maxY(), (Math.floorDiv(bottom,ChunkUtil.SIZE)+1)*ChunkUtil.SIZE);
+                var section=ChunkSectionBlockUtil.sectionRefAt(world,x,bottom,z);
                 if(section==null) throw new IllegalStateException("Every affected vertical section must be loaded");
-                if(y==bounds.minY()||(y&31)==0)requireStorageIdle(world,section,captureEntities);
-                var blocks=world.getChunkStore().getStore().getComponent(section,com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection.getComponentType());
+                requireStorageIdle(world,section,captureEntities);
+                var store=world.getChunkStore().getStore();
+                var blocks=store.getComponent(section,BlockSection.getComponentType());
                 if(blocks==null)throw new IllegalStateException("Loaded section has no block data");
-                var fluids=world.getChunkStore().getStore().getComponent(section,com.hypixel.hytale.server.core.universe.world.chunk.section.FluidSection.getComponentType());
-                int blockId=blocks.get(x,y,z),fluidId=fluids==null?Fluid.EMPTY_ID:fluids.getFluidId(x,y,z);
-                if(BlockType.getAssetMap().getAsset(blockId)==null||fluidId>0&&Fluid.getAssetMap().getAsset(fluidId)==null) throw new IllegalStateException("Unknown native block/fluid asset");
-                Holder<ChunkStore> holder=ChunkSectionBlockUtil.blockEntityHolderAt(world,x,y,z);
-                if(holder!=null) {
-                    // Native BlockEntity.setBlockEntity always reconstructs this location/ref cache at the destination.
-                    holder.tryRemoveComponent(BlockModule.BlockStateInfo.getComponentType());
-                    assertLossless(holder,ChunkStore.REGISTRY);
+                var fluids=store.getComponent(section,FluidSection.getComponentType());
+                var components=store.getComponent(section,BlockComponentSection.getComponentType());
+                var physics=store.getComponent(section,BlockPhysics.getComponentType());
+                for(int y=bottom;y<top;y++) {
+                    int blockId=blocks.get(x,y,z),fluidId=fluids==null?Fluid.EMPTY_ID:fluids.getFluidId(x,y,z);
+                    if(BlockType.getAssetMap().getAsset(blockId)==null||fluidId>0&&Fluid.getAssetMap().getAsset(fluidId)==null) throw new IllegalStateException("Unknown native block/fluid asset");
+                    Holder<ChunkStore> holder=ChunkSectionBlockUtil.copyBlockEntityHolder(components,x,y,z);
+                    if(holder!=null) {
+                        // Native BlockEntity.setBlockEntity always reconstructs this location/ref cache at the destination.
+                        holder.tryRemoveComponent(BlockModule.BlockStateInfo.getComponentType());
+                        assertLossless(holder,ChunkStore.REGISTRY);
+                    }
+                    selection.addBlockAtWorldPos(x,y,z,blockId,blocks.getRotationIndex(x,y,z),blocks.getFiller(x,y,z),physics==null?BlockPhysics.NULL_SUPPORT:physics.get(x,y,z),holder);
+                    if(fluidId>0)selection.addFluidAtWorldPos(x,y,z,fluidId,fluids.getFluidLevel(x,y,z));
                 }
-                var physics=world.getChunkStore().getStore().getComponent(section,BlockPhysics.getComponentType());
-                selection.addBlockAtWorldPos(x,y,z,blockId,blocks.getRotationIndex(x,y,z),blocks.getFiller(x,y,z),physics==null?BlockPhysics.NULL_SUPPORT:physics.get(x,y,z),holder);
-                if(fluidId>0)selection.addFluidAtWorldPos(x,y,z,fluidId,fluids.getFluidLevel(x,y,z));
+                bottom=top;
             }
         }
         selection.endHolderInterning();
@@ -102,6 +121,9 @@ public final class NativeSnapshotStore {
             Holder<EntityStore> holder=NativeDecorativeEntities.capture(store.copyEntity(ref));selection.addEntityFromWorld(holder);
         }
         selection.sortEntitiesByPosition();
+        return selection;
+    }
+    private static BsonDocument encode(BlockSelection selection) {
         return canonicalEmptyFluids(SelectionPrefabSerializer.serialize(selection));
     }
     public Snapshot save(String name,Bounds bounds,BsonDocument document) throws IOException {return save(name,bounds,null,document);}

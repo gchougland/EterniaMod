@@ -126,6 +126,8 @@
 
 ### Fixed
 
+- Reduced the pause other players can feel when someone claims a housing plot.
+
 - Home and Collection cards now wrap to fit smaller windows so their pictures stay inside each card.
 
 - Mailbox flags now stay accurate when a letter is sent again after archiving or you claim a letter with no items.
