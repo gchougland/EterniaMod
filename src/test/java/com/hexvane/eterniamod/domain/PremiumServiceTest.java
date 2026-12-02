@@ -17,6 +17,29 @@ class PremiumServiceTest {
         assertEquals(200,s.premium().balance(player).available());assertEquals(1,s.ownership().available(Owner.player(player),"eternia:prop/chair"));
         assertThrows(DomainException.class,()->s.premium().purchase(player,"eternia:store/chair",1,300,"another"));assertEquals(1,s.premium().orders(player).size());
     }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        "Season Banner,A banner stand for your plot. Buy season passes here without going to the Hub.",
+        "Season Board,A notice board for your plot with the season poster pinned up. Buy season passes here without going to the Hub.",
+        "Season Board,A notice board for your plot with the season poster pinned up. Buy Season Passes here without going to the Hub."
+    })
+    void seasonBoardUpgradesExistingCatalogAndKeepsPurchases(String name, String description,
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path data) {
+        String sku = "eternia:store/qa_season_board", prop = "eternia:prop/qa_season_board";
+        s.premium().register(new PremiumService.Item(sku,1,name,description,"Quick access",300,
+            List.of(new CommerceService.Benefit(prop,OwnershipService.Kind.QUANTITY,1,false))));
+        topup("one");
+        var original = s.premium().purchase(player,sku,1,300,"original");
+        com.hexvane.eterniamod.runtime.GameplayContent.load(s,data);
+        com.hexvane.eterniamod.runtime.GameplayContent.load(s,data);
+        var listed = s.premium().listed().stream().filter(i -> i.id().equals(sku)).toList();
+        assertEquals(1, listed.size());
+        assertEquals(2, listed.getFirst().revision());
+        assertEquals(300, listed.getFirst().price());
+        assertEquals(original,s.premium().purchase(player,sku,1,300,"original"));
+        assertEquals(1,s.ownership().available(Owner.player(player),prop));
+        assertEquals(200,s.premium().balance(player).available());
+    }
     @Test void loadingCatalogRetiresCornKingAndPreservesPriorOrders(@org.junit.jupiter.api.io.TempDir java.nio.file.Path data){
         String sku="eternia:store/corn_buddy_crowned";
         com.hexvane.eterniamod.runtime.GameplayContent.load(s,data);

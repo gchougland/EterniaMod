@@ -142,6 +142,8 @@
 
 ### Fixed
 
+- Servers with an older Season Board listing can start again. Existing purchases are preserved.
+
 - The first boss victory now goes to the earliest recorded winner when many players are active at once.
 
 - A random trip that times out can no longer move you later. Failed trips confirm when your Coins or free trip have been returned.

@@ -1,6 +1,6 @@
 {
   "id": "eternia:store/qa_season_board",
-  "revision": 1,
+  "revision": 2,
   "name": "Season Board",
   "description": "A notice board for your plot with the season poster pinned up. Buy Season Passes here without going to the Hub.",
   "category": "Quick access",
