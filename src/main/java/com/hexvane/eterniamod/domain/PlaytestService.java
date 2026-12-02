@@ -24,6 +24,38 @@ public final class PlaytestService extends DomainSupport {
         public int total() { return records.values().stream().mapToInt(Integer::intValue).sum(); }
     }
 
+    public record LaunchPreview(long coins,long reservedCoins,long playerCrowns,long owedCrowns,long guildCrowns,
+                                int betaClaims,int incompleteClaims) {}
+
+    /** Reads a single consistent snapshot without running the alpha tester backfill or changing progress. */
+    public static LaunchPreview previewLaunch(TransactionalStore store) {
+        return store.transaction(tx -> {
+            long coins=0,reserved=0,crowns=0,owed=0,guild=0;
+            for(var wallet:tx.scan("wallet")){
+                coins=Math.addExact(coins,wallet.number("available"));
+                reserved=Math.addExact(reserved,wallet.number("reserved"));
+            }
+            for(var wallet:tx.scan("premium_wallet")){
+                long balance=wallet.number("balance");
+                if(balance<0)owed=Math.subtractExact(owed,balance);
+                else crowns=Math.addExact(crowns,balance);
+            }
+            for(var wallet:tx.scan(GuildCrownService.WALLET))guild=Math.addExact(guild,wallet.number("balance"));
+            var claims=tx.scan(SeasonService.BETA_CLAIMS);
+            var ids=claims.stream().map(TransactionalStore.Row::key).toList();
+            var grants=tx.findAll("grant",ids);
+            var receipts=tx.findAll("grant_receipt",ids);
+            int incomplete=0;
+            for(var claim:claims){
+                var grant=grants.get(claim.key());
+                var receipt=receipts.get(claim.key());
+                if(grant==null || receipt==null || !claim.value("owner").equals(grant.value("owner"))
+                    || !claim.value("owner").equals(receipt.value("owner")))incomplete++;
+            }
+            return new LaunchPreview(coins,reserved,crowns,owed,guild,claims.size(),incomplete);
+        });
+    }
+
     private final PremiumService premium;
     private final EconomyService economy;
 

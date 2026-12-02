@@ -38,11 +38,33 @@ class PlaytestServiceTest {
         var owner = Owner.player(tester);
         services.ownership().reserve(owner, lamp.contentId(), 1, "placed-beta-lamp");
         assertEquals(0, services.ownership().available(owner, lamp.contentId()));
+        var preview=PlaytestService.previewLaunch(store);
+        assertEquals(1,preview.betaClaims());
+        assertEquals(0,preview.incompleteClaims());
+        assertEquals(0,services.ownership().available(owner,lamp.contentId()));
+        assertFalse(services.playtest().isAlphaTester(tester));
         PlaytestService.wipeForBeta(store, Instant.now());
         assertEquals(1, services.ownership().available(owner, lamp.contentId()));
         assertTrue(services.seasons().isClaimed(tester, id, SeasonService.Track.FREE, 1, 0));
         PlaytestService.wipeForBeta(store, Instant.now());
         assertEquals(1, services.ownership().available(owner, lamp.contentId()));
+    }
+
+    @Test void launchPreviewCountsHeldMoneySeparatelyAndFlagsAnOrphanClaim() {
+        services.welcomePlayer(tester,"Tester");
+        services.economy().reserve(Owner.player(tester),100,"pending trade");
+        services.premium().creditLocalExample(tester,80,"local-playground:launch");
+        store.transaction(tx->{
+            tx.save("premium_wallet",early.toString(),0,Map.of("balance","-10"));
+            tx.save(GuildCrownService.WALLET,UUID.randomUUID().toString(),0,Map.of("balance","25"));
+            tx.save(SeasonService.BETA_CLAIMS,"missing",0,Map.of("owner",Owner.player(tester).key()));
+            return null;
+        });
+        var expected=new PlaytestService.LaunchPreview(400,100,80,10,25,1,1);
+        assertEquals(expected,PlaytestService.previewLaunch(store));
+        assertEquals(expected,PlaytestService.previewLaunch(store));
+        assertEquals(100,services.economy().balance(Owner.player(tester)).reserved());
+        assertFalse(services.playtest().isAlphaTester(tester));
     }
 
     @Test void onlyApprovedBetaCreatorsReceiveTheBonus() {

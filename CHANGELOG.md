@@ -4,6 +4,8 @@
 
 ### Added
 
+- Staff can review currency balances and claimed beta rewards before the launch reset.
+
 - You can now find a gold bar in world loot chests.
 
 - Foundations now has a reward at every paid level and new free rewards, including the Kweebec Friend title.

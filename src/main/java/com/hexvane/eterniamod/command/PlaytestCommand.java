@@ -2,6 +2,8 @@ package com.hexvane.eterniamod.command;
 
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.PlaytestService;
+import com.hexvane.eterniamod.socialui.SocialUiBootstrap;
+import com.hypixel.hytale.server.core.command.system.basecommands.AbstractAsyncCommand;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.command.system.CommandContext;
 import com.hypixel.hytale.server.core.command.system.arguments.system.RequiredArg;
@@ -11,6 +13,7 @@ import com.hypixel.hytale.server.core.command.system.basecommands.CommandBase;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import java.time.Instant;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * {@code /eternia admin playtest}: playtest settings, and the wipe between the alpha and the beta.
@@ -24,6 +27,7 @@ final class PlaytestCommand extends AbstractCommandCollection {
         super("playtest", "Alpha and beta playtest settings and the beta wipe");
         addSubCommand(new Status());
         addSubCommand(new Preview());
+        addSubCommand(new LaunchPreview());
         addSubCommand(new Wipe());
     }
 
@@ -37,13 +41,28 @@ final class PlaytestCommand extends AbstractCommandCollection {
         }
     }
 
-    private static final class Preview extends CommandBase {
+    private static final class LaunchPreview extends AbstractAsyncCommand {
+        LaunchPreview() { super("launchpreview", "Review currency and beta reward records before launch"); }
+        @Override protected CompletableFuture<Void> executeAsync(CommandContext context) {
+            var plugin=EterniaModPlugin.get();
+            return SocialUiBootstrap.supply(plugin.getServices(),()->PlaytestService.previewLaunch(plugin.getRuntime().rawStore()))
+                .thenAccept(report->{
+                    context.sendMessage(Message.raw("Launch preview. Coins available: "+report.coins()+". Coins reserved: "+report.reservedCoins()+"."));
+                    context.sendMessage(Message.raw("Player Crowns: "+report.playerCrowns()+". Crowns owed: "+report.owedCrowns()+". Guild Crowns: "+report.guildCrowns()+"."));
+                    context.sendMessage(Message.raw("Claimed beta rewards: "+report.betaClaims()+". Claims with missing or mismatched ownership records: "+report.incompleteClaims()+"."));
+                });
+        }
+    }
+
+    private static final class Preview extends AbstractAsyncCommand {
         Preview() { super("preview", "Show what the beta wipe would remove, without changing anything"); }
-        @Override protected void executeSync(CommandContext context) {
-            var report = PlaytestService.preview(EterniaModPlugin.get().getRuntime().rawStore());
-            context.sendMessage(Message.raw("The beta wipe would remove " + report.total() + " records and keep " + report.alphaTesters() + " alpha testers."));
-            report.records().forEach((namespace, count) -> context.sendMessage(Message.raw("  " + namespace + ": " + count)));
-            context.sendMessage(Message.raw("To run it: stop everyone joining, back up the database, then type in the console: eternia admin playtest wipe " + CONFIRM));
+        @Override protected CompletableFuture<Void> executeAsync(CommandContext context) {
+            var plugin=EterniaModPlugin.get();
+            return SocialUiBootstrap.supply(plugin.getServices(),()->PlaytestService.preview(plugin.getRuntime().rawStore())).thenAccept(report->{
+                context.sendMessage(Message.raw("The beta wipe would remove " + report.total() + " records and keep " + report.alphaTesters() + " alpha testers."));
+                report.records().forEach((namespace, count) -> context.sendMessage(Message.raw("  " + namespace + ": " + count)));
+                context.sendMessage(Message.raw("To run it: stop everyone joining, back up the database, then type in the console: eternia admin playtest wipe " + CONFIRM));
+            });
         }
     }
 
