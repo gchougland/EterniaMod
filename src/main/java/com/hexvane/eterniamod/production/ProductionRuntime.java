@@ -128,7 +128,7 @@ public final class ProductionRuntime implements AutoCloseable {
         this.plugin = plugin;
         this.professions = new Professions(ProductionRuntime.class.getClassLoader());
         this.store = store;
-        if (season != null && !season.isBlank()) store.startSeason(Integer.parseInt(season.trim()));
+        if (season != null && !season.isBlank()) ProductionStore.startSeason(plugin.getServices(), Integer.parseInt(season.trim()));
         this.visuals = new StationVisuals(this);
         for (StationRow row : store.stations()) {
             Station station = new Station(row);

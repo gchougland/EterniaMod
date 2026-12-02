@@ -74,7 +74,8 @@ class ProductionMathTest {
     @Test
     void seasonAdvanceArchivesScoresAndKeepsAlbumsAndLandOnRepeatedBoots() {
         var database = new com.hexvane.eterniamod.persistence.InMemoryStore();
-        var scores = new ProductionStore(database);
+        var services = new com.hexvane.eterniamod.domain.EterniaServices(database);
+        var scores = new ProductionStore(services.store());
         var plot = new ProductionStore.PlotRow();
         plot.id = java.util.UUID.randomUUID();
         plot.plot.roles = "0:0=HOUSE";
@@ -83,7 +84,8 @@ class ProductionMathTest {
         scores.save(plot);
         var mine = new ProductionStore.StationRow();
         mine.id = java.util.UUID.randomUUID();
-        mine.placeOn("PLAYER:miner", plot.id);
+        var player = java.util.UUID.randomUUID();
+        mine.placeOn("PLAYER:" + player, plot.id);
         mine.placed = true;
         mine.world = "housing";
         mine.progress.level = 15;
@@ -95,10 +97,11 @@ class ProductionMathTest {
         mine.progress.finds.add("lost_lantern");
         scores.save(mine);
 
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> scores.startSeason(3));
-        scores.startSeason(1);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> ProductionStore.startSeason(services, 3));
+        ProductionStore.startSeason(services, 1);
         assertEquals(600, scores.stations().getFirst().progress.lifetime);
-        scores.startSeason(2);
+        ProductionStore.startSeason(services, 2);
+        assertTrue(services.ownership().owns(com.hexvane.eterniamod.domain.Owner.player(player), "eternia:title/champion_miner"));
         var fresh = scores.stations().getFirst();
         assertTrue(fresh.placed);
         assertEquals(plot.id, fresh.plot);
@@ -125,15 +128,16 @@ class ProductionMathTest {
         });
         fresh.progress.lifetime = 23;
         scores.save(fresh);
-        new ProductionStore(database).startSeason(2);
+        ProductionStore.startSeason(new com.hexvane.eterniamod.domain.EterniaServices(database), 2);
         assertEquals(23, scores.stations().getFirst().progress.lifetime);
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> scores.startSeason(1));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> ProductionStore.startSeason(services, 1));
     }
 
     @Test
     void seasonArchiveConflictRollsBackStationAndPlotChangesTogether() {
         var database = new com.hexvane.eterniamod.persistence.InMemoryStore();
-        var scores = new ProductionStore(database);
+        var services = new com.hexvane.eterniamod.domain.EterniaServices(database);
+        var scores = new ProductionStore(services.store());
         var mine = new ProductionStore.StationRow();
         mine.id = java.util.UUID.randomUUID();
         mine.progress.level = 9;
@@ -143,13 +147,80 @@ class ProductionMathTest {
         plot.plot.seals = 3;
         scores.save(plot);
         database.transaction(tx -> tx.save("production_plot_archive", "1/" + plot.id, 0, java.util.Map.of("seals","8")));
-        org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, () -> scores.startSeason(2));
+        org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, () -> ProductionStore.startSeason(services, 2));
         assertEquals(9, scores.stations().getFirst().progress.level);
         assertEquals(3, scores.plots().getFirst().plot.seals);
         database.transaction(tx -> {
             assertTrue(tx.scan("production_station_archive").isEmpty());
             assertTrue(tx.scan("production_season").isEmpty());
             assertEquals("8", tx.find("production_plot_archive", "1/" + plot.id).orElseThrow().value("seals"));
+            return null;
+        });
+    }
+
+    @Test
+    void seasonalTitlesGoToEveryTiedPlotAndCurrentGuildMembersOnce() throws Exception {
+        var services = new com.hexvane.eterniamod.domain.EterniaServices(new com.hexvane.eterniamod.persistence.InMemoryStore());
+        var db = services.store();
+        var solo = java.util.UUID.randomUUID();
+        var member = java.util.UUID.randomUUID();
+        var former = java.util.UUID.randomUUID();
+        var runner = java.util.UUID.randomUUID();
+        var guild = java.util.UUID.randomUUID();
+        var scores = new ProductionStore(db);
+        for (var owner : java.util.List.of("PLAYER:" + solo, "GUILD:" + guild, "PLAYER:" + runner, "PLAYER:" + runner)) {
+            var farm = new ProductionStore.StationRow();
+            farm.id = java.util.UUID.randomUUID();
+            farm.placeOn(owner, java.util.UUID.randomUUID());
+            farm.progress.profession = "farmer";
+            farm.progress.lifetime = owner.endsWith(runner.toString()) ? 90 : 100;
+            scores.save(farm);
+        }
+        db.transaction(tx -> {
+            for (var player : java.util.List.of(solo,member,former))
+                tx.save("guild_member",player.toString(),0,java.util.Map.of("guild",guild.toString(),"active",String.valueOf(!player.equals(former))));
+            return null;
+        });
+        ProductionStore.startSeason(services,2);
+        ProductionStore.startSeason(services,2);
+        var grants=db.transaction(tx -> tx.scan("grant"));
+        String title = "eternia:title/champion_farmer";
+        try (var resource = getClass().getResourceAsStream("/Server/EterniaMod/Collections/champion_farmer.json")) {
+            assertNotNull(resource);
+            var definition = new com.google.gson.Gson().fromJson(new String(resource.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8),
+                com.hexvane.eterniamod.domain.CollectionService.Definition.class);
+            services.collection().register(definition);
+        }
+        services.accounts().recordAuthenticatedLogin(member,"HarvestWinner");
+        services.accounts().recordAuthenticatedLogin(former,"FormerMember");
+        assertEquals(title,services.collection().equip(member,title).suffix());
+        org.junit.jupiter.api.Assertions.assertThrows(com.hexvane.eterniamod.domain.DomainException.class,
+            () -> services.collection().equip(former,title));
+        assertEquals(2,grants.size());
+        assertTrue(grants.stream().allMatch(g -> "eternia:title/champion_farmer".equals(g.value("content"))));
+        assertEquals(java.util.Set.of("PLAYER:"+solo,"PLAYER:"+member),grants.stream().map(g -> g.value("owner")).collect(java.util.stream.Collectors.toSet()));
+    }
+
+    @Test
+    void prizeConflictLeavesClosingSeasonAndScoresIntact() {
+        var services = new com.hexvane.eterniamod.domain.EterniaServices(new com.hexvane.eterniamod.persistence.InMemoryStore());
+        var scores = new ProductionStore(services.store());
+        var winner = com.hexvane.eterniamod.domain.Owner.player(java.util.UUID.randomUUID());
+        var mine = new ProductionStore.StationRow();
+        mine.id = java.util.UUID.randomUUID();
+        mine.placeOn(winner.key(), java.util.UUID.randomUUID());
+        mine.progress.lifetime = 100;
+        scores.save(mine);
+        services.ownership().grant(new com.hexvane.eterniamod.domain.OwnershipService.GrantRequest(
+            "production-champion:1:miner:" + winner.id(),winner,"eternia:title/wayfarer",
+            com.hexvane.eterniamod.domain.OwnershipService.Kind.UNLOCK,1,null));
+        org.junit.jupiter.api.Assertions.assertThrows(com.hexvane.eterniamod.domain.DomainException.class,
+            () -> ProductionStore.startSeason(services,2));
+        assertEquals(100,scores.stations().getFirst().progress.lifetime);
+        assertFalse(services.ownership().owns(winner,"eternia:title/champion_miner"));
+        services.store().transaction(tx -> {
+            assertTrue(tx.scan("production_station_archive").isEmpty());
+            assertTrue(tx.scan("production_season").isEmpty());
             return null;
         });
     }

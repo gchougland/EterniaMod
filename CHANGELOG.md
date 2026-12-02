@@ -34,7 +34,7 @@
 
 - The website home page now links to rank rewards and the titles in your collection.
 
-- Production seasons can now start with fresh station upgrades, Seals, and plot scores. Your stations stay on your land and your rare finds stay in your album.
+- Production seasons can now start with fresh station upgrades, Seals, and plot scores. Your stations stay on your land and your rare finds stay in your album. First place on the Mine Shaft and Crop Plot boards earns a title. Tied plots share the prize, and everyone in a winning guild receives it.
 
 - Open Discoveries in your Journal Records to see the adventure caches you found and the rewards you collected.
 

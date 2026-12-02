@@ -130,7 +130,8 @@ class TitleCatalogTest {
         titleIds.removeIf(id -> id.startsWith("eternia:title/rank_"));
         // Founding and Member come with the Founder rank's rewards (Ranks/rewards.json).
         titleIds.removeAll(Set.of("eternia:title/founding", "eternia:title/member"));
-        assertEquals(Set.of("eternia:title/wayfarer", "eternia:title/of_the_hearth", "eternia:title/alpha_tester", "eternia:title/herald", "eternia:title/heralds_guest"), titleIds);
+        assertEquals(Set.of("eternia:title/wayfarer", "eternia:title/of_the_hearth", "eternia:title/alpha_tester", "eternia:title/herald", "eternia:title/heralds_guest",
+            "eternia:title/champion_miner", "eternia:title/champion_farmer"), titleIds);
     }
 
     @Test void slugRejectsOtherContent() {

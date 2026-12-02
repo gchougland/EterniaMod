@@ -1,6 +1,9 @@
 package com.hexvane.eterniamod.production;
 
 import com.hexvane.eterniamod.persistence.TransactionalStore;
+import com.hexvane.eterniamod.domain.EterniaServices;
+import com.hexvane.eterniamod.domain.Owner;
+import com.hexvane.eterniamod.domain.OwnershipService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -18,37 +21,45 @@ public final class ProductionStore {
     public ProductionStore(TransactionalStore store) { this.store = store; }
 
     /** Called at startup, before the simulation loads its rows. Existing databases begin in season one. */
-    void startSeason(int requested) {
-        store.transaction(tx -> {
-            var marker = tx.find("production_season", "current");
-            long current = marker.map(row -> row.number("season")).orElse(1L);
-            if (requested == current) return null;
-            if (requested != current + 1) throw new IllegalArgumentException("Production season must be " + current + " or " + (current + 1));
-            for (var row : tx.scan(STATIONS)) {
-                var old = station(row);
-                var fresh = new StationRow();
-                fresh.id = old.id;
-                fresh.owner = old.owner;
-                fresh.plot = old.plot;
-                fresh.world = old.world;
-                fresh.placed = old.placed;
-                fresh.tierShown = old.tierShown;
-                fresh.progress.profession = old.progress.profession;
-                fresh.progress.finds.addAll(old.progress.finds);
-                tx.save("production_station_archive", current + "/" + row.key(), 0, row.fields());
-                tx.save(STATIONS, row.key(), row.revision(), fields(fresh));
-            }
-            for (var row : tx.scan(PLOTS)) {
-                var fresh = new PlotRow();
-                fresh.id = UUID.fromString(row.key());
-                fresh.plot.roles = row.value("roles");
-                tx.save("production_plot_archive", current + "/" + row.key(), 0, row.fields());
-                tx.save(PLOTS, row.key(), row.revision(), fields(fresh));
-            }
-            tx.save("production_season", "current", marker.map(TransactionalStore.Row::revision).orElse(0L),
-                Map.of("season", Integer.toString(requested)));
+    static void startSeason(EterniaServices services, int requested) {
+        services.batch(() -> {
+            var prizes = services.store().transaction(tx -> rollSeason(tx, requested));
+            prizes.forEach(services.ownership()::grant);
             return null;
         });
+    }
+
+    private static List<OwnershipService.GrantRequest> rollSeason(TransactionalStore.Transaction tx, int requested) {
+        var marker = tx.find("production_season", "current");
+        long current = marker.map(row -> row.number("season")).orElse(1L);
+        if (requested == current) return List.of();
+        if (requested != current + 1) throw new IllegalArgumentException("Production season must be " + current + " or " + (current + 1));
+        var stations = tx.scan(STATIONS);
+        var prizes = seasonPrizes(tx, current, stations);
+        for (var row : stations) {
+            var old = station(row);
+            var fresh = new StationRow();
+            fresh.id = old.id;
+            fresh.owner = old.owner;
+            fresh.plot = old.plot;
+            fresh.world = old.world;
+            fresh.placed = old.placed;
+            fresh.tierShown = old.tierShown;
+            fresh.progress.profession = old.progress.profession;
+            fresh.progress.finds.addAll(old.progress.finds);
+            tx.save("production_station_archive", current + "/" + row.key(), 0, row.fields());
+            tx.save(STATIONS, row.key(), row.revision(), fields(fresh));
+        }
+        for (var row : tx.scan(PLOTS)) {
+            var fresh = new PlotRow();
+            fresh.id = UUID.fromString(row.key());
+            fresh.plot.roles = row.value("roles");
+            tx.save("production_plot_archive", current + "/" + row.key(), 0, row.fields());
+            tx.save(PLOTS, row.key(), row.revision(), fields(fresh));
+        }
+        tx.save("production_season", "current", marker.map(TransactionalStore.Row::revision).orElse(0L),
+            Map.of("season", Integer.toString(requested)));
+        return prizes;
     }
 
     private record PlotScore(String owner, String plot) {
@@ -75,17 +86,51 @@ public final class ProductionStore {
         return scores;
     }
 
+    private static Map<PlotScore, Double> scores(List<TransactionalStore.Row> stations, String profession) {
+        var totals = new java.util.HashMap<PlotScore, Double>();
+        for (var row : stations) {
+            if (!profession.equals(row.value("profession"))) continue;
+            pastScores(row).forEach((plot, goods) -> addScore(totals, plot, goods));
+            addScore(totals, scoringPlot(row.value("owner"), row.value("plot"), row.key()),
+                real(row, "lifetime") - real(row, "scoreAtPlacement"));
+        }
+        return totals;
+    }
+
+    private static List<OwnershipService.GrantRequest> seasonPrizes(TransactionalStore.Transaction tx, long season,
+                                    List<TransactionalStore.Row> stations) {
+        var prizes = new ArrayList<OwnershipService.GrantRequest>();
+        Map<String, List<UUID>> guilds = null;
+        for (var profession : List.of("miner", "farmer")) {
+            var totals = scores(stations, profession);
+            double best = totals.values().stream().mapToDouble(Double::doubleValue).max().orElse(0);
+            var recipients = new java.util.HashSet<UUID>();
+            for (var entry : totals.entrySet()) {
+                if (entry.getValue() != best) continue;
+                var owner = Owner.parse(entry.getKey().owner());
+                if (owner.kind() == Owner.Kind.PLAYER) recipients.add(owner.id());
+                else {
+                    if (guilds == null) {
+                        guilds = new java.util.HashMap<>();
+                        for (var member : tx.scan("guild_member"))
+                            if ("true".equals(member.value("active"))) guilds.computeIfAbsent(member.value("guild"),
+                                ignored -> new ArrayList<>()).add(UUID.fromString(member.key()));
+                    }
+                    recipients.addAll(guilds.getOrDefault(owner.id().toString(), List.of()));
+                }
+            }
+            for (var player : recipients) prizes.add(new OwnershipService.GrantRequest(
+                "production-champion:" + season + ":" + profession + ":" + player, Owner.player(player),
+                "eternia:title/champion_" + profession, OwnershipService.Kind.UNLOCK, 1, null));
+        }
+        return prizes;
+    }
+
     /** Highest scoring plots for this profession, including what their packed or relocated stations earned there. */
     public List<String> leaderboard(String profession) {
         record Score(String owner, String plot, double goods) {}
         return store.transaction(tx -> {
-            var totals = new java.util.HashMap<PlotScore, Double>();
-            for (var row : tx.scan(STATIONS)) {
-                if (!profession.equals(row.value("profession"))) continue;
-                pastScores(row).forEach((plot, goods) -> addScore(totals, plot, goods));
-                addScore(totals, scoringPlot(row.value("owner"), row.value("plot"), row.key()),
-                    real(row, "lifetime") - real(row, "scoreAtPlacement"));
-            }
+            var totals = scores(tx.scan(STATIONS), profession);
             var top = totals.entrySet().stream().map(e -> new Score(e.getKey().owner(), e.getKey().plot(), e.getValue()))
                 .sorted(java.util.Comparator.comparingDouble(Score::goods).reversed().thenComparing(Score::plot).thenComparing(Score::owner))
                 .limit(10).toList();

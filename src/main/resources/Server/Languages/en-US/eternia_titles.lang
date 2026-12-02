@@ -99,3 +99,7 @@ rank_cosmic.name = Elder
 rank_cosmic.description = A supporter rank.
 rank_eternal.name = Eternal
 rank_eternal.description = The highest supporter rank.
+champion_miner.name = the Champion Miner
+champion_miner.description = Finish the season in first place on the Mine Shaft board with your plot or your guild plot. Tied plots also win.
+champion_farmer.name = the Champion Farmer
+champion_farmer.description = Finish the season in first place on the Crop Plot board with your plot or your guild plot. Tied plots also win.

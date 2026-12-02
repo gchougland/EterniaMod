@@ -10,6 +10,8 @@ The first production season is 1. To advance it at a planned restart, set `ETERN
 
 Before loading the production simulation, the server archives station and estate rows under the closing season and starts the next season in one database transaction. The archive keys are `<season>/<station UUID>` and `<season>/<plot UUID>` in `production_station_archive` and `production_plot_archive`. Stations keep their identity, placement and rare find albums. Plots keep their hexagon roles. Levels, tools, talents, Renown, goods, scores, Seals, estate ranks and orders start fresh. Season Pass selection and purchase windows run independently.
 
+First place on each active profession board awards a permanent Champion Miner or Champion Farmer title. A tied plot earns the same prize. Guild prizes go to members active at rollover. A player who qualifies twice in the same category receives one grant. Empty boards give no prize. Title grants commit with the archives and reset, so a grant conflict leaves the previous season intact.
+
 ## Run locally
 
 For live server currency grants and the first join Coin gift, see [Admin currency commands](admin-currency.md).
