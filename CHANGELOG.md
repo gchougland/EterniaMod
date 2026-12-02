@@ -58,6 +58,8 @@
 
 ### Fixed
 
+- Removed the Go there button from production stations in the Journal.
+
 - Admins can break ordinary blocks in another player's plot with `/e admin build on`.
 
 - Grass blades no longer lift decorations or production stations above the ground when you place them.

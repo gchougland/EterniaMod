@@ -1,6 +1,5 @@
 package com.hexvane.eterniamod.production;
 
-import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.Owner;
 import com.hexvane.eterniamod.production.ProductionRuntime.Station;
 import com.hexvane.eterniamod.ui.EterniaInteractiveCustomUIPage;
@@ -100,7 +99,6 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
             c.append("#PjStations", "EterniaMod/ProductionJournalStation.ui");
             String row = "#PjStations[" + i + "]";
             e.addEventBinding(CustomUIEventBindingType.Activating, row + " #SjOpen", new EventData().append("Action", "Open:" + i), false);
-            e.addEventBinding(CustomUIEventBindingType.Activating, row + " #SjGo", new EventData().append("Action", "Go:" + i), false);
         }
         if (stations.isEmpty()) {
             plain(c, "#PjStations", 0, "Deco_Bucket", "No station is working yet",
@@ -250,18 +248,11 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
                 return;
             }
             if (action.equals("records")) { com.hexvane.eterniamod.stats.StatsPage.open(ref, store, playerRef, playerRef.getUuid(), playerRef.getUsername()); return; }
-            int colon = action.indexOf(':');
-            if (colon < 0) return;
+            if (!action.startsWith("Open:")) return;
             int index;
-            try { index = Integer.parseInt(action.substring(colon + 1)); } catch (NumberFormatException bad) { return; }
+            try { index = Integer.parseInt(action.substring("Open:".length())); } catch (NumberFormatException bad) { return; }
             if (index < 0 || index >= stations.size()) return;
-            Station station = stations.get(index);
-            if (action.startsWith("Open:")) {
-                ProductionStationPage.open(runtime, ref, store, playerRef, station, true);
-            } else if (action.startsWith("Go:")) {
-                close();
-                EterniaModPlugin.get().getTravel().visitPlot(playerRef, Owner.player(playerRef.getUuid()));
-            }
+            ProductionStationPage.open(runtime, ref, store, playerRef, stations.get(index), true);
         });
     }
 

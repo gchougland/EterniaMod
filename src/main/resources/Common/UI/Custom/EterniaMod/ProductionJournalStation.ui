@@ -1,6 +1,6 @@
 $T = "Theme/Citadel.ui";
 
-// One station in the Production menu: what it is mining, how fast, how full, and two buttons.
+// One station in the Production menu.
 Group #SjRow {
   Anchor: (Height: 156, Bottom: 10);
   Background: $T.@JournalInsetSurface;
@@ -19,8 +19,7 @@ Group #SjRow {
     Label #SjStock { Anchor: (Height: 26); Text: ""; Style: (FontSize: 15, TextColor: $T.@Text, VerticalAlignment: Center); }
     Label #SjStatus { Anchor: (Height: 22); Text: ""; Style: (FontSize: 14, TextColor: $T.@Primary, RenderBold: true, VerticalAlignment: Center); }
   }
-  Group { Anchor: (Width: 150, Left: 16); LayoutMode: Top; Padding: (Top: 14);
-    $T.@TextButton #SjOpen { Anchor: (Height: 46, Bottom: 8); Text: "Upgrades"; }
-    $T.@SecondaryTextButton #SjGo { Anchor: (Height: 46); Text: "Go there"; }
+  Group { Anchor: (Width: 150, Left: 16); LayoutMode: Middle;
+    $T.@TextButton #SjOpen { Anchor: (Height: 46); Text: "Upgrades"; }
   }
 }
