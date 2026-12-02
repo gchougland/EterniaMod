@@ -139,10 +139,12 @@ public final class NativePlacementTransactions {
     }
     /** Whether any block in a saved snapshot carries an item container with something in it. */
     static boolean holdsItems(BsonDocument content){
-        for(var value:content.getArray("blocks",new org.bson.BsonArray())){
-            var block=value.asDocument();if(!block.containsKey("components"))continue;
-            String json=block.get("components").toString();
-            if(json.contains("Container")&&json.contains("\"Id\""))return true;
+        for (var value : content.getArray("blocks", new BsonArray())) {
+            var block = value.asDocument();
+            if (!block.containsKey("components")) continue;
+            var holder = ChunkStore.REGISTRY.deserialize(block.getDocument("components"));
+            var container = holder.getComponent(com.hypixel.hytale.server.core.modules.block.components.ItemContainerBlock.getComponentType());
+            if (container != null && !container.getItemContainer().isEmpty()) return true;
         }
         return false;
     }
@@ -204,17 +206,25 @@ public final class NativePlacementTransactions {
         // Existing entities are never overwritten as a side effect of an ordinary placement.
         // Hex plots: the object box may reach past a stair edge; only the plot's own columns are read and written.
         var cells=plot.getCells();
-        var before=nativeStore.save(operation+"-before.json",bounds,cells,world(world, () -> nativeStore.capture(world,bounds,ColumnMask.of(cells),Set.of(),true,false)));
+        java.util.function.Supplier<BsonDocument> capture = () -> nativeStore.capture(world,bounds,ColumnMask.of(cells),Set.of(),true,false);
+        var terrain = world.isInThread() ? capture.get()
+            : com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,capture);
+        var before=nativeStore.save(operation+"-before.json",bounds,cells,terrain);
         BlockSelection desired=SelectionPrefabSerializer.deserialize(before.document());
+        var blockHolders = new ArrayList<com.hypixel.hytale.component.Holder<ChunkStore>>();
         buffer.forEach(IPrefabBuffer.iterateAllColumns(),(x,y,z,b,h,s,r,f,t,fluid,level)->{
             if(!carve&&b==0&&f==0&&fluid==0)return;
             var block=BlockType.getAssetMap().getAsset(b);
             if(block==null)throw new IllegalStateException("Unknown prefab block asset");
             var holder=h!=null?h.clone():f==0&&block.getBlockEntity()!=null?block.getBlockEntity().clone():null;
-            if(holder!=null)NativeSnapshotStore.assertLossless(holder,ChunkStore.REGISTRY);
+            if(holder!=null)blockHolders.add(holder);
             desired.addBlockAtLocalPos(x-min[0],y-min[1],z-min[2],b,r,f,s,holder);
             desired.addFluidAtLocalPos(x-min[0],y-min[1],z-min[2],Math.max(0,fluid),(byte)level);
         },null,null,new PrefabBufferCall(new FastRandom(),PrefabRotation.fromRotation(yaw)));
+        if (!blockHolders.isEmpty()) world(world, () -> {
+            for (var holder : blockHolders) NativeSnapshotStore.assertLossless(holder,ChunkStore.REGISTRY);
+            return null;
+        });
         for(var entity:decorativeEntities){entity.getComponent(com.hypixel.hytale.server.core.modules.entity.component.TransformComponent.getComponentType()).getPosition().sub(min[0],min[1],min[2]);desired.addEntityHolderRaw(entity);}
         desired.sortEntitiesByPosition();
         BsonDocument desiredDocument=SelectionPrefabSerializer.serialize(desired);

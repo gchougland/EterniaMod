@@ -130,6 +130,8 @@
 
 ### Fixed
 
+- Decorations with storage can now be placed and moved while keeping the items inside.
+
 - Creating a guild in the local testing village now lets the world keep running while the guild is saved.
 
 - Friend requests now appear while your Friends page is open. Accepting or cancelling a request updates both players' lists.

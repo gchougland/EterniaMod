@@ -186,6 +186,7 @@ public final class NativeSmoke {
                     throw new IllegalStateException("Packing did not return the original shelf");
                 plugin.getLogger().atInfo().log("ETERNIA_PROP_ROUNDTRIP placeMs=%d pickupMs=%d", (placed-start)/1_000_000, (packed-placed)/1_000_000);
             }
+            verifyFilledChestMove(plugin, world, plot, manager, actor);
             var farm = plugin.getPropCatalog().get("station_farmer");
             var farmBuffer = PrefabResolveUtil.resolvePrefabBuffer(farm.getPrefabPath());
             services.ownership().grant(new OwnershipService.GrantRequest("fixture-farm", owner, "eternia:prop/station_farmer", OwnershipService.Kind.QUANTITY, 1, null));
@@ -219,6 +220,62 @@ public final class NativeSmoke {
                     throw new IllegalStateException("Packed station still active");
             }
         } catch (Exception error) { throw new CompletionException(error); }
+    }
+
+    private static void verifyFilledChestMove(EterniaModPlugin plugin, World world, HubPlotRecord plot,
+            HubPlotManager manager, UUID actor) throws java.io.IOException {
+        var path = plugin.getDataDirectory().resolve("smoke_chest.prefab.json");
+        Files.writeString(path, """
+            {"version":8,"anchorX":0,"anchorY":0,"anchorZ":0,"blocks":[{"x":0,"y":0,"z":0,"name":"Furniture_Goblin_Chest_Small"}],"entities":[],"fluids":[]}
+            """);
+        var buffer = com.hypixel.hytale.server.core.prefab.selection.buffer.PrefabBufferUtil.getCached(path);
+        var def = com.hexvane.eterniamod.prop.PropDefinition.create("smoke_chest", "Test chest", path.getFileName().toString());
+        plugin.getPropCatalog().register(def);
+        var owner = Owner.player(actor);
+        plugin.getServices().ownership().grant(new OwnershipService.GrantRequest("fixture-chest", owner,
+            "eternia:prop/smoke_chest", OwnershipService.Kind.QUANTITY, 1, null));
+        var source = new Vector3i(16, 2, 16);
+        var target = new Vector3i(24, 2, 24);
+        var instance = PropWork.world(world, () -> com.hexvane.eterniamod.placement.PropPlacementCommit.placeOnPlot(
+            plugin, world, manager, plot, plot.snapshot(), actor, def, source, Rotation.None, buffer, owner, null, () -> {})).join();
+        PropWork.world(world, () -> chestInventory(world, source).addItemStackToSlot((short) 2,
+            new com.hypixel.hytale.server.core.inventory.ItemStack("Ingredient_Bar_Gold", 7)));
+        PropWork.world(world, () -> com.hexvane.eterniamod.placement.PropPackageCommit.packOnPlot(plugin, world, manager,
+            plot, plot.snapshot(), actor, plot.getProps().getFirst(), () -> {}, custody -> false)).join();
+        if (PropWork.world(world, () -> com.hypixel.hytale.server.core.modules.block.BlockModule.getBlockEntity(world, source.x, source.y, source.z) != null))
+            throw new IllegalStateException("Packed chest still exists at the original spot");
+        try {
+            PropWork.world(world, () -> com.hexvane.eterniamod.placement.PropPlacementCommit.placeOnPlot(plugin, world,
+                manager, plot, plot.snapshot(), actor, def, target, Rotation.Ninety, buffer, owner, instance, () -> {})).join();
+            throw new IllegalStateException("Rotation discarded the contents of a filled chest");
+        } catch (CompletionException expected) {
+            if (!(expected.getCause() instanceof IllegalStateException cause) || !cause.getMessage().contains("still holds items")) throw expected;
+        }
+        var moved = PropWork.world(world, () -> com.hexvane.eterniamod.placement.PropPlacementCommit.placeOnPlot(
+            plugin, world, manager, plot, plot.snapshot(), actor, def, target, Rotation.None, buffer, owner, instance, () -> {})).join();
+        boolean intact = PropWork.world(world, () -> {
+            var inventory = chestInventory(world, target);
+            var stack = inventory.getItemStack((short) 2);
+            if (stack == null || !"Ingredient_Bar_Gold".equals(stack.getItemId()) || stack.getQuantity() != 7) return false;
+            inventory.removeItemStackFromSlot((short) 2);
+            return inventory.isEmpty();
+        });
+        if (!instance.equals(moved) || !intact) throw new IllegalStateException("Moved chest lost its identity or contents");
+        PropWork.world(world, () -> com.hexvane.eterniamod.placement.PropPackageCommit.packOnPlot(plugin, world, manager,
+            plot, plot.snapshot(), actor, plot.getProps().getFirst(), () -> {}, custody -> false)).join();
+        var turned = PropWork.world(world, () -> com.hexvane.eterniamod.placement.PropPlacementCommit.placeOnPlot(
+            plugin, world, manager, plot, plot.snapshot(), actor, def, source, Rotation.Ninety, buffer, owner, instance, () -> {})).join();
+        if (!instance.equals(turned) || !PropWork.world(world, () -> chestInventory(world, source).isEmpty()))
+            throw new IllegalStateException("An emptied chest did not rotate safely");
+        PropWork.world(world, () -> com.hexvane.eterniamod.placement.PropPackageCommit.packOnPlot(plugin, world, manager,
+            plot, plot.snapshot(), actor, plot.getProps().getFirst(), () -> {}, custody -> false)).join();
+        plugin.getLogger().atInfo().log("ETERNIA_FILLED_CHEST_MOVE_PASS");
+    }
+
+    private static com.hypixel.hytale.server.core.inventory.container.ItemContainer chestInventory(World world, Vector3i pos) {
+        var ref = com.hypixel.hytale.server.core.modules.block.BlockModule.getBlockEntity(world, pos.x, pos.y, pos.z);
+        return world.getChunkStore().getStore().getComponent(ref,
+            com.hypixel.hytale.server.core.modules.block.components.ItemContainerBlock.getComponentType()).getItemContainer();
     }
 
     private static void verifyGrassPlacementSurface(World world) {
