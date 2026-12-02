@@ -21,6 +21,38 @@ class TownTerrainPlannerTest {
         var g=hilly.grid;for(int i=0;i<g.size();i++)if(hilly.kind[i]==PAD)assertEquals(hilly.padSurface,hilly.target[i]);
         assertEquals(hilly.padSurface+1,hilly.anchorY());
     }
+    @Test void everyHubServiceHasASpotAndTheGateStaffStandOnClearStone() throws Exception {
+        var roles = java.util.EnumSet.noneOf(com.hexvane.eterniamod.setup.HubNpcIdentity.class);
+        for (var npc : plan.npcs)
+            assertTrue(roles.add(com.hexvane.eterniamod.setup.HubNpcIdentity.valueOf(npc.role)));
+        var gate = plan.walls.gates.stream().filter(g -> g.side.equals("south")).findFirst().orElseThrow();
+        var blocks = new java.util.HashMap<String,String>();
+        try (var input = getClass().getResourceAsStream("/Server/Prefabs/"+gate.prefab+".prefab.json")) {
+            assertNotNull(input);
+            var doc = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(input,
+                java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            for (var b : doc.getAsJsonArray("blocks")) {
+                var obj = b.getAsJsonObject();
+                blocks.put(obj.get("x")+","+obj.get("y")+","+obj.get("z"),obj.get("name").getAsString());
+            }
+        }
+        var occupied = new java.util.HashSet<String>();
+        for (var staff : hilly.gateStaff()) {
+            assertTrue(roles.add(staff.role()));
+            for (int dx=-1;dx<=1;dx++) for (int dz=-1;dz<=1;dz++) {
+                int x=staff.x()+dx, z=staff.z()+dz;
+                assertTrue(occupied.add(x+","+z));
+                // The gate prefab supplies its own stone floor after the land has been graded.
+                assertEquals(hilly.gateBase[plan.walls.gates.indexOf(gate)]+1,staff.y());
+                assertTrue(x>=plan.plaza.min[0] && x<=plan.plaza.max[0] && z>=plan.plaza.min[1] && z<=plan.plaza.max[1]);
+                x-=gate.origin[0]; z-=gate.origin[1];
+                assertTrue(java.util.Set.of("Rock_Stone","Rock_Stone_Brick","Rock_Stone_Brick_Smooth").contains(blocks.get(x+",-1,"+z)));
+                for (int y=0;y<3;y++) assertEquals("Empty",blocks.get(x+","+y+","+z));
+            }
+        }
+        assertEquals(java.util.EnumSet.allOf(com.hexvane.eterniamod.setup.HubNpcIdentity.class),roles);
+        for (var staff : flat.gateStaff()) assertEquals(71,staff.y());
+    }
     @Test void streetsStepAtMostOneBlock(){
         var g=hilly.grid;int checked=0;
         for(int i=0;i<g.size();i++){if(!walkable(hilly.kind[i]))continue;int x=g.x(i),z=g.z(i);

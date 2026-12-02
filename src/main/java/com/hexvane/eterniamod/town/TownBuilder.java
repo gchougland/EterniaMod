@@ -135,7 +135,10 @@ public final class TownBuilder {
                 tell(player,"Registering the town and its services...");
                 on(world,()->register(plugin,world,plan,m)).join();save(plugin,m);
                 loadArea(world,ax-60,az-60,ax+60,az+60);
-                on(world,()->services(plugin,world,preview.actor(),plan,m)).join();save(plugin,m);
+                var gateStaff = r.gateStaff();
+                for (var spot : gateStaff)
+                    loadArea(world,ax+spot.x()-1,az+spot.z()-1,ax+spot.x()+1,az+spot.z()+1);
+                on(world,()->services(plugin,world,preview.actor(),plan,m,gateStaff)).join();save(plugin,m);
                 tell(player,"Laying the roads...");
                 var failed=new ArrayList<String>();
                 for(var road:r.roads){int minX=Integer.MAX_VALUE,minZ=Integer.MAX_VALUE,maxX=Integer.MIN_VALUE,maxZ=Integer.MIN_VALUE;for(var n:road.nodes()){minX=Math.min(minX,n[0]);maxX=Math.max(maxX,n[0]);minZ=Math.min(minZ,n[2]);maxZ=Math.max(maxZ,n[2]);}
@@ -245,13 +248,21 @@ public final class TownBuilder {
         if(before==null||!before.supportsHousing())next=next.withHousingDefaults(com.hexvane.eterniamod.hexplots.HexPlotSettings.current().defaultLattice());
         infra.saveWorld(snapshot.revision(),world.getName(),next);m.registered=true;
     }
-    /** The Waygate's world portal and the six Hub NPCs at their desk spots, unless the world has them already. */
-    static void services(EterniaModPlugin plugin,World world,UUID actor,TownPlan plan,Manifest m)throws Exception{
+    /** Staff the square and gatehouse, preserving any services the builders have already placed. */
+    static void services(EterniaModPlugin plugin,World world,UUID actor,TownPlan plan,Manifest m,List<TownTerrainPlanner.GateStaffSpot> gateStaff)throws Exception{
         int ax=m.anchor[0],ay=m.anchor[1],az=m.anchor[2];
         if(ManagedHubServices.live(world,null).isEmpty()){var p=plan.portal.at;m.services.add(ManagedHubServices.ensurePortal(plugin,world,actor,ax+p[0],ay+p[1],az+p[2],TownPlan.yaw(plan.portal.facing)).toString());}
         for(var npc:plan.npcs){var identity=Arrays.stream(HubNpcIdentity.values()).filter(i->i.name().equals(npc.role)).findFirst().orElseThrow();
             if(ManagedHubServices.live(world,identity.role()).isPresent())continue;
             m.services.add(ManagedHubServices.ensureNpc(plugin,world,actor,identity,ax+npc.at[0],ay+npc.at[1],az+npc.at[2],TownPlan.yaw(npc.facing)).toString());}
+        staffGate(plugin,world,actor,m,gateStaff);
+    }
+    static void staffGate(EterniaModPlugin plugin,World world,UUID actor,Manifest m,List<TownTerrainPlanner.GateStaffSpot> gateStaff)throws Exception{
+        int ax=m.anchor[0],az=m.anchor[2];
+        for (var spot : gateStaff)
+            if (ManagedHubServices.live(world,spot.role().role()).isEmpty())
+                m.services.add(ManagedHubServices.ensureNpc(plugin,world,actor,spot.role(),
+                    ax+spot.x(),spot.y(),az+spot.z(),TownPlan.yaw("north")).toString());
     }
 
     // ---- undo --------------------------------------------------------------------------------------------------------

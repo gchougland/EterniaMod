@@ -39,6 +39,8 @@ public final class TownTerrainPlanner {
     }
     /** A road's planned line: its cells' surface heights and its nodes with the y the Road Designer scans from. */
     public record RoadProfile(TownPlan.Road road,List<int[]> nodes,int start,int end){}
+    /** Horizontal coordinates relative to the town, standing height in the world. */
+    record GateStaffSpot(com.hexvane.eterniamod.setup.HubNpcIdentity role,int x,int y,int z) {}
     public static final class Result {
         public final Grid grid;public final byte[] kind;public final int[] natural,target;
         public int padSurface;public int[] lotBase,featureBase,towerBase,gateBase,treeBase;
@@ -56,6 +58,17 @@ public final class TownTerrainPlanner {
         }
         /** The pad's walking height: the town square's anchor y. */
         public int anchorY(){return padSurface+1;}
+        List<GateStaffSpot> gateStaff() {
+            for (int i=0;i<plan.walls.gates.size();i++) {
+                var gate=plan.walls.gates.get(i);
+                if ("south".equals(gate.side)) {
+                    int x=gate.origin[0], y=gateBase[i]+1, z=gate.origin[1]-5;
+                    return List.of(new GateStaffSpot(com.hexvane.eterniamod.setup.HubNpcIdentity.GATEHOUSE,x+3,y,z),
+                        new GateStaffSpot(com.hexvane.eterniamod.setup.HubNpcIdentity.RULES,x-3,y,z));
+                }
+            }
+            throw new IllegalStateException("The town plan is missing its south gatehouse");
+        }
     }
 
     /** The columns to survey: the town's land and a corridor round every road. */

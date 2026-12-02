@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- Newly built Hub towns include Varek for season passes and Hexvane for realm rules. Find both inside the south gate.
+
 - Placing or packing a decoration now lets the world keep running while its saved copy is prepared and checked.
 
 - Houses and decorations can be packed when nearby furnishings have gone idle.
