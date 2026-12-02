@@ -134,6 +134,7 @@
 - Your packed plot and its destination load in the background, along with the furnishings for their new spot. If the terrain changes while your plot is being set down, the game checks it again and saves the changes in the background.
 - Setting down a packed plot now applies just the blocks and fluids you brought with it.
 - When you set down a packed plot, the server saves the land and confirms your furnishings in the background before telling you it is ready.
+- If a furnishing changes hands while you are choosing a spot, your plot stays packed.
 - Packing a plot now saves its terrain and furnishings in the background and checks for changes before clearing the land.
 - Packing a furnished plot now wakes its decorations even when nobody is nearby.
 - The destination preview uses your saved plot shape as you browse places to set it down.

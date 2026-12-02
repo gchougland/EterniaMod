@@ -127,6 +127,23 @@ final class NativeHexSmoke {
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_RESTORE_BUSY_GROUND_PASS");
         }
         var prepared = plugin.getRelocation().prepareRestore(packedOperation, world, move.cells(), 0);
+        if ("restore-changed-custody".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            var services = plugin.getServices();
+            var shelf = services.provenance().find(move.shelf()).orElseThrow();
+            services.provenance().acknowledgeRestored(shelf.id(),shelf.revision(),UUID.randomUUID());
+            try {
+                plugin.getRelocation().commitPrepared(world,prepared,ready -> plugin.getRelocation()
+                    .applyRestoreCells(world,MIRA,Owner.player(MIRA),packedOperation,move.cells(),0,HousingRules.Scope.PUBLIC,ready,null));
+                throw new AssertionError("A shelf moved to another plot was accepted");
+            } catch (java.util.concurrent.CompletionException expected) {
+                if (!expected.getCause().getMessage().contains("Your packed items changed")
+                    || services.housing().slot(move.plot()).orElseThrow().state()!=HousingService.State.PACKED
+                    || services.journal().find(packedOperation).orElseThrow().state()!=com.hexvane.eterniamod.domain.JournalService.State.PACKED)
+                    throw expected;
+            }
+            plugin.getLogger().atInfo().log("ETERNIA_NATIVE_RESTORE_CHANGED_CUSTODY_PASS");
+            return;
+        }
         var attempts = new java.util.concurrent.atomic.AtomicInteger();
         Runnable finish = plugin.getRelocation().commitPrepared(world, prepared, ready -> {
             int attempt = attempts.getAndIncrement();

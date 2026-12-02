@@ -704,10 +704,8 @@ public final class NativeRelocationCoordinator {
 
     /** Terraform worker. The world supplies detached ground and its protected columns before the worker encodes either image. */
     public PreparedRestore prepareRestore(UUID operation, World world, PlotCells destination, int groundY) {
-        var op = plugin.getServices().journal().find(operation).orElseThrow();
-        var file = new SnapshotFiles.Saved(op.snapshotRef(), op.snapshotHash());
         try {
-            var images = readPackedImages(operation, file);
+            var images = readPackedImages(operation);
             var oldPlot = JSON.fromJson(images.manifest().getDocument("plot").toJson(), HubPlotRecord.class);
             if (oldPlot.getCells() == null) throw new IllegalStateException("This packed plot needs a world with rectangle plots.");
             var layout = new PackedLayout(oldPlot.getCells(), destination);
@@ -792,8 +790,11 @@ public final class NativeRelocationCoordinator {
         var writes = NativeSnapshotStore.restoreBlocks(after.document(), edits);
         var objects = new HashMap<ProvenanceService.Instance, PreparedFurnishing>();
         var ids = packedInstanceIds(images.manifest());
-        for (var item : plugin.getServices().provenance().instances(propertyId)) {
-            if (!ids.contains(item.id())) continue;
+        var packedItems = plugin.getServices().provenance().findAll(ids);
+        if (packedItems.size()!=ids.size() || packedItems.stream().anyMatch(item ->
+            !propertyId.equals(item.propertyId()) || !"PACKED".equals(item.state())))
+            throw new IllegalStateException("Your packed items changed. Open My Plots to check them.");
+        for (var item : packedItems) {
             var priorObject = previous == null ? null : previous.objects().get(item);
             var objectEdits = priorObject == null ? readObjectEdits(store, images.baseline(), item) : priorObject.edits();
             objects.put(item, new PreparedFurnishing(objectEdits, furnishingImages(objectEdits, layout, dy,
@@ -841,7 +842,9 @@ public final class NativeRelocationCoordinator {
         }
     }
 
-    private PackedImages readPackedImages(UUID operation, SnapshotFiles.Saved file) throws IOException {
+    private PackedImages readPackedImages(UUID operation) throws IOException {
+        var journal = plugin.getServices().journal().find(operation).orElseThrow();
+        var file = new SnapshotFiles.Saved(journal.snapshotRef(),journal.snapshotHash());
         var store = snapshots();
         var manifest = BsonDocument.parse(new String(store.files().read(file), StandardCharsets.UTF_8));
         var original = store.load(parseReference(manifest.getString("original").getValue()));
@@ -878,10 +881,8 @@ public final class NativeRelocationCoordinator {
         if(owner.kind()==Owner.Kind.PLAYER&&!owner.id().equals(actor)||owner.kind()==Owner.Kind.GUILD&&!services.guilds().can(actor,owner.id(),"housing.claim"))throw new IllegalStateException("Owner permission required");
         var store=snapshots();boolean started=false;
         try {
-            var op=services.journal().find(operation).orElseThrow();
-            var manifestFile = new SnapshotFiles.Saved(op.snapshotRef(), op.snapshotHash());
-            var images = prepared == null ? readPackedImages(operation, manifestFile) : prepared.images();
-            if (!images.operation().equals(operation) || !images.manifestFile().equals(manifestFile))
+            var images = prepared == null ? readPackedImages(operation) : prepared.images();
+            if (!images.operation().equals(operation))
                 throw new IllegalStateException("Your packed plot changed. Open My Plots to try again.");
             var manifest = images.manifest();
             var oldPlot=JSON.fromJson(manifest.getDocument("plot").toJson(),HubPlotRecord.class);
@@ -932,10 +933,12 @@ public final class NativeRelocationCoordinator {
             // Object before/after images are written before the first world change, so a bad image refuses instead of locking.
             var oldBaseline=images.baseline();
             var rebased=new ArrayList<Map.Entry<ProvenanceService.Instance,Map<String,String>>>();
-            var instances = services.provenance().instances(slot.propertyId());
-            for(var item:instances)if(ids.contains(item.id())) {
+            var instances = prepared == null ? services.provenance().findAll(ids) : prepared.objects().keySet();
+            if (instances.size()!=ids.size() || instances.stream().anyMatch(item -> !"PACKED".equals(item.state())
+                || !owner.equals(item.owner()) || !slot.propertyId().equals(item.propertyId()) || !ids.contains(item.id())))
+                throw new IllegalStateException("Your packed items changed. Open My Plots to check them.");
+            for(var item:instances) {
                 var object = prepared == null ? null : prepared.objects().get(item);
-                if (prepared != null && object == null) throw new IllegalStateException("Your packed items changed. Try setting down your plot again.");
                 FurnishingImages furnishing;
                 if (object != null) {
                     furnishing = object.images();
@@ -954,9 +957,16 @@ public final class NativeRelocationCoordinator {
             if(oldPlot.getBuilding()!=null&&instances.stream().anyMatch(i->ids.contains(i.id())&&"HOUSE".equals(i.nativeData().get("kind")))){var h=oldPlot.getBuilding();var offset=layout.at(h.getAnchorX(),h.getAnchorZ());projection.setBuilding(new HubPlotBuilding(h.getBuildingId(),h.getAnchorX()+offset.dx(),h.getAnchorY()+dy,h.getAnchorZ()+offset.dz(),h.resolveRotationYaw(),List.of()));}
             for(var p:oldPlot.getProps())if(ids.contains(p.getInstanceId())){var offset=layout.at(p.getAnchorX(),p.getAnchorZ());projection.addProp(new HubPlotProp(p.getInstanceId(),p.getPropId(),p.getAnchorX()+offset.dx(),p.getAnchorY()+dy,p.getAnchorZ()+offset.dz(),p.resolveRotationYaw()));}
             var location = HousingService.ClaimLocation.ofCells(world.getName(),destination,guild==null?HousingService.ClaimScope.PUBLIC:HousingService.ClaimScope.GUILD,guild,oldPlot.hasBuilding());
-            services.batch(() -> {
+            var op = services.batch(() -> {
+                var journal = services.journal().find(operation).orElseThrow();
+                if (journal.state()!=JournalService.State.PACKED || !owner.equals(journal.owner())
+                    || !images.manifestFile().equals(new SnapshotFiles.Saved(journal.snapshotRef(),journal.snapshotHash())))
+                    throw new IllegalStateException("Your packed plot changed. Open My Plots to check it.");
+                if (!services.provenance().findAll(ids).equals(instances))
+                    throw new IllegalStateException("Your packed items changed. Open My Plots to check them.");
                 services.housing().beginRestore(slot.propertyId(),operation,actor);
-                return services.housing().updateRestoreLocation(slot.propertyId(),operation,location);
+                services.housing().updateRestoreLocation(slot.propertyId(),operation,location);
+                return journal;
             });
             started=true;
             if (prepared != null) {

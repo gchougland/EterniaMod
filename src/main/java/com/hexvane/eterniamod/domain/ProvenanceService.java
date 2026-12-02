@@ -25,6 +25,13 @@ public final class ProvenanceService extends DomainSupport {
     public List<Instance> instances(UUID propertyId){return store.transaction(tx->tx.scan("placed_instance").stream().filter(r->r.value("property").equals(propertyId.toString())).map(ProvenanceService::instance).toList());}
     public List<Instance> ownedInstances(Owner owner){Objects.requireNonNull(owner);return store.transaction(tx->tx.scan("placed_instance").stream().filter(r->r.value("owner").equals(owner.key())).map(ProvenanceService::instance).toList());}
     public Optional<Instance> find(UUID id){return store.transaction(tx->tx.find("placed_instance",id.toString()).map(ProvenanceService::instance));}
+    /** Read just the furnishings named by a packed plot, including their current custody revisions. */
+    public Set<Instance> findAll(Set<UUID> ids) {
+        if (ids.isEmpty()) return Set.of();
+        var keys = ids.stream().map(UUID::toString).toList();
+        return store.transaction(tx -> tx.findAll("placed_instance",keys).values().stream()
+            .map(ProvenanceService::instance).collect(java.util.stream.Collectors.toUnmodifiableSet()));
+    }
     public Instance acknowledgePacked(UUID id,long revision,String snapshotRef){
         text(snapshotRef,"snapshot reference",2000);return store.transaction(tx->{var r=row(tx,"placed_instance",id.toString());require(r.revision()==revision,CONFLICT,"Instance changed");require(r.value("state").equals("PLACED"),INVALID_STATE,"Instance is not placed");return instance(save(tx,r,"state","PACKED","snapshot",snapshotRef));});
     }
