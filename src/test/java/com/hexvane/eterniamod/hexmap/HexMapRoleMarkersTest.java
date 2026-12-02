@@ -11,6 +11,29 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HexMapRoleMarkersTest {
+    @Test void neighboringNamedPropertiesKeepTheirLabelsInsideOneSharedOutline() {
+        var lattice = HexLattice.DEFAULT;
+        var owner = UUID.randomUUID();
+        var a = new HexLandView.PlotInfo(UUID.randomUUID(),HexLandView.OwnerKind.PLAYER,owner,null,PlotCells.of(lattice,List.of(HexCoord.ORIGIN)));
+        var east = new HexCoord(1,0);
+        var b = new HexLandView.PlotInfo(UUID.randomUUID(),HexLandView.OwnerKind.PLAYER,owner,null,PlotCells.of(lattice,List.of(east)));
+        var state = new HexMapOverlayService.WorldState();
+        state.setView(new HexLandView("housing",lattice,Set.of(),Set.of(),Set.of(),List.of(a,b)));
+        state.refreshLabels(List.of(),plot -> "Hexvane");
+        assertEquals(1,state.labels.size());
+        state.refreshLabels(List.of(),plot -> plot.equals(a) ? "Oak Orchard" : "Willow Farm");
+        assertEquals(1,state.regions.size());
+        assertEquals(2,state.labels.size());
+        for (var label : state.labels) {
+            var cell = label.text().equals("Oak Orchard") ? HexCoord.ORIGIN : east;
+            assertEquals(label.key(),state.labelKeyAt((int)lattice.centerX(cell),(int)lattice.centerZ(cell)));
+            assertNotNull(HexMapLabels.place(label,1,2,state::labelKeyAt));
+        }
+        state.refreshLabels(List.of(),plot -> "Hexvane");
+        assertEquals(1,state.labels.size());
+        assertEquals(state.labelSlots.get(HexCoord.ORIGIN),state.labelSlots.get(east));
+    }
+
     @Test void adventureClaimsPaintForOwnersAndVisitorsThenDisappearOnAbandon() {
         var services = new com.hexvane.eterniamod.domain.EterniaServices(new com.hexvane.eterniamod.persistence.InMemoryStore());
         UUID player = UUID.randomUUID();

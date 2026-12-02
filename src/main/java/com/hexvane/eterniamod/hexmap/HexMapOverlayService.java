@@ -133,6 +133,7 @@ public final class HexMapOverlayService implements AutoCloseable {
         int cursor;
         /** Plot names on the map, rebuilt when the land or the known names change. */
         List<HexMapLabels.Spec> labels = List.of();
+        final Map<HexCoord, Integer> labelSlots = new HashMap<>();
         final HexMapLabels.Placements placements = new HexMapLabels.Placements();
         /** Bumped whenever {@link #labels} changes, so cached player tiles repaint. */
         int labelVersion;
@@ -214,14 +215,12 @@ public final class HexMapOverlayService implements AutoCloseable {
 
         void refreshLabels(List<com.hexvane.eterniamod.town.TownRoadNetwork.PortalTown> portalTowns,
                            java.util.function.Function<HexLandView.PlotInfo,String> ownerName) {
-            List<HexMapLabels.Spec> next = new ArrayList<>();
             StringBuilder signature = new StringBuilder();
-            for (int slot = 0; slot < regions.size(); slot++) {
-                var plot = view.plots().get(slotPlots.get(slot));
-                String text = ownerName.apply(plot);
-                if (text == null || text.isBlank()) continue;
-                next.add(new HexMapLabels.Spec(slot, text, middle(regions.get(slot))));
-                signature.append(plot.plotId()).append(':').append(text).append(':').append(plot.cells()).append(';');
+            Map<UUID,String> names = new HashMap<>();
+            for (var plot : view.plots().values()) {
+                String name = ownerName.apply(plot);
+                names.put(plot.plotId(),name);
+                signature.append(plot.plotId()).append(':').append(name == null ? -1 : name.length()).append(':').append(name).append(';');
             }
             List<HexMapLabels.Spec> towns = new ArrayList<>();
             List<com.hexvane.eterniamod.housing.PlotRect> plazas = new ArrayList<>();
@@ -231,7 +230,33 @@ public final class HexMapOverlayService implements AutoCloseable {
                 signature.append("town:").append(town.name()).append(':').append(town.centerX()).append(',').append(town.centerZ()).append(':').append(town.plaza()).append(';');
             }
             String sig = signature.toString();
-            if (!sig.equals(labelSignature)) { placements.clear(); labelSignature = sig; labels = List.copyOf(next); townLabels = List.copyOf(towns); townPlazas = List.copyOf(plazas); labelVersion++; }
+            if (sig.equals(labelSignature)) return;
+            List<HexMapLabels.Spec> next = new ArrayList<>();
+            labelSlots.clear();
+            for (var region : regions) {
+                for (var seed : region) {
+                    if (labelSlots.containsKey(seed)) continue;
+                    String name = names.get(view.plotAt(seed).plotId());
+                    if (name == null || name.isBlank()) continue;
+                    int key = next.size();
+                    var cells = new HashSet<HexCoord>();
+                    var queue = new java.util.ArrayDeque<HexCoord>();
+                    queue.add(seed);
+                    labelSlots.put(seed,key);
+                    while (!queue.isEmpty()) {
+                        var cell = queue.removeFirst();
+                        cells.add(cell);
+                        for (var neighbor : cell.neighbors()) {
+                            if (!region.contains(neighbor) || labelSlots.containsKey(neighbor)
+                                || !name.equals(names.get(view.plotAt(neighbor).plotId()))) continue;
+                            labelSlots.put(neighbor,key);
+                            queue.add(neighbor);
+                        }
+                    }
+                    next.add(new HexMapLabels.Spec(key,name,middle(cells)));
+                }
+            }
+            placements.clear(); labelSignature = sig; labels = List.copyOf(next); townLabels = List.copyOf(towns); townPlazas = List.copyOf(plazas); labelVersion++;
         }
 
         /**
@@ -261,6 +286,8 @@ public final class HexMapOverlayService implements AutoCloseable {
             if (slot != null) return slot;
             return view.isStreet(cell) ? HexMapPainter.STREET : HexMapPainter.NONE;
         }
+
+        int labelKeyAt(int x,int z) { return labelSlots.getOrDefault(view.lattice().cellAt(x,z), HexMapPainter.NONE); }
     }
 
     private record CachedGeometry(long stamp, int width, int height, HexMapPainter.Geometry geometry) {}
@@ -460,7 +487,7 @@ public final class HexMapOverlayService implements AutoCloseable {
             return plot == null ? null : HexMapPainter.Style.of(HexBorderPlanner.relation(view, plot, viewer));
         });
         HexMapRoleMarkers.draw(out, base.width, base.height, cx, cz, state.view.lattice(), state.markers);
-        HexMapLabels.draw(out, base.width, base.height, cx, cz, state.labels, state::keyAt, state.placements);
+        HexMapLabels.draw(out, base.width, base.height, cx, cz, state.labels, state::labelKeyAt, state.placements);
         HexMapLabels.draw(out, base.width, base.height, cx, cz, state.townLabels, state::townKeyAt, state.placements);
         return HexMapPixels.pack(base.width, base.height, out);
     }
