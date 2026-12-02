@@ -84,6 +84,8 @@
 
 - Home lets you choose which plot to pack or move. Both actions show the one move credit cost before you confirm.
 
+- You can sell your only house or production hexagon when the rest of the plot can stand on its own.
+
 - Letters stay right side up in the mailbox after you read them.
 
 - If you fall into a Mine Shaft, the mine returns you to its rim.

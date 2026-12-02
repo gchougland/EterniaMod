@@ -85,12 +85,19 @@ class PlotRolesTest {
     }
 
     @Test
-    void aPlotKeepsOneHexagonOfEachKind() {
+    void sellingEitherStartingHexagonPreservesTheOtherRoleAndAllowsRebuilding() {
         var two = PlotRoles.resolve(cells(HOME, EAST), fresh(HOME).text(), Set.of(), null);
-        assertEquals("roleLastHouse", two.canSell(HOME));
-        assertEquals("roleLastProduction", two.canSell(EAST));
-        var three = PlotRoles.resolve(cells(HOME, EAST, FAR), two.text(), Set.of(), null);
-        assertNull(three.canSell(FAR));
+        var justHouse = PlotRoles.resolve(cells(HOME), two.text(), Set.of(), null);
+        assertEquals(Role.HOUSE, justHouse.of(HOME));
+        assertNull(justHouse.canAddAs(EAST, Role.PRODUCTION, MAX_HOUSE));
+        var justProduction = PlotRoles.resolve(cells(EAST), two.text(), Set.of(), null);
+        var reloaded = PlotRoles.resolve(cells(EAST), justProduction.text(), Set.of(), null);
+        assertEquals(Role.PRODUCTION, reloaded.of(EAST));
+        assertEquals(0, reloaded.count(Role.HOUSE));
+        assertNull(reloaded.canAddAs(HOME, Role.HOUSE, MAX_HOUSE));
+        assertEquals("roleHouseTouch", reloaded.canAddAs(WEST, Role.HOUSE, MAX_HOUSE));
+        var restored = PlotRoles.resolve(cells(HOME, EAST), reloaded.text(), Set.of(), Map.of(HOME, Role.HOUSE));
+        assertEquals(two.all(), restored.all());
     }
 
     @Test

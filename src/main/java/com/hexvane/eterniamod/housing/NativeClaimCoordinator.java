@@ -423,10 +423,6 @@ public final class NativeClaimCoordinator {
         }
         var verdict=HexClaimRules.sell(plot.getCells().asSet(),cell,kind,settings,houseCells,pathCells);
         if(!verdict.valid())return HexCommitResult.refused(verdict);
-        var kept=com.hexvane.eterniamod.production.HexRoles.of(plugin,plot);String keep=kept==null?null:kept.canSell(cell);
-        if(keep!=null)return HexCommitResult.failed(HexPlotText.plots("sell."+keep,keep.equals("roleLastHouse")
-            ?"This is your only house hexagon. Your plot keeps one."
-            :"This is your only production hexagon. Your plot keeps one."),plotId.toString());
         onCell.sort(Comparator.comparingLong((ProvenanceService.Instance i)->Long.parseLong(i.nativeData().getOrDefault("placedAt","0"))).reversed());
         int packed=0;
         for(var item:onCell) {

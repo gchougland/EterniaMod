@@ -96,8 +96,6 @@ public final class PlotRoles {
             }
         }
         for (HexCoord cell : houseCells) production.remove(cell);
-        // A plot always keeps a house hexagon.
-        if (production.size() >= cells.size()) production.remove(cells.cells().getFirst());
         return new PlotRoles(cells, production, maxProduction);
     }
 
@@ -122,24 +120,18 @@ public final class PlotRoles {
     public String canAddAs(HexCoord cell, Role role, int maxHouse) {
         if (role == Role.PRODUCTION) return count(Role.PRODUCTION) < maxProduction ? null : "roleProductionFull";
         if (count(Role.HOUSE) >= maxHouse) return "roleHouseFull";
+        if (count(Role.HOUSE) == 0) return cells.cells().stream().anyMatch(own -> touching(own, cell)) ? null : "roleHouseTouch";
         boolean touches = false;
         for (HexCoord own : cells.cells()) if (of(own) == Role.HOUSE && touching(own, cell)) touches = true;
         if (!touches) return "roleHouseTouch";
         return count(Role.PRODUCTION) > 0 ? null : "roleProductionFirst";
     }
 
-    /** Null when {@code cell} may be sold, else why not: a plot keeps one hexagon of each kind. */
-    public String canSell(HexCoord cell) {
-        if (!cells.contains(cell)) return null;
-        if (of(cell) == Role.PRODUCTION) return count(Role.PRODUCTION) > 1 || count(Role.HOUSE) == 0 ? null : "roleLastProduction";
-        return count(Role.HOUSE) > 1 ? null : "roleLastHouse";
-    }
-
     // ---- saved form ----
 
     /** {@code cells|a house hexagon|production}, each a list of {@code q:r} joined by semicolons. */
     public String text() {
-        HexCoord house = cells.cells().stream().filter(c -> !production.contains(c)).findFirst().orElse(cells.cells().getFirst());
+        String house = cells.cells().stream().filter(c -> !production.contains(c)).findFirst().map(HexCoord::toString).orElse("");
         return cells.text() + "|" + house + "|" + join(production);
     }
 
