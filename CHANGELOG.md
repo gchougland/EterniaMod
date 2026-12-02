@@ -130,6 +130,8 @@
 
 ### Fixed
 
+- The Journal shows the correct entry range when you turn the page.
+
 - Changing a guild permission keeps the role name and priority you entered.
 
 - Decorations with storage can now be placed and moved while keeping the items inside.

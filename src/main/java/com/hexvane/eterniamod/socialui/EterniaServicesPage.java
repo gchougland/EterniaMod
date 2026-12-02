@@ -165,11 +165,17 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         commands.set("#SectionTitle.TextSpans", Message.raw(pending == null ? view.title : "Confirm action"));
         commands.set("#Description.TextSpans", Message.raw(pending == null ? view.description : pending.explanation));
         commands.setObject("#Description.Anchor",UiAnchors.heightWithBottom(Math.max(50,UiPresentation.wrappedHeight(pending==null?view.description:pending.explanation,1400,24)),8));
-        commands.set("#Status.TextSpans", Message.raw(busy ? "Working…" : searchable && !collectionSearch.isEmpty() && status.startsWith("Your latest account information") ? "" : status));
-        int start = Math.min(page * visiblePageSize(), rows.size());
+        int start = Math.min(page * pageSize, rows.size());
+        int end = Math.min(start + pageSize, rows.size());
+        String footer = busy ? "Working…" : status;
+        if (footer.isEmpty() && pending == null && !commandsMode() && !petMenu() && view.season == null
+            && !(searchable && !collectionSearch.isEmpty()) && end > start) {
+            footer = "Showing " + (start + 1) + " to " + end + " of " + rows.size();
+        }
+        commands.set("#Status.TextSpans", Message.raw(footer));
         int offset = 0;
         if (pending == null && mode.equals("commands") && section == Section.COLLECTION) { commandGroups(commands, events); offset = 1; }
-        for (int i = start; i < Math.min(rows.size(), start + visiblePageSize()); i++) {
+        for (int i = start; i < end; i++) {
             Row row = rows.get(i);
             if(titleList()&&row.goal.startsWith("title")){titleRow(commands,events,"#Rows["+(i-start)+"]",row);continue;}
             if(collectionGrid()&&!row.contentId.isEmpty()) {
@@ -224,7 +230,6 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             boolean viewer=!previewContent.isEmpty()&&pending==null;commands.set("#CollectionPreview.Visible",viewer);
             if(viewer){commands.set("#PreviewName.TextSpans",Message.raw(view.rows.stream().filter(row->row.contentId.equals(previewContent)).map(Row::text).findFirst().orElse(UiPresentation.contentName(previewContent))));bind(events,"#ClosePreview","collection_preview_close");}}
         if(petMenu()&&view.pets!=null){commands.set("#CollectionPreview.Visible",false);commands.set("#Actions.Visible",false);
-            if(status.startsWith("Your latest account information"))commands.set("#Status.TextSpans",Message.raw(""));
             PetMenu.render(commands,view.pets,petFilter,petSelected,collectionSearch,(selector,route)->bind(events,selector,route),busy);}
         String[] values = {one, two, three};
         String[] ids = {"One", "Two", "Three"};
@@ -696,7 +701,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 if (!(section == Section.GUILD && mode.equals("role_edit"))
                     && !Arrays.equals(view.fields, loaded.view.fields)) one = two = three = "";
                 view = loaded.view;
-                status = loaded.notice.isEmpty() ? deskHome || view.season != null ? "" : "Your latest account information. Entries " + (view.rows.isEmpty() ? "0" : Math.min(page * visiblePageSize() + 1, view.rows.size()) + "–" + Math.min((page + 1) * visiblePageSize(), view.rows.size())) + " of " + view.rows.size() : loaded.notice;
+                status = loaded.notice;
                 if (view.role != null && draftCapabilities == null) {
                     GuildService.Role role = view.role;
                     boolean builtIn = Set.of("leader", "officer", "architect", "quartermaster", "member").contains(role.id());
