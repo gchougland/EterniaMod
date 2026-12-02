@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/eclipse_doublet",
+  "revision": 1,
+  "name": "Eclipse Doublet",
+  "description": "An embroidered indigo doublet from the Eclipse Court set.",
+  "category": "Wardrobe",
+  "price": 600,
+  "benefits": [
+    {
+      "contentId": "eternia:wearable/eclipse_doublet",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

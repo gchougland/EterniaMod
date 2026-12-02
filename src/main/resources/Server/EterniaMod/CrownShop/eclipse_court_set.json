@@ -1,0 +1,33 @@
+{
+  "id": "eternia:store/eclipse_court_set",
+  "revision": 1,
+  "name": "Eclipse Court Set",
+  "description": "Includes the Eclipse Doublet, Dawnfire Diadem and Eclipse Court Trousers. You only pay for pieces you still need.",
+  "category": "Wardrobe",
+  "price": 1000,
+  "benefits": [
+    {
+      "contentId": "eternia:wearable/eclipse_doublet",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    },
+    {
+      "contentId": "eternia:wearable/dawnfire_diadem",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    },
+    {
+      "contentId": "eternia:wearable/eclipse_court_trousers",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ],
+  "bundlePrices": {
+    "eternia:wearable/eclipse_doublet": 400,
+    "eternia:wearable/dawnfire_diadem": 300,
+    "eternia:wearable/eclipse_court_trousers": 300
+  }
+}

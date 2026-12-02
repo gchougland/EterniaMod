@@ -33,6 +33,7 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
     private PremiumService.Item selected;
 
     private static final int CARDS_PER_ROW=3;
+    private static String imageId(PremiumService.Item item){return item.bundlePrices().isEmpty()?item.benefits().getFirst().contentId():item.id();}
     private static String categoryIcon(String category){return switch(category){case "All"->"crown";case "Companions"->"pet";case "Furnishings"->"furnishing";case "Guild charters"->"charter";case "Housing"->"housing";case "Season passes"->"season";case "Titles"->"title";case "Wardrobe"->"wardrobe";default->"collection";};}
     private PremiumShopPage(EterniaModPlugin plugin,PlayerRef player){super(player,CustomPageLifetime.CanDismissOrCloseThroughInteraction,Data.CODEC);this.plugin=plugin;actor=player.getUuid();preview=new com.hexvane.eterniamod.ui.PrefabCardPreview(player);}
     public static void open(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
@@ -67,26 +68,38 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
                     for(int card=0;card<CARDS_PER_ROW;card++)c.set(row+" #Card"+card+".Visible",n+card<visible.size());
                 }
                 String s=row+" #Card"+(n%CARDS_PER_ROW);
-                com.hexvane.eterniamod.ui.ContentImages.show(c,s+" #ItemImage",item.benefits().getFirst().contentId(),false);
+                com.hexvane.eterniamod.ui.ContentImages.show(c,s+" #ItemImage",imageId(item),false);
                 c.set(s+" #ItemName.Text",item.name());c.set(s+" #ItemDescription.Text",item.description());c.set(s+" #ItemCategory.Text",PremiumService.categoryLabel(item.category()));
-                c.set(s+" #Price.Text",String.format(Locale.US,"%,d",item.price()));boolean owned=snapshot.owned().contains(item.id());
-                c.set(s+" #SaleBadge.Text",owned?"":SeasonSaleText.badge(snapshot.sale(item),snapshot.at()));
+                c.set(s+" #Price.Text",String.format(Locale.US,"%,d",snapshot.quote(item).price()));boolean owned=snapshot.owned().contains(item.id());
+                long savings=owned?0:snapshot.savings(item);
+                c.set(s+" #SaleBadge.Text",owned?"":savings>0?"Save "+savings:!item.bundlePrices().isEmpty()?"Bundle":SeasonSaleText.badge(snapshot.sale(item),snapshot.at()));
                 c.set(s+" #Review.Text",owned?"Owned":"View");c.set(s+" #Review.Disabled",busy);bind(e,s+" #Review","Select:"+n);
             }
         }else{
-            com.hexvane.eterniamod.ui.ContentImages.show(c,"#SelectedImage",selected.benefits().getFirst().contentId(),true);
-            boolean screenshot=com.hexvane.eterniamod.ui.ContentImages.path(selected.benefits().getFirst().contentId(),true).endsWith("screenshot.png");c.setObject("#SelectedImage.Anchor",UiAnchors.size(screenshot?560:320,screenshot?350:320));
-            boolean model=com.hexvane.eterniamod.ui.PrefabCardPreview.supports(selected.benefits().getFirst().contentId());
+            com.hexvane.eterniamod.ui.ContentImages.show(c,"#SelectedImage",imageId(selected),true);
+            boolean screenshot=com.hexvane.eterniamod.ui.ContentImages.path(imageId(selected),true).endsWith("screenshot.png");c.setObject("#SelectedImage.Anchor",UiAnchors.size(screenshot?560:320,screenshot?350:320));
+            boolean model=com.hexvane.eterniamod.ui.PrefabCardPreview.supports(imageId(selected));
             c.set("#PrefabPreview.Visible",model);c.set("#PreviewHint.Visible",model);if(model)c.set("#SelectedImage.Visible",false);
-            c.set("#SelectedName.Text",selected.name());c.set("#SelectedDescription.Text",selected.description());
-            c.setObject("#SelectedDescription.Anchor",UiAnchors.height(Math.max(100,UiPresentation.wrappedHeight(selected.description(),540,25))));c.setObject("#SelectedName.Anchor",UiAnchors.height(Math.max(58,UiPresentation.wrappedHeight(selected.name(),540,36))));
-            boolean owned=snapshot.owned().contains(selected.id()),onSale=snapshot.onSale(selected);var sale=snapshot.sale(selected);
-            c.set("#SelectedPrice.Text",owned?String.format(Locale.US,"Already yours.\nYour balance: %,d Crowns",balance.available()):!onSale?String.format(Locale.US,"Price: %,d Crowns\nYour balance: %,d Crowns",selected.price(),balance.available()):String.format(Locale.US,"Price: %,d Crowns\nYour balance: %,d Crowns\nAfter purchase: %,d Crowns",selected.price(),balance.available(),Math.max(0,balance.available()-selected.price())));
+            String description=selected.description();
+            if(!selected.bundlePrices().isEmpty() && snapshot.quote(selected).missing().size()<selected.benefits().size()){
+                var names=selected.benefits().stream().map(b->b.contentId()).filter(snapshot.ownedContent()::contains)
+                    .map(UiPresentation::contentName).toList();
+                description+="\nAlready yours: "+String.join(", ",names)+".";
+            }
+            c.set("#SelectedName.Text",selected.name());c.set("#SelectedDescription.Text",description);
+            c.setObject("#SelectedDescription.Anchor",UiAnchors.height(Math.max(100,UiPresentation.wrappedHeight(description,540,25))));c.setObject("#SelectedName.Anchor",UiAnchors.height(Math.max(58,UiPresentation.wrappedHeight(selected.name(),540,36))));
+            boolean owned=snapshot.owned().contains(selected.id()),onSale=snapshot.onSale(selected);var sale=snapshot.sale(selected);long price=snapshot.quote(selected).price();
+            c.set("#SelectedPrice.Text",owned?String.format(Locale.US,"Already yours.\nYour balance: %,d Crowns",balance.available()):!onSale?String.format(Locale.US,"Price: %,d Crowns\nYour balance: %,d Crowns",price,balance.available()):String.format(Locale.US,"Price: %,d Crowns\nYour balance: %,d Crowns\nAfter purchase: %,d Crowns",price,balance.available(),Math.max(0,balance.available()-price)));
             // A rejected purchase explains itself here; otherwise season items say when they can be bought.
             String saleNote=confirmNotice!=null?confirmNotice:owned?"":SeasonSaleText.note(sale);
+            if(!owned && onSale && confirmNotice==null && !selected.bundlePrices().isEmpty()){
+                var q=snapshot.quote(selected);long savings=snapshot.savings(selected);
+                saleNote=q.missing().size()+" of "+selected.benefits().size()+" pieces to unlock."
+                    +(savings>0?String.format(Locale.US," Save %,d Crowns compared with buying them separately.",savings):"");
+            }
             c.set("#SaleNote.Text",saleNote);c.set("#SaleNote.Visible",!saleNote.isEmpty());
             c.set("#Purchase.Text",owned?"Owned":!onSale?SeasonSaleText.closedButton(sale.state()):"Confirm purchase");
-            c.set("#Purchase.Disabled",busy||owned||!onSale||balance.available()<selected.price());
+            c.set("#Purchase.Disabled",busy||owned||!onSale||balance.available()<price);
         }
         for(String action:List.of("Close","GetCrowns","Refresh","Back","Purchase"))bind(e,"#"+action,action);
         for(String action:List.of("GetCrowns","Refresh","Back"))c.set("#"+action+".Disabled",busy);
@@ -94,7 +107,7 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
     }
     private final com.hexvane.eterniamod.ui.PrefabCardPreview preview;
     /** Every rebuild recreates the viewer, so the open item's model follows each rebuild; no item clears it. */
-    @Override protected void rebuild(){super.rebuild();if(isDismissed())return;var item=selected;preview.show(item==null?null:item.benefits().getFirst().contentId());}
+    @Override protected void rebuild(){super.rebuild();if(isDismissed())return;var item=selected;preview.show(item==null?null:imageId(item));}
     @Override public void onDismiss(Ref<EntityStore> ref,Store<EntityStore> store){preview.clear();super.onDismiss(ref,store);}
     private void bind(UIEventBuilder events,String selector,String action){String token=generation+":"+routes.size();routes.put(token,action);var event=new EventData().append("Action",token);
         if(action.equals("Search"))event.append("@Search","#SearchText.Value");
@@ -124,12 +137,12 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
                 int index=Integer.parseInt(action.substring(7));if(index>=0&&index<visible.size()){selected=visible.get(index);confirmNotice=null;requestId=snapshot.owned().contains(selected.id())?null:UUID.randomUUID().toString();}
             }else if(action.equals("Back")){selected=null;requestId=null;confirmNotice=null;}
             else if(action.equals("Purchase")&&selected!=null&&requestId!=null){
-                var reviewed=selected;String receipt=requestId;
+                var reviewed=selected;var quote=snapshot.quote(reviewed);String receipt=requestId;
                 work(ref,store,()->{
-                    try{var purchase=PremiumShopSnapshot.checkout(plugin.getServices(),actor,reviewed,receipt);return new Loaded(purchase.snapshot(),purchase.order().name()+" is yours. Find it in housing inventory, Collection, a Season Pass, or guild upgrades.",true);}
+                    try{var purchase=PremiumShopSnapshot.checkout(plugin.getServices(),actor,reviewed,receipt,quote);return new Loaded(purchase.snapshot(),purchase.order().name()+" is yours. Find it in housing inventory, Collection, a Season Pass, or guild upgrades.",true);}
                     catch(DomainException rejected){
                         // A page left open past a season's end: keep the review open, explain, and show the current state.
-                        if(rejected.code()!=DomainException.Code.INVALID_STATE)throw rejected;
+                        if(rejected.code()!=DomainException.Code.INVALID_STATE && rejected.code()!=DomainException.Code.CONFLICT)throw rejected;
                         return new Loaded(PremiumShopSnapshot.load(plugin.getServices(),actor),rejected.getMessage(),false,true);
                     }
                 });return;

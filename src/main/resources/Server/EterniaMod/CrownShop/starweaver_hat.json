@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/starweaver_hat",
+  "revision": 1,
+  "name": "Starweaver Hat",
+  "description": "A pointed hat with a constellation of gold stars. Sold separately from the Eclipse Court set.",
+  "category": "Wardrobe",
+  "price": 500,
+  "benefits": [
+    {
+      "contentId": "eternia:wearable/starweaver_hat",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

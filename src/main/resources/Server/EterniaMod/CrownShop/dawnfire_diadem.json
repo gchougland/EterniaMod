@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/dawnfire_diadem",
+  "revision": 1,
+  "name": "Dawnfire Diadem",
+  "description": "A jeweled circlet from the Eclipse Court set.",
+  "category": "Wardrobe",
+  "price": 450,
+  "benefits": [
+    {
+      "contentId": "eternia:wearable/dawnfire_diadem",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

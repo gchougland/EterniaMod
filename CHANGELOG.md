@@ -4,6 +4,8 @@
 
 ### Added
 
+- Buy Eclipse Court wardrobe pieces separately or save Crowns on the set. Set prices leave out pieces you already own. The Starweaver Hat is sold separately.
+
 - Added four Eclipse Court wardrobe pieces, including a jeweled diadem and a starwoven hat.
 
 - Custom wardrobe pieces can be worn while armor is hidden.

@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/eclipse_court_trousers",
+  "revision": 1,
+  "name": "Eclipse Court Trousers",
+  "description": "Court trousers with gold trim from the Eclipse Court set.",
+  "category": "Wardrobe",
+  "price": 450,
+  "benefits": [
+    {
+      "contentId": "eternia:wearable/eclipse_court_trousers",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

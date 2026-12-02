@@ -17,7 +17,8 @@ public final class PremiumService extends DomainSupport {
     /** {@code season} ties an item to a season's sale window (empty for ordinary items). A paid pass
      * entitlement benefit ties the item to its season automatically. */
     public record Item(String id,int revision,String name,String description,String category,long price,
-                       List<CommerceService.Benefit> benefits,String season) {
+                       List<CommerceService.Benefit> benefits,String season,Map<String,Long> bundlePrices) {
+        public Item(String id,int revision,String name,String description,String category,long price,List<CommerceService.Benefit> benefits,String season){this(id,revision,name,description,category,price,benefits,season,Map.of());}
         public Item(String id,int revision,String name,String description,String category,long price,List<CommerceService.Benefit> benefits){this(id,revision,name,description,category,price,benefits,"");}
         public Item {
             season=season==null?"":season.strip();if(!season.isEmpty())content(season);
@@ -25,6 +26,15 @@ public final class PremiumService extends DomainSupport {
             text(description,"description",240);text(category,"category",40);positive(price);
             benefits=List.copyOf(benefits);require(!benefits.isEmpty()&&benefits.size()<=20,INVALID_INPUT,"Invalid item benefits");
             require(benefits.stream().noneMatch(b->b.expiresWithSubscription()||b.contentId().equals(CROWNS)),INVALID_INPUT,"Crown items must grant permanent content, never currency");
+            bundlePrices=bundlePrices==null?Map.of():Map.copyOf(bundlePrices);
+            if(!bundlePrices.isEmpty()){
+                var ids=new HashSet<String>();long total=0;
+                for(var b:benefits){
+                    require(b.kind()==OwnershipService.Kind.UNLOCK && b.quantity()==1 && ids.add(b.contentId()),INVALID_INPUT,"Bundles require distinct permanent unlocks");
+                    total=Math.addExact(total,positive(bundlePrices.getOrDefault(b.contentId(),0L)));
+                }
+                require(ids.size()>=2 && ids.equals(bundlePrices.keySet()) && total==price,INVALID_INPUT,"Bundle shares must add up to the set price");
+            }
         }
     }
     public record Order(String id,String itemId,String name,long crowns,String state) {}
@@ -87,7 +97,7 @@ public final class PremiumService extends DomainSupport {
         Owner owner = Owner.player(player);
         return owned(item, id -> ownership.ownsIn(tx, owner, id));
     }
-    private static boolean owned(Item item, java.util.function.Predicate<String> ownsContent) {
+    public static boolean owned(Item item, java.util.function.Predicate<String> ownsContent) {
         return item.benefits().stream().allMatch(benefit -> {
             // Companions use quantity grants to create individual pets in the collection.
             boolean repeatable = benefit.kind() == OwnershipService.Kind.QUANTITY
@@ -95,23 +105,37 @@ public final class PremiumService extends DomainSupport {
             return !repeatable && ownsContent.test(benefit.contentId());
         });
     }
+    public record Quote(long price,Set<String> missing){
+        public Quote { missing=Set.copyOf(missing); }
+    }
+    public static Quote quote(Item item,Set<String> owned){
+        if(item.bundlePrices().isEmpty())return new Quote(item.price(),Set.of());
+        var missing=new HashSet<>(item.bundlePrices().keySet());missing.removeAll(owned);
+        return new Quote(missing.stream().mapToLong(item.bundlePrices()::get).sum(),missing);
+    }
     /** Expected price/revision comes from the server-rendered confirmation; never from a client price field. */
     public Order purchase(UUID player,String itemId,int revision,long expectedPrice,String requestId){
+        return purchase(player,itemId,revision,expectedPrice,requestId,null);
+    }
+    public Order purchase(UUID player,String itemId,int revision,long expectedPrice,String requestId,Set<String> reviewedMissing){
         Objects.requireNonNull(player);content(itemId);text(requestId,"purchase request",160);
         return store.transaction(tx->{row(tx,"account",player.toString());String orderId=key(player.toString(),requestId);
             var input=fields("player",player,"item",itemId,"revision",revision,"price",expectedPrice);
             var previous=tx.find("premium_order",orderId);if(previous.isPresent()){for(var e:input.entrySet())require(previous.get().value(e.getKey()).equals(e.getValue()),CONFLICT,"Purchase request was reused");return order(previous.get());}
             Item item=decode(row(tx,"premium_item",itemId+":"+revision));
             require(tx.scan("premium_item").stream().map(PremiumService::decode).noneMatch(i->i.id().equals(itemId)&&i.revision()>revision),CONFLICT,"This item has changed. Reopen the store to review its current price.");
-            require(item.price()==expectedPrice,CONFLICT,"This price has changed. Reopen the store.");
+
             require(!retired(tx,itemId),INVALID_STATE,"This item is no longer in the store.");
-            require(!owned(tx,player,item),INVALID_STATE,"You already own this item.");
+            var content=ownership.ownedContentIn(tx,Owner.player(player));
+            require(!owned(item,content::contains),INVALID_STATE,"You already own this item.");
+            var quote=quote(item,content);
+            require(expectedPrice==quote.price() && (reviewedMissing==null || reviewedMissing.equals(quote.missing())),CONFLICT,"This offer has changed. Review it again before buying.");
             // Season items sell only inside their season's window. Retries of an earlier order returned above.
             var season=seasonOf(item);
             if(season.isPresent()){var sale=SeasonService.statusIn(tx,season.get(),clock.instant());require(sale.purchasable(),INVALID_STATE,com.hexvane.eterniamod.seasonsales.SeasonSaleText.rejection(sale));}
-            require(net(tx,player)>=item.price(),INSUFFICIENT_BALANCE,"You need more Crowns for this item.");
-            adjust(tx,player,-item.price());int n=0;var grants=new ArrayList<String>();
-            for(var b:item.benefits()){String grant="crown-order:"+orderId+":"+(n++);ownership.grantIn(tx,new OwnershipService.GrantRequest(grant,Owner.player(player),b.contentId(),b.kind(),b.quantity(),null));grants.add(grant);}
+            require(net(tx,player)>=quote.price(),INSUFFICIENT_BALANCE,"You need more Crowns for this item.");
+            adjust(tx,player,-quote.price());int n=0;var grants=new ArrayList<String>();
+            for(var b:item.benefits()){if(!item.bundlePrices().isEmpty()&&!quote.missing().contains(b.contentId()))continue;String grant="crown-order:"+orderId+":"+(n++);ownership.grantIn(tx,new OwnershipService.GrantRequest(grant,Owner.player(player),b.contentId(),b.kind(),b.quantity(),null));grants.add(grant);}
             input.putAll(fields("name",item.name(),"state","DELIVERED","at",clock.instant(),"grants",String.join("\n",grants)));return order(tx.save("premium_order",orderId,0,input));
         });
     }
@@ -128,6 +152,6 @@ public final class PremiumService extends DomainSupport {
     }
     public List<Order> orders(UUID player){return store.transaction(tx->tx.scan("premium_order").stream().filter(r->r.value("player").equals(player.toString())).map(PremiumService::order).toList());}
     private static Order order(TransactionalStore.Row r){return new Order(r.key(),r.value("item"),r.value("name"),r.number("price"),r.value("state"));}
-    private static Map<String,String> encode(Item i){var f=fields("id",i.id(),"revision",i.revision(),"name",i.name(),"description",i.description(),"category",i.category(),"price",i.price(),"count",i.benefits().size());if(!i.season().isEmpty())f.put("season",i.season());for(int n=0;n<i.benefits().size();n++){var b=i.benefits().get(n);f.putAll(fields("b"+n+".id",b.contentId(),"b"+n+".kind",b.kind(),"b"+n+".quantity",b.quantity()));}return f;}
-    private static Item decode(TransactionalStore.Row r){var bs=new ArrayList<CommerceService.Benefit>();for(int n=0;n<r.number("count");n++)bs.add(new CommerceService.Benefit(r.value("b"+n+".id"),OwnershipService.Kind.valueOf(r.value("b"+n+".kind")),r.number("b"+n+".quantity"),false));return new Item(r.value("id"),(int)r.number("revision"),r.value("name"),r.value("description"),r.value("category"),r.number("price"),bs,r.value("season"));}
+    private static Map<String,String> encode(Item i){var f=fields("id",i.id(),"revision",i.revision(),"name",i.name(),"description",i.description(),"category",i.category(),"price",i.price(),"count",i.benefits().size());if(!i.season().isEmpty())f.put("season",i.season());for(int n=0;n<i.benefits().size();n++){var b=i.benefits().get(n);if(!i.bundlePrices().isEmpty())f.put("b"+n+".bundlePrice",i.bundlePrices().get(b.contentId()).toString());f.putAll(fields("b"+n+".id",b.contentId(),"b"+n+".kind",b.kind(),"b"+n+".quantity",b.quantity()));}return f;}
+    private static Item decode(TransactionalStore.Row r){var bs=new ArrayList<CommerceService.Benefit>();for(int n=0;n<r.number("count");n++)bs.add(new CommerceService.Benefit(r.value("b"+n+".id"),OwnershipService.Kind.valueOf(r.value("b"+n+".kind")),r.number("b"+n+".quantity"),false));var shares=new HashMap<String,Long>();for(int n=0;n<bs.size();n++)if(r.fields().containsKey("b"+n+".bundlePrice"))shares.put(bs.get(n).contentId(),r.number("b"+n+".bundlePrice"));return new Item(r.value("id"),(int)r.number("revision"),r.value("name"),r.value("description"),r.value("category"),r.number("price"),bs,r.value("season"),shares);}
 }
