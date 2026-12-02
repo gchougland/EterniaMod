@@ -567,10 +567,18 @@ public final class PlotTerraformer {
             var now = Column.read(world, x, z);
             if (!now.editable || now.ground != grid.natural[i]) return false;
             int n = now.ground;
+            // A natural hill can cover a cellar. Check the entire cut, including its new subsoil,
+            // before queuing any edits to this column.
+            for (int y = Math.max(ChunkUtil.MIN_Y, t - 1); y < n; y++) {
+                int block = ChunkSectionBlockUtil.blockId(world, x, y, z);
+                if ((block != 0 && !Column.isNatural(block)) || Column.hasFluid(world, x, y, z)) return false;
+            }
             boolean mine = grid.role[i] == TerraformField.OWN;
             // The ground block on top stays what it was (grass, gravel, sand, stone); raised columns get it too.
             int topBlock = Column.isGround(now.surface) ? now.surface : blockIndex(mine ? surface : "Soil_Grass", "Soil_Grass");
-            int subBlock = Column.isGround(now.sub) && !Column.id(now.sub).startsWith("Soil_Grass") ? now.sub : Column.subsoilFor(topBlock);
+            String subId = Column.id(now.sub);
+            int subBlock = Column.isGround(now.sub) && TerraformBlocks.isGround(subId) && !subId.startsWith("Soil_Grass")
+                ? now.sub : Column.subsoilFor(topBlock);
             // Natural growth above the new ground goes; it would float or be buried otherwise.
             for (int y = t + 1; y <= Math.max(now.top, n) + GROWTH && y < NativeSnapshotStore.MAX_Y; y++) {
                 int id = ChunkSectionBlockUtil.blockId(world, x, y, z);
@@ -583,7 +591,7 @@ public final class PlotTerraformer {
                 else if (TerraformBlocks.isLeaves(name)) clearedLeaves.add(new Vector3i(x, y, z));
             }
             if (t > n) for (int y = n + 1; y < t; y++) sel.addBlockAtWorldPos(x, y, z, y >= t - 2 ? subBlock : fill, 0, FillerBlockUtil.NO_FILLER, 0);
-            else if (t - 1 > ChunkUtil.MIN_Y) sel.addBlockAtWorldPos(x, t - 1, z, subBlock, 0, FillerBlockUtil.NO_FILLER, 0);
+            else if (t < n && t - 1 > ChunkUtil.MIN_Y) sel.addBlockAtWorldPos(x, t - 1, z, subBlock, 0, FillerBlockUtil.NO_FILLER, 0);
             sel.addBlockAtWorldPos(x, t, z, topBlock, 0, FillerBlockUtil.NO_FILLER, 0);
             return true;
         }
@@ -599,7 +607,9 @@ public final class PlotTerraformer {
                 if (isGround(ChunkSectionBlockUtil.blockId(world, x, y, z))) { ground = y; break; }
             }
             if (ground == TerraformLevel.UNKNOWN) return new Column(ground, top, 0, 0, false, false);
-            boolean editable = !hasFluid(world, x, ground + 1, z) && !hasFluid(world, x, ground, z), growth = false;
+            int surface = ChunkSectionBlockUtil.blockId(world, x, ground, z);
+            boolean editable = TerraformBlocks.isGround(id(surface)) && !hasFluid(world, x, ground + 1, z)
+                && !hasFluid(world, x, ground, z), growth = false;
             // Crops on tilled soil are someone's farm; wild crops (wheat, berry bushes) are growth like any plant.
             boolean farmed = TerraformBlocks.isTilled(id(ChunkSectionBlockUtil.blockId(world, x, ground, z)));
             for (int y = ground + 1; editable && y <= Math.min(top + GROWTH, NativeSnapshotStore.MAX_Y - 1); y++) {
@@ -609,7 +619,7 @@ public final class PlotTerraformer {
                 if (!TerraformBlocks.isGrowth(name) || farmed && TerraformBlocks.isCrop(name)) editable = false;
                 else if (!(y == ground + 1 && TerraformBlocks.isKeptGrass(name))) growth = true;
             }
-            return new Column(ground, top, ChunkSectionBlockUtil.blockId(world, x, ground, z), ChunkSectionBlockUtil.blockId(world, x, ground - 1, z), editable, growth);
+            return new Column(ground, top, surface, ChunkSectionBlockUtil.blockId(world, x, ground - 1, z), editable, growth);
         }
 
         /** Highest full cube block (road paving under lamps and fences). */

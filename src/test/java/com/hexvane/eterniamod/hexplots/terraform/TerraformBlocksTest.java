@@ -13,6 +13,10 @@ class TerraformBlocksTest {
 
     @Test
     void buildsAndCropsAreNeverShaped() {
+        for (String id : new String[] {"Soil_Gravel_Sand_Red", "Soil_Basalt_Gravel", "Soil_Gravel"})
+            assertTrue(TerraformBlocks.isGround(id), id);
+        for (String id : new String[] {"Rock_Stone_Beam", "Rock_Stone_Brick", "Soil_Sand_White_Path_Half", "Soil_Pathway", "Soil_Gravel_Half"})
+            assertFalse(TerraformBlocks.isGround(id), id);
         for (String id : new String[] {"Wood_Oak_Planks", "Rock_Stone_Brick", "Rock_Stone_Cobble", "Wood_Oak_Trunk_Stairs", "Furniture_Table", "Rock_Stone_Brick_Smooth", "Soil_Grass_Stairs", "", "Planter_Box"})
             assertFalse(TerraformBlocks.isNatural(id), id);
     }

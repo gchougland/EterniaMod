@@ -128,6 +128,8 @@
 
 ### Fixed
 
+- Claiming a hillside plot now preserves brickwork at the surface and beneath the ground being leveled.
+
 - Raised desert plots keep their local sand under the surface when they need extra fill.
 
 - Changing worlds now keeps your latest clothes if your look changed just before you left.

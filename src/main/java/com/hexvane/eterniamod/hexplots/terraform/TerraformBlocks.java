@@ -14,6 +14,10 @@ public final class TerraformBlocks {
     /** Natural ground: soil, grass, sand, rock, snow, ice and ore, never crafted masonry. */
     public static boolean isGround(String id) {
         if (id == null || id.isEmpty()) return false;
+        String lower = base(id);
+        if (lower.contains("_path") || lower.endsWith("_half") || lower.contains("_beam")
+                || lower.contains("_wall") || lower.contains("_pillar") || lower.contains("_carved")) return false;
+        if (lower.startsWith("soil_gravel") || lower.startsWith("soil_") && lower.endsWith("_gravel")) return true;
         return BoundarySurfacePolicy.isNaturalGround(id) || id.startsWith("Ore_");
     }
 
