@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- The first item appears as soon as you collect a station haul. Stations also tell you when an upgrade is still in progress.
+
 - Production menus stop refreshing when you leave their world.
 
 - Newly built Hub towns include Varek for season passes and Hexvane for realm rules. Find both inside the south gate.

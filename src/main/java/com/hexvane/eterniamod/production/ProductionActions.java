@@ -43,8 +43,12 @@ final class ProductionActions {
             default -> "housing.prop.place";
         };
         runtime.checkUse(world, s, player, capability, manages -> {
-            if (ref.isValid() && ref.equals(player.getReference()) && !s.busy)
-                useChecked(runtime, world, ref, store, player, s, requested, manages);
+            if (!ref.isValid() || !ref.equals(player.getReference())) return;
+            if (s.busy) {
+                ProductionHud.banner(player, "STATION UPGRADING", "Try again when the station finishes changing.", 2);
+                return;
+            }
+            useChecked(runtime, world, ref, store, player, s, requested, manages);
         });
     }
 
@@ -132,8 +136,8 @@ final class ProductionActions {
             double total = running;
             int index = i;
             // Slow at first so each good is seen, then faster, so a big haul builds like a drum roll.
-            at += n <= 1 ? 0 : Math.round(170 - 115.0 * i / (n - 1));
-            later(world, ref, at, () -> {
+            at += HaulFeedback.interval(i, n);
+            later(runtime, world, player, ref, at, () -> {
                 double angle = index * 2.39996, reach = 0.35 + 0.05 * (index % 5);
                 Vector3d from = new Vector3d(base).add(Math.cos(angle) * reach, 0.5 + 0.9 * (index % 4) / 3.0, Math.sin(angle) * reach);
                 String item = piece.size() == 0 ? p.good(piece.tier()).item() : BUNDLES[piece.size()];
@@ -147,7 +151,7 @@ final class ProductionActions {
             if (find == null) continue;
             at += 650;
             boolean fresh = !known.contains(findId);
-            later(world, ref, at, () -> {
+            later(runtime, world, player, ref, at, () -> {
                 Vector3d from = new Vector3d(base).add(0, 1.6, 0);
                 ParticleUtil.spawnParticleEffect(StationVisuals.SPARKLE, from, store);
                 mote(store, ref, find.item(), from, 0.9f);
@@ -156,7 +160,7 @@ final class ProductionActions {
             });
         }
         String note = notes(haul, collected.streak(), collected.sealsPaid());
-        later(world, ref, at + 350, () -> {
+        later(runtime, world, player, ref, at + 350, () -> {
             ProductionHud.haul(player, "+" + ProductionMath.format(haul.amount()), note, ProductionMath.haulWord(haul), 4);
             sound(player, haul.record() || haul.fill() >= 0.9 ? "SFX_Discovery_Z1_Medium" : "SFX_Discovery_Z1_Short");
             if (haul.record()) {
@@ -196,9 +200,9 @@ final class ProductionActions {
         if (index != SoundEvent.EMPTY_ID && index != Integer.MIN_VALUE) SoundUtil.playSoundEvent2dToPlayer(player, index, SoundCategory.UI);
     }
 
-    static void later(World world, Ref<EntityStore> player, long millis, Runnable work) {
-        Runnable guarded = () -> world.execute(() -> { if (player.isValid()) work.run(); });
-        if (millis <= 0) guarded.run();
-        else HytaleServer.SCHEDULED_EXECUTOR.schedule(guarded, millis, TimeUnit.MILLISECONDS);
+    private static void later(ProductionRuntime runtime, World world, PlayerRef player, Ref<EntityStore> ref, long millis, Runnable work) {
+        HaulFeedback.deliver(millis, (task, delay) -> HytaleServer.SCHEDULED_EXECUTOR.schedule(task, delay, TimeUnit.MILLISECONDS),
+            world, () -> runtime.running() && world.isAlive() && world.getWorldConfig().getUuid().equals(player.getWorldUuid()),
+            () -> world.isInThread() && ref.isValid() && ref.equals(player.getReference()), work);
     }
 }
