@@ -77,10 +77,7 @@ public final class NativeShopTravel {
                     if(error!=null || !currentShop.world().equals(shop.world()) || !currentShop.listing().propertyId().equals(listing.propertyId())){result.complete(false);return;}
                     try{
                         var current=destination(plugin,listing,target);if(!current.plot.getPlotId().equals(first.plot.getPlotId())||current.point.distanceSquared(p)>0.01){result.complete(false);return;}
-                        Vector3d safe=null;for(int radius=0;radius<=2&&safe==null;radius++)for(int dx=-radius;dx<=radius&&safe==null;dx++)for(int dz=-radius;dz<=radius&&safe==null;dz++){
-                            int x=(int)Math.floor(p.x)+dx,y=(int)Math.floor(p.y),z=(int)Math.floor(p.z)+dz;
-                            for(int dy:new int[]{0,1,-1,2,-2,3,-3})if(current.plot.containsColumn(x,z)&&safe(plugin,target,x,y+dy,z)){safe=new Vector3d(x+.5,y+dy,z+.5);break;}
-                        }
+                        Vector3d safe = findArrival(plugin, current);
                         if(safe==null){result.complete(false);return;}
                         Vector3d arrival=safe;
                         sourceWorld.execute(() -> {
@@ -118,6 +115,29 @@ public final class NativeShopTravel {
         // The house's login spawn is indoors. Place shoppers in the five-block yard,
         // beyond the complete prefab footprint, regardless of rotation or style.
         return new Destination(listing,world,plot,new Vector3d((footprint.getMinX()+footprint.getMaxX()+1)/2.0,plot.getFootprint().resolveVisualCenterY(),footprint.getMinZ()-2.5));
+    }
+    public static boolean hasSafeArrival(EterniaModPlugin plugin, MarketService.Listing listing, World world) {
+        return findArrival(plugin, destination(plugin, listing, world)) != null;
+    }
+
+    private static Vector3d findArrival(EterniaModPlugin plugin, Destination destination) {
+        var point = destination.point;
+        int baseY = (int)Math.floor(point.y);
+        for (int radius = 0; radius <= 2; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                    int x = (int)Math.floor(point.x) + dx;
+                    int z = (int)Math.floor(point.z) + dz;
+                    if (!destination.plot.containsColumn(x, z)) continue;
+                    for (int dy : new int[]{0, 1, -1, 2, -2, 3, -3}) {
+                        if (safe(plugin, destination.world, x, baseY + dy, z))
+                            return new Vector3d(x + .5, baseY + dy, z + .5);
+                    }
+                }
+            }
+        }
+        return null;
     }
     private static boolean safe(EterniaModPlugin plugin,World world,int x,int y,int z){
         if(plugin.getInfrastructure().protectedColumn(world.getName(),x,z))return false;var floor=ChunkSectionBlockUtil.blockType(world,x,y-1,z);if(floor==null||!floor.getMaterial().name().equals("Solid"))return false;
