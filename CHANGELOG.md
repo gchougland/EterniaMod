@@ -134,6 +134,8 @@
 
 ### Fixed
 
+- The adventure land map now highlights why a hexagon cannot be claimed or given up.
+
 - The adventure land map now lets your guild claim open land beside a guild member’s personal claim.
 
 - Old plot previews now open the Claim Map when a world switches to hexagon plots.

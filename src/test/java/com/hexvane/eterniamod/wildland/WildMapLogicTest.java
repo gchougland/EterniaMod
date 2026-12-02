@@ -75,6 +75,29 @@ class WildMapLogicTest {
         }
     }
 
+    @Test void refusalsStandOutAndClearWhenTheNextActionStartsOrSucceeds() {
+        var mine = claim(me, "Me", HexCoord.ORIGIN);
+        var lands = land(mine);
+        var cell = HexCoord.ORIGIN.neighbor(0);
+        var window = ClaimMapGeometry.centredOn(settings.lattice(), 0, 0);
+        assertTrue(WildMapLogic.panel(view(lands, cell, 0), window, null, false).statusError());
+        assertFalse(WildMapLogic.panel(view(lands, cell, Long.MAX_VALUE), window, null, false).statusError());
+        var split = claim(me, "Me", HexCoord.ORIGIN, HexCoord.ORIGIN.neighbor(0), HexCoord.ORIGIN.neighbor(3));
+        var release = WildMapLogic.panel(view(land(split), HexCoord.ORIGIN, 0), window, null, false);
+        assertFalse(release.claimEnabled());
+        assertTrue(release.statusError());
+        var reply = com.hypixel.hytale.server.core.Message.raw("Claim response");
+        for (boolean success : List.of(true, false)) {
+            for (boolean working : List.of(true, false)) {
+                var v = new WildMapLogic.View(me, null, null, false, false, Set.of(), lands, settings,
+                    0, c -> false, cell, false, working, reply, success);
+                var p = WildMapLogic.panel(v, window, null, false);
+                assertEquals(!working && !success, p.statusError());
+                if (!working) assertSame(reply, p.status());
+            }
+        }
+    }
+
     @Test void landStaysInOnePiece() {
         assertTrue(WildRules.connected(Set.of(HexCoord.ORIGIN, HexCoord.ORIGIN.neighbor(0))));
         assertFalse(WildRules.connected(Set.of(HexCoord.ORIGIN, new HexCoord(3, 0))));

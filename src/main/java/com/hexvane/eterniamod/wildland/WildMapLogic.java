@@ -118,9 +118,12 @@ public final class WildMapLogic {
         Message title, body = null, cost = null, status = null, claim = raw("Pick a hexagon");
         CellState swatch = null;
         boolean enabled = false;
+        boolean valid = true;
+        Action action = action(v);
         Message back = mine != null && !v.confirming() ? raw("Share with friends") : null;
         HexCoord cell = v.selected();
         if (v.guildTab() && v.guild() == null) {
+            valid = false;
             title = raw("Guild land");
             body = raw("Join a guild to claim land together.");
             back = null;
@@ -131,7 +134,7 @@ public final class WildMapLogic {
                 : "Pick an open hexagon beside your land to add it, or one of yours to give it up. Each new hexagon costs a little more.");
         } else {
             WildLandIndex.Land owner = v.land().get(cell);
-            switch (action(v)) {
+            switch (action) {
                 case RELEASE -> {
                     swatch = state(v, owner);
                     title = raw(v.guildTab() ? "Guild land" : "Your land");
@@ -149,11 +152,12 @@ public final class WildMapLogic {
                 case ADD -> {
                     long price = price(v);
                     WildRules.Reason why = addReason(v);
+                    valid = why == null;
                     swatch = why == null ? CellState.FREE : CellState.RESERVED;
                     title = raw(mine == null ? "Open land" : "Open land beside yours");
                     body = raw(mine == null ? "Claim this hexagon to start your land here." : "Add this hexagon to your land.");
                     cost = raw(price == 0 ? "Free" : coins(price));
-                    if (why != null) status = raw(why.text(why == WildRules.Reason.MAX_CELLS ? tier.maxCells() : price, nearName(v, cell)));
+                    if (why != null) status = raw(why.text(why == WildRules.Reason.MAX_CELLS ? tier.maxCells() : price, why == WildRules.Reason.TOO_CLOSE ? nearName(v, cell) : null));
                     else {
                         enabled = !v.working();
                         claim = raw(v.confirming() ? "Pay " + coins(price) : mine == null ? "Claim this hexagon" : "Add this hexagon");
@@ -166,15 +170,21 @@ public final class WildMapLogic {
                 }
             }
         }
-        if (v.result() != null && !v.confirming()) status = v.result();
-        if (v.working()) status = raw("Working on it...");
+        boolean error = status != null;
+        if (v.result() != null && !v.confirming()) {
+            status = v.result();
+            error = !v.resultOk();
+        }
+        if (v.working()) {
+            status = raw("Working on it...");
+            error = false;
+        }
         List<ClaimMapScreen.Mark> picks = cell == null || shown == null ? List.of() : ClaimMapScreen.marks(shown, List.of(cell));
         ClaimMapScreen.Mark selected = cell == null || shown == null || !shown.shows(cell) ? null : new ClaimMapScreen.Mark(shown.centre(cell).x(), shown.centre(cell).y());
-        boolean valid = action(v) != Action.ADD || addReason(v) == null;
         return new ClaimMapScreen.Panel(kicker, v.guild() != null, v.guildTab(), raw("Mine"), raw("Guild"),
             raw(v.confirming() ? "Are you sure?" : "Hexagon"), swatch, title, body, null, null, false, false,
             cost, ownLabel, own, status, claim, enabled, v.confirming() ? raw("Back") : back,
-            picture, loading, selected, action(v) == Action.ADD ? picks : List.of(), valid, null);
+            picture, loading, selected, action == Action.ADD ? picks : List.of(), valid, null, error, false);
     }
 
     private static String nearName(View v, HexCoord cell) {
