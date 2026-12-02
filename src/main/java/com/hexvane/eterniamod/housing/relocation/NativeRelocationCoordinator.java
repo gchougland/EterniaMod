@@ -28,7 +28,11 @@ import org.joml.Vector3i;
 public final class NativeRelocationCoordinator {
     private static final Gson JSON=new Gson();
     private final EterniaModPlugin plugin;
-    public NativeRelocationCoordinator(EterniaModPlugin plugin){this.plugin=plugin;}
+    public NativeRelocationCoordinator(EterniaModPlugin plugin) {
+        this.plugin = plugin;
+        try { snapshots().files().discardAbandonedStages(); }
+        catch (IOException failure) { plugin.getLogger().atWarning().withCause(failure).log("Could not remove abandoned plot restore files"); }
+    }
     private NativeSnapshotStore snapshots(){return NativePlacementTransactions.snapshots(plugin);}
     public record RecoveryInspection(UUID operation,String kind,String state,String owner,String snapshot,boolean verified,String problem) {}
     /** Read-only administrator evidence; never clears a lock simply because a process restarted. */
@@ -601,7 +605,15 @@ public final class NativeRelocationCoordinator {
     public record PreparedRestore(PackedImages images, NativeSnapshotStore.Bounds bounds, PlotCells cells,
                                   NativeSnapshotStore.GroundCapture originalGround, BsonDocument captured, BsonDocument edits, NativeSnapshotStore.EncodedSnapshot baseline,
                                   NativeSnapshotStore.EncodedSnapshot after, BsonDocument writes,
-                                  Map<ProvenanceService.Instance, PreparedFurnishing> objects) {
+                                  Map<ProvenanceService.Instance, PreparedFurnishing> objects,
+                                  SnapshotFiles.Staged stagedBaseline, SnapshotFiles.Staged stagedAfter) implements AutoCloseable {
+        @Override public void close() {
+            for (var staged : List.of(stagedBaseline, stagedAfter)) {
+                try { staged.close(); }
+                catch (IOException failure) { EterniaModPlugin.get().getLogger().atWarning().withCause(failure).log("Could not remove a staged plot snapshot"); }
+            }
+        }
+
         RestoreBlockChanges.Images destinationImages(NativeSnapshotStore.Bounds currentBounds, PlotCells currentCells,
                                                     BsonDocument ground, BsonDocument currentEdits) {
             if (!bounds.equals(currentBounds) || !cells.equals(currentCells) || !edits.equals(currentEdits)) return null;
@@ -645,8 +657,15 @@ public final class NativeRelocationCoordinator {
                 objects.put(item, new PreparedFurnishing(objectEdits, furnishingImages(objectEdits, layout, dy,
                     bounds, baseline.document(), destination, mask)));
             }
-            loadRestoreSections(world, destination, bounds);
-            return new PreparedRestore(images, bounds, destination, read, captured, edits, baseline, after, writes, Map.copyOf(objects));
+            var stagedBaseline = store.files().stage(operation+"-destination-baseline.json", baseline.bytes());
+            try {
+                var stagedAfter = store.files().stage(operation+"-destination.json", after.bytes());
+                try {
+                    loadRestoreSections(world, destination, bounds);
+                    return new PreparedRestore(images, bounds, destination, read, captured, edits, baseline, after, writes,
+                        Map.copyOf(objects), stagedBaseline, stagedAfter);
+                } catch (RuntimeException failure) { stagedAfter.close(); throw failure; }
+            } catch (IOException | RuntimeException failure) { stagedBaseline.close(); throw failure; }
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         }
@@ -755,8 +774,12 @@ public final class NativeRelocationCoordinator {
             NativeSnapshotStore.Snapshot newBaseline, after;
             var updated = prepared == null ? null : prepared.destinationImages(movedBounds, destination, ground, movedPersonal);
             if (updated != null) {
-                newBaseline = store.saveEncoded(operation+"-destination-baseline.json", movedBounds, destination, updated.baseline());
-                after = store.saveEncoded(operation+"-destination.json", movedBounds, destination, updated.after());
+                newBaseline = updated.baseline() == prepared.baseline()
+                    ? new NativeSnapshotStore.Snapshot(prepared.stagedBaseline().publish(), movedBounds, updated.baseline().document(), destination)
+                    : store.saveEncoded(operation+"-destination-baseline.json", movedBounds, destination, updated.baseline());
+                after = updated.after() == prepared.after()
+                    ? new NativeSnapshotStore.Snapshot(prepared.stagedAfter().publish(), movedBounds, updated.after().document(), destination)
+                    : store.saveEncoded(operation+"-destination.json", movedBounds, destination, updated.after());
             } else {
                 newBaseline = store.save(operation+"-destination-baseline.json", movedBounds, destination, ground);
                 var merged = new BsonDocument();

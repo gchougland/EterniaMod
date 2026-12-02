@@ -195,6 +195,7 @@ public final class NativeClaimCoordinator {
                 }
                 record Check(PlotTerraformer.Outcome terrain, HexClaimRules.Result verdict, int groundY) {}
                 record Prepared(Check check, NativeRelocationCoordinator.PreparedRestore images, String reason) {}
+                var staged = new java.util.concurrent.atomic.AtomicReference<NativeRelocationCoordinator.PreparedRestore>();
                 return terraformer.shapeThen(world, request, () -> account.slot() != null
                     && HexClaimCheck.validate(plugin, world, cells.cells(), account).valid(),
                     outcome -> new Check(outcome, account.slot() == null ? HexClaimRules.Result.of(HexClaimRules.Reason.CHANGED)
@@ -202,8 +203,9 @@ public final class NativeClaimCoordinator {
                     check -> {
                         if (!check.verdict().valid()) return new Prepared(check, null, null);
                         try {
-                            return new Prepared(check, plugin.getRelocation().prepareRestore(account.slot().operationId(),
-                                world, cells, check.groundY()), null);
+                            var images = plugin.getRelocation().prepareRestore(account.slot().operationId(), world, cells, check.groundY());
+                            staged.set(images);
+                            return new Prepared(check, images, null);
                         } catch (RuntimeException failure) {
                             plugin.getLogger().atWarning().withCause(failure).log("Could not prepare packed plot %s", account.slot().propertyId());
                             var cause = failure instanceof CompletionException ? failure.getCause() : failure;
@@ -226,7 +228,10 @@ public final class NativeClaimCoordinator {
                         plugin.getLogger().atWarning().withCause(failure).log("Packed claim did not finish");
                         return unfinishedClaim(account.slot().propertyId());
                     }
-                }, NativeClaimCoordinator::keepsShapedLand);
+                }, NativeClaimCoordinator::keepsShapedLand).whenComplete((result, failure) -> {
+                    var images = staged.get();
+                    if (images != null) images.close();
+                });
             }))
             .thenApplyAsync(done -> { tell(player, done); return done; }, world)
             .exceptionallyAsync(error->{

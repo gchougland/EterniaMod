@@ -10,6 +10,23 @@ import static org.junit.jupiter.api.Assertions.*;
 
 final class SnapshotFilesTest {
     @TempDir Path temporary;
+    @Test void publishingOrAbandoningPreparedTerrainPreservesTheChosenSnapshot() throws Exception {
+        var files = new SnapshotFiles(temporary);
+        byte[] original = {1,2,3}, changed = {1,2,4};
+        try (var first = files.stage("ground.json", original); var second = files.stage("ground.json", changed)) {
+            assertFalse(Files.exists(files.resolve("ground.json")));
+            var chosen = second.publish();
+            assertEquals(chosen, second.publish());
+            assertThrows(IOException.class, first::publish);
+            assertArrayEquals(changed, files.read(chosen));
+        }
+        try (var canceled = files.stage("other.json", original)) {
+            assertFalse(Files.exists(files.resolve("other.json")));
+        }
+        try (var entries = Files.list(temporary)) {
+            assertEquals(java.util.List.of("ground.json"), entries.map(path -> path.getFileName().toString()).toList());
+        }
+    }
     @Test void refusesTamperedSnapshotInsteadOfReturningEmptyTerrain()throws Exception{
         var files=new SnapshotFiles(temporary);var saved=files.write("home.json","original container contents".getBytes(StandardCharsets.UTF_8));
         Files.writeString(files.resolve(saved.reference()),"different contents");

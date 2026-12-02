@@ -65,7 +65,7 @@ public final class NativeSmoke {
                 return;
             }
             com.hexvane.eterniamod.loot.NativeLootChestSmoke.run(plugin);
-            if ("crop-hex".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            if ("crop-hex".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "restore-changed-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 NativeHexSmoke.run(plugin);
                 return;
             }

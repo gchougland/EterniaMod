@@ -27,6 +27,65 @@ public final class SnapshotFiles {
         Files.move(temporary,target,StandardCopyOption.ATOMIC_MOVE);
         Saved saved=new Saved(name,hash(bytes));read(saved);return saved;
     }
+    /** Server startup only, before any restore can stage terrain. Published files have separate names. */
+    void discardAbandonedStages() throws IOException {
+        if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) return;
+        try (var files = Files.newDirectoryStream(root, "restore-*.stage")) {
+            for (Path path : files) {
+                if (Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) Files.deleteIfExists(path);
+            }
+        }
+    }
+
+    /** Force and verify a private file on the storage worker. The final name stays available
+     * for a different image if the world changes before the restore commits. */
+    public Staged stage(String name, byte[] bytes) throws IOException {
+        if (!name.matches("[A-Za-z0-9_.-]{1,180}")) throw new IOException("Invalid snapshot name");
+        Path target = resolve(name);
+        Files.createDirectories(root);
+        Path temporary = Files.createTempFile(root, "restore-", ".stage");
+        try {
+            try (FileChannel channel = FileChannel.open(temporary, StandardOpenOption.WRITE)) {
+                ByteBuffer buffer = ByteBuffer.wrap(bytes);
+                while (buffer.hasRemaining()) channel.write(buffer);
+                channel.force(true);
+            }
+            Saved saved = new Saved(name, hash(bytes));
+            read(new Saved(temporary.getFileName().toString(), saved.sha256()));
+            return new Staged(temporary, target, saved);
+        } catch (IOException | RuntimeException failure) {
+            Files.deleteIfExists(temporary);
+            throw failure;
+        }
+    }
+
+    public final class Staged implements AutoCloseable {
+        private final Path temporary;
+        private final Path target;
+        private final Saved saved;
+
+        private Staged(Path temporary, Path target, Saved saved) {
+            this.temporary = temporary;
+            this.target = target;
+            this.saved = saved;
+        }
+
+        /** Linking exposes the complete verified file at once and cannot overwrite a prior restore. */
+        public Saved publish() throws IOException {
+            try {
+                Files.createLink(target, temporary);
+            } catch (FileAlreadyExistsException existing) {
+                read(saved);
+            } catch (UnsupportedOperationException | FileSystemException unsupported) {
+                // Some hosts do not support hard links. Preserve the ordinary verified write there.
+                return write(saved.reference(), read(new Saved(temporary.getFileName().toString(), saved.sha256())));
+            }
+            return saved;
+        }
+
+        @Override public void close() throws IOException { Files.deleteIfExists(temporary); }
+    }
+
     public byte[] read(Saved saved) throws IOException {
         byte[] bytes=Files.readAllBytes(resolve(saved.reference()));
         if(!hash(bytes).equals(saved.sha256())) throw new IOException("Snapshot SHA-256 verification failed: "+saved.reference());

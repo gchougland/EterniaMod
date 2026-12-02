@@ -87,24 +87,42 @@ final class NativeHexSmoke {
             try { done.complete(exercise(plugin, world)); } catch (Throwable failure) { done.completeExceptionally(failure); }
         });
         var move = done.join();
-        var prepared = plugin.getRelocation().prepareRestore(move.operation(), world, move.cells(), 0);
-        PropWork.world(world, () -> {
-            plugin.getRelocation().restoreCells(world, MIRA, Owner.player(MIRA), move.operation(), move.cells(), 0, HousingRules.Scope.PUBLIC, prepared);
-            move.verify().run();
-            return null;
-        });
+        boolean changeGround = "restore-changed-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"));
+        var marker = HexFixtures.centre(lattice, move.cells().cells().getLast(), 12);
+        try (var prepared = plugin.getRelocation().prepareRestore(move.operation(), world, move.cells(), 0)) {
+            PropWork.world(world, () -> {
+                if (changeGround && !ChunkSectionBlockUtil.setBlock(world, marker.x, marker.y, marker.z,
+                    BlockType.getAssetMap().getAsset("Rock_Stone_Brick"), 0)) throw new IllegalStateException("Could not change destination ground");
+                plugin.getRelocation().restoreCells(world, MIRA, Owner.player(MIRA), move.operation(), move.cells(), 0, HousingRules.Scope.PUBLIC, prepared);
+                move.verify().run();
+                return null;
+            });
+        }
         var manager = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin));
         var home = PropWork.world(world, () -> manager.getPlot(move.plot()));
         var pickup = NativePlacementTransactions.pickup(plugin, world, home, MIRA, move.shelf());
+        // Pickup loads the shelf's chunks. The cabin is on another hex, and this fixture has no nearby players.
+        NativeClaimCoordinator.loadGroundFor(world, move.cells().bounds()).join();
         PropWork.world(world, () -> {
             home.removeProp(move.shelf());
             manager.updatePlot(home);
             manager.saveIfDirty();
-            if (!entityIds(world, home).equals(move.houseEntities()))
-                throw new IllegalStateException("Picking up the relocated shelf must leave the cabin furniture");
+            var remaining = entityIds(world, home);
+            if (!remaining.equals(move.houseEntities()))
+                throw new IllegalStateException("Picking up the relocated shelf must leave the cabin furniture: expected "
+                    + move.houseEntities() + ", found " + remaining);
             return null;
         });
         NativePlacementTransactions.complete(plugin, pickup);
+        if (changeGround) {
+            var baseline = NativeRelocationCoordinator.resetBaseline(plugin, move.plot());
+            var origin = baseline.bounds().origin();
+            boolean retained = baseline.document().getArray("blocks").stream().map(row -> row.asDocument()).anyMatch(row ->
+                row.getInt32("x").getValue() == marker.x - origin.x && row.getInt32("y").getValue() == marker.y - origin.y
+                    && row.getInt32("z").getValue() == marker.z - origin.z && row.getString("name").getValue().equals("Rock_Stone_Brick"));
+            if (!retained) throw new IllegalStateException("The durable baseline missed a change made after terrain preparation");
+            plugin.getLogger().atInfo().log("ETERNIA_NATIVE_RESTORE_CHANGED_GROUND_PASS");
+        }
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_HEX_PASS: hex claims, masked baselines, pack beside an overlapping neighbour, destination list, same shape restore, grown baseline, second move, relocated shelf pickup, road strand check");
     }
 
