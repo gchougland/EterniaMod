@@ -777,11 +777,11 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (request.home) return deskView(request.desk);
         return switch (request.section) {
             case GREETER -> new View("Welcome to Eternia", "I'm Prowl. Build a home, find your people, and explore at your own pace.", List.of(
-                Row.info("Travel to the housing world and type /e claim. Pick a green hexagon beside a road and confirm your claim. Your first house hexagon is free."),
+                Row.info("Use the World Portal in the Hub to travel to the housing world. Type /e claim to open the Claim Map. Choose Find free land to select a free roadside hexagon, or pick a green one yourself. Choose Claim this plot, then Yes, claim it. Your first house hexagon is free."),
                 Row.info("Type /home to return to your plot. Stand inside your house hexagon and press O to open your Journal. Choose Home, then Houses. On your starter house, choose Place to see a preview."),
                 Row.info("Use the arrows to position your house and rotate it to face the road. Choose Place when you are happy with the preview. If you choose Walk around, press your Journal key (default O) or type /e housing to reopen the placement controls."),
                 Row.info("For your free production hexagon, open Home and choose Add a hexagon. Pick a green hexagon beside your plot. Choose Add production hexagon, then Yes, add it."),
-                Row.info("Stand on your production hexagon. In Home, open Modules and choose Place on the Crop Plot."),
+                Row.info("Stand on your production hexagon. Open Home, choose Modules, then choose Place on the Crop Plot to pick it up. Aim at the ground so the whole preview fits inside the hexagon. Use the control marked Place it to set it down."),
                 Row.info("Your starter house, mailbox and first plot move are free."),
                 Row.info("Your personal plot is yours. Talk to Torren Ironbough about claiming a separate estate for your guild."),
                 Row.info("Select a Season Pass and earn progress through normal play. Old seasons never expire."),
@@ -801,7 +801,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 rows.add(Row.info("Move credits available: " + services.ownership().available(Owner.player(actor), HousingService.MOVE_CREDIT)));
                 rows.add(Row.info("Press O any time to reopen your Journal. Choose Home, then Houses to place your starter house."));
                 rows.add(Row.info("To grow crops, open Home and choose Add a hexagon. Pick a green hexagon beside your plot, choose Add production hexagon, then Yes, add it. Your first production hexagon is free."));
-                rows.add(Row.info("Stand on your production hexagon. In Home, choose Modules, find the Crop Plot and choose Place. Use the station to work by hand and collect what it makes."));
+                rows.add(Row.info("Stand on your production hexagon. In Home, choose Modules, then Place on the Crop Plot. Aim at the ground and use the control marked Place it to set it down. You can now work the station by hand and collect what it makes."));
                 rows.add(Row.info("Your Crop Plot grows crops and your Mine Shaft produces ore while you are online in any world. When a station fills up, collect its goods to make room for more."));
                 rows.add(Row.info("Each time you work a station by hand, you get extra goods and it produces 1% more for the rest of the day. Each station has its own daily limit."));
                 var rules = com.hexvane.eterniamod.hexplots.PlotRules.current();
