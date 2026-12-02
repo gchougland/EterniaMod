@@ -9,6 +9,11 @@ import com.hypixel.hytale.math.vector.Rotation3f;
 import com.hypixel.hytale.protocol.BlockMaterial;
 import com.hypixel.hytale.protocol.AnimationSlot;
 import com.hypixel.hytale.protocol.PlayerSkin;
+import com.hypixel.hytale.protocol.packets.interface_.AddToServerPlayerList;
+import com.hypixel.hytale.server.core.io.adapter.PacketAdapters;
+import com.hypixel.hytale.server.core.io.adapter.PacketFilter;
+import com.hypixel.hytale.server.core.io.adapter.PlayerPacketFilter;
+import com.hypixel.hytale.server.core.modules.serverplayerlist.ServerPlayerListModule;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.model.config.Model;
@@ -47,7 +52,19 @@ public final class CollectionRuntime implements AutoCloseable {
     private volatile boolean closed;
     private final AtomicBoolean refreshQueued=new AtomicBoolean();
 
-    CollectionRuntime(EterniaModPlugin plugin,EterniaServices services) { this.plugin=plugin;this.services=services;executor.scheduleWithFixedDelay(this::reconcile,2,RECONCILE_SECONDS,TimeUnit.SECONDS); }
+    private final PacketFilter rosterFilter;
+    CollectionRuntime(EterniaModPlugin plugin,EterniaServices services) {
+        this.plugin=plugin;
+        this.services=services;
+        rosterFilter = PacketAdapters.registerOutbound((PlayerPacketFilter) (viewer, packet) -> {
+            if (!(packet instanceof AddToServerPlayerList roster)) return false;
+            var titled = MapPlayerList.titled(roster, displayNames, viewer.getHiddenPlayersManager()::isPlayerHidden);
+            if (titled == roster) return false;
+            viewer.getPacketHandler().write(titled);
+            return true;
+        });
+        executor.scheduleWithFixedDelay(this::reconcile,2,RECONCILE_SECONDS,TimeUnit.SECONDS);
+    }
     /** The timed check catches changes made elsewhere (grants, purchases). Collection page actions and players
      * arriving in a world ask for an update straight away, so this can run slowly and spare the database. */
     static final long RECONCILE_SECONDS=10;
@@ -224,6 +241,12 @@ public final class CollectionRuntime implements AutoCloseable {
     private void applyAppearance(PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store,Selection selection) {
         UUID actor=player.getUuid();var component=store.getComponent(ref,PlayerSkinComponent.getComponentType());
         if(selection==null)looks.remove(actor);else looks.put(actor,new TitleLook(selection.prefix,selection.suffix,selection.colour));
+        String name = selection == null ? player.getUsername()
+            : (selection.prefix + " " + player.getUsername() + " " + selection.suffix).strip().replaceAll(" {2,}", " ");
+        String previousName = displayNames.put(actor, name);
+        boolean renamed = !name.equals(previousName);
+        if (renamed && (previousName != null || !name.equals(player.getUsername())) && ServerPlayerListModule.get() != null)
+            ServerPlayerListModule.get().broadcastListEntry(player);
         if(component==null){
             // Login gave no skin, so there is nothing to dress or restore. Logged once per world stay for "missing clothes" reports.
             if(skinless.add(actor))plugin.getLogger().atWarning().log("Player %s has no skin component; Collection appearance skipped",actor);
@@ -232,9 +255,7 @@ public final class CollectionRuntime implements AutoCloseable {
         Appearance state=appearances.computeIfAbsent(actor,ignored->new Appearance(new PlayerSkin(component.getPlayerSkin()),store.getComponent(ref,DisplayNameComponent.getComponentType())));
         if(state.lastApplied!=null&&!state.lastApplied.equals(component.getPlayerSkin()))state.original=new PlayerSkin(component.getPlayerSkin());
         PlayerSkin desired=new PlayerSkin(state.original);
-        String name=player.getUsername();
         if(selection!=null) {
-            name=(selection.prefix+" "+player.getUsername()+" "+selection.suffix).strip().replaceAll(" {2,}"," ");
             try {desired=SkinComposer.compose(state.original,selection.outfit,selection.wearables);CosmeticsModule.get().validateSkin(desired);statuses.put(actor,"Collection appearance and titles applied.");logged.remove(actor);}
             catch(Exception failure){
                 String status="Appearance could not be applied: "+safe(failure.getMessage());
@@ -245,8 +266,8 @@ public final class CollectionRuntime implements AutoCloseable {
         }
         if(!component.getPlayerSkin().equals(desired))store.putComponent(ref,PlayerSkinComponent.getComponentType(),new PlayerSkinComponent(desired));
         CustomWearables.apply(ref,store,selection!=null&&selection.wearables.values().stream().anyMatch(d->d.assetId().equals("Eternia_Prowl_Shirt")));
+        if(renamed || state.lastApplied == null)store.putComponent(ref,DisplayNameComponent.getComponentType(),new DisplayNameComponent(Message.raw(name)));
         state.lastApplied=new PlayerSkin(desired);
-        if(!name.equals(displayNames.put(actor,name)))store.putComponent(ref,DisplayNameComponent.getComponentType(),new DisplayNameComponent(Message.raw(name)));
     }
 
     /** Called during the owning world tick. Cosmetic transforms never grant collision, combat or pickup behavior. */
@@ -422,7 +443,7 @@ public final class CollectionRuntime implements AutoCloseable {
     }
     void removedWorld(World world){worldPets.remove(world.getName());}
     @Override public void close() {
-        closed=true;executor.shutdownNow();
+        closed=true;PacketAdapters.deregisterOutbound(rosterFilter);executor.shutdownNow();
         if(Universe.get()!=null)for(World world:List.copyOf(Universe.get().getWorlds().values()))if(world.isAlive())world.execute(()->{
             var store=world.getEntityStore().getStore();var pets=worldPets.remove(world.getName());if(pets!=null)pets.values().forEach(pet->remove(store,pet));
             for(PlayerRef player:world.getPlayerRefs()){var ref=player.getReference();Appearance state=appearances.remove(player.getUuid());if(ref==null||!ref.isValid()||state==null)continue;

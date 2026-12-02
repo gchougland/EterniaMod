@@ -4,6 +4,8 @@
 
 ### Added
 
+- The map's player list shows the titles players wear beside their names.
+
 - Use `/e guest CODE` with a creator's invitation to unlock the Herald's Guest title.
 
 - Approved creators can wear the Herald title. Staff can grant it by username.
