@@ -38,6 +38,14 @@ for code,title,slot,armor,hide,mesh,texture,base in items:
    for k in 'xyz':sh['stretch'][k]*=sh['settings']['size'][k]/source['settings']['size'][k]
    sh['settings']=source['settings'];sh['textureLayout']=source['textureLayout']
   m=fitted
+ band=set()
+ if code=='Starweaver_Hat':
+  crown=next(n['shape'] for n in nodes(m['nodes']) if n['name']=='Hat')
+  for face in ('front','right','back','left'):
+   uv=crown['textureLayout'][face];offset=uv['offset']
+   assert uv['angle']==0 and not any(uv['mirror'].values())
+   width=crown['settings']['size']['x' if face in ('front','back') else 'z']
+   band.update((offset['x']+u,offset['y']+v) for u in range(width) for v in range(4,10))
  lum=im.convert('L');values=sorted(v for v,a in zip(lum.tobytes(),im.getchannel('A').tobytes()) if a>128);lo=values[len(values)//40];hi=values[-len(values)//40]
  for y in range(im.height):
   for x in range(im.width):
@@ -50,7 +58,7 @@ for code,title,slot,armor,hide,mesh,texture,base in items:
     if b>r*1.1 or y<5:p='leather';t=min(1,t*.85+.08)
    elif code=='Dawnfire_Diadem':
     p='brass' if r-g<80 and r>b*1.15 else 'indigo' if r>g*1.4 else 'sea'
-   elif code=='Starweaver_Hat' and 75<=x<114 and 109<=y<=121:p='midnight'
+   elif (x,y) in band:p='midnight'
    im.putpixel((x,y),(*color(p,t),a))
  draw=ImageDraw.Draw(im)
  # Small embroidered details stay sharp at the game's native texel density.
