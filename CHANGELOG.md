@@ -128,6 +128,8 @@
 
 ### Fixed
 
+- Packing a plot no longer waits for unrelated plots to finish saving their ground.
+
 - On a flooded plot, returning home can bring you to the surface of the water.
 
 - Packing a house now loads its land first, so you can pack it from the Journal after traveling away.

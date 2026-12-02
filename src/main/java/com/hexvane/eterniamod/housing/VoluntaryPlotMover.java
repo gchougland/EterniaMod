@@ -31,6 +31,18 @@ public final class VoluntaryPlotMover implements AutoCloseable {
     private void step(World world,UUID propertyId,PlayerRef actor,UUID operation,int attempt,boolean thenPlace){
         Owner owner=null;
         try {
+            var ready = NativeRelocationCoordinator.groundReady(propertyId);
+            if (!ready.isDone()) {
+                ready.whenCompleteAsync((ignored, failure) -> {
+                    if (failure == null) step(world,propertyId,actor,operation,attempt,thenPlace);
+                    else {
+                        pending.remove(propertyId);
+                        actor.sendMessage(Message.raw("Your plot ground could not be saved. Try packing again in a moment."));
+                    }
+                },world);
+                return;
+            }
+            ready.join();
             var slot=plugin.getServices().housing().slot(propertyId).orElseThrow(()->new IllegalStateException("The original plot is unavailable."));
             owner=slot.owner();
             if(owner.kind()==Owner.Kind.PLAYER&&!owner.id().equals(actor.getUuid())||owner.kind()==Owner.Kind.GUILD&&!plugin.getServices().guilds().can(actor.getUuid(),owner.id(),"housing.move"))throw new IllegalStateException("Your role cannot move this plot.");

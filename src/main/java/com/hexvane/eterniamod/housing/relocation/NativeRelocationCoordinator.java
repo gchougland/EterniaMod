@@ -1,6 +1,7 @@
 package com.hexvane.eterniamod.housing.relocation;
 
 import com.hexvane.eterniamod.runtime.WorkerPools;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import com.google.gson.Gson;
 import com.hexvane.eterniamod.EterniaModPlugin;
@@ -80,6 +81,8 @@ public final class NativeRelocationCoordinator {
     }
     /** A plot's ground as read from the world, not saved yet. */
     public record CapturedGround(UUID plotId,NativeSnapshotStore.Bounds bounds,PlotCells cells,java.util.function.Supplier<BsonDocument> encode){}
+
+
     /**
      * World thread, quick: reads a new plot's ground, or null when it was saved already. Saving it is the slow part and
      * belongs off the world thread ({@link #saveBaseline}); claiming used to freeze the world for seconds doing both.
@@ -113,6 +116,8 @@ public final class NativeRelocationCoordinator {
     private static final WorkerPools.Key<ExecutorService> GROUND_SAVES =
         new WorkerPools.Key<>("NativeRelocationCoordinator", WorkerPools.Phase.STORAGE, () -> java.util.concurrent.Executors.newSingleThreadExecutor(r->{var t=new Thread(r,"eternia-ground-saves");t.setDaemon(true);return t;}));
 
+    private static final PlotGroundSaves pendingGround = new PlotGroundSaves();
+
     /**
      * World thread, quick: reads the new hexagon {@code cell}'s ground now (before anyone can build on it), then loads,
      * merges and saves the plot's saved ground off the world thread. Older plots saved with a different height band
@@ -126,7 +131,7 @@ public final class NativeRelocationCoordinator {
         var readNow=new NativeSnapshotStore.Bounds(box.x(),band.minY(),box.z(),box.endX(),band.maxY(),box.endZ());
         var captured=store.readGround(world,readNow,ColumnMask.of(added));
         var plotNow=plot;
-        return java.util.concurrent.CompletableFuture.runAsync(()->{
+        return pendingGround.submit(plotNow.getPlotId(),GROUND_SAVES.get(),()->{
             try {
                 Path pointer=store.files().resolve("baseline-"+plotNow.getPlotId()+".pointer");
                 if(!Files.exists(pointer))return;
@@ -146,18 +151,16 @@ public final class NativeRelocationCoordinator {
                 var baseline=store.save(plotNow.getPlotId()+"-baseline-"+grownCells.size()+"-"+UUID.randomUUID()+".json",grown,grownCells,merged);
                 writePointer(pointer,baseline.file());
             } catch(IOException e){throw new UncheckedIOException(e);}
-        },GROUND_SAVES.get());
+        });
     }
 
-    /** Waits for saved ground changes still queued, so nothing reads or replaces a plot's saved ground mid change. */
-    public static void awaitGroundSaves(){
-        try{GROUND_SAVES.get().submit(()->{}).get(30,java.util.concurrent.TimeUnit.SECONDS);}
-        catch(InterruptedException stop){Thread.currentThread().interrupt();}
-        catch(java.util.concurrent.ExecutionException|java.util.concurrent.TimeoutException ignored){/* A failed save is logged where it ran. */}
+    /** The latest queued ground save for this property, or a completed future if there is none. */
+    public static CompletableFuture<Void> groundReady(UUID propertyId) {
+        return pendingGround.ready(propertyId).orTimeout(30, java.util.concurrent.TimeUnit.SECONDS);
     }
 
     public static void extendBaseline(EterniaModPlugin plugin,World world,HubPlotRecord plot) {
-        awaitGroundSaves();
+        groundReady(plot.getPlotId()).join();
         var cells=plot.getCells();if(cells==null)throw new IllegalStateException("Only hexagon plots grow");
         try {
             var store=NativePlacementTransactions.snapshots(plugin);Path pointer=store.files().resolve("baseline-"+plot.getPlotId()+".pointer");
@@ -192,7 +195,7 @@ public final class NativeRelocationCoordinator {
 
     /** Prepares the remaining plot's file without changing the live pointer or writing speculative files. */
     public static SaleBaseline readSaleBaseline(EterniaModPlugin plugin,UUID plot,PlotCells cells,HexCoord cell) throws IOException {
-        awaitGroundSaves();
+        groundReady(plot).join();
         var store=NativePlacementTransactions.snapshots(plugin);
         Path pointer=store.files().resolve("baseline-"+plot+".pointer");
         if(!Files.exists(pointer)||cells==null||!cells.contains(cell))return null;
@@ -226,7 +229,7 @@ public final class NativeRelocationCoordinator {
 
     public static boolean releaseCell(EterniaModPlugin plugin,World world,HubPlotRecord plot,HexCoord cell,
             java.util.function.Consumer<Runnable> verify,SaleBaseline prepared) {
-        awaitGroundSaves();
+        groundReady(plot.getPlotId()).join();
         var cells=plot.getCells();if(cells==null||!cells.contains(cell))throw new IllegalStateException("This hexagon is not part of the plot");
         try {
             var store=NativePlacementTransactions.snapshots(plugin);Path pointer=store.files().resolve("baseline-"+plot.getPlotId()+".pointer");
@@ -269,7 +272,7 @@ public final class NativeRelocationCoordinator {
     }
     /** Load the original ground on the maintenance worker. Keep the pointer available for a retry. */
     public static NativeSnapshotStore.Snapshot resetBaseline(EterniaModPlugin plugin, UUID plot) throws IOException {
-        awaitGroundSaves();
+        groundReady(plot).join();
         var store = NativePlacementTransactions.snapshots(plugin);
         return loadPointer(store, store.files().resolve("baseline-" + plot + ".pointer"));
     }
@@ -311,7 +314,7 @@ public final class NativeRelocationCoordinator {
      * plot has no saved ground. World thread; the plot's chunks must be loaded.
      */
     public static boolean restoreGround(EterniaModPlugin plugin,World world,HubPlotRecord plot) {
-        awaitGroundSaves();
+        groundReady(plot.getPlotId()).join();
         try {
             var store=NativePlacementTransactions.snapshots(plugin);Path pointer=store.files().resolve("baseline-"+plot.getPlotId()+".pointer");
             if(!Files.exists(pointer))return false;
@@ -341,7 +344,7 @@ public final class NativeRelocationCoordinator {
         finally{long ms=(System.nanoTime()-started)/1_000_000;com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atInfo().log("Housing %s took %d ms","pack",ms);com.hexvane.eterniamod.perf.PerfLog.task("Housing pack",ms);}
     }
     private UUID packTimed(World world,UUID propertyId,UUID operation,boolean forced) {
-        awaitGroundSaves();
+        groundReady(propertyId).join();
         var services=plugin.getServices();var slot=services.housing().slot(propertyId).orElseThrow();Owner owner=slot.owner();
         if(slot.state()==HousingService.State.PACKED&&slot.operationId().equals(operation))return operation;
         var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);var plot=manager.getPlot(slot.propertyId());
