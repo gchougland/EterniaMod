@@ -22,8 +22,8 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class PlayerLifecycle implements AutoCloseable {
-    private final EterniaModPlugin plugin;private final Set<UUID> online=ConcurrentHashMap.newKeySet();private final Set<UUID> recoverOnReady=ConcurrentHashMap.newKeySet();
-    private final Set<UUID> resumeSaved=ConcurrentHashMap.newKeySet();
+    private final EterniaModPlugin plugin;
+    private final AccountSessions accounts;
     private static final Duration RESUME_WINDOW=Duration.ofMinutes(10);
     private static final long TRIGGER_SETTLE_SECONDS=3;
     /** Entity range while a player enters a world; the full range returns {@link #TRIGGER_SETTLE_SECONDS} after they are ready. */
@@ -34,23 +34,17 @@ public final class PlayerLifecycle implements AutoCloseable {
     private final Map<UUID,Long> latestSettle=new ConcurrentHashMap<>();private final AtomicLong settleTurn=new AtomicLong();
     public PlayerLifecycle(EterniaModPlugin plugin) {
         this.plugin=plugin;
+        accounts = new AccountSessions((id, name) -> {
+            try (var timing = stage("join account and starter grants", id)) {
+                return plugin.getRuntime().welcomeAccount(id, name);
+            }
+        }, plugin.getServices().accounts()::recordDisconnect,
+            (id, failure) -> plugin.getLogger().atSevere().withCause(failure).log("Could not save departure for %s", id),
+            Clock.systemUTC());
         plugin.getEntityStoreRegistry().registerSystem(new TeleportEntityRange());
         // Caps new entities per player per tick, tighter while settling: the range limit below alone did not stop the
         // client crash (four crashes on 2026-11-17, each about 5 s after entering, as the range widened).
         plugin.getEntityStoreRegistry().registerSystem(new EntityArrivalBudget());
-        plugin.getEventRegistry().registerGlobal(PlayerConnectEvent.class,event->{
-            var player=event.getPlayerRef();
-            if(plugin.getRuntime().closedForReset()){player.getPacketHandler().disconnect(com.hypixel.hytale.server.core.Message.raw("Eternia is being reset for the next test. Please come back soon."));return;}
-            // Reject stale backups before the loaded player can enter a world and move native items.
-            try(var timing = stage("join inventory recovery", player.getUuid())) { plugin.getItemEscrow().recoverLoadedInventory(event.getHolder(),player); }
-            catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Player inventory recovery failed");return;}
-            // The engine has already dropped the position if the saved world is gone.
-            try (var timing = stage("join account and starter grants", player.getUuid())) {
-                var account=plugin.getRuntime().welcomeAccount(player.getUuid(),player.getUsername());
-                if(event.getHolder().getComponent(TransformComponent.getComponentType())!=null&&resumesWhereLeft(account.lastDisconnect(),Instant.now()))resumeSaved.add(player.getUuid());
-                online.add(player.getUuid());recoverOnReady.add(player.getUuid());
-            }
-        });
         // A trigger zone effect (the town square's welcome title) that fires while the 0.7.4 client is still loading in
         // crashes it. On every world entry (login and travel between worlds) zones skip the player until a moment after
         // they are ready, then fire as if they had walked in.
@@ -65,16 +59,35 @@ public final class PlayerLifecycle implements AutoCloseable {
             if(viewer!=null)viewer.viewRadiusBlocks=Math.min(viewer.viewRadiusBlocks,ENTRY_ENTITY_RANGE_BLOCKS);
         });
         // The join spot is placed on the loaded player before any world adds them, so the engine spawns them there with no
-        // hop. Global, like the handler above, so it runs after that handler has checked for a quick return.
-        plugin.getEventRegistry().registerAsyncGlobal(PlayerConnectEvent.class,pending->pending.thenCompose(event->{
-            if (resumeSaved.remove(event.getPlayerRef().getUuid())) return CompletableFuture.completedFuture(event);
-            var timing = stage("join landing selection (elapsed)", event.getPlayerRef().getUuid());
-            return plugin.getTravel().joinLanding(event.getPlayerRef().getUuid()).orTimeout(15,TimeUnit.SECONDS).handle((landing,failure)->{
-                timing.close();
-                if(failure!=null)plugin.getLogger().atWarning().withCause(failure).log("Could not choose a join spot; the player keeps their saved position");
-                else if(landing!=null){
-                    var holder=event.getHolder();holder.ensureAndGetComponent(TransformComponent.getComponentType());
-                    SpawnUtil.applyTransform(holder,landing.transform());event.setWorld(landing.world());
+        // hop. Hytale waits for this event before placing the player in a world.
+        plugin.getEventRegistry().registerAsyncGlobal(PlayerConnectEvent.class, pending -> pending.thenCompose(event -> {
+            var player = event.getPlayerRef();
+            UUID id = player.getUuid();
+            if (plugin.getRuntime().closedForReset()) {
+                player.getPacketHandler().disconnect(com.hypixel.hytale.server.core.Message.raw("Eternia is being reset for the next test. Please come back soon."));
+                return CompletableFuture.completedFuture(event);
+            }
+            try (var timing = stage("join inventory recovery", id)) {
+                plugin.getItemEscrow().recoverLoadedInventory(event.getHolder(), player);
+            } catch (RuntimeException failure) {
+                plugin.getLogger().atWarning().withCause(failure).log("Player inventory recovery failed");
+                return CompletableFuture.completedFuture(event);
+            }
+            if (!player.getPacketHandler().stillActive()) return CompletableFuture.completedFuture(event);
+            boolean hasPosition = event.getHolder().getComponent(TransformComponent.getComponentType()) != null;
+            Instant arrival = Instant.now();
+            return accounts.connect(id, player.getUsername(), player).thenCompose(account -> {
+                if (!player.getPacketHandler().stillActive()) return CompletableFuture.completedFuture(event);
+                if (hasPosition && resumesWhereLeft(account.lastDisconnect(), arrival))
+                    return CompletableFuture.completedFuture(event);
+                return selectLanding(event);
+            }).handle((done, failure) -> {
+                if (failure != null) {
+                    accounts.disconnect(id, player);
+                    plugin.getLogger().atWarning().withCause(failure).log("Could not finish login for %s", id);
+                    player.getPacketHandler().disconnect(com.hypixel.hytale.server.core.Message.raw("Your account could not be loaded. Please try again shortly."));
+                } else if (!player.getPacketHandler().stillActive()) {
+                    accounts.disconnect(id, player);
                 }
                 return event;
             });
@@ -82,15 +95,17 @@ public final class PlayerLifecycle implements AutoCloseable {
         plugin.getEventRegistry().registerGlobal(PlayerReadyEvent.class,event->{
             var ref=event.getPlayerRef();if(ref==null||!ref.isValid())return;var store=ref.getStore();
             var player=store.getComponent(ref,PlayerRef.getComponentType());if(player==null)return;
-            var world=store.getExternalData().getWorld();
             settle(ref,store,player.getUuid());
-            if(recoverOnReady.contains(player.getUuid()))store.getExternalData().getWorld().execute(()->{
-                if(!ref.isValid()||!recoverOnReady.remove(player.getUuid()))return;
-                try(var timing = stage("join ready recovery", player.getUuid())) { plugin.getItemEscrow().recoverLogin(ref,store,player); }
-                catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Player ready recovery failed");}
-            });
         });
-        plugin.getEventRegistry().registerGlobal(PlayerDisconnectEvent.class,event->{var player=event.getPlayerRef();plugin.getItemEscrow().forgetSession(player);com.hexvane.eterniamod.inventory.ui.NativeShopTravel.forget(player.getUuid());UUID id=player.getUuid();recoverOnReady.remove(id);resumeSaved.remove(id);latestSettle.remove(id);EntityArrivalBudget.SETTLING.remove(id);if(online.remove(id))plugin.getServices().accounts().recordDisconnect(id);});
+        plugin.getEventRegistry().registerGlobal(PlayerDisconnectEvent.class,event->{
+            var player=event.getPlayerRef();
+            UUID id=player.getUuid();
+            accounts.disconnect(id, player);
+            plugin.getItemEscrow().forgetSession(player);
+            com.hexvane.eterniamod.inventory.ui.NativeShopTravel.forget(id);
+            latestSettle.remove(id);
+            EntityArrivalBudget.SETTLING.remove(id);
+        });
         plugin.getEventRegistry().registerGlobal(StartWorldEvent.class,event->{
             var world=event.getWorld();
             // A new world's time settings stay blank until its first tick. A player who finishes joining before that (a
@@ -105,6 +120,22 @@ public final class PlayerLifecycle implements AutoCloseable {
             });
         });
     }
+    private CompletableFuture<PlayerConnectEvent> selectLanding(PlayerConnectEvent event) {
+        UUID id = event.getPlayerRef().getUuid();
+        var timing = stage("join landing selection (elapsed)", id);
+        return plugin.getTravel().joinLanding(id).orTimeout(15, TimeUnit.SECONDS).handle((landing, failure) -> {
+            timing.close();
+            if (failure != null) plugin.getLogger().atWarning().withCause(failure).log("Could not choose a join spot; the player keeps their saved position");
+            else if (landing != null) {
+                var holder = event.getHolder();
+                holder.ensureAndGetComponent(TransformComponent.getComponentType());
+                SpawnUtil.applyTransform(holder, landing.transform());
+                event.setWorld(landing.world());
+            }
+            return event;
+        });
+    }
+
     private interface Timing extends AutoCloseable { @Override void close(); }
 
     private Timing stage(String name, Object target) {
@@ -163,5 +194,9 @@ public final class PlayerLifecycle implements AutoCloseable {
     public static boolean resumesWhereLeft(Instant disconnect,Instant now) {
         return disconnect!=null&&!disconnect.isBefore(now.minus(RESUME_WINDOW));
     }
-    @Override public void close(){timer.shutdownNow();for(UUID id:online)plugin.getServices().accounts().recordDisconnect(id);online.clear();recoverOnReady.clear();}
+    @Override public void close() {
+        timer.shutdownNow();
+        try { accounts.close(); }
+        catch (IllegalStateException failure) { plugin.getLogger().atSevere().withCause(failure).log("Account writes did not drain at shutdown"); }
+    }
 }

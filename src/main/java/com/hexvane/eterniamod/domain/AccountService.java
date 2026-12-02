@@ -30,12 +30,14 @@ public final class AccountService extends DomainSupport {
         });
     }
 
-    public void recordDisconnect(UUID id) {
+    public void recordDisconnect(UUID id) { recordDisconnect(id, clock.instant()); }
+
+    public void recordDisconnect(UUID id, Instant departure) {
         store.transaction(tx -> {
             var r = row(tx, "account", id.toString());
             String started = r.value("sessionStarted");
             if (started.isEmpty() && !r.value("lastDisconnect").isEmpty()) return null;
-            Instant now = clock.instant();
+            Instant now = departure;
             long elapsed = started.isEmpty() ? 0 : Math.max(0, Duration.between(Instant.parse(started), now).getSeconds());
             long total = r.value("playSeconds").isEmpty() ? 0 : r.number("playSeconds");
             save(tx, r, "playSeconds", Math.addExact(total, elapsed), "lastDisconnect", now, "lastSeen", now, "sessionStarted", "");
