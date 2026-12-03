@@ -2,6 +2,8 @@
 
 ## [1.2.4] - Unreleased
 
+- The Renown tab now explains that a station's stars last until the production season ends.
+
 - In Collection, open Commands to send a message to another chat channel while keeping your usual channel selected.
 
 - Crown Store previews leave more room for other menu artwork while keeping their display size.

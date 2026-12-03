@@ -218,6 +218,7 @@ class ProductionMathTest {
         mine.placed = true;
         mine.world = "housing";
         mine.progress.level = 15;
+        mine.progress.renown = 2;
         mine.progress.oreRanks[1] = 12;
         mine.progress.oreValue[1] = 85;
         mine.progress.stockpile = 85;
@@ -236,6 +237,7 @@ class ProductionMathTest {
         assertEquals(plot.id, fresh.plot);
         assertEquals("housing", fresh.world);
         assertEquals(1, fresh.progress.level);
+        assertEquals(0, fresh.progress.renown);
         assertEquals(0, fresh.progress.lifetime);
         assertEquals(0, fresh.progress.stockpile);
         assertArrayEquals(new double[7], fresh.progress.oreValue, 0.0);

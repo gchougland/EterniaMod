@@ -273,10 +273,10 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             }
         } else if (tab.equals("Estate")) {
             title = "Renown";
-            note = "Rebuild this station to earn a lasting production boost.";
+            note = "Each Renown star boosts this station until the production season ends.";
             if (ProductionMath.canRebuild(r, s)) rows.add(new Row("Rebuild for Renown", "Back to level 1 for a star worth +" + Math.round(r.renownBonus() * 100)
-                + "% output for good. Tools, talents and the album stay.", "Rebuild", "Rebuild", true).icon("Ingredient_Bar_Gold"));
-            else rows.add(Row.plain("Renown", "From level " + r.renownLevel() + " the station can be rebuilt from level 1 for a lasting star.").icon("Ingredient_Bar_Gold"));
+                + "% output this season. Rebuilding keeps your tools, talents and album.", "Rebuild", "Rebuild", true).icon("Ingredient_Bar_Gold"));
+            else rows.add(Row.plain("Renown", "At level " + r.renownLevel() + ", rebuild from level 1 to earn a star.").icon("Ingredient_Bar_Gold"));
         } else {
             title = "Tools";
             note = handEnergyNote(s);
