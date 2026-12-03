@@ -25,7 +25,7 @@ final class PavingRegistry {
     record FileData(int version,Map<UUID,Operation> operations){}
     private static final Gson JSON=new GsonBuilder().setPrettyPrinting().create();
     private final Path file;private Map<UUID,Operation> operations=Map.of();private byte[] last;
-    private volatile List<Operation> pendingRoads=List.of();
+    private volatile Map<String,List<Operation>> pendingRoads=Map.of();
     PavingRegistry(Path directory)throws IOException {
         Files.createDirectories(directory);file=directory.resolve("operations.json");
         if(Files.exists(file)) {
@@ -37,17 +37,23 @@ final class PavingRegistry {
             }catch(RuntimeException e){throw new IOException("Paving journal could not load",e);}
         }
     }
-    private static List<Operation> pendingIn(Map<UUID,Operation> entries) {
-        return entries.values().stream().filter(op->op.state()==State.PENDING).toList();
+    private static Map<String,List<Operation>> pendingIn(Map<UUID,Operation> entries) {
+        var byWorld = new HashMap<String,List<Operation>>();
+        for (var operation : entries.values()) {
+            if (operation.state() == State.PENDING)
+                byWorld.computeIfAbsent(operation.world(), ignored -> new ArrayList<>()).add(operation);
+        }
+        byWorld.replaceAll((world, roads) -> List.copyOf(roads));
+        return Map.copyOf(byWorld);
     }
     List<PlotRect> protectedRects(String world) {
-        return pendingRoads.stream().filter(op->op.world().equals(world)).map(Operation::rect).toList();
+        return pendingRoads.getOrDefault(world,List.of()).stream().map(Operation::rect).toList();
     }
     boolean protectedColumn(String world,int x,int z,UUID writing) {
-        var roads=pendingRoads;
+        var roads=pendingRoads.getOrDefault(world,List.of());
         for(int i=0;i<roads.size();i++) {
             var op=roads.get(i);
-            if(op.world().equals(world) && !op.id().equals(writing) && op.rect().contains(x,z))return true;
+            if(!op.id().equals(writing) && op.rect().contains(x,z))return true;
         }
         return false;
     }

@@ -44,6 +44,21 @@ class PavingRegistryTest {
         assertThrows(IOException.class,()->registry.put(first.state(State.RESTORED)));
         assertTrue(registry.protectedColumn("hub",0,0,null));
     }
+    @Test void finishingOneRoadPreservesTheSameCoordinatesInAnotherWorld()throws Exception {
+        var registry = new PavingRegistry(temp);
+        var hub = operation();
+        var survival = new Operation(UUID.randomUUID(),hub.actor(),"survival",hub.rect(),hub.y(),
+            hub.before(),hub.after(),State.PENDING);
+        registry.put(hub);
+        registry.put(survival);
+        registry.put(hub.state(State.COMPLETE));
+        registry = new PavingRegistry(temp);
+        assertFalse(registry.protectedColumn("hub",0,0,null));
+        assertTrue(registry.protectedRects("hub").isEmpty());
+        assertTrue(registry.protectedColumn("survival",0,0,hub.id()));
+        assertFalse(registry.protectedColumn("survival",0,0,survival.id()));
+        assertEquals(List.of(survival.rect()),registry.protectedRects("survival"));
+    }
     @Test void refusesChangedIdentityAndOutOfBandJournalEdit()throws Exception {
         var op=operation();var registry=new PavingRegistry(temp);registry.put(op);
         var moved=new Operation(op.id(),op.actor(),op.world(),new PlotRect(1,0,4,16),op.y(),op.before(),op.after(),State.COMPLETE);
