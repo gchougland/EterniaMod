@@ -35,6 +35,7 @@ public final class ActivityBootstrap implements AutoCloseable {
     private final EterniaModPlugin plugin;
     private final Settings settings;
     private final QuestToasts questToasts;
+    private final RecentPlacements placements;
     private final PinnedQuestHud.Tracker pinnedQuests = new PinnedQuestHud.Tracker();
     private final ConcurrentMap<UUID,Settings> localTrials=new ConcurrentHashMap<>();
     private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor(r->{var t=new Thread(r,"eternia-activity-outbox");t.setDaemon(true);return t;});
@@ -48,6 +49,7 @@ public final class ActivityBootstrap implements AutoCloseable {
     public ActivityBootstrap(EterniaModPlugin plugin,EterniaServices services,Settings settings){
         this.plugin=plugin;this.services=Objects.requireNonNull(services);this.settings=Objects.requireNonNull(settings);active=this;
         questToasts=new QuestToasts(services);
+        placements = new RecentPlacements(4096, services.activitySources()::markPlayerPlacement);
         var registry=plugin.getEntityStoreRegistry();registry.registerSystem(new Placement());registry.registerSystem(new Mining());registry.registerSystem(new Kills());
         plugin.getCodecRegistry(Interaction.CODEC).register("EterniaHarvestCrop",EterniaHarvestCrop.class,EterniaHarvestCrop.CODEC);
         plugin.getCodecRegistry(com.hypixel.hytale.server.core.asset.type.blocktype.config.farming.FarmingStageData.CODEC).register("EterniaAwaitHarvest",EterniaAwaitHarvestStage.class,EterniaAwaitHarvestStage.CODEC);
@@ -105,7 +107,7 @@ public final class ActivityBootstrap implements AutoCloseable {
         public void handle(int index,ArchetypeChunk<EntityStore> chunk,Store<EntityStore> store,CommandBuffer<EntityStore> buffer,PlaceBlockEvent event){
             World world=store.getExternalData().getWorld();if(!enabled(world)||event.isCancelled())return;
             // A synchronous durable deny marker is required before native mutation; DB failure cancels placement.
-            try{services.activitySources().markPlayerPlacement(block(world,event.getTargetBlock()));}catch(RuntimeException e){event.setCancelled(true);LOG.warning("Placement cancelled because source provenance could not persist");}
+            try{placements.mark(block(world,event.getTargetBlock()));}catch(RuntimeException e){event.setCancelled(true);LOG.warning("Placement cancelled because source provenance could not persist");}
         }
     }
     private final class Mining extends EntityEventSystem<EntityStore,BreakBlockEvent>{

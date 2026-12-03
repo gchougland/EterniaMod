@@ -2,6 +2,8 @@
 
 ## [1.2.4] - Unreleased
 
+- Replacing a block in a recently built spot in an adventure world skips the wait to record that spot again.
+
 - Adventure crop harvests now give you the crop while your quest credit is saved in the background.
 
 - Use the terrain brush in your Home menu to raise or lower a patch of soil on your plot.
