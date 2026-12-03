@@ -24,6 +24,7 @@ import com.hypixel.hytale.server.core.entity.nameplate.Nameplate;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
 import com.hypixel.hytale.server.core.event.events.player.RemovedPlayerFromWorldEvent;
 import com.hypixel.hytale.server.core.modules.entity.component.HeadRotation;
+import com.hypixel.hytale.server.core.modules.entity.component.Intangible;
 import com.hypixel.hytale.server.core.modules.entity.component.ModelComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.modules.entity.tracker.EntityTrackerSystems;
@@ -218,6 +219,11 @@ public final class NameplateRuntime {
         var shown = reconcile(wearer, store, new Shown(wearer, List.of(), List.of()), lines);
         try {
             var original = shown.anchors().getFirst();
+            var collisionQuery = new com.hypixel.hytale.server.core.modules.collision.TangiableEntitySpatialSystem(
+                com.hypixel.hytale.server.core.modules.collision.CollisionModule.get().getTangibleEntitySpatialResourceType()).getQuery();
+            if (store.getComponent(original.ref(), Intangible.getComponentType()) == null
+                    || collisionQuery.test(store.getArchetype(original.ref())))
+                throw new IllegalStateException("Nameplate can intercept projectiles");
             int[] anchorStyles = store.getComponent(original.ref(), UIComponentList.getComponentType()).getComponentIds();
             if (anchorStyles.length != 1 || anchorStyles[0] != EntityUIComponent.getAssetMap().getIndex(original.line().style()))
                 throw new IllegalStateException("Nameplate lost its private text style");
@@ -277,6 +283,7 @@ public final class NameplateRuntime {
         {
             float height = height(line);
             var holder = EntityStore.REGISTRY.newHolder();
+            holder.ensureComponent(Intangible.getComponentType());
             holder.addComponent(NetworkId.getComponentType(), new NetworkId(store.getExternalData().takeNextNetworkId()));
             holder.addComponent(EntityStore.REGISTRY.getNonSerializedComponentType(), NonSerialized.get());
             holder.addComponent(TransformComponent.getComponentType(), new TransformComponent(new Vector3d(at.x, at.y + height, at.z), new Rotation3f()));

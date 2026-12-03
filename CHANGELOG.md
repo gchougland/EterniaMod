@@ -2,7 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
-- Your own nameplate is now hidden from your view so it cannot get in the way when you aim overhead.
+- You can aim, move, and shoot through player nameplates.
 
 ## [1.2.4] - 12/3/2026
 
