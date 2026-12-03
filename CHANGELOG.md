@@ -39,7 +39,7 @@
 - Bunny, Mouse, and Squirrel are free starter pets. Choose **Pets** in your Collection to summon one.
 - Use `/mount` to ride your equipped Collection mount in the Hub or a housing world. Regular mounts still work in adventure worlds.
 - You are safe from damage in the Hub and housing worlds. Beds in housing worlds are decorative. You cannot sleep in them or set your respawn point there.
-- The town map marks the nine main destinations and the World Portal. Prowl’s Hub tour follows a shorter route back to him. Scroll through his welcome tips to find your free items and choose your first house hexagon.
+- The Hub map shows one custom icon for each townsperson. Prowl’s Hub tour follows a shorter route back to him. Scroll through his welcome tips to find your free items and choose your first house hexagon.
 - In newly built towns, the six central desk attendants stand closer to their counters. Bramble has a wooden platform with a step.
 - The goblin gate in the Forgotten Temple now opens even if the generator was repaired earlier.
 - Adventure loot chests give each player their own loot. Chests you place yourself stay shared, and you can break them.

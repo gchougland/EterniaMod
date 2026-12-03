@@ -36,10 +36,9 @@ public final class ManagedHubServices implements AutoCloseable {
     private static volatile ManagedHubServices active;
     private final EterniaModPlugin plugin;
     private final ManagedHubRegistry registry;
-    private final TownLandmarks landmarks;
     private volatile boolean closed;
     private static final int BLOCK_FLAGS=SetBlockSettings.NO_SET_FILLER|SetBlockSettings.NO_BREAK_FILLER|SetBlockSettings.NO_UPDATE_STATE|SetBlockSettings.NO_SEND_PARTICLES|SetBlockSettings.NO_DROP_ITEMS|SetBlockSettings.NO_FIRE_ON_BREAK;
-    private ManagedHubServices(EterniaModPlugin plugin)throws IOException{this.plugin=plugin;landmarks=new TownLandmarks(com.hexvane.eterniamod.town.TownPlan.load());registry=new ManagedHubRegistry(plugin.getDataDirectory().resolve("managed-hub-services"));}
+    private ManagedHubServices(EterniaModPlugin plugin)throws IOException{this.plugin=plugin;registry=new ManagedHubRegistry(plugin.getDataDirectory().resolve("managed-hub-services"));}
     public static ManagedHubServices register(EterniaModPlugin plugin)throws IOException{
         ManagedNpcTag.TYPE=plugin.getEntityStoreRegistry().registerComponent(ManagedNpcTag.class,"EterniaManagedServiceNPC",ManagedNpcTag.CODEC);
         ManagedPortalTag.TYPE=plugin.getChunkStoreRegistry().registerComponent(ManagedPortalTag.class,"EterniaManagedPortal",ManagedPortalTag.CODEC);
@@ -71,29 +70,15 @@ public final class ManagedHubServices implements AutoCloseable {
         world.getWorldMapManager().addMarkerProvider("eterniaHubServices", (current, player, collector) -> {
             var service = active;
             if (service == null || service.closed) return;
-            for (var entry : service.registry.activeServices(current.getName())) {
+            for (var entry : service.registry.activeNpcs(current.getName())) {
                 var pose = entry.pose();
-                boolean portal = entry.kind() == Kind.PORTAL;
-                String icon = portal ? "Portal.png" : entry.role() + ".png";
+                String icon = entry.role() + ".png";
                 var at = new com.hypixel.hytale.math.vector.Transform(
                     new Vector3d(pose.x() + 0.5, pose.y() + 2.5, pose.z() + 0.5), new Rotation3f());
                 var marker = new com.hypixel.hytale.server.core.universe.world.worldmap.markers.MapMarkerBuilder(
-                    (portal ? "EterniaHubPortal-" : "EterniaHubNpc-") + entry.id(), icon, at).withCustomName(entry.name()).withCompassImage(icon).build();
+                    "EterniaHubNpc-" + entry.id(), icon, at).withCustomName(entry.name()).withCompassImage(icon).build();
                 collector.addIgnoreViewDistance(marker);
             }
-            service.plugin.getInfrastructure().world(current.getName()).ifPresent(plan -> {
-                var area = plan.areas().get("eternia-town");
-                if (area == null || !service.landmarks.matches(area.rect())) return;
-                var rect = area.rect();
-                double y = plan.arrival() == null ? 0 : plan.arrival().y();
-                for (var place : service.landmarks.places) {
-                    var at = new com.hypixel.hytale.math.vector.Transform(
-                        new Vector3d(rect.x() + place.x() + 0.5, y, rect.z() + place.z() + 0.5), new Rotation3f());
-                    var marker = new com.hypixel.hytale.server.core.universe.world.worldmap.markers.MapMarkerBuilder(
-                        "EterniaTown-" + place.x() + "-" + place.z(), place.icon(), at).withCustomName(place.name()).build();
-                    collector.addIgnoreViewDistance(marker);
-                }
-            });
         });
     }
     public static boolean intersectsManaged(String world,PlotRect rectangle){var service=active;return service!=null&&service.registry.entries().stream().filter(e->e.live()&&e.world().equals(world)).flatMap(e->e.footprints().stream()).anyMatch(r->r.overlaps(rectangle));}
@@ -289,7 +274,7 @@ public final class ManagedHubServices implements AutoCloseable {
         universe.getUniverseReady().join();
         var world=java.util.Objects.requireNonNull(universe.getWorld("default"));
         var service=require(plugin);
-        var entries=service.registry.activeServices(world.getName()).stream().filter(e->e.kind()==Kind.NPC).toList();
+        var entries=service.registry.activeNpcs(world.getName());
         if(entries.isEmpty() || !entries.stream().map(Entry::id).toList().containsAll(missing)) throw new IllegalArgumentException("Recovery list differs from the copied registry");
         for(var entry:entries){
             var p=entry.pose();
