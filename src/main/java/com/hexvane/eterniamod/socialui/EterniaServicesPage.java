@@ -265,7 +265,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     /** Titles have no pictures of their own, so they show as a list in their chat colours instead of cards. */
     private boolean titleList(){return section==Section.COLLECTION&&mode.equals("titles");}
     /** Rows shown at once. The rules, inventories and collection grids show everything in one scrolling list. */
-    private int visiblePageSize(){if(section==Section.RULES)return Math.max(PAGE_SIZE,view.rows.size());return (section==Section.COLLECTION||section==Section.HOUSING)&&(mode.equals("inventory")||collectionGrid()||titleList())?Math.max(PAGE_SIZE,view.rows.size()):PAGE_SIZE;}
+    private int visiblePageSize(){if(section==Section.RULES || section==Section.GREETER)return Math.max(PAGE_SIZE,view.rows.size());return (section==Section.COLLECTION||section==Section.HOUSING)&&(mode.equals("inventory")||collectionGrid()||titleList())?Math.max(PAGE_SIZE,view.rows.size()):PAGE_SIZE;}
 
     private String layout(){if(section==Section.HOUSING&&desk==Desk.JOURNAL)return "ServicesCollection";return switch(section){case GREETER,HOUSING,WORLDS,COMING_SOON->"ServicesOverview";case GUILD->"ServicesRoster";case MAIL->"ServicesMail";case SEASON->"ServicesSeason";case COLLECTION->"ServicesCollection";default->"ServicesDirectory";};}
     private List<Tab> tabs(){return switch(section){
@@ -794,15 +794,15 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (request.home) return deskView(request.desk);
         return switch (request.section) {
             case GREETER -> new View("Welcome to Eternia", "I'm Prowl. Build a home, find your people, and explore at your own pace.", List.of(
-                Row.info("Use the World Portal in the Hub to travel to the housing world. Type /e claim to open the Claim Map. Choose Find open land to select an available roadside hexagon, or pick a green one yourself. Choose Claim this plot, then Yes, claim it. Your first house hexagon is free."),
-                Row.info("Type /home to return to your plot. Stand inside your house hexagon and press O to open your Journal. Choose Home, then Houses. On your starter house, choose Place to see a preview."),
+                Row.info("Your first plot, house hexagon and one plot move are free."),
+                Row.info("You can choose from several free houses and props. Open your Journal to browse your Collection."),
+                Row.info("Take the World Portal to the housing world and type /e claim. Pick a green house hexagon near another player's house or beside a road. Choose Claim this plot, then Yes, claim it."),
+                Row.info("Type /home to reach your plot. Stand inside your house hexagon and open your Journal. Choose Home, then Houses. Choose Place on a starter house to see its preview."),
                 Row.info("Use the arrows to position your house and rotate it to face the road. Choose Place when you are happy with the preview. If you choose Walk around, press your Journal key (default O) or type /e housing to reopen the placement controls."),
                 Row.info("For your free production hexagon, open Home and choose Add a hexagon. Pick a green hexagon beside your plot. Choose Add production hexagon, then Yes, add it."),
                 Row.info("Stand on your production hexagon. Open Home, choose Production stations, then choose Place on the Crop Plot to pick it up. Aim at the ground so the whole preview fits inside the hexagon. Use the control marked Place it to set it down."),
-                Row.info("Your starter house, mailbox and first plot move are free."),
                 Row.info("Your personal plot is yours. Talk to Torren Ironbough about claiming a separate estate for your guild."),
                 Row.info("Select a Season Pass and earn progress through normal play. Old seasons never expire."),
-                Row.info("Bramble Hearthleaf helps with plots and homes. Torren Ironbough handles guilds. Nima Quicktail runs the market. Varek Dawnmantle keeps the Season Passes at the Gatehouse."),
                 Row.info("Press O any time to open your Journal: guild, quests, seasons and your collection. Read mail at the mailbox on your plot.")),
                 noFields(), buttons("Starter toolkit", "intro_toolkit", "", "", "", ""), null);
             case HOUSING -> {
