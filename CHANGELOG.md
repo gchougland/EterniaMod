@@ -2,115 +2,49 @@
 
 ## [1.2.4] - Unreleased
 
-- Open the Trees folder in Decorations for free apple, beech, camphor, and palm trees. Place as many copies as fit on your plot.
+### Housing and decorating
 
-- Open chat and click the cog to choose small, medium, or large text. Keep the latest five messages visible or hide them after 5, 9, or 30 seconds. Your choices carry across logins.
+- Open **Decorations → Trees** for free apple, beech, camphor, and palm trees. Place as many copies as fit on your plot. Furniture sets work the same way. Open a set to choose a piece.
+- Open the terrain brush from Home or from Materials in your Collection to raise or lower the ground from above. The ring shows your brush size. Middle click to resize. Press your first ability key (Q by default) to put the brush away.
+- Choose grass, dirt, sand, gravel, or cobblestone by its block icon in Materials. Drag the painting pail across your plot to cover uneven ground, or choose **Cut grass** to trim grass blades. The controls appear on screen while you paint. Your house and decorations stay in place.
+- When trees are cleared for a new claim, their fruit and moss go with them.
+- House and decoration previews show where each item will land, including the height of the Log Cabin. Press Esc to walk around a house preview. Press your Journal key (O by default) or type `/e housing` to reopen the controls.
+- Equip the Packaging Wand to see how to move a decoration or pack it away.
+- Claim personal and guild land on the hexagon map in a housing world. Before buying a hexagon, check whether it is for housing or production and confirm the price in Crowns. Purchases are final.
+- If you cannot use a plot name, the reason appears just below it.
+- When staff pack up a housing world, you can place your personal or guild plot in another housing world for free.
 
-- Craft a metal Trash Can at the workbench. Its lid opens with a sound and stays open while in use. Each player has their own tray. Items left in your tray are destroyed when you close it.
+### Chat, Journal, and quests
 
-- Reopening the Journal returns to your last page until you sign out.
-- Claiming land clears fruit and moss attached to trees that are removed.
+- Open chat and click the cog to choose small, medium, or large text. Keep the latest five messages on screen, or hide them after 5, 9, or 30 seconds. Chat remembers your choices next time you sign in.
+- To send one message to a different channel, open **Collection → Commands**. Your usual channel stays selected.
+- All ten Journal tabs are visible, including in the Crown Store. Reopening the Journal takes you back to your last page until you sign out.
+- The Quest journal fits more quests on each page. Pin quests individually or choose **Pin all**. Smaller trackers show season progress and the Hub visits you have left. Use **Show quests on screen** to hide or bring back the tracker.
+- Picking or breaking ripe crops in adventure worlds counts toward harvest quests, including Pumpkin Patch.
+- Leaderboards show their title above the scores and say whether they rank players or plots. Rank numbers are easier to read. Production boards explain title rewards, ties, and guild prizes.
 
-- The town map marks the nine main destinations and the World Portal.
-- Choose grass, dirt, sand, gravel, or cobblestone by its block icon, or use Cut grass to trim blades. Painting follows uneven ground, including ground you have raised or lowered.
+### Production
 
-- The Forgotten Temple goblin gate opens when its generator has already been repaired.
+- Mines start with copper. If you already had stone or stone upgrades, they carry over to copper. In the Mine Shaft, point at an ore to highlight it and click to select it. You’ll hear a click and see your choice marked in gold.
+- Earn Silver Coins from mines and farms to upgrade each station. Higher tier materials pay more. Seals and plotwide Estate bonuses have been retired.
+- Energy for harvesting by hand refills over eight hours. Upgrade a station to gather more, work faster, or use less energy.
+- A full station keeps collecting. Upgrade its storage for a chance at a bigger collection bonus. Mine and farm tools can go past rank 10, with smaller boosts and higher Silver Coin costs at later ranks.
+- Find the Crop Plot and Mine Shaft under **Production stations** in Home or Collection. Shared stations are under **Guild stations** in Home.
+- Check station progress in the Production journal. Show it on screen all the time, only when a station is full, or never. Visit the station to choose talents or buy upgrades.
+- The Renown tab explains when your station’s stars expire. They last until the end of the production season.
 
-- Staff can pack a housing world's personal and guild plots so owners can place them in another housing world for free.
+### Around Eternia
 
-- Use /mount to ride your equipped Collection mount in the Hub or a housing world. Regular mounts still work in adventure worlds.
-
-- Signing in now checks your free starter houses and decorations together.
-
-- Mining and building now check for unfinished road work only in your current world.
-
-- If a plot name cannot be saved, the reason now stands out below the name field.
-
-- Production leaderboards show which title each profession awards and how ties and guild prizes work.
-
-- Leaderboard rows have more space on the left so rank numbers stay visible.
-
-- The Renown tab now explains that a station's stars last until the production season ends.
-
-- In Collection, open Commands to send a message to another chat channel while keeping your usual channel selected.
-
-- Crown Store previews leave more room for other menu artwork while keeping their display size.
-
-- Holding the Packaging Wand shows which controls move a decoration and which pack it away.
-
-- Replacing a block in a recently built spot in an adventure world skips the wait to record that spot again.
-
-- Picking or breaking ripe crops in adventure worlds now counts toward harvest quests, including Pumpkin Patch.
-
-- Beds in housing worlds are decoration only. They no longer let you sleep or set a respawn point.
-
-- Players no longer take damage in the Hub or housing worlds.
-
-- Storing items and attaching them to mail now lets the world keep running while your deposit is saved.
-
-- Open the terrain brush from Home or Collection Materials to raise or lower ground from above. A moving ring shows your brush size. Middle click to resize and press your first ability key (Q by default) to finish.
-
-- Choose a material from your Collection and drag to paint your plot. You carry a painting pail, with controls on your HUD. Houses and decorations stay in place.
-
-- Adventure loot chests give each player their own loot. Chests you place stay shared and can be broken.
-
-- Mines start with copper. Existing stone and its upgrades carry over to copper. Select an ore to upgrade its output.
-
-### Added
-
-- Hand harvest energy refills over eight hours. Upgrade your station to gather more, work faster, or spend less energy.
-
-- Full production stations keep collecting. Upgrade storage for a chance at a bigger collection bonus.
-
-- Mine and farm tools can advance past rank 10. Later ranks cost more Silver Coins and give smaller boosts.
-
-- Earn Silver Coins from mines and farms to upgrade each station. Higher tier materials pay more.
-
-- Open a furniture set in Decorations and choose any piece. Vanilla furniture is free and you can place as many pieces as fit on your plot.
-
-- Bunny, Mouse and Squirrel are free starter pets. Open your Collection and choose Pets to summon one.
-
-### Changed
-
-- Retired Seals and plot wide Estate bonuses. Production upgrades now belong to each station.
-
-- In newly built towns, the six central desk attendants stand closer to their counters. Bramble stands on a wooden platform with a step.
-
-- Use Pin all in the Quest journal or pick quests individually. Compact trackers show your season progress and remaining Hub visits. Use Show quests on screen to hide or restore the tracker.
-
-- The Hub tour visits the town desks in a shorter loop and ends back at Prowl.
-
-- The Quest journal fits more quests on each page and shows which entries you are viewing.
-
-- Scroll through Prowl's welcome tips to see what is free and how to choose your first house hexagon.
-
-- Press Esc while placing a house to walk around the preview. Press your Journal key (default O) or type `/e housing` to reopen the controls.
-
-- In the Production journal, choose whether station progress appears always, only when a station is full, or never.
-
-- Check production progress from the Journal. Visit the station itself to choose talents or buy upgrades.
-
-- Find the Crop Plot and Mine Shaft under Production stations in Home or Collection. Shared stations appear under Guild stations in Home.
-
-- The claim map shows the Crown cost before you buy. Adding a hexagon uses the house or production role and price you confirmed.
-
-- Housing hexagon purchases are final for personal plots and guild estates.
-
-- Each leaderboard now displays its title above the scores and shows whether it ranks players or plots.
-
-- Ore buttons in the Mine Shaft highlight when hovered, click when pressed, and mark the selected ore in gold.
-
-### Fixed
-
-- All ten Journal tabs now share a larger row, including in the Crown Store. Pages load when opened.
-
-- House and decoration previews line up with where you place them, including the height of the Log Cabin.
-
-- Mining a block that earns quest or season progress no longer makes other players wait for that progress to save.
-
-- Personal plots and guild estates use the hexagon map. Home and Guild estate only offer land selection in housing worlds.
-
-- The watering can now tips its spout toward the crops when watering a crop plot.
+- Craft a metal Trash Can at the workbench. Its lid opens with a sound and stays open while someone is using it. Each player has a separate tray. Closing yours destroys the items you left inside.
+- Bunny, Mouse, and Squirrel are free starter pets. Choose **Pets** in your Collection to summon one.
+- Use `/mount` to ride your equipped Collection mount in the Hub or a housing world. Regular mounts still work in adventure worlds.
+- You are safe from damage in the Hub and housing worlds. Beds in housing worlds are decorative. You cannot sleep in them or set your respawn point there.
+- The town map marks the nine main destinations and the World Portal. Prowl’s Hub tour follows a shorter route back to him. Scroll through his welcome tips to find your free items and choose your first house hexagon.
+- In newly built towns, the six central desk attendants stand closer to their counters. Bramble has a wooden platform with a step.
+- The goblin gate in the Forgotten Temple now opens even if the generator was repaired earlier.
+- Adventure loot chests give each player their own loot. Chests you place yourself stay shared, and you can break them.
+- Other players can keep playing while you store items, attach them to mail, or earn quest or season progress from mining.
+- The watering can tips toward the crops when you water a Crop Plot.
 
 ## [1.2.3] - 12/02/2026
 
