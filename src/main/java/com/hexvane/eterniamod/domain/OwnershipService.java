@@ -24,6 +24,16 @@ public final class OwnershipService extends DomainSupport {
     }
     public boolean ownsWaygateNow(Owner owner){return waygates.apply(owner.key()).stream().anyMatch(this::usable);}
     public Grant grant(GrantRequest request) { return store.transaction(tx->grantIn(tx,request)); }
+    /** Fetch existing receipts and grants together, then apply the usual receipt and ownership checks. */
+    public void grantAll(List<GrantRequest> requests) {
+        store.transaction(tx -> {
+            var keys = requests.stream().map(request -> key(request.receipt())).toList();
+            var existing = tx.findAll("grant_receipt", keys);
+            tx.findAll("grant", existing.keySet());
+            for (var request : requests) grantIn(tx, request);
+            return null;
+        });
+    }
     public Grant grantCreatorTitle(UUID player) {
         Owner owner = Owner.player(player);
         return store.transaction(tx -> {

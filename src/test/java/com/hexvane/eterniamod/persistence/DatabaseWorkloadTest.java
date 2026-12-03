@@ -8,17 +8,41 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DatabaseWorkloadTest {
-    @Test void returningPlayersKeepTheirSelectedSeasonWithoutLoadingEveryPassOrCheckingPaidGrants() {
-        var calls=new ArrayList<String>();
-        var db=new InMemoryStore();
-        var services=new EterniaServices(new TransactionalStore(){
+    private static EterniaServices recordingServices(InMemoryStore db,List<String> calls) {
+        return new EterniaServices(new TransactionalStore(){
             public <T>T transaction(Function<Transaction,T> work){return db.transaction(tx->work.apply(new Transaction(){
                 public Optional<Row> find(String ns,String key){calls.add("find "+ns);return tx.find(ns,key);}
+                public Map<String,Row> findAll(String ns,Collection<String> keys){calls.add("batch "+ns);return tx.findAll(ns,keys);}
                 public List<Row> scan(String ns){calls.add("scan "+ns);return tx.scan(ns);}
                 public Optional<String> firstKey(String ns){calls.add("first "+ns);return tx.firstKey(ns);}
                 public Row save(String ns,String key,long rev,Map<String,String> fields){calls.add("save "+ns);return tx.save(ns,key,rev,fields);}
             }));}
         });
+    }
+    @Test void returningPlayersCheckStarterFurnitureWithTwoBulkReads() {
+        var calls = new ArrayList<String>();
+        var services = recordingServices(new InMemoryStore(), calls);
+        var owner = Owner.player(UUID.randomUUID());
+        var grants = services.starters().free().stream().map(content -> new OwnershipService.GrantRequest(
+            "starter-v1:"+owner.key()+":"+content, owner, content,
+            content.startsWith("eternia:house/") ? OwnershipService.Kind.UNLOCK : OwnershipService.Kind.QUANTITY, 1, null)).toList();
+        services.ownership().grantAll(grants);
+        calls.clear();
+        services.ownership().grantAll(grants);
+        assertEquals(List.of("batch grant_receipt", "batch grant"), calls);
+        assertEquals(1, services.ownership().available(owner,"eternia:prop/village_table"));
+        var first = grants.getFirst();
+        var conflict = new OwnershipService.GrantRequest(first.receipt(),owner,"eternia:prop/other",first.kind(),1,null);
+        var fresh = new OwnershipService.GrantRequest("new",owner,"eternia:prop/new",OwnershipService.Kind.QUANTITY,1,null);
+        assertThrows(DomainException.class, () -> services.ownership().grantAll(List.of(fresh, conflict)));
+        assertEquals(0, services.ownership().available(owner,fresh.contentId()));
+        services.ownership().grantAll(List.of(first, fresh));
+        assertEquals(1, services.ownership().available(owner,fresh.contentId()));
+    }
+    @Test void returningPlayersKeepTheirSelectedSeasonWithoutLoadingEveryPassOrCheckingPaidGrants() {
+        var calls=new ArrayList<String>();
+        var db=new InMemoryStore();
+        var services=recordingServices(db,calls);
         UUID actor=UUID.randomUUID();String account=actor.toString();
         services.accounts().recordAuthenticatedLogin(actor,"Traveler");
         services.seasons().ensureSelected(actor);

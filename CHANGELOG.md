@@ -2,6 +2,8 @@
 
 ## [1.2.4] - Unreleased
 
+- Signing in now checks your free starter houses and decorations together.
+
 - Mining and building now check for unfinished road work only in your current world.
 
 - If a plot name cannot be saved, the reason now stands out below the name field.

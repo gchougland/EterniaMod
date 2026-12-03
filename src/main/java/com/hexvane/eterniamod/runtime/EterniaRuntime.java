@@ -66,7 +66,9 @@ public final class EterniaRuntime implements AutoCloseable {
         grant(owner,"eternia:service/mailbox",OwnershipService.Kind.UNLOCK);
         // Free starter houses and decorations, chosen in the admin starter and shop menu. A newly added one reaches
         // existing players the next time they join.
-        for(String content:services.starters().free())grant(owner,content,content.startsWith("eternia:house/")?OwnershipService.Kind.UNLOCK:OwnershipService.Kind.QUANTITY);
+        var starterItems = services.starters().free().stream().map(content -> starterGrant(owner, content,
+            content.startsWith("eternia:house/") ? OwnershipService.Kind.UNLOCK : OwnershipService.Kind.QUANTITY)).toList();
+        services.ownership().grantAll(starterItems);
         // Every player starts with a mailbox for their plot: mail is read and sent only there.
         grant(owner,"eternia:prop/qa_mailbox",OwnershipService.Kind.QUANTITY);
         // And a Crown Store Kiosk, free like the mailbox; the Crown Store itself is also a Journal tab.
@@ -87,7 +89,10 @@ public final class EterniaRuntime implements AutoCloseable {
         return account;
     }
     private void grant(Owner owner,String content,OwnershipService.Kind kind) {
-        services.ownership().grant(new OwnershipService.GrantRequest("starter-v1:"+owner.key()+":"+content,owner,content,kind,1,null));
+        services.ownership().grant(starterGrant(owner,content,kind));
+    }
+    private static OwnershipService.GrantRequest starterGrant(Owner owner,String content,OwnershipService.Kind kind) {
+        return new OwnershipService.GrantRequest("starter-v1:"+owner.key()+":"+content,owner,content,kind,1,null);
     }
     public void welcomeGuild(UUID guild) {services.batch(()->{welcomeGuildInBatch(guild);return null;});}
     private void welcomeGuildInBatch(UUID guild) {
