@@ -2,6 +2,9 @@
 
 ## [1.2.4] - Unreleased
 
+- The town map marks the nine main destinations.
+- Paint with grass, dirt, sand, gravel or cobblestone, or choose Cut grass to trim blades. Middle click cycles brush sizes without switching tools.
+
 - The Forgotten Temple goblin gate opens when its generator has already been repaired.
 
 - Staff can pack a housing world's personal and guild plots so owners can place them in another housing world for free.

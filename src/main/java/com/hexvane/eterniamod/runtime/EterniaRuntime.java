@@ -74,7 +74,7 @@ public final class EterniaRuntime implements AutoCloseable {
         // And a Crown Store Kiosk, free like the mailbox; the Crown Store itself is also a Journal tab.
         grant(owner,"eternia:prop/qa_crown_kiosk",OwnershipService.Kind.QUANTITY);
         grant(owner,"eternia:palette/cut_stone",OwnershipService.Kind.UNLOCK);
-        grant(owner,"eternia:path/cobblestone",OwnershipService.Kind.UNLOCK);
+        grantGroundMaterials(owner);
         // Staff rank titles follow the player's permission groups, so a new or removed Admin, Mod or Builder sees it here.
         if(com.hypixel.hytale.server.core.permissions.PermissionsModule.get()!=null)com.hexvane.eterniamod.ranks.RankPermissions.syncTitles(services,player);
         var settings=playtest;
@@ -88,6 +88,10 @@ public final class EterniaRuntime implements AutoCloseable {
         services.guilds().membership(player).ifPresent(m -> grant(Owner.guild(m.guildId()),"eternia:house/starter_guild_hall",OwnershipService.Kind.UNLOCK));
         return account;
     }
+    private void grantGroundMaterials(Owner owner) {
+        services.ownership().grantAll(java.util.List.of("cobblestone","grass","dirt","sand","gravel").stream()
+            .map(id -> starterGrant(owner,"eternia:path/" + id,OwnershipService.Kind.UNLOCK)).toList());
+    }
     private void grant(Owner owner,String content,OwnershipService.Kind kind) {
         services.ownership().grant(starterGrant(owner,content,kind));
     }
@@ -100,7 +104,7 @@ public final class EterniaRuntime implements AutoCloseable {
         Owner owner=Owner.guild(guild);
         grant(owner,"eternia:house/starter_guild_hall",OwnershipService.Kind.UNLOCK);
         grant(owner,"eternia:house/founders_hall",OwnershipService.Kind.UNLOCK);
-        grant(owner,"eternia:path/cobblestone",OwnershipService.Kind.UNLOCK);
+        grantGroundMaterials(owner);
         grant(owner,HousingService.MOVE_CREDIT,OwnershipService.Kind.QUANTITY);
         grant(owner,"eternia:service/mailbox",OwnershipService.Kind.UNLOCK);
     }

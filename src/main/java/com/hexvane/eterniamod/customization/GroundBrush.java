@@ -8,6 +8,10 @@ import com.hexvane.eterniamod.placement.PropWork;
 import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
+import com.hypixel.hytale.protocol.InteractionType;
+import com.hypixel.hytale.protocol.packets.interaction.SyncInteractionChain;
+import com.hypixel.hytale.protocol.packets.interaction.SyncInteractionChains;
+import com.hypixel.hytale.protocol.packets.interaction.CancelInteractionChain;
 import com.hypixel.hytale.protocol.MouseButtonState;
 import com.hypixel.hytale.protocol.MouseButtonType;
 import com.hypixel.hytale.protocol.packets.interface_.Page;
@@ -32,22 +36,35 @@ final class GroundBrush {
     private final UUID plot;
     private final PlayerRef player;
     private final CustomizationCatalog.PathStyle material;
+    private final boolean cutGrass;
+    private int width = 1;
+    private static com.hypixel.hytale.server.core.io.adapter.PacketFilter inputFilter;
     private MouseButtonType held;
     private boolean working;
     private boolean finishing;
     private Vector3i lastTarget;
 
-    private GroundBrush(World world,UUID plot,PlayerRef player,CustomizationCatalog.PathStyle material) {
-        this.world=world; this.plot=plot; this.player=player; this.material=material;
+    private GroundBrush(World world,UUID plot,PlayerRef player,CustomizationCatalog.PathStyle material,boolean cutGrass) {
+        this.cutGrass=cutGrass; this.world=world; this.plot=plot; this.player=player; this.material=material;
     }
 
     static void register(EterniaModPlugin plugin) {
+        inputFilter=com.hypixel.hytale.server.core.io.adapter.PacketAdapters.registerInbound(
+            (com.hypixel.hytale.server.core.io.adapter.PlayerPacketFilter)(player,packet) -> {
+                if (!active.containsKey(player.getUuid()) || !(packet instanceof SyncInteractionChains chains)) return false;
+                return filterItemClicks(chains,update -> player.getPacketHandler().writeNoCache(
+                    new CancelInteractionChain(update.chainId,update.forkedId)));
+            });
         var events=plugin.getEventRegistry();
         events.register(PlayerMouseButtonEvent.class,event -> {
             var brush=active.get(event.getPlayerRefComponent().getUuid());
             if(brush==null || brush.finishing || !brush.inWorld(event.getPlayerRef())) return;
             event.setCancelled(true);
             var button=event.getMouseButton();
+            if((brush.material!=null || brush.cutGrass) && button.mouseButtonType==MouseButtonType.Right) {
+                if(button.state==MouseButtonState.Released) brush.finish();
+                return;
+            }
             if(button.state==MouseButtonState.Released) {
                 if(brush.held==button.mouseButtonType) {
                     brush.dab(event.getTargetBlock());
@@ -56,8 +73,10 @@ final class GroundBrush {
                 }
                 return;
             }
-            if(button.mouseButtonType==MouseButtonType.Middle || (brush.material!=null && button.mouseButtonType==MouseButtonType.Right)) {
-                brush.finish(); return;
+            if(button.mouseButtonType==MouseButtonType.Middle) {
+                brush.width=brush.width==5?1:brush.width+2;
+                brush.player.sendMessage(Message.raw("Brush size "+brush.width+" by "+brush.width+"."));
+                return;
             }
             if(button.mouseButtonType!=MouseButtonType.Left && button.mouseButtonType!=MouseButtonType.Right) return;
             brush.lastTarget=null;
@@ -80,16 +99,38 @@ final class GroundBrush {
     }
 
     static void start(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,HubPlotRecord plot,CustomizationCatalog.PathStyle material) {
+        start(ref,store,player,plot,material,false);
+    }
+    static boolean filterItemClicks(SyncInteractionChains chains,java.util.function.Consumer<SyncInteractionChain> cancel) {
+        if(chains.updates==null || chains.updates.length==0) return false;
+        var allowed=new ArrayList<SyncInteractionChain>();
+        for(var update:chains.updates) {
+            if(update!=null && brushClick(update.interactionType)) {
+                if(update.initial) cancel.accept(update);
+            } else allowed.add(update);
+        }
+        if(allowed.size()==chains.updates.length) return false;
+        if(allowed.isEmpty()) return true;
+        chains.updates=allowed.toArray(SyncInteractionChain[]::new);
+        return false;
+    }
+
+    static boolean brushClick(InteractionType type) {
+        return type==InteractionType.Primary || type==InteractionType.Secondary
+            || type==InteractionType.Use || type==InteractionType.Pick;
+    }
+    static void start(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,HubPlotRecord plot,CustomizationCatalog.PathStyle material,boolean cutGrass) {
         var pos=store.getComponent(ref,TransformComponent.getComponentType()).getPosition();
         if(!plot.containsColumn((int)Math.floor(pos.x),(int)Math.floor(pos.z))) {
             player.sendMessage(Message.raw("Stand on your plot to use the brush.")); return;
         }
         store.getComponent(ref,Player.getComponentType()).getPageManager().setPage(ref,store,Page.None);
-        active.put(player.getUuid(),new GroundBrush(store.getExternalData().getWorld(),plot.getPlotId(),player,material));
+        active.put(player.getUuid(),new GroundBrush(store.getExternalData().getWorld(),plot.getPlotId(),player,material,cutGrass));
         BuildingPlacementCameraUtil.applyBirdsEye(player,24,pos.x,pos.y,pos.z,pos.x,pos.y,pos.z);
-        player.sendMessage(Message.raw(material==null
-            ? "Click or drag on the ground. Left raises it, right lowers it. Middle click or open your Journal to finish."
-            : "Click or drag to paint "+material.name()+". Right click to finish."));
+        player.sendMessage(Message.raw("Middle click to cycle brush sizes 1, 3 and 5. " + (cutGrass
+            ? "Drag to trim grass blades. Right click to finish." : material==null
+            ? "Click or drag on the ground. Left raises it, right lowers it. Open your Journal to finish."
+            : "Click or drag to paint "+material.name()+". Right click to finish.")));
     }
 
     private boolean inWorld(Ref<EntityStore> ref) {
@@ -108,10 +149,12 @@ final class GroundBrush {
     private void abort() {
         if(active.remove(player.getUuid(),this)) BuildingPlacementCameraUtil.resetToPlayerCamera(player);
     }
-    static void stop() { active.values().forEach(GroundBrush::abort); }
+    static void stop() {
+        if(inputFilter!=null) { com.hypixel.hytale.server.core.io.adapter.PacketAdapters.deregisterInbound(inputFilter); inputFilter=null; }
+        active.values().forEach(GroundBrush::abort); }
 
     private void dab(Vector3i target) {
-        if(target==null || queue.size()>=128 || stroke.size()>=2048) return;
+        if(target==null || queue.size()>=512 || stroke.size()>=4096) return;
         var ref=player.getReference();
         if(ref==null || !inWorld(ref)) return;
         var pos=ref.getStore().getComponent(ref,TransformComponent.getComponentType()).getPosition();
@@ -119,7 +162,7 @@ final class GroundBrush {
         if(lastTarget!=null && target.y==lastTarget.y) {
             int dx=target.x-lastTarget.x, dz=target.z-lastTarget.z;
             int steps=Math.max(Math.abs(dx),Math.abs(dz));
-            if(steps<=32) for(int i=1;i<steps && queue.size()<127;i++)
+            if(steps<=32) for(int i=1;i<steps && queue.size()<510;i++)
                 enqueue(new Vector3i(lastTarget.x+Math.round((float)dx*i/steps),target.y,lastTarget.z+Math.round((float)dz*i/steps)));
         }
         enqueue(target);
@@ -127,16 +170,34 @@ final class GroundBrush {
         drain();
     }
     private void enqueue(Vector3i target) {
-        var block=ChunkSectionBlockUtil.blockType(world,target.x,target.y,target.z);
-        if(block==null || !stroke.add(((long)target.x<<32) | Integer.toUnsignedLong(target.z))) return;
-        int y=target.y-(TerraformBlocks.isKeptGrass(block.getId())?1:0);
-        queue.add(new Dab(target.x,y,target.z,held==MouseButtonType.Left));
+        var center=ChunkSectionBlockUtil.blockType(world,target.x,target.y,target.z);
+        int groundY=target.y-(center!=null && TerraformBlocks.isKeptGrass(center.getId())?1:0);
+        int r=width/2;
+        for(int x=target.x-r;x<=target.x+r;x++) for(int z=target.z-r;z<=target.z+r;z++) {
+            if(queue.size()>=512 || stroke.size()>=4096) return;
+            if(!stroke.add(((long)x<<32)|Integer.toUnsignedLong(z))) continue;
+            queue.add(new Dab(x,groundY,z,held==MouseButtonType.Left));
+        }
     }
 
     private void drain() {
         if(working || active.get(player.getUuid())!=this) return;
         if(queue.isEmpty()) {
             if(finishing) active.remove(player.getUuid(),this);
+            return;
+        }
+        if (material!=null || cutGrass) {
+            var cells=new ArrayList<Vector3i>();
+            while(!queue.isEmpty() && cells.size()<64) {
+                var cell=queue.removeFirst();
+                cells.add(new Vector3i(cell.x,cell.y,cell.z));
+            }
+            working=true;
+            PropWork.submit(player.getUuid(),plot,()->{
+                var service=CustomizationBootstrap.service();
+                if(service!=null) service.paintGround(world,plot,player.getUuid(),material,cells,()->active.get(player.getUuid())==this);
+                return null;
+            }).whenCompleteAsync((unused,error)->completed(error),world);
             return;
         }
         var first=queue.removeFirst();
@@ -158,7 +219,9 @@ final class GroundBrush {
             var edit=service.brush(world,plot,player.getUuid(),x,first.y,z,width,depth,first.raise,material);
             if(active.get(player.getUuid())==this) service.confirm(world,edit);
             return null;
-        }).whenCompleteAsync((unused,error)->{
+        }).whenCompleteAsync((unused,error)->completed(error),world);
+    }
+    private void completed(Throwable error) {
             working=false;
             if(active.get(player.getUuid())!=this) return;
             if(error!=null) {
@@ -166,6 +229,5 @@ final class GroundBrush {
                 player.sendMessage(Message.raw(Objects.requireNonNullElse(error.getMessage(),"Choose open ground on your plot.")));
             }
             drain();
-        },world);
     }
 }

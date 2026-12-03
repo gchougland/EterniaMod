@@ -21,22 +21,6 @@ final class TownLandmarks {
             String name = name(piece);
             result.add(new Place(name, "Home.png", piece.at[0] - x, piece.at[1] - z));
         }
-        for (var piece : plan.lots) {
-            String name = name(piece);
-            if (name.startsWith("House Shop")) name = "Shop";
-            else if (name.startsWith("House ")) continue;
-            result.add(new Place(name, "Home.png", piece.front[0] - x, piece.front[1] - z));
-        }
-        for (var piece : plan.features) {
-            String name = name(piece);
-            if (name.equals("Fountain") || name.equals("Well"))
-                result.add(new Place(name, "Coordinate.png", piece.at[0] - x, piece.at[1] - z));
-            else if (name.startsWith("Stall "))
-                result.add(new Place("Market Stall", "Eternia_Shop.png", piece.at[0] - x, piece.at[1] - z));
-        }
-        for (var gate : plan.walls.gates)
-            result.add(new Place(Character.toUpperCase(gate.side.charAt(0)) + gate.side.substring(1) + " Gate",
-                "Temple_Gateway.png", gate.origin[0] - x, gate.origin[1] - z));
         places = List.copyOf(result);
     }
 

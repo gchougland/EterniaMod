@@ -74,6 +74,13 @@ public final class CustomizationService implements AutoCloseable {
     private final Map<SnapshotFiles.Saved,NativeSnapshotStore.Bounds> brushBounds = new LinkedHashMap<>();
 
     private void checkBrushStructures(HubPlotRecord plot,NativeSnapshotStore.Bounds brush)throws IOException {
+        var area=new PlotRect(brush.minX(),brush.minZ(),brush.maxX()-brush.minX(),brush.maxZ()-brush.minZ());
+        if(brushStructures(plot).stream().anyMatch(area::overlaps))
+            throw new IllegalStateException("Move the brush away from your house, paths and decorations.");
+    }
+
+    private List<PlotRect> brushStructures(HubPlotRecord plot)throws IOException {
+        var protectedAreas=new ArrayList<PlotRect>();
         var instances=plugin.getServices().provenance().instances(plot.getPlotId());
         Set<UUID> verified = new HashSet<>();
         boolean house = false;
@@ -91,21 +98,21 @@ public final class CustomizationService implements AutoCloseable {
                     brushBounds.put(file,box);
                 }
             }
-            if(brush.minX()<box.maxX() && brush.maxX()>box.minX() && brush.minZ()<box.maxZ() && brush.maxZ()>box.minZ())
-                throw new IllegalStateException("Move the brush away from your house, paths and decorations.");
+            protectedAreas.add(new PlotRect(box.minX(),box.minZ(),box.maxX()-box.minX(),box.maxZ()-box.minZ()));
         }
         if(plot.hasBuilding() && !house) {
             var old=plot.getBuilding();
             var def=plugin.getBuildingCatalog().get(old.getBuildingId());
-            checkLegacyFootprint(brush,def==null?null:def.getPrefabPath(),old.getAnchorX(),old.getAnchorY(),old.getAnchorZ(),old.resolveRotationYaw(),true);
+            protectedAreas.add(legacyFootprint(def==null?null:def.getPrefabPath(),old.getAnchorX(),old.getAnchorY(),old.getAnchorZ(),old.resolveRotationYaw(),true));
         }
         for(var prop:plot.getProps()) if(!verified.contains(prop.getInstanceId())) {
             var def=plugin.getPropCatalog().get(prop.getPropId());
-            checkLegacyFootprint(brush,def==null?null:def.getPrefabPath(),prop.getAnchorX(),prop.getAnchorY(),prop.getAnchorZ(),prop.resolveRotationYaw(),false);
+            protectedAreas.add(legacyFootprint(def==null?null:def.getPrefabPath(),prop.getAnchorX(),prop.getAnchorY(),prop.getAnchorZ(),prop.resolveRotationYaw(),false));
         }
+        return protectedAreas;
     }
 
-    private void checkLegacyFootprint(NativeSnapshotStore.Bounds brush,String path,int x,int y,int z,
+    private PlotRect legacyFootprint(String path,int x,int y,int z,
                                       com.hypixel.hytale.server.core.asset.type.blocktype.config.Rotation rotation,boolean house) {
         var prefab=path==null?null:PrefabResolveUtil.resolvePrefabBuffer(path);
         if(prefab==null) throw new IllegalStateException("A building or decoration needs to be checked before editing this plot.");
@@ -113,9 +120,67 @@ public final class CustomizationService implements AutoCloseable {
         var footprint=house
             ? com.hexvane.eterniamod.placement.PlotFootprintUtil.computeFootprint(origin,rotation,prefab)
             : com.hexvane.eterniamod.placement.PlotFootprintUtil.computePropFootprint(origin,rotation,prefab);
-        if(brush.minX()<=footprint.getMaxX() && brush.maxX()>footprint.getMinX()
-            && brush.minZ()<=footprint.getMaxZ() && brush.maxZ()>footprint.getMinZ())
-            throw new IllegalStateException("Move the brush away from your house and decorations.");
+        return new PlotRect(footprint.getMinX(),footprint.getMinZ(),footprint.getMaxX()-footprint.getMinX()+1,footprint.getMaxZ()-footprint.getMinZ()+1);
+    }
+
+    /** Each surface edit is one ordinary block change, saved with its chunk like a player's block edits. */
+    public int paintGround(World world, UUID property, UUID actor, CustomizationCatalog.PathStyle material,
+                           List<org.joml.Vector3i> cells, java.util.function.BooleanSupplier current) throws IOException {
+        if(world.isInThread() || cells.size()>64) throw new IllegalArgumentException("Invalid brush batch");
+        if(!current.getAsBoolean()) return 0;
+        var plot=plotSnapshot(world,property);
+        String capability=material==null?"housing.block.break":"housing.road.manage";
+        var services=plugin.getServices();
+        services.batch(()->{
+            requireAccess(plot,actor,material==null?null:"eternia:path/"+material.id(),capability);
+            return null;
+        });
+        if(material!=null) simpleBlock(material.blockId());
+        var structures=brushStructures(plot);
+        var paths=catalog.paths().stream().map(CustomizationCatalog.PathStyle::blockId).collect(java.util.stream.Collectors.toSet());
+        var replacement=material==null?null:BlockType.getAssetMap().getAsset(material.blockId());
+        return PropWork.world(world,()->{
+            var live=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property);
+            if(!current.getAsBoolean() || live==null || !Objects.equals(HousingAccess.owner(live),HousingAccess.owner(plot))
+                || live.getBuilding()!=plot.getBuilding() || !live.getProps().equals(plot.getProps())
+                || !HousingAccess.canNow(plugin,live,actor,capability)) return 0;
+            var roads=plugin.getInfrastructure().structureRoads(world.getName());
+            int changed=0;
+            for(var cell:cells) {
+                int x=cell.x,y=cell.y,z=cell.z;
+                if(!live.containsColumn(x,z) || plugin.getInfrastructure().protectedColumn(world.getName(),x,z)
+                    || roads.stream().anyMatch(r->r.contains(x,z)) || structures.stream().anyMatch(r->r.contains(x,z))) continue;
+                if(!plainDry(world,x,y+1,z)) continue;
+                var above=ChunkSectionBlockUtil.blockType(world,x,y+1,z);
+                boolean grass=above!=null && com.hexvane.eterniamod.hexplots.terraform.TerraformBlocks.isKeptGrass(above.getId());
+                if(replacement==null) {
+                    if(grass && ChunkSectionBlockUtil.setBlockEmpty(world,x,y+1,z,0)) changed++;
+                    continue;
+                }
+                if((above!=BlockType.EMPTY && !grass) || !plainDry(world,x,y,z)) continue;
+                var surface=ChunkSectionBlockUtil.blockType(world,x,y,z);
+                if(surface==null || surface==replacement) continue;
+                String id=surface.getId();
+                if(!paths.contains(id) && (id.startsWith("Ore_") || !com.hexvane.eterniamod.hexplots.terraform.TerraformBlocks.isGround(id)
+                    || com.hexvane.eterniamod.hexplots.terraform.TerraformBlocks.isTilled(id))) continue;
+                if(ChunkSectionBlockUtil.setBlock(world,x,y,z,replacement,0)) {
+                    if(grass) ChunkSectionBlockUtil.setBlockEmpty(world,x,y+1,z,0);
+                    changed++;
+                }
+            }
+            return changed;
+        });
+    }
+
+    private static boolean plainDry(World world,int x,int y,int z) {
+        var section=ChunkSectionBlockUtil.sectionRefAt(world,x,y,z);
+        if(section==null || !section.isValid() || ChunkSectionBlockUtil.filler(world,x,y,z)!=0) return false;
+        var store=section.getStore();
+        var fluid=store.getComponent(section,com.hypixel.hytale.server.core.universe.world.chunk.section.FluidSection.getComponentType());
+        if(fluid!=null && fluid.getFluidId(x,y,z)!=0) return false;
+        var entities=ChunkSectionBlockUtil.blockComponentSectionAt(world,x,y,z);
+        int index=com.hypixel.hytale.math.util.ChunkUtil.indexBlock(x,y,z);
+        return entities==null || (entities.getBlockReference(index)==null && entities.getBlockHolder(index)==null);
     }
 
     private void checkBrushLand(World world,HubPlotRecord plot,NativeSnapshotStore.Bounds bounds){

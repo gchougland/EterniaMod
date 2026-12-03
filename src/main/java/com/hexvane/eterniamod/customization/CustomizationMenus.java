@@ -47,6 +47,7 @@ public final class CustomizationMenus {
     private static void showMaterials(CustomizationService service, HubPlotRecord plot, Set<String> owned,
                                       Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
         List<ChoicePage.Choice> choices = new ArrayList<>();
+        choices.add(new ChoicePage.Choice("Trim grass blades on your plot","Cut grass",(r,s)->cutGrass(EterniaModPlugin.get(),r,s,player)));
         choices.add(new ChoicePage.Choice("Raise or lower the ground you are looking at","Terrain brush",(r,s)->terrain(EterniaModPlugin.get(),r,s,player)));
         for(var palette:service.catalog().palettes())if(owned.contains("eternia:palette/"+palette.id()))
             choices.add(new ChoicePage.Choice(palette.name(),"Preview palette",(r,s)->previewPalette(service,plot.getPlotId(),palette,r,s,player)));
@@ -55,6 +56,10 @@ public final class CustomizationMenus {
         choices.add(new ChoicePage.Choice("Restore the ground beneath your existing path","Remove path",(r,s)->previewRemoval(service,plot.getPlotId(),player,r,s)));
         choices.add(new ChoicePage.Choice("Replace missing deed and service tools","Reissue tools",(r,s)->player.sendMessage(Message.raw(CustomizationTools.reissue(r,s,player,true)))));
         ChoicePage.open(ref,store,player,"Home customization","Palettes affect authored house surfaces. Use a brush to shape or paint the ground inside your plot.",choices);
+    }
+    public static void cutGrass(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
+        var plot=standing(plugin,ref,store,player);
+        if(plot!=null) GroundBrush.start(ref,store,player,plot,null,true);
     }
     public static void terrain(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
         var plot=standing(plugin,ref,store,player);

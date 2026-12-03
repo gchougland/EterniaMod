@@ -1,0 +1,29 @@
+package com.hexvane.eterniamod.customization;
+
+import com.hypixel.hytale.protocol.InteractionType;
+import com.hypixel.hytale.protocol.packets.interaction.SyncInteractionChain;
+import com.hypixel.hytale.protocol.packets.interaction.SyncInteractionChains;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class GroundBrushTest {
+    @Test void consumesHeldItemClicksAndPreservesUnrelatedUpdatesInTheSamePacket() {
+        var primary=new SyncInteractionChain();
+        primary.interactionType=InteractionType.Primary;
+        primary.initial=true;
+        var secondary=new SyncInteractionChain();
+        secondary.interactionType=InteractionType.Secondary;
+        var unrelated=new SyncInteractionChain();
+        unrelated.interactionType=InteractionType.Ability1;
+        var packet=new SyncInteractionChains();
+        packet.updates=new SyncInteractionChain[]{primary,unrelated,secondary};
+        var cancelled=new ArrayList<SyncInteractionChain>();
+        assertFalse(GroundBrush.filterItemClicks(packet,cancelled::add));
+        assertEquals(List.of(primary),cancelled);
+        assertArrayEquals(new SyncInteractionChain[]{unrelated},packet.updates);
+        packet.updates=new SyncInteractionChain[]{secondary};
+        assertTrue(GroundBrush.filterItemClicks(packet,cancelled::add));
+    }
+}

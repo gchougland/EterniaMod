@@ -270,6 +270,28 @@ public final class NativeSmoke {
                 } catch(IllegalStateException expected) {
                     if(!expected.getMessage().contains("away from your house")) throw expected;
                 }
+                var grass=service.catalog().paths().stream().filter(path->path.id().equals("grass")).findFirst().orElseThrow();
+                var grassCell=new org.joml.Vector3i(19,8,19);
+                var protectedCell=new org.joml.Vector3i(20,8,20);
+                var outside=new org.joml.Vector3i(7,8,7);
+                var stroke=java.util.List.of(grassCell,protectedCell,outside);
+                if(service.paintGround(world,plot,actor,grass,stroke,()->true)!=1
+                    || service.paintGround(world,plot,actor,grass,stroke,()->true)!=0)
+                    throw new AssertionError("Expected exactly one unprotected ground block to change");
+                com.hexvane.eterniamod.placement.PropWork.world(world,()->{
+                    var blades=com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType.getAssetMap().getAsset("Plant_Grass_Lush_Short");
+                    if(blades==null || !com.hexvane.eterniamod.world.ChunkSectionBlockUtil.setBlock(world,19,9,19,blades,0))
+                        throw new AssertionError("Could not plant grass for the mower");
+                    return null;
+                });
+                if(service.paintGround(world,plot,actor,null,stroke,()->true)!=1)
+                    throw new AssertionError("Expected mower to cut the grass blades");
+                com.hexvane.eterniamod.placement.PropWork.world(world,()->{
+                    if(!grass.blockId().equals(com.hexvane.eterniamod.world.ChunkSectionBlockUtil.blockType(world,19,8,19).getId())
+                        || com.hexvane.eterniamod.world.ChunkSectionBlockUtil.blockType(world,19,9,19)!=com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType.EMPTY)
+                        throw new AssertionError("Mowing must preserve grass soil");
+                    return null;
+                });
                 plugin.getLogger().atInfo().log("ETERNIA_TERRAIN_BRUSH_PASS");
                 return;
             }
