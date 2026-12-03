@@ -104,6 +104,13 @@ public final class ChatService implements AutoCloseable {
         return CompletableFuture.supplyAsync(() -> preferences.current(player.getUuid()), executor);
     }
 
+    CompletableFuture<ChatPreferences.Display> display(UUID player) {
+        return CompletableFuture.supplyAsync(()->preferences.display(player),executor);
+    }
+    CompletableFuture<ChatPreferences.Display> cycleDisplay(UUID player,boolean size) {
+        return CompletableFuture.supplyAsync(()->preferences.cycleDisplay(player,size),executor);
+    }
+
     /** A channel tab in the dock: switches when allowed, and answers with the channel the player is now in. */
     public CompletableFuture<ChatChannel> switchFromDock(PlayerRef player, ChatChannel channel) {
         return CompletableFuture.supplyAsync(() -> {

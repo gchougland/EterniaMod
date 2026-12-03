@@ -16,17 +16,23 @@ final class ChatDockHud extends CustomUIHud {
     @Override
     protected void build(@Nonnull UICommandBuilder commands) { commands.append("EterniaMod/ChatDockHud.ui"); }
 
-    void show(List<ChatLine> lines) {
-        if (lines.equals(shown)) return;
+    private ChatPreferences.Size size=ChatPreferences.Size.MEDIUM;
+
+    void show(List<ChatLine> lines,ChatPreferences.Size size) {
+        if (lines.equals(shown) && this.size==size) return;
         shown = lines;
-        update(false, commands(lines));
+        this.size=size;
+        update(false, commands(lines,size));
     }
 
     /** The popup's commands for these lines, oldest first. Package private for the render check. */
     static UICommandBuilder commands(List<ChatLine> lines) {
+        return commands(lines,ChatPreferences.Size.MEDIUM);
+    }
+    static UICommandBuilder commands(List<ChatLine> lines,ChatPreferences.Size size) {
         var c = new UICommandBuilder();
         c.clear("#ChatHud");
-        for (int i = 0; i < lines.size(); i++) ChatLines.append(c, "#ChatHud", i, lines.get(i), true);
+        for (int i = 0; i < lines.size(); i++) ChatLines.append(c, "#ChatHud", i, lines.get(i), true,true,size);
         return c;
     }
 }

@@ -57,6 +57,13 @@ Group #Dock {
     @Tab #TabNearbyOn { @Icon = "Chat/Channel_nearby.png"; @Name = "Nearby"; @Color = #a9d18e; @Style = @TabOnStyle; Visible: false; }
   }
 
+  Group {
+    Anchor: (Height: 28, Top: 4);
+    LayoutMode: Left;
+    $T.@SecondaryTextButton #FontOption { Anchor: (Width: 196, Height: 28, Right: 6); Text: "Font size: Medium"; }
+    $T.@SecondaryTextButton #FadeOption { Anchor: (Width: 196, Height: 28); Text: "Fade: 9 seconds"; }
+  }
+
   Group #LogFrame {
     FlexWeight: 1;
     Anchor: (Top: 2, Bottom: 6);

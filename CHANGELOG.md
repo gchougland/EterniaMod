@@ -2,6 +2,8 @@
 
 ## [1.2.4] - Unreleased
 
+- Choose small, medium, or large chat text and how long messages stay on screen, including always on.
+
 - Craft a Trash Can at the workbench. Items left inside are destroyed when you close it.
 
 - Reopening the Journal returns to your last page until you sign out.

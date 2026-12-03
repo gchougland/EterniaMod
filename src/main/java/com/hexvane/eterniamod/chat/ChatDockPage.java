@@ -47,7 +47,9 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
         renderedThrough = history.received();
         var answered = dock.answered(playerRef.getUuid());
         long now = System.currentTimeMillis();
-        commands(c, channel, emotes, draft, lines, answered, now);
+        commands(c, channel, emotes, draft, lines, answered, now,dock.display(playerRef.getUuid()));
+        bind(e,CustomUIEventBindingType.Activating,"#FontOption","Font","");
+        bind(e,CustomUIEventBindingType.Activating,"#FadeOption","Fade","");
         rows = lines.size();
         for (int i = 0; i < lines.size(); i++) bindInvite(e, i, lines.get(i), answered, now);
         for (ChatChannel option : ChatChannel.values()) {
@@ -72,7 +74,16 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
 
     static void commands(UICommandBuilder c, ChatChannel channel, boolean emotes, String draft, List<ChatLine> lines,
                          java.util.Set<String> answered, long now) {
+        commands(c,channel,emotes,draft,lines,answered,now,ChatPreferences.Display.DEFAULT);
+    }
+
+    private static void commands(UICommandBuilder c,ChatChannel channel,boolean emotes,String draft,List<ChatLine> lines,
+                                 java.util.Set<String> answered,long now,ChatPreferences.Display display) {
         c.append("EterniaMod/ChatDock.ui");
+        c.set("#FontOption.Text","Font size: "+display.size().label);
+        c.set("#FadeOption.Text","Fade: "+display.fade().label);
+        c.set("#DockInput.Style.FontSize",display.size().pixels+1);
+        c.set("#DockInput.PlaceholderStyle.FontSize",display.size().pixels+1);
         for (ChatChannel option : ChatChannel.values()) {
             boolean on = option == channel;
             c.set("#Tab" + cap(option) + ".Visible", !on);
@@ -86,7 +97,7 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
             c.setObject("#EmoteGrid[" + i + "] #EmotePic.Background",
                 new PatchStyle(Value.of(ChatLines.ART + "Emote_" + ChatEmotes.NAMES.get(i) + ".png")));
         }
-        for (int i = 0; i < lines.size(); i++) ChatLines.append(c, "#DockLog", i, lines.get(i), false, open(lines.get(i), answered, now));
+        for (int i = 0; i < lines.size(); i++) ChatLines.append(c, "#DockLog", i, lines.get(i), false, open(lines.get(i), answered, now),display.size());
     }
 
     /** The suggestion panel under the message box: the usage line for the command so far and up to six suggestions. */
@@ -159,13 +170,15 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
         for (var line : history.lines().subList(history.lines().size() - (int)missing, history.lines().size())) {
             int index = rows++;
             if (index >= ChatDock.HISTORY) c.remove(ChatLines.row(false,index-ChatDock.HISTORY));
-            ChatLines.append(c, "#DockLog", index, line, false, open(line, answered, now));
+            ChatLines.append(c, "#DockLog", index, line, false, open(line, answered, now),dock.display(playerRef.getUuid()).size());
             bindInvite(e,index,line,answered,now);
         }
         renderedThrough = history.received();
         // Rebuilds send immediately on this same thread. A queued delta could otherwise arrive after a rebuild.
         sendWorldUpdate(c,e,false);
     }
+
+    void refreshDisplay() { if(!isDismissed()) rebuild(); }
 
     void shut() { close(); }
 
@@ -179,6 +192,7 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
             if (data.text != null) draft = data.text;
             ChatService service = ChatService.get();
             switch (data.action) {
+                case "Font","Fade" -> dock.cycleDisplay(playerRef,data.action.equals("Font"));
                 case "Send" -> {
                     String typed = draft;
                     draft = "";

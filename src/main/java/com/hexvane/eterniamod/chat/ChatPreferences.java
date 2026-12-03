@@ -37,11 +37,53 @@ public final class ChatPreferences {
         ChatChannel previous = current(player);
         store.transaction(tx -> {
             var row = tx.find(NAMESPACE, player.toString());
-            tx.save(NAMESPACE, player.toString(), row.map(TransactionalStore.Row::revision).orElse(0L), Map.of("channel", channel.id()));
+            var fields=new java.util.HashMap<>(row.map(TransactionalStore.Row::fields).orElse(Map.of()));
+            fields.put("channel",channel.id());
+            tx.save(NAMESPACE, player.toString(), row.map(TransactionalStore.Row::revision).orElse(0L), fields);
             return null;
         });
         cache.put(player, channel);
         return previous;
+    }
+
+    record Display(Size size, Fade fade) {
+        static final Display DEFAULT = new Display(Size.MEDIUM, Fade.NORMAL);
+        static Display from(Map<String,String> fields) {
+            return new Display(parse(Size.class, fields.get("size"), Size.MEDIUM),
+                parse(Fade.class, fields.get("fade"), Fade.NORMAL));
+        }
+        private static <E extends Enum<E>> E parse(Class<E> type,String value,E fallback) {
+            for(E option:type.getEnumConstants()) if(option.name().equals(value)) return option;
+            return fallback;
+        }
+    }
+    enum Size {
+        SMALL("Small",12), MEDIUM("Medium",15), LARGE("Large",19);
+        final String label;
+        final int pixels;
+        Size(String label,int pixels) {this.label=label; this.pixels=pixels;}
+    }
+    enum Fade {
+        SHORT("5 seconds",5000), NORMAL("9 seconds",9000), LONG("30 seconds",30000), ALWAYS("Always on",0);
+        final String label;
+        final long millis;
+        Fade(String label,long millis) {this.label=label; this.millis=millis;}
+    }
+
+    Display display(UUID player) {
+        return store.transaction(tx->tx.find(NAMESPACE,player.toString()).map(row->Display.from(row.fields())).orElse(Display.DEFAULT));
+    }
+
+    Display cycleDisplay(UUID player,boolean size) {
+        return store.transaction(tx->{
+            var row=tx.find(NAMESPACE,player.toString());
+            var fields=new java.util.HashMap<>(row.map(TransactionalStore.Row::fields).orElse(Map.of()));
+            var before=Display.from(fields);
+            if(size) fields.put("size",Size.values()[(before.size.ordinal()+1)%Size.values().length].name());
+            else fields.put("fade",Fade.values()[(before.fade.ordinal()+1)%Fade.values().length].name());
+            tx.save(NAMESPACE,player.toString(),row.map(TransactionalStore.Row::revision).orElse(0L),fields);
+            return Display.from(fields);
+        });
     }
 
     /** Drops the cached value when the player leaves; the saved choice stays. */

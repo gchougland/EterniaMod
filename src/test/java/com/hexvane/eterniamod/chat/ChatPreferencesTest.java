@@ -14,6 +14,28 @@ import org.junit.jupiter.api.io.TempDir;
 class ChatPreferencesTest {
     final UUID player = UUID.randomUUID();
 
+    @Test void displayChoicesSurviveChannelChangesAndReload() {
+        var store=new InMemoryStore();
+        var prefs=new ChatPreferences(store);
+        assertEquals(ChatPreferences.Display.DEFAULT,prefs.display(player));
+        prefs.select(player,ChatChannel.PARTY);
+        assertEquals(ChatPreferences.Size.LARGE,prefs.cycleDisplay(player,true).size());
+        prefs.cycleDisplay(player,false);
+        assertEquals(ChatPreferences.Fade.ALWAYS,prefs.cycleDisplay(player,false).fade());
+        prefs.select(player,ChatChannel.NEARBY);
+        var reopened=new ChatPreferences(store);
+        assertEquals(new ChatPreferences.Display(ChatPreferences.Size.LARGE,ChatPreferences.Fade.ALWAYS),reopened.display(player));
+        assertEquals(ChatChannel.NEARBY,reopened.current(player));
+        assertEquals(ChatPreferences.Display.DEFAULT,reopened.display(UUID.randomUUID()));
+    }
+
+    @Test void alwaysOnKeepsOnlyTheFiveNewestLinesRegardlessOfAge() {
+        var lines=new java.util.ArrayList<ChatLine>();
+        for(int i=0;i<8;i++) lines.add(new ChatLine(ChatChannel.SERVER,"A",null,null,"line"+i,null,i));
+        assertEquals(lines.subList(3,8),ChatDock.recent(lines,90_000,ChatPreferences.Fade.ALWAYS));
+        assertTrue(ChatDock.recent(lines,90_000,ChatPreferences.Fade.LONG).isEmpty());
+    }
+
     @Test void newPlayersStartOnTheDefault() {
         var preferences = new ChatPreferences(new InMemoryStore());
         assertEquals(ChatChannel.SERVER, preferences.current(player));

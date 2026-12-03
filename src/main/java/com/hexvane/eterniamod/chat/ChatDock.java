@@ -36,7 +36,7 @@ import java.util.function.BiConsumer;
 public final class ChatDock implements AutoCloseable {
     static final int HISTORY = 60;
     static final int POPUP_LINES = 5;
-    static final long POPUP_MILLIS = 9_000;
+    static final long POPUP_MILLIS = ChatPreferences.Fade.NORMAL.millis;
     private static volatile ChatDock active;
 
     private final HytaleLogger logger;
@@ -52,6 +52,9 @@ public final class ChatDock implements AutoCloseable {
         final ArrayDeque<ChatLine> lines = new ArrayDeque<>();
         /** Invites ({@link ChatLine.PartyInvite#key}) this player already answered from the dock, so their buttons stop showing. */
         final Set<String> answered = ConcurrentHashMap.newKeySet();
+        volatile ChatPreferences.Display display=ChatPreferences.Display.DEFAULT;
+        volatile boolean loading, loaded, saving;
+        java.util.concurrent.ScheduledFuture<?> expiry;
         long received;
         ChatDockPage page;
     }
@@ -108,10 +111,7 @@ public final class ChatDock implements AutoCloseable {
             if (state.page != null) state.page.onLines();
             else popup(ref, store, player, state);
         });
-        try {
-            timer.schedule(() -> onWorld(player, (ref, store) -> popup(ref, store, player, state)),
-                POPUP_MILLIS + 250, TimeUnit.MILLISECONDS);
-        } catch (RejectedExecutionException closing) { /* shutting down */ }
+
     }
 
     record History(long received, List<ChatLine> lines) {}
@@ -134,22 +134,37 @@ public final class ChatDock implements AutoCloseable {
 
     /** The newest lines still young enough to pop up, oldest first. */
     static List<ChatLine> recent(List<ChatLine> lines, long now) {
+        return recent(lines,now,ChatPreferences.Fade.NORMAL);
+    }
+
+    static List<ChatLine> recent(List<ChatLine> lines,long now,ChatPreferences.Fade fade) {
         var result = new ArrayList<ChatLine>();
         for (int i = lines.size() - 1; i >= 0 && result.size() < POPUP_LINES; i--) {
-            if (now - lines.get(i).at() > POPUP_MILLIS) break;
+            if (fade.millis!=0 && now - lines.get(i).at() >= fade.millis) break;
             result.addFirst(lines.get(i));
         }
         return result;
     }
 
     private void popup(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, State state) {
+        if(states.get(player.getUuid())!=state) return;
+        if(state.expiry!=null) {state.expiry.cancel(false); state.expiry=null;}
         Player component = store.getComponent(ref, Player.getComponentType());
         if (component == null) return;
         var huds = component.getHudManager();
         ChatDockHud hud;
         if (huds.getCustomHud(ChatDockHud.ID) instanceof ChatDockHud existing) hud = existing;
         else { hud = new ChatDockHud(player); huds.addCustomHud(player, hud); }
-        hud.show(state.page != null ? List.of() : recent(history(player.getUuid()).lines(), System.currentTimeMillis()));
+        long now=System.currentTimeMillis();
+        var fade=state.display.fade();
+        var visible=state.page!=null ? List.<ChatLine>of() : recent(history(player.getUuid()).lines(),now,fade);
+        hud.show(visible,state.display.size());
+        if(!visible.isEmpty() && fade.millis!=0) {
+            long delay=Math.max(1,visible.getFirst().at()+fade.millis-now);
+            try {
+                state.expiry=timer.schedule(()->onWorld(player,(r,s)->popup(r,s,player,state)),delay,TimeUnit.MILLISECONDS);
+            } catch(RejectedExecutionException ignored) { /* shutting down */ }
+        }
     }
 
     // ---- the page ----
@@ -172,6 +187,7 @@ public final class ChatDock implements AutoCloseable {
             Player component = store.getComponent(ref, Player.getComponentType());
             if (component == null || component.getPageManager().getCustomPage() != null) return;
             State state = states.computeIfAbsent(player.getUuid(), id -> new State());
+            loadDisplay(player,state);
             var page = new ChatDockPage(this, player, channel);
             state.page = page;
             component.getPageManager().openCustomPage(ref, store, page);
@@ -185,13 +201,69 @@ public final class ChatDock implements AutoCloseable {
     /** World thread, from the page when it goes away. */
     void closed(PlayerRef player, ChatDockPage page) {
         State state = states.get(player.getUuid());
-        if (state != null && state.page == page) state.page = null;
+        if (state != null && state.page == page) {
+            state.page=null;
+            onWorld(player,(ref,store)->popup(ref,store,player,state));
+        }
     }
 
     /** Any thread, when a player arrives in a world. Puts the HUD up so the key hints show before any message. */
     void onReady(PlayerRef player) {
         State state = states.computeIfAbsent(player.getUuid(), id -> new State());
-        onWorld(player, (ref, store) -> popup(ref, store, player, state));
+        onWorld(player,(ref,store)->{
+            loadDisplay(player,state);
+            popup(ref,store,player,state);
+        });
+    }
+
+    private void loadDisplay(PlayerRef player,State state) {
+        if(state.loaded || state.loading) return;
+        var service=ChatService.get();
+        if(service==null) return;
+        state.loading=true;
+        service.display(player.getUuid()).whenComplete((value,error)->{
+            synchronized(state) {
+                state.loading=false;
+                if(state.loaded) return;
+                if(error!=null) {logger.atWarning().withCause(error).log("Could not load chat display preferences"); return;}
+                state.display=value;
+                state.loaded=true;
+            }
+            refreshDisplay(player,state);
+        });
+    }
+
+    ChatPreferences.Display display(UUID player) {
+        var state=states.get(player);
+        return state==null?ChatPreferences.Display.DEFAULT:state.display;
+    }
+
+    void cycleDisplay(PlayerRef player,boolean size) {
+        var state=states.get(player.getUuid());
+        var service=ChatService.get();
+        if(state==null || service==null || state.saving) return;
+        state.saving=true;
+        service.cycleDisplay(player.getUuid(),size).whenComplete((value,error)->{
+            synchronized(state) {
+                state.saving=false;
+                if(error==null) {
+                    state.display=value;
+                    state.loaded=true;
+                }
+            }
+            if(error!=null) {
+                logger.atWarning().withCause(error).log("Could not save chat display preferences");
+                onWorld(player,(ref,store)->player.sendMessage(Message.raw("Your chat setting could not be saved. Please try again.")));
+            } else refreshDisplay(player,state);
+        });
+    }
+
+    private void refreshDisplay(PlayerRef player,State state) {
+        onWorld(player,(ref,store)->{
+            if(states.get(player.getUuid())!=state) return;
+            if(state.page!=null) state.page.refreshDisplay();
+            popup(ref,store,player,state);
+        });
     }
 
     void onDisconnect(UUID player) { states.remove(player); walking.remove(player); }
