@@ -158,7 +158,6 @@ public final class MyPlotsPage {
                     if(location!=null && location.isHex())com.hexvane.eterniamod.claimmap.ClaimMapRoutes.restore(plugin,rr,ss,player,guild,slot.operationId());
                     else player.sendMessage(Message.raw("Ask staff to help restore this saved plot."));
                 }));
-                actions.add(new ChoicePage.Choice("Update the saved state of this property","Refresh",(rr,ss)->open(plugin,rr,ss,player)));
                 ChoicePage.open(r,s,player,name,where+"\n"+(slot.state()==HousingService.State.ACTIVE?"The land is already claimed, even if a house has not been placed yet.":slot.state()==HousingService.State.PACKED?"Choose Place packed plot to set it down again.":"State: "+slot.state()+". Unfinished operations retain your belongings; an administrator can inspect operation "+slot.operationId()+"."),actions);
             }));
         }

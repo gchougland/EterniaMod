@@ -215,6 +215,29 @@ public final class NativeSmoke {
                 } catch(java.util.concurrent.CompletionException expected) {
                     if(!(expected.getCause() instanceof IllegalStateException cause) || !cause.getMessage().contains("inside your plot")) throw expected;
                 }
+                var material=service.catalog().paths().stream().filter(path->path.id().equals("cobblestone")).findFirst().orElseThrow();
+                service.confirm(world,service.brush(world,plot,actor,19,8,19,3,1,true,material));
+                service.confirm(world,service.brush(world,plot,actor,20,8,19,1,2,true,material));
+                com.hexvane.eterniamod.placement.PropWork.world(world,()->{
+                    for(int x=19;x<=21;x++) for(int z=19;z<=21;z++){
+                        String expected=z==19 || x==20 && z==20 ? material.blockId() : "Soil_Dirt";
+                        if(!expected.equals(com.hexvane.eterniamod.world.ChunkSectionBlockUtil.blockType(world,x,8,z).getId()))
+                            throw new AssertionError("Unexpected painted ground at "+x+","+z);
+                    }
+                    return null;
+                });
+                var stalePaint=service.brush(world,plot,actor,20,8,20,1,1,true,material);
+                com.hexvane.eterniamod.placement.PropWork.world(world,()->{
+                    var land=com.hexvane.eterniamod.hub.EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(plot);
+                    land.addProp(new com.hexvane.eterniamod.hub.HubPlotProp(UUID.randomUUID(),"village_chair",20,9,20,null));
+                    return null;
+                });
+                try {
+                    service.confirm(world,stalePaint);
+                    throw new AssertionError("Painted through a decoration placed after the brush stroke");
+                } catch(IllegalStateException expected) {
+                    if(!expected.getMessage().contains("away from your house")) throw expected;
+                }
                 plugin.getLogger().atInfo().log("ETERNIA_TERRAIN_BRUSH_PASS");
                 return;
             }

@@ -51,35 +51,24 @@ public final class CustomizationMenus {
         for(var palette:service.catalog().palettes())if(owned.contains("eternia:palette/"+palette.id()))
             choices.add(new ChoicePage.Choice(palette.name(),"Preview palette",(r,s)->previewPalette(service,plot.getPlotId(),palette,r,s,player)));
         for(var path:service.catalog().paths())if(owned.contains("eternia:path/"+path.id()))
-            choices.add(new ChoicePage.Choice(path.name()+" · choose a width and review your route","Choose path",(r,s)->pathWidth(service,plot.getPlotId(),path,r,s,player)));
+            choices.add(new ChoicePage.Choice(path.name(),"Paint ground",(r,s)->GroundBrush.start(r,s,player,plot,path)));
         choices.add(new ChoicePage.Choice("Restore the ground beneath your existing path","Remove path",(r,s)->previewRemoval(service,plot.getPlotId(),player,r,s)));
         choices.add(new ChoicePage.Choice("Replace missing deed and service tools","Reissue tools",(r,s)->player.sendMessage(Message.raw(CustomizationTools.reissue(r,s,player,true)))));
-        ChoicePage.open(ref,store,player,"Home customization","Palettes affect authored house surfaces. Paths use level, clear ground inside your lot and stop before public roads. Every change requires confirmation.",choices);
+        ChoicePage.open(ref,store,player,"Home customization","Palettes affect authored house surfaces. Use a brush to shape or paint the ground inside your plot.",choices);
     }
     public static void terrain(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
-        var service=CustomizationBootstrap.service();
         var plot=standing(plugin,ref,store,player);
-        if(service==null||plot==null)return;
-        var target=com.hypixel.hytale.server.core.util.TargetUtil.getTargetBlock(ref,12,store);
-        if(target==null){player.sendMessage(Message.raw("Aim at the ground you want to shape, then open the terrain brush."));return;}
-        var world=store.getExternalData().getWorld();
-        var choices=new ArrayList<ChoicePage.Choice>();
-        for(boolean raise:List.of(true,false)) for(int width:List.of(1,3)){
-            String name=(raise?"Raise":"Lower")+" "+width+" by "+width;
-            choices.add(new ChoicePage.Choice(name,"Preview",(r,s)->preview(plot.getPlotId(),player,r,s,
-                ()->service.terrain(world,plot.getPlotId(),player.getUuid(),target.x,target.y,target.z,width,raise))));
-        }
-        ChoicePage.open(ref,store,player,"Terrain brush","Shape the ground you aimed at by one block. Review the marked area before confirming.",choices);
+        if(plot!=null) GroundBrush.start(ref,store,player,plot,null);
     }
     /** Previews palette {@code id} on the plot the player stands on. */
     public static void palette(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,String id) {
         var service=CustomizationBootstrap.service();var plot=standing(plugin,ref,store,player);if(service==null||plot==null)return;
         service.catalog().palettes().stream().filter(p->p.id().equals(id)).findFirst().ifPresent(palette->previewPalette(service,plot.getPlotId(),palette,ref,store,player));
     }
-    /** Starts laying path {@code id} from where the player stands: choose a width, then a preview. */
+    /** Opens the ground brush with the selected paving material. */
     public static void path(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,String id) {
         var service=CustomizationBootstrap.service();var plot=standing(plugin,ref,store,player);if(service==null||plot==null)return;
-        service.catalog().paths().stream().filter(p->p.id().equals(id)).findFirst().ifPresent(style->pathWidth(service,plot.getPlotId(),style,ref,store,player));
+        service.catalog().paths().stream().filter(p->p.id().equals(id)).findFirst().ifPresent(style->GroundBrush.start(ref,store,player,plot,style));
     }
     /** Previews removing the plot's garden path. */
     public static void removePath(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player) {
@@ -117,10 +106,5 @@ public final class CustomizationMenus {
         var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(store.getExternalData().getWorld(),plugin).findPlotAtPlayerOrTarget(ref,store);
         if(plot==null)player.sendMessage(Message.raw("Stand on your plot first."));
         return plot;
-    }
-    private static void pathWidth(CustomizationService service,UUID plot,CustomizationCatalog.PathStyle style,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
-        List<ChoicePage.Choice> choices=new ArrayList<>();
-        for(int value=1;value<=3;value++){final int width=value;choices.add(new ChoicePage.Choice(width==1?"A narrow garden path":width==2?"Room for a comfortable walkway":"A broad entrance path",width+" block"+(width==1?"":"s")+" wide",(r,s)->PathPaintPage.open(service,plot,style,width,r,s,player)));}
-        ChoicePage.open(ref,store,player,"Path width","Choose how wide to paint your path. The map opens where you are standing.",choices);
     }
 }

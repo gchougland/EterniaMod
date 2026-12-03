@@ -42,7 +42,7 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
         if(component!=null)component.getPageManager().openCustomPage(ref,store,new PremiumShopPage(plugin,player));
     }
     @Override public void build(Ref<EntityStore> ref,UICommandBuilder c,UIEventBuilder e,Store<EntityStore> store){
-        c.append("EterniaMod/PremiumShopPage.ui");bindHome(e);showWallet(c,ref,store);routes.clear();var balance=snapshot.balance();
+        c.append("EterniaMod/PremiumShopPage.ui");bindHome(e);showWallet(c,ref,store);routes.clear();com.hexvane.eterniamod.socialui.SocialUiBootstrap.journalTabs(c,"STORE",busy,(tab,route)->bind(e,tab,route));var balance=snapshot.balance();
 
         c.set("#Notice.Text",busy?"Working…":balance.owed()>0?"A refunded Crown purchase left "+balance.owed()+" Crowns to restore before further purchases.":notice);
         var cats=new ArrayList<String>();cats.add("All");snapshot.items().stream().map(PremiumService.Item::category).filter(name->!name.equals("All")).distinct().sorted().forEach(cats::add);categories=List.copyOf(cats);
@@ -101,8 +101,8 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
             c.set("#Purchase.Text",owned?"Owned":!onSale?SeasonSaleText.closedButton(sale.state()):"Confirm purchase");
             c.set("#Purchase.Disabled",busy||owned||!onSale||balance.available()<price);
         }
-        for(String action:List.of("Close","GetCrowns","Refresh","Back","Purchase"))bind(e,"#"+action,action);
-        for(String action:List.of("GetCrowns","Refresh","Back"))c.set("#"+action+".Disabled",busy);
+        for(String action:List.of("Close","GetCrowns","Back","Purchase"))bind(e,"#"+action,action);
+        for(String action:List.of("GetCrowns","Back"))c.set("#"+action+".Disabled",busy);
         if(initial){initial=false;store.getExternalData().getWorld().execute(()->refresh(ref,store));}
     }
     private final com.hexvane.eterniamod.ui.PrefabCardPreview preview;
@@ -118,9 +118,9 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
     }
     private void handle(Ref<EntityStore> ref,Store<EntityStore> store,Data data){
         if(!current(ref,store))return;String action=routes.get(data.action);if(action==null)return;
+        if(action.startsWith("nav:") && !busy){com.hexvane.eterniamod.socialui.SocialUiBootstrap.openJournalTab(ref,store,playerRef,action.substring(4));return;}
         if(action.equals("Close")){close();return;}if(busy)return;
         try{
-            if(action.equals("Refresh")){refresh(ref,store);return;}
             if(action.equals("Search") || action.equals("Clear")){
                 search=action.equals("Clear") || data.search==null ? "" : data.search.substring(0,Math.min(80,data.search.length())).strip();
             }else if(action.equals("GetCrowns")){
@@ -169,7 +169,7 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
     }
     private void failure(Throwable error){
         while(error.getCause()!=null)error=error.getCause();
-        notice=error instanceof DomainException?error.getMessage():"The store could not refresh. Retry this purchase or use Refresh to check your balance.";
+        notice=error instanceof DomainException?error.getMessage():"The store could not refresh. Retry this purchase or reopen the store to check your balance.";
         if(!(error instanceof DomainException))plugin.getLogger().atWarning().withCause(error).log("Crown store request remains available for safe retry");
     }
     private record Loaded(PremiumShopSnapshot snapshot,String notice,boolean purchased,boolean rejected) {Loaded(PremiumShopSnapshot snapshot,String notice,boolean purchased){this(snapshot,notice,purchased,false);}}

@@ -42,33 +42,80 @@ public final class CustomizationService implements AutoCloseable {
     }
     public Preview terrain(World world,UUID property,UUID actor,int x,int y,int z,int width,boolean raise)throws IOException {
         if(width!=1 && width!=3) throw new IllegalArgumentException("Choose a small or wide brush.");
-        var plot=plotSnapshot(world,property);
-        String capability=raise?"housing.block.build":"housing.block.break";
-        requireAccess(plot,actor,null,capability);
         int r=width/2;
-        var bounds=new NativeSnapshotStore.Bounds(x-r,y-1,z-r,x+r+1,y+3,z+r+1);
-        checkBrushStructures(property,bounds);
+        return brush(world,property,actor,x-r,y,z-r,width,width,raise,null);
+    }
+
+    public Preview brush(World world, UUID property, UUID actor, int x, int y, int z, int width, int depth,
+                  boolean raise, CustomizationCatalog.PathStyle material) throws IOException {
+        if(width<1 || depth<1 || width>16 || depth>16 || y<1 || y+3>NativeSnapshotStore.MAX_Y)
+            throw new IllegalArgumentException("Choose a smaller patch of ground.");
+        var plot=plotSnapshot(world,property);
+        String content=material==null?null:"eternia:path/"+material.id();
+        String capability=material!=null?"housing.road.manage":raise?"housing.block.build":"housing.block.break";
+        requireAccess(plot,actor,content,capability);
+        if(material!=null) simpleBlock(material.blockId());
+        var bounds=new NativeSnapshotStore.Bounds(x,y-1,z,x+width,y+3,z+depth);
+        checkBrushStructures(plot,bounds);
         var files=snapshots();
         var current=com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,()->{
             checkBrushLand(world,plot,bounds);
             return files.capture(world,bounds,Set.of(),true,true);
         });
-        var changed=TerrainBrush.shape(current,width,raise);
+        var changed=TerrainBrush.shape(current,width,depth,raise,material==null?null:material.blockId(),catalog.paths().stream().map(CustomizationCatalog.PathStyle::blockId).collect(java.util.stream.Collectors.toSet()));
         var id=UUID.randomUUID();
         var before=files.save(id+"-before.json",bounds,current);
         var after=files.save(id+"-after.json",bounds,changed);
-        String verb=raise?"Raise":"Lower";
-        return new Preview(id,actor,property,world.getName(),null,capability,"TERRAIN",
-            verb+" this "+width+" by "+width+" patch by one block",null,before,after,after,Map.of(),Instant.now().plusSeconds(90));
+        String verb=material!=null?"Paint":raise?"Raise":"Lower";
+        return new Preview(id,actor,property,world.getName(),content,capability,"TERRAIN",
+            verb+" this "+width+" by "+depth+" patch",null,before,after,after,Map.of(),Instant.now().plusSeconds(90));
     }
 
-    private void checkBrushStructures(UUID property,NativeSnapshotStore.Bounds brush)throws IOException {
-        for(var placed:plugin.getServices().provenance().instances(property)){
+    private final Map<SnapshotFiles.Saved,NativeSnapshotStore.Bounds> brushBounds = new LinkedHashMap<>();
+
+    private void checkBrushStructures(HubPlotRecord plot,NativeSnapshotStore.Bounds brush)throws IOException {
+        var instances=plugin.getServices().provenance().instances(plot.getPlotId());
+        Set<UUID> verified = new HashSet<>();
+        boolean house = false;
+        for(var placed:instances){
             if(!placed.state().equals("PLACED")) continue;
-            var box=snapshots().load(pointer(placed.nativeData(),"after")).bounds();
+            verified.add(placed.id());
+            house |= "HOUSE".equals(placed.nativeData().get("kind"));
+            var file=pointer(placed.nativeData(),"after");
+            NativeSnapshotStore.Bounds box;
+            synchronized(brushBounds) { box=brushBounds.get(file); }
+            if(box==null) {
+                box=snapshots().load(file).bounds();
+                synchronized(brushBounds) {
+                    if(brushBounds.size()>=1024) brushBounds.remove(brushBounds.keySet().iterator().next());
+                    brushBounds.put(file,box);
+                }
+            }
             if(brush.minX()<box.maxX() && brush.maxX()>box.minX() && brush.minZ()<box.maxZ() && brush.maxZ()>box.minZ())
                 throw new IllegalStateException("Move the brush away from your house, paths and decorations.");
         }
+        if(plot.hasBuilding() && !house) {
+            var old=plot.getBuilding();
+            var def=plugin.getBuildingCatalog().get(old.getBuildingId());
+            checkLegacyFootprint(brush,def==null?null:def.getPrefabPath(),old.getAnchorX(),old.getAnchorY(),old.getAnchorZ(),old.resolveRotationYaw(),true);
+        }
+        for(var prop:plot.getProps()) if(!verified.contains(prop.getInstanceId())) {
+            var def=plugin.getPropCatalog().get(prop.getPropId());
+            checkLegacyFootprint(brush,def==null?null:def.getPrefabPath(),prop.getAnchorX(),prop.getAnchorY(),prop.getAnchorZ(),prop.resolveRotationYaw(),false);
+        }
+    }
+
+    private void checkLegacyFootprint(NativeSnapshotStore.Bounds brush,String path,int x,int y,int z,
+                                      com.hypixel.hytale.server.core.asset.type.blocktype.config.Rotation rotation,boolean house) {
+        var prefab=path==null?null:PrefabResolveUtil.resolvePrefabBuffer(path);
+        if(prefab==null) throw new IllegalStateException("A building or decoration needs to be checked before editing this plot.");
+        var origin=new org.joml.Vector3i(x,y,z);
+        var footprint=house
+            ? com.hexvane.eterniamod.placement.PlotFootprintUtil.computeFootprint(origin,rotation,prefab)
+            : com.hexvane.eterniamod.placement.PlotFootprintUtil.computePropFootprint(origin,rotation,prefab);
+        if(brush.minX()<=footprint.getMaxX() && brush.maxX()>footprint.getMinX()
+            && brush.minZ()<=footprint.getMaxZ() && brush.maxZ()>footprint.getMinZ())
+            throw new IllegalStateException("Move the brush away from your house and decorations.");
     }
 
     private void checkBrushLand(World world,HubPlotRecord plot,NativeSnapshotStore.Bounds bounds){
@@ -223,7 +270,7 @@ public final class CustomizationService implements AutoCloseable {
             var placed=services.provenance().instances(preview.property).stream().filter(i->i.state().equals("PLACED")).toList();
             if(placed.stream().anyMatch(i->"PATH".equals(i.nativeData().get("kind"))))throw new IllegalStateException("A path was placed after this preview");
         }
-        if(preview.kind.equals("TERRAIN")) checkBrushStructures(preview.property,preview.after.bounds());
+        if(preview.kind.equals("TERRAIN")) checkBrushStructures(plot,preview.after.bounds());
         var journal=services.journal();var op=journal.prepare(preview.operation,"CUSTOMIZE_"+preview.kind,HousingAccess.owner(plot),preview.property.toString());
         UUID instance=preview.instance==null?UUID.randomUUID():preview.instance.id();var manifest=new BsonDocument("before",new BsonString(preview.before.file().reference())).append("beforeHash",new BsonString(preview.before.file().sha256())).append("after",new BsonString(preview.after.file().reference())).append("afterHash",new BsonString(preview.after.file().sha256())).append("instance",new BsonString(instance.toString())).append("kind",new BsonString(preview.kind));
         manifest.put("world",new BsonString(world.getName()));

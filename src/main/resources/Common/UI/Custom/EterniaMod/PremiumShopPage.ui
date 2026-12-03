@@ -9,10 +9,10 @@ $T.@CodexScreen {
     }
     Group #CurrencyWallet { Anchor: (Width: 220, Height: 64, Top: 20, Right: 12); LayoutMode: Left; }
     $T.@TextButton #GetCrowns { Anchor: (Width: 168, Height: 44, Top: 30, Right: 10); Text: "Get Crowns"; }
-    $T.@SecondaryTextButton #Refresh { Anchor: (Width: 108, Height: 44, Top: 30, Right: 10); Text: "Refresh"; }
     Group { Anchor: (Width: 54, Height: 104); Padding: (Top: 30, Right: 10); LayoutMode: Top; $T.@HomeButton #MenuHome { TooltipText: "Open your Journal"; } }
     $T.@CodexClose #Close {}
   }
+  $T.@JournalNavigation #Navigation {}
   $T.@CodexBody {
     $T.@CodexPanel { Anchor: (Width: 300, Right: 24); Padding: (Full: 18);
       Group { Anchor: (Height: 52, Bottom: 6); LayoutMode: Left;

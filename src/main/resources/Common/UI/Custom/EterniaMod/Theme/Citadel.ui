@@ -149,14 +149,14 @@ $C = "../../Common.ui";
   Pressed: (Background: PatchStyle(TexturePath: "Surfaces/SecondaryPressed.png", Border: 12)),
   Sounds: $Sounds.@ButtonsLight
 );
-@NavLabelStyle = LabelStyle(FontSize: 13, TextColor: @Muted, RenderBold: true, RenderUppercase: true, HorizontalAlignment: Center, VerticalAlignment: Center);
-@NavLabelActiveStyle = LabelStyle(FontSize: 13, TextColor: @Primary, RenderBold: true, RenderUppercase: true, HorizontalAlignment: Center, VerticalAlignment: Center);
+@NavLabelStyle = LabelStyle(FontSize: 15, TextColor: @Muted, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center);
+@NavLabelActiveStyle = LabelStyle(FontSize: 15, TextColor: @Primary, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center);
 @SideLabelStyle = LabelStyle(FontSize: 17, TextColor: @Text, RenderBold: true, VerticalAlignment: Center);
 @SideLabelSelectedStyle = LabelStyle(FontSize: 17, TextColor: @Primary, RenderBold: true, VerticalAlignment: Center);
 @KeyLabelStyle = LabelStyle(FontSize: 14, TextColor: @Text, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center);
 @HintLabelStyle = LabelStyle(FontSize: 15, TextColor: @Muted, VerticalAlignment: Center);
 @CodexScreen = Group { Anchor: (Full: 0); LayoutMode: Top; Background: "Surfaces/JournalVignette.png"; };
-@JournalNavigation = Group { Anchor: (Height: 44); LayoutMode: Center; Background: @JournalTopBarSurface; };
+@JournalNavigation = Group { Anchor: (Height: 64); LayoutMode: Center; Background: @JournalTopBarSurface; };
 @CodexTopBar = Group { Anchor: (Height: 104); Background: @JournalTopBarSurface; Padding: (Horizontal: 40); LayoutMode: Left; };
 @CodexBody = Group { FlexWeight: 1; LayoutMode: Left; Padding: (Horizontal: 40, Top: 28, Bottom: 24); };
 @CodexPanel = Group { Background: @JournalPanelSurface; Padding: (Full: 28); LayoutMode: Top; };

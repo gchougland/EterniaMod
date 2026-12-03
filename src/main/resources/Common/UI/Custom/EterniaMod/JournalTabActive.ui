@@ -1,5 +1,5 @@
 $T = "Theme/Citadel.ui";
-Button #NavTab { Anchor: (Width: 120, Height: 44); LayoutMode: Center; Style: $T.@NavTabActiveStyle;
-Group #NavIcon { Anchor: (Width: 22, Height: 22, Top: 11, Right: 4); }
-Label #NavLabel { Anchor: (Height: 44); Style: $T.@NavLabelActiveStyle; }
+Button #NavTab { FlexWeight: 1; Anchor: (MaxWidth: 152, Height: 64); LayoutMode: Top; Style: $T.@NavTabActiveStyle;
+Group { Anchor: (Height: 38); LayoutMode: Center; Group #NavIcon { Anchor: (Width: 32, Height: 32, Top: 4); } }
+Label #NavLabel { Anchor: (Height: 24); Style: $T.@NavLabelActiveStyle; }
 }

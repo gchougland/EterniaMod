@@ -328,15 +328,15 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         String side = guildSide ? "g" : "p";
         return switch (tab) {
             case "houses" -> new View("Houses", "Your house styles. Stand on your plot and press Place. Packing a house packs the decorations inside it too.",
-                orNothing(houseCards(plugin, owner, side, true), "You do not own a house style yet."), noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
+                orNothing(houseCards(plugin, owner, side, true), "You do not own a house style yet."), noFields(), buttons("","", "", "", "", ""), null);
             case "decorations", "guild_decorations" -> new View(guildSide ? "Guild decorations" : "Decorations",
                 guildSide ? "Shared by your guild. Stand on the guild estate or an attached member plot to place them." : "Stand on your plot and press Place. Packed decorations keep everything stored inside them.",
-                orNothing(propCards(plugin, owner, side, false), "No decorations yet."), noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
+                orNothing(propCards(plugin, owner, side, false), "No decorations yet."), noFields(), buttons("","", "", "", "", ""), null);
             case "modules", "guild_modules" -> new View(guildSide ? "Guild production stations" : "Production stations",
                 guildSide ? "Stand on a guild production hexagon to place a shared station." : "Stand on your production hexagon and choose Place.",
-                orNothing(propCards(plugin, owner, side, true), "No production stations yet."), noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
-            case "materials" -> new View("Palettes and paths", "Change your house's materials or lay a garden path. Stand on your plot first; every change shows a preview.",
-                orNothing(materialCards(plugin, owner), "You do not own a palette or a path yet."), noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
+                orNothing(propCards(plugin, owner, side, true), "No production stations yet."), noFields(), buttons("","", "", "", "", ""), null);
+            case "materials" -> new View("Palettes and paths", "Stand on your plot to paint the ground, shape terrain or change your house palette.",
+                orNothing(materialCards(plugin, owner), "You do not own a palette or a path yet."), noFields(), buttons("","", "", "", "", ""), null);
             default -> plotView(plugin, owner, side, guildSide, hexWorld);
         };
     }
@@ -359,7 +359,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             else if (packed && (location == null || !location.isHex())) rows.add(Row.info("Ask staff to help restore this saved plot."));
             else rows.add(Row.card(packed ? "Set down your plot" : "Choose a plot", packed ? "Pick new hexagons on the map" : "Pick your hexagons beside a road", packed ? "Set down" : "Open map", (packed ? "home_restore:" : "home_claim:") + side, "eternia:plot/claim"));
             return new View(name, packed ? "Your plot is packed with everything on it. Choose where to set it down." : guild ? "Your guild has no estate yet." : "You do not have a plot yet. Choose one beside a road to start.",
-                rows, noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
+                rows, noFields(), buttons("","", "", "", "", ""), null);
         }
         var instances = services.provenance().instances(slot.propertyId()).stream().filter(i -> i.state().equals("PLACED")).toList();
         var house = instances.stream().filter(i -> "HOUSE".equals(i.nativeData().get("kind"))).findFirst().orElse(null);
@@ -392,7 +392,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         rows.add(Row.card("Pack plot", "Uses one move credit", "Pack", "home_packplot:" + side, "eternia:move/pack"));
         if (house != null) rows.add(Row.card("Pack house", houseName + " and what is inside", "Pack", "home_pack:" + side + ":" + slot.propertyId(), house.contentId()));
         if (guild) rows.add(Row.card("Guild roads", "Plan roads on your estate", "Roads", "home_roads:" + side, "eternia:path/roads"));
-        return new View(name, summary, rows, noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
+        return new View(name, summary, rows, noFields(), buttons("","", "", "", "", ""), null);
     }
 
     /** House style cards. {@code all} also lists the style standing on the plot (with Pack). */
@@ -442,11 +442,11 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (service == null) return List.of();
         List<Row> rows = new ArrayList<>();
         var owned = services.ownership().ownedContent(owner);
-        rows.add(Row.card("Terrain brush", "Aim at soil on your plot", "Shape ground", "home_terrain", "eternia:path/cobblestone"));
+        rows.add(Row.card("Terrain brush", "Raise or lower the ground from above", "Shape ground", "home_terrain", "eternia:path/cobblestone"));
         for (var palette : service.catalog().palettes()) if (owned.contains("eternia:palette/" + palette.id()))
             rows.add(Row.card(palette.name(), "Changes your house's stone and wood", "Preview", "home_palette:" + palette.id(), "eternia:palette/" + palette.id()));
         for (var path : service.catalog().paths()) if (owned.contains("eternia:path/" + path.id()))
-            rows.add(Row.card(path.name(), "A garden path from where you stand", "Lay path", "home_path:" + path.id(), "eternia:path/" + path.id()));
+            rows.add(Row.card(path.name(), "Paint the ground on your plot", "Paint ground", "home_path:" + path.id(), "eternia:path/" + path.id()));
         var slot = services.housing().journalHome(owner, plugin.getTravel().housingWorlds()).map(HousingService.Property::slot).orElse(null);
         if (slot != null && services.provenance().instances(slot.propertyId()).stream().anyMatch(i -> i.state().equals("PLACED") && "PATH".equals(i.nativeData().get("kind"))))
             rows.add(Row.card("Remove path", "Puts the ground back", "Remove", "home_path_remove", "eternia:path/remove"));
@@ -458,6 +458,18 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var plugin = com.hexvane.eterniamod.EterniaModPlugin.get();
         String[] parts = route.split(":");
         String action = parts[0];
+        if (action.equals("home_palette")) {
+            com.hexvane.eterniamod.customization.CustomizationMenus.palette(plugin, ref, store, playerRef, parts[1]);
+            return;
+        }
+        if (action.equals("home_path")) {
+            com.hexvane.eterniamod.customization.CustomizationMenus.path(plugin, ref, store, playerRef, parts[1]);
+            return;
+        }
+        if (action.equals("home_terrain")) {
+            com.hexvane.eterniamod.customization.CustomizationMenus.terrain(plugin,ref,store,playerRef);
+            return;
+        }
         if (action.equals("home_directory")) {
             com.hexvane.eterniamod.housing.MyPlotsPage.open(plugin, ref, store, playerRef);
             return;
@@ -494,7 +506,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var pages = store.getComponent(ref, com.hypixel.hytale.server.core.entity.entities.Player.getComponentType()).getPageManager();
         if ((action.equals("home_add") || action.equals("home_pack"))
             && (slot == null || parts.length != 3 || !slot.propertyId().toString().equals(parts[2]))) {
-            homeStatus("Your home plot changed. Refresh Home and choose the plot again."); return;
+            homeStatus("Your home plot changed. Reopen Home and choose the plot again."); return;
         }
         String inWorld = location == null ? "" : "Go to " + com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId()) + " first.";
         boolean here = location != null && store.getExternalData().getWorld().getName().equals(location.worldId());
@@ -502,7 +514,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             case "home_restore" -> {
                 if (slot != null && slot.state() == HousingService.State.PACKED && location != null && location.isHex())
                     com.hexvane.eterniamod.claimmap.ClaimMapRoutes.restore(plugin, ref, store, playerRef, owner.kind() == Owner.Kind.GUILD, slot.operationId());
-                else homeStatus("Refresh Home to see your current plot.");
+                else homeStatus("Reopen Home to see your current plot.");
             }
             case "home_claim" -> com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin, ref, store, playerRef, owner.kind() == Owner.Kind.GUILD);
             case "home_go" -> { close(); plugin.getTravel().visitPlot(playerRef, owner); }
@@ -511,9 +523,6 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             case "home_fix" -> com.hexvane.eterniamod.housing.PropRecoveryMenu.open(plugin, ref, store, playerRef, owner);
             case "home_roads" -> com.hexvane.eterniamod.guildroads.GuildRoads.open(ref, store, playerRef);
             case "home_place_house" -> com.hexvane.eterniamod.housing.HousingInventory.placeHouse(plugin, ref, store, playerRef, owner, parts[2]);
-            case "home_palette" -> com.hexvane.eterniamod.customization.CustomizationMenus.palette(plugin, ref, store, playerRef, parts[1]);
-            case "home_terrain" -> com.hexvane.eterniamod.customization.CustomizationMenus.terrain(plugin,ref,store,playerRef);
-            case "home_path" -> com.hexvane.eterniamod.customization.CustomizationMenus.path(plugin, ref, store, playerRef, parts[1]);
             case "home_path_remove" -> com.hexvane.eterniamod.customization.CustomizationMenus.removePath(plugin, ref, store, playerRef);
             default -> { }
         }
@@ -892,9 +901,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 if (request.desk == Desk.JOURNAL && housing == null) rows.add(Row.info("Visit Bramble Hearthleaf in the Hub to claim your free plot."));
                 yield new View("Housing Ledger", "Build and personalize your home. Purchases and placement tokens stay linked to your account.", rows, noFields(),
                     request.desk == Desk.JOURNAL
-                        ? (housing == null ? buttons("Claim a plot", "external:HOUSING_CLAIM", "Housing inventory", "external:HOUSING_INVENTORY", "Refresh", "refresh")
-                            : buttons("Housing inventory", "external:HOUSING_INVENTORY", "Refresh", "refresh", "", ""))
-                        : buttons(housing == null ? "Claim a plot" : "Furnish my home", housing == null ? "external:HOUSING_CLAIM" : "external:HOUSING_MANAGE", "Architect's Ledger", "external:ARCHITECT_LEDGER", "Refresh", "refresh"), null);
+                        ? (housing == null ? buttons("Claim a plot", "external:HOUSING_CLAIM", "Housing inventory", "external:HOUSING_INVENTORY", "","")
+                            : buttons("Housing inventory", "external:HOUSING_INVENTORY", "","", "", ""))
+                        : buttons(housing == null ? "Claim a plot" : "Furnish my home", housing == null ? "external:HOUSING_CLAIM" : "external:HOUSING_MANAGE", "Architect's Ledger", "external:ARCHITECT_LEDGER", "",""), null);
             }
             case GUILD -> guildView(input);
             case FRIENDS -> new View("Friends", "Opening your friends.", List.of(), noFields(), buttons("", "", "", "", "", ""), null);
@@ -995,6 +1004,12 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 // Houses and decorations are placed straight from here, on the plot the player stands on.
                 boolean house=item.contentId().startsWith("eternia:house/")&&item.unlocked();
                 boolean prop=item.contentId().startsWith("eternia:prop/")&&item.available()+item.packed()>0;
+                if (item.unlocked() && (item.contentId().startsWith("eternia:path/") || item.contentId().startsWith("eternia:palette/"))) {
+                    boolean path = item.contentId().startsWith("eternia:path/");
+                    rows.add(Row.card(name, availability, path ? "Paint ground" : "Preview palette",
+                        (path ? "home_path:" : "home_palette:") + item.contentId().substring(item.contentId().indexOf('/')+1), item.contentId()));
+                    continue;
+                }
                 rows.add(Row.card(name,availability,house||prop?"Place":"",house||prop?"collection_place:"+item.contentId():"",item.contentId()));
             }
             String category=input.mode.isEmpty()?"houses":input.mode;
@@ -1005,12 +1020,12 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 case "materials"->"Palettes and paths to make your home your own.";
                 default->"Your plot upgrades, waygates and passes.";
             }, rows.isEmpty()?List.of(Row.info("Nothing in this collection yet.")):rows,noFields(),
-                buttons("Open Home","external:HOUSING_INVENTORY","","","Refresh","refresh"),null);
+                buttons("Open Home","external:HOUSING_INVENTORY","","","",""),null);
         }
         if(input.mode.equals("mounts")){
             var rows=definitions.stream().filter(d->d.kind()==CollectionService.Kind.MOUNT&&services.ownership().owns(owner,d.id()))
                 .map(d->Row.card(d.name(),"Ready to ride","Summon","mount_summon:"+d.id(),d.id())).toList();
-            return new View("Your mounts","Summon a mount to start riding. It leaves when you dismount.",rows.isEmpty()?List.of(Row.info("No mounts owned yet.")):rows,noFields(),buttons("Refresh","refresh","","","",""),null);
+            return new View("Your mounts","Summon a mount to start riding. It leaves when you dismount.",rows.isEmpty()?List.of(Row.info("No mounts owned yet.")):rows,noFields(),buttons("","","","","",""),null);
         }
 
         if (input.mode.equals("pets"))
@@ -1043,7 +1058,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             }
             return new View("Your pets", "Choose a companion from your pets, or welcome a new pet from your collection.",
                 rows.isEmpty() ? List.of(Row.info("You do not own any pets yet.")) : rows, noFields(),
-                buttons("Refresh", "refresh", "", "", "", ""), null);
+                buttons("","", "", "", "", ""), null);
         }
         var selection = services.collection().selection(actor);
         List<Row> rows = new ArrayList<>();
@@ -1058,7 +1073,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             rows.add(Row.card(definition.name(),equipped?"Equipped":collectionKind(definition.kind()),equipped?"Unequip":"Equip",equipped?"collection_clear:"+definition.kind()+":"+definition.slot():"collection_equip:"+definition.id(),definition.id()));
         }
         return new View(input.mode.equals("titles")?"Your titles":"Your wardrobe",input.mode.equals("titles")?"Pair a prefix and suffix to make your name your own.":"Choose a look to wear on your adventures.",
-            rows.isEmpty()?List.of(Row.info("Nothing in this collection yet.")):rows,noFields(),buttons("Refresh","refresh","","","",""),null);
+            rows.isEmpty()?List.of(Row.info("Nothing in this collection yet.")):rows,noFields(),buttons("","","","","",""),null);
     }
 
     /** Your name as chat shows it, then your prefix titles and suffix titles, each in its own chat colour. */
@@ -1081,7 +1096,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 rows.add(Row.title(d.id(), d.name(), on, route));
             }
         }
-        return new View("Your titles","Wear one prefix and one suffix. Your name shows in the colour of your prefix, or of your suffix when you wear no prefix.",rows,noFields(),buttons("Refresh","refresh","","","",""),null);
+        return new View("Your titles","Wear one prefix and one suffix. Your name shows in the colour of your prefix, or of your suffix when you wear no prefix.",rows,noFields(),buttons("","","","","",""),null);
     }
 
     private boolean commandsMode() { return section == Section.COLLECTION && mode.startsWith("commands"); }
@@ -1242,7 +1257,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var membership = services.guilds().membership(actor);
         if (membership.isEmpty()) return new View("Find your guild", "Create a guild, or press Accept invite to join the guild that invited you. " + guildEstateGuidance(),
             List.of(Row.info("Guilds provide shared housing, roles, trading shortcuts and member conveniences.")), new String[] {"Guild name", "Invitation code", ""},
-            buttons("Create guild", "guild_create", "Accept invite", "guild_accept", "Refresh", "refresh"), null);
+            buttons("Create guild", "guild_create", "Accept invite", "guild_accept", "",""), null);
         UUID guild = membership.get().guildId();
         String guildName = services.guilds().find(guild).map(GuildService.Guild::name).orElse("Your guild");
         boolean edit = services.guilds().can(actor, guild, "role.edit");
@@ -1254,7 +1269,6 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             boolean lower=ownRole.rank()<selectedRole.rank();boolean transfer=!selected.playerId().equals(actor)&&services.guilds().can(actor,guild,"leadership.transfer");
             List<Row> rows=new ArrayList<>();rows.add(Row.info(guildName+" • "+selectedRole.name()+" • "+online(selected.playerId())));
             rows.add(new Row("Return to the current member roster.","Members","back"));
-            rows.add(new Row("Refresh this member's role and online status.","Refresh","refresh"));
             if(lower&&services.guilds().can(actor,guild,"member.role.assign"))for(var role:roles)if(GuildService.mayGrant(ownRole.rank(),ownRole.capabilities(),role))rows.add(new Row(role.name()+" · "+role.capabilities().size()+" permissions",role.id().equals(selected.role())?"Current role":"Assign",role.id().equals(selected.role())?"":"guild_assign_select:"+role.id()));
             return new View(name(selected.playerId()),"Choose a role below. Removing this member or transferring leadership needs your confirmation.",rows,noFields(),
                 buttons("Members","back","Remove member",lower&&services.guilds().can(actor,guild,"member.remove")?"guild_remove":"","Transfer leadership",transfer?"guild_transfer":""),null);
@@ -1276,7 +1290,6 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var roleNames=new HashMap<String,String>();services.guilds().roles(actor).forEach(role->roleNames.put(role.id(),role.name()));
         var roster=services.guilds().roster(actor);services.accounts().findAll(roster.stream().map(GuildService.Membership::playerId).toList());
         for (var member : roster) rows.add(new Row(name(member.playerId()) + " · " + online(member.playerId())+"\n"+roleNames.getOrDefault(member.role(),UiPresentation.friendlyId(member.role())), "Manage", "member_select:" + member.playerId()));
-        rows.add(new Row("Refresh roles and online status.","Refresh roster","refresh"));
         rows.add(membership.get().role().equals("leader")?Row.info("To leave, select another member and transfer leadership first."):new Row("Leave guild; attached plots have a 48-hour return grace period.", "Leave guild", "guild_leave"));
         return new View(guildName, "Your role: " + roleNames.get(membership.get().role()) + ". Invite a player, or select a member to manage their role.", rows,
             new String[] {"Invite player", "", ""}, buttons("Send invitation", services.guilds().can(actor, guild, "member.invite") ? "guild_invite" : "",
@@ -1322,7 +1335,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var pass=active.get();
         var rows=new ArrayList<Row>(meet);
         rows.addAll(questRows(pass.id(), true));
-        return new View("Quest journal",pass.name()+" · Daily quests reset at 00:00 UTC. Weekly quests reset Monday at 00:00 UTC. Play in Adventure mode. XP and Coins arrive automatically.",rows.isEmpty()?List.of(Row.info("No quests have been published for this pass.")):rows,noFields(),buttons("Pin all","quest_pin_all","Season Passes","nav:SEASON","Refresh","refresh"),null);
+        return new View("Quest journal",pass.name()+" · Daily quests reset at 00:00 UTC. Weekly quests reset Monday at 00:00 UTC. Play in Adventure mode. XP and Coins arrive automatically.",rows.isEmpty()?List.of(Row.info("No quests have been published for this pass.")):rows,noFields(),buttons("Pin all","quest_pin_all","Season Passes","nav:SEASON","",""),null);
     }
 
     private List<Row> questRows(String season, boolean active) {

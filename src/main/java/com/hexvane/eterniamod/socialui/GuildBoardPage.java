@@ -53,7 +53,6 @@ public final class GuildBoardPage extends EterniaInteractiveCustomUIPage<GuildBo
         ui.set("#PageControls.Visible", pending == null && snapshot.posts.size() > PAGE_SIZE);
         button(ui,events,"#Previous","Earlier","previous",page>0);
         button(ui,events,"#Next","More","next",(page+1)*PAGE_SIZE<snapshot.posts.size());
-        button(ui,events,"#Refresh","Refresh","refresh",true);
         button(ui,events,"#Back","Guild menu","back",true);
         var post=current();boolean confirming=pending!=null;
         ui.set("#Editor.Visible",editing&&!confirming);ui.set("#Reader.Visible",!editing||confirming);
@@ -126,7 +125,7 @@ public final class GuildBoardPage extends EterniaInteractiveCustomUIPage<GuildBo
         for(var post:posts)authors.computeIfAbsent(post.author(),id->services.accounts().find(id).map(AccountService.Account::displayName).orElse("Former member"));
         return new Snapshot(guild,services.guilds().find(guild).map(GuildService.Guild::name).orElse("Guild"),posts,Map.copyOf(authors),services.guilds().can(actor,guild,"board.post"),services.guilds().can(actor,guild,"board.moderate"));
     }
-    private void refresh(Ref<EntityStore> ref,Store<EntityStore> store){work(ref,store,()->new Loaded(load(),selected,false,"Current guild notices. Use Refresh to retrieve new posts."));}
+    private void refresh(Ref<EntityStore> ref,Store<EntityStore> store){work(ref,store,()->new Loaded(load(),selected,false,"Current guild notices."));}
     private void work(Ref<EntityStore> ref,Store<EntityStore> store,Supplier<Loaded> task){
         busy=true;long version=++generation;var world=store.getExternalData().getWorld();
         CompletableFuture.supplyAsync(task,registration.executor).whenComplete((result,error)->world.execute(()->{

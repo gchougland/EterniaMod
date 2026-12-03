@@ -81,12 +81,7 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
 
     /** The Journal's tabs across the top, with this screen's own tab lit; the others open the Journal there. */
     private void journalTabs(UICommandBuilder ui, UIEventBuilder events, EterniaServicesPage.Section mine) {
-        var sections = EterniaServicesPage.journalSections();
-        for (int i = 0; i < sections.size(); i++) {
-            var section = sections.get(i);
-            String tab = com.hexvane.eterniamod.ui.JournalChrome.navTab(ui, i, EterniaServicesPage.journalTabLabel(section), EterniaServicesPage.journalTabIcon(section), section == mine, busy);
-            if (section != mine) bind(events, tab, "nav:" + section.name());
-        }
+        SocialUiBootstrap.journalTabs(ui, "GUILD", busy, (tab, route) -> bind(events, tab, route));
         bind(events, "#Close", "close");
     }
 
@@ -468,7 +463,7 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
         String verb = colon < 0 ? route : route.substring(0, colon), arg = colon < 0 ? "" : route.substring(colon + 1);
         switch (verb) {
             case "search" -> { listPage = 0; status = ""; redraw(); }
-            case "nav" -> { try { SocialUiBootstrap.openJournal(ref, store, playerRef, EterniaServicesPage.Section.valueOf(arg)); } catch (IllegalArgumentException unknown) { } }
+            case "nav" -> { try { SocialUiBootstrap.openJournalTab(ref, store, playerRef, arg); } catch (IllegalArgumentException unknown) { } }
             case "close" -> close();
 
             case "filter" -> { filter = Filter.valueOf(arg); listPage = 0; status = ""; redraw(); }

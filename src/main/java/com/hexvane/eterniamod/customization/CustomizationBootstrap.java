@@ -15,11 +15,13 @@ public final class CustomizationBootstrap {
         HubBuildMode.register(plugin);
         com.hexvane.eterniamod.town.TownRoadNetwork.register(plugin);
         HousingInteractionGuard.register(plugin);
+        GroundBrush.register(plugin);
         service=new CustomizationService(plugin);
         timer=Executors.newSingleThreadScheduledExecutor(task->{var thread=new Thread(task,"Eternia-customization-preview");thread.setDaemon(true);return thread;});
         return service;
     }
     public static CustomizationService service(){return service;}
     static ScheduledFuture<?> previewTimer(Runnable task){return timer.scheduleWithFixedDelay(task,0,600,TimeUnit.MILLISECONDS);}
-    static void stop(){if(timer!=null)timer.shutdownNow();service=null;HousingWorldPolicy.stop();HousingInteractionGuard.stop();}
+    public static void finishBrush(com.hypixel.hytale.server.core.universe.PlayerRef player){GroundBrush.finishFor(player);}
+    static void stop(){if(timer!=null)timer.shutdownNow();GroundBrush.stop();service=null;HousingWorldPolicy.stop();HousingInteractionGuard.stop();}
 }

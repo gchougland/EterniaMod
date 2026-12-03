@@ -54,7 +54,28 @@ public final class SocialUiBootstrap {
         if (component != null) component.getPageManager().openCustomPage(ref, store, new MailboxPage(player, registration));
     }
 
-    /** Opens the Friends screen. */
+    /** Appends the Journal navigation and binds each destination. */
+    public static void journalTabs(com.hypixel.hytale.server.core.ui.builder.UICommandBuilder ui, String active,
+                                   boolean busy, java.util.function.BiConsumer<String,String> bind) {
+        int index = 0;
+        for (var section : EterniaServicesPage.journalSections()) {
+            boolean selected = section.name().equals(active);
+            String tab = com.hexvane.eterniamod.ui.JournalChrome.navTab(ui, index++, EterniaServicesPage.journalTabLabel(section),
+                EterniaServicesPage.journalTabIcon(section), selected, busy);
+            if (!selected) bind.accept(tab, "nav:" + section.name());
+        }
+        bind.accept(com.hexvane.eterniamod.ui.JournalChrome.navTab(ui,index++,"Records","board",false,busy),"nav:RECORDS");
+        bind.accept(com.hexvane.eterniamod.ui.JournalChrome.navTab(ui,index,"Production","storage",false,busy),"nav:PRODUCTION");
+    }
+
+    public static void openJournalTab(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, String tab) {
+        switch (tab) {
+            case "RECORDS" -> com.hexvane.eterniamod.stats.StatsPage.open(ref,store,player,player.getUuid(),player.getUsername());
+            case "PRODUCTION" -> com.hexvane.eterniamod.production.ProductionJournalPage.open(ref,store,player);
+            default -> openJournal(ref,store,player,EterniaServicesPage.Section.valueOf(tab));
+        }
+    }
+
     public static void openFriends(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
         Registration registration = active;
         if (registration != null && !registration.closed) registration.openFriends(ref, store, player, false);
@@ -88,6 +109,7 @@ public final class SocialUiBootstrap {
     /** The game mode key: opens the Journal, or closes it when it is already open. */
     static void toggleJournal(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
         Player component = store.getComponent(ref, Player.getComponentType());
+        com.hexvane.eterniamod.customization.CustomizationBootstrap.finishBrush(player);
         var placement = com.hexvane.eterniamod.placement.BuildingPlacementSessions.get(player.getUuid());
         if (component != null && placement != null && placement.isWalkingPreview() && placement.getWorld() == store.getExternalData().getWorld()
                 && com.hexvane.eterniamod.housing.HousingInventory.resume(EterniaModPlugin.get(), ref, store, player)) return;

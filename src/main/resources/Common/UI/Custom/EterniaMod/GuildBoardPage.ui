@@ -17,7 +17,6 @@ $T.@CodexScreen {
         $T.@SecondaryTextButton #Previous { FlexWeight: 1; Anchor: (Right: 6); }
         $T.@SecondaryTextButton #Next { FlexWeight: 1; }
       }
-      $T.@SecondaryTextButton #Refresh { Anchor: (Height: 44, Bottom: 8); }
       $T.@SecondaryTextButton #Back { Anchor: (Height: 44); }
     }
     $T.@CodexPanel { FlexWeight: 1;

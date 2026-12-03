@@ -146,13 +146,7 @@ public final class PartyPage extends EterniaInteractiveCustomUIPage<PartyPage.Da
 
     private void journalTabs(UICommandBuilder ui, UIEventBuilder events) {
         ui.append("EterniaMod/PartyPage.ui");
-        var sections = EterniaServicesPage.journalSections();
-        for (int i = 0; i < sections.size(); i++) {
-            var section = sections.get(i);
-            boolean mine = section == EterniaServicesPage.Section.PARTY;
-            String tab = com.hexvane.eterniamod.ui.JournalChrome.navTab(ui, i, EterniaServicesPage.journalTabLabel(section), EterniaServicesPage.journalTabIcon(section), mine, busy);
-            if (!mine) bind(events, tab, "nav:" + section.name());
-        }
+        SocialUiBootstrap.journalTabs(ui, "PARTY", busy, (tab, route) -> bind(events, tab, route));
         bind(events, "#Close", "close");
     }
 
@@ -191,7 +185,7 @@ public final class PartyPage extends EterniaInteractiveCustomUIPage<PartyPage.Da
         int colon = route.indexOf(':');
         String verb = colon < 0 ? route : route.substring(0, colon), arg = colon < 0 ? "" : route.substring(colon + 1);
         switch (verb) {
-            case "nav" -> { try { SocialUiBootstrap.openJournal(ref, store, playerRef, EterniaServicesPage.Section.valueOf(arg)); } catch (IllegalArgumentException unknown) { } }
+            case "nav" -> { try { SocialUiBootstrap.openJournalTab(ref, store, playerRef, arg); } catch (IllegalArgumentException unknown) { } }
             case "create" -> act(() -> PartyActions.create(playerRef), "Party created. Invite players on the right.");
             case "accept" -> act(() -> PartyActions.acceptParty(playerRef, UUID.fromString(arg)), null);
             case "decline" -> act(() -> PartyActions.decline(playerRef, UUID.fromString(arg)), null);

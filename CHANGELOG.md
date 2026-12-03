@@ -30,9 +30,9 @@
 
 - Storing items and attaching them to mail now lets the world keep running while your deposit is saved.
 
-- Use the terrain brush in your Home menu to raise or lower a patch of soil on your plot.
+- Open the terrain brush in Home to raise or lower your ground from above.
 
-- Paint a garden path anywhere inside your plot, even before placing a house. A single click can pave a small patch.
+- Choose a material from your Collection and drag to paint open ground on your plot. Houses and decorations stay in place.
 
 - Adventure loot chests now give each player their own loot even when the chest was generated before this update.
 
@@ -86,7 +86,7 @@
 
 ### Fixed
 
-- Journal tabs have their own row so they stay clear of the wallet and page controls.
+- All ten Journal tabs now share a larger row, including in the Crown Store. Pages load when opened.
 
 - The Log Cabin preview now shows the height where the cabin will be placed.
 
