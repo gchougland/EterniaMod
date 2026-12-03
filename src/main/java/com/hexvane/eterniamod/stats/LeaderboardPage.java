@@ -45,8 +45,7 @@ public final class LeaderboardPage extends EterniaInteractiveCustomUIPage<Choice
         showWallet(c, ref, store);
         c.set("#Title.Text", boards == STATIONS ? "Production leaderboards" : "Player leaderboards");
         c.set("#BoardHeader.Visible", true);
-        c.set("#BoardScope.Text", boards == STATIONS ? "TOP 10 PLOTS" : "TOP 10 PLAYERS");
-        c.set("#Description.Text", boards == STATIONS ? "The top 10 plots by Silver Coins earned in this profession." : "The top 10 players in each record.");
+        c.set("#BoardScope.Text", boards == STATIONS ? "THIS SEASON · TOP 10 PLOTS" : "TOP 10 PLAYERS");
         c.set("#Back.Visible", true);
         c.set("#SinglePageSpacer.Visible", false);
         for (String action : List.of("Previous", "Next", "Back", "Close"))
@@ -55,7 +54,15 @@ public final class LeaderboardPage extends EterniaInteractiveCustomUIPage<Choice
     }
 
     private void controls(UICommandBuilder c) {
-        c.set("#BoardTitle.Text", boards.get(index).title());
+        Board board = boards.get(index);
+        c.set("#BoardTitle.Text", board.title());
+        String description = "The top 10 players in each record.";
+        if (boards == STATIONS) {
+            String prize = board.key().equals("miner") ? "Champion Miner" : "Champion Farmer";
+            description = "Each plot is ranked by Silver Coins earned this season. First place earns the "
+                + prize + " title. Tied plots all win. For guild plots, members receive the title at season end.";
+        }
+        c.set("#Description.Text", description);
         c.set("#Pagination.Text", "Board " + (index + 1) + " of " + boards.size());
         c.set("#Previous.Disabled", index == 0);
         c.set("#Next.Disabled", index == boards.size() - 1);
