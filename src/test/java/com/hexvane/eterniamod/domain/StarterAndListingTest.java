@@ -34,6 +34,22 @@ class StarterAndListingTest {
         assertFalse(old.starters().free().contains("eternia:prop/station_farmer"), "an admin turning it off is kept");
     }
 
+    @Test void furnitureReachesExistingServersAndRespectsAdminOverrides() {
+        var store = new InMemoryStore();
+        var starters = new EterniaServices(store).starters();
+        String table = "eternia:prop/village_table";
+        String bench = "eternia:prop/tavern_bench";
+        store.transaction(tx -> {
+            tx.save(StarterContentService.NAMESPACE, "~seeded", 0, java.util.Map.of("state", "marker"));
+            tx.save(StarterContentService.NAMESPACE, table, 0, java.util.Map.of("state", "off"));
+            return null;
+        });
+        assertFalse(starters.free().contains(table));
+        assertTrue(starters.free().contains(bench));
+        starters.setFree(bench, false);
+        assertFalse(starters.free().contains(bench));
+    }
+
     @Test void aStoreItemTakenDownLeavesTheStoreAndCannotBeBought() {
         UUID player = UUID.randomUUID();
         s.accounts().recordAuthenticatedLogin(player, "Shopper");

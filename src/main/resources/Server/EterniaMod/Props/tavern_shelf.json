@@ -1,0 +1,11 @@
+{
+  "id": "tavern_shelf",
+  "displayName": "Tavern Shelf",
+  "prefabPath": "EterniaMod/Props/Furniture_Tavern_Shelf.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

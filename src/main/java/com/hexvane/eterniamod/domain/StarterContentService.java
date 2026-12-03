@@ -23,6 +23,28 @@ public final class StarterContentService extends DomainSupport {
      */
     static final List<String> ADDED_LATER = List.of("eternia:prop/station_farmer", "eternia:prop/log_cabin_porch");
 
+    private static final List<String> STARTER_FURNITURE = List.of(
+        "eternia:prop/lumberjack_bed",
+        "eternia:prop/lumberjack_chair",
+        "eternia:prop/lumberjack_lamp",
+        "eternia:prop/lumberjack_shelf",
+        "eternia:prop/lumberjack_table",
+        "eternia:prop/lumberjack_wardrobe",
+        "eternia:prop/tavern_bed",
+        "eternia:prop/tavern_chair",
+        "eternia:prop/tavern_shelf",
+        "eternia:prop/tavern_stool",
+        "eternia:prop/tavern_table",
+        "eternia:prop/tavern_wardrobe",
+        "eternia:prop/tavern_bench",
+        "eternia:prop/village_bed",
+        "eternia:prop/village_chair",
+        "eternia:prop/village_shelf_full",
+        "eternia:prop/village_stool",
+        "eternia:prop/village_table",
+        "eternia:prop/village_wardrobe",
+        "eternia:prop/village_bench");
+
     StarterContentService(TransactionalStore store, Clock clock, Supplier<UUID> ids) { super(store, clock, ids); }
 
     /** Content ids that are free at the start, in id order. */
@@ -55,6 +77,12 @@ public final class StarterContentService extends DomainSupport {
 
     /** Writes the defaults once, the first time the list is used; a marker row remembers it was done. */
     private static void seed(TransactionalStore.Transaction tx) {
+        if (tx.find(NAMESPACE, "~starter-furniture-v1").isEmpty()) {
+            for (String id : STARTER_FURNITURE) {
+                if (tx.find(NAMESPACE, id).isEmpty()) tx.save(NAMESPACE, id, 0, fields("state", "free"));
+            }
+            tx.save(NAMESPACE, "~starter-furniture-v1", 0, fields("state", "marker"));
+        }
         if (tx.find(NAMESPACE, "~seeded").isEmpty()) {
             for (String id : DEFAULTS) if (tx.find(NAMESPACE, id).isEmpty()) tx.save(NAMESPACE, id, 0, fields("state", "free"));
             tx.save(NAMESPACE, "~seeded", 0, fields("state", "marker"));

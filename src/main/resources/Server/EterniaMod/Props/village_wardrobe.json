@@ -1,0 +1,11 @@
+{
+  "id": "village_wardrobe",
+  "displayName": "Village Wardrobe",
+  "prefabPath": "EterniaMod/Props/Furniture_Village_Wardrobe.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

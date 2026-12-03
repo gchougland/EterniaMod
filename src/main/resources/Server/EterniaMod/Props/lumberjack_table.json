@@ -1,0 +1,11 @@
+{
+  "id": "lumberjack_table",
+  "displayName": "Lumberjack Table",
+  "prefabPath": "EterniaMod/Props/Furniture_Lumberjack_Table.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

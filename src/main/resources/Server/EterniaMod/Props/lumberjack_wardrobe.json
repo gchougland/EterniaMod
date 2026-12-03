@@ -1,0 +1,11 @@
+{
+  "id": "lumberjack_wardrobe",
+  "displayName": "Lumberjack Wardrobe",
+  "prefabPath": "EterniaMod/Props/Furniture_Lumberjack_Wardrobe.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "village_bench",
+  "displayName": "Village Bench",
+  "prefabPath": "EterniaMod/Props/Furniture_Village_Bench.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

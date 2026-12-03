@@ -1,0 +1,11 @@
+{
+  "id": "tavern_bench",
+  "displayName": "Tavern Bench",
+  "prefabPath": "EterniaMod/Props/Furniture_Tavern_Bench.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

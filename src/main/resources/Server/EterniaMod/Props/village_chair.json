@@ -1,0 +1,11 @@
+{
+  "id": "village_chair",
+  "displayName": "Village Chair",
+  "prefabPath": "EterniaMod/Props/Furniture_Village_Chair.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

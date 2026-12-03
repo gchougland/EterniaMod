@@ -54,3 +54,25 @@ qa_production_ledger.json
 qa_guild_board.json
 qa_guild_treasury.json
 log_cabin_porch.json
+
+# Vanilla starter furniture
+lumberjack_bed.json
+lumberjack_chair.json
+lumberjack_lamp.json
+lumberjack_shelf.json
+lumberjack_table.json
+lumberjack_wardrobe.json
+tavern_bed.json
+tavern_chair.json
+tavern_shelf.json
+tavern_stool.json
+tavern_table.json
+tavern_wardrobe.json
+tavern_bench.json
+village_bed.json
+village_chair.json
+village_shelf_full.json
+village_stool.json
+village_table.json
+village_wardrobe.json
+village_bench.json

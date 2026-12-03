@@ -1,0 +1,11 @@
+{
+  "id": "village_table",
+  "displayName": "Village Table",
+  "prefabPath": "EterniaMod/Props/Furniture_Village_Table.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

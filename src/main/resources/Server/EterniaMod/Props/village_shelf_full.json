@@ -1,0 +1,11 @@
+{
+  "id": "village_shelf_full",
+  "displayName": "Village Shelf",
+  "prefabPath": "EterniaMod/Props/Furniture_Village_Shelf_Full.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

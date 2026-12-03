@@ -1,0 +1,11 @@
+{
+  "id": "lumberjack_chair",
+  "displayName": "Lumberjack Chair",
+  "prefabPath": "EterniaMod/Props/Furniture_Lumberjack_Chair.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

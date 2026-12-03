@@ -1,0 +1,11 @@
+{
+  "id": "tavern_bed",
+  "displayName": "Tavern Bed",
+  "prefabPath": "EterniaMod/Props/Furniture_Tavern_Bed.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

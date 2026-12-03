@@ -1,0 +1,11 @@
+{
+  "id": "village_stool",
+  "displayName": "Village Stool",
+  "prefabPath": "EterniaMod/Props/Furniture_Village_Stool.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

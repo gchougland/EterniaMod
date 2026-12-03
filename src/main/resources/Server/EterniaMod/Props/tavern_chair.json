@@ -1,0 +1,11 @@
+{
+  "id": "tavern_chair",
+  "displayName": "Tavern Chair",
+  "prefabPath": "EterniaMod/Props/Furniture_Tavern_Chair.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

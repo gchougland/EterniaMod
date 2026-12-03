@@ -1,0 +1,11 @@
+{
+  "id": "lumberjack_lamp",
+  "displayName": "Lumberjack Lamp",
+  "prefabPath": "EterniaMod/Props/Furniture_Lumberjack_Lamp.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

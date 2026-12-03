@@ -4,6 +4,8 @@
 
 ### Added
 
+- Decorate your home with 20 free Village, Tavern and Lumberjack furniture pieces.
+
 - Bunny, Mouse and Squirrel are free starter pets. Open your Collection and choose Pets to summon one.
 
 ### Changed
