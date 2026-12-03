@@ -2,6 +2,8 @@
 
 ## [1.2.4] - Unreleased
 
+- Mines start with copper. Existing stone and its upgrades carry over to copper. Select an ore to upgrade its output.
+
 ### Added
 
 - Hand harvest energy refills over eight hours. Upgrade your station to gather more, work faster, or spend less energy.

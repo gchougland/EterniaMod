@@ -40,7 +40,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
     private final World world;
     private boolean manages;
     private boolean collects;
-    private String tab = "Tools";
+    private String tab;
     private int selectedOre;
     private boolean firstBuild = true;
 
@@ -56,6 +56,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         super(player, CustomPageLifetime.CanDismissOrCloseThroughInteraction, Data.CODEC);
         this.runtime = runtime;
         this.station = station;
+        this.tab = "miner".equals(station.row.progress.profession) ? "Ore" : "Tools";
         this.manages = manages;
         this.world = world;
         this.collects = runtime.canUse(world, station, player.getUuid(), GuildService.COLLECT_STATIONS);
@@ -170,7 +171,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                 c.set("#OreStripe" + i + ".Visible", selected);
                 c.set("#OreSelected" + i + ".Visible", selected);
                 c.set("#TierRow" + i + ".Disabled", !mine || (!has && s.oreValue[i] < 1));
-                String oreNote = ProductionMath.format(s.oreValue[i] / ProductionMath.orePrice(i)) + " stored  ›";
+                String oreNote = mine ? ProductionMath.format(s.oreValue[i] / ProductionMath.orePrice(i)) + " stored  ›" : "";
                 c.set("#TierNote" + i + ".TextSpans", Message.raw(mine && (has || s.oreValue[i] >= 1) ? oreNote : now ? tier + (tier == 1 ? " coin each" : " coins each") : has ? "Unlocked" : "Level " + r.milestones()[i - 1]).color(now ? "#d8b66b" : has ? "#8fa39a" : next ? "#b5c3b8" : "#6f7f78"));
             }
             c.set("#Quirk.TextSpans", Message.raw(p.quirk()));
@@ -186,7 +187,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             int nextAt = ProductionMath.nextMilestone(r, s.level), from = ProductionMath.previousMilestone(r, s.level);
             if (nextAt > 0) {
                 c.set("#MilestoneLeft.TextSpans", Message.raw("Next milestone: level " + nextAt));
-                c.set("#MilestoneRight.TextSpans", Message.raw(p.good(tier + 1).name() + " unlocks and output doubles"));
+                c.set("#MilestoneRight.TextSpans", Message.raw(tier < p.goods().size() ? p.good(tier + 1).name() + " unlocks and output doubles" : "Output doubles"));
                 c.setObject("#MilestoneFill.Anchor", UiAnchors.size((int) Math.round(BAR * Math.clamp((s.level - from) / (double) (nextAt - from), 0, 1)), 16));
             } else {
                 c.set("#MilestoneLeft.TextSpans", Message.raw("Every tier is unlocked"));
@@ -347,7 +348,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                 int index = oreIndex(action.substring(3));
                 synchronized (station) {
                     var progress = station.progress();
-                    if (index < 0 || (index >= ProductionMath.openOres(runtime.rules, progress) && progress.oreValue[index] < 1)) return;
+                    if (index < 0 || index >= progress.oreValue.length || (index >= ProductionMath.openOres(runtime.rules, progress) && progress.oreValue[index] < 1)) return;
                 }
                 selectedOre = index;
                 tab = "Ore";
@@ -412,7 +413,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         int tier;
         synchronized (station) { tier = ProductionMath.tier(runtime.rules, station.row.progress.level); }
         ProductionActions.sound(playerRef, "SFX_Discovery_Z1_Medium");
-        ProductionHud.banner(playerRef, p.station().toUpperCase() + " REACHED TIER " + tier, p.good(tier).name() + " unlocked. Output doubled", 5);
+        ProductionHud.banner(playerRef, p.station().toUpperCase() + " REACHED TIER " + tier, tier <= p.goods().size() ? p.good(tier).name() + " unlocked. Output doubled" : "Output doubled", 5);
         runtime.showTier(world, station, playerRef.getUuid());
     }
 

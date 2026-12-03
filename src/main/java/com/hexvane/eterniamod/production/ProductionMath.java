@@ -136,7 +136,7 @@ public final class ProductionMath {
         return Math.min(s.oreRanks.length, tier(r, s.level));
     }
 
-    static int orePrice(int index) { return Math.max(1, index); }
+    static int orePrice(int index) { return index + 1; }
 
     private static double oreWeight(StationProgress s, int index) {
         return orePrice(index) * (1 + 0.25 * s.oreRanks[index]);

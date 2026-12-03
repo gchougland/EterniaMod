@@ -18,8 +18,8 @@ public final class StationProgress {
     public double purse;
     public double stockpile;
     /** Stored sale value by mine tier. The purse and leaderboard use the same unit. */
-    public final double[] oreValue = new double[8];
-    public final int[] oreRanks = new int[8];
+    public final double[] oreValue = new double[7];
+    public final int[] oreRanks = new int[7];
     /** Total value ever collected this season: the leaderboard score. Spending never lowers it. */
     public double lifetime;
     public double bestHaul;

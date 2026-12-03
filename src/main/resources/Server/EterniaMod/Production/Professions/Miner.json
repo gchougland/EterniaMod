@@ -6,10 +6,6 @@
   "Quirk": "Veins. Now and then the mine strikes a vein, and the next few loads come up three times as rich.",
   "Goods": [
     {
-      "Name": "Stone",
-      "Item": "Rock_Stone"
-    },
-    {
       "Name": "Copper",
       "Item": "Ore_Copper"
     },

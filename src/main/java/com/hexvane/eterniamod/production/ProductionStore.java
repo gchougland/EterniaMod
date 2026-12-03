@@ -275,6 +275,7 @@ public final class ProductionStore {
         f.put("renown", Integer.toString(p.renown)); f.put("purse", Double.toString(p.purse)); f.put("stockpile", Double.toString(p.stockpile));
         f.put("lifetime", Double.toString(p.lifetime)); f.put("best", Double.toString(p.bestHaul));
         if ("miner".equals(p.profession)) {
+            f.put("oreSchema", "2");
             for (int i = 0; i < p.oreValue.length; i++) {
                 f.put("oreValue" + i, Double.toString(p.oreValue[i]));
                 f.put("oreRank" + i, Integer.toString(p.oreRanks[i]));
@@ -307,9 +308,15 @@ public final class ProductionStore {
         p.level = (int) number(row, "level", 1); p.peakLevel = (int) number(row, "peak", p.level); p.renown = (int) number(row, "renown", 0);
         p.purse = real(row, "purse"); p.stockpile = real(row, "stockpile"); p.lifetime = real(row, "lifetime"); p.bestHaul = real(row, "best");
         if ("miner".equals(p.profession)) {
+            int offset = number(row, "oreSchema", 1) == 1 ? 1 : 0;
             for (int i = 0; i < p.oreValue.length; i++) {
-                p.oreValue[i] = real(row, "oreValue" + i);
-                p.oreRanks[i] = (int) number(row, "oreRank" + i, 0);
+                p.oreValue[i] = real(row, "oreValue" + (i + offset));
+                p.oreRanks[i] = (int) number(row, "oreRank" + (i + offset), 0);
+            }
+            if (offset == 1) {
+                // Carry stored stone and its purchased output ranks over to copper.
+                p.oreValue[0] += real(row, "oreValue0");
+                p.oreRanks[0] = (int) Math.min(Integer.MAX_VALUE, p.oreRanks[0] + number(row, "oreRank0", 0));
             }
             if (row.value("oreValue0").isEmpty()) p.oreValue[0] = p.stockpile;
         }

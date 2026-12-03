@@ -101,13 +101,13 @@ class ProductionMathTest {
         var mods = new Mods();
         double unitsPerOre = mine.level * 8.0 / 4;
         ProductionMath.addStock(R, mine, ProductionMath.perCycle(R, mine, mods));
-        // Stone, copper, iron and silver split an ordinary load equally before their sale prices apply.
+        // Copper, iron, silver and thorium split an ordinary load equally before their sale prices apply.
         assertEquals(unitsPerOre, mine.oreValue[0]);
-        assertEquals(unitsPerOre, mine.oreValue[1]);
-        assertEquals(2 * unitsPerOre, mine.oreValue[2]);
-        assertEquals(3 * unitsPerOre, mine.oreValue[3]);
+        assertEquals(2 * unitsPerOre, mine.oreValue[1]);
+        assertEquals(3 * unitsPerOre, mine.oreValue[2]);
+        assertEquals(4 * unitsPerOre, mine.oreValue[3]);
         var sale = ProductionMath.collect(R, MINER, mine, mods, 0, false, 3);
-        assertEquals(3 * unitsPerOre, sale.base());
+        assertEquals(4 * unitsPerOre, sale.base());
         assertEquals(sale.amount(), mine.purse);
 
         var farm = new StationProgress();
@@ -121,6 +121,27 @@ class ProductionMathTest {
         assertEquals(harvest.amount(), farm.purse);
         assertEquals("Silver Coins", farmer.unit());
         assertEquals(farmer.unit(), MINER.unit());
+    }
+
+    @Test
+    void stoneAndCopperMergeOnceAndEveryOtherOreKeepsItsRanksAndStock() {
+        var mine = new ProductionStore.StationRow();
+        mine.id = java.util.UUID.randomUUID();
+        mine.progress.stockpile = 36;
+        var fields = ProductionStore.fields(mine);
+        fields.remove("oreSchema");
+        for (int i = 0; i < 8; i++) {
+            fields.put("oreValue" + i, Integer.toString(i + 1));
+            fields.put("oreRank" + i, Integer.toString(i + 2));
+        }
+        for (int read = 0; read < 2; read++) {
+            var restored = ProductionStore.station(new com.hexvane.eterniamod.persistence.TransactionalStore.Row(
+                ProductionStore.STATIONS, mine.id.toString(), 1, fields));
+            assertArrayEquals(new double[]{3, 3, 4, 5, 6, 7, 8}, restored.progress.oreValue);
+            assertArrayEquals(new int[]{5, 4, 5, 6, 7, 8, 9}, restored.progress.oreRanks);
+            assertEquals(36, restored.progress.stockpile);
+            fields = ProductionStore.fields(restored);
+        }
     }
 
     @Test
@@ -217,8 +238,8 @@ class ProductionMathTest {
         assertEquals(1, fresh.progress.level);
         assertEquals(0, fresh.progress.lifetime);
         assertEquals(0, fresh.progress.stockpile);
-        assertArrayEquals(new double[8], fresh.progress.oreValue, 0.0);
-        assertArrayEquals(new int[8], fresh.progress.oreRanks);
+        assertArrayEquals(new double[7], fresh.progress.oreValue, 0.0);
+        assertArrayEquals(new int[7], fresh.progress.oreRanks);
         assertTrue(fresh.progress.talents.isEmpty());
         assertTrue(fresh.progress.finds.contains("lost_lantern"));
         assertTrue(scores.leaderboards().get("miner").isEmpty());
@@ -401,8 +422,8 @@ class ProductionMathTest {
 
     @Test
     void theMinerFileIsWhole() {
-        assertEquals(8, MINER.goods().size());
-        assertEquals(java.util.List.of("Stone", "Copper", "Iron", "Silver", "Thorium", "Cobalt", "Gold", "Adamantite"), MINER.goods().stream().map(Profession.Good::name).toList());
+        assertEquals(7, MINER.goods().size());
+        assertEquals(java.util.List.of("Copper", "Iron", "Silver", "Thorium", "Cobalt", "Gold", "Adamantite"), MINER.goods().stream().map(Profession.Good::name).toList());
         assertEquals(R.tiers(), MINER.layout().prefabs().size());
         for (int milestone = 1; milestone <= R.milestones().length; milestone++) {
             var dealt = MINER.deal(milestone);
@@ -473,7 +494,7 @@ class ProductionMathTest {
         s.level = 9;
         double before = ProductionMath.perCycle(R, s, m) / 9;
         s.level = 10;
-        assertEquals(before * 2, ProductionMath.perCycle(R, s, m) / 10, 1e-9);
+        assertEquals(before * 2 * 1.5, ProductionMath.perCycle(R, s, m) / 10, 1e-9);
     }
 
     @Test
