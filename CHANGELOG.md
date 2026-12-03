@@ -2,6 +2,8 @@
 
 ## [1.2.4] - Unreleased
 
+- The Forgotten Temple goblin gate opens when its generator has already been repaired.
+
 - Staff can pack a housing world's personal and guild plots so owners can place them in another housing world for free.
 
 - Choose a mount in your Collection, then use /mount to ride it again.

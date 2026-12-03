@@ -148,6 +148,7 @@ public final class EterniaModPlugin extends JavaPlugin {
         try { joinSpawns.load(); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
         travel = new com.hexvane.eterniamod.runtime.NativeTravelService(this);
         relocation = new com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator(this);
+        getEntityStoreRegistry().registerSystem(new com.hexvane.eterniamod.portals.ForgottenTempleGate());
         plotMover = new com.hexvane.eterniamod.housing.VoluntaryPlotMover(this);
         com.hexvane.eterniamod.inventory.InventoryReceipts.register(getEntityStoreRegistry());
         com.hexvane.eterniamod.inventory.WorldInventories.register(getEntityStoreRegistry());

@@ -65,6 +65,38 @@ public final class NativeSmoke {
                 if(com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSystem.getAssetMap().getAsset(id)==null||com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSpawner.getAssetMap().getAsset(id+"_Spawner")==null)throw new IllegalStateException("Mote boundary assets failed native loading: "+id);
             }
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_BORDER_ASSETS_PASS: all mote systems and spawners loaded");
+            if ("temple-gate".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                var flags = com.hypixel.hytale.builtin.gameflags.GameFlagsResource.get();
+                var hub = com.hypixel.hytale.server.core.universe.Universe.get().getDefaultWorld();
+                var temple = com.hypixel.hytale.builtin.instances.InstancesPlugin.get()
+                    .spawnInstance("Forgotten_Temple_Goblins",hub,new com.hypixel.hytale.math.vector.Transform()).join();
+                var chunks = temple.getChunkStore();
+                int x=4975,y=163,z=5036;
+                chunks.getChunkReferenceAsync(com.hypixel.hytale.math.util.ChunkUtil.indexChunkFromBlock(x,z),
+                    com.hypixel.hytale.server.core.universe.world.storage.GetChunkFlags.SET_TICKING).join();
+                chunks.getChunkSectionReferenceAsync(x>>5,y>>5,z>>5,
+                    com.hypixel.hytale.server.core.universe.world.storage.GetChunkFlags.SET_TICKING).join();
+                java.util.function.Supplier<String> block = () -> com.hexvane.eterniamod.placement.PropWork.world(temple, () -> {
+                    if (com.hexvane.eterniamod.world.ChunkSectionBlockUtil.blockSectionAt(temple,x,y,z) == null)
+                        throw new AssertionError("Gate chunk unloaded during test");
+                    return com.hexvane.eterniamod.world.ChunkSectionBlockUtil.blockType(temple,x,y,z).getId();
+                });
+                if (flags.getLevel("goblin_lab_power") != 0) throw new AssertionError("Expected unrepaired generator");
+                Thread.sleep(2500);
+                if (!"Spawn_Temple_Goblin_Fence".equals(block.get())) throw new AssertionError("Expected intact gate, found " + block.get());
+                flags.raise("goblin_lab_power",1);
+                for (int i=0; i<40 && !"Empty".equals(block.get()); i++) Thread.sleep(250);
+                if (!"Empty".equals(block.get())) throw new AssertionError("Powered gate still held " + block.get());
+                boolean inactive = com.hexvane.eterniamod.placement.PropWork.world(temple, () -> {
+                    var manager = temple.getEntityStore().getStore().getResource(
+                        com.hypixel.hytale.builtin.triggervolumes.TriggerVolumesPlugin.get().getManagerResourceType());
+                    var gate = manager.getVolume("50b2f1ad-bc5f-408a-9f38-12c5caee08b3");
+                    return "false".equals(gate.getRawTags().get("Active"));
+                });
+                if (!inactive) throw new AssertionError("Gate still emits electric sound after opening");
+                plugin.getLogger().atInfo().log("ETERNIA_TEMPLE_GATE_PASS");
+                return;
+            }
             if ("housing-beds".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 var roots = com.hypixel.hytale.server.core.modules.interaction.interaction.config.RootInteraction.getAssetMap();
                 var configs = com.hypixel.hytale.server.core.asset.type.gameplay.GameplayConfig.getAssetMap();
