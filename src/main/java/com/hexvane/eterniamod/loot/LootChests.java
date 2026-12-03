@@ -109,10 +109,15 @@ public final class LootChests implements AutoCloseable {
         var chunks = world.getChunkStore().getStore();
         var container = chunks.getComponent(ref, ItemContainerBlock.getComponentType());
         if (container == null || !opensAsContainer(block)) return false;
+        var placed = com.hypixel.hytale.server.core.modules.interaction.components.PlacedByInteractionComponent.getComponentType();
+        if (chunks.getComponent(ref, placed) != null) return false;
         if (container.getDroplist() != null) return true;
-        String key = Objects.requireNonNullElse(block.getDefaultStateKey(), block.getId());
-        return key.toLowerCase(Locale.ROOT).contains("chest")
-            && chunks.getComponent(ref, com.hypixel.hytale.server.core.modules.interaction.components.PlacedByInteractionComponent.getComponentType()) == null;
+        // Open and closed variants share the furniture item's category. Vanilla clears the table
+        // after rolling, including on containers such as the Goblin Coffer.
+        var base = BlockType.getAssetMap().getAsset(Objects.requireNonNullElse(block.getDefaultStateKey(), block.getId()));
+        var item = base == null ? null : base.getItem();
+        return item != null && item.getCategories() != null
+            && Arrays.asList(item.getCategories()).contains("Furniture.Containers");
     }
 
     static LootChestBlock convert(Store<ChunkStore> chunks, Ref<ChunkStore> blockRef, ItemContainerBlock shared, UUID opener) {

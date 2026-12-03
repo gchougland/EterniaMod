@@ -66,6 +66,11 @@ public final class NativeLootChestSmoke {
             if (block.getId().contains("Furniture_") && block.getId().contains("Chest") && !LootChests.generatedLoot(world,ref,block))
                 throw new AssertionError("Missed chest variant "+block.getId());
         }
+        var coffer = BlockType.getAssetMap().getAsset("Furniture_Goblin_Coffer");
+        if (!LootChests.generatedLoot(world,ref,coffer)
+            || LootChests.generatedLoot(world,ref,coffer.getBlockForState("Locked"))
+            || LootChests.generatedLoot(world,ref,BlockType.getAssetMap().getAsset("Debug_MusicPlayer")))
+            throw new AssertionError("Coffer, locked encounter or ordinary storage classification failed");
         var converted=LootChests.convert(store,ref,stocked,first);
         if (!stocked.getItemContainer().isEmpty() || converted.reservedContents(second)!=null
             || LootChestContents.decode(converted.reservedContents(first)).isEmpty() || !marked(world,5))
