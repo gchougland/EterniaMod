@@ -362,7 +362,6 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         rows.add(Row.card(guild ? "Go to plot" : "Go home", guild ? "Travel to its edge" : "Travel to your default plot", "Go", "home_go:" + side, "eternia:plot/visit"));
         if (cells > 0) rows.add(Row.card("Add a hexagon", productionCells == 0 ? "Place your free production hexagon"
             : "Choose a hexagon to see its price", "Open map", "home_add:" + side + ":" + slot.propertyId(), "eternia:plot/add"));
-        if (cells > 0) rows.add(Row.card("Sell a hexagon", "Choose a hexagon to see its refund", "Sell", "home_sell:" + side + ":" + slot.propertyId(), "eternia:coins/sell"));
         rows.add(Row.card("Move plot", "Uses one move credit", "Move", "home_move:" + side, "eternia:move/plot"));
         rows.add(Row.card("Pack plot", "Uses one move credit", "Pack", "home_packplot:" + side, "eternia:move/pack"));
         if (house != null) rows.add(Row.card("Pack house", houseName + " and what is inside", "Pack", "home_pack:" + side + ":" + slot.propertyId(), house.contentId()));
@@ -466,7 +465,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var slot = property == null ? null : property.slot();
         var location = property == null ? null : property.location();
         var pages = store.getComponent(ref, com.hypixel.hytale.server.core.entity.entities.Player.getComponentType()).getPageManager();
-        if ((action.equals("home_add") || action.equals("home_sell") || action.equals("home_pack"))
+        if ((action.equals("home_add") || action.equals("home_pack"))
             && (slot == null || parts.length != 3 || !slot.propertyId().toString().equals(parts[2]))) {
             homeStatus("Your home plot changed. Refresh Home and choose the plot again."); return;
         }
@@ -481,7 +480,6 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             case "home_claim" -> com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin, ref, store, playerRef, owner.kind() == Owner.Kind.GUILD);
             case "home_go" -> { close(); plugin.getTravel().visitPlot(playerRef, owner); }
             case "home_add" -> { if (slot == null || !here || !com.hexvane.eterniamod.claimmap.ClaimMapRoutes.expand(plugin, ref, store, playerRef, slot.propertyId())) homeStatus(inWorld); }
-            case "home_sell" -> { if (slot == null || !here || !com.hexvane.eterniamod.claimmap.ClaimMapRoutes.sell(plugin, ref, store, playerRef, slot.propertyId())) homeStatus(inWorld); }
             case "home_pack" -> { if (slot != null) pages.openCustomPage(ref, store, new com.hexvane.eterniamod.ui.BuildingPickupPage(playerRef, slot.propertyId()).withReturnFrom(pages.getCustomPage())); }
             case "home_fix" -> com.hexvane.eterniamod.housing.PropRecoveryMenu.open(plugin, ref, store, playerRef, owner);
             case "home_roads" -> com.hexvane.eterniamod.guildroads.GuildRoads.open(ref, store, playerRef);

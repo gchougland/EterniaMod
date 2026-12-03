@@ -33,11 +33,6 @@ public interface HexClaimCommits {
     }
     CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge);
 
-    /** Sells one hexagon of the player's plot (or their guild estate when allowed) back, refunding its coins. */
-    default CompletableFuture<Result> sellCell(PlayerRef player, World world, String plotId, HexCoord cell, long revision) {
-        return CompletableFuture.completedFuture(new Result(false, Message.translation(Development.FINISHING), null, HexClaimRules.Result.of(HexClaimRules.Reason.SELL_ALLOWED)));
-    }
-
     /**
      * What a commit did. {@code message} is the friendly line for the page (the commit has already told the player in
      * chat); {@code plotId} is the plot's id text when land changed hands; {@code reason} explains a refusal.
@@ -71,19 +66,7 @@ public interface HexClaimCommits {
         };
     }
 
-    /** Like {@link #adapt(Claim, Expand, Function)}, with the plots engine's sale as well. */
-    static <R> HexClaimCommits adapt(Claim<R> claim, Expand<R> expand, Sell<R> sell, Function<R, Result> result) {
-        HexClaimCommits base = adapt(claim, expand, result);
-        return new HexClaimCommits() {
-            @Override public CompletableFuture<Result> claimCells(PlayerRef player, World world, PlotCells cells, HexClaimRules.Kind kind,long maxCrowns) { return base.claimCells(player, world, cells, kind,maxCrowns); }
-            @Override public CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge) { return base.expandPlot(player, world, plotId, cell, maxCharge); }
-            @Override public CompletableFuture<Result> sellCell(PlayerRef player, World world, String plotId, HexCoord cell, long revision) { return sell.apply(player, world, plotId, cell, revision).thenApply(result); }
-        };
-    }
-
     @FunctionalInterface interface Claim<R> { CompletableFuture<R> apply(PlayerRef player, World world, PlotCells cells, HexClaimRules.Kind kind,long maxCrowns); }
-
-    @FunctionalInterface interface Sell<R> { CompletableFuture<R> apply(PlayerRef player, World world, String plotId, HexCoord cell, long revision); }
 
     @FunctionalInterface interface Expand<R> { CompletableFuture<R> apply(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge); }
 

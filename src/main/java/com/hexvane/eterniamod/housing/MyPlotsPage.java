@@ -147,10 +147,6 @@ public final class MyPlotsPage {
                         if(!ss.getExternalData().getWorld().getName().equals(location.worldId())||!com.hexvane.eterniamod.claimmap.ClaimMapRoutes.expand(plugin,rr,ss,player,slot.propertyId()))
                             player.sendMessage(Message.raw("Go to "+com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId())+" to add a hexagon to this plot."));
                     }));
-                    if(location!=null&&location.cells()!=null)actions.add(new ChoicePage.Choice("Give one hexagon back and get back what you paid for it. Anything built on it is removed.","Sell a hexagon",(rr,ss)->{
-                        if(!ss.getExternalData().getWorld().getName().equals(location.worldId())||!com.hexvane.eterniamod.claimmap.ClaimMapRoutes.sell(plugin,rr,ss,player,slot.propertyId()))
-                            player.sendMessage(Message.raw("Go to "+com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId())+" to sell a hexagon of this plot."));
-                    }));
                     if (location != null) {
                         long credits = loaded.moveCredits().getOrDefault(owner, 0L);
                         actions.add(new ChoicePage.Choice("Choose a new site using one move credit", "Move plot",

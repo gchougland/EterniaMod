@@ -104,6 +104,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
      * world has no hexagon grid. World thread.
      */
     static boolean open(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, Mode mode, HousingRules.Scope scope, UUID plotId) {
+        if (mode == Mode.SELL) return false;
         World world = store.getExternalData().getWorld();
         HexLandView view = HexLand.view(plugin, world).orElse(null);
         Player component = store.getComponent(ref, Player.getComponentType());
@@ -304,6 +305,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     }
 
     private void commit(Ref<EntityStore> ref, Store<EntityStore> store, HexLandView view, Set<HexCoord> cells) {
+        if (mode == Mode.SELL) return;
         working = true;
         confirming = false;
         result = null;
@@ -316,8 +318,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         }
         var future = mode == Mode.EXPAND
             ? commits.expandPlot(playerRef, world, plotId.toString(), cells.iterator().next(), confirmedCrownPrice)
-            : mode == Mode.SELL
-            ? commits.sellCell(playerRef, world, plotId.toString(), cells.iterator().next(), confirmedRevision)
+
             : packedOperation != null && mode == Mode.PACKED
             ? plugin.getClaims().claimCells(playerRef, world, PlotCells.of(view.lattice(), cells), ClaimMapLogic.kind(scope), packedOperation)
                 .thenApply(r -> new HexClaimCommits.Result(r.ok(), r.message(), r.plotId(), r.reason()))
