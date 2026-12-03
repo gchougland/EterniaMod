@@ -278,12 +278,15 @@ public final class ManagedHubServices implements AutoCloseable {
         var arrival=plan.arrival();if(arrival!=null&&area.contains((int)Math.floor(arrival.x()),(int)Math.floor(arrival.z())))throw new IllegalStateException("Keep the world's arrival point clear. Choose a nearby position for this service.");
     }
     private void validatePlace(World world,Kind kind,Pose pose,UUID ignore){
-        validateArea(world,pose,ignore);var area=pose.footprint();
+        validateArea(world,pose,ignore);
+        // A desk can border the standing NPC. The portal pad occupies all nine columns.
+        var area = kind == Kind.NPC ? new PlotRect(pose.x(), pose.z(), 1, 1) : pose.footprint();
         for(int x=area.x();x<area.endX();x++)for(int z=area.z();z<area.endZ();z++){
-            var ground=ChunkSectionBlockUtil.blockType(world,x,pose.y()-1,z);if(ground==null||!ground.isCubeDrawType()||ground.getMaterial()==BlockMaterial.Empty)throw new IllegalStateException("Services need level solid ground across their 3 × 3 footprint");
-            for(int y=pose.y();y<pose.y()+3;y++)if(!empty(world,x,y,z))throw new IllegalStateException("Clear the space above the service's 3 × 3 footprint first");
+            var ground=ChunkSectionBlockUtil.blockType(world,x,pose.y()-1,z);if(ground==null||!ground.isCubeDrawType()||ground.getMaterial()==BlockMaterial.Empty)throw new IllegalStateException("The service needs solid ground under its placement area");
+            for(int y=pose.y();y<pose.y()+3;y++)if(!empty(world,x,y,z))throw new IllegalStateException("Clear three blocks of headroom above the service first");
         }
-        for(var entity:NativeSnapshotStore.entities(world,bounds(pose))){var id=world.getEntityStore().getStore().getComponent(entity,UUIDComponent.getComponentType());if(id==null||!id.getUuid().equals(ignore))throw new IllegalStateException("A player or entity is standing in this service's placement area");}
+        var occupied = new NativeSnapshotStore.Bounds(area.x(), pose.y(), area.z(), area.endX(), pose.y()+3, area.endZ());
+        for(var entity:NativeSnapshotStore.entities(world,occupied)){var id=world.getEntityStore().getStore().getComponent(entity,UUIDComponent.getComponentType());if(id==null||!id.getUuid().equals(ignore))throw new IllegalStateException("A player or entity is standing in this service's placement area");}
         if(kind==Kind.PORTAL)portalShape();
     }
     private static Pose target(Ref<EntityStore> ref,Store<EntityStore> store){

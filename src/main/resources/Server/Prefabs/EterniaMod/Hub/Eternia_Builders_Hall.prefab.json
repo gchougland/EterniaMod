@@ -4561,7 +4561,7 @@
       "x": -1,
       "y": 1,
       "z": 11,
-      "name": "Empty",
+      "name": "Wood_Hardwood_Planks",
       "rotation": 2
     },
     {
@@ -4677,7 +4677,7 @@
       "x": -1,
       "y": 1,
       "z": 12,
-      "name": "Empty",
+      "name": "Wood_Darkwood_Planks_Half",
       "rotation": 2
     },
     {
