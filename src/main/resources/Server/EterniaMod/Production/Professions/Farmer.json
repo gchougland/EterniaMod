@@ -1,7 +1,7 @@
 {
   "Id": "farmer",
   "Name": "Farmer",
-  "Unit": "crops",
+  "Unit": "Silver Coins",
   "CycleSeconds": 10,
   "Quirk": "Harvest Day. Every so often a load is a big one, worth several ordinary loads. The station screen counts down to the next.",
   "QuirkKind": "harvest",

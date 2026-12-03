@@ -114,16 +114,14 @@ public final class ProductionMath {
 
     public static double cycleSeconds(Profession p, Mods m) { return Math.max(p.cycleSeconds() * 0.25, p.cycleSeconds() * m.pace); }
 
-    /** Goods from one ordinary cycle: the level, doubled per milestone, times every multiplier. */
+    /** Sale value of a load. Farms grow the current crop; mines split the load across unlocked ores. */
     public static double perCycle(ProductionRules r, StationProgress s, Mods m) {
         double base = s.level * Math.pow(2, milestonesPassed(r, s.level)) * m.output;
-        if (!"miner".equals(s.profession)) return base;
-        double total = 0, standard = 0;
-        for (int i = 0; i < openOres(r, s); i++) {
-            total += oreWeight(s, i);
-            standard += orePrice(i);
-        }
-        return base * (total / standard);
+        if (!"miner".equals(s.profession)) return base * tier(r, s.level);
+        int ores = openOres(r, s);
+        double total = 0;
+        for (int i = 0; i < ores; i++) total += oreWeight(s, i);
+        return base * total / ores;
     }
 
     static int openOres(ProductionRules r, StationProgress s) {

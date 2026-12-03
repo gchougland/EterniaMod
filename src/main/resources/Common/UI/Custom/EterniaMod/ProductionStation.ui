@@ -29,7 +29,7 @@ $T.@CodexScreen {
       Label #PurseNote { Anchor: (Height: 20); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End); }
     }
     Group { Anchor: (Width: 60, Height: 104); Padding: (Top: 22, Left: 10);
-      ItemIcon #PurseItem { Anchor: (Width: 48, Height: 48); }
+      Group { Anchor: (Width: 48, Height: 48); Background: "Icons/coins.png"; }
     }
     Group { Anchor: (Width: 12); }
     $T.@CodexClose #Close {}

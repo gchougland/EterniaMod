@@ -19,7 +19,7 @@ public final class LeaderboardPage extends EterniaInteractiveCustomUIPage<Choice
         new Board(StatsFields.KILLS, "Creatures defeated"), new Board(StatsFields.BOSSES, "Boss victories"),
         new Board(StatsFields.CHESTS, "Chests opened"), new Board(StatsFields.LOOT_CHESTS, "Loot chests opened"),
         new Board(StatsFields.DEATHS, "Deaths"), new Board(StatsFields.PLAYTIME, "Time played"));
-    private static final List<Board> STATIONS = List.of(new Board("miner", "Mine Shaft ore"), new Board("farmer", "Crop Plot harvest"));
+    private static final List<Board> STATIONS = List.of(new Board("miner", "Mine Shaft earnings"), new Board("farmer", "Crop Plot earnings"));
     private final List<Board> boards;
     private final BiConsumer<Ref<EntityStore>, Store<EntityStore>> back;
     private int index, request;
@@ -46,7 +46,7 @@ public final class LeaderboardPage extends EterniaInteractiveCustomUIPage<Choice
         c.set("#Title.Text", boards == STATIONS ? "Production leaderboards" : "Player leaderboards");
         c.set("#BoardHeader.Visible", true);
         c.set("#BoardScope.Text", boards == STATIONS ? "TOP 10 PLOTS" : "TOP 10 PLAYERS");
-        c.set("#Description.Text", boards == STATIONS ? "The top 10 plots by goods collected in this profession." : "The top 10 players in each record.");
+        c.set("#Description.Text", boards == STATIONS ? "The top 10 plots by Silver Coins earned in this profession." : "The top 10 players in each record.");
         c.set("#Back.Visible", true);
         c.set("#SinglePageSpacer.Visible", false);
         for (String action : List.of("Previous", "Next", "Back", "Close"))

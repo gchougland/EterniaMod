@@ -1,7 +1,7 @@
 {
   "Id": "miner",
   "Name": "Miner",
-  "Unit": "ore",
+  "Unit": "Silver Coins",
   "CycleSeconds": 10,
   "Quirk": "Veins. Now and then the mine strikes a vein, and the next few loads come up three times as rich.",
   "Goods": [

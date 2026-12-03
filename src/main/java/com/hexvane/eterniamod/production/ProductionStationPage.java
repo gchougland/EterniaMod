@@ -151,7 +151,6 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             double fill = cap <= 0 ? 0 : Math.clamp(s.stockpile / cap, 0, 1);
             String good = p.good(tier).item();
             c.set("#HeadItem.ItemId", good);
-            c.set("#PurseItem.ItemId", good);
             c.set("#RateItem.ItemId", good);
             c.set("#StockItem.ItemId", "Furniture_Village_Crate");
             c.set("#UpgradeItem.ItemId", p.upgradeItem(tier));
@@ -159,7 +158,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             c.set("#StationName.TextSpans", Message.raw(p.station()));
             c.set("#StationSub.TextSpans", Message.raw(p.name() + "  ·  Tier " + tier + (manages ? "" : "  ·  Visiting")));
             c.set("#Purse.TextSpans", Message.raw(ProductionMath.format(s.purse) + " " + p.unit()));
-            c.set("#PurseNote.TextSpans", Message.raw("Collected this season: " + ProductionMath.format(s.lifetime)));
+            c.set("#PurseNote.TextSpans", Message.raw("Earned this season: " + ProductionMath.format(s.lifetime)));
             c.set("#Level.TextSpans", Message.raw(Integer.toString(s.level)));
             c.set("#Renown.TextSpans", Message.raw(s.renown > 0 ? s.renown + " Renown: +" + Math.round(r.renownBonus() * 100 * s.renown) + "% output"
                 : ProductionMath.canRebuild(r, s) ? "Ready to rebuild for Renown. See the Estate tab." : ""));
@@ -176,7 +175,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                 c.set("#OreSelected" + i + ".Visible", selected);
                 c.set("#TierRow" + i + ".Disabled", !mine || (!has && s.oreValue[i] < 1));
                 String oreNote = ProductionMath.format(s.oreValue[i] / ProductionMath.orePrice(i)) + " stored  ›";
-                c.set("#TierNote" + i + ".TextSpans", Message.raw(mine && (has || s.oreValue[i] >= 1) ? oreNote : now ? p.doing() + " now" : has ? "Unlocked" : "Level " + r.milestones()[i - 1]).color(now ? "#d8b66b" : has ? "#8fa39a" : next ? "#b5c3b8" : "#6f7f78"));
+                c.set("#TierNote" + i + ".TextSpans", Message.raw(mine && (has || s.oreValue[i] >= 1) ? oreNote : now ? tier + (tier == 1 ? " coin each" : " coins each") : has ? "Unlocked" : "Level " + r.milestones()[i - 1]).color(now ? "#d8b66b" : has ? "#8fa39a" : next ? "#b5c3b8" : "#6f7f78"));
             }
             c.set("#Quirk.TextSpans", Message.raw(p.quirk()));
             c.set("#Rate.TextSpans", Message.raw(ProductionMath.format(perMinute)));
@@ -239,7 +238,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             var good = p.goods().get(selectedOre);
             int rank = s.oreRanks[selectedOre];
             title = good.name();
-            note = "Each unit is worth " + ProductionMath.orePrice(selectedOre) + " in the mine purse. Select another ore on the left to compare.";
+            note = "Silver Coins per unit: " + ProductionMath.orePrice(selectedOre) + ". Select another ore to compare.";
             rows.add(new Row("Collect " + good.name(), "Sell this stock separately. Collect at the mine cart to sell everything and claim rare finds.", "Collect", "SellOre", true).icon(good.item()));
             double cost = Math.ceil(ProductionMath.toolCost(r, rank));
             rows.add(new Row("Output rank " + rank, "Each rank adds 25% of this ore’s base output.", "Upgrade " + ProductionMath.format(cost), "RaiseOre", selectedOre < ProductionMath.openOres(r, s) && s.purse >= cost).icon(good.item()));
@@ -312,7 +311,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             var s = station.progress();
             double value = s.oreValue[selectedOre];
             String amount = ProductionMath.format(value / ProductionMath.orePrice(selectedOre));
-            ui.set("#TabRows[0] #PRowTitle.TextSpans", Message.raw(amount + " stored, worth " + ProductionMath.format(value)));
+            ui.set("#TabRows[0] #PRowTitle.TextSpans", Message.raw(amount + " stored, worth " + ProductionMath.format(value) + " Silver Coins"));
             ui.set("#TabRows[0] #PRowAction.Disabled", !collects || value < 1);
             double cost = Math.ceil(ProductionMath.toolCost(runtime.rules, s.oreRanks[selectedOre]));
             ui.set("#TabRows[1] #PRowAction.Text", "Upgrade " + ProductionMath.format(cost));
@@ -377,7 +376,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         } else if (action.equals("SellOre")) {
             var sold = runtime.collect(station, ore);
             playerRef.sendMessage(Message.raw(sold == null ? "There is nothing ready to sell yet." :
-                "Sold " + runtime.profession(station).goods().get(ore).name() + " for " + ProductionMath.format(sold.haul().amount()) + " in the mine purse."));
+                "Sold " + runtime.profession(station).goods().get(ore).name() + " for " + ProductionMath.format(sold.haul().amount()) + " Silver Coins."));
         } else if (action.startsWith("Buy")) {
             int count = action.equals("Buy1") ? 1 : action.equals("Buy10") ? 10 : 10_000;
             int[] bought = runtime.upgrade(station, count);

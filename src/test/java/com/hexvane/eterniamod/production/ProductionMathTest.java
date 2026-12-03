@@ -14,6 +14,34 @@ class ProductionMathTest {
     private static final ProductionRules R = ProductionRules.DEFAULT;
     private static final Profession MINER = Profession.load(ProductionMathTest.class.getClassLoader(), "Miner");
 
+    @Test void silverCoinsFollowTheMaterialProducedAndExistingStockKeepsItsValue() {
+        var mine = new StationProgress();
+        mine.level = R.milestones()[2];
+        var mods = new Mods();
+        double unitsPerOre = mine.level * 8.0 / 4;
+        ProductionMath.addStock(R, mine, ProductionMath.perCycle(R, mine, mods));
+        // Stone, copper, iron and silver split an ordinary load equally before their sale prices apply.
+        assertEquals(unitsPerOre, mine.oreValue[0]);
+        assertEquals(unitsPerOre, mine.oreValue[1]);
+        assertEquals(2 * unitsPerOre, mine.oreValue[2]);
+        assertEquals(3 * unitsPerOre, mine.oreValue[3]);
+        var sale = ProductionMath.collect(R, MINER, mine, mods, 0, false, 3);
+        assertEquals(3 * unitsPerOre, sale.base());
+        assertEquals(sale.amount(), mine.purse);
+
+        var farm = new StationProgress();
+        farm.profession = "farmer";
+        ProductionMath.addStock(R, farm, ProductionMath.perCycle(R, farm, mods));
+        farm.level = R.milestones()[0];
+        ProductionMath.addStock(R, farm, ProductionMath.perCycle(R, farm, mods));
+        assertEquals(1 + farm.level * 2 * 2, farm.stockpile);
+        var farmer = Profession.load(getClass().getClassLoader(), "Farmer");
+        var harvest = ProductionMath.collect(R, farmer, farm, mods, 0, false);
+        assertEquals(harvest.amount(), farm.purse);
+        assertEquals("Silver Coins", farmer.unit());
+        assertEquals(farmer.unit(), MINER.unit());
+    }
+
     @Test
     void legacyMineValueSurvivesSplitSalesAndNewRanksSurviveReload() {
         var mine = new ProductionStore.StationRow();
