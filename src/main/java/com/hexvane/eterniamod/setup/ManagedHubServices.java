@@ -49,7 +49,19 @@ public final class ManagedHubServices implements AutoCloseable {
             public void onEntityAdded(Ref<EntityStore> ref,AddReason reason,Store<EntityStore> store,CommandBuffer<EntityStore> commands){
                 store.getExternalData().getWorld().execute(()->{if(result.closed||!ref.isValid())return;try{result.refreshIdentity(store.getExternalData().getWorld(),ref);}catch(Exception failure){plugin.getLogger().atWarning().withCause(failure).log("Managed NPC identity could not refresh; reopen its setup menu");}});
             }
-            public void onEntityRemove(Ref<EntityStore> ref,RemoveReason reason,Store<EntityStore> store,CommandBuffer<EntityStore> commands){}
+            public void onEntityRemove(Ref<EntityStore> ref,RemoveReason reason,Store<EntityStore> store,CommandBuffer<EntityStore> commands){
+                if(result.closed || reason==RemoveReason.UNLOAD) return;
+                var uuid=store.getComponent(ref,UUIDComponent.getComponentType());
+                if(uuid==null) return;
+                var entry=result.registry.find(uuid.getUuid()).orElse(null);
+                var tag=store.getComponent(ref,ManagedNpcTag.TYPE);
+                if(entry==null || entry.state()!=State.ACTIVE || tag==null || !tag.matches(entry)) return;
+                var world=store.getExternalData().getWorld();
+                var transform=store.getComponent(ref,TransformComponent.getComponentType());
+                plugin.getLogger().atWarning().withCause(new IllegalStateException("Managed NPC removal call stack"))
+                    .log("Active Hub NPC disappeared: role=%s id=%s world=%s position=%s reason=%s",
+                        entry.role(),entry.id(),world.getName(),transform==null?"unknown":transform.getPosition(),reason);
+            }
         });
         return result;
     }
@@ -373,6 +385,15 @@ public final class ManagedHubServices implements AutoCloseable {
             permissions.addUserPermission(actor,builder);
             var npc=service.add(world,actor,Kind.NPC,"Eternia_Greeter",pose);var ref=service.ownedNpc(world,npc,true);var store=world.getEntityStore().getStore();
             checkSavedNpc(world,npc,true);
+            if ("managed-npc-loss".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                store.removeEntity(ref,RemoveReason.REMOVE);
+                flush(world,pose);
+                checkSavedNpc(world,npc,false);
+                if(service.registry.require(npc.id(),npc.revision()).state()!=State.ACTIVE)
+                    throw new AssertionError("Unexpected NPC loss erased its registry record");
+                plugin.getLogger().atInfo().log("ETERNIA_NATIVE_NPC_LOSS_OBSERVED");
+                return;
+            }
             if(new ManagedHubRegistry(plugin.getDataDirectory().resolve("managed-hub-services")).require(npc.id(),npc.revision()).state()!=State.ACTIVE)throw new IllegalStateException("Managed NPC authority did not survive a fresh registry load");
             permissions.removeUserPermission(actor,builder);denied=false;
             try{service.remove(world,actor,npc);}catch(com.hexvane.eterniamod.domain.DomainException expected){denied=true;}
