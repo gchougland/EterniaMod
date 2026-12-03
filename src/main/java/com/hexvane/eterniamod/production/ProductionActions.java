@@ -74,12 +74,11 @@ final class ProductionActions {
         Profession p = runtime.profession(s);
         double goods = runtime.work(s);
         if (goods <= 0) {
-            showFullBoost(runtime, player);
+            if (runtime.energyLeft(s) == 0) ProductionHud.banner(player, "OUT OF ENERGY", "Recovers 1 energy each minute", 2);
             return;
         }
         int usesLeft = runtime.energyLeft(s);
         ProductionHud.handWork(player, s, usesLeft, "+" + ProductionMath.format(goods), p.unit() + " by hand");
-        if (usesLeft == 0) showFullBoost(runtime, player);
         double rush;
         int tier;
         synchronized (s) { rush = s.row.progress.rush; tier = ProductionMath.tier(runtime.rules, s.row.progress.level); }
@@ -90,10 +89,6 @@ final class ProductionActions {
         ParticleUtil.spawnParticleEffect(layout.workParticles() != null ? layout.workParticles() : "Block_Break_Dust", from, store);
         if (layout.handSound() != null) StationVisuals.sound(store, layout.handSound(), from);
         note(player, 1 + (int) Math.round(rush * (NOTES - 1)));
-    }
-
-    private static void showFullBoost(ProductionRuntime runtime, PlayerRef player) {
-        ProductionHud.banner(player, "DAILY BOOST FULL", "+" + runtime.rules.dailyEnergy() + "% output here until midnight UTC", 2.5);
     }
 
     // ---- golden moments ----

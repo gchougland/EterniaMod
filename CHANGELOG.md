@@ -4,6 +4,8 @@
 
 ### Added
 
+- Hand harvest energy refills over eight hours. Upgrade your station to gather more, work faster, or spend less energy.
+
 - Full production stations keep collecting. Upgrade storage for a chance at a bigger collection bonus.
 
 - Mine and farm tools can advance past rank 10. Later ranks cost more Silver Coins and give smaller boosts.

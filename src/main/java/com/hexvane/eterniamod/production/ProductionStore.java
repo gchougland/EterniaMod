@@ -280,7 +280,9 @@ public final class ProductionStore {
                 f.put("oreRank" + i, Integer.toString(p.oreRanks[i]));
             }
         }
-        f.put("tools", p.tools[0] + "," + p.tools[1] + "," + p.tools[2] + "," + p.tools[3]);
+        f.put("tools", java.util.Arrays.stream(p.tools).mapToObj(Integer::toString).collect(java.util.stream.Collectors.joining(",")));
+        f.put("energyFullAt", Long.toString(p.energyFullAt));
+        f.put("nextHandAt", Long.toString(p.nextHandAt));
         f.put("talents", String.join(",", p.talents)); f.put("reshuffles", Integer.toString(p.reshuffles));
         f.put("finds", String.join(",", p.finds)); f.put("waiting", String.join(",", p.waitingFinds));
         f.put("cycles", Long.toString(p.cycles)); f.put("vein", Integer.toString(p.veinLeft));
@@ -312,7 +314,9 @@ public final class ProductionStore {
             if (row.value("oreValue0").isEmpty()) p.oreValue[0] = p.stockpile;
         }
         String[] tools = row.value("tools").split(",");
-        for (int i = 0; i < 4 && i < tools.length; i++) if (!tools[i].isEmpty()) p.tools[i] = Integer.parseInt(tools[i]);
+        p.energyFullAt = number(row, "energyFullAt", 0);
+        p.nextHandAt = number(row, "nextHandAt", 0);
+        for (int i = 0; i < p.tools.length && i < tools.length; i++) if (!tools[i].isEmpty()) p.tools[i] = Integer.parseInt(tools[i]);
         p.talents.addAll(list(row.value("talents"))); p.reshuffles = (int) number(row, "reshuffles", 0);
         p.finds.addAll(list(row.value("finds"))); p.waitingFinds.addAll(list(row.value("waiting")));
         p.cycles = number(row, "cycles", 0); p.veinLeft = (int) number(row, "vein", 0);

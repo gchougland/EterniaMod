@@ -395,14 +395,16 @@ public final class ProductionRuntime implements AutoCloseable {
         return new Collected(haul, streak, seals);
     }
 
-    /** Hand work. Returns the goods popped, 0 when the day's energy is spent. */
+    /** Hand work pays from the station energy reserve, independently of its daily output boost. */
     public double work(Station s) {
         PlotState plot = plot(s.row.plot);
         double goods;
         synchronized (plot) {
             synchronized (s) {
-                if (!s.row.progress.recordWork(rules, today())) return 0;
-                goods = ProductionMath.handWork(rules, s.row.progress, mods(s));
+                double stroke = s.progress().spendEnergy(System.currentTimeMillis());
+                if (stroke == 0) return 0;
+                s.progress().recordWork(rules, today());
+                goods = ProductionMath.handWork(rules, s.progress(), mods(s), stroke);
                 s.dirty = true;
             }
             deal(plot, s);
@@ -413,7 +415,7 @@ public final class ProductionRuntime implements AutoCloseable {
     }
 
     public int energyLeft(Station s) {
-        synchronized (s) { return rules.dailyEnergy() - s.row.progress.pressesOn(today()); }
+        synchronized (s) { return s.progress().energyLeft(System.currentTimeMillis()); }
     }
 
     /** Apply a changed station tier from its owning world, completing after the saved replacement. */

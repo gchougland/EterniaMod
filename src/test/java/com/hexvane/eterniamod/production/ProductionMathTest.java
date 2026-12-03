@@ -14,12 +14,46 @@ class ProductionMathTest {
     private static final ProductionRules R = ProductionRules.DEFAULT;
     private static final Profession MINER = Profession.load(ProductionMathTest.class.getClassLoader(), "Miner");
 
+    @Test void handWorkRechargesOfflineAndUpgradesChangeItsPaceAndYield() {
+        long start = 1_000_000L;
+        var row = new ProductionStore.StationRow();
+        row.id = java.util.UUID.randomUUID();
+        var s = row.progress;
+        for (int press = 0; press < 60; press++) {
+            long now = start + press * 1_000L;
+            assertEquals(1, s.spendEnergy(now));
+            assertEquals(0, s.spendEnergy(now + 999));
+        }
+        assertEquals(0, s.energyLeft(start + 59_999));
+        var reload = ProductionStore.station(new com.hexvane.eterniamod.persistence.TransactionalStore.Row(
+            ProductionStore.STATIONS, row.id.toString(), 1, ProductionStore.fields(row))).progress;
+        assertEquals(1, reload.energyLeft(start + 60_000));
+        assertEquals(479, reload.energyLeft(start + 8 * 3_600_000 - 1));
+        assertEquals(480, reload.energyLeft(start + 8 * 3_600_000));
+        assertEquals(0.125, reload.spendEnergy(start + 60_000));
+        var upgraded = new StationProgress();
+        upgraded.purse = 1e12;
+        for (int rank = 0; rank < 10; rank++) {
+            for (int tool = StationProgress.HAND_YIELD; tool <= StationProgress.HAND_EFFICIENCY; tool++)
+                assertTrue(ProductionMath.buyTool(R, upgraded, tool));
+        }
+        long now = start;
+        int strokes = 0;
+        while (upgraded.spendEnergy(now) > 0) {
+            now += upgraded.handInterval();
+            assertTrue(++strokes <= 100);
+        }
+        assertTrue(strokes > 60);
+        assertTrue(now - start >= 29_000 && now - start <= 32_000);
+        assertTrue(ProductionMath.handWork(R, upgraded, new Mods()) > ProductionMath.handWork(R, s, new Mods()));
+    }
+
     @Test void toolsKeepImprovingPastTenAndRestoreTheirRanksAndBalance() {
         var row = new ProductionStore.StationRow();
         row.id = java.util.UUID.randomUUID();
         var station = row.progress;
         var farm = Profession.load(getClass().getClassLoader(), "Farmer");
-        java.util.Arrays.fill(station.tools, 10);
+        java.util.Arrays.fill(station.tools, 0, 4, 10);
         var previous = Professions.mods(R, farm, station, null, 1);
         double previousGain = Double.POSITIVE_INFINITY;
         for (int rank = 10; rank < 15; rank++) {
@@ -42,7 +76,7 @@ class ProductionMathTest {
         }
         var loaded = ProductionStore.station(new com.hexvane.eterniamod.persistence.TransactionalStore.Row(
             ProductionStore.STATIONS, row.id.toString(), 1, ProductionStore.fields(row))).progress;
-        assertArrayEquals(new int[]{15, 15, 15, 15}, loaded.tools);
+        assertArrayEquals(new int[]{15, 15, 15, 15, 0, 0, 0}, loaded.tools);
         assertEquals(0, loaded.purse);
         assertTrue(Double.isFinite(ProductionMath.stationToolCost(R, Integer.MAX_VALUE)));
     }

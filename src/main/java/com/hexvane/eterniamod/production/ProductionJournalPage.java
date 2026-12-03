@@ -206,7 +206,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         c.set("#PjSealsWord.TextSpans", Message.raw(seals == 1 ? "Seal" : "Seals"));
         c.set("#PjSealsNote.TextSpans", Message.raw("Seals come from milestones, orders and Renown. Spend them at any station's signboard, on the Estate tab."));
         stat(c, 0, "Ingredient_Bar_Gold", streak > 0 ? "Day " + streak : "No streak", "Daily streak +" + Math.round(r.streakStep() * Math.min(streak, r.streakDays()) * 100) + "%");
-        stat(c, 1, "Tool_Pickaxe_Copper", Integer.toString(energy), "Hand work energy left today");
+        stat(c, 1, "Tool_Pickaxe_Copper", Integer.toString(energy), "Available hand work energy");
         stat(c, 2, "Deco_Lantern", findsTotal == 0 ? "None yet" : finds + " of " + findsTotal, "Rare finds");
         for (int i = 0; i < 3; i++) plain(c, "#PjEstate", i, PATH_ITEMS[i], PATH_NAMES[i] + "   rank " + ranks[i] + " of " + PlotProduction.ESTATE_RANKS, ESTATE_TEXT[i]);
         c.set("#PjOrdersNote.TextSpans", Message.raw(plot == null ? "Orders start once a station is placed." : "Small jobs for today. Each one pays Seals for your Estate."));

@@ -23,7 +23,12 @@ public final class StationProgress {
     /** Total value ever collected this season: the leaderboard score. Spending never lowers it. */
     public double lifetime;
     public double bestHaul;
-    public final int[] tools = new int[4];
+    static final int HAND_YIELD = 4, HAND_SPEED = 5, HAND_EFFICIENCY = 6;
+    static final int MAX_ENERGY = 480;
+    private static final long MINUTE = 60_000;
+    public final int[] tools = new int[7];
+    long energyFullAt, nextHandAt;
+
     public final List<String> talents = new ArrayList<>();
     public int reshuffles;
     /** Album: every rare find ever discovered here. Kept across seasons. */
@@ -55,13 +60,35 @@ public final class StationProgress {
     public double frenzySeconds;
     public boolean full;
 
+    int energyLeft(long now) {
+        long debt = Math.clamp(energyFullAt - now, 0L, MAX_ENERGY * MINUTE);
+        return MAX_ENERGY - (int) Math.ceilDiv(debt, MINUTE);
+    }
+
+    long handInterval() {
+        int rank = tools[HAND_SPEED];
+        return Math.round(1000 * (1 - 0.8 * rank / (rank + 3.0)));
+    }
+
+    /** Returns the paid share of a stroke; a nearly empty station can spend its last point. */
+    double spendEnergy(long now) {
+        if (now < nextHandAt || energyLeft(now) < 1) return 0;
+        int efficiency = tools[HAND_EFFICIENCY];
+        long cost = Math.round(8 * MINUTE / (1 + 0.5 * efficiency / (efficiency + 5.0)));
+        long debt = Math.max(0, energyFullAt - now);
+        long spent = Math.min(cost, MAX_ENERGY * MINUTE - debt);
+        energyFullAt = now + debt + spent;
+        nextHandAt = now + handInterval();
+        return (double) spent / cost;
+    }
     public StationProgress copy() {
         var c = new StationProgress();
         c.profession = profession; c.level = level; c.peakLevel = peakLevel; c.renown = renown; c.purse = purse;
         c.stockpile = stockpile; c.lifetime = lifetime; c.bestHaul = bestHaul;
         System.arraycopy(oreValue, 0, c.oreValue, 0, oreValue.length);
         System.arraycopy(oreRanks, 0, c.oreRanks, 0, oreRanks.length);
-        System.arraycopy(tools, 0, c.tools, 0, 4);
+        System.arraycopy(tools, 0, c.tools, 0, tools.length);
+        c.energyFullAt = energyFullAt; c.nextHandAt = nextHandAt;
         c.talents.addAll(talents); c.reshuffles = reshuffles; c.finds.addAll(finds); c.waitingFinds.addAll(waitingFinds);
         c.cycles = cycles; c.cycleSeconds = cycleSeconds; c.veinLeft = veinLeft; c.harvestLeft = harvestLeft; c.rush = rush;
         c.frenzySeconds = frenzySeconds; c.full = full; c.workDay = workDay; c.dailyPresses = dailyPresses;

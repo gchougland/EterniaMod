@@ -223,7 +223,12 @@ public final class ProductionMath {
      * Returns the goods popped.
      */
     public static double handWork(ProductionRules r, StationProgress s, Mods m) {
-        double goods = Math.max(1, Math.round(perCycle(r, s, m) * r.handShare() * m.hand));
+        return handWork(r, s, m, 1);
+    }
+
+    static double handWork(ProductionRules r, StationProgress s, Mods m, double stroke) {
+        double yieldMultiplier = 1 + 0.5 * Math.log1p(s.tools[StationProgress.HAND_YIELD]);
+        double goods = stroke * yieldMultiplier * Math.max(1, Math.round(perCycle(r, s, m) * r.handShare() * m.hand));
         s.purse += goods;
         s.lifetime += goods;
         s.rush = Math.min(1, s.rush + r.rushStep());

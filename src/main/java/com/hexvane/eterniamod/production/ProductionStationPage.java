@@ -146,6 +146,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         synchronized (station) {
             StationProgress s = station.row.progress;
             var mods = runtime.mods(station);
+            if ("Tools".equals(tab)) c.set("#TabNote.TextSpans", Message.raw(handEnergyNote(s)));
             int tier = ProductionMath.tier(r, s.level);
             double perMinute = ProductionMath.perMinute(r, p, s, mods), cap = ProductionMath.cap(r, p, s, mods);
             double fill = cap <= 0 ? 0 : Math.clamp(s.stockpile / cap, 0, 1);
@@ -271,8 +272,8 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                 if (estate.orders.isEmpty()) rows.add(Row.plain("No orders today", "New orders come tomorrow."));
                 else if (open == 0) rows.add(Row.plain("All done for today", "Come back tomorrow for new orders."));
                 int usesLeft = runtime.energyLeft(station);
-                rows.add(Row.plain("Daily work boost", "+" + (r.dailyEnergy() - usesLeft) + "% output here until midnight UTC. "
-                    + usesLeft + " uses left. Streak: day " + estate.streak + ".").icon("Tool_Pickaxe_Copper"));
+                rows.add(Row.plain("Daily work boost", "+" + s.pressesOn(ProductionRuntime.today()) + "% output here until midnight UTC. "
+                    + usesLeft + " energy. Streak: day " + estate.streak + ".").icon("Tool_Pickaxe_Copper"));
             }
         } else if (tab.equals("Estate")) {
             var plot = runtime.plot(station.row.plot);
@@ -292,7 +293,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             else rows.add(Row.plain("Renown", "From level " + r.renownLevel() + " the station can be rebuilt from level 1 for a lasting star.").icon("Ingredient_Bar_Gold"));
         } else {
             title = "Tools";
-            note = "Spend Silver Coins to upgrade tools. Later ranks give smaller boosts.";
+            note = handEnergyNote(s);
             for (int i = 0; i < 4; i++) {
                 int rank = s.tools[i];
                 double cost = ProductionMath.stationToolCost(r, rank);
@@ -301,10 +302,25 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                     ProductionMath.format(cost), "Tool:" + i, rank < Integer.MAX_VALUE && s.purse >= cost)
                     .icon(p.toolItems().get(i)));
             }
+            String[] handNames = {"Hand harvest yield", "Hand harvest speed", "Hand harvest efficiency"};
+            String[] handEffects = {"Earn more per stroke.", "Work again sooner.", "Use less energy per stroke."};
+            for (int i = 0; i < handNames.length; i++) {
+                int tool = StationProgress.HAND_YIELD + i;
+                int rank = s.tools[tool];
+                double cost = ProductionMath.stationToolCost(r, rank);
+                rows.add(new Row(handNames[i] + "   rank " + rank, handEffects[i],
+                    ProductionMath.format(cost), "Tool:" + tool, rank < Integer.MAX_VALUE && s.purse >= cost)
+                    .icon(p.toolItems().get(0)));
+            }
         }
         c.set("#TabTitle.TextSpans", Message.raw(title));
         c.set("#TabNote.TextSpans", Message.raw(note));
         return rows;
+    }
+
+    private static String handEnergyNote(StationProgress station) {
+        return "Upgrades cost Silver Coins. Energy: " + station.energyLeft(System.currentTimeMillis())
+            + " / " + StationProgress.MAX_ENERGY + ". Recovers 1 per minute.";
     }
 
     private void updateOreButtons(UICommandBuilder ui) {
