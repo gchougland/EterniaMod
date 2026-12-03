@@ -80,6 +80,9 @@ class CurrencyGrantCommandTest {
         for (var entry : CommandCatalog.ENTRIES)
             check(CommandCatalog.permitted(player, entry), "Default player cannot use " + entry.typed());
         check(whisper.hasPermission(player) && whisper.getAliases().equals(Set.of("whisper")), "Whisper access or aliases changed");
+        var bulkPack = root.getSubCommand("admin").getSubCommand("packplots");
+        check("eternia.admin.packplots".equals(bulkPack.getPermission()) && !bulkPack.hasPermission(player),
+            "World packing must require explicit administrator permission");
         checkWhisperRules();
         for (String name : List.of("guildchat", "party", "land", "chat"))
             check(root.getSubCommand(name).hasPermission(player), "Default player cannot use /e " + name);

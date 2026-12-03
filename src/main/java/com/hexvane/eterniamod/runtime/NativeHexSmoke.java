@@ -115,6 +115,60 @@ final class NativeHexSmoke {
             try { done.complete(exercise(plugin, world)); } catch (Throwable failure) { done.completeExceptionally(failure); }
         });
         var move = done.join();
+        if ("pack-world".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            var services = plugin.getServices();
+            var owner = Owner.player(MIRA);
+            long credits = services.ownership().available(owner, HousingService.MOVE_CREDIT);
+            var commands = com.hypixel.hytale.server.core.command.system.CommandManager.get();
+            var sender = com.hypixel.hytale.server.core.console.ConsoleSender.INSTANCE;
+            String command = "e admin packplots " + WORLD;
+            commands.handleCommand(sender, command + " preview").join();
+            if (services.housing().slot(move.plot()).orElseThrow().state() != HousingService.State.ACTIVE)
+                throw new AssertionError("Preview changed the plot");
+            commands.handleCommand(sender, command + " confirm").join();
+            var packed = services.housing().slot(move.plot()).orElseThrow();
+            if (packed.state() != HousingService.State.PACKED || services.housing().home(Owner.player(NOOR)).orElseThrow().state() != HousingService.State.PACKED)
+                throw new AssertionError("Offline plots were not packed");
+            commands.handleCommand(sender, command + " confirm").join();
+            if (!packed.equals(services.housing().slot(move.plot()).orElseThrow()) || credits != services.ownership().available(owner, HousingService.MOVE_CREDIT))
+                throw new AssertionError("Repeat packing changed custody or credits");
+            var target = com.hexvane.eterniamod.localplayground.LocalPlayground.createFlatWorld("eternia_pack_destination").join();
+            plugin.getInfrastructure().saveWorld(plugin.getInfrastructure().snapshot().revision(), target.getName(), plan);
+            NativeClaimCoordinator.loadGroundFor(target, lattice.bounds(footprint)).join();
+            var relocation = plugin.getRelocation();
+            var prepared = relocation.prepareRestore(packed.operationId(),target,move.cells(),0);
+            relocation.commitPrepared(target,prepared,ready -> {
+                var reserve = relocation.applyRestoreCells(target,MIRA,owner,packed.operationId(),move.cells(),0,HousingRules.Scope.PUBLIC,ready,null);
+                return () -> { reserve.get().run(); return null; };
+            });
+            if (!services.housing().property(move.plot()).orElseThrow().location().worldId().equals(target.getName()))
+                throw new AssertionError("Packed property did not restore in the destination world");
+            var destinationSlot = services.housing().slot(move.plot()).orElseThrow();
+            PropWork.world(target, () -> {
+                var moved = EterniaWorldRegistries.getOrCreateHubPlotManager(target,plugin).getPlot(move.plot());
+                if (moved == null || !moved.hasBuilding() || moved.getProps().stream().noneMatch(p -> move.shelf().equals(p.getInstanceId())))
+                    throw new AssertionError("Destination lost house or decoration");
+                return null;
+            });
+            var guild = services.guilds().create(MIRA, "Packing Crew", "packing-crew");
+            for (String name : List.of("PackTesterOne", "PackTesterTwo")) {
+                UUID member = UUID.randomUUID();
+                plugin.getRuntime().welcome(member,name);
+                services.guilds().acceptInvite(member,services.guilds().invite(MIRA,member));
+            }
+            var anchor = new HexCoord(2,1);
+            var estate = com.hexvane.eterniamod.hexplots.HexPlotSettings.current().startShape(HexClaimRules.Kind.GUILD_ESTATE,false);
+            var cells = estate.cells().stream().map(anchor::plus).toList();
+            NativeClaimCoordinator.loadGroundFor(world,lattice.bounds(cells)).join();
+            var guildPlot = PropWork.world(world, () -> HexFixtures.claim(plugin,world,MIRA,cells,HousingRules.Scope.GUILD_ROOT,0));
+            commands.handleCommand(sender, command + " confirm").join();
+            var guildSlot = services.housing().slot(guildPlot).orElseThrow();
+            if (guildSlot.state()!=HousingService.State.PACKED || !guildSlot.owner().equals(Owner.guild(guild.id()))
+                || !destinationSlot.equals(services.housing().slot(move.plot()).orElseThrow()))
+                throw new AssertionError("Guild ownership or destination plot changed");
+            plugin.getLogger().atInfo().log("ETERNIA_PACK_WORLD_PASS");
+            return;
+        }
         var packGround = plugin.getRelocation().readPackBaseline(move.plot());
         if ("pack-failure".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
             var failed = UUID.randomUUID();

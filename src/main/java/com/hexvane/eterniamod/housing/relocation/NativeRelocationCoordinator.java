@@ -368,10 +368,15 @@ public final class NativeRelocationCoordinator {
     }
     /** Run on the plot move worker after evacuation. Recheck ownership when reserving the move credit. */
     public UUID packForPlayer(World world, UUID propertyId, UUID operation, NativeSnapshotStore.Snapshot ground, UUID actor) {
-        if (world.isInThread()) throw new IllegalStateException("Player plot packing needs a storage worker");
-        Objects.requireNonNull(actor);
+        return packOnWorker(world, propertyId, operation, ground, Objects.requireNonNull(actor));
+    }
+    public UUID packForAdmin(World world, UUID propertyId) {
+        return packOnWorker(world, propertyId, UUID.randomUUID(), null, null);
+    }
+    private UUID packOnWorker(World world, UUID propertyId, UUID operation, NativeSnapshotStore.Snapshot ground, UUID actor) {
+        if (world.isInThread()) throw new IllegalStateException("Plot packing needs a storage worker");
         for (int attempt = 1; ; attempt++) {
-            try { return packTimed(world, propertyId, operation, false, ground, actor); }
+            try { return packTimed(world, propertyId, operation, actor == null, ground, actor); }
             catch (PackSourceChanged changed) {
                 if (attempt >= 3) throw changed;
                 // The previous reservation was refunded. Its journal keeps its immutable snapshot.
@@ -855,7 +860,9 @@ public final class NativeRelocationCoordinator {
     public <T> T commitPrepared(World world, PreparedRestore initial, java.util.function.Function<PreparedRestore,Supplier<T>> commit) {
         if (world.isInThread()) throw new IllegalStateException("Prepared restore requires a worker");
         var current = initial;
+        PrefetchLease lease = null;
         try {
+            lease = holdPlotChunks(world, initial.cells().bounds(), initial.bounds());
             for (int attempt = 0; ; attempt++) {
                 var ready = current;
                 try {
@@ -871,7 +878,10 @@ public final class NativeRelocationCoordinator {
             }
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
-        } finally { current.close(); }
+        } finally {
+            try { current.close(); }
+            finally { if (lease != null) lease.release(); }
+        }
     }
 
     private PreparedRestore stageRestore(World world, PackedImages images, PlotCells destination, PackedLayout layout,
