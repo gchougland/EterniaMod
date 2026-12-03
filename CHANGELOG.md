@@ -4,6 +4,8 @@
 
 ### Added
 
+- Mine and farm tools can advance past rank 10. Later ranks cost more Silver Coins and give smaller boosts.
+
 - Earn Silver Coins from mines and farms to upgrade each station. Higher tier materials pay more.
 
 - Find the World Portal on the map. Built towns also mark public buildings, shops, wells, fountains and gates.

@@ -14,7 +14,7 @@ public record ProductionRules(
     double levelCostGrowth,
     int[] milestones,
     double stockpileMinutes,
-    int toolRanks,
+    int startingToolRanks,
     double toolCostBase,
     double toolCostGrowth,
     double paceStep,

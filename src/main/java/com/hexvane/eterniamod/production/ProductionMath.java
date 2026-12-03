@@ -110,6 +110,14 @@ public final class ProductionMath {
 
     public static double toolCost(ProductionRules r, int rank) { return r.toolCostBase() * Math.pow(r.toolCostGrowth(), rank); }
 
+    /** Existing ranks retain their prices. Later prices grow quadratically without exponential overflow. */
+    static double stationToolCost(ProductionRules r, int rank) {
+        int start = r.startingToolRanks();
+        if (rank < start) return toolCost(r, rank);
+        double step = 1.0 + rank - start;
+        return toolCost(r, start) * step * step;
+    }
+
     // ---- output ----
 
     public static double cycleSeconds(Profession p, Mods m) { return Math.max(p.cycleSeconds() * 0.25, p.cycleSeconds() * m.pace); }
@@ -332,8 +340,8 @@ public final class ProductionMath {
     }
 
     public static boolean buyTool(ProductionRules r, StationProgress s, int tool) {
-        if (tool < 0 || tool > 3 || s.tools[tool] >= r.toolRanks()) return false;
-        double cost = toolCost(r, s.tools[tool]);
+        if (tool < 0 || tool >= s.tools.length || s.tools[tool] == Integer.MAX_VALUE) return false;
+        double cost = stationToolCost(r, s.tools[tool]);
         if (cost > s.purse) return false;
         s.purse -= cost;
         s.tools[tool]++;

@@ -14,6 +14,39 @@ class ProductionMathTest {
     private static final ProductionRules R = ProductionRules.DEFAULT;
     private static final Profession MINER = Profession.load(ProductionMathTest.class.getClassLoader(), "Miner");
 
+    @Test void toolsKeepImprovingPastTenAndRestoreTheirRanksAndBalance() {
+        var row = new ProductionStore.StationRow();
+        row.id = java.util.UUID.randomUUID();
+        var station = row.progress;
+        var farm = Profession.load(getClass().getClassLoader(), "Farmer");
+        java.util.Arrays.fill(station.tools, 10);
+        var previous = Professions.mods(R, farm, station, null, 1);
+        double previousGain = Double.POSITIVE_INFINITY;
+        for (int rank = 10; rank < 15; rank++) {
+            double cost = ProductionMath.stationToolCost(R, rank);
+            assertTrue(cost > ProductionMath.stationToolCost(R, rank - 1));
+            station.purse = cost * 4 - 1;
+            for (int tool = 0; tool < 3; tool++) assertTrue(ProductionMath.buyTool(R, station, tool));
+            assertFalse(ProductionMath.buyTool(R, station, ProductionRules.FORTUNE));
+            station.purse++;
+            assertTrue(ProductionMath.buyTool(R, station, ProductionRules.FORTUNE));
+            assertEquals(0, station.purse);
+            var improved = Professions.mods(R, farm, station, null, 1);
+            assertTrue(improved.pace < previous.pace && improved.pace > 0.25);
+            assertTrue(improved.cap > previous.cap && improved.luck > previous.luck);
+            assertTrue(improved.harvestWorth > previous.harvestWorth);
+            double gain = improved.output - previous.output;
+            assertTrue(gain > 0 && gain < previousGain);
+            previousGain = gain;
+            previous = improved;
+        }
+        var loaded = ProductionStore.station(new com.hexvane.eterniamod.persistence.TransactionalStore.Row(
+            ProductionStore.STATIONS, row.id.toString(), 1, ProductionStore.fields(row))).progress;
+        assertArrayEquals(new int[]{15, 15, 15, 15}, loaded.tools);
+        assertEquals(0, loaded.purse);
+        assertTrue(Double.isFinite(ProductionMath.stationToolCost(R, Integer.MAX_VALUE)));
+    }
+
     @Test void silverCoinsFollowTheMaterialProducedAndExistingStockKeepsItsValue() {
         var mine = new StationProgress();
         mine.level = R.milestones()[2];

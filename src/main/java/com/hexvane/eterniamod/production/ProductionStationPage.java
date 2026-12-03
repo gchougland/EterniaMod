@@ -292,12 +292,14 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             else rows.add(Row.plain("Renown", "From level " + r.renownLevel() + " the station can be rebuilt from level 1 for a lasting star.").icon("Ingredient_Bar_Gold"));
         } else {
             title = "Tools";
-            note = "Four tools, ten ranks each.";
+            note = "Spend Silver Coins to upgrade tools. Later ranks give smaller boosts.";
             for (int i = 0; i < 4; i++) {
                 int rank = s.tools[i];
-                boolean maxed = rank >= r.toolRanks();
-                double cost = ProductionMath.toolCost(r, rank);
-                rows.add(new Row(p.tools().get(i) + "   rank " + rank + " of " + r.toolRanks(), (i == ProductionRules.FORTUNE && p.harvest() ? HARVEST_LUCK_ROLE : TOOL_ROLES[i]) + ".", maxed ? "Max" : ProductionMath.format(cost) + " " + p.unit(), "Tool:" + i, !maxed && s.purse >= cost).icon(p.toolItems().get(i)));
+                double cost = ProductionMath.stationToolCost(r, rank);
+                rows.add(new Row(p.tools().get(i) + "   rank " + rank,
+                    (i == ProductionRules.FORTUNE && p.harvest() ? HARVEST_LUCK_ROLE : TOOL_ROLES[i]) + ".",
+                    ProductionMath.format(cost), "Tool:" + i, rank < Integer.MAX_VALUE && s.purse >= cost)
+                    .icon(p.toolItems().get(i)));
             }
         }
         c.set("#TabTitle.TextSpans", Message.raw(title));

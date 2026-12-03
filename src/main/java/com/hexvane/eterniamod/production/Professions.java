@@ -40,12 +40,14 @@ public final class Professions {
      */
     public static Mods mods(ProductionRules r, Profession p, StationProgress s, int[] estate, double boost) {
         var m = new Mods();
-        m.pace = 1 - r.paceStep() * s.tools[ProductionRules.PACE];
-        m.output = (1 + r.haulStep() * s.tools[ProductionRules.HAUL]) * boost;
-        m.cap = 1 + r.storesStep() * s.tools[ProductionRules.STORES];
-        m.luck = m.veinChance = 1 + r.fortuneStep() * s.tools[ProductionRules.FORTUNE];
+        int start = r.startingToolRanks();
+        int pace = s.tools[ProductionRules.PACE];
+        m.pace = 1 - r.paceStep() * Math.min(start, pace);
+        m.output = (1 + r.haulStep() * effectiveRanks(s.tools[ProductionRules.HAUL], start)) * boost;
+        m.cap = 1 + r.storesStep() * effectiveRanks(s.tools[ProductionRules.STORES], start);
+        m.luck = m.veinChance = 1 + r.fortuneStep() * effectiveRanks(s.tools[ProductionRules.FORTUNE], start);
         // Veins do nothing at a Harvest Day station, so there the luck tool makes Harvest Day richer instead.
-        if (p.harvest()) m.harvestWorth += HARVEST_PER_FORTUNE * s.tools[ProductionRules.FORTUNE];
+        if (p.harvest()) m.harvestWorth += HARVEST_PER_FORTUNE * effectiveRanks(s.tools[ProductionRules.FORTUNE], start);
         for (String id : s.talents) { var card = p.card(id); if (card != null) apply(m, card.effects()); }
         for (String path : Profession.PATHS) if (held(p, s, path) >= r.setSize()) apply(m, p.sets().getOrDefault(path, Map.of()));
         m.output *= (1 + r.findBonus() * s.finds.size()) * (1 + r.renownBonus() * s.renown);
@@ -55,7 +57,15 @@ public final class Professions {
             m.luck *= 1 + 0.10 * estate[1];
             m.hand *= 1 + 0.10 * estate[2];
         }
+        if (pace > start) {
+            // Even a fully talented station approaches the cycle floor gradually.
+            m.pace = 0.25 + (m.pace - 0.25) / (1 + r.paceStep() * Math.log1p(pace - start));
+        }
         return m;
+    }
+
+    private static double effectiveRanks(int rank, int start) {
+        return rank <= start ? rank : start + Math.log1p(rank - start);
     }
 
     private static void apply(Mods m, Map<String, Double> effects) {
