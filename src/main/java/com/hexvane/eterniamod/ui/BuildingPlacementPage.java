@@ -310,7 +310,14 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
                 }
                 smoothPanGeneration++;
                 if (pr != null) {
+                    Player player = store.getComponent(ref, Player.getComponentType());
+                    if (player == null || player.getPageManager().getCustomPage() instanceof BuildingPlacementPage) return;
                     BuildingPlacementCameraUtil.resetToPlayerCamera(pr);
+                    if (!placing && player.getPageManager().getCustomPage() == null
+                        && BuildingPlacementSessions.get(pr.getUuid()) == session && !session.isWalkingPreview()) {
+                        session.setWalkingPreview(true);
+                        HousePreviewHud.show(player, pr);
+                    }
                 }
             }
         );

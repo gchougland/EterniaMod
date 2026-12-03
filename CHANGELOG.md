@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Press Esc while placing a house to walk around the preview. Press your Journal key (default O) or type `/e housing` to reopen the controls.
+
 - In the Production journal, choose whether station progress appears always, only when a station is full, or never.
 
 - Check production progress from the Journal. Visit the station itself to choose talents or buy upgrades.
