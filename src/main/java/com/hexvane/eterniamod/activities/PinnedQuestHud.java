@@ -57,11 +57,19 @@ final class PinnedQuestHud extends CustomUIHud {
                             visible.add(id);
                             if (!pin.equals(hud.shown)) {
                                 var c = new UICommandBuilder();
+                                int columns = pin.size() > 3 ? 2 : 1;
+                                int lines = Math.ceilDiv(pin.size(), columns);
+                                var anchor = com.hexvane.eterniamod.ui.UiAnchors.size(columns * 324, lines * 64);
+                                anchor.setRight(com.hypixel.hytale.server.core.ui.Value.of(24));
+                                anchor.setBottom(com.hypixel.hytale.server.core.ui.Value.of(160));
+                                c.setObject("#TrackedRows.Anchor", anchor);
                                 c.clear("#TrackedRows");
                                 for (int i = 0; i < pin.size(); i++) {
                                     var progress = pin.get(i);
-                                    String row = "#TrackedRows[" + i + "]";
-                                    c.append("#TrackedRows", "EterniaMod/PinnedQuestRow.ui");
+                                    String line = "#TrackedRows[" + i / columns + "]";
+                                    if (i % columns == 0) c.append("#TrackedRows", "EterniaMod/PinnedQuestLine.ui");
+                                    c.append(line, "EterniaMod/PinnedQuestRow.ui");
+                                    String row = line + "[" + i % columns + "]";
                                     c.set(row + " #QuestName.Text", UiPresentation.questTitle(progress.quest()));
                                     c.set(row + " #Goal.Text", UiPresentation.questGoal(progress.quest()));
                                     c.set(row + " #Count.Text", progress.count() + " / " + progress.quest().required());
