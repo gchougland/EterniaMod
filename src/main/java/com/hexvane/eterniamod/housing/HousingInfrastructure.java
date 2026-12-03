@@ -179,6 +179,9 @@ public final class HousingInfrastructure {
         return built.index();
     }
     public Map<String, WorldPlan> worlds() { return worlds; }
+    public boolean isHubOrHousing(String name) {
+        return world(name).map(plan -> plan.role().equals("hub") || plan.role().equals("housing")).orElse(false);
+    }
     public boolean isHousing(String world) { return world(world).map(WorldPlan::supportsHousing).orElse(false); }
     /** Claim anchors deliberately use WorldPlan.roads(), which contains only administrator-authored roads. */
     public List<PlotRect> structureRoads(String world) {

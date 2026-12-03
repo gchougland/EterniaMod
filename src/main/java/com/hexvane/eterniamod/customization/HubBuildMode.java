@@ -72,7 +72,7 @@ public final class HubBuildMode {
 
     /** The Hub and housing worlds; adventure worlds are never built in this way. */
     private static boolean isHub(EterniaModPlugin plugin, World world) {
-        return plugin.getInfrastructure().world(world.getName()).map(plan -> plan.role().equals("hub") || plan.role().equals("housing")).orElse(false);
+        return plugin.getInfrastructure().isHubOrHousing(world.getName());
     }
     public static boolean enabled(EterniaModPlugin plugin, UUID player, World world) {
         return isHub(plugin, world) && SESSIONS.allows(player, world.getWorldConfig().getUuid());

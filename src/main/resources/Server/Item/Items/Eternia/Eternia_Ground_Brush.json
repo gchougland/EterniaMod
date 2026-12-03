@@ -1,0 +1,40 @@
+{
+  "TranslationProperties": {
+    "Name": "eterniamod_items.items.Eternia_Ground_Brush.name"
+  },
+  "Quality": "Common",
+  "MaxStack": 1,
+  "Icon": "Icons/ItemsGenerated/Container_Bucket.png",
+  "PlayerAnimationsId": "Block",
+  "CarryInteractions": {},
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "HitboxType": "Chest_Small",
+    "BlockParticleSetId": "Dust",
+    "ParticleColor": "#c49a6c",
+    "BlockSoundSetId": "Cloth",
+    "PhysicalMaterialId": "Wool",
+    "CustomModel": "Blocks/Decorative_Sets/Village/Bucket.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Blocks/Decorative_Sets/Village/Bucket_Texture.png",
+        "Weight": 1
+      }
+    ],
+    "TextureComputedColor": "#C99164"
+  },
+  "IconProperties": {
+    "Scale": 0.58823,
+    "Rotation": [
+      22.5,
+      45.0,
+      22.5
+    ],
+    "Translation": [
+      0.0,
+      -13.5
+    ]
+  }
+}

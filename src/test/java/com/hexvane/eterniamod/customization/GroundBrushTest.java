@@ -16,9 +16,11 @@ class GroundBrushTest {
         var secondary=new SyncInteractionChain();
         secondary.interactionType=InteractionType.Secondary;
         var unrelated=new SyncInteractionChain();
-        unrelated.interactionType=InteractionType.Ability1;
+        unrelated.interactionType=InteractionType.SwapFrom;
+        var ability=new SyncInteractionChain();
+        ability.interactionType=InteractionType.Ability1;
         var packet=new SyncInteractionChains();
-        packet.updates=new SyncInteractionChain[]{primary,unrelated,secondary};
+        packet.updates=new SyncInteractionChain[]{primary,unrelated,secondary,ability};
         var cancelled=new ArrayList<SyncInteractionChain>();
         assertFalse(GroundBrush.filterItemClicks(packet,cancelled::add));
         assertEquals(List.of(primary),cancelled);

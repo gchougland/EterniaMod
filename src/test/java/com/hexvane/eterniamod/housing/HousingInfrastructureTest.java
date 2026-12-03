@@ -70,6 +70,10 @@ class HousingInfrastructureTest {
         assertFalse(infrastructure.isHousing("Hub"));
         assertTrue(infrastructure.isHousing("Housing"));
         assertFalse(infrastructure.isHousing("Wilds"));
+        assertTrue(infrastructure.isHubOrHousing("Hub"));
+        assertTrue(infrastructure.isHubOrHousing("Housing"));
+        assertFalse(infrastructure.isHubOrHousing("Wilds"));
+        assertFalse(infrastructure.isHubOrHousing("Unregistered"));
         assertTrue(infrastructure.world("Hub").orElseThrow().allowsPublicTravelFrom(new PlotRect(1000,1000,1,1)));
         assertFalse(infrastructure.world("Housing").orElseThrow().allowsPublicTravelFrom(new PlotRect(1000,1000,1,1)));
         assertThrows(IllegalArgumentException.class,()->new HousingInfrastructure.WorldPlan("adventure",List.of(),List.of(),null,true));

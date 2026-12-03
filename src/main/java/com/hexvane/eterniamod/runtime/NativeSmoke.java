@@ -217,6 +217,11 @@ public final class NativeSmoke {
                 return;
             }
             if ("terrain-brush".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                var bucket=new com.hypixel.hytale.server.core.modules.interaction.components.CarriedBlock(
+                    com.hexvane.eterniamod.customization.GroundBrush.TOOL,null,null);
+                var bucketItem=com.hypixel.hytale.server.core.asset.type.item.config.Item.getAssetMap().getAsset(bucket.getCarriedItemId());
+                if(bucketItem==null || !bucketItem.getId().equals(com.hexvane.eterniamod.customization.GroundBrush.TOOL)
+                    || !bucketItem.getCarryInteractions().isEmpty()) throw new AssertionError("Ground painting pail has active item actions");
                 var actor=UUID.randomUUID();
                 var plot=com.hexvane.eterniamod.placement.PropWork.world(world,()->{
                     plugin.getRuntime().welcome(actor,"TerrainTester");

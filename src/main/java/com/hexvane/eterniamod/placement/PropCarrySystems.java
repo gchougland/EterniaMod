@@ -51,7 +51,7 @@ public final class PropCarrySystems {
         @Override
         public void onEntityAdded(@Nonnull Ref<EntityStore> ref, @Nonnull AddReason reason, @Nonnull Store<EntityStore> store, @Nonnull CommandBuffer<EntityStore> commands) {
             BlockEntity block = store.getComponent(ref, BlockEntity.getComponentType());
-            if (block != null && PropCarry.BOX.equals(block.getBlockTypeKey())) {
+            if (block != null && (PropCarry.BOX.equals(block.getBlockTypeKey()) || com.hexvane.eterniamod.customization.GroundBrush.TOOL.equals(block.getBlockTypeKey()))) {
                 commands.removeEntity(ref, RemoveReason.REMOVE);
             }
         }
@@ -71,6 +71,7 @@ public final class PropCarrySystems {
         @Override
         public void onComponentAdded(@Nonnull Ref<EntityStore> ref, @Nonnull DeathComponent death, @Nonnull Store<EntityStore> store, @Nonnull CommandBuffer<EntityStore> commands) {
             PlayerRef player = store.getComponent(ref, PlayerRef.getComponentType());
+            if(player!=null) com.hexvane.eterniamod.customization.GroundBrush.onDeath(player,store.getExternalData().getWorld());
             if (player == null || PropPlacementSessions.get(player.getUuid()) == null) return;
             store.getExternalData().getWorld().execute(() -> PropCarry.end(ref, store, player));
         }

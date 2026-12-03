@@ -46,7 +46,7 @@ public final class MountRuntime {
                 var player=rider!=null&&rider.isValid()&&rider.getStore()==store?store.getComponent(rider,Player.getComponentType()):null;
                 var network=store.getComponent(ref,NetworkId.getComponentType());
                 boolean riding=player!=null&&network!=null&&player.getMountEntityId()==network.getId();
-                if(riding&&(store.getComponent(rider,DeathComponent.getComponentType())!=null||store.getComponent(rider,Teleport.getComponentType())!=null)){
+                if(riding&&(!plugin.getInfrastructure().isHubOrHousing(store.getExternalData().getWorld().getName())||store.getComponent(rider,DeathComponent.getComponentType())!=null||store.getComponent(rider,Teleport.getComponentType())!=null)){
                     player.setMountEntityId(0);MountPlugin.resetOriginalPlayerMovementSettings(rider,commands);riding=false;
                 }
                 if(!riding)commands.removeEntity(ref,RemoveReason.REMOVE);
@@ -54,12 +54,19 @@ public final class MountRuntime {
         });
     }
     public static void summon(EterniaServices services,PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store,String content){
-        if(!pending.add(player.getUuid()))return;
         var world=store.getExternalData().getWorld();
+        var infrastructure=EterniaModPlugin.get().getInfrastructure();
+        if(!infrastructure.isHubOrHousing(world.getName())){
+            player.sendMessage(Message.raw("Ride collection mounts in the Hub or a housing world."));
+            return;
+        }
+        if(!pending.add(player.getUuid()))return;
         com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(services,
             () -> services.collection().mountForRide(player.getUuid(), content)).whenCompleteAsync((definition,failure)->{
             try{
                 if(!ref.isValid()||ref.getStore()!=store)return;
+                if(!EterniaModPlugin.get().getInfrastructure().isHubOrHousing(world.getName()))
+                    throw new Unavailable("Ride collection mounts in the Hub or a housing world.");
                 if(failure!=null){
                     Throwable cause = failure instanceof CompletionException ? failure.getCause() : failure;
                     if(cause instanceof DomainException problem && problem.code()!=DomainException.Code.STORAGE_UNAVAILABLE)

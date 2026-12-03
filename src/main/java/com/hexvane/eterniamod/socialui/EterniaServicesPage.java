@@ -1057,7 +1057,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             String equipped = services.collection().selection(actor).mount();
             var rows=definitions.stream().filter(d->d.kind()==CollectionService.Kind.MOUNT&&services.ownership().owns(owner,d.id()))
                 .map(d->Row.card(d.name(),d.id().equals(equipped)?"Equipped":"Ready to ride",d.id().equals(equipped)?"Ride":"Equip and ride","mount_summon:"+d.id(),d.id())).toList();
-            return new View("Your mounts","Choose a mount here. Use /mount to ride it again.",rows.isEmpty()?List.of(Row.info("No mounts owned yet.")):rows,noFields(),buttons("","","","","",""),null);
+            return new View("Your mounts","Ride collection mounts in the Hub or a housing world. Use /mount for your equipped mount.",rows.isEmpty()?List.of(Row.info("No mounts owned yet.")):rows,noFields(),buttons("","","","","",""),null);
         }
 
         if (input.mode.equals("pets"))
