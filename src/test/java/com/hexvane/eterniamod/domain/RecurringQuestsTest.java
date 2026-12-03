@@ -66,6 +66,20 @@ class RecurringQuestsTest {
         assertTrue(s.activitySources().verifiedHarvestCycle(actor,block,"Plant_Crop_Wheat_Block","1:2026-09-28T12:00:00Z",30));
         assertEquals(2,s.activitySources().drain(100));assertEquals(0,s.activitySources().drain(100));
     }
+    @Test void harvestSavedAfterMidnightRetainsItsOriginalTimeAndCycle() {
+        var clock = new Time();
+        var store = new InMemoryStore();
+        var services = new EterniaServices(store, clock, UUID::randomUUID);
+        UUID actor = UUID.randomUUID();
+        services.accounts().recordAuthenticatedLogin(actor, "Farmer");
+        var harvest = new ActivitySourceService.Harvest(actor, new ActivitySourceService.Block(UUID.randomUUID(), 1, 2, 3),
+            "Plant_Crop_Wheat_Block", "1:harvest", 30, clock.instant());
+        clock.now = clock.now.plusSeconds(2);
+        assertTrue(services.activitySources().verifiedHarvestCycle(harvest));
+        assertFalse(services.activitySources().verifiedHarvestCycle(harvest));
+        String savedTime = store.transaction(tx -> tx.scan("activity_outbox").getFirst().value("occurredAt"));
+        assertEquals(harvest.occurredAt(), Instant.parse(savedTime));
+    }
     @Test void shippedPrototypeUpgradesWithoutErasingXpAndCannotChangeRewards(){
         var s=new EterniaServices(new InMemoryStore());var next=bundled();UUID actor=UUID.randomUUID();s.accounts().recordAuthenticatedLogin(actor,"Tester");
         var old=new SeasonService.Definition(next.id(),next.name(),next.thresholds(),next.rewards(),List.of(

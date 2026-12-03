@@ -2,6 +2,8 @@
 
 ## [1.2.4] - Unreleased
 
+- Adventure crop harvests now give you the crop while your quest credit is saved in the background.
+
 - Use the terrain brush in your Home menu to raise or lower a patch of soil on your plot.
 
 - Paint a garden path anywhere inside your plot, even before placing a house. A single click can pave a small patch.

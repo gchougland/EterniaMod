@@ -42,6 +42,8 @@ public final class ActivityBootstrap implements AutoCloseable {
         (services, death) -> services.activitySources().verifiedDeath(death));
     private final ActivityInbox<ActivitySourceService.MinedBlock> mining = new ActivityInbox<>(4096,
         (services, mined) -> services.activitySources().verifiedNaturalBreak(mined));
+    private final ActivityInbox<ActivitySourceService.Harvest> harvests = new ActivityInbox<>(4096,
+        (services, harvest) -> services.activitySources().verifiedHarvestCycle(harvest));
     private volatile boolean closed;
     public ActivityBootstrap(EterniaModPlugin plugin,EterniaServices services,Settings settings){
         this.plugin=plugin;this.services=Objects.requireNonNull(services);this.settings=Objects.requireNonNull(settings);active=this;
@@ -59,6 +61,10 @@ public final class ActivityBootstrap implements AutoCloseable {
             catch (RuntimeException e) { LOG.warning("Mining credits await storage: " + e.getClass().getSimpleName()); }
             try { flush(deaths, 4); }
             catch (RuntimeException e) { LOG.warning("Kill credits await storage: "+e.getClass().getSimpleName()); }
+            int missedHarvests = harvests.takeOverflow();
+            if (missedHarvests > 0) LOG.warning("Activity queue full: " + missedHarvests + " harvest credits could not be saved");
+            try { flush(harvests, 4); }
+            catch (RuntimeException e) { LOG.warning("Harvest credits await storage: " + e.getClass().getSimpleName()); }
             try{if(services.readView(ActivityBootstrap.class,java.time.Duration.ofSeconds(10),()->services.activitySources().hasPending()))for(int batch=0;batch<4;batch++){if(services.batch(()->services.activitySources().drain(25))<25)break;}}catch(RuntimeException e){LOG.warning("Activity outbox remains pending: "+e.getClass().getSimpleName());}
             try{questToasts.deliver();}catch(RuntimeException e){LOG.warning("Quest notification remains pending: "+e.getClass().getSimpleName());}
             try { pinnedQuests.refresh(services.seasons()); }
@@ -83,7 +89,9 @@ public final class ActivityBootstrap implements AutoCloseable {
     private boolean killsEnabled(World world){return enabled(world)||!closed&&plugin.getRuntimeConfig().local()&&com.hexvane.eterniamod.localplayground.LocalPlayground.managedWorld(plugin,world.getName());}
     private Long xp(World world,SeasonService.ActivityKind kind,String target){var configured=switch(kind){case KILL->settings(world).kills;case MINE->settings(world).mining;case HARVEST->settings(world).harvesting;default->Map.<String,Long>of();};return configured.containsKey(target)?configured.get(target):QuestTargets.defaultXp(kind,target);}
     void harvested(World world,UUID actor,Vector3i position,String target,String cycle){
-        Long xp=xp(world,SeasonService.ActivityKind.HARVEST,target);if(enabled(world)&&xp!=null)services.activitySources().verifiedHarvestCycle(actor,block(world,position),target,cycle,xp);
+        Long xp = xp(world, SeasonService.ActivityKind.HARVEST, target);
+        if (enabled(world) && xp != null)
+            harvests.offer(new ActivitySourceService.Harvest(actor, block(world, position), target, cycle, xp, java.time.Instant.now()));
     }
     static ActivitySourceService.Block block(World w,Vector3i p){return new ActivitySourceService.Block(w.getWorldConfig().getUuid(),p.x,p.y,p.z);}
     static BlockType blockType(World world,Vector3i p){
@@ -132,12 +140,15 @@ public final class ActivityBootstrap implements AutoCloseable {
         closed=true;
         deaths.stopAccepting();
         mining.stopAccepting();
+        harvests.stopAccepting();
         if(active==this)active=null;
         worker.execute(()->{
             try { flush(mining, Integer.MAX_VALUE); }
             catch(RuntimeException failure){LOG.log(java.util.logging.Level.SEVERE,"Could not persist queued mining credits at shutdown",failure);}
             try { flush(deaths, Integer.MAX_VALUE); }
             catch(RuntimeException failure){LOG.log(java.util.logging.Level.SEVERE,"Could not persist queued kill credits at shutdown",failure);}
+            try { flush(harvests, Integer.MAX_VALUE); }
+            catch (RuntimeException failure) { LOG.log(java.util.logging.Level.SEVERE, "Could not persist queued harvest credits at shutdown", failure); }
         });
         worker.shutdown();
         try{if(!worker.awaitTermination(5,TimeUnit.SECONDS)){LOG.warning("Activity worker exceeded shutdown timeout");worker.shutdownNow();}}

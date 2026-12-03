@@ -57,8 +57,13 @@ public final class ActivitySourceService extends DomainSupport {
     }
     /** Native successful harvest transition: generation plus saved harvest time survives component recreation and replanting. */
     public boolean verifiedHarvestCycle(UUID actor,Block block,String target,String cycle,long xp){
-        text(cycle,"crop cycle",100);
-        return store.transaction(tx->enqueue(tx,actor,SeasonService.ActivityKind.HARVEST,target,xp,"harvest:"+blockKey(block)+":"+cycle));
+        return verifiedHarvestCycle(new Harvest(actor, block, target, cycle, xp, clock.instant()));
+    }
+    public record Harvest(UUID actor, Block block, String target, String cycle, long xp, java.time.Instant occurredAt) {}
+    public boolean verifiedHarvestCycle(Harvest harvest) {
+        text(harvest.cycle(), "crop cycle", 100);
+        return store.transaction(tx -> enqueue(tx, harvest.actor(), SeasonService.ActivityKind.HARVEST,
+            harvest.target(), harvest.xp(), "harvest:" + blockKey(harvest.block()) + ":" + harvest.cycle(), harvest.occurredAt()));
     }
     private boolean enqueue(TransactionalStore.Transaction tx,UUID actor,SeasonService.ActivityKind kind,String target,long xp,String source){
         return enqueue(tx,actor,kind,target,xp,source,clock.instant());
