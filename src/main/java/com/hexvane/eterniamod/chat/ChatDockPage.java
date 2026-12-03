@@ -27,6 +27,7 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
     private final ChatDock dock;
     private ChatChannel channel;
     private boolean emotes;
+    private boolean settingsOpen;
     private String draft = "";
     private final java.util.Set<String> accepting = new java.util.HashSet<>();
     private int rows;
@@ -48,6 +49,9 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
         var answered = dock.answered(playerRef.getUuid());
         long now = System.currentTimeMillis();
         commands(c, channel, emotes, draft, lines, answered, now,dock.display(playerRef.getUuid()));
+        settingsVisibility(c);
+        bind(e,CustomUIEventBindingType.Activating,"#SettingsToggle","Settings","");
+        bind(e,CustomUIEventBindingType.Activating,"#SettingsClose","CloseSettings","");
         bind(e,CustomUIEventBindingType.Activating,"#FontOption","Font","");
         bind(e,CustomUIEventBindingType.Activating,"#FadeOption","Fade","");
         rows = lines.size();
@@ -178,6 +182,20 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
         sendWorldUpdate(c,e,false);
     }
 
+    private void settingsVisibility(UICommandBuilder c) {
+        c.set("#SettingsPanel.Visible",settingsOpen);
+        c.set("#LogFrame.Visible",!settingsOpen);
+        c.set("#EmotePanel.Visible",emotes);
+    }
+
+    private void showSettings(boolean open) {
+        settingsOpen=open;
+        if(open) emotes=false;
+        var c=new UICommandBuilder();
+        settingsVisibility(c);
+        sendWorldUpdate(c,new UIEventBuilder(),false);
+    }
+
     void refreshDisplay() { if(!isDismissed()) rebuild(); }
 
     void shut() { close(); }
@@ -192,7 +210,9 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
             if (data.text != null) draft = data.text;
             ChatService service = ChatService.get();
             switch (data.action) {
-                case "Font","Fade" -> dock.cycleDisplay(playerRef,data.action.equals("Font"));
+                case "Settings" -> showSettings(!settingsOpen);
+                case "CloseSettings" -> showSettings(false);
+                case "Font","Fade" -> { if(settingsOpen) dock.cycleDisplay(playerRef,data.action.equals("Font")); }
                 case "Send" -> {
                     String typed = draft;
                     draft = "";
@@ -237,7 +257,7 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
                 }
                 case "Typed" -> typed();
                 case "Hint" -> { if (data.arg != null && CommandHints.commandLine(data.arg)) { draft = data.arg; rebuild(); } }
-                case "Emotes" -> { emotes = !emotes; rebuild(); }
+                case "Emotes" -> { settingsOpen=false; emotes = !emotes; rebuild(); }
                 case "Emote" -> { draft = ChatEmotes.add(draft, data.arg); rebuild(); }
                 default -> { }
             }

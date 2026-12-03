@@ -55,13 +55,31 @@ Group #Dock {
     @Tab #TabGuildOn { @Icon = "Chat/Channel_guild.png"; @Name = "Guild"; @Color = #d8b66b; @Style = @TabOnStyle; Visible: false; }
     @Tab #TabNearby { @Icon = "Chat/Channel_nearby.png"; @Name = "Nearby"; @Color = #a9d18e; }
     @Tab #TabNearbyOn { @Icon = "Chat/Channel_nearby.png"; @Name = "Nearby"; @Color = #a9d18e; @Style = @TabOnStyle; Visible: false; }
+    Group { FlexWeight: 1; }
+    Button #SettingsToggle {
+      Anchor: (Width: 36, Height: 36);
+      Style: @TileStyle;
+      TooltipText: "Chat settings";
+      TextTooltipStyle: $T.@DefaultTextTooltipStyle;
+      Group { Anchor: (Width: 22, Height: 22); Background: "Guild/Banner/Emblem_gear.png"; HitTestVisible: false; }
+    }
   }
 
-  Group {
-    Anchor: (Height: 28, Top: 4);
-    LayoutMode: Left;
-    $T.@SecondaryTextButton #FontOption { Anchor: (Width: 196, Height: 28, Right: 6); Text: "Font size: Medium"; }
-    $T.@SecondaryTextButton #FadeOption { Anchor: (Width: 196, Height: 28); Text: "Fade: 9 seconds"; }
+  Group #SettingsPanel {
+    Visible: false;
+    FlexWeight: 1;
+    Anchor: (Top: 2, Bottom: 6);
+    Padding: (Full: 16);
+    Background: PatchStyle(TexturePath: "Chat/DockPopup.png", Border: 12);
+    LayoutMode: Top;
+    Group {
+      Anchor: (Height: 36, Bottom: 12);
+      LayoutMode: Left;
+      Label { FlexWeight: 1; Text: "Chat settings"; Style: (FontSize: 20, TextColor: $T.@Primary, RenderBold: true, VerticalAlignment: Center); }
+      $T.@SecondaryTextButton #SettingsClose { Anchor: (Width: 90, Height: 32); Text: "Close"; }
+    }
+    $T.@SecondaryTextButton #FontOption { Anchor: (Height: 36, Bottom: 8); Text: "Font size: Medium"; }
+    $T.@SecondaryTextButton #FadeOption { Anchor: (Height: 36); Text: "Fade: 9 seconds"; }
   }
 
   Group #LogFrame {
