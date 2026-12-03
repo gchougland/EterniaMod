@@ -1150,7 +1150,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             String typed = one.strip();
             if (entry.needsCode()) return new View(entry.typed(), entry.does(), List.of(), new String[] {"Creator code", "", ""},
                 buttons("Redeem", "cmd_typed", "Back", "collection_view:commands", "", ""), null);
-            if (entry.needsMessage() && !entry.needsName()) return new View(entry.typed(), entry.does(), List.of(), new String[] {"Guild message", "", ""},
+            if (entry.needsMessage() && !entry.needsName()) return new View(entry.typed(), entry.does(), List.of(), new String[] {"Message", "", ""},
                 buttons("Send", "cmd_typed", "Back", "collection_view:commands", "", ""), null);
             List<Row> rows = new ArrayList<>();
             var online = com.hypixel.hytale.server.core.universe.Universe.get().getPlayers().stream()

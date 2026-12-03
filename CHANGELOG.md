@@ -2,6 +2,8 @@
 
 ## [1.2.4] - Unreleased
 
+- In Collection, open Commands to send a message to another chat channel while keeping your usual channel selected.
+
 - Crown Store previews leave more room for other menu artwork while keeping their display size.
 
 - Holding the Packaging Wand shows which controls move a decoration and which pack it away.

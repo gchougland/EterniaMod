@@ -81,4 +81,15 @@ class CommandCatalogTest {
             assertEquals(java.util.List.of(entry("/e c party")), CommandCatalog.shown(permitted, CommandCatalog.Group.TRAVEL, query));
         assertTrue(CommandCatalog.shown(permitted, CommandCatalog.Group.TRAVEL, "/e c g").isEmpty());
     }
+
+    @Test void eachOneTimeMessageUsesTheSamePermissionAsItsChannel() {
+        for (var channel : com.hexvane.eterniamod.chat.ChatChannel.values()) {
+            String typed = "/e c " + channel.id();
+            var message = entry(typed + " MESSAGE");
+            assertTrue(message.needsMessage());
+            assertFalse(message.needsName());
+            assertEquals(entry(typed).path(), message.path());
+            assertEquals(typed.substring(1), message.line(""));
+        }
+    }
 }
