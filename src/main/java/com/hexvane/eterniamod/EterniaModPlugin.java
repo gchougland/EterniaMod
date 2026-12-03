@@ -188,6 +188,9 @@ public final class EterniaModPlugin extends JavaPlugin {
         catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
         try { discoveries = new com.hexvane.eterniamod.discovery.DiscoveryBootstrap(this,getServices(),infrastructure,dataDirectory.resolve("discoveries.json")); }
         catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        getCodecRegistry(com.hypixel.hytale.server.core.modules.interaction.interaction.config.Interaction.CODEC)
+            .register("EterniaTrashCan", com.hexvane.eterniamod.interaction.TrashCanInteraction.class,
+                com.hexvane.eterniamod.interaction.TrashCanInteraction.CODEC);
         lootChests = com.hexvane.eterniamod.loot.LootChests.register(this);
         stats = com.hexvane.eterniamod.stats.StatsRuntime.register(this);
         getEntityStoreRegistry().registerSystem(new com.hexvane.eterniamod.runtime.GuildWaygateEntrySystem(this));

@@ -1,0 +1,63 @@
+{
+  "TranslationProperties": {
+    "Name": "eterniamod_items.items.Eternia_Trash_Can.name",
+    "Description": "eterniamod_items.items.Eternia_Trash_Can.description"
+  },
+  "Icon": "Icons/ItemsGenerated/Eternia_Trash_Can.png",
+  "Categories": [
+    "Furniture.Containers"
+  ],
+  "PlayerAnimationsId": "Block",
+  "Recipe": {
+    "Input": [
+      {
+        "ResourceTypeId": "Wood_Trunk",
+        "Quantity": 4
+      },
+      {
+        "ItemId": "Ingredient_Bar_Iron",
+        "Quantity": 2
+      }
+    ],
+    "BenchRequirement": [
+      {
+        "Type": "Crafting",
+        "Id": "Workbench",
+        "Categories": [
+          "Workbench_Survival"
+        ]
+      }
+    ]
+  },
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/Eternia/TrashCan/TrashCan.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Blocks/Eternia/TrashCan/TrashCan.png",
+        "Weight": 1
+      }
+    ],
+    "HitboxType": "Chest_Small",
+    "VariantRotation": "NESW",
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Benches"
+      }
+    },
+    "BlockParticleSetId": "Metal",
+    "BlockSoundSetId": "Metal",
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "EterniaTrashCan"
+          }
+        ]
+      }
+    },
+    "InteractionHint": "eterniamod_items.items.Eternia_Trash_Can.hint"
+  }
+}

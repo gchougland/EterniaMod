@@ -65,6 +65,38 @@ public final class NativeSmoke {
                 if(com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSystem.getAssetMap().getAsset(id)==null||com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSpawner.getAssetMap().getAsset(id+"_Spawner")==null)throw new IllegalStateException("Mote boundary assets failed native loading: "+id);
             }
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_BORDER_ASSETS_PASS: all mote systems and spawners loaded");
+            if ("trash-can".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                var world=com.hexvane.eterniamod.localplayground.LocalPlayground.createFlatWorld("eternia_trash_smoke").join();
+                var grid=world.getChunkStore();
+                grid.getChunkSectionReferenceAsync(0,0,0,com.hypixel.hytale.server.core.universe.world.storage.GetChunkFlags.SET_TICKING).join();
+                PropWork.world(world,()->{
+                    var id=com.hexvane.eterniamod.interaction.TrashCanInteraction.BLOCK;
+                    var block=BlockType.getAssetMap().getAsset(id);
+                    var recipe=com.hypixel.hytale.server.core.asset.type.item.config.CraftingRecipe.getAssetMap().getAsset(id+"_Recipe_Generated_0");
+                    if(recipe==null || !recipe.getBenchRequirement()[0].id.equals("Workbench") || !recipe.getPrimaryOutput().getItemId().equals(id))
+                        throw new AssertionError("Missing workbench recipe for the trash can");
+                    var pos=new Vector3i(4,5,4);
+                    if(!ChunkSectionBlockUtil.setBlock(world,pos.x,pos.y,pos.z,block,0)) throw new AssertionError("Could not place trash can");
+                    var first=com.hexvane.eterniamod.interaction.TrashCanInteraction.newWindow(pos,0,block);
+                    var second=com.hexvane.eterniamod.interaction.TrashCanInteraction.newWindow(pos,0,block);
+                    var store=world.getEntityStore().getStore();
+                    var holder=com.hypixel.hytale.server.core.universe.world.storage.EntityStore.REGISTRY.newHolder();
+                    var ref=store.addEntity(holder,com.hypixel.hytale.component.AddReason.SPAWN);
+                    try {
+                        var stack=new com.hypixel.hytale.server.core.inventory.ItemStack("Ingredient_Stick",4);
+                        first.getItemContainer().addItemStack(stack);
+                        second.getItemContainer().addItemStack(stack);
+                        first.onClose0(ref,store);
+                        if(!first.getItemContainer().isEmpty() || second.getItemContainer().getItemStack((short)0).getQuantity()!=4)
+                            throw new AssertionError("Closing one trash can tray must clear only that viewer's items");
+                        if(!com.hexvane.eterniamod.interaction.TrashCanInteraction.newWindow(pos,0,block).getItemContainer().isEmpty())
+                            throw new AssertionError("Trash can reopened with old items");
+                    } finally {store.removeEntity(ref,com.hypixel.hytale.component.RemoveReason.REMOVE);}
+                    return null;
+                });
+                plugin.getLogger().atInfo().log("ETERNIA_TRASH_CAN_PASS");
+                return;
+            }
             if ("temple-gate".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 var flags = com.hypixel.hytale.builtin.gameflags.GameFlagsResource.get();
                 var hub = com.hypixel.hytale.server.core.universe.Universe.get().getDefaultWorld();

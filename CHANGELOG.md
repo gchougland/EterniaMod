@@ -2,6 +2,8 @@
 
 ## [1.2.4] - Unreleased
 
+- Craft a Trash Can at the workbench. Items left inside are destroyed when you close it.
+
 - The town map marks the nine main destinations.
 - Paint with grass, dirt, sand, gravel or cobblestone, or choose Cut grass to trim blades. Carry a painting pail and follow the brush controls on your HUD.
 
