@@ -47,18 +47,34 @@ public final class CustomizationMenus {
     private static void showMaterials(CustomizationService service, HubPlotRecord plot, Set<String> owned,
                                       Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
         List<ChoicePage.Choice> choices = new ArrayList<>();
+        choices.add(new ChoicePage.Choice("Raise or lower the ground you are looking at","Terrain brush",(r,s)->terrain(EterniaModPlugin.get(),r,s,player)));
         for(var palette:service.catalog().palettes())if(owned.contains("eternia:palette/"+palette.id()))
-            choices.add(new ChoicePage.Choice(palette.name(),"Preview palette",(r,s)->preview(player,r,s,()->service.palette(s.getExternalData().getWorld(),plot.getPlotId(),player.getUuid(),palette))));
+            choices.add(new ChoicePage.Choice(palette.name(),"Preview palette",(r,s)->previewPalette(service,plot.getPlotId(),palette,r,s,player)));
         for(var path:service.catalog().paths())if(owned.contains("eternia:path/"+path.id()))
             choices.add(new ChoicePage.Choice(path.name()+" · choose a width and review your route","Choose path",(r,s)->pathWidth(service,plot.getPlotId(),path,r,s,player)));
         choices.add(new ChoicePage.Choice("Restore the ground beneath your existing path","Remove path",(r,s)->previewRemoval(service,plot.getPlotId(),player,r,s)));
         choices.add(new ChoicePage.Choice("Replace missing deed and service tools","Reissue tools",(r,s)->player.sendMessage(Message.raw(CustomizationTools.reissue(r,s,player,true)))));
         ChoicePage.open(ref,store,player,"Home customization","Palettes affect authored house surfaces. Paths use level, clear ground inside your lot and stop before public roads. Every change requires confirmation.",choices);
     }
+    public static void terrain(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
+        var service=CustomizationBootstrap.service();
+        var plot=standing(plugin,ref,store,player);
+        if(service==null||plot==null)return;
+        var target=com.hypixel.hytale.server.core.util.TargetUtil.getTargetBlock(ref,12,store);
+        if(target==null){player.sendMessage(Message.raw("Aim at the ground you want to shape, then open the terrain brush."));return;}
+        var world=store.getExternalData().getWorld();
+        var choices=new ArrayList<ChoicePage.Choice>();
+        for(boolean raise:List.of(true,false)) for(int width:List.of(1,3)){
+            String name=(raise?"Raise":"Lower")+" "+width+" by "+width;
+            choices.add(new ChoicePage.Choice(name,"Preview",(r,s)->preview(plot.getPlotId(),player,r,s,
+                ()->service.terrain(world,plot.getPlotId(),player.getUuid(),target.x,target.y,target.z,width,raise))));
+        }
+        ChoicePage.open(ref,store,player,"Terrain brush","Shape the ground you aimed at by one block. Review the marked area before confirming.",choices);
+    }
     /** Previews palette {@code id} on the plot the player stands on. */
     public static void palette(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,String id) {
         var service=CustomizationBootstrap.service();var plot=standing(plugin,ref,store,player);if(service==null||plot==null)return;
-        service.catalog().palettes().stream().filter(p->p.id().equals(id)).findFirst().ifPresent(palette->preview(player,ref,store,()->service.palette(store.getExternalData().getWorld(),plot.getPlotId(),player.getUuid(),palette)));
+        service.catalog().palettes().stream().filter(p->p.id().equals(id)).findFirst().ifPresent(palette->previewPalette(service,plot.getPlotId(),palette,ref,store,player));
     }
     /** Starts laying path {@code id} from where the player stands: choose a width, then a preview. */
     public static void path(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,String id) {
@@ -72,16 +88,26 @@ public final class CustomizationMenus {
     }
     private static void previewRemoval(CustomizationService service,UUID plot,PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store){
         var world=store.getExternalData().getWorld();
+        preview(plot,player,ref,store,()->service.removePath(world,plot,player.getUuid()));
+    }
+    private static void previewPalette(CustomizationService service,UUID plot,CustomizationCatalog.Palette palette,
+                                       Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
+        var world=store.getExternalData().getWorld();
+        preview(plot,player,ref,store,()->service.palette(world,plot,player.getUuid(),palette));
+    }
+    private static void preview(UUID plot,PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store,
+                                java.util.concurrent.Callable<CustomizationService.Preview> factory){
+        var world=store.getExternalData().getWorld();
         var origin=store.getComponent(ref,Player.getComponentType()).getPageManager().getCustomPage();
         var actor=player.getUuid();
-        com.hexvane.eterniamod.placement.PropWork.submit(actor,plot,()->service.removePath(world,plot,actor))
+        com.hexvane.eterniamod.placement.PropWork.submit(actor,plot,factory)
             .whenCompleteAsync((preview,error)->{
                 if(!ref.isValid())return;
                 var component=store.getComponent(ref,Player.getComponentType());
                 if(component==null||component.getPageManager().getCustomPage()!=origin)return;
                 if(error!=null){
                     while(error instanceof java.util.concurrent.CompletionException && error.getCause()!=null)error=error.getCause();
-                    player.sendMessage(Message.raw(Objects.requireNonNullElse(error.getMessage(),"Could not prepare path removal.")));
+                    player.sendMessage(Message.raw(Objects.requireNonNullElse(error.getMessage(),"Could not prepare the preview.")));
                     return;
                 }
                 component.getPageManager().openCustomPage(ref,store,new CustomizationPreviewPage(player,preview).withReturnFrom(origin));
@@ -97,6 +123,4 @@ public final class CustomizationMenus {
         for(int value=1;value<=3;value++){final int width=value;choices.add(new ChoicePage.Choice(width==1?"A narrow garden path":width==2?"Room for a comfortable walkway":"A broad entrance path",width+" block"+(width==1?"":"s")+" wide",(r,s)->PathPaintPage.open(service,plot,style,width,r,s,player)));}
         ChoicePage.open(ref,store,player,"Path width","Choose how wide to paint your path. The map opens where you are standing.",choices);
     }
-    private interface PreviewFactory {CustomizationService.Preview get()throws Exception;}
-    private static void preview(PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store,PreviewFactory factory){try{var preview=factory.get();store.getComponent(ref,Player.getComponentType()).getPageManager().openCustomPage(ref,store,new CustomizationPreviewPage(player,preview).withReturnFrom(store.getComponent(ref,Player.getComponentType()).getPageManager().getCustomPage()));}catch(Exception error){player.sendMessage(Message.raw(error.getMessage()==null?"Could not prepare customization preview":error.getMessage()));}}
 }

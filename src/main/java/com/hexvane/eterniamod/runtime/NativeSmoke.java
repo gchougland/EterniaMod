@@ -119,6 +119,40 @@ public final class NativeSmoke {
             loads.clear();for(int x=-1;x<=8;x++)for(int z=-1;z<=5;z++)for(int sy=0;sy<NativeSnapshotStore.MAX_Y/ChunkUtil.SIZE;sy++)loads.add(world.getChunkStore().getChunkSectionReferenceAsync(x,sy,z,com.hypixel.hytale.server.core.universe.world.storage.GetChunkFlags.SET_TICKING));
             CompletableFuture.allOf(loads.toArray(CompletableFuture[]::new)).join();
             com.hexvane.eterniamod.setup.NativeHubSpawnsSmoke.globalRoute(plugin,world);
+            if ("terrain-brush".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                var actor=UUID.randomUUID();
+                var plot=com.hexvane.eterniamod.placement.PropWork.world(world,()->{
+                    plugin.getRuntime().welcome(actor,"TerrainTester");
+                    var id=plugin.getClaims().claim(world,actor,new PlotRect(8,8,24,24),0,HousingRules.Scope.PUBLIC,false,UUID.randomUUID());
+                    var soil=com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType.getAssetMap().getAsset("Soil_Dirt");
+                    for(int x=19;x<=21;x++) for(int z=19;z<=21;z++) for(int y=7;y<=8;y++)
+                        com.hexvane.eterniamod.world.ChunkSectionBlockUtil.setBlock(world,x,y,z,soil,0);
+                    return id;
+                });
+                var service=com.hexvane.eterniamod.customization.CustomizationBootstrap.service();
+                var first=service.terrain(world,plot,actor,20,8,20,1,true);
+                var stale=service.terrain(world,plot,actor,20,8,20,1,true);
+                service.confirm(world,first);
+                try {
+                    service.confirm(world,stale);
+                    throw new AssertionError("A stale terrain brush was applied");
+                } catch(RuntimeException expected) {
+                    Throwable cause=expected;
+                    while(cause instanceof java.util.concurrent.CompletionException) cause=cause.getCause();
+                    if(!cause.getMessage().contains("changed")) throw expected;
+                }
+                service.confirm(world,service.terrain(world,plot,actor,20,9,20,1,false));
+                service.confirm(world,service.terrain(world,plot,actor,20,8,20,3,true));
+                service.confirm(world,service.terrain(world,plot,actor,20,9,20,3,false));
+                try {
+                    service.terrain(world,plot,actor,8,8,8,3,true);
+                    throw new AssertionError("Brush crossed plot border");
+                } catch(java.util.concurrent.CompletionException expected) {
+                    if(!(expected.getCause() instanceof IllegalStateException cause) || !cause.getMessage().contains("inside your plot")) throw expected;
+                }
+                plugin.getLogger().atInfo().log("ETERNIA_TERRAIN_BRUSH_PASS");
+                return;
+            }
             if ("log-cabin-porch".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { NativePorchSmoke.run(plugin,world); return; }
             if ("town-houses".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 com.hexvane.eterniamod.town.NativeTownHousesSmoke.run(plugin,world);

@@ -2,6 +2,8 @@
 
 ## [1.2.4] - Unreleased
 
+- Use the terrain brush in your Home menu to raise or lower a patch of soil on your plot.
+
 - Paint a garden path anywhere inside your plot, even before placing a house. A single click can pave a small patch.
 
 - Adventure loot chests now give each player their own loot even when the chest was generated before this update.

@@ -439,6 +439,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (service == null) return List.of();
         List<Row> rows = new ArrayList<>();
         var owned = services.ownership().ownedContent(owner);
+        rows.add(Row.card("Terrain brush", "Aim at soil on your plot", "Shape ground", "home_terrain", "eternia:path/cobblestone"));
         for (var palette : service.catalog().palettes()) if (owned.contains("eternia:palette/" + palette.id()))
             rows.add(Row.card(palette.name(), "Changes your house's stone and wood", "Preview", "home_palette:" + palette.id(), "eternia:palette/" + palette.id()));
         for (var path : service.catalog().paths()) if (owned.contains("eternia:path/" + path.id()))
@@ -508,6 +509,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             case "home_roads" -> com.hexvane.eterniamod.guildroads.GuildRoads.open(ref, store, playerRef);
             case "home_place_house" -> com.hexvane.eterniamod.housing.HousingInventory.placeHouse(plugin, ref, store, playerRef, owner, parts[2]);
             case "home_palette" -> com.hexvane.eterniamod.customization.CustomizationMenus.palette(plugin, ref, store, playerRef, parts[1]);
+            case "home_terrain" -> com.hexvane.eterniamod.customization.CustomizationMenus.terrain(plugin,ref,store,playerRef);
             case "home_path" -> com.hexvane.eterniamod.customization.CustomizationMenus.path(plugin, ref, store, playerRef, parts[1]);
             case "home_path_remove" -> com.hexvane.eterniamod.customization.CustomizationMenus.removePath(plugin, ref, store, playerRef);
             default -> { }

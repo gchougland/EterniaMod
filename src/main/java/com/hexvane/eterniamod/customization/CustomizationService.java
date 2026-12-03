@@ -28,12 +28,6 @@ public final class CustomizationService implements AutoCloseable {
     public CustomizationService(EterniaModPlugin plugin){this.plugin=plugin;catalog=new CustomizationCatalog(plugin.getDataDirectory());}
     public CustomizationCatalog catalog(){return catalog;}
     private NativeSnapshotStore snapshots(){return NativePlacementTransactions.snapshots(plugin);}
-    private HubPlotRecord require(World world,UUID property,UUID actor,String content,String capability){
-        if(closed)throw new IllegalStateException("Customization is unavailable");
-        var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property);
-        requireAccess(plot,actor,content,capability);
-        return plot;
-    }
     private HubPlotRecord plotSnapshot(World world,UUID property){
         return PropWork.world(world,()->{
             var current=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property);
@@ -44,10 +38,51 @@ public final class CustomizationService implements AutoCloseable {
         if(closed)throw new IllegalStateException("Customization is unavailable");
         if(plot==null||!HousingAccess.can(plugin,plot,actor,capability))throw new IllegalStateException("Housing permission required");
         NativePlacementTransactions.requireActive(plugin,plot);
-        if(!plugin.getServices().ownership().owns(HousingAccess.owner(plot),content))throw new IllegalStateException("This customization is not owned");
+        if(content!=null&&!plugin.getServices().ownership().owns(HousingAccess.owner(plot),content))throw new IllegalStateException("This customization is not owned");
     }
+    public Preview terrain(World world,UUID property,UUID actor,int x,int y,int z,int width,boolean raise)throws IOException {
+        if(width!=1 && width!=3) throw new IllegalArgumentException("Choose a small or wide brush.");
+        var plot=plotSnapshot(world,property);
+        String capability=raise?"housing.block.build":"housing.block.break";
+        requireAccess(plot,actor,null,capability);
+        int r=width/2;
+        var bounds=new NativeSnapshotStore.Bounds(x-r,y-1,z-r,x+r+1,y+3,z+r+1);
+        checkBrushStructures(property,bounds);
+        var files=snapshots();
+        var current=com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,()->{
+            checkBrushLand(world,plot,bounds);
+            return files.capture(world,bounds,Set.of(),true,true);
+        });
+        var changed=TerrainBrush.shape(current,width,raise);
+        var id=UUID.randomUUID();
+        var before=files.save(id+"-before.json",bounds,current);
+        var after=files.save(id+"-after.json",bounds,changed);
+        String verb=raise?"Raise":"Lower";
+        return new Preview(id,actor,property,world.getName(),null,capability,"TERRAIN",
+            verb+" this "+width+" by "+width+" patch by one block",null,before,after,after,Map.of(),Instant.now().plusSeconds(90));
+    }
+
+    private void checkBrushStructures(UUID property,NativeSnapshotStore.Bounds brush)throws IOException {
+        for(var placed:plugin.getServices().provenance().instances(property)){
+            if(!placed.state().equals("PLACED")) continue;
+            var box=snapshots().load(pointer(placed.nativeData(),"after")).bounds();
+            if(brush.minX()<box.maxX() && brush.maxX()>box.minX() && brush.minZ()<box.maxZ() && brush.maxZ()>box.minZ())
+                throw new IllegalStateException("Move the brush away from your house, paths and decorations.");
+        }
+    }
+
+    private void checkBrushLand(World world,HubPlotRecord plot,NativeSnapshotStore.Bounds bounds){
+        var roads=plugin.getInfrastructure().structureRoads(world.getName());
+        for(int x=bounds.minX();x<bounds.maxX();x++) for(int z=bounds.minZ();z<bounds.maxZ();z++){
+            if(!plot.containsColumn(x,z)||plugin.getInfrastructure().protectedColumn(world.getName(),x,z))
+                throw new IllegalStateException("Keep the whole brush on open ground inside your plot.");
+            for(var road:roads) if(road.contains(x,z)) throw new IllegalStateException("Choose ground away from the road.");
+        }
+    }
+
     public Preview palette(World world,UUID property,UUID actor,CustomizationCatalog.Palette palette)throws IOException {
-        String content="eternia:palette/"+palette.id();var plot=require(world,property,actor,content,"housing.palette");
+        String content="eternia:palette/"+palette.id();var plot=plotSnapshot(world,property);
+        requireAccess(plot,actor,content,"housing.palette");
         if(!plot.hasBuilding()||!plot.getBuilding().getBuildingId().equals(palette.houseId()))throw new IllegalStateException("This palette requires its matching house style");
         var instance=plugin.getServices().provenance().instances(property).stream().filter(i->i.state().equals("PLACED")&&"HOUSE".equals(i.nativeData().get("kind"))).findFirst().orElseThrow(()->new IllegalStateException("House provenance is missing"));
         if(!instance.owner().equals(HousingAccess.owner(plot)))throw new IllegalStateException("House custody does not match plot");
@@ -80,7 +115,8 @@ public final class CustomizationService implements AutoCloseable {
         var changes=CellEdits.paletteChanges(expected.document(),mask);
         var keys=CellEdits.index(changes,"blocks").keySet();
         var expectedSurface=CellEdits.select(expected.document(),keys);
-        var current=files.capture(world,bounds,Set.of(),false,false);CellEdits.requireSame(current,expectedSurface);
+        var current=PropWork.world(world,()->files.capture(world,bounds,Set.of(),false,false));
+        CellEdits.requireSame(current,expectedSurface);
         var afterDocument=expected.document().clone();CellEdits.overlay(afterDocument,changes);
         UUID operation=UUID.randomUUID();var before=files.save(operation+"-before.json",bounds,CellEdits.select(current,keys));var after=files.save(operation+"-after.json",bounds,changes);
         var instanceAfter=files.save(operation+"-house-after.json",bounds,afterDocument);Map<String,String> data=new HashMap<>(instance.nativeData());
@@ -187,6 +223,7 @@ public final class CustomizationService implements AutoCloseable {
             var placed=services.provenance().instances(preview.property).stream().filter(i->i.state().equals("PLACED")).toList();
             if(placed.stream().anyMatch(i->"PATH".equals(i.nativeData().get("kind"))))throw new IllegalStateException("A path was placed after this preview");
         }
+        if(preview.kind.equals("TERRAIN")) checkBrushStructures(preview.property,preview.after.bounds());
         var journal=services.journal();var op=journal.prepare(preview.operation,"CUSTOMIZE_"+preview.kind,HousingAccess.owner(plot),preview.property.toString());
         UUID instance=preview.instance==null?UUID.randomUUID():preview.instance.id();var manifest=new BsonDocument("before",new BsonString(preview.before.file().reference())).append("beforeHash",new BsonString(preview.before.file().sha256())).append("after",new BsonString(preview.after.file().reference())).append("afterHash",new BsonString(preview.after.file().sha256())).append("instance",new BsonString(instance.toString())).append("kind",new BsonString(preview.kind));
         manifest.put("world",new BsonString(world.getName()));
@@ -209,7 +246,7 @@ public final class CustomizationService implements AutoCloseable {
             if(preview.kind.equals("PALETTE"))services.provenance().acknowledgeCustomization(instance,preview.instance.revision(),preview.descriptor);
             else if(preview.kind.equals("REMOVE_PATH"))services.provenance().acknowledgePacked(instance,preview.instance.revision(),NativeRelocationCoordinator.reference(preview.instanceAfter.file()));
             else if(preview.instance!=null)services.provenance().acknowledgeRestored(instance,preview.instance.revision(),preview.property,preview.descriptor);
-            else services.provenance().recordVerifiedPlacement(instance,HousingAccess.owner(plot),preview.actor,preview.property,preview.content,"unlock:"+preview.content,preview.descriptor,"customization:"+preview.operation);
+            else if(!preview.kind.equals("TERRAIN")) services.provenance().recordVerifiedPlacement(instance,HousingAccess.owner(plot),preview.actor,preview.property,preview.content,"unlock:"+preview.content,preview.descriptor,"customization:"+preview.operation);
             op=journal.advance(op.id(),op.revision(),JournalService.State.WORLD_APPLIED);journal.advance(op.id(),op.revision(),JournalService.State.COMPLETED);
         }catch(Throwable failure){
             if(!applying.get()){
@@ -219,6 +256,11 @@ public final class CustomizationService implements AutoCloseable {
             NativePlacementTransactions.lock(plugin,op.id());throw new IllegalStateException("Customization is locked for recovery; before and after snapshots are retained",failure);}
     }
     private void validateTerrain(World world,HubPlotRecord plot,Preview preview,NativeSnapshotStore files){
+        if(preview.kind.equals("TERRAIN")){
+            checkBrushLand(world,plot,preview.after.bounds());
+            CellEdits.requireSame(files.capture(world,preview.before.bounds(),Set.of(),true,true),preview.before.document());
+            return;
+        }
         var currentRoads=plugin.getInfrastructure().structureRoads(world.getName());
         for(var cell:preview.after.document().getArray("blocks")){
             var c=cell.asDocument();int x=preview.after.bounds().minX()+c.getInt32("x").getValue(),z=preview.after.bounds().minZ()+c.getInt32("z").getValue();
