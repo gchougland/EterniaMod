@@ -56,14 +56,16 @@ public final class MountRuntime {
     public static void summon(EterniaServices services,PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store,String content){
         if(!pending.add(player.getUuid()))return;
         var world=store.getExternalData().getWorld();
-        CompletableFuture.supplyAsync(()->services.batch(()->{
-            var definition=services.collection().definitions().stream().filter(d->d.id().equals(content)&&d.kind()==CollectionService.Kind.MOUNT).findFirst().orElseThrow(()->new Unavailable("This mount is unavailable."));
-            if(!services.ownership().owns(Owner.player(player.getUuid()),content))throw new Unavailable("You do not own this mount.");
-            return definition;
-        })).whenComplete((definition,failure)->world.execute(()->{
+        com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(services,
+            () -> services.collection().mountForRide(player.getUuid(), content)).whenCompleteAsync((definition,failure)->{
             try{
                 if(!ref.isValid()||ref.getStore()!=store)return;
-                if(failure!=null)throw new Unavailable("This mount is unavailable or no longer owned.");
+                if(failure!=null){
+                    Throwable cause = failure instanceof CompletionException ? failure.getCause() : failure;
+                    if(cause instanceof DomainException problem && problem.code()!=DomainException.Code.STORAGE_UNAVAILABLE)
+                        throw new Unavailable(problem.getMessage());
+                    throw new CompletionException(cause);
+                }
                 var rider=store.getComponent(ref,Player.getComponentType());
                 if(rider.getMountEntityId()!=0||store.getComponent(ref,MountedComponent.getComponentType())!=null)throw new Unavailable("Dismount before summoning another mount.");
                 if(store.getComponent(ref,DeathComponent.getComponentType())!=null||store.getComponent(ref,Teleport.getComponentType())!=null)throw new Unavailable("You cannot summon a mount right now.");
@@ -87,7 +89,6 @@ public final class MountRuntime {
                 if(config!=null){movement.setDefaultSettings(config,store.getComponent(ref,PhysicsValues.getComponentType()),rider.getGameMode());movement.applyDefaultSettings();movement.update(player.getPacketHandler());}
                 player.sendMessage(Message.raw("Your mount is ready. Dismount to send it away."));
             }catch(RuntimeException error){if(!(error instanceof Unavailable))EterniaModPlugin.get().getLogger().atWarning().withCause(error).log("Could not summon collection mount");player.sendMessage(Message.raw(error instanceof Unavailable?error.getMessage():"Your mount could not be summoned. Try again."));}
-            finally{pending.remove(player.getUuid());}
-        }));
+        },world).whenComplete((ignored,error)->pending.remove(player.getUuid()));
     }
 }

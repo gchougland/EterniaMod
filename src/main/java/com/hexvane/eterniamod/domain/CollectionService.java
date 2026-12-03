@@ -12,7 +12,7 @@ public final class CollectionService extends DomainSupport {
     public enum Kind { PREFIX_TITLE, SUFFIX_TITLE, OUTFIT, WEARABLE, PET, MOUNT }
     public record Definition(String id,String name,Kind kind,String slot,String assetId){
         public Definition{content(id);text(name,"collection name",100);Objects.requireNonNull(kind);slot=slot==null?"":slot;text(assetId,"asset id",200);require(kind!=Kind.WEARABLE||slot.matches("[a-z][a-z0-9_-]{0,30}"),INVALID_INPUT,"Wearable needs a slot");}}
-    public record Selection(String prefix,String suffix,String outfit,Map<String,String> wearables){public Selection{wearables=Map.copyOf(wearables);}}
+    public record Selection(String prefix,String suffix,String outfit,String mount,Map<String,String> wearables){public Selection{wearables=Map.copyOf(wearables);}}
     public record Pet(UUID id,Owner owner,String contentId,String sourceGrant,long sourceIndex,String assignment,UUID propertyId){}
     private final OwnershipService ownership;
     CollectionService(TransactionalStore s,Clock c,Supplier<UUID> i,OwnershipService ownership){super(s,c,i);this.ownership=ownership;}
@@ -23,6 +23,25 @@ public final class CollectionService extends DomainSupport {
         }return null;});}
     public List<Definition> definitions(){return store.transaction(tx->tx.scan("collection_definition").stream().map(CollectionService::definition).toList());}
     public Selection selection(UUID actor){return store.transaction(tx->selection(tx.find("collection_selection",actor.toString()).map(TransactionalStore.Row::fields).orElse(Map.of())));}
+    /** A Journal choice equips the mount. A command reads the same choice without writing it. */
+    public Definition mountForRide(UUID actor, String choice) {
+        return store.transaction(tx -> {
+            var previous = tx.find("collection_selection", actor.toString());
+            var fields = new TreeMap<>(previous.map(TransactionalStore.Row::fields).orElse(Map.of()));
+            String equipped = fields.getOrDefault("mount", "");
+            String id = choice == null ? equipped : choice;
+            require(!id.isEmpty(), INVALID_STATE, "Choose a mount in your Journal under Collection, then Mounts.");
+            var mount = tx.find("collection_definition", id).map(CollectionService::definition)
+                .filter(item -> item.kind() == Kind.MOUNT)
+                .orElseThrow(() -> new DomainException(NOT_FOUND, "This mount is unavailable."));
+            require(ownership.ownsIn(tx, Owner.player(actor), id), FORBIDDEN, "You do not own this mount.");
+            if (!id.equals(equipped)) {
+                fields.put("mount", id);
+                tx.save("collection_selection", actor.toString(), previous.map(TransactionalStore.Row::revision).orElse(0L), fields);
+            }
+            return mount;
+        });
+    }
     public Selection equip(UUID actor,String contentId){
         return store.transaction(tx->{row(tx,"account",actor.toString());var definition=definition(row(tx,"collection_definition",contentId));require(definition.kind!=Kind.PET&&definition.kind!=Kind.MOUNT,INVALID_INPUT,"Choose a companion from its collection");require(ownership.ownsIn(tx,Owner.player(actor),contentId),FORBIDDEN,"Collection item is not owned");
             var old=tx.find("collection_selection",actor.toString());var data=new TreeMap<>(old.map(TransactionalStore.Row::fields).orElse(Map.of()));
@@ -82,6 +101,6 @@ public final class CollectionService extends DomainSupport {
     private void requireActiveGrant(TransactionalStore.Row grant){require(!grant.value("revoked").equals("true")&&future(grant.value("until"),clock.instant()),FORBIDDEN,"Pet entitlement is not active");}
     private static void authorizeOwner(TransactionalStore.Transaction tx,UUID actor,Owner owner){if(owner.kind()==Owner.Kind.PLAYER)require(owner.id().equals(actor),FORBIDDEN,"Property or pet belongs to another player");else if(owner.kind()==Owner.Kind.GUILD)GuildService.requireCapability(tx,actor,owner.id(),"housing.prop.place");else throw new DomainException(FORBIDDEN,"Server-owned pet cannot be managed");}
     private static Definition definition(TransactionalStore.Row r){return new Definition(r.key(),r.value("name"),Kind.valueOf(r.value("kind")),r.value("slot"),r.value("asset"));}
-    private static Selection selection(Map<String,String> data){var wearables=new TreeMap<String,String>();data.forEach((k,v)->{if(k.startsWith("wearable."))wearables.put(k.substring(9),v);});return new Selection(data.getOrDefault("prefix",""),data.getOrDefault("suffix",""),data.getOrDefault("outfit",""),wearables);}
+    private static Selection selection(Map<String,String> data){var wearables=new TreeMap<String,String>();data.forEach((k,v)->{if(k.startsWith("wearable."))wearables.put(k.substring(9),v);});return new Selection(data.getOrDefault("prefix",""),data.getOrDefault("suffix",""),data.getOrDefault("outfit",""),data.getOrDefault("mount",""),wearables);}
     private static Pet pet(TransactionalStore.Row r){return new Pet(UUID.fromString(r.key()),Owner.parse(r.value("owner")),r.value("content"),r.value("source"),r.number("index"),r.value("assignment"),r.value("property").isEmpty()?null:UUID.fromString(r.value("property")));}
 }

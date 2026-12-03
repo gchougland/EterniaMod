@@ -65,6 +65,8 @@ class CurrencyGrantCommandTest {
         manager.registerSystemCommand(root);
         manager.registerSystemCommand(new EterniaHubCommand());
         manager.registerSystemCommand(new EterniaHomeCommand());
+        manager.registerSystemCommand(new com.hypixel.hytale.builtin.mounts.commands.MountCommand());
+        manager.registerSystemCommand(new EterniaMountCommand());
         var whisper = new WhisperCommand();
         manager.registerSystemCommand(whisper);
         for (var command : TeleportRequestCommands.all()) manager.registerSystemCommand(command);

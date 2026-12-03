@@ -11,6 +11,7 @@
   "Website": "${plugin_website}",
   "ServerVersion": "${server_version}",
   "Dependencies": {
+    "Hytale:Mounts": "*",
     "Hytale:Memories": "*",
     "Hytale:WorldEvents": "*"
   },

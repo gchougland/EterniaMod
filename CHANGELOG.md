@@ -2,6 +2,8 @@
 
 ## [1.2.4] - Unreleased
 
+- Choose a mount in your Collection, then use /mount to ride it again.
+
 - Signing in now checks your free starter houses and decorations together.
 
 - Mining and building now check for unfinished road work only in your current world.

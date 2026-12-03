@@ -48,6 +48,7 @@ public final class CommandCatalog {
     public static final List<Entry> ENTRIES = List.of(
         e(Group.MENUS, "/e guest CODE", "Redeem a creator code for the Herald's Guest title.", "eternia", "guest"),
         e(Group.TRAVEL, "/hub", "Go back to the Hub.", "hub"),
+        e(Group.TRAVEL, "/mount", "Ride your equipped mount.", "mount"),
         e(Group.TRAVEL, "/home", "Return to your own plot.", "home"),
         e(Group.TRAVEL, "/e worlds", "Open the world picker.", "eternia", "worlds"),
         e(Group.TRAVEL, "/tpa NAME", "Ask to go to an online player.", "tpa"),

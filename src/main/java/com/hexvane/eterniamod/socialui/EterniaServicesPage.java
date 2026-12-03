@@ -1044,9 +1044,10 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 buttons("Open Home","external:HOUSING_INVENTORY","","","",""),null);
         }
         if(input.mode.equals("mounts")){
+            String equipped = services.collection().selection(actor).mount();
             var rows=definitions.stream().filter(d->d.kind()==CollectionService.Kind.MOUNT&&services.ownership().owns(owner,d.id()))
-                .map(d->Row.card(d.name(),"Ready to ride","Summon","mount_summon:"+d.id(),d.id())).toList();
-            return new View("Your mounts","Summon a mount to start riding. It leaves when you dismount.",rows.isEmpty()?List.of(Row.info("No mounts owned yet.")):rows,noFields(),buttons("","","","","",""),null);
+                .map(d->Row.card(d.name(),d.id().equals(equipped)?"Equipped":"Ready to ride",d.id().equals(equipped)?"Ride":"Equip and ride","mount_summon:"+d.id(),d.id())).toList();
+            return new View("Your mounts","Choose a mount here. Use /mount to ride it again.",rows.isEmpty()?List.of(Row.info("No mounts owned yet.")):rows,noFields(),buttons("","","","","",""),null);
         }
 
         if (input.mode.equals("pets"))
