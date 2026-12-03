@@ -75,6 +75,26 @@ class SeasonCoinsTest {
         assertEquals(second, s.seasons().pinnedQuests(List.of(actor)).get(actor).getFirst().quest().id());
     }
 
+    @Test void pinAllCoversEveryPageAndSkipsCompletedObjectives() {
+        var s = new EterniaServices(new InMemoryStore());
+        UUID actor = player(s);
+        assertEquals(0, s.seasons().pinAllQuests(actor));
+        var base = pass("eternia:test", SeasonService.ObjectiveKind.COUNT, 0L);
+        var quests = new ArrayList<>(base.quests());
+        for (int i = 0; i < 14; i++)
+            quests.add(new SeasonService.Quest("eternia:quest/harvest" + i, SeasonService.ActivityKind.HARVEST,
+                SeasonService.ObjectiveKind.COUNT, Set.of(), 3, 50, 0L));
+        s.seasons().register(new SeasonService.Definition(base.id(), "Test pass", List.of(100L), List.of(), quests));
+        s.seasons().select(actor, base.id());
+        assertEquals(15, s.seasons().pinAllQuests(actor));
+        s.seasons().recordActivity(event(actor, "Iron", true));
+        s.seasons().recordActivity(event(actor, "Iron", true));
+        assertEquals(14, s.seasons().pinAllQuests(actor));
+        assertEquals(14, s.seasons().visiblePinnedQuests(List.of(actor)).get(actor).size());
+        s.seasons().pinQuest(actor, quests.getLast().id(), false);
+        assertEquals(13, s.seasons().pinnedQuests(List.of(actor)).get(actor).size());
+    }
+
     @Test void qualifiedCountAndDistinctGoalsPayOnceAcrossRetriesAndRestart(){
         for(var kind:SeasonService.ObjectiveKind.values()){
             Path file=directory.resolve(kind+".data");UUID actor;SeasonService.Activity last;

@@ -758,6 +758,14 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     }
 
     private String mutate(String route, Input input, String receipt) {
+        if (route.equals("quest_pin_all")) {
+            services.batch(() -> {
+                services.seasons().pinAllQuests(actor);
+                return services.tutorial().pinAllTowns(actor);
+            });
+            com.hexvane.eterniamod.tutorial.TutorialRuntime.invalidate(actor);
+            return "All available quests pinned.";
+        }
         if (route.startsWith("town_track:") || route.startsWith("town_untrack:")) {
             boolean track = route.startsWith("town_track:");
             services.tutorial().trackTown(actor, route.substring(route.indexOf(':') + 1), track);
@@ -1310,11 +1318,11 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     private View questJournal(String world) {
         var active=services.seasons().progress(actor).stream().filter(SeasonService.Progress::active).findFirst();
         var meet=townspeopleQuests(world);
-        if(active.isEmpty())return new View("Quest journal","Choose an active Season Pass to begin earning quest XP."+(meet.isEmpty()?"":" Visit the townspeople below to finish your Hub tour."),meet,noFields(),buttons("Choose pass","nav:SEASON","","","",""),null);
+        if(active.isEmpty())return new View("Quest journal","Choose an active Season Pass to begin earning quest XP."+(meet.isEmpty()?"":" Visit the townspeople below to finish your Hub tour."),meet,noFields(),buttons("Choose pass","nav:SEASON",meet.isEmpty()?"":"Pin all",meet.isEmpty()?"":"quest_pin_all","",""),null);
         var pass=active.get();
         var rows=new ArrayList<Row>(meet);
         rows.addAll(questRows(pass.id(), true));
-        return new View("Quest journal",pass.name()+" · Daily quests reset at 00:00 UTC. Weekly quests reset Monday at 00:00 UTC. Play in Adventure mode. XP and Coins arrive automatically.",rows.isEmpty()?List.of(Row.info("No quests have been published for this pass.")):rows,noFields(),buttons("Refresh","refresh","Season Passes","nav:SEASON","",""),null);
+        return new View("Quest journal",pass.name()+" · Daily quests reset at 00:00 UTC. Weekly quests reset Monday at 00:00 UTC. Play in Adventure mode. XP and Coins arrive automatically.",rows.isEmpty()?List.of(Row.info("No quests have been published for this pass.")):rows,noFields(),buttons("Pin all","quest_pin_all","Season Passes","nav:SEASON","Refresh","refresh"),null);
     }
 
     private List<Row> questRows(String season, boolean active) {

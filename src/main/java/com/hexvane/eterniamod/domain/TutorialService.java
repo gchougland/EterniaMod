@@ -69,6 +69,9 @@ public final class TutorialService extends DomainSupport {
     public State setTrackerHidden(UUID player, boolean hidden) {
         return update(player, s -> new State(s.met(), s.finished(), s.skipped(), s.hidden(), hidden, s.untracked()));
     }
+    public State pinAllTowns(UUID player) {
+        return update(player, s -> new State(s.met(), s.finished(), false, false, false, Set.of()));
+    }
     public State trackTown(UUID player, String npc, boolean track) {
         if (!TOWNSPEOPLE.contains(npc)) throw new IllegalArgumentException("Unknown town quest.");
         return update(player, s -> {

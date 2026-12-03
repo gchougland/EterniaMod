@@ -19,6 +19,7 @@ final class TutorialHud extends CustomUIHud {
 
     private TutorialStep shownStep;
     private Pointer shownPointer;
+    private java.util.List<String> shownStops = java.util.List.of();
     private boolean drawn;
 
     TutorialHud(PlayerRef player) { super(player, ID, 0); }
@@ -26,30 +27,37 @@ final class TutorialHud extends CustomUIHud {
     @Override
     protected void build(@Nonnull UICommandBuilder commands) { commands.append("EterniaMod/TutorialHud.ui"); }
 
-    void refresh(TutorialStep step, @Nullable Pointer pointer) {
-        if (drawn && step.equals(shownStep) && Objects.equals(pointer, shownPointer)) return;
-        boolean sameStep = drawn && step.equals(shownStep);
+    void refresh(TutorialStep step, @Nullable Pointer pointer, java.util.List<String> stops) {
+        if (drawn && step.equals(shownStep) && Objects.equals(pointer, shownPointer) && stops.equals(shownStops)) return;
+        boolean sameStep = drawn && step.equals(shownStep) && stops.equals(shownStops);
+        shownStops = stops;
         shownStep = step;
         shownPointer = pointer;
         drawn = true;
-        update(false, sameStep ? pointerCommands(new UICommandBuilder(), pointer) : commands(step, pointer));
+        update(false, sameStep ? pointerCommands(new UICommandBuilder(), pointer) : commands(step, pointer, stops));
     }
 
     /** The panel's commands for a step. Package private for the render check in tests. */
-    static UICommandBuilder commands(TutorialStep step, @Nullable Pointer pointer) {
+    static UICommandBuilder commands(TutorialStep step, @Nullable Pointer pointer, java.util.List<String> stops) {
         var c = new UICommandBuilder();
-        c.set("#Title.TextSpans", Message.translation(HubDialogue.text("hud.title")));
+        var panel = com.hexvane.eterniamod.ui.UiAnchors.size(248, 54 + stops.size() * 18);
+        panel.setRight(Value.of(24));
+        panel.setBottom(Value.of(240));
+        c.setObject("#Tour.Anchor", panel);
+        c.clear("#Stops");
+        for (int i = 0; i < stops.size(); i++) {
+            c.append("#Stops", "EterniaMod/TutorialStop.ui");
+            c.set("#Stops[" + i + "] #Name.Text", stops.get(i));
+        }
         c.set("#Count.TextSpans", Message.translation(HubDialogue.text("hud.step"))
             .param("number", String.valueOf(step.number())).param("total", String.valueOf(step.total())));
         Message instruction = switch (step.kind()) {
             case MEET_GUIDE -> Message.translation(HubDialogue.text("hud.meetGuide"));
-            case MEET_NPC -> Message.translation(HubDialogue.text("hud.meetNpc"))
-                .param("name", HubDialogue.name(step.npc())).param("profession", HubDialogue.profession(step.npc()));
+            case MEET_NPC -> Message.translation(HubDialogue.text("hud.visit"))
+                .param("name", HubDialogue.name(step.npc()));
             case RETURN_GUIDE -> Message.translation(HubDialogue.text("hud.returnGuide"));
         };
         c.set("#Step.TextSpans", instruction);
-        c.set("#Why.TextSpans", Message.translation(HubDialogue.why(step)));
-        c.set("#Footer.TextSpans", Message.translation(HubDialogue.text("hud.footer")));
         return pointerCommands(c, pointer);
     }
 

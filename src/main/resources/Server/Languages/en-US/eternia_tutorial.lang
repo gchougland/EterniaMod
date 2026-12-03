@@ -24,6 +24,7 @@ hud.title=WELCOME TO ETERNIA
 hud.meetGuide=Talk to Prowl, the Eternia Guide.
 hud.returnGuide=Return to Prowl to choose your world.
 hud.step=Step {number} of {total}
+hud.visit=Visit {name}
 hud.meetNpc=Talk to {name}, the {profession}.
 hud.distance={distance} blocks away
 hud.here=Right here

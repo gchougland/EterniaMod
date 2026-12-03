@@ -29,7 +29,11 @@ class TutorialTest {
         tutorial.meet(player, "rules", route);
         assertNull(TutorialStep.tracked(tutorial.state(player), route));
         assertFalse(tutorial.meet(player, TutorialService.GUIDE, route).finishedNow());
-        tutorial.trackTown(player, "housing", true);
+        tutorial.setTrackerHidden(player, true);
+        var restored = tutorial.pinAllTowns(player);
+        assertFalse(restored.trackerHidden());
+        assertTrue(restored.untracked().isEmpty());
+        assertTrue(restored.met().contains("rules"));
         assertEquals("housing", TutorialStep.tracked(tutorial.state(player), route).npc());
         tutorial.meet(player, "housing", route);
         assertTrue(tutorial.meet(player, TutorialService.GUIDE, route).finishedNow());

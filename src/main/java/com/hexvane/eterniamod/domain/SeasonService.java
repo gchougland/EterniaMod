@@ -307,6 +307,26 @@ public final class SeasonService extends DomainSupport {
         });
     }
 
+    /** Pin the current rotation in one transaction, including quests on other journal pages. */
+    public int pinAllQuests(UUID actor) {
+        return store.transaction(tx -> {
+            var active = tx.find("active_season", actor.toString()).orElse(null);
+            if (active == null) return 0;
+            var season = definition(row(tx, "season_definition", active.value("season")));
+            var now = clock.instant();
+            var objectives = new TreeMap<String,String>();
+            for (var quest : availableQuests(season, now))
+                objectives.put(quest.id, objectiveKey(actor, season.id, quest, now));
+            var progress = tx.findAll("season_objective", objectives.values());
+            objectives.values().removeIf(key -> progress.containsKey(key) && Boolean.parseBoolean(progress.get(key).value("complete")));
+            var fields = new TreeMap<>(active.fields());
+            fields.keySet().removeIf(key -> key.startsWith("tracked:") || key.equals("pinQuest") || key.equals("pinObjective"));
+            objectives.forEach((id, objective) -> fields.put("tracked:" + id, objective));
+            if (!fields.equals(active.fields())) tx.save("active_season", active.key(), active.revision(), fields);
+            return objectives.size();
+        });
+    }
+
     public Map<UUID,List<QuestProgress>> pinnedQuests(Collection<UUID> players) {
         return pinnedQuests(players, false);
     }

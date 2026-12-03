@@ -163,7 +163,10 @@ public final class TutorialRuntime {
         TutorialHud hud;
         if (huds.getCustomHud(TutorialHud.ID) instanceof TutorialHud existing) hud = existing;
         else { hud = new TutorialHud(player); huds.addCustomHud(player, hud); }
-        hud.refresh(step, pointer(ref, store, world, step));
+        var otherStops = townspeople(world).stream()
+            .filter(npc -> !npc.equals(step.npc()) && !state.met().contains(npc) && !state.untracked().contains(npc))
+            .map(HubDialogue::name).toList();
+        hud.refresh(step, pointer(ref, store, world, step), otherStops);
     }
 
     /** Where the arrow points from the player's head to the step's NPC, or null when that NPC is not placed here. */

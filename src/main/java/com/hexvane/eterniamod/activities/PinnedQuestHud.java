@@ -12,6 +12,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 final class PinnedQuestHud extends CustomUIHud {
     private static final String ID = "eternia:pinnedQuest";
+    private int shownPage = -1;
+    private long nextPage;
     private List<SeasonService.QuestProgress> shown = List.of();
 
     private PinnedQuestHud(PlayerRef player) { super(player, ID, 0); }
@@ -55,23 +57,30 @@ final class PinnedQuestHud extends CustomUIHud {
                             }
                             if (hud == null) { hud = new PinnedQuestHud(player); huds.addCustomHud(player, hud); }
                             visible.add(id);
-                            if (!pin.equals(hud.shown)) {
+                            int pages = Math.ceilDiv(pin.size(), 12);
+                            int page = Math.max(0, hud.shownPage) % pages;
+                            if (pages > 1 && now >= hud.nextPage && hud.shownPage >= 0) page = (page + 1) % pages;
+                            if (!pin.equals(hud.shown) || page != hud.shownPage) {
+                                if (page != hud.shownPage) hud.nextPage = now + java.util.concurrent.TimeUnit.SECONDS.toNanos(12);
+                                hud.shownPage = page;
+                                var entries = pin.subList(page * 12, Math.min(pin.size(), (page + 1) * 12));
                                 var c = new UICommandBuilder();
-                                int columns = pin.size() > 3 ? 2 : 1;
-                                int lines = Math.ceilDiv(pin.size(), columns);
-                                var anchor = com.hexvane.eterniamod.ui.UiAnchors.size(columns * 324, lines * 64);
+                                int columns = pin.size() > 6 ? 2 : 1;
+                                int lines = Math.ceilDiv(entries.size(), columns);
+                                var anchor = com.hexvane.eterniamod.ui.UiAnchors.size(columns * 276, lines * 22);
                                 anchor.setRight(com.hypixel.hytale.server.core.ui.Value.of(24));
-                                anchor.setBottom(com.hypixel.hytale.server.core.ui.Value.of(160));
+                                anchor.setBottom(com.hypixel.hytale.server.core.ui.Value.of(100));
                                 c.setObject("#TrackedRows.Anchor", anchor);
+                                c.set("#PinPage.Visible", pages > 1);
+                                if (pages > 1) c.set("#PinPage.Text", "Quest page " + (page + 1) + " of " + pages);
                                 c.clear("#TrackedRows");
-                                for (int i = 0; i < pin.size(); i++) {
-                                    var progress = pin.get(i);
+                                for (int i = 0; i < entries.size(); i++) {
+                                    var progress = entries.get(i);
                                     String line = "#TrackedRows[" + i / columns + "]";
                                     if (i % columns == 0) c.append("#TrackedRows", "EterniaMod/PinnedQuestLine.ui");
                                     c.append(line, "EterniaMod/PinnedQuestRow.ui");
                                     String row = line + "[" + i % columns + "]";
                                     c.set(row + " #QuestName.Text", UiPresentation.questTitle(progress.quest()));
-                                    c.set(row + " #Goal.Text", UiPresentation.questGoal(progress.quest()));
                                     c.set(row + " #Count.Text", progress.count() + " / " + progress.quest().required());
                                 }
                                 hud.update(false, c);

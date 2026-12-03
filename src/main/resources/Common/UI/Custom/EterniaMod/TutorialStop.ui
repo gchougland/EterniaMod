@@ -1,0 +1,2 @@
+$T = "Theme/Citadel.ui";
+Group { Anchor: (Height: 18); Label #Name { Style: (FontSize: 13, TextColor: $T.@Text); } }
