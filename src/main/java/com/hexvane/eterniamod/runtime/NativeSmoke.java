@@ -166,6 +166,10 @@ public final class NativeSmoke {
                 plugin.getLogger().atInfo().log("ETERNIA_TERRAIN_BRUSH_PASS");
                 return;
             }
+            if ("starter-furniture".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                NativeFurnitureSmoke.run(plugin,world);
+                return;
+            }
             if ("log-cabin-preview".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 com.hexvane.eterniamod.placement.NativeCabinPreviewSmoke.run(plugin,world);
                 return;
