@@ -100,6 +100,11 @@ public final class EterniaServices {
         return batch(()->{
             var login = accounts.login(player, name);
             boolean first = login.first();
+            var owner = Owner.player(player);
+            for (String pet : List.of("eternia:pet/bunny", "eternia:pet/mouse", "eternia:pet/squirrel")) {
+                ownership.grant(new OwnershipService.GrantRequest("starter-v1:" + owner.key() + ":" + pet,
+                    owner, pet, OwnershipService.Kind.QUANTITY, 1, null));
+            }
             telemetry.markActive(player);
             if(first)economy.welcomeNewPlayer(player);
             // An Eternal subscription that lapsed without a provider callback is caught here.

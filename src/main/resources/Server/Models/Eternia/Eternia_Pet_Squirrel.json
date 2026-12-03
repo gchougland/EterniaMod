@@ -1,0 +1,87 @@
+{
+  "Parent": "Squirrel",
+  "MinScale": 0.8,
+  "MaxScale": 0.8,
+  "AnimationSets": {
+    "Happy": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Squirrel/Animations/Default/Jump.blockyanim",
+          "BlendingDuration": 0.1,
+          "Speed": 0.8,
+          "Looping": false
+        }
+      ]
+    },
+    "LookAround": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Squirrel/Animations/Default/Alerted.blockyanim",
+          "Looping": false,
+          "SoundEventId": "SFX_Squirrel_Alerted"
+        }
+      ]
+    },
+    "Wiggle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Squirrel/Animations/Default/Crouch.blockyanim",
+          "BlendingDuration": 0.1
+        }
+      ]
+    },
+    "Surprised": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Squirrel/Animations/Default/Alerted.blockyanim",
+          "Looping": false,
+          "SoundEventId": "SFX_Squirrel_Alerted"
+        }
+      ]
+    },
+    "Pet": {
+      "Animations": [
+        {
+          "Animation": "NPC/Livestock/Chicken/Animations/Flavor/Eat.blockyanim"
+        }
+      ]
+    },
+    "Idle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Squirrel/Animations/Default/Idle.blockyanim"
+        }
+      ]
+    },
+    "Walk": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Squirrel/Animations/Default/Walk.blockyanim"
+        }
+      ]
+    },
+    "Run": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Squirrel/Animations/Default/Run.blockyanim",
+          "SoundEventId": "SFX_Squirrel_Run"
+        }
+      ]
+    },
+    "Sleep": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Squirrel/Animations/Default/Sleep.blockyanim"
+        }
+      ]
+    },
+    "Wake": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Squirrel/Animations/Default/Wake.blockyanim",
+          "Looping": false
+        }
+      ]
+    }
+  }
+}

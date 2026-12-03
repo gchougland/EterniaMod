@@ -1,0 +1,92 @@
+{
+  "Parent": "Mouse",
+  "MinScale": 0.8,
+  "MaxScale": 0.8,
+  "AnimationSets": {
+    "Happy": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Mouse/Animations/Default/Jump.blockyanim",
+          "BlendingDuration": 0.1,
+          "Looping": false,
+          "Speed": 0.8
+        }
+      ]
+    },
+    "LookAround": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Mouse/Animations/Flavor/Sniff_Stand.blockyanim",
+          "Looping": false
+        }
+      ]
+    },
+    "Wiggle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Mouse/Animations/Default/Crouch.blockyanim",
+          "BlendingDuration": 0.1,
+          "Speed": 0.5
+        }
+      ]
+    },
+    "Surprised": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Mouse/Animations/Default/Alerted.blockyanim",
+          "Looping": false,
+          "SoundEventId": "SFX_Mouse_Alerted"
+        }
+      ]
+    },
+    "Pet": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Mouse/Animations/Flavor/Groom.blockyanim",
+          "Looping": false
+        }
+      ]
+    },
+    "Idle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Mouse/Animations/Default/Idle.blockyanim",
+          "Speed": 0.5
+        }
+      ]
+    },
+    "Walk": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Mouse/Animations/Default/Walk.blockyanim",
+          "Speed": 2
+        }
+      ]
+    },
+    "Run": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Mouse/Animations/Default/Run.blockyanim",
+          "SoundEventId": "SFX_Mouse_Run",
+          "Speed": 1
+        }
+      ]
+    },
+    "Sleep": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Mouse/Animations/Default/Sleep.blockyanim",
+          "SoundEventId": "SFX_Mouse_Sleep"
+        }
+      ]
+    },
+    "Wake": {
+      "Animations": [
+        {
+          "Animation": "NPC/Critter/Mouse/Animations/Default/Wake.blockyanim",
+          "Looping": false
+        }
+      ]
+    }
+  }
+}

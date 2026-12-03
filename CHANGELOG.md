@@ -2,6 +2,10 @@
 
 ## [1.2.4] - Unreleased
 
+### Added
+
+- Bunny, Mouse and Squirrel are free starter pets. Open your Collection and choose Pets to summon one.
+
 ### Changed
 
 - Scroll through Prowl's welcome tips to see what is free and how to choose your first house hexagon.

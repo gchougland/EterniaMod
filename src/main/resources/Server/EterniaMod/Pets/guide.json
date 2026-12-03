@@ -1,6 +1,12 @@
 {
   "$Comment": "What the pet menu says about each pet, in the order it lists them. rank: the supporter rank that gives the pet (its name and colour come from here); store pets have no rank and show their Crown Store price. membership: the pet stays only while that rank is held. moods: shown on the pet's page; leave empty for pets that float and have no moods. A pet in the collection but missing here is listed last with no description.",
   "Pets": [
+    { "id": "eternia:pet/bunny", "rewardSource": "Starter pet", "moves": "Hops",
+      "description": "A little bunny hops along beside you.", "moods": ["Happy", "Curious", "Wiggly", "Sleepy"] },
+    { "id": "eternia:pet/mouse", "rewardSource": "Starter pet", "moves": "Scurries",
+      "description": "A tiny mouse pauses to sniff the air.", "moods": ["Happy", "Curious", "Wiggly", "Sleepy"] },
+    { "id": "eternia:pet/squirrel", "rewardSource": "Starter pet", "moves": "Scampers",
+      "description": "A bushy tailed squirrel follows you on your travels.", "moods": ["Happy", "Curious", "Wiggly", "Sleepy"] },
     { "id": "eternia:pet/moss_hedgehog", "rank": "Wanderer", "colour": "#a9c8a0", "moves": "Walks",
       "description": "A round little hedgehog with leaves for spines. It trots along behind you and curls up for a nap when you stand still.",
       "moods": ["Happy", "Curious", "Wiggly", "Sleepy"] },
