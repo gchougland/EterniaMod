@@ -113,6 +113,10 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         this.preview = new com.hexvane.eterniamod.ui.PrefabCardPreview(player);
     }
 
+    void restore(SocialUiBootstrap.Location location) {
+        mode=location.mode(); focus=location.focus(); page=location.page(); collectionSearch=location.search();
+    }
+
     boolean isJournal() { return desk == Desk.JOURNAL; }
     void closeJournal() { close(); }
 
@@ -121,6 +125,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         commands.append("EterniaMod/ServicesPage.ui");bindHome(events);showWallet(commands,ref,store);
         allowedActions.clear();
         boolean journal = desk == Desk.JOURNAL;
+        if(journal) registration.locations.put(actor,new SocialUiBootstrap.Location(section.name(),mode,focus,page,collectionSearch));
         if (journal) JournalChrome.header(commands, "Journal", "Journal", null);
         else JournalChrome.header(commands, desk.identity.characterName(), desk.identity.profession(), desk.emblem);
         commands.set("#JournalShortcut.Visible", !journal);
@@ -454,8 +459,12 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         return rows;
     }
 
+    private static Row terrainBrush() {
+        return Row.card("Terrain brush", "Raise or lower the ground from above", "Shape ground", "home_terrain", "Eternia_Ground_Brush");
+    }
+
     private static Row grassCutter() {
-        return Row.card("Cut grass", "Trim grass blades on your plot", "Cut grass", "home_cut_grass", "eternia:path/grass");
+        return Row.card("Cut grass", "Trim grass blades on your plot", "Cut grass", "home_cut_grass", "Eternia_Ground_Brush");
     }
 
     private List<Row> materialCards(com.hexvane.eterniamod.EterniaModPlugin plugin, Owner owner) {
@@ -464,7 +473,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         List<Row> rows = new ArrayList<>();
         var owned = services.ownership().ownedContent(owner);
         rows.add(grassCutter());
-        rows.add(Row.card("Terrain brush", "Raise or lower the ground from above", "Shape ground", "home_terrain", "eternia:path/cobblestone"));
+        rows.add(terrainBrush());
         for (var palette : service.catalog().palettes()) if (owned.contains("eternia:palette/" + palette.id()))
             rows.add(Row.card(palette.name(), "Changes your house's stone and wood", "Preview", "home_palette:" + palette.id(), "eternia:palette/" + palette.id()));
         for (var path : service.catalog().paths()) if (owned.contains("eternia:path/" + path.id()))
@@ -647,8 +656,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         }
         if(route.equals("desk_home")&&desk.identity!=null){deskHome=true;section=desk.sections.getFirst();mode="";focus="";page=0;one=two=three="";draftCapabilities=null;pending=null;refresh(ref,store,"");return;}
         if(route.equals("return_parent")){store.getExternalData().getWorld().execute(()->{if(ref.isValid()&&!isDismissed())returnOrClose(ref,store);});return;}
-        if(route.equals("records")){store.getExternalData().getWorld().execute(()->{if(ref.isValid()&&!isDismissed())com.hexvane.eterniamod.stats.StatsPage.open(ref,store,playerRef,playerRef.getUuid(),playerRef.getUsername());});return;}
+        if(route.equals("records")){SocialUiBootstrap.rememberTab(playerRef,"RECORDS");store.getExternalData().getWorld().execute(()->{if(ref.isValid()&&!isDismissed())com.hexvane.eterniamod.stats.StatsPage.open(ref,store,playerRef,playerRef.getUuid(),playerRef.getUsername());});return;}
         if (route.startsWith("nav:")) {
+            if(isJournal()) SocialUiBootstrap.rememberTab(playerRef,route.substring(4));
             if(route.equals("nav:WORLDS")){registration.actions.perform(SocialUiActions.Action.WORLD_SELECT,ref,store,playerRef);return;}
             if(route.equals("nav:GUILD")){registration.openGuild(ref,store,playerRef);return;}
             if(route.equals("nav:FRIENDS")){registration.openFriends(ref,store,playerRef,false);return;}
@@ -701,7 +711,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (route.startsWith("season_view:")) { mode = "rewards"; focus = route.substring(12); page = 0; refresh(ref, store, ""); return; }
         if (route.equals("season_quests")) { mode = "quests"; page = 0; refresh(ref, store, ""); return; }
         if (route.equals("season_rewards")) { mode = "rewards"; page = 0; refresh(ref, store, ""); return; }
-        if (route.equals("home_production")) { if (!com.hexvane.eterniamod.production.ProductionJournalPage.open(ref, store, playerRef)) homeStatus("Production is not running right now."); return; }
+        if (route.equals("home_production")) { SocialUiBootstrap.rememberTab(playerRef,"PRODUCTION"); if (!com.hexvane.eterniamod.production.ProductionJournalPage.open(ref, store, playerRef)) homeStatus("Production is not running right now."); return; }
         if (route.startsWith("furniture_set:")) { focus=route.substring("furniture_set:".length()); page=0; refresh(ref,store,""); return; }
         if (route.startsWith("home_view:")) { mode = route.substring(10).equals("home") ? "" : route.substring(10); focus = ""; page = 0; refresh(ref, store, ""); return; }
         if (route.startsWith("home_")) { homeAction(ref, store, route); return; }
@@ -1021,7 +1031,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var grants = services.ownership().grants(owner);
         if (Set.of("", "houses", "modules", "decorations", "materials", "upgrades").contains(input.mode)) {
             List<Row> rows = new ArrayList<>();
-            if(input.mode.equals("materials")) rows.add(grassCutter());
+            if(input.mode.equals("materials")) { rows.add(terrainBrush()); rows.add(grassCutter()); }
             if(input.mode.equals("decorations")) rows.addAll(furnitureFolders());
             var props = com.hexvane.eterniamod.EterniaModPlugin.get().getPropCatalog();
             for (var item : com.hexvane.eterniamod.ui.CollectionInventory.summarize(grants,services.provenance().ownedInstances(owner),Instant.now())) {

@@ -9,6 +9,18 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GroundBrushTest {
+    @Test void circularFootprintsMatchAllThreeBrushSizes() {
+        for (int width : List.of(1,3,5)) {
+            int count=0;
+            for(int x=-3;x<=3;x++) for(int z=-3;z<=3;z++) {
+                boolean inside=GroundBrush.insideBrush(width,x,z);
+                assertEquals(inside,GroundBrush.insideBrush(width,-z,x));
+                if(inside) count++;
+            }
+            assertEquals(width==1?1:width==3?5:21,count);
+        }
+    }
+
     @Test void consumesHeldItemClicksAndPreservesUnrelatedUpdatesInTheSamePacket() {
         var primary=new SyncInteractionChain();
         primary.interactionType=InteractionType.Primary;

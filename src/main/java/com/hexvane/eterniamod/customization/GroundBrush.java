@@ -56,7 +56,12 @@ public final class GroundBrush {
         inputFilter=com.hypixel.hytale.server.core.io.adapter.PacketAdapters.registerInbound(
             (com.hypixel.hytale.server.core.io.adapter.PlayerPacketFilter)(player,packet) -> {
                 var brush=active.get(player.getUuid());
-                if (brush==null || brush.finishing || !(packet instanceof SyncInteractionChains chains)) return false;
+                if (brush==null || brush.finishing) return false;
+                if(packet instanceof com.hypixel.hytale.protocol.packets.world.SetPaused pause && pause.paused) {
+                    brush.world.execute(()->{if(active.get(player.getUuid())==brush && !brush.finishing) brush.finish();});
+                    return false;
+                }
+                if(!(packet instanceof SyncInteractionChains chains)) return false;
                 return filterItemClicks(chains,update -> player.getPacketHandler().writeNoCache(
                     new CancelInteractionChain(update.chainId,update.forkedId)));
             });
@@ -65,6 +70,7 @@ public final class GroundBrush {
             var brush=active.get(event.getPlayerRefComponent().getUuid());
             if(brush==null || brush.finishing || !brush.inWorld(event.getPlayerRef())) return;
             event.setCancelled(true);
+            brush.aim(event.getTargetBlock());
             var button=event.getMouseButton();
             if((brush.material!=null || brush.cutGrass) && button.mouseButtonType==MouseButtonType.Right) {
                 if(button.state==MouseButtonState.Released) brush.finish();
@@ -81,6 +87,7 @@ public final class GroundBrush {
             if(button.mouseButtonType==MouseButtonType.Middle) {
                 brush.width=brush.width==5?1:brush.width+2;
                 brush.hud.size(brush.width);
+                brush.drawRing();
                 return;
             }
             if(button.mouseButtonType!=MouseButtonType.Left && button.mouseButtonType!=MouseButtonType.Right) return;
@@ -95,7 +102,10 @@ public final class GroundBrush {
             if(!ref.isValid()) return;
             var player=ref.getStore().getComponent(ref,PlayerRef.getComponentType());
             var brush=player==null?null:active.get(player.getUuid());
-            if(brush!=null && brush.held!=null && brush.inWorld(ref)) brush.dab(event.getTargetBlock());
+            if(brush!=null && !brush.finishing && brush.inWorld(ref)) {
+                brush.aim(event.getTargetBlock());
+                if(brush.held!=null) brush.dab(event.getTargetBlock());
+            }
         });
         events.registerGlobal(AddPlayerToWorldEvent.class,event -> clearTool(event.getHolder()));
         events.registerGlobal(RemovedPlayerFromWorldEvent.class,event -> {
@@ -145,12 +155,13 @@ public final class GroundBrush {
         var brush=new GroundBrush(store.getExternalData().getWorld(),plot.getPlotId(),player,material,cutGrass);
         store.addComponent(ref,CarriedBlock.getComponentType(),new CarriedBlock(TOOL,null,null));
         active.put(player.getUuid(),brush);
+        brush.ringTimer=CustomizationBootstrap.brushTimer(brush::queueRing);
         brush.hud=new BrushHud(player,material,cutGrass);
         component.getHudManager().addCustomHud(player,brush.hud);
         BuildingPlacementCameraUtil.applyBirdsEye(player,24,pos.x,pos.y,pos.z,pos.x,pos.y,pos.z);
         player.sendMessage(Message.raw("Middle click to cycle brush sizes 1, 3 and 5. " + (cutGrass
             ? "Drag to trim grass blades. Right click to finish." : material==null
-            ? "Click or drag on the ground. Left raises it, right lowers it. Open your Journal to finish."
+            ? "Click or drag on the ground. Left raises it, right lowers it. Press Escape or open your Journal to finish."
             : "Click or drag to paint "+material.name()+". Right click to finish.")));
     }
 
@@ -172,6 +183,7 @@ public final class GroundBrush {
         if(carried!=null && TOOL.equals(carried.getBlockTypeKey())) holder.removeComponent(CarriedBlock.getComponentType());
     }
     private void putAway() {
+        if(ringTimer!=null) ringTimer.cancel(false);
         var ref=player.getReference();
         if(ref!=null && inWorld(ref)) {
             var store=ref.getStore();
@@ -191,6 +203,34 @@ public final class GroundBrush {
     static void stop() {
         if(inputFilter!=null) { com.hypixel.hytale.server.core.io.adapter.PacketAdapters.deregisterInbound(inputFilter); inputFilter=null; }
         active.values().forEach(brush -> { if(brush.world.isInThread()) brush.abort(); else brush.world.execute(brush::abort); }); }
+
+    private Vector3i cursor;
+    private long lastRing;
+    private java.util.concurrent.ScheduledFuture<?> ringTimer;
+    private final java.util.concurrent.atomic.AtomicBoolean ringQueued=new java.util.concurrent.atomic.AtomicBoolean();
+    private void queueRing() {
+        if(finishing || !ringQueued.compareAndSet(false,true)) return;
+        world.execute(()->{
+            try {drawRing();}
+            finally {ringQueued.set(false);}
+        });
+    }
+    private void aim(Vector3i target) {
+        cursor=target==null?null:new Vector3i(target);
+        if(cursor!=null && System.nanoTime()-lastRing>100_000_000L) drawRing();
+    }
+    private void drawRing() {
+        if(cursor==null || finishing || active.get(player.getUuid())!=this) return;
+        lastRing=System.nanoTime();
+        double cx=cursor.x+.5,cz=cursor.z+.5,cy=cursor.y+1.08;
+        var ground=ChunkSectionBlockUtil.blockType(world,cursor.x,cursor.y,cursor.z);
+        if(ground!=null && TerraformBlocks.isKeptGrass(ground.getId())) cy--;
+        float radius=radius(width);
+        float[] params={radius,Math.max(.05f,radius-.08f),.035f,32,(float)(Math.PI*2),0,0,0,0,0,0,0,0,0,0,0};
+        player.getPacketHandler().writeNoCache(new com.hypixel.hytale.protocol.packets.player.DisplayDebug(
+            com.hypixel.hytale.protocol.DebugShape.Donut,com.hypixel.hytale.math.matrix.Matrix4dUtil.asFloatData(new org.joml.Matrix4d().translation(cx,cy,cz)),
+            new org.joml.Vector3f(.58f,.91f,.73f),.18f,(byte)com.hypixel.hytale.server.core.modules.debug.DebugUtils.FLAG_NO_WIREFRAME,params,1f));
+    }
 
     private void dab(Vector3i target) {
         if(target==null || queue.size()>=512 || stroke.size()>=4096) return;
@@ -213,11 +253,19 @@ public final class GroundBrush {
         int groundY=target.y-(center!=null && TerraformBlocks.isKeptGrass(center.getId())?1:0);
         int r=width/2;
         for(int x=target.x-r;x<=target.x+r;x++) for(int z=target.z-r;z<=target.z+r;z++) {
+            if(!insideBrush(width,x-target.x,z-target.z)) continue;
             if(queue.size()>=512 || stroke.size()>=4096) return;
             if(!stroke.add(((long)x<<32)|Integer.toUnsignedLong(z))) continue;
             queue.add(new Dab(x,groundY,z,held==MouseButtonType.Left));
         }
     }
+
+    static boolean insideBrush(int width,int dx,int dz) {
+        float radius=radius(width);
+        return dx*dx+dz*dz<=radius*radius;
+    }
+
+    private static float radius(int width) { return width==3?1.4f:width*.5f; }
 
     private void drain() {
         if(working || active.get(player.getUuid())!=this) return;
@@ -225,38 +273,17 @@ public final class GroundBrush {
             if(finishing) active.remove(player.getUuid(),this);
             return;
         }
-        if (material!=null || cutGrass) {
-            var cells=new ArrayList<Vector3i>();
-            while(!queue.isEmpty() && cells.size()<64) {
-                var cell=queue.removeFirst();
-                cells.add(new Vector3i(cell.x,cell.y,cell.z));
-            }
-            working=true;
-            PropWork.submit(player.getUuid(),plot,()->{
-                var service=CustomizationBootstrap.service();
-                if(service!=null) service.paintGround(world,plot,player.getUuid(),material,cells,()->active.get(player.getUuid())==this);
-                return null;
-            }).whenCompleteAsync((unused,error)->completed(error),world);
-            return;
+        boolean raise=queue.getFirst().raise;
+        var cells=new ArrayList<Vector3i>();
+        while(!queue.isEmpty() && cells.size()<64 && queue.getFirst().raise==raise) {
+            var cell=queue.removeFirst();
+            cells.add(new Vector3i(cell.x,cell.y,cell.z));
         }
-        var first=queue.removeFirst();
-        int dx=0,dz=0,length=1;
-        var last=first;
-        while(!queue.isEmpty() && length<16) {
-            var next=queue.peekFirst();
-            int sx=next.x-last.x, sz=next.z-last.z;
-            if(next.y!=first.y || next.raise!=first.raise || Math.abs(sx)+Math.abs(sz)!=1
-                || (length>1 && (dx!=sx || dz!=sz))) break;
-            dx=sx; dz=sz; last=queue.removeFirst(); length++;
-        }
-        int x=Math.min(first.x,last.x),z=Math.min(first.z,last.z);
-        int width=Math.abs(first.x-last.x)+1,depth=Math.abs(first.z-last.z)+1;
         working=true;
         PropWork.submit(player.getUuid(),plot,()->{
             var service=CustomizationBootstrap.service();
-            if(service==null || active.get(player.getUuid())!=this) return null;
-            var edit=service.brush(world,plot,player.getUuid(),x,first.y,z,width,depth,first.raise,material);
-            if(active.get(player.getUuid())==this) service.confirm(world,edit);
+            if(service!=null) service.editGround(world,plot,player.getUuid(),material,material==null&&!cutGrass?raise:null,
+                cells,()->active.get(player.getUuid())==this);
             return null;
         }).whenCompleteAsync((unused,error)->completed(error),world);
     }

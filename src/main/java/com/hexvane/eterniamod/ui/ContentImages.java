@@ -38,6 +38,13 @@ public final class ContentImages {
     public static void show(UICommandBuilder c,String selector,String id,boolean screenshot){c.set(selector+".Visible",id!=null&&!id.isBlank());if(id!=null&&!id.isBlank())c.setObject(selector+".Background",new PatchStyle(Value.of(path(id,screenshot))));}
     /** Prefer the game's actual item icon for stacks, and authored catalog images for collection content. */
     public static void row(UICommandBuilder c,String selector,String id){
+        if(id!=null && id.startsWith("eternia:path/")) {
+            var service=com.hexvane.eterniamod.customization.CustomizationBootstrap.service();
+            if(service!=null) {
+                String style=id.substring("eternia:path/".length());
+                for(var path:service.catalog().paths()) if(path.id().equals(style)) { id=path.blockId(); break; }
+            }
+        }
         boolean item=id!=null&&!id.isBlank()&&!id.startsWith("eternia:")&&com.hypixel.hytale.server.core.asset.type.item.config.Item.getAssetMap().getAsset(id)!=null;
         show(c,selector+" #RowImage",item?"":id,false);c.set(selector+" #RowItem.Visible",item);
         if(item)c.set(selector+" #RowItem.ItemId",id);

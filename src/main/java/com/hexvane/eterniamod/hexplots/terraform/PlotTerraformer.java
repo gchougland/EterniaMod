@@ -341,27 +341,29 @@ public final class PlotTerraformer {
         int margin = Math.max(0, box.x() - survey.grid.minX) + TREE_REACH;
         var reach = new TerraformField.Grid(box.x() - margin, box.z() - margin, box.width() + 2 * margin, box.depth() + 2 * margin);
         load(world, reach);
-        List<List<Vector3i>> work = on(world, () -> {
-            var removed = new HashSet<Vector3i>();
-            removed.addAll(survey.clearedWood);
-            removed.addAll(survey.clearedLeaves);
-            List<Vector3i> out = new ArrayList<>();
-            var queue = new ArrayDeque<Vector3i>(removed);
-            while (!queue.isEmpty() && out.size() < TREE_BUDGET) {
-                var at = queue.poll();
-                for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
-                    var next = new Vector3i(at.x + dx, at.y + dy, at.z + dz);
-                    if (removed.contains(next) || !inside(reach, next) || !free(context, request, next.x, next.z)) continue;
-                    String name = Column.id(ChunkSectionBlockUtil.blockId(world, next.x, next.y, next.z));
-                    if (!TerraformBlocks.isTreeWood(name) && !TerraformBlocks.isLeaves(name) && !TerraformBlocks.isBirdNest(name)) continue;
-                    removed.add(next); out.add(next); queue.add(next);
+        var seen = new HashSet<Vector3i>(survey.clearedWood);
+        seen.addAll(survey.clearedLeaves);
+        var queue = new ArrayDeque<Vector3i>(seen);
+        List<Vector3i> out = new ArrayList<>();
+        while (!queue.isEmpty() && out.size() < TREE_BUDGET) {
+            on(world, () -> {
+                for (int i=0; i<96 && !queue.isEmpty() && out.size()<TREE_BUDGET; i++) {
+                    var at=queue.removeFirst();
+                    for (int dx=-1; dx<=1; dx++) for (int dy=-1; dy<=1; dy++) for (int dz=-1; dz<=1; dz++) {
+                        var next=new Vector3i(at.x+dx,at.y+dy,at.z+dz);
+                        if (!inside(reach,next) || !seen.add(next) || !free(context,request,next.x,next.z)) continue;
+                        String name=Column.id(ChunkSectionBlockUtil.blockId(world,next.x,next.y,next.z));
+                        if (TerraformBlocks.isTreeWood(name) || TerraformBlocks.isLeaves(name)) queue.addLast(next);
+                        else if (!TerraformBlocks.isTreeAttachment(name)) continue;
+                        out.add(next);
+                    }
                 }
-            }
-            if (!queue.isEmpty()) plugin.getLogger().atWarning().log("Plot terraform stopped felling trees after %d blocks near %s", out.size(), request.cells());
-            return chunks(out, 4096);
-        });
+                return null;
+            });
+        }
+        if (!queue.isEmpty()) plugin.getLogger().atWarning().log("Plot terraform stopped felling trees after %d blocks near %s",out.size(),request.cells());
         int count = 0;
-        for (var slice : work) {
+        for (var slice : chunks(out, 512)) {
             count += slice.size();
             on(world, () -> { clear(world, slice); return null; });
         }

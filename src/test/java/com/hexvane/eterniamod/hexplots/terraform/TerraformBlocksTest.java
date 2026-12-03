@@ -6,6 +6,14 @@ import org.junit.jupiter.api.Test;
 
 class TerraformBlocksTest {
     @Test
+    void attachmentsOnAzureAndMossTreesAreRecognized() {
+        for(String id : new String[]{"Plant_Fruit_Azure","*Plant_Fruit_Azure_State_Definitions_Ripe",
+            "Plant_Moss_Rug_Green","Plant_Moss_Cave_Green","Plant_Moss_Wall_Green"})
+            assertTrue(TerraformBlocks.isTreeAttachment(id),id);
+        assertFalse(TerraformBlocks.isTreeAttachment("Soil_Grass"));
+    }
+
+    @Test
     void naturalLandMayBeShaped() {
         for (String id : new String[] {"Soil_Grass", "Soil_Dirt", "Rock_Stone", "Sand_White", "Snow_Block", "Ore_Iron_Stone", "Plant_Grass_Lush", "Plant_Leaves_Oak", "Wood_Oak_Trunk", "Rubble_Stone"})
             assertTrue(TerraformBlocks.isNatural(id), id);

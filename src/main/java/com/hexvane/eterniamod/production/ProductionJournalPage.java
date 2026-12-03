@@ -225,7 +225,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
                 catch (IllegalArgumentException unknown) { /* not a Journal section */ }
                 return;
             }
-            if (action.equals("records")) { com.hexvane.eterniamod.stats.StatsPage.open(ref, store, playerRef, playerRef.getUuid(), playerRef.getUsername()); return; }
+            if (action.equals("records")) { com.hexvane.eterniamod.socialui.SocialUiBootstrap.openJournalTab(ref, store, playerRef,"RECORDS"); return; }
             if (action.equals("leaders")) {
                 com.hexvane.eterniamod.stats.LeaderboardPage.open(ref, store, playerRef, true, (r,s) -> open(r,s,playerRef));
                 return;

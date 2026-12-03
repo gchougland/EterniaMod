@@ -4,6 +4,9 @@
 
 - Craft a Trash Can at the workbench. Items left inside are destroyed when you close it.
 
+- Reopening the Journal returns to your last page until you sign out.
+- Claiming land clears fruit and moss attached to trees that are removed.
+
 - The town map marks the nine main destinations.
 - Paint with grass, dirt, sand, gravel or cobblestone, or choose Cut grass to trim blades. Carry a painting pail and follow the brush controls on your HUD.
 

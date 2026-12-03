@@ -67,6 +67,11 @@ public final class TerraformBlocks {
     /** A nest in a tree: it goes when the tree does. */
     public static boolean isBirdNest(String id) { return id != null && isNest(base(id)); }
 
+    public static boolean isTreeAttachment(String id) {
+        String name=base(id);
+        return isNest(name) || name.equals("plant_fruit_azure") || name.startsWith("plant_moss_");
+    }
+
     /** Loose ground cover that needs a block under it: plants, sticks and rubble, not leaves or tree wood. */
     public static boolean isGroundCover(String id) {
         if (id == null || id.isEmpty()) return false;

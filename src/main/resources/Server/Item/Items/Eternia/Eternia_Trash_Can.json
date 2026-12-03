@@ -58,6 +58,18 @@
         ]
       }
     },
-    "InteractionHint": "eterniamod_items.items.Eternia_Trash_Can.hint"
+    "InteractionHint": "eterniamod_items.items.Eternia_Trash_Can.hint",
+    "State": {
+      "Definitions": {
+        "UseA": {
+          "CustomModelAnimation": "Blocks/Eternia/TrashCan/TrashCan_Open.blockyanim",
+          "InteractionSoundEventId": "SFX_Chest_Goblin_Open"
+        },
+        "UseB": {
+          "CustomModelAnimation": "Blocks/Eternia/TrashCan/TrashCan_Open.blockyanim",
+          "InteractionSoundEventId": "SFX_Chest_Goblin_Open"
+        }
+      }
+    }
   }
 }

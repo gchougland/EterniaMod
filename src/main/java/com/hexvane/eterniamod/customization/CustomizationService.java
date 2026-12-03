@@ -2,6 +2,7 @@ package com.hexvane.eterniamod.customization;
 
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.*;
+import com.hexvane.eterniamod.hexplots.terraform.TerraformBlocks;
 import com.hexvane.eterniamod.housing.*;
 import com.hexvane.eterniamod.housing.relocation.*;
 import com.hexvane.eterniamod.hub.*;
@@ -126,10 +127,15 @@ public final class CustomizationService implements AutoCloseable {
     /** Each surface edit is one ordinary block change, saved with its chunk like a player's block edits. */
     public int paintGround(World world, UUID property, UUID actor, CustomizationCatalog.PathStyle material,
                            List<org.joml.Vector3i> cells, java.util.function.BooleanSupplier current) throws IOException {
+        return editGround(world,property,actor,material,null,cells,current);
+    }
+
+    public int editGround(World world, UUID property, UUID actor, CustomizationCatalog.PathStyle material,
+                          Boolean raise, List<org.joml.Vector3i> cells, java.util.function.BooleanSupplier current) throws IOException {
         if(world.isInThread() || cells.size()>64) throw new IllegalArgumentException("Invalid brush batch");
         if(!current.getAsBoolean()) return 0;
         var plot=plotSnapshot(world,property);
-        String capability=material==null?"housing.block.break":"housing.road.manage";
+        String capability=Boolean.TRUE.equals(raise)?"housing.block.build":material==null?"housing.block.break":"housing.road.manage";
         var services=plugin.getServices();
         services.batch(()->{
             requireAccess(plot,actor,material==null?null:"eternia:path/"+material.id(),capability);
@@ -150,6 +156,17 @@ public final class CustomizationService implements AutoCloseable {
                 int x=cell.x,y=cell.y,z=cell.z;
                 if(!live.containsColumn(x,z) || plugin.getInfrastructure().protectedColumn(world.getName(),x,z)
                     || roads.stream().anyMatch(r->r.contains(x,z)) || structures.stream().anyMatch(r->r.contains(x,z))) continue;
+                if(raise!=null) {
+                    // Each column follows the local slope within two blocks of the pointer.
+                    for(int top=y+2;top>=y-2;top--) {
+                        if(top<1 || top+2>=NativeSnapshotStore.MAX_Y) continue;
+                        var surface=ChunkSectionBlockUtil.blockType(world,x,top,z);
+                        if(surface==null || surface==BlockType.EMPTY || TerraformBlocks.isKeptGrass(surface.getId())) continue;
+                        if(shapeColumn(world,x,top,z,surface,raise,paths)) changed++;
+                        break;
+                    }
+                    continue;
+                }
                 if(!plainDry(world,x,y+1,z)) continue;
                 var above=ChunkSectionBlockUtil.blockType(world,x,y+1,z);
                 boolean grass=above!=null && com.hexvane.eterniamod.hexplots.terraform.TerraformBlocks.isKeptGrass(above.getId());
@@ -170,6 +187,28 @@ public final class CustomizationService implements AutoCloseable {
             }
             return changed;
         });
+    }
+
+    private static boolean brushSoil(BlockType block) {
+        return block!=null && !block.getId().startsWith("Ore_") && TerraformBlocks.isGround(block.getId()) && !TerraformBlocks.isTilled(block.getId());
+    }
+
+    private static boolean shapeColumn(World world,int x,int y,int z,BlockType surface,boolean raise,Set<String> paths) {
+        if(!brushSoil(surface) && !paths.contains(surface.getId())) return false;
+        for(int h=y-1;h<=y+2;h++) if(!plainDry(world,x,h,z)) return false;
+        var below=ChunkSectionBlockUtil.blockType(world,x,y-1,z);
+        var above=ChunkSectionBlockUtil.blockType(world,x,y+1,z);
+        if(!brushSoil(below) || above==null || (above!=BlockType.EMPTY && !TerraformBlocks.isKeptGrass(above.getId()))
+            || ChunkSectionBlockUtil.blockType(world,x,y+2,z)!=BlockType.EMPTY) return false;
+        if(raise) {
+            if(!ChunkSectionBlockUtil.setBlock(world,x,y+1,z,surface,0)) return false;
+            if(surface!=below) ChunkSectionBlockUtil.setBlock(world,x,y,z,below,0);
+        } else {
+            if(!ChunkSectionBlockUtil.setBlockEmpty(world,x,y,z,0)) return false;
+            if(above!=BlockType.EMPTY) ChunkSectionBlockUtil.setBlockEmpty(world,x,y+1,z,0);
+            if(surface!=below) ChunkSectionBlockUtil.setBlock(world,x,y-1,z,surface,0);
+        }
+        return true;
     }
 
     private static boolean plainDry(World world,int x,int y,int z) {

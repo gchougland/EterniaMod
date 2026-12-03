@@ -32,6 +32,8 @@ public final class SocialUiBootstrap {
         Registration registration = new Registration(services, actions);
         active = registration;
         registration.journalKey = new JournalKey();
+        plugin.getEventRegistry().registerGlobal(com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent.class,
+            event -> registration.locations.remove(event.getPlayerRef().getUuid()));
         OpenCustomUIInteraction.registerCustomPageSupplier(plugin, ServicesPageSupplier.class, "EterniaServices", new ServicesPageSupplier());
         NPCPlugin npc = NPCPlugin.get();
         if (npc != null) npc.registerCoreComponentType("OpenEterniaServices", BuilderActionOpenEterniaServices::new);
@@ -69,11 +71,21 @@ public final class SocialUiBootstrap {
     }
 
     public static void openJournalTab(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, String tab) {
+        rememberTab(player,tab);
         switch (tab) {
             case "RECORDS" -> com.hexvane.eterniamod.stats.StatsPage.open(ref,store,player,player.getUuid(),player.getUsername());
             case "PRODUCTION" -> com.hexvane.eterniamod.production.ProductionJournalPage.open(ref,store,player);
             default -> openJournal(ref,store,player,EterniaServicesPage.Section.valueOf(tab));
         }
+    }
+
+    static record Location(String tab,String mode,String focus,int page,String search) {
+        Location(String tab) { this(tab,"","",0,""); }
+    }
+
+    static void rememberTab(PlayerRef player,String tab) {
+        var registration=active;
+        if(registration!=null) registration.locations.put(player.getUuid(),new Location(tab));
     }
 
     public static void openFriends(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
@@ -120,7 +132,11 @@ public final class SocialUiBootstrap {
     /** The Journal: personal sections that work anywhere, opened by the game mode key. */
     public static void openJournal(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
         Registration registration = active;
-        if (registration != null && !registration.closed) registration.show(ref, store, player, EterniaServicesPage.Desk.JOURNAL, EterniaServicesPage.Section.COLLECTION, false, false);
+        if (registration == null || registration.closed) return;
+        var location=registration.locations.getOrDefault(player.getUuid(),new Location("COLLECTION"));
+        if(location.tab().equals("RECORDS") || location.tab().equals("PRODUCTION")) {
+            openJournalTab(ref,store,player,location.tab());
+        } else registration.show(ref,store,player,EterniaServicesPage.Desk.JOURNAL,EterniaServicesPage.Section.valueOf(location.tab()),false,false,location);
     }
 
     /** The Journal open at {@code section}. */
@@ -131,6 +147,7 @@ public final class SocialUiBootstrap {
     }
 
     public static final class Registration implements AutoCloseable {
+        final java.util.Map<UUID,Location> locations=new java.util.concurrent.ConcurrentHashMap<>();
         final EterniaServices services;
         final SocialUiActions actions;
         final ExecutorService executor = Executors.newFixedThreadPool(2, task -> {
@@ -162,6 +179,10 @@ public final class SocialUiBootstrap {
             com.hexvane.eterniamod.tutorial.TutorialRuntime.meet(ref, store, player, section, visit, afterDialogue);
         }
         void show(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, EterniaServicesPage.Desk desk, EterniaServicesPage.Section section, boolean deskHome, boolean returnable) {
+            show(ref,store,player,desk,section,deskHome,returnable,null);
+        }
+        void show(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, EterniaServicesPage.Desk desk, EterniaServicesPage.Section section, boolean deskHome, boolean returnable,Location location) {
+            if(desk==EterniaServicesPage.Desk.JOURNAL && location==null) rememberTab(player,section.name());
             if (closed || !ref.isValid()) return;
             if (section == EterniaServicesPage.Section.GUILD) { openGuild(ref, store, player); return; }
             if (section == EterniaServicesPage.Section.FRIENDS) { openFriends(ref, store, player, false); return; }
@@ -170,6 +191,7 @@ public final class SocialUiBootstrap {
             Player component = store.getComponent(ref, Player.getComponentType());
             if (component == null) return;
             var page = new EterniaServicesPage(player, this, desk, section, deskHome);
+            if(location!=null) page.restore(location);
             if (returnable) page.withReturnFrom(component.getPageManager().getCustomPage());
             component.getPageManager().openCustomPage(ref, store, page);
         }

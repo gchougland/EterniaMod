@@ -35,7 +35,7 @@ final class BrushHud extends CustomUIHud {
         update(false, commands);
     }
 
-    private String sizeLabel() { return "Brush size  " + width + " × " + width; }
+    private String sizeLabel() { return "Diameter: " + width + (width == 1 ? " block" : " blocks"); }
 
     static void hide(Player component, PlayerRef player) {
         if (component != null && component.getHudManager().getCustomHud(ID) != null)

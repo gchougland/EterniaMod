@@ -37,9 +37,16 @@ public final class TrashCanInteraction extends SimpleBlockInteraction {
         var section = grid.getStore().getComponent(sectionRef, BlockSection.getComponentType());
         if (section == null) return;
         var block = BlockType.getAssetMap().getAsset(section.get(pos.x, pos.y, pos.z));
-        if (block == null || !BLOCK.equals(block.getId())) return;
+        if (block == null || !BLOCK.equals(java.util.Objects.requireNonNullElse(block.getDefaultStateKey(),block.getId()))) return;
         var window = newWindow(pos, section.getRotationIndex(pos.x, pos.y, pos.z), block);
-        player.getPageManager().setPageWithWindows(ref, ref.getStore(), Page.Bench, true, window);
+        if (!player.getPageManager().setPageWithWindows(ref, ref.getStore(), Page.Bench, true, window)) return;
+        // Alternating identical one-shot clips lets another use replay the hinge without a timer or a saved open lid.
+        var base=BlockType.getAssetMap().getAsset(BLOCK);
+        String next=block==base.getBlockForState("UseA")?"UseB":"UseA";
+        com.hypixel.hytale.server.core.universe.world.chunk.BlockOperations.setBlockInteractionState(grid,sectionRef,pos.x,pos.y,pos.z,block,next,false);
+        var sound=base.getBlockForState(next).getInteractionSoundEventIndex();
+        com.hypixel.hytale.server.core.universe.world.SoundUtil.playSoundEvent3d(sound,com.hypixel.hytale.protocol.SoundCategory.SFX,
+            new org.joml.Vector3d(pos.x+.5,pos.y+.8,pos.z+.5),commands);
     }
 
     // Each viewer owns one disposable tray. Nothing is stored on the block or dropped when it breaks.

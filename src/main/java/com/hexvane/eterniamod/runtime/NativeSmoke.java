@@ -77,6 +77,16 @@ public final class NativeSmoke {
                         throw new AssertionError("Missing workbench recipe for the trash can");
                     var pos=new Vector3i(4,5,4);
                     if(!ChunkSectionBlockUtil.setBlock(world,pos.x,pos.y,pos.z,block,0)) throw new AssertionError("Could not place trash can");
+                    var current=block;
+                    for(String state : List.of("UseA","UseB","UseA")) {
+                        var expected=block.getBlockForState(state);
+                        if(expected==null || !"Blocks/Eternia/TrashCan/TrashCan_Open.blockyanim".equals(expected.getCustomModelAnimation())
+                            || expected.getInteractionSoundEventIndex()<=0) throw new AssertionError("Missing trash can animation or sound");
+                        com.hypixel.hytale.server.core.universe.world.chunk.BlockOperations.setBlockInteractionState(
+                            grid,grid.getChunkSectionReferenceAtBlock(pos.x,pos.y,pos.z),pos.x,pos.y,pos.z,current,state,false);
+                        current=ChunkSectionBlockUtil.blockType(world,pos.x,pos.y,pos.z);
+                        if(current!=expected || !id.equals(current.getDefaultStateKey())) throw new AssertionError("Trash can cannot be opened repeatedly");
+                    }
                     var first=com.hexvane.eterniamod.interaction.TrashCanInteraction.newWindow(pos,0,block);
                     var second=com.hexvane.eterniamod.interaction.TrashCanInteraction.newWindow(pos,0,block);
                     var store=world.getEntityStore().getStore();
@@ -329,6 +339,17 @@ public final class NativeSmoke {
                         throw new AssertionError("Mowing must preserve grass soil");
                     return null;
                 });
+                for(boolean raise : List.of(true,false)) {
+                    if(service.editGround(world,plot,actor,null,raise,stroke,()->true)!=1)
+                        throw new AssertionError("Terrain brush must edit only the exposed, owned column");
+                    PropWork.world(world,()->{
+                        int top=raise?9:8;
+                        if(!grass.blockId().equals(ChunkSectionBlockUtil.blockType(world,19,top,19).getId())
+                            || ChunkSectionBlockUtil.blockType(world,19,top+1,19)!=BlockType.EMPTY)
+                            throw new AssertionError("Unexpected terrain brush surface height");
+                        return null;
+                    });
+                }
                 plugin.getLogger().atInfo().log("ETERNIA_TERRAIN_BRUSH_PASS");
                 return;
             }

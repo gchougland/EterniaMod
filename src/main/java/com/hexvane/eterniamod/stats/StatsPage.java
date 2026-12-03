@@ -91,7 +91,7 @@ public final class StatsPage extends EterniaInteractiveCustomUIPage<ChoicePage.D
                 LeaderboardPage.open(ref, store, playerRef, false, (r,s) -> open(r, s, playerRef, target, name));
                 return;
             }
-            if ("production".equals(data.action)) { com.hexvane.eterniamod.production.ProductionJournalPage.open(ref, store, playerRef); return; }
+            if ("production".equals(data.action)) { com.hexvane.eterniamod.socialui.SocialUiBootstrap.openJournalTab(ref, store, playerRef,"PRODUCTION"); return; }
             if (data.action.startsWith("nav:")) {
                 try { com.hexvane.eterniamod.socialui.SocialUiBootstrap.openJournal(ref, store, playerRef, com.hexvane.eterniamod.socialui.EterniaServicesPage.Section.valueOf(data.action.substring(4))); }
                 catch (IllegalArgumentException unknown) { /* not a Journal section */ }
