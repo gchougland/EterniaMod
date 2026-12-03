@@ -17,6 +17,8 @@ import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
 import com.hypixel.hytale.math.util.ChunkUtil;
 import com.hypixel.hytale.server.core.*;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.Rotation;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
+import com.hypixel.hytale.builtin.adventure.farming.config.stages.BlockStateFarmingStageData;
 import com.hypixel.hytale.server.core.event.events.BootEvent;
 import com.hypixel.hytale.server.core.universe.world.World;
 import java.nio.file.*;
@@ -63,6 +65,23 @@ public final class NativeSmoke {
                 if(com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSystem.getAssetMap().getAsset(id)==null||com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSpawner.getAssetMap().getAsset(id+"_Spawner")==null)throw new IllegalStateException("Mote boundary assets failed native loading: "+id);
             }
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_BORDER_ASSETS_PASS: all mote systems and spawners loaded");
+            if ("playground-crops".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                var missing = new TreeSet<String>();
+                int checked = 0;
+                for (var block : BlockType.getAssetMap().getAssetMap().values()) {
+                    var farming = block.getFarming();
+                    if (farming == null || farming.getStages() == null) continue;
+                    boolean usesDefault = farming.getStages().values().stream().flatMap(Arrays::stream)
+                        .anyMatch(stage -> stage instanceof BlockStateFarmingStageData state && "default".equals(state.getState()));
+                    if (usesDefault) {
+                        checked++;
+                        if (block.getBlockForState("default") == null) missing.add(block.getId());
+                    }
+                }
+                plugin.getLogger().atInfo().log("Crop default state audit checked %d block types. Missing on %s", checked, missing);
+                com.hexvane.eterniamod.localplayground.LocalPlayground.nativeSmoke(plugin);
+                return;
+            }
             if ("boss-prize".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 var services=plugin.getServices();
                 var winner=UUID.randomUUID();
