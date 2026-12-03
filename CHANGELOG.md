@@ -36,7 +36,7 @@
 
 - Choose a material from your Collection and drag to paint open ground on your plot. Houses and decorations stay in place.
 
-- Adventure loot chests now give each player their own loot even when the chest was generated before this update.
+- Adventure loot chests give each player their own loot. Chests you place stay shared and can be broken.
 
 - Mines start with copper. Existing stone and its upgrades carry over to copper. Select an ore to upgrade its output.
 

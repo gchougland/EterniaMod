@@ -61,7 +61,15 @@ public final class NativeLootChestSmoke {
         var placed=com.hypixel.hytale.server.core.modules.interaction.components.PlacedByInteractionComponent.getComponentType();
         store.putComponent(ref,placed,new com.hypixel.hytale.server.core.modules.interaction.components.PlacedByInteractionComponent(first));
         if (LootChests.generatedLoot(world,ref,type)) throw new AssertionError("Player storage classified as loot");
+        var oldMarker = new LootChestBlock(DROPLIST,"previously-marked");
+        store.putComponent(ref,LootChestBlock.getComponentType(),oldMarker);
+        if (LootChests.personalMarker(store,ref)!=null) throw new AssertionError("Incorrect old marker took priority over the placer");
+        store.removeComponent(ref,LootChestBlock.getComponentType());
         store.removeComponent(ref,placed);
+        // Connected furniture and restored item block holders can have no placer component.
+        if (LootChests.generatedLoot(world,ref,type) || stocked.getItemContainer().isEmpty())
+            throw new AssertionError("Ordinary shared storage with missing placer was classified as loot");
+        stocked.setStayOpenWhenEmpty(true);
         for (var block : BlockType.getAssetMap().getAssetMap().values()) {
             if (block.getId().contains("Furniture_") && block.getId().contains("Chest") && !LootChests.generatedLoot(world,ref,block))
                 throw new AssertionError("Missed chest variant "+block.getId());

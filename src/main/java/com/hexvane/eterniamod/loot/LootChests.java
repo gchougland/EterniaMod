@@ -20,6 +20,7 @@ import com.hypixel.hytale.server.core.event.events.ecs.*;
 import com.hypixel.hytale.server.core.inventory.container.SimpleItemContainer;
 import com.hypixel.hytale.server.core.modules.block.BlockModule;
 import com.hypixel.hytale.server.core.modules.block.components.ItemContainerBlock;
+import com.hypixel.hytale.server.core.modules.interaction.components.PlacedByInteractionComponent;
 import com.hypixel.hytale.server.core.modules.interaction.interaction.config.Interaction;
 import com.hypixel.hytale.server.core.modules.interaction.interaction.config.RootInteraction;
 import com.hypixel.hytale.server.core.modules.interaction.interaction.config.server.OpenContainerInteraction;
@@ -71,6 +72,10 @@ public final class LootChests implements AutoCloseable {
         @Override public void onEntityAdd(Holder<ChunkStore> holder,AddReason reason,Store<ChunkStore> store) {
             var container=holder.getComponent(ItemContainerBlock.getComponentType());var info=holder.getComponent(BlockModule.BlockStateInfo.getComponentType());
             String droplist=container.getDroplist();if(droplist==null)return;
+            if(holder.getComponent(PlacedByInteractionComponent.getComponentType())!=null){
+                container.setDroplist(null);
+                return;
+            }
             var world=store.getExternalData().getWorld();
             if(!LootChestRules.becomesPersonal(droplist,world.getWorldConfig().isBlockSpawnersResolved(),housing(world),container.getItemContainer().isEmpty(),opensAsContainer(info,store)))return;
             container.setDroplist(null);container.setStayOpenWhenEmpty(false);
@@ -96,7 +101,12 @@ public final class LootChests implements AutoCloseable {
     }
     private static LootChestBlock marker(World world,Vector3i position) {
         var ref=blockEntity(world,position);
-        return ref==null?null:world.getChunkStore().getStore().getComponent(ref,LootChestBlock.getComponentType());
+        return ref==null?null:personalMarker(world.getChunkStore().getStore(),ref);
+    }
+
+    static LootChestBlock personalMarker(Store<ChunkStore> chunks, Ref<ChunkStore> ref) {
+        if (chunks.getComponent(ref, PlacedByInteractionComponent.getComponentType()) != null) return null;
+        return chunks.getComponent(ref, LootChestBlock.getComponentType());
     }
     // Vanilla removes the drop table after generating shared loot. The placer component distinguishes
     // ordinary player storage, even when it uses exactly the same furniture as a generated chest.
@@ -109,11 +119,11 @@ public final class LootChests implements AutoCloseable {
         var chunks = world.getChunkStore().getStore();
         var container = chunks.getComponent(ref, ItemContainerBlock.getComponentType());
         if (container == null || !opensAsContainer(block)) return false;
-        var placed = com.hypixel.hytale.server.core.modules.interaction.components.PlacedByInteractionComponent.getComponentType();
-        if (chunks.getComponent(ref, placed) != null) return false;
+        if (chunks.getComponent(ref, PlacedByInteractionComponent.getComponentType()) != null) return false;
+        // Encounter containers may keep their open state after vanilla consumes their drop table.
+        // Crafted furniture uses the same block variants. Its category and contents cannot establish origin.
         if (container.getDroplist() != null) return true;
-        // Open and closed variants share the furniture item's category. Vanilla clears the table
-        // after rolling, including on containers such as the Goblin Coffer.
+        if (!container.isStayOpenWhenEmpty()) return false;
         var base = BlockType.getAssetMap().getAsset(Objects.requireNonNullElse(block.getDefaultStateKey(), block.getId()));
         var item = base == null ? null : base.getItem();
         return item != null && item.getCategories() != null
@@ -143,7 +153,7 @@ public final class LootChests implements AutoCloseable {
             var blockRef=blockEntity(world,position);
             if (blockRef==null || housing(world)) return;
             var chunks=world.getChunkStore().getStore();
-            var marker=chunks.getComponent(blockRef,LootChestBlock.getComponentType());
+            var marker=personalMarker(chunks,blockRef);
             if (marker==null && !adventureLoot(world,blockRef,event.getBlockType())) return;
             event.setCancelled(true);
             var ref=chunk.getReferenceTo(index);var player=chunk.getComponent(index,PlayerRef.getComponentType());var uuid=chunk.getComponent(index,UUIDComponent.getComponentType());
@@ -227,7 +237,7 @@ public final class LootChests implements AutoCloseable {
     private boolean protectedChest(World world,Vector3i position,BlockType block,boolean creative) {
         if (creative || housing(world)) return false;
         var ref=blockEntity(world,base(world,position));
-        return ref!=null && (world.getChunkStore().getStore().getComponent(ref,LootChestBlock.getComponentType())!=null
+        return ref!=null && (personalMarker(world.getChunkStore().getStore(),ref)!=null
             || adventureLoot(world,ref,block));
     }
     private static boolean creative(ArchetypeChunk<EntityStore> chunk,int index){var player=chunk.getComponent(index,Player.getComponentType());return player!=null&&player.getGameMode()==GameMode.Creative;}
