@@ -677,7 +677,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     }
 
     private Input input() { return new Input(one, two, three, mode, focus, draftCapabilities == null ? Set.of() : Set.copyOf(draftCapabilities)); }
-    private Request request(Input input, Store<EntityStore> store) { return new Request(section, input, desk, deskHome, section == Section.HOUSING && com.hexvane.eterniamod.claimmap.ClaimMapRoutes.inHexWorld(store)); }
+    private Request request(Input input, Store<EntityStore> store) { return new Request(section, input, desk, deskHome, section == Section.HOUSING && com.hexvane.eterniamod.claimmap.ClaimMapRoutes.inHexWorld(store), store.getExternalData().getWorld().getName()); }
 
     private void refresh(Ref<EntityStore> ref, Store<EntityStore> store, String notice) {
         // The Commands category is built from the game's command list in memory; it never reads storage.
@@ -859,7 +859,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                     new String[] {"Find an item", "", ""}, buttons("Search", "refresh", "Manage my shop", "external:SHOP_MANAGE", "Item desk", "external:ITEM_DESK"), null);
             }
             case SEASON -> seasonView(input);
-            case QUESTS -> questJournal();
+            case QUESTS -> questJournal(request.world);
             case COLLECTION -> collectionView(input);
             case STORE -> new View("Crown Store", "Discover house styles, decorations, titles and pets. Spend Crowns from your account inside Eternia.",
                 List.of(Row.info("Crowns are separate from the earned coins used in player shops.")),
@@ -1258,18 +1258,18 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     }
 
     /** Townspeople not met yet, as optional quests with a topic header (Guild Building: visit Garrick...). */
-    private List<Row> townspeopleQuests() {
+    private List<Row> townspeopleQuests(String world) {
         var tutorial=services.tutorial().state(actor);
         if(tutorial.finished())return List.of();
         var rows=new ArrayList<Row>();
-        for(var quest:com.hexvane.eterniamod.tutorial.HubDialogue.optionalQuests(tutorial))
+        for(var quest:com.hexvane.eterniamod.tutorial.HubDialogue.optionalQuests(tutorial, com.hexvane.eterniamod.setup.ManagedHubServices.tutorialRoute(world)))
             rows.add(new Row(quest.header()+"\n"+quest.detail(),"","",List.of(),"",0,0,0,quest.item(),-1));
         return rows;
     }
 
-    private View questJournal() {
+    private View questJournal(String world) {
         var active=services.seasons().progress(actor).stream().filter(SeasonService.Progress::active).findFirst();
-        var meet=townspeopleQuests();
+        var meet=townspeopleQuests(world);
         if(active.isEmpty())return new View("Quest journal","Choose an active Season Pass to begin earning quest XP."+(meet.isEmpty()?"":" Visit the townspeople below to finish your Hub tour."),meet,noFields(),buttons("Choose pass","nav:SEASON","","","",""),null);
         var pass=active.get();
         var rows=new ArrayList<Row>(meet);
@@ -1334,7 +1334,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         static Row rewards(String level,Row free,Row paid){return new Row(level,"","",List.of(free,paid),"",0,0,0,"",-1);}
     }
     private record Input(String one, String two, String three, String mode, String focus, Set<String> capabilities) {}
-    private record Request(Section section, Input input, Desk desk, boolean home, boolean hexWorld) {}
+    private record Request(Section section, Input input, Desk desk, boolean home, boolean hexWorld, String world) {}
     private record Tile(String title,String detail,String icon,String route,boolean primary) {}
     private record View(String title,String description,List<Row> rows,String[] fields,Button[] buttons,GuildService.Role role,String document,long progress,long progressTotal,String progressLabel,List<Tile> tiles,SeasonHall.Screen season,com.hexvane.eterniamod.gatehouse.GatehouseBoard gate,PetMenu.Screen pets) {
         View(String title,String description,List<Row> rows,String[] fields,Button[] buttons,GuildService.Role role){this(title,description,rows,fields,buttons,role,"",0,0,"",List.of(),null,null,null);}

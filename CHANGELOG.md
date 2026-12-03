@@ -10,6 +10,8 @@
 
 ### Changed
 
+- The Hub tour visits the town desks in a shorter loop and ends back at Prowl.
+
 - The Quest journal fits more quests on each page and shows which entries you are viewing.
 
 - Scroll through Prowl's welcome tips to see what is free and how to choose your first house hexagon.

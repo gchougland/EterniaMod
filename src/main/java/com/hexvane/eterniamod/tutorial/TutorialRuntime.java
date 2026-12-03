@@ -137,13 +137,7 @@ public final class TutorialRuntime {
 
     /** The townspeople who stand in this world, in walkthrough order; every one when none are placed yet. */
     static java.util.List<String> townspeople(World world) {
-        var present = new java.util.ArrayList<String>();
-        for (var identity : com.hexvane.eterniamod.setup.HubNpcIdentity.values()) {
-            String npc = HubDialogue.npcKey(identity);
-            if (TutorialService.TOWNSPEOPLE.contains(npc) && com.hexvane.eterniamod.setup.ManagedHubServices.live(world, identity.role()).isPresent()) present.add(npc);
-        }
-        if (present.isEmpty()) return TutorialService.TOWNSPEOPLE;
-        return TutorialService.TOWNSPEOPLE.stream().filter(present::contains).toList();
+        return com.hexvane.eterniamod.setup.ManagedHubServices.tutorialRoute(world.getName());
     }
 
     public static boolean hudVisible(Player player) {

@@ -90,6 +90,11 @@ public final class ManagedHubServices implements AutoCloseable {
         return service.add(world,actor,Kind.NPC,identity.role(),new Pose(x,y,z,yaw)).id();
     }
     /** The live managed service in this world with this role (an NPC role, or null for the portal), if any. */
+    public static List<String> tutorialRoute(String world) {
+        var service = active;
+        return service == null ? com.hexvane.eterniamod.domain.TutorialService.TOWNSPEOPLE : service.registry.tour(world);
+    }
+
     public static Optional<UUID> live(World world,String role){
         var service=active;if(service==null)return Optional.empty();
         return service.registry.entries().stream().filter(e->e.live()&&e.world().equals(world.getName())&&(role==null?e.kind()==Kind.PORTAL:e.kind()==Kind.NPC&&e.role().equals(role))).map(Entry::id).findFirst();

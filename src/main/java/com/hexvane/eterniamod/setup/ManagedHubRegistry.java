@@ -35,10 +35,17 @@ final class ManagedHubRegistry {
     private volatile Map<UUID,Entry> entries=Map.of();
     private volatile Map<String,List<Entry>> activeNpcs=Map.of();
     List<Entry> activeNpcs(String world){return activeNpcs.getOrDefault(world,List.of());}
+    private volatile Map<String,List<String>> tours = Map.of();
+    List<String> tour(String world) {
+        return tours.getOrDefault(world, com.hexvane.eterniamod.domain.TutorialService.TOWNSPEOPLE);
+    }
     private void publish(Map<UUID,Entry> next){
         entries=Map.copyOf(next);
         activeNpcs=entries.values().stream().filter(e->e.kind()==Kind.NPC&&e.state()==State.ACTIVE)
             .collect(java.util.stream.Collectors.groupingBy(Entry::world,java.util.stream.Collectors.toUnmodifiableList()));
+        tours = entries.values().stream().filter(e -> e.kind() == Kind.NPC && e.live())
+            .collect(java.util.stream.Collectors.groupingBy(Entry::world,
+                java.util.stream.Collectors.collectingAndThen(java.util.stream.Collectors.toList(), HubTour::route)));
     }
     ManagedHubRegistry(Path directory)throws IOException{
         snapshots=new SnapshotFiles(directory);pointer=snapshots.resolve("current.pointer");Files.createDirectories(pointer.getParent());

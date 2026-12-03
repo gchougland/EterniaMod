@@ -66,9 +66,9 @@ public final class HubDialogue {
     public record OptionalQuest(String npc, String header, String detail, String item) {}
 
     /** The optional quests for the townspeople this player has not met yet, in walkthrough order. */
-    public static List<OptionalQuest> optionalQuests(TutorialService.State state) {
+    public static List<OptionalQuest> optionalQuests(TutorialService.State state, List<String> route) {
         var out = new java.util.ArrayList<OptionalQuest>();
-        for (String npc : TutorialService.TOWNSPEOPLE) {
+        for (String npc : route) {
             if (state.met().contains(npc)) continue;
             String[] about = switch (npc) {
                 case "rules" -> new String[] {"Realm Rules", "Learn the rules of the realm.", "Deco_Book_Pile_Small"};
