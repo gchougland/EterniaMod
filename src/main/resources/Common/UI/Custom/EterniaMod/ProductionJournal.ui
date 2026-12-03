@@ -50,6 +50,7 @@ $T.@CodexScreen {
         Label #PjCount { Text: ""; Style: (FontSize: 15, TextColor: $T.@Primary, RenderBold: true, VerticalAlignment: Center); }
       }
       $T.@SecondaryTextButton #Leaders { Anchor: (Height: 46, Bottom: 12); Text: "Leaderboards"; }
+      $T.@SecondaryTextButton #TrackerPreference { Anchor: (Height: 46, Bottom: 12); Text: "Station tracker"; TooltipText: "Choose when station progress appears on your screen."; }
       Group #PjStations { FlexWeight: 1; LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle; }
       Label #PjHint { Anchor: (Height: 44, Top: 8); Text: ""; Style: (...$T.@MutedStyle, FontSize: 14); }
     }

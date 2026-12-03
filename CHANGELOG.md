@@ -4,6 +4,8 @@
 
 ### Changed
 
+- In the Production journal, choose whether station progress appears always, only when a station is full, or never.
+
 - Check production progress from the Journal. Visit the station itself to choose talents or buy upgrades.
 
 - Find the Crop Plot and Mine Shaft under Production stations in Home or Collection. Shared stations appear under Guild stations in Home.

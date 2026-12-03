@@ -12,6 +12,8 @@ public final class ProductionBootstrap {
     private ProductionBootstrap() {}
 
     public static void register(EterniaModPlugin plugin) {
+        StationTrackerPreference.type = plugin.getEntityStoreRegistry().registerComponent(
+            StationTrackerPreference.class, "EterniaStationTrackerPreference", StationTrackerPreference.CODEC);
         plugin.getCodecRegistry(Interaction.CODEC).register("EterniaStationUse", EterniaStationUse.class, EterniaStationUse.CODEC);
         plugin.getEntityStoreRegistry().registerSystem(new StationGuard.Break());
         plugin.getEntityStoreRegistry().registerSystem(new StationGuard.Place());

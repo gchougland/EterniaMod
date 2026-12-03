@@ -81,6 +81,8 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
     @Override
     public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         c.append("EterniaMod/ProductionJournal.ui");
+        c.set("#TrackerPreference.Text", "Station tracker: " + StationTrackerPreference.current(ref, store).label);
+        e.addEventBinding(CustomUIEventBindingType.Activating, "#TrackerPreference", new EventData().append("Action", "tracker"), false);
         stations = mine();
         for (int i = 0; i < stations.size(); i++) {
             c.append("#PjStations", "EterniaMod/ProductionJournalStation.ui");
@@ -227,6 +229,13 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         world.execute(() -> {
             if (isDismissed() || !ref.isValid()) return;
             String action = data.action;
+            if (action.equals("tracker")) {
+                StationTrackerPreference.cycle(ref, store);
+                var update = new UICommandBuilder();
+                update.set("#TrackerPreference.Text", "Station tracker: " + StationTrackerPreference.current(ref, store).label);
+                sendUpdate(update, null, false);
+                return;
+            }
             if (action.equals("Close")) { close(); return; }
             if (action.startsWith("nav:")) {
                 try { com.hexvane.eterniamod.socialui.SocialUiBootstrap.openJournal(ref, store, playerRef, com.hexvane.eterniamod.socialui.EterniaServicesPage.Section.valueOf(action.substring(4))); }

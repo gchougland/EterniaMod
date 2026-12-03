@@ -100,6 +100,14 @@ final class ProductionHud extends CustomUIHud {
     static void refresh(ProductionRuntime runtime, World world) {
         var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, runtime.plugin);
         for (PlayerRef player : world.getPlayerRefs()) {
+            var ref = player.getReference();
+            if (ref == null || !ref.isValid()) continue;
+            var preference = StationTrackerPreference.current(ref, ref.getStore());
+            if (preference == StationTrackerPreference.Mode.OFF) {
+                view(player.getUuid()).slots = List.of();
+                push(player);
+                continue;
+            }
             var position = player.getTransform().getPosition();
             var plot = manager.plotAtColumn((int) Math.floor(position.x), (int) Math.floor(position.z));
             var slots = new ArrayList<Slot>();
@@ -112,6 +120,7 @@ final class ProductionHud extends CustomUIHud {
                 }
                 Profession p = runtime.profession(s);
                 synchronized (s) {
+                    if (!preference.shows(s.row.progress.full)) continue;
                     var mods = runtime.mods(s);
                     double cap = ProductionMath.cap(runtime.rules, p, s.row.progress, mods);
                     double fill = cap <= 0 ? 0 : Math.clamp(s.row.progress.stockpile / cap, 0, 1);
