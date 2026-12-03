@@ -100,7 +100,7 @@ For local testing, use the logged `/e admin grant` command from the [setup guide
 
 ### Item icons and previews
 
-Store cards, Collection entries, and both season reward tracks use the same artwork lookup. Put a transparent, square `icon.png` under `Common/UI/Custom/EterniaMod/Catalog/<content ID without eternia:>/`. Use a 640 by 400 pixel `screenshot.png` for the larger store view. For example, the jacket lives in `Catalog/wearable/citadel_jacket/`. Nested IDs such as `season_paid/eternia/foundations` are supported. Existing additions can reuse `Catalog/prop/<id>/` images. Ship these files in the mod asset pack, then rebuild the JAR.
+Store cards, Collection entries, and both season reward tracks use the same artwork lookup. Put a transparent, square `icon.png` under `Common/UI/Custom/EterniaMod/Catalog/<content ID without eternia:>/`. Use a 560 by 350 pixel `screenshot.png` for the larger store view. For example, the jacket lives in `Catalog/wearable/citadel_jacket/`. Nested IDs such as `season_paid/eternia/foundations` are supported. Existing additions can reuse `Catalog/prop/<id>/` images. Ship these files in the mod asset pack, then rebuild the JAR.
 
 When an item has no preview, `ContentImages` chooses its category symbol. Wardrobe, passes, guild charters, titles, pets, buildings, plots, furnishings, additions, palettes, paths, moving supplies, travel, and Crowns have distinct geometric symbols. Edit `scripts/generate-citadel-icons.py` and run it with Python plus Pillow to regenerate the SVG sources and PNG icons together. New content in an existing category needs no menu changes. A new category needs a mapping in `ContentImages` and an icon from the same generator.
 

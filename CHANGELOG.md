@@ -2,6 +2,8 @@
 
 ## [1.2.4] - Unreleased
 
+- Crown Store previews leave more room for other menu artwork while keeping their display size.
+
 - Holding the Packaging Wand shows which controls move a decoration and which pack it away.
 
 - Replacing a block in a recently built spot in an adventure world skips the wait to record that spot again.

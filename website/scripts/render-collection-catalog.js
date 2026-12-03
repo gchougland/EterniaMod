@@ -85,7 +85,7 @@ try {
   await fs.mkdir(out,{recursive:true});
   const screenshot=await page.evaluate(async png=>{
    const img=new Image();img.src='data:image/png;base64,'+png;await img.decode();
-   const c=document.createElement('canvas');c.width=640;c.height=400;
+   const c=document.createElement('canvas');c.width=560;c.height=350;
    c.getContext('2d').drawImage(img,(c.width-c.height)/2,0,c.height,c.height);
    return c.toDataURL('image/png').split(',')[1];
   },png);

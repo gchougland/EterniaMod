@@ -4,7 +4,7 @@
 draws the origin's axis lines; they are one pixel wide and are removed by opening the alpha channel. Writes, next to the
 other catalog art (docs/implementation/content-authoring.md, "Item icons and previews"):
   src/main/resources/Common/UI/Custom/EterniaMod/Catalog/<kind>/<id>/icon.png        256 x 256, transparent
-  src/main/resources/Common/UI/Custom/EterniaMod/Catalog/<kind>/<id>/screenshot.png  640 x 400, on the Citadel slate
+  src/main/resources/Common/UI/Custom/EterniaMod/Catalog/<kind>/<id>/screenshot.png  560 x 350, on the Citadel slate
 """
 import sys
 from pathlib import Path
@@ -41,7 +41,7 @@ def main() -> None:
     small = fit(subject, 256, 256, 0.06)
     icon.alpha_composite(small, ((256 - small.width) // 2, (256 - small.height) // 2))
     icon.save(out / "icon.png")
-    shot = Image.new("RGBA", (640, 400), SLATE)
+    shot = Image.new("RGBA", (560, 350), SLATE)
     large = fit(subject, shot.width, shot.height, 0.08)
     shot.alpha_composite(large, ((shot.width - large.width) // 2, (shot.height - large.height) // 2))
     shot.convert("RGB").save(out / "screenshot.png")
