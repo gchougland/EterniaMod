@@ -1,0 +1,50 @@
+{
+  "version": 8,
+  "blockIdVersion": 11,
+  "anchorX": 0,
+  "anchorY": 0,
+  "anchorZ": 0,
+  "blocks": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "name": "Furniture_Temple_Light_Bed"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 1,
+      "name": "Furniture_Temple_Light_Bed",
+      "filler": 32
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 2,
+      "name": "Furniture_Temple_Light_Bed",
+      "filler": 64
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 0,
+      "name": "Furniture_Temple_Light_Bed",
+      "filler": 1
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 1,
+      "name": "Furniture_Temple_Light_Bed",
+      "filler": 33
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 2,
+      "name": "Furniture_Temple_Light_Bed",
+      "filler": 65
+    }
+  ]
+}

@@ -26,6 +26,20 @@ final class NativeFurnitureSmoke {
         var anchor = new Vector3i(20,2,20);
         var preview = new Vector3i(anchor).add(0, com.hexvane.eterniamod.EterniaModConstants.PLOT_SIGN_BLOCK_Y_ABOVE_LOGICAL_ANCHOR, 0);
         var before = PropWork.world(world, () -> footprint(world,anchor));
+        // A newly added set is available without grants, including when another copy is standing.
+        var chair=plugin.getPropCatalog().get("ancient_chair");
+        if(plugin.getServices().ownership().available(owner,"eternia:prop/ancient_chair")!=0) throw new AssertionError("Fixture already owns this chair");
+        var chairBuffer=PrefabResolveUtil.resolvePrefabBuffer(chair.getPrefabPath());
+        for(int x:List.of(14,16)){
+            var at=new Vector3i(x,2,14);
+            PropPlacementCommit.placeOnPlot(plugin,world,manager,plot,PropWork.world(world,plot::snapshot),actor,chair,at,Rotation.None,
+                chairBuffer,owner,null,()->{
+                    if(!com.hexvane.eterniamod.prefab.PropPrefabOps.canPlaceSolids(world,at,Rotation.None,chairBuffer)) throw new AssertionError("Fixture position occupied");
+                }).join();
+        }
+        var copies=plugin.getServices().provenance().instances(property).stream().filter(i->i.contentId().equals("eternia:prop/ancient_chair")).toList();
+        if(copies.size()!=2 || copies.stream().anyMatch(i->!i.sourceReference().equals("unlock:eternia:prop/ancient_chair")))
+            throw new AssertionError("Repeated furniture placement did not retain separate instances");
         int tested = 0;
         for (String content : plugin.getServices().starters().free()) {
             if (!content.matches("eternia:prop/(village|lumberjack|tavern)_.*")) continue;
@@ -48,7 +62,7 @@ final class NativeFurnitureSmoke {
                     String actual = ChunkSectionBlockUtil.blockType(world,anchor.x,anchor.y,anchor.z).getId();
                     if (!expected.equals(actual)) throw new AssertionError(id + " placed " + actual);
                     rotations.add(ChunkSectionBlockUtil.rotationIndex(world,anchor.x,anchor.y,anchor.z));
-                    return plot.getProps().getFirst();
+                    return plot.getProps().stream().filter(p->p.getInstanceId().equals(placed)).findFirst().orElseThrow();
                 });
                 PropPackageCommit.packOnPlot(plugin,world,manager,plot,PropWork.world(world,plot::snapshot),
                     actor,prop,() -> {},custody -> false).join();
@@ -63,6 +77,29 @@ final class NativeFurnitureSmoke {
         }
         if (tested!=20) throw new AssertionError("Expected 20 starter furniture pieces, got "+tested);
         plugin.getLogger().atInfo().log("ETERNIA_STARTER_FURNITURE_PASS: 20 pieces placed and packed in all four orientations");
+    }
+
+    static void catalog() throws Exception {
+        for(var set:com.hexvane.eterniamod.prop.VanillaFurniture.sets().values()) for(var piece:set){
+            String id=piece.block();
+            var block=com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType.getAssetMap().getAsset(id);
+            if(block==null) throw new AssertionError("Missing furniture block "+id);
+            var boxes=com.hypixel.hytale.server.core.asset.type.blockhitbox.BlockBoundingBoxes.getAssetMap().getAsset(block.getHitboxTypeIndex());
+            List<Map<String,Object>> cells=new ArrayList<>();
+            cells.add(Map.of("x",0,"y",0,"z",0,"name",id));
+            com.hypixel.hytale.server.core.util.FillerBlockUtil.forEachFillerBlock(boxes.get(0),(x,y,z)->{
+                int filler=com.hypixel.hytale.server.core.util.FillerBlockUtil.pack(x,y,z);
+                if(filler!=0) cells.add(Map.of("x",x,"y",y,"z",z,"name",id,"filler",filler));
+            });
+            var loaded=PrefabResolveUtil.resolvePrefabBuffer(piece.prefab());
+            var actual=new HashSet<String>();
+            loaded.forEach(com.hypixel.hytale.server.core.prefab.selection.buffer.impl.IPrefabBuffer.iterateAllColumns(),
+                (x,y,z,b,h,s,r,f,t,fluid,level)->actual.add(x+","+y+","+z+","+f+","+com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType.getAssetMap().getAsset(b).getId()),
+                null,null,new com.hypixel.hytale.server.core.prefab.selection.buffer.PrefabBufferCall(new com.hypixel.hytale.math.util.FastRandom(),com.hypixel.hytale.server.core.prefab.PrefabRotation.fromRotation(Rotation.None)));
+            var expected=new HashSet<String>();
+            for(var cell:cells) expected.add(cell.get("x")+","+cell.get("y")+","+cell.get("z")+","+cell.getOrDefault("filler",0)+","+id);
+            if(!actual.equals(expected)) throw new AssertionError("Furniture footprint differs for "+id);
+        }
     }
 
     private static List<Integer> footprint(World world, Vector3i anchor) {

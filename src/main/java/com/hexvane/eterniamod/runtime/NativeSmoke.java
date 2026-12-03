@@ -245,6 +245,7 @@ public final class NativeSmoke {
                 com.hexvane.eterniamod.activities.NativeCropQuestSmoke.run(plugin,world);
                 return;
             }
+            if ("furniture-catalog".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { NativeFurnitureSmoke.catalog(); return; }
             if ("starter-furniture".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 NativeFurnitureSmoke.run(plugin,world);
                 return;

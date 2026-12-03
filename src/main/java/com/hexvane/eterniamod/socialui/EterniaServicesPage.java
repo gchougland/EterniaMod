@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.socialui;
 
+import com.hexvane.eterniamod.prop.VanillaFurniture;
 import com.hexvane.eterniamod.domain.*;
 import com.hexvane.eterniamod.collections.CollectionBootstrap;
 import com.hexvane.eterniamod.ui.EterniaInteractiveCustomUIPage;
@@ -326,6 +327,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         boolean guildSide = tab.startsWith("guild") && membership != null;
         Owner owner = guildSide ? Owner.guild(membership.guildId()) : Owner.player(actor);
         String side = guildSide ? "g" : "p";
+        if(tab.endsWith("decorations") && VanillaFurniture.sets().containsKey(input.focus))
+            return furnitureSet(input.focus,side);
         return switch (tab) {
             case "houses" -> new View("Houses", "Your house styles. Stand on your plot and press Place. Packing a house packs the decorations inside it too.",
                 orNothing(houseCards(plugin, owner, side, true), "You do not own a house style yet."), noFields(), buttons("","", "", "", "", ""), null);
@@ -363,7 +366,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         }
         var instances = services.provenance().instances(slot.propertyId()).stream().filter(i -> i.state().equals("PLACED")).toList();
         var house = instances.stream().filter(i -> "HOUSE".equals(i.nativeData().get("kind"))).findFirst().orElse(null);
-        long placed = instances.stream().filter(i -> "PROP".equals(i.nativeData().get("kind"))).count();
+        long placed = instances.stream().filter(i -> "PROP".equals(i.nativeData().get("kind")) && !VanillaFurniture.includes(i.nativeData().get("catalog"))).count();
         int cells = location == null || location.cells() == null ? 0 : location.cells().size();
         String world = location == null ? "an unloaded world" : com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId());
         String houseName = house == null ? "No house yet" : UiPresentation.contentName(house.contentId());
@@ -412,6 +415,18 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         return rows;
     }
 
+    private static List<Row> furnitureFolders() {
+        List<Row> rows=new ArrayList<>();
+        VanillaFurniture.sets().forEach((set,pieces)->rows.add(Row.card(UiPresentation.friendlyId(set),pieces.size()+" pieces","Open set","furniture_set:"+set,pieces.getFirst().block())));
+        return rows;
+    }
+
+    private View furnitureSet(String set,String side) {
+        List<Row> rows=VanillaFurniture.sets().get(set).stream().map(piece->Row.card(UiPresentation.itemName(piece.block()),"Unlimited","Place",
+            "home_place_prop:"+side+":"+piece.id(),piece.block())).toList();
+        return new View(UiPresentation.friendlyId(set),"Choose a piece to place on your plot.",rows,noFields(),buttons("All decorations","furniture_set:","","","",""),null);
+    }
+
     private List<Row> propCards(com.hexvane.eterniamod.EterniaModPlugin plugin, Owner owner, String side, boolean modules) {
         var stock = new HashMap<String, CollectionInventory.Entry>();
         var grants = services.ownership().grants(owner);
@@ -419,7 +434,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         for (var entry : CollectionInventory.summarize(grants, instances, Instant.now()))
             stock.put(entry.contentId(), entry);
         List<Row> rows = new ArrayList<>();
+        if(!modules) rows.addAll(furnitureFolders());
         for (var def : plugin.getPropCatalog().asMap().values()) {
+            if(VanillaFurniture.includes(def.getId())) continue;
             if (com.hexvane.eterniamod.placement.HexPlacement.isGenerator(def) != modules) continue;
             String content = "eternia:prop/" + def.getId();
             var entry = stock.get(content);
@@ -676,6 +693,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (route.equals("season_quests")) { mode = "quests"; page = 0; refresh(ref, store, ""); return; }
         if (route.equals("season_rewards")) { mode = "rewards"; page = 0; refresh(ref, store, ""); return; }
         if (route.equals("home_production")) { if (!com.hexvane.eterniamod.production.ProductionJournalPage.open(ref, store, playerRef)) homeStatus("Production is not running right now."); return; }
+        if (route.startsWith("furniture_set:")) { focus=route.substring("furniture_set:".length()); page=0; refresh(ref,store,""); return; }
         if (route.startsWith("home_view:")) { mode = route.substring(10).equals("home") ? "" : route.substring(10); focus = ""; page = 0; refresh(ref, store, ""); return; }
         if (route.startsWith("home_")) { homeAction(ref, store, route); return; }
         if (route.startsWith("cmd_") || route.equals("collection_view:commands")) { commandRoute(route); return; }
@@ -990,12 +1008,15 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         Map<String, CollectionService.Definition> catalog = new HashMap<>();
         definitions.forEach(definition -> catalog.put(definition.id(), definition));
         if (input.mode.equals("titles")) return titleView(catalog, services.collection().selection(actor), services.ownership().ownedContent(owner), definitions);
+        if(input.mode.equals("decorations") && VanillaFurniture.sets().containsKey(input.focus)) return furnitureSet(input.focus,"p");
         var grants = services.ownership().grants(owner);
         if (Set.of("", "houses", "modules", "decorations", "materials", "upgrades").contains(input.mode)) {
             List<Row> rows = new ArrayList<>();
+            if(input.mode.equals("decorations")) rows.addAll(furnitureFolders());
             var props = com.hexvane.eterniamod.EterniaModPlugin.get().getPropCatalog();
             for (var item : com.hexvane.eterniamod.ui.CollectionInventory.summarize(grants,services.provenance().ownedInstances(owner),Instant.now())) {
                 var propDef = item.contentId().startsWith("eternia:prop/") ? props.get(item.contentId().substring("eternia:prop/".length())) : null;
+                if(propDef!=null && VanillaFurniture.includes(propDef.getId())) continue;
                 if(!com.hexvane.eterniamod.ui.CollectionCategories.matches(input.mode,item.contentId(),propDef))continue;
                 var definition = catalog.get(item.contentId());
                 String detail=item.contentId().equals("eternia:convenience/teleporter")?"\nUse Home Waygate in the Architect's Ledger while on your plot. Nothing needs placing.":"";

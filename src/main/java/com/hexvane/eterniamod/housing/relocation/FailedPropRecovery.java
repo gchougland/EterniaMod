@@ -49,8 +49,12 @@ public final class FailedPropRecovery {
         var manifest=BsonDocument.parse(new String(snapshots.files().read(new SnapshotFiles.Saved(op.snapshotRef(),op.snapshotHash())),StandardCharsets.UTF_8));
         UUID instance=UUID.fromString(manifest.getString("instance").getValue());
         if(plugin.getServices().provenance().find(instance).isPresent()||plot.getProps().stream().anyMatch(p->p.getInstanceId().equals(instance)))return 0;
-        var reservation=plugin.getServices().ownership().findReservation(manifest.getString("source").getValue()).orElseThrow();
-        if(!reservation.owner().equals(owner)||reservation.quantity()!=1||!reservation.contentId().startsWith("eternia:prop/")||!Set.of("RESERVED","RELEASED").contains(reservation.state()))return 0;
+        String source=manifest.getString("source").getValue();
+        String catalog=manifest.getString("catalog").getValue();
+        boolean reusable=com.hexvane.eterniamod.prop.VanillaFurniture.includes(catalog) && source.equals("unlock:eternia:prop/"+catalog);
+        var reservation=reusable?null:plugin.getServices().ownership().findReservation(source).orElse(null);
+        if(!reusable && reservation==null)return 0;
+        if(!reusable && (!reservation.owner().equals(owner)||reservation.quantity()!=1||!reservation.contentId().startsWith("eternia:prop/")||!Set.of("RESERVED","RELEASED").contains(reservation.state())))return 0;
         if(owner.kind()==Owner.Kind.GUILD&&!plugin.getServices().guilds().can(actor,owner.id(),HousingCustody.RESERVE))return 0;
         var before=snapshots.load(new SnapshotFiles.Saved(manifest.getString("before").getValue(),manifest.getString("beforeHash").getValue()));
         var after=snapshots.load(new SnapshotFiles.Saved(manifest.getString("after").getValue(),manifest.getString("afterHash").getValue()));
@@ -73,7 +77,7 @@ public final class FailedPropRecovery {
         });
         NativePlacementTransactions.flush(world,bounds);
         // Both steps are idempotent after a crash; retry sees the verified before image.
-        plugin.getServices().ownership().releaseReservation(reservation.id());
+        if(!reusable) plugin.getServices().ownership().releaseReservation(reservation.id());
         plugin.getServices().journal().advance(op.id(),op.revision(),JournalService.State.CANCELLED);
         plugin.getLogger().atInfo().log("Recovered interrupted prop %s on property %s; returned its reserved quantity",op.id(),plot.getPlotId());
         return 1;

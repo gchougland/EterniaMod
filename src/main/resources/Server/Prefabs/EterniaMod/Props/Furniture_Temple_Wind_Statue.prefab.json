@@ -1,0 +1,71 @@
+{
+  "version": 8,
+  "blockIdVersion": 11,
+  "anchorX": 0,
+  "anchorY": 0,
+  "anchorZ": 0,
+  "blocks": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "name": "Furniture_Temple_Wind_Statue"
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": 0,
+      "name": "Furniture_Temple_Wind_Statue",
+      "filler": 31
+    },
+    {
+      "x": -1,
+      "y": 1,
+      "z": 0,
+      "name": "Furniture_Temple_Wind_Statue",
+      "filler": 1055
+    },
+    {
+      "x": -1,
+      "y": 2,
+      "z": 0,
+      "name": "Furniture_Temple_Wind_Statue",
+      "filler": 2079
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 0,
+      "name": "Furniture_Temple_Wind_Statue",
+      "filler": 1024
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 0,
+      "name": "Furniture_Temple_Wind_Statue",
+      "filler": 2048
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 0,
+      "name": "Furniture_Temple_Wind_Statue",
+      "filler": 1
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 0,
+      "name": "Furniture_Temple_Wind_Statue",
+      "filler": 1025
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 0,
+      "name": "Furniture_Temple_Wind_Statue",
+      "filler": 2049
+    }
+  ]
+}

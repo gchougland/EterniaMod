@@ -1,0 +1,134 @@
+{
+  "version": 8,
+  "blockIdVersion": 11,
+  "anchorX": 0,
+  "anchorY": 0,
+  "anchorZ": 0,
+  "blocks": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "name": "Furniture_Feran_Chandelier"
+    },
+    {
+      "x": -1,
+      "y": -1,
+      "z": -1,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 32767
+    },
+    {
+      "x": -1,
+      "y": -1,
+      "z": 0,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 31775
+    },
+    {
+      "x": -1,
+      "y": -1,
+      "z": 1,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 31807
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": -1,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 1023
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": 0,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 31
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": 1,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 63
+    },
+    {
+      "x": 0,
+      "y": -1,
+      "z": -1,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 32736
+    },
+    {
+      "x": 0,
+      "y": -1,
+      "z": 0,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 31744
+    },
+    {
+      "x": 0,
+      "y": -1,
+      "z": 1,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 31776
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": -1,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 992
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 1,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 32
+    },
+    {
+      "x": 1,
+      "y": -1,
+      "z": -1,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 32737
+    },
+    {
+      "x": 1,
+      "y": -1,
+      "z": 0,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 31745
+    },
+    {
+      "x": 1,
+      "y": -1,
+      "z": 1,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 31777
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": -1,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 993
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 0,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 1
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 1,
+      "name": "Furniture_Feran_Chandelier",
+      "filler": 33
+    }
+  ]
+}

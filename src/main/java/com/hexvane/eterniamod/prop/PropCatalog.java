@@ -32,6 +32,8 @@ public final class PropCatalog {
     public static PropCatalog load(@Nonnull ClassLoader classLoader, @Nonnull Path dataDirectory) {
         Map<String, PropDefinition> map = CatalogLoader.load(
             classLoader, "Server/EterniaMod/Props/", dataDirectory, PropDefinition.class, false);
+        for(var set:VanillaFurniture.sets().values()) for(var piece:set)
+            map.putIfAbsent(piece.id(),PropDefinition.create(piece.id(),com.hexvane.eterniamod.ui.UiPresentation.friendlyId(piece.id()),piece.prefab()));
         LOGGER.atInfo().log("EterniaMod loaded %s prop definition(s)", map.size());
         return new PropCatalog(map, dataDirectory);
     }

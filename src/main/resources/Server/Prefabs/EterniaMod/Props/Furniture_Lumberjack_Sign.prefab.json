@@ -1,0 +1,50 @@
+{
+  "version": 8,
+  "blockIdVersion": 11,
+  "anchorX": 0,
+  "anchorY": 0,
+  "anchorZ": 0,
+  "blocks": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "name": "Furniture_Lumberjack_Sign"
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": 0,
+      "name": "Furniture_Lumberjack_Sign",
+      "filler": 31
+    },
+    {
+      "x": -1,
+      "y": 1,
+      "z": 0,
+      "name": "Furniture_Lumberjack_Sign",
+      "filler": 1055
+    },
+    {
+      "x": -1,
+      "y": 2,
+      "z": 0,
+      "name": "Furniture_Lumberjack_Sign",
+      "filler": 2079
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 0,
+      "name": "Furniture_Lumberjack_Sign",
+      "filler": 1024
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 0,
+      "name": "Furniture_Lumberjack_Sign",
+      "filler": 2048
+    }
+  ]
+}

@@ -260,8 +260,9 @@ public final class NativePlacementTransactions {
         var after=nativeStore.save(operation+"-after.json",bounds,cells,desiredDocument);
         var journal=plugin.getServices().journal();
         var op=journal.prepare(operation,house?"PLACE_HOUSE":"PLACE_PROP",owner,plot.getPlotId().toString());
+        boolean reusable=house || com.hexvane.eterniamod.prop.VanillaFurniture.includes(catalogId);
         String source;
-        try {source=packed!=null?packed.sourceReference():house?"unlock:"+content:plugin.getServices().ownership().reserve(custodyOwner,content,1,"native-place:"+operation).id();}
+        try {source=packed!=null?packed.sourceReference():reusable?"unlock:"+content:plugin.getServices().ownership().reserve(custodyOwner,content,1,"native-place:"+operation).id();}
         catch(RuntimeException failure){journal.advance(operation,op.revision(),JournalService.State.CANCELLED);throw failure;}
         var manifest=new BsonDocument("before",new BsonString(before.file().reference())).append("beforeHash",new BsonString(before.file().sha256())).append("after",new BsonString(after.file().reference())).append("afterHash",new BsonString(after.file().sha256())).append("instance",new BsonString(instance.toString())).append("source",new BsonString(source));
         manifest.append("catalog",new BsonString(catalogId)).append("yaw",new BsonString(yaw.name()))
@@ -271,7 +272,7 @@ public final class NativePlacementTransactions {
             var manifestFile=nativeStore.files().write(operation+"-placement.json",manifest.toJson().getBytes(StandardCharsets.UTF_8));
             op=journal.attachVerifiedSnapshot(operation,op.revision(),manifestFile.reference(),manifestFile.sha256());
         }catch(IOException|RuntimeException failure){
-            if(!house&&packed==null)plugin.getServices().ownership().releaseReservation(source);
+            if(!reusable&&packed==null)plugin.getServices().ownership().releaseReservation(source);
             var current=journal.find(operation).orElseThrow();journal.advance(operation,current.revision(),JournalService.State.CANCELLED);throw failure;
         }
         var mutationStarted = new AtomicBoolean();
@@ -302,7 +303,7 @@ public final class NativePlacementTransactions {
         } catch(Throwable failure){
             if (!mutationStarted.get()) {
                 plugin.getServices().batch(() -> {
-                    if (!house && packed == null) plugin.getServices().ownership().releaseReservation(source);
+                    if (!reusable && packed == null) plugin.getServices().ownership().releaseReservation(source);
                     cancel(plugin,operation);
                     return null;
                 });

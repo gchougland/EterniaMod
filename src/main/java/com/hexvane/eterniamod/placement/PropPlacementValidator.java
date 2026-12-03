@@ -98,7 +98,9 @@ public final class PropPlacementValidator {
         if (plot.isHex()) {
             if (!def.getCategory().equals("addition")) {
                 var cells = plot.getCells();var rect = HexPlacement.rect(propFp);boolean generator = HexPlacement.isGenerator(def);
-                String hex = HexPlacement.prop(cells, rect, HexPlacement.standingCell(cells.lattice(), rect), generator,
+                String hex = com.hexvane.eterniamod.prop.VanillaFurniture.includes(def.getId())
+                    ? (com.hexvane.eterniamod.hexplots.HexFit.fits(cells.lattice(), cells.cells(), rect, 0) ? null : HexPlacement.OUTSIDE)
+                    : HexPlacement.prop(cells, rect, HexPlacement.standingCell(cells.lattice(), rect), generator,
                     HexPlacement.countPerCell(plugin, plot, generator), com.hexvane.eterniamod.hexplots.HexPlotSettings.current(),
                     com.hexvane.eterniamod.production.HexRoles.stationsPerHexagon(plot));
                 if (hex != null) return hex;

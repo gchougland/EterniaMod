@@ -50,7 +50,7 @@
 
 - Find the World Portal on the map. Built towns also mark public buildings, shops, market stalls, wells, fountains and gates.
 
-- Decorate your home with 20 free Village, Tavern and Lumberjack furniture pieces.
+- Open a furniture set in Decorations and choose any piece. Vanilla furniture is free and you can place as many pieces as fit on your plot.
 
 - Bunny, Mouse and Squirrel are free starter pets. Open your Collection and choose Pets to summon one.
 
