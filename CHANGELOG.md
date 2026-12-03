@@ -2,23 +2,23 @@
 
 ## [1.2.4] - Unreleased
 
-- Decorate your yard with apple, beech, camphor, and palm trees from the Trees folder in Decorations.
+- Open the Trees folder in Decorations for free apple, beech, camphor, and palm trees. Place as many copies as fit on your plot.
 
-- Choose small, medium, or large chat text and how long messages stay on screen, including always on.
+- Open chat and click the cog to choose small, medium, or large text. Keep the latest five messages visible or hide them after 5, 9, or 30 seconds. Your choices carry across logins.
 
-- Craft a Trash Can at the workbench. Items left inside are destroyed when you close it.
+- Craft a metal Trash Can at the workbench. Its lid opens with a sound and stays open while in use. Each player has their own tray. Items left in your tray are destroyed when you close it.
 
 - Reopening the Journal returns to your last page until you sign out.
 - Claiming land clears fruit and moss attached to trees that are removed.
 
-- The town map marks the nine main destinations.
-- Paint with grass, dirt, sand, gravel or cobblestone, or choose Cut grass to trim blades. Carry a painting pail and follow the brush controls on your HUD.
+- The town map marks the nine main destinations and the World Portal.
+- Choose grass, dirt, sand, gravel, or cobblestone by its block icon, or use Cut grass to trim blades. Painting follows uneven ground, including ground you have raised or lowered.
 
 - The Forgotten Temple goblin gate opens when its generator has already been repaired.
 
 - Staff can pack a housing world's personal and guild plots so owners can place them in another housing world for free.
 
-- Choose a mount in your Collection, then use /mount to ride it in the Hub or a housing world.
+- Use /mount to ride your equipped Collection mount in the Hub or a housing world. Regular mounts still work in adventure worlds.
 
 - Signing in now checks your free starter houses and decorations together.
 
@@ -48,9 +48,9 @@
 
 - Storing items and attaching them to mail now lets the world keep running while your deposit is saved.
 
-- Open the terrain brush in Home to raise or lower your ground from above.
+- Open the terrain brush from Home or Collection Materials to raise or lower ground from above. A moving ring shows your brush size. Middle click to resize and press your first ability key (Q by default) to finish.
 
-- Choose a material from your Collection and drag to paint open ground on your plot. Houses and decorations stay in place.
+- Choose a material from your Collection and drag to paint your plot. You carry a painting pail, with controls on your HUD. Houses and decorations stay in place.
 
 - Adventure loot chests give each player their own loot. Chests you place stay shared and can be broken.
 
@@ -65,8 +65,6 @@
 - Mine and farm tools can advance past rank 10. Later ranks cost more Silver Coins and give smaller boosts.
 
 - Earn Silver Coins from mines and farms to upgrade each station. Higher tier materials pay more.
-
-- Find the World Portal on the map. Built towns also mark public buildings, shops, market stalls, wells, fountains and gates.
 
 - Open a furniture set in Decorations and choose any piece. Vanilla furniture is free and you can place as many pieces as fit on your plot.
 
@@ -94,7 +92,7 @@
 
 - Find the Crop Plot and Mine Shaft under Production stations in Home or Collection. Shared stations appear under Guild stations in Home.
 
-- The claim map shows the Crown cost on the purchase button and asks you to confirm before spending.
+- The claim map shows the Crown cost before you buy. Adding a hexagon uses the house or production role and price you confirmed.
 
 - Housing hexagon purchases are final for personal plots and guild estates.
 
@@ -106,7 +104,7 @@
 
 - All ten Journal tabs now share a larger row, including in the Crown Store. Pages load when opened.
 
-- The Log Cabin preview now shows the height where the cabin will be placed.
+- House and decoration previews line up with where you place them, including the height of the Log Cabin.
 
 - Mining a block that earns quest or season progress no longer makes other players wait for that progress to save.
 

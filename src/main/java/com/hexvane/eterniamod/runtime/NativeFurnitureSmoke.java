@@ -32,16 +32,28 @@ final class NativeFurnitureSmoke {
                 var def=plugin.getPropCatalog().get(tree.id());
                 var buffer=Objects.requireNonNull(PrefabResolveUtil.resolvePrefabBuffer(tree.prefab()),tree.prefab());
                 var rotation=Rotation.Ninety;
-                var placed=PropPlacementCommit.placeOnPlot(plugin,world,manager,plot,PropWork.world(world,plot::snapshot),actor,
-                    def,def.resolvePrefabAnchorWorld(preview,rotation),rotation,buffer,owner,null,()->{
-                        var refusal=PropPlacementValidator.geometry(world,plot,preview,rotation,def);
-                        if(refusal!=null) throw new AssertionError(tree.id()+": "+refusal);
-                    }).join();
-                var prop=PropWork.world(world,()->{
-                    if(yardBefore.equals(footprint(world,anchor,9,12))) throw new AssertionError("Tree did not appear: "+tree.id());
-                    return plot.getProps().stream().filter(item->item.getInstanceId().equals(placed)).findFirst().orElseThrow();
-                });
-                PropPackageCommit.packOnPlot(plugin,world,manager,plot,PropWork.world(world,plot::snapshot),actor,prop,()->{},custody->false).join();
+                String content="eternia:prop/"+tree.id();
+                if(plugin.getServices().ownership().available(owner,content)!=0)
+                    throw new AssertionError("Expected no tree inventory for "+tree.id());
+                var copies=new ArrayList<UUID>();
+                for(var origin:List.of(anchor,new Vector3i(12,2,12))) {
+                    var sign=new Vector3i(origin).add(0,com.hexvane.eterniamod.EterniaModConstants.PLOT_SIGN_BLOCK_Y_ABOVE_LOGICAL_ANCHOR,0);
+                    copies.add(PropPlacementCommit.placeOnPlot(plugin,world,manager,plot,PropWork.world(world,plot::snapshot),actor,
+                        def,def.resolvePrefabAnchorWorld(sign,rotation),rotation,buffer,owner,null,()->{
+                            var refusal=PropPlacementValidator.geometry(world,plot,sign,rotation,def);
+                            if(refusal!=null) throw new AssertionError(tree.id()+": "+refusal);
+                        }).join());
+                }
+                var standing=plugin.getServices().provenance().instances(property).stream()
+                    .filter(i->content.equals(i.contentId()) && "PLACED".equals(i.state())).toList();
+                if(copies.getFirst().equals(copies.getLast()) || standing.size()!=2
+                    || standing.stream().anyMatch(i->!i.sourceReference().equals("unlock:"+content)))
+                    throw new AssertionError("Expected two free standing copies of "+tree.id());
+                for(var placed:copies) {
+                    var prop=PropWork.world(world,()->plot.getProps().stream()
+                        .filter(item->item.getInstanceId().equals(placed)).findFirst().orElseThrow());
+                    PropPackageCommit.packOnPlot(plugin,world,manager,plot,PropWork.world(world,plot::snapshot),actor,prop,()->{},custody->false).join();
+                }
                 if(!yardBefore.equals(PropWork.world(world,()->footprint(world,anchor,9,12)))) throw new AssertionError("Tree did not pack: "+tree.id());
             }
             plugin.getLogger().atInfo().log("ETERNIA_YARD_TREES_PASS");
