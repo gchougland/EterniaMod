@@ -2,9 +2,7 @@ package com.hexvane.eterniamod.domain;
 
 import com.hexvane.eterniamod.persistence.BatchedStore;
 import com.hexvane.eterniamod.persistence.TransactionalStore.Row;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -16,26 +14,25 @@ import java.util.function.Supplier;
  * copy cannot drift.
  */
 final class MemoryTable {
-    private record Indexed(List<Row> source, Map<String, Row> byKey) {}
-
     private final Supplier<List<Row>> rows;
-    private volatile Indexed indexed = new Indexed(null, Map.of());
 
     MemoryTable(BatchedStore store, String namespace) { rows = store.committedRows(namespace); }
 
     /** Every committed row, in key order. */
     List<Row> rows() { return rows.get(); }
 
-    /** One committed row by key. The key index is rebuilt only after a commit replaces the row list. */
+    /** Search the already sorted snapshot. The first world-thread read after a commit stays bounded too. */
     Optional<Row> find(String key) {
         var source = rows.get();
-        var current = indexed;
-        if (current.source() != source) {
-            var byKey = new HashMap<String, Row>();
-            for (var row : source) byKey.put(row.key(), row);
-            current = new Indexed(source, Map.copyOf(byKey));
-            indexed = current;
+        int low = 0, high = source.size() - 1;
+        while (low <= high) {
+            int middle = (low + high) >>> 1;
+            Row row = source.get(middle);
+            int comparison = row.key().compareTo(key);
+            if (comparison == 0) return Optional.of(row);
+            if (comparison < 0) low = middle + 1;
+            else high = middle - 1;
         }
-        return Optional.ofNullable(current.byKey().get(key));
+        return Optional.empty();
     }
 }
