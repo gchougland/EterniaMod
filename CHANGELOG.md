@@ -2,6 +2,8 @@
 
 ## [1.2.4] - Unreleased
 
+- Decorate your yard with apple, beech, camphor, and palm trees from the Trees folder in Decorations.
+
 - Choose small, medium, or large chat text and how long messages stay on screen, including always on.
 
 - Craft a Trash Can at the workbench. Items left inside are destroyed when you close it.

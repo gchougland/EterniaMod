@@ -26,6 +26,27 @@ final class NativeFurnitureSmoke {
         var anchor = new Vector3i(20,2,20);
         var preview = new Vector3i(anchor).add(0, com.hexvane.eterniamod.EterniaModConstants.PLOT_SIGN_BLOCK_Y_ABOVE_LOGICAL_ANCHOR, 0);
         var before = PropWork.world(world, () -> footprint(world,anchor));
+        if("yard-trees".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            var yardBefore=PropWork.world(world,()->footprint(world,anchor,9,12));
+            for(var tree:com.hexvane.eterniamod.prop.VanillaFurniture.sets().get("Trees")) {
+                var def=plugin.getPropCatalog().get(tree.id());
+                var buffer=Objects.requireNonNull(PrefabResolveUtil.resolvePrefabBuffer(tree.prefab()),tree.prefab());
+                var rotation=Rotation.Ninety;
+                var placed=PropPlacementCommit.placeOnPlot(plugin,world,manager,plot,PropWork.world(world,plot::snapshot),actor,
+                    def,def.resolvePrefabAnchorWorld(preview,rotation),rotation,buffer,owner,null,()->{
+                        var refusal=PropPlacementValidator.geometry(world,plot,preview,rotation,def);
+                        if(refusal!=null) throw new AssertionError(tree.id()+": "+refusal);
+                    }).join();
+                var prop=PropWork.world(world,()->{
+                    if(yardBefore.equals(footprint(world,anchor,9,12))) throw new AssertionError("Tree did not appear: "+tree.id());
+                    return plot.getProps().stream().filter(item->item.getInstanceId().equals(placed)).findFirst().orElseThrow();
+                });
+                PropPackageCommit.packOnPlot(plugin,world,manager,plot,PropWork.world(world,plot::snapshot),actor,prop,()->{},custody->false).join();
+                if(!yardBefore.equals(PropWork.world(world,()->footprint(world,anchor,9,12)))) throw new AssertionError("Tree did not pack: "+tree.id());
+            }
+            plugin.getLogger().atInfo().log("ETERNIA_YARD_TREES_PASS");
+            return;
+        }
         // A newly added set is available without grants, including when another copy is standing.
         var chair=plugin.getPropCatalog().get("ancient_chair");
         if(plugin.getServices().ownership().available(owner,"eternia:prop/ancient_chair")!=0) throw new AssertionError("Fixture already owns this chair");
@@ -81,6 +102,10 @@ final class NativeFurnitureSmoke {
 
     static void catalog() throws Exception {
         for(var set:com.hexvane.eterniamod.prop.VanillaFurniture.sets().values()) for(var piece:set){
+            if(piece.set().equals("Trees")) {
+                Objects.requireNonNull(PrefabResolveUtil.resolvePrefabBuffer(piece.prefab()),piece.prefab());
+                continue;
+            }
             String id=piece.block();
             var block=com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType.getAssetMap().getAsset(id);
             if(block==null) throw new AssertionError("Missing furniture block "+id);
@@ -103,9 +128,13 @@ final class NativeFurnitureSmoke {
     }
 
     private static List<Integer> footprint(World world, Vector3i anchor) {
+        return footprint(world,anchor,3,4);
+    }
+
+    private static List<Integer> footprint(World world, Vector3i anchor,int radius,int height) {
         var cells = new ArrayList<Integer>();
-        for (int x=anchor.x-3;x<=anchor.x+3;x++) for(int z=anchor.z-3;z<=anchor.z+3;z++) {
-            for (int y=anchor.y-1;y<=anchor.y+4;y++) {
+        for (int x=anchor.x-radius;x<=anchor.x+radius;x++) for(int z=anchor.z-radius;z<=anchor.z+radius;z++) {
+            for (int y=anchor.y-1;y<=anchor.y+height;y++) {
                 cells.add(ChunkSectionBlockUtil.blockId(world,x,y,z));
                 cells.add(ChunkSectionBlockUtil.filler(world,x,y,z));
                 cells.add(ChunkSectionBlockUtil.rotationIndex(world,x,y,z));

@@ -373,7 +373,7 @@ public final class NativeSmoke {
                 return;
             }
             if ("furniture-catalog".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { NativeFurnitureSmoke.catalog(); return; }
-            if ("starter-furniture".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            if ("starter-furniture".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "yard-trees".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 NativeFurnitureSmoke.run(plugin,world);
                 return;
             }

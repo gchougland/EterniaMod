@@ -109,9 +109,9 @@ public final class HousingInventory {
     private static void props(EterniaModPlugin p,Ref<EntityStore>r,Store<EntityStore>s,PlayerRef player,Owner owner) {
         var choices=new ArrayList<ChoicePage.Choice>();
         com.hexvane.eterniamod.prop.VanillaFurniture.sets().forEach((set,pieces)->choices.add(new ChoicePage.Choice(
-            UiPresentation.friendlyId(set)+" · "+pieces.size()+" pieces","Open set",(ref,store)->ChoicePage.open(ref,store,player,
-                UiPresentation.friendlyId(set),"Choose a piece. You can place as many as fit on your plot.",
-                pieces.stream().map(piece->new ChoicePage.Choice(UiPresentation.itemName(piece.block()),"Place",(rr,ss)->placeProp(p,rr,ss,player,owner,piece.id()),piece.block())).toList()),pieces.getFirst().block())));
+            UiPresentation.friendlyId(set)+" · "+com.hexvane.eterniamod.prop.VanillaFurniture.setCount(set,pieces.size()),"Open set",(ref,store)->ChoicePage.open(ref,store,player,
+                UiPresentation.friendlyId(set),set.equals("Trees")?"Choose a tree to place on your plot.":"Choose a piece. You can place as many as fit on your plot.",
+                pieces.stream().map(piece->new ChoicePage.Choice(piece.displayName(),"Place",(rr,ss)->placeProp(p,rr,ss,player,owner,piece.id()),piece.block())).toList()),pieces.getFirst().block())));
         var ids=p.getPropCatalog().ids().stream().filter(id->!com.hexvane.eterniamod.prop.VanillaFurniture.includes(id)).toList();
         var stock=p.getServices().readView(new InventoryKey(owner,"props",ids),java.time.Duration.ofSeconds(2),()->{var amounts=new HashMap<String,Long>();for(var id:ids)amounts.put("eternia:prop/"+id,p.getServices().ownership().available(owner,"eternia:prop/"+id));return new Stock(p.getServices().provenance().ownedInstances(owner),Map.copyOf(amounts));});
         var instances=stock.instances();var packed=instances.stream().filter(i->i.state().equals("PACKED")).toList();

@@ -422,14 +422,14 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
 
     private static List<Row> furnitureFolders() {
         List<Row> rows=new ArrayList<>();
-        VanillaFurniture.sets().forEach((set,pieces)->rows.add(Row.card(UiPresentation.friendlyId(set),pieces.size()+" pieces","Open set","furniture_set:"+set,pieces.getFirst().block())));
+        VanillaFurniture.sets().forEach((set,pieces)->rows.add(Row.card(UiPresentation.friendlyId(set),VanillaFurniture.setCount(set,pieces.size()),"Open set","furniture_set:"+set,pieces.getFirst().block())));
         return rows;
     }
 
     private View furnitureSet(String set,String side) {
-        List<Row> rows=VanillaFurniture.sets().get(set).stream().map(piece->Row.card(UiPresentation.itemName(piece.block()),"Unlimited","Place",
+        List<Row> rows=VanillaFurniture.sets().get(set).stream().map(piece->Row.card(piece.displayName(),"Unlimited","Place",
             "home_place_prop:"+side+":"+piece.id(),piece.block())).toList();
-        return new View(UiPresentation.friendlyId(set),"Choose a piece to place on your plot.",rows,noFields(),buttons("All decorations","furniture_set:","","","",""),null);
+        return new View(UiPresentation.friendlyId(set),set.equals("Trees")?"Choose a tree to place on your plot.":"Choose a piece to place on your plot.",rows,noFields(),buttons("All decorations","furniture_set:","","","",""),null);
     }
 
     private List<Row> propCards(com.hexvane.eterniamod.EterniaModPlugin plugin, Owner owner, String side, boolean modules) {
