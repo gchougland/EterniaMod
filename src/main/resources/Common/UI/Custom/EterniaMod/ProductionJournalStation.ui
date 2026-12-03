@@ -19,7 +19,4 @@ Group #SjRow {
     Label #SjStock { Anchor: (Height: 26); Text: ""; Style: (FontSize: 15, TextColor: $T.@Text, VerticalAlignment: Center); }
     Label #SjStatus { Anchor: (Height: 22); Text: ""; Style: (FontSize: 14, TextColor: $T.@Primary, RenderBold: true, VerticalAlignment: Center); }
   }
-  Group { Anchor: (Width: 150, Left: 16); LayoutMode: Middle;
-    $T.@TextButton #SjOpen { Anchor: (Height: 46); Text: "Upgrades"; }
-  }
 }

@@ -24,8 +24,7 @@ import java.util.List;
 
 /**
  * The Production menu, opened from Home in the Journal: every station the player owns with its numbers kept live, the
- * plot's Estate, and today's orders. It works from anywhere. Upgrades can be bought from here through the station's
- * own screen; collecting still means walking to the crate.
+ * plot's Estate, and today's orders. Players can check progress from anywhere and visit the station to make changes.
  */
 public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<ProductionJournalPage.Data> {
     /** Width of a station row's stockpile bar. */
@@ -37,7 +36,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         "Rare finds and golden moments come more often with each rank.",
         "Each rank earns 10% more goods when you work by hand."};
     private final ProductionRuntime runtime;
-    /** The stations shown, in the order of their rows. Fixed while the page is open so buttons keep their meaning. */
+    /** The stations shown, in the order of their rows. Live updates use the same row order. */
     private List<Station> stations = List.of();
 
     private final com.hypixel.hytale.server.core.universe.world.World world;
@@ -85,8 +84,6 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         stations = mine();
         for (int i = 0; i < stations.size(); i++) {
             c.append("#PjStations", "EterniaMod/ProductionJournalStation.ui");
-            String row = "#PjStations[" + i + "]";
-            e.addEventBinding(CustomUIEventBindingType.Activating, row + " #SjOpen", new EventData().append("Action", "Open:" + i), false);
         }
         if (stations.isEmpty()) {
             plain(c, "#PjStations", 0, "Deco_Bucket", "No station is working yet",
@@ -169,7 +166,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
                 int afford = ProductionMath.affordableLevels(r, s.level, s.purse);
                 String status = station.golden > 0 ? "Golden moment! Go and touch it before it fades."
                     : s.full ? "Full. Walk over and collect it."
-                    : owed > 0 ? "A talent card is waiting. Press Upgrades to choose."
+                    : owed > 0 ? "Visit your station to choose a talent card."
                     : s.frenzySeconds > 0 ? "Frenzy: seven times the output."
                     : s.veinLeft > 0 && !p.harvest() ? "Vein struck: " + s.veinLeft + " rich loads to come."
                     : p.harvest() && ProductionMath.harvestIn(r, s, mods) <= 1 ? ProductionMath.quirkStatus(r, p, s, mods)
@@ -241,11 +238,6 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
                 com.hexvane.eterniamod.stats.LeaderboardPage.open(ref, store, playerRef, true, (r,s) -> open(r,s,playerRef));
                 return;
             }
-            if (!action.startsWith("Open:")) return;
-            int index;
-            try { index = Integer.parseInt(action.substring("Open:".length())); } catch (NumberFormatException bad) { return; }
-            if (index < 0 || index >= stations.size()) return;
-            ProductionStationPage.open(runtime, ref, store, playerRef, stations.get(index), true);
         });
     }
 
