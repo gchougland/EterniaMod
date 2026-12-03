@@ -333,6 +333,8 @@ afterEvaluate {
         modularity.inferModulePath = runServer.modularity.inferModulePath
         jvmArgs = runServer.jvmArgs.filter { it.isNotBlank() && !it.startsWith("-XX:AOT") && !it.startsWith("-XX:SharedArchiveFile") }
         val nativeSmoke = providers.gradleProperty("nativeSmoke").isPresent
+        val hubCopy = providers.gradleProperty("managedHubCopy").orNull?.let { file(it) }
+        require(hubCopy == null || nativeSmoke) { "A managed Hub recovery fixture requires -PnativeSmoke" }
         workingDir = if (nativeSmoke) layout.buildDirectory.dir("native-smoke/${System.currentTimeMillis()}").get().asFile else layout.projectDirectory.dir("run-local").asFile
         val localArgs = mutableListOf<String>()
         val replaced = setOf("--bind", "-b", "--auth-mode", "--universe", "--session-token", "--identity-token")
@@ -356,6 +358,21 @@ afterEvaluate {
         javaLauncher = runServer.javaLauncher
         enableAssertions = runServer.enableAssertions
         doFirst {
+            if (hubCopy != null) {
+                require(!workingDir.exists()) { "The recovery fixture must start in a fresh smoke directory" }
+                require(hubCopy.resolve("universe/worlds/default/chunks").isDirectory &&
+                    hubCopy.resolve("mods/Hexvane_EterniaMod/managed-hub-services/current.pointer").isFile)
+                project.copy {
+                    from(hubCopy)
+                    include("universe/worlds/default/chunks/**", "universe/worlds/default/config.json",
+                        "mods/Hexvane_EterniaMod/managed-hub-services/**", "mods/Hexvane_EterniaMod/housing-infrastructure.json",
+                        "verified-missing.txt")
+                    into(workingDir)
+                }
+                val allowlist = workingDir.resolve("verified-missing.txt")
+                if (!allowlist.exists()) allowlist.createNewFile()
+                environment("ETERNIA_NATIVE_CASE", "recover-hub-copy")
+            }
             workingDir.mkdirs()
             if (!nativeSmoke) logger.lifecycle("Eternia local playtest: connect to 127.0.0.1:5523 (authenticated; ${if (environment["ETERNIA_DATABASE_URL"].toString().startsWith("jdbc:postgresql://")) "PostgreSQL" else "local file"} storage).")
         }

@@ -255,10 +255,7 @@ public final class ManagedHubServices implements AutoCloseable {
                 }
                 if(ref==null){
                     if(entry.state()==State.MOVING){if(world.getChunkStore().getSaver() instanceof IChunkSaver.Cubic saver)saver.removeEntity(entry.id()).join();flush(world,entry.source());}
-                    validatePlace(world,Kind.NPC,entry.pose(),entry.id());int index=NPCPlugin.get().getIndex(entry.role());if(index<0)throw new IllegalStateException("The selected NPC service role is unavailable");
-                    var pair=NPCPlugin.get().spawnEntity(world.getEntityStore().getStore(),index,position(entry.pose()),new Rotation3f(0,entry.pose().yaw(),0),null,
-                        (npc,holder,store)->{holder.putComponent(UUIDComponent.getComponentType(),new UUIDComponent(entry.id()));holder.putComponent(ManagedNpcTag.TYPE,new ManagedNpcTag(entry.id(),entry.role()));},null);
-                    if(pair==null)throw new IllegalStateException("The native NPC could not spawn. Finish the saved setup operation to retry.");ref=pair.first();
+                    validatePlace(world,Kind.NPC,entry.pose(),entry.id());ref=spawnRecordedNpc(world,entry);
                 }
                 ownedNpc(world,entry,true);var store=world.getEntityStore().getStore();var rotation=new Rotation3f(0,entry.pose().yaw(),0);
                 store.getComponent(ref,TransformComponent.getComponentType()).setRotation(rotation);store.putComponent(ref,HeadRotation.getComponentType(),new HeadRotation(rotation));store.getComponent(ref,NPCEntity.getComponentType()).saveLeashInformation(position(entry.pose()),rotation);
@@ -268,6 +265,69 @@ public final class ManagedHubServices implements AutoCloseable {
             portalShape();if(entry.state()==State.REMOVING)removePortal(world,entry);else if(entry.state()==State.PLACING)placePortal(world,entry);else throw new IllegalStateException("Unsupported portal setup state");
         }
         registry.complete(entry.id(),entry.revision());
+    }
+    private static Ref<EntityStore> spawnRecordedNpc(World world,Entry entry){
+        int index=NPCPlugin.get().getIndex(entry.role());if(index<0)throw new IllegalStateException("The selected NPC service role is unavailable");
+        var pair=NPCPlugin.get().spawnEntity(world.getEntityStore().getStore(),index,position(entry.pose()),new Rotation3f(0,entry.pose().yaw(),0),null,
+            (npc,holder,store)->{
+                holder.putComponent(UUIDComponent.getComponentType(),new UUIDComponent(entry.id()));
+                holder.putComponent(ManagedNpcTag.TYPE,new ManagedNpcTag(entry.id(),entry.role()));
+            },null);
+        if(pair==null)throw new IllegalStateException("The native NPC could not spawn. Finish the saved setup operation to retry.");
+        return pair.first();
+    }
+
+    /** Offline acceptance on a disposable copy. The allowlist comes from scanning every stored column. */
+    public static void recoverNpcCopy(EterniaModPlugin plugin,java.nio.file.Path allowlist)throws Exception{
+        if(!"1".equals(System.getenv("ETERNIA_NATIVE_SMOKE")) || !plugin.getRuntimeConfig().local()
+                ||plugin.getRuntimeConfig().postgres() || !allowlist.toRealPath().getParent().equals(java.nio.file.Path.of("").toRealPath())
+                || !allowlist.toRealPath().getParent().getParent().getFileName().toString().equals("native-smoke"))
+            throw new IllegalStateException("NPC recovery requires an isolated copy");
+        var missing=new HashSet<UUID>();
+        for(String line:java.nio.file.Files.readAllLines(allowlist)) if(!line.isBlank()) missing.add(UUID.fromString(line.trim()));
+        var universe=com.hypixel.hytale.server.core.universe.Universe.get();
+        universe.getUniverseReady().join();
+        var world=java.util.Objects.requireNonNull(universe.getWorld("default"));
+        var service=require(plugin);
+        var entries=service.registry.activeServices(world.getName()).stream().filter(e->e.kind()==Kind.NPC).toList();
+        if(entries.isEmpty() || !entries.stream().map(Entry::id).toList().containsAll(missing)) throw new IllegalArgumentException("Recovery list differs from the copied registry");
+        for(var entry:entries){
+            var p=entry.pose();
+            var chunks=world.getChunkStore();
+            for(int cx=(p.x()-1)>>5;cx<=(p.x()+1)>>5;cx++) for(int cz=(p.z()-1)>>5;cz<=(p.z()+1)>>5;cz++){
+                int flags=com.hypixel.hytale.server.core.universe.world.storage.GetChunkFlags.SET_TICKING;
+                chunks.getChunkReferenceAsync(com.hypixel.hytale.math.util.ChunkUtil.indexChunk(cx,cz),flags).join();
+                for(int cy=(p.y()-1)>>5;cy<=(p.y()+2)>>5;cy++) chunks.getChunkSectionReferenceAsync(cx,cy,cz,flags).join();
+            }
+        }
+        for(var entry:entries){
+            for(int attempt=0;;attempt++){
+                var repaired=new java.util.concurrent.CompletableFuture<Boolean>();
+                world.execute(()->{try{
+                    try{loaded(world,entry.pose());}
+                    catch(IllegalStateException loading){repaired.complete(false);return;}
+                    var ref=service.ownedNpc(world,entry,false);
+                    if(ref==null){
+                        if(!missing.contains(entry.id())) throw new IllegalStateException("Recorded survivor is missing: "+entry.role());
+                        checkSavedNpc(world,entry,false);
+                        validateSpace(world,Kind.NPC,entry.pose(),entry.id());
+                        ref=spawnRecordedNpc(world,entry);
+                        var pose=entry.pose();
+                        var store=world.getEntityStore().getStore();
+                        var rotation=new Rotation3f(0,pose.yaw(),0);
+                        store.getComponent(ref,NPCEntity.getComponentType()).saveLeashInformation(position(pose),rotation);
+                        service.refreshIdentity(world,ref);
+                    }
+                    service.ownedNpc(world,entry,true);
+                    checkSavedNpc(world,entry,true);
+                    plugin.getLogger().atInfo().log("Verified copied NPC %s %s at %s",entry.role(),entry.id(),location(entry.pose()));
+                    repaired.complete(true);
+                }catch(Throwable failure){repaired.completeExceptionally(failure);}});
+                if(repaired.join()) break;
+                if(attempt>=100) throw new IllegalStateException("Copied Hub chunk did not finish loading for "+entry.role());
+                Thread.sleep(100);
+            }
+        }
     }
     private Ref<EntityStore> ownedNpc(World world,Entry entry,boolean required){
         loaded(world,entry.pose());if(entry.source()!=null)loaded(world,entry.source());var store=world.getEntityStore().getStore();var ref=world.getEntityStore().getRefFromUUID(entry.id());
@@ -291,6 +351,9 @@ public final class ManagedHubServices implements AutoCloseable {
     }
     private void validatePlace(World world,Kind kind,Pose pose,UUID ignore){
         validateArea(world,pose,ignore);
+        validateSpace(world,kind,pose,ignore);
+    }
+    private static void validateSpace(World world,Kind kind,Pose pose,UUID ignore){
         // A desk can border the standing NPC. The portal pad occupies all nine columns.
         var area = kind == Kind.NPC ? new PlotRect(pose.x(), pose.z(), 1, 1) : pose.footprint();
         for(int x=area.x();x<area.endX();x++)for(int z=area.z();z<area.endZ();z++){

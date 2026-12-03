@@ -31,14 +31,20 @@ public final class NativeSmoke {
     public static void register(EterniaModPlugin plugin) {
         if (!"1".equals(System.getenv("ETERNIA_NATIVE_SMOKE"))) return;
         com.hexvane.eterniamod.inventory.NativeInventorySmoke.register(plugin);
+        boolean recoveryCopy="recover-hub-copy".equals(System.getenv("ETERNIA_NATIVE_CASE"))
+            && Files.isRegularFile(Path.of("verified-missing.txt"))
+            && Path.of("").toAbsolutePath().getParent().getFileName().toString().equals("native-smoke");
         boolean resumeReset = "alpha-reset".equals(System.getenv("ETERNIA_NATIVE_CASE"))
             && Files.isRegularFile(plugin.getDataDirectory().resolve("alpha-reset-fixture.txt"));
-        if (!plugin.getRuntimeConfig().local() || plugin.getRuntimeConfig().postgres() || !resumeReset &&
+        if (!plugin.getRuntimeConfig().local() || plugin.getRuntimeConfig().postgres() || !resumeReset && !recoveryCopy &&
                 (!plugin.getInfrastructure().worlds().isEmpty() || !plugin.getServices().housing().allSlots().isEmpty()))
             throw new IllegalStateException("Native smoke requires a fresh isolated local file store without PostgreSQL");
         plugin.getEventRegistry().register(BootEvent.class, event -> {
             CompletableFuture.runAsync(() -> {
-                if (resumeReset) verifyResetAfterRestart(plugin);
+                if (recoveryCopy) {
+                    try { com.hexvane.eterniamod.setup.ManagedHubServices.recoverNpcCopy(plugin,Path.of("verified-missing.txt")); }
+                    catch(Exception failure){throw new CompletionException(failure);}
+                } else if (resumeReset) verifyResetAfterRestart(plugin);
                 else run(plugin);
             }).orTimeout(360, TimeUnit.SECONDS).whenComplete((unused, failure) -> {
                 if (failure == null) { plugin.getLogger().atInfo().log("ETERNIA_NATIVE_SMOKE_PASS"); HytaleServer.get().shutdownServer(); }
