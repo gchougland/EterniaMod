@@ -35,6 +35,10 @@ Group #PageControls { Anchor: (Height: 44); LayoutMode: Left;
 $T.@SecondaryTextButton #Previous { FlexWeight: 1; Anchor: (Right: 6); Text: "Previous"; }
 $T.@SecondaryTextButton #Next { FlexWeight: 1; Text: "Next"; }
 }
+Group #TrackerSetting { Visible: false; Anchor: (Height: 36, Top: 8); LayoutMode: Left;
+$T.@CheckBox #ShowQuests {}
+Label { Anchor: (Left: 8); Text: "Show quests on screen"; Style: (...$T.@DefaultLabelStyle, VerticalAlignment: Center); }
+}
 }
 Group #ServicesBody { FlexWeight: 1; LayoutMode: Top; }
 }

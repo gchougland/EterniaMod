@@ -308,6 +308,14 @@ public final class SeasonService extends DomainSupport {
     }
 
     public Map<UUID,List<QuestProgress>> pinnedQuests(Collection<UUID> players) {
+        return pinnedQuests(players, false);
+    }
+
+    public Map<UUID,List<QuestProgress>> visiblePinnedQuests(Collection<UUID> players) {
+        return pinnedQuests(players, true);
+    }
+
+    private Map<UUID,List<QuestProgress>> pinnedQuests(Collection<UUID> players, boolean visibleOnly) {
         if (players.isEmpty()) return Map.of();
         return store.transaction(tx -> {
             var accounts = tx.findAll("active_season", players.stream().map(UUID::toString).toList());
@@ -316,6 +324,11 @@ public final class SeasonService extends DomainSupport {
                 var pins = savedPins(account);
                 if (!pins.isEmpty()) selected.put(id, pins);
             });
+            if (visibleOnly && !selected.isEmpty()) {
+                tx.findAll(TutorialService.NAMESPACE, selected.keySet()).forEach((id, row) -> {
+                    if (Boolean.parseBoolean(row.value("trackerHidden"))) selected.remove(id);
+                });
+            }
             if (selected.isEmpty()) return Map.of();
             Instant now = clock.instant();
             var available = new HashMap<String,List<Quest>>();

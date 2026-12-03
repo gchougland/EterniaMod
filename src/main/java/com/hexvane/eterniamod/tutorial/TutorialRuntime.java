@@ -117,6 +117,9 @@ public final class TutorialRuntime {
         refresh(ref, store, player);
     }
 
+    /** A Journal setting was saved off-thread. Reload the current tutorial state on the next panel tick. */
+    public static void invalidate(UUID player) { STATES.remove(player); }
+
     /** Runs {@code work} off the world thread and hands the result back on it. */
     static <T> void async(Store<EntityStore> store, Supplier<T> work, java.util.function.BiConsumer<T, Throwable> done) {
         EterniaModPlugin plugin = EterniaModPlugin.get();
@@ -149,17 +152,17 @@ public final class TutorialRuntime {
         Player component = store.getComponent(ref, Player.getComponentType());
         if (component == null) return;
         TutorialService.State state = STATES.get(player.getUuid());
-        boolean show = state != null && state.active() && inHub(store.getExternalData().getWorld());
+        World world = store.getExternalData().getWorld();
+        TutorialStep step = state != null && state.active() && !state.trackerHidden() && inHub(world)
+            ? TutorialStep.tracked(state, townspeople(world)) : null;
         var huds = component.getHudManager();
-        if (!show) {
+        if (step == null) {
             if (huds.getCustomHud(TutorialHud.ID) != null) huds.removeCustomHud(player, TutorialHud.ID);
             return;
         }
         TutorialHud hud;
         if (huds.getCustomHud(TutorialHud.ID) instanceof TutorialHud existing) hud = existing;
         else { hud = new TutorialHud(player); huds.addCustomHud(player, hud); }
-        World world = store.getExternalData().getWorld();
-        TutorialStep step = TutorialStep.next(state, townspeople(world));
         hud.refresh(step, pointer(ref, store, world, step));
     }
 

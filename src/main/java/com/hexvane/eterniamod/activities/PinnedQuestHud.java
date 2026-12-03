@@ -32,7 +32,7 @@ final class PinnedQuestHud extends CustomUIHud {
             var online = new HashMap<UUID,PlayerRef>();
             for (var p : universe.getPlayers()) if (p.getWorldUuid() != null) online.put(p.getUuid(), p);
             visible.retainAll(online.keySet());
-            var pins = seasons.pinnedQuests(online.keySet());
+            var pins = seasons.visiblePinnedQuests(online.keySet());
             online.forEach((id,player) -> {
                 var pin = pins.get(id);
                 if (pin == null && !visible.contains(id)) return;

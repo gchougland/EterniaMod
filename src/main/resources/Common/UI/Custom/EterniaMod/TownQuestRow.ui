@@ -1,0 +1,9 @@
+$T = "Theme/Citadel.ui";
+Group { Anchor: (Height: 84, Bottom: 6); LayoutMode: Left; Background: $T.@CodexCardSurface; Padding: (Horizontal: 12);
+  ItemIcon #RowItem { Anchor: (Width: 50, Height: 50, Top: 16, Right: 10); }
+  Label #RowText { FlexWeight: 1; Style: (...$T.@DefaultLabelStyle, Wrap: true, VerticalAlignment: Center); }
+  Group { Anchor: (Width: 146, Height: 32, Top: 26); LayoutMode: Left;
+    $T.@CheckBox #QuestPin {}
+    Label { Anchor: (Left: 8); Text: "Track visit"; Style: $T.@MutedStyle; }
+  }
+}

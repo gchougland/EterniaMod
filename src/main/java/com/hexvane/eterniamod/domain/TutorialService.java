@@ -17,8 +17,11 @@ public final class TutorialService extends DomainSupport {
     /** The townspeople to meet, in the order the walkthrough lists them. */
     public static final List<String> TOWNSPEOPLE = List.of("rules", "housing", "gatehouse", "store", "shop", "guild", "minigame");
 
-    public record State(Set<String> met, boolean finished, boolean skipped, boolean hidden) {
-        public State { met = Set.copyOf(met); }
+    public record State(Set<String> met, boolean finished, boolean skipped, boolean hidden, boolean trackerHidden, Set<String> untracked) {
+        public State(Set<String> met, boolean finished, boolean skipped, boolean hidden) {
+            this(met, finished, skipped, hidden, false, Set.of());
+        }
+        public State { met = Set.copyOf(met); untracked = Set.copyOf(untracked); }
         static final State NEW = new State(Set.of(), false, false, false);
         public boolean metEveryone() { return metEveryone(TOWNSPEOPLE); }
         /** Met the guide and every townsperson in {@code required} (the ones who stand in this Hub). */
@@ -56,16 +59,27 @@ public final class TutorialService extends DomainSupport {
             var met = new TreeSet<>(before.met());
             boolean first = met.add(npc);
             boolean finishedNow = npc.equals(GUIDE) && !before.finished() && !first && before.metEveryone(needed);
-            State after = new State(met, before.finished() || finishedNow, before.skipped(), before.hidden());
+            State after = new State(met, before.finished() || finishedNow, before.skipped(), before.hidden(), before.trackerHidden(), before.untracked());
             if (first || finishedNow) write(tx, row, player, after);
             return new Meeting(first, finishedNow, after);
         });
     }
 
-    public State hide(UUID player, boolean hidden) { return update(player, s -> new State(s.met(), s.finished(), s.skipped(), hidden)); }
-    public State skip(UUID player) { return update(player, s -> new State(s.met(), s.finished(), true, s.hidden())); }
+    public State hide(UUID player, boolean hidden) { return update(player, s -> new State(s.met(), s.finished(), s.skipped(), hidden, s.trackerHidden(), s.untracked())); }
+    public State setTrackerHidden(UUID player, boolean hidden) {
+        return update(player, s -> new State(s.met(), s.finished(), s.skipped(), s.hidden(), hidden, s.untracked()));
+    }
+    public State trackTown(UUID player, String npc, boolean track) {
+        if (!TOWNSPEOPLE.contains(npc)) throw new IllegalArgumentException("Unknown town quest.");
+        return update(player, s -> {
+            var untracked = new TreeSet<>(s.untracked());
+            if (track) untracked.remove(npc); else untracked.add(npc);
+            return new State(s.met(), s.finished(), s.skipped(), s.hidden(), s.trackerHidden(), untracked);
+        });
+    }
+    public State skip(UUID player) { return update(player, s -> new State(s.met(), s.finished(), true, s.hidden(), s.trackerHidden(), s.untracked())); }
     /** Starts over: forgets every meeting, so each NPC greets the player as new again. */
-    public State restart(UUID player) { return update(player, s -> State.NEW); }
+    public State restart(UUID player) { return update(player, s -> new State(Set.of(), false, false, false, s.trackerHidden(), s.untracked())); }
 
     private State update(UUID player, java.util.function.UnaryOperator<State> change) {
         Objects.requireNonNull(player);
@@ -78,12 +92,13 @@ public final class TutorialService extends DomainSupport {
     }
 
     private void write(TransactionalStore.Transaction tx, Optional<TransactionalStore.Row> row, UUID player, State s) {
-        var data = fields("met", String.join(",", new TreeSet<>(s.met())), "finished", s.finished(), "skipped", s.skipped(), "hidden", s.hidden(), "updatedAt", clock.instant());
+        var data = fields("met", String.join(",", new TreeSet<>(s.met())), "finished", s.finished(), "skipped", s.skipped(), "hidden", s.hidden(), "trackerHidden", s.trackerHidden(), "untracked", String.join(",", new TreeSet<>(s.untracked())), "updatedAt", clock.instant());
         tx.save(NAMESPACE, player.toString(), row.map(TransactionalStore.Row::revision).orElse(0L), data);
     }
 
     private static State state(TransactionalStore.Row r) {
         String met = r.value("met");
-        return new State(met.isEmpty() ? Set.of() : Set.of(met.split(",")), r.value("finished").equals("true"), r.value("skipped").equals("true"), r.value("hidden").equals("true"));
+        return new State(met.isEmpty() ? Set.of() : Set.of(met.split(",")), r.value("finished").equals("true"), r.value("skipped").equals("true"), r.value("hidden").equals("true"), r.value("trackerHidden").equals("true"),
+            r.value("untracked").isEmpty() ? Set.of() : Set.of(r.value("untracked").split(",")));
     }
 }

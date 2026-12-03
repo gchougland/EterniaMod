@@ -18,6 +18,23 @@ class TutorialTest {
     private final TutorialService tutorial = services.tutorial();
     private final UUID player = UUID.randomUUID();
 
+    @Test void hidingTownVisitsPreservesTheirProgressAndTrackerChoices() {
+        var route = List.of("housing", "rules");
+        tutorial.meet(player, TutorialService.GUIDE, route);
+        tutorial.trackTown(player, "housing", false);
+        assertEquals("rules", TutorialStep.tracked(tutorial.state(player), route).npc());
+        tutorial.setTrackerHidden(player, true);
+        assertNull(TutorialStep.tracked(tutorial.state(player), route));
+        tutorial.setTrackerHidden(player, false);
+        tutorial.meet(player, "rules", route);
+        assertNull(TutorialStep.tracked(tutorial.state(player), route));
+        assertFalse(tutorial.meet(player, TutorialService.GUIDE, route).finishedNow());
+        tutorial.trackTown(player, "housing", true);
+        assertEquals("housing", TutorialStep.tracked(tutorial.state(player), route).npc());
+        tutorial.meet(player, "housing", route);
+        assertTrue(tutorial.meet(player, TutorialService.GUIDE, route).finishedNow());
+    }
+
     @Test void meetingEveryoneThenTheGuideFinishesTheTutorial() {
         var first = tutorial.meet(player, TutorialService.GUIDE);
         assertTrue(first.first());

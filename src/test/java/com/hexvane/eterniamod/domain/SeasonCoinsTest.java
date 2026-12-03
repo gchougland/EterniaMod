@@ -66,6 +66,11 @@ class SeasonCoinsTest {
         });
         s.seasons().pinQuest(actor, second, true);
         assertEquals(2, s.seasons().pinnedQuests(List.of(actor)).get(actor).size());
+        s.tutorial().setTrackerHidden(actor, true);
+        assertTrue(s.seasons().visiblePinnedQuests(List.of(actor)).isEmpty());
+        assertEquals(2, s.seasons().pinnedQuests(List.of(actor)).get(actor).size());
+        s.tutorial().setTrackerHidden(actor, false);
+        assertEquals(2, s.seasons().visiblePinnedQuests(List.of(actor)).get(actor).size());
         s.seasons().pinQuest(actor, first, false);
         assertEquals(second, s.seasons().pinnedQuests(List.of(actor)).get(actor).getFirst().quest().id());
     }

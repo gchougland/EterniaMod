@@ -97,6 +97,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     private long generation;
     private boolean busy;
     private boolean initialLoad = true;
+    private boolean trackerVisible = true;
     private String status = "Loading your account…";
     private View view = View.empty("Loading", "Retrieving current account records.");
     private Pending pending;
@@ -159,6 +160,13 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         commands.set("#Previous.Disabled",busy || pending!=null || page==0);
         commands.set("#Next.Disabled",busy || pending!=null || (page+1)*pageSize>=rows.size());
         commands.set("#Pagination.Text", "Page " + (page+1) + " / " + Math.max(1,(rows.size()+pageSize-1)/pageSize));
+        boolean showTrackerSetting = section == Section.QUESTS && !deskHome && pending == null;
+        commands.set("#TrackerSetting.Visible", showTrackerSetting);
+        if (showTrackerSetting) {
+            commands.set("#ShowQuests.Value", trackerVisible);
+            commands.set("#ShowQuests.Disabled", busy);
+            bind(events, "#ShowQuests", trackerVisible ? "quest_hud_hide" : "quest_hud_show");
+        }
         bind(events,"#Previous","previous");bind(events,"#Next","next");
         var tabs=tabs().stream().filter(tab->allowed(tab.route)).toList();commands.set("#Tabs.Visible",pending==null&&!tabs.isEmpty());
         for(int i=0;i<tabs.size();i++){var tab=tabs.get(i);bind(events,JournalChrome.sideTab(commands,i,tab.label,tab.icon,tab.selected,busy),tab.route);}
@@ -196,6 +204,15 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             String selector = "#Rows[" + (i - start + offset) + "]";
             if(!row.cells.isEmpty()) {commands.append("#Rows","EterniaMod/RewardLevel.ui");commands.set(selector+" #Level.Text",row.text);
                 for(int index=0;index<2;index++){Row cell=row.cells.get(index);String track=index==0?"Free":"Paid";ContentImages.row(commands,selector+" #"+track+"Reward",cell.contentId);commands.set(selector+" #"+track+"Name.Text",cell.text);commands.set(selector+" #"+track+"Action.Text",cell.label);commands.set(selector+" #"+track+"Action.Visible",!cell.label.isEmpty());commands.set(selector+" #"+track+"Action.Disabled",busy||cell.route.isEmpty());if(!cell.route.isEmpty())bind(events,selector+" #"+track+"Action",cell.route);}continue;}
+            if (row.route.startsWith("town_track:") || row.route.startsWith("town_untrack:")) {
+                commands.append("#Rows", "EterniaMod/TownQuestRow.ui");
+                commands.set(selector + " #RowText.Text", row.text);
+                commands.set(selector + " #RowItem.ItemId", row.contentId);
+                commands.set(selector + " #QuestPin.Value", row.route.startsWith("town_untrack:"));
+                commands.set(selector + " #QuestPin.Disabled", busy);
+                bind(events, selector + " #QuestPin", row.route);
+                continue;
+            }
             if(row.total>0) {commands.append("#Rows","EterniaMod/QuestRow.ui");commands.set(selector+" #RowText.Text",row.text);commands.set(selector+" #QuestGoal.Text",row.goal);commands.set(selector+" #QuestReward.Text","+"+CurrencyUi.amount(row.xp)+" XP");commands.set(selector+" #QuestCoins.Text",CurrencyUi.amount(row.coins)+" Coins"+(row.count>=row.total?" received":" on completion"));commands.set(selector+" #QuestCount.Text",Math.min(row.count,row.total)+" / "+row.total+(row.count>=row.total?" · Complete":""));bar(commands,selector+" #QuestFill",selector+" #QuestRest",row.count,row.total);
                 commands.set(selector+" #QuestTracking.Visible", !row.route.isEmpty());
                 if (!row.route.isEmpty()) {
@@ -568,7 +585,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (route.equals("collection_search")) data.append("@Search","#SearchText.Value");
         // The desk home has no text fields; asking the client for their values disconnects the player.
         if (!deskHome) data.append("@One", "#FieldOne.Value").append("@Two", "#FieldTwo.Value").append("@Three", "#FieldThree.Value");
-        events.addEventBinding(selector.endsWith(" #QuestPin") ? CustomUIEventBindingType.ValueChanged : CustomUIEventBindingType.Activating, selector, data, false);
+        events.addEventBinding((selector.endsWith(" #QuestPin") || selector.equals("#ShowQuests")) ? CustomUIEventBindingType.ValueChanged : CustomUIEventBindingType.Activating, selector, data, false);
     }
 
     @Override public void handleDataEvent(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store, @Nonnull Data data) {
@@ -684,7 +701,12 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (commandsMode()) { if (!busy) showCommands(notice); return; }
         Request request = request(input(), store);
         view = View.empty(section.title, "Loading your latest information…");
-        work(ref, store, () -> new Loaded(loadSnapshot(request), notice), false);
+        work(ref, store, () -> loaded(request, notice), false);
+    }
+
+    private Loaded loaded(Request request, String notice) {
+        if (request.section != Section.QUESTS) return new Loaded(loadSnapshot(request), notice, true);
+        return services.batch(() -> new Loaded(loadSnapshot(request), notice, !services.tutorial().state(actor).trackerHidden()));
     }
 
     private void runDomain(Ref<EntityStore> ref, Store<EntityStore> store, String route, Input input) {
@@ -693,7 +715,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         work(ref, store, () -> {
             String notice = mutate(route, input, receipt);
             if(section==Section.COLLECTION)CollectionBootstrap.refresh();
-            return new Loaded(loadSnapshot(request), notice);
+            return loaded(request, notice);
         }, true);
     }
 
@@ -713,6 +735,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                     && !Arrays.equals(view.fields, loaded.view.fields)) one = two = three = "";
                 view = loaded.view;
                 status = loaded.notice;
+                trackerVisible = loaded.trackerVisible;
                 if (view.role != null && draftCapabilities == null) {
                     GuildService.Role role = view.role;
                     boolean builtIn = Set.of("leader", "officer", "architect", "quartermaster", "member").contains(role.id());
@@ -730,6 +753,18 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     }
 
     private String mutate(String route, Input input, String receipt) {
+        if (route.startsWith("town_track:") || route.startsWith("town_untrack:")) {
+            boolean track = route.startsWith("town_track:");
+            services.tutorial().trackTown(actor, route.substring(route.indexOf(':') + 1), track);
+            com.hexvane.eterniamod.tutorial.TutorialRuntime.invalidate(actor);
+            return track ? "Town visit tracked." : "Town visit hidden from your tracker.";
+        }
+        if (route.equals("quest_hud_hide") || route.equals("quest_hud_show")) {
+            boolean hidden = route.equals("quest_hud_hide");
+            services.tutorial().setTrackerHidden(actor, hidden);
+            com.hexvane.eterniamod.tutorial.TutorialRuntime.invalidate(actor);
+            return hidden ? "Quest tracker hidden. Your selections are saved." : "Quest tracker shown.";
+        }
         if (route.startsWith("quest_pin:") || route.startsWith("quest_unpin:")) {
             boolean pin = route.startsWith("quest_pin:");
             services.seasons().pinQuest(actor, route.substring(route.indexOf(':') + 1), pin);
@@ -1263,7 +1298,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if(tutorial.finished())return List.of();
         var rows=new ArrayList<Row>();
         for(var quest:com.hexvane.eterniamod.tutorial.HubDialogue.optionalQuests(tutorial, com.hexvane.eterniamod.setup.ManagedHubServices.tutorialRoute(world)))
-            rows.add(new Row(quest.header()+"\n"+quest.detail(),"","",List.of(),"",0,0,0,quest.item(),-1));
+            rows.add(new Row(quest.header()+"\n"+quest.detail(),"",(tutorial.untracked().contains(quest.npc()) ? "town_track:" : "town_untrack:") + quest.npc(),List.of(),"",0,0,0,quest.item(),-1));
         return rows;
     }
 
@@ -1346,7 +1381,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         View pets(PetMenu.Screen value){return new View(title,description,rows,fields,buttons,role,document,progress,progressTotal,progressLabel,tiles,season,gate,value);}
         static View empty(String title, String description) { return new View(title, description, List.of(), noFields(), EterniaServicesPage.buttons("Retry", "refresh", "", "", "", ""), null); }
     }
-    private record Loaded(View view, String notice) {}
+    private record Loaded(View view, String notice, boolean trackerVisible) {}
     private record Pending(String route, Input input, String explanation) {}
 
     public static final class Data {

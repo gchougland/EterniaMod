@@ -33,6 +33,19 @@ public record TutorialStep(Kind kind, String npc, int number, int total) {
         return new TutorialStep(Kind.RETURN_GUIDE, TutorialService.GUIDE, total, total);
     }
 
+    /** Hidden stops still count toward tour completion when the player visits them. */
+    @javax.annotation.Nullable
+    public static TutorialStep tracked(TutorialService.State state, List<String> people) {
+        if (!state.active() || state.trackerHidden()) return null;
+        var next = next(state, people);
+        if (next.kind != Kind.MEET_NPC) return next;
+        for (String npc : people) {
+            if (!state.met().contains(npc) && !state.untracked().contains(npc))
+                return new TutorialStep(Kind.MEET_NPC, npc, next.number, next.total);
+        }
+        return null;
+    }
+
     /**
      * Which arrow frame points from a player at ({@code x}, {@code z}) facing {@code yaw} (radians, the engine's head
      * yaw: 0 faces north, toward negative Z, and it grows turning left) to a target at ({@code tx}, {@code tz}).
