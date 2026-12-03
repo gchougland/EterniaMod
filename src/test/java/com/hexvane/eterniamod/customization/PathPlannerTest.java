@@ -95,11 +95,15 @@ class PathPlannerTest {
         var points=List.of(new PathPlanner.Cell(2,2),new PathPlanner.Cell(2,6),new PathPlanner.Cell(9,6));
         var roads=List.of(new PlotRect(12,0,2,12));
         PathPlanner.Area land=new PlotRect(0,0,12,12)::contains;
-        var plan=PathPlanner.painted(land,points,roads,2,c->0);
+        var plan=PathPlanner.painted(land,land,points,roads,2,c->0);
         assertEquals(PathPlanner.brush(points,2),plan);
         assertFalse(plan.blocks().contains(new PathPlanner.Cell(5,4)));
-        assertThrows(IllegalArgumentException.class,()->PathPlanner.painted(land,points,roads,2,c->c.equals(new PathPlanner.Cell(5,7))?PathPlanner.NO_GROUND:0));
-        assertThrows(IllegalArgumentException.class,()->PathPlanner.painted(land,points,roads,2,c->c.x()<5?0:3));
-        assertThrows(IllegalArgumentException.class,()->PathPlanner.painted(land,points.subList(0,2),roads,1,c->0));
+        assertThrows(IllegalArgumentException.class,()->PathPlanner.painted(land,land,points,roads,2,c->c.equals(new PathPlanner.Cell(5,7))?PathPlanner.NO_GROUND:0));
+        assertThrows(IllegalArgumentException.class,()->PathPlanner.painted(land,land,points,roads,2,c->c.x()<5?0:3));
+        assertEquals(5,PathPlanner.painted(land,land,points.subList(0,2),List.of(),1,c->0).blocks().size());
+        assertEquals(9,PathPlanner.painted(land,land,List.of(points.getFirst()),List.of(),3,c->0).blocks().size());
+        PathPlanner.Area smallPlot=new PlotRect(0,0,4,4)::contains;
+        assertThrows(IllegalArgumentException.class,()->PathPlanner.painted(smallPlot,land,points.subList(0,2),roads,1,c->0));
+        assertEquals(plan,PathPlanner.painted(smallPlot,land,points,roads,2,c->0));
     }
 }

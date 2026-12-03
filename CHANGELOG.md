@@ -2,6 +2,8 @@
 
 ## [1.2.4] - Unreleased
 
+- Paint a garden path anywhere inside your plot, even before placing a house. A single click can pave a small patch.
+
 - Adventure loot chests now give each player their own loot even when the chest was generated before this update.
 
 - Mines start with copper. Existing stone and its upgrades carry over to copper. Select an ore to upgrade its output.

@@ -99,10 +99,10 @@ public final class CustomizationService implements AutoCloseable {
         var plot=plotSnapshot(world,property);
         requireAccess(plot,actor,content,"housing.road.manage");
         simpleBlock(style.blockId());
-        if(!plot.hasBuilding())throw new IllegalStateException("Place your house before building its path");
+        if(painted==null&&!plot.hasBuilding())throw new IllegalStateException("Place your house before building its path");
         if(painted!=null&&!plot.containsColumn(startX,startZ))throw new IllegalArgumentException("Start the path inside your plot.");
         var instances=plugin.getServices().provenance().instances(property);if(instances.stream().anyMatch(i->i.state().equals("PLACED")&&"PATH".equals(i.nativeData().get("kind"))))throw new IllegalStateException("Remove the current path before changing its route");
-        if(instances.stream().noneMatch(i->i.state().equals("PLACED")&&"HOUSE".equals(i.nativeData().get("kind"))))throw new IllegalStateException("House provenance is missing");
+        if((painted==null||plot.hasBuilding())&&instances.stream().noneMatch(i->i.state().equals("PLACED")&&"HOUSE".equals(i.nativeData().get("kind"))))throw new IllegalStateException("House provenance is missing");
         // Every block a house or decoration put down is left alone: the path goes around it rather than paving over it.
         Set<Long> taken=new HashSet<>();
         for(var placed:instances)if(placed.state().equals("PLACED")){
@@ -132,7 +132,7 @@ public final class CustomizationService implements AutoCloseable {
         int ground=surface(world,startX,startZ,startY);
         // Standing on a doorstep or a block of the house: start from the open ground beside it instead.
         for(int d=1;ground==Integer.MIN_VALUE&&d<=3;d++)for(int dx=-d;dx<=d&&ground==Integer.MIN_VALUE;dx++)for(int dz=-d;dz<=d&&ground==Integer.MIN_VALUE;dz++)ground=surface(world,startX+dx,startZ+dz,startY);
-        if(ground==Integer.MIN_VALUE)throw new IllegalStateException("Stand on open ground just outside your door");
+        if(ground==Integer.MIN_VALUE)throw new IllegalStateException("Choose open ground for the start of your path");
         // Only the blocks a house or decoration really placed are in the way (see taken), not the whole box around it.
         List<PlotRect> obstacles=List.of();
         // The path may cross the plot's own hexagons, however far, and the public road hexagons beside them to reach the road.
@@ -144,7 +144,7 @@ public final class CustomizationService implements AutoCloseable {
         java.util.function.ToIntFunction<PathPlanner.Cell> height=cell->heights.computeIfAbsent(cell,c->{
             if(Math.abs(c.x()-startX)>PATH_SEARCH||Math.abs(c.z()-startZ)>PATH_SEARCH||plugin.getInfrastructure().protectedColumn(world.getName(),c.x(),c.z()))return PathPlanner.NO_GROUND;
             int y=pathGround(world,c.x(),c.z(),around);return y==Integer.MIN_VALUE||taken.contains(packCell(c.x(),y,c.z()))?PathPlanner.NO_GROUND:y;});
-        var route=(painted==null ? PathPlanner.planOnGround(land,start,roads,width,height,obstacles) : PathPlanner.painted(land,painted,roads,width,height)).blocks();
+        var route=(painted==null ? PathPlanner.planOnGround(land,start,roads,width,height,obstacles) : PathPlanner.painted(plot::containsColumn,land,painted,roads,width,height)).blocks();
         int minX=route.stream().mapToInt(PathPlanner.Cell::x).min().orElseThrow(),maxX=route.stream().mapToInt(PathPlanner.Cell::x).max().orElseThrow()+1;
         int minZ=route.stream().mapToInt(PathPlanner.Cell::z).min().orElseThrow(),maxZ=route.stream().mapToInt(PathPlanner.Cell::z).max().orElseThrow()+1;
         int minY=route.stream().mapToInt(height::applyAsInt).min().orElseThrow(),maxY=route.stream().mapToInt(height::applyAsInt).max().orElseThrow()+2;

@@ -116,9 +116,9 @@ public final class PathPlanner {
         return new Plan(List.copyOf(line),List.copyOf(blocks),width);
     }
 
-    static Plan painted(Area land,List<Cell> points,List<PlotRect> roads,int width,ToIntFunction<Cell> height) {
+    static Plan painted(Area plot,Area land,List<Cell> points,List<PlotRect> roads,int width,ToIntFunction<Cell> height) {
         Plan plan=brush(points,width);
-        if(plan.centerline().size()<2)throw new IllegalArgumentException("Choose another point to extend the path.");
+        if (!plot.contains(points.getFirst().x,points.getFirst().z)) throw new IllegalArgumentException("Start the path inside your plot.");
         for (Cell c:plan.blocks()) {
             if (!land.contains(c.x,c.z) || roads.stream().anyMatch(r->r.contains(c.x,c.z)) || height.applyAsInt(c)==NO_GROUND)
                 throw new IllegalArgumentException("The path crosses blocked ground at X "+c.x+", Z "+c.z+". Undo a point and paint around it.");
@@ -131,7 +131,8 @@ public final class PathPlanner {
             previous=c;
         }
         var end=plan.centerline().getLast();
-        if(roads.stream().noneMatch(r->new PlotRect(end.x,end.z,1,1).gap(r)<=5+width/2))
+        if(plan.blocks().stream().anyMatch(c->!plot.contains(c.x,c.z))
+            && roads.stream().noneMatch(r->new PlotRect(end.x,end.z,1,1).gap(r)<=5+width/2))
             throw new IllegalArgumentException("Finish the path beside the public road.");
         return plan;
     }

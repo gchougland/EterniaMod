@@ -29,7 +29,7 @@ Group {
       }
     }
     Group { FlexWeight: 1; Padding: (Left: 16); LayoutMode: Top;
-      Label { Anchor: (Height: 65); Text: "Click the ground by your door, then click each bend. Finish beside the road."; Style: (...$T.@DefaultLabelStyle); }
+      Label { Anchor: (Height: 65); Text: "Click where your path starts, then click each bend. A garden path can end anywhere on your plot."; Style: (...$T.@DefaultLabelStyle); }
       Label { Anchor: (Height: 48); Text: "Green: land    Grey: road    Blue: you"; Style: (...$T.@DefaultLabelStyle); }
       Label { Anchor: (Height: 52); Text: "Gold: painted path    Brown: house or decoration"; Style: (...$T.@DefaultLabelStyle); }
       Group { LayoutMode: Left; Anchor: (Height: 42, Bottom: 8);

@@ -93,7 +93,7 @@ final class PathPaintPage extends EterniaInteractiveCustomUIPage<ChoicePage.Data
             shown[i]=color;
         }
         ui.set("#Status.Text",status);
-        ui.set("#Review.Disabled",reviewing||points.size()<2);
+        ui.set("#Review.Disabled",reviewing||points.isEmpty());
         ui.set("#Auto.Disabled",reviewing);
         ui.set("#Undo.Disabled",points.isEmpty());
     }
@@ -112,7 +112,7 @@ final class PathPaintPage extends EterniaInteractiveCustomUIPage<ChoicePage.Data
                     case "Back" -> {returnOrClose(ref,store);return;}
                     case "Auto","Review" -> {
                         boolean auto=data.action.equals("Auto");
-                        if(!auto&&points.size()<2)return;
+                        if(!auto&&points.isEmpty())return;
                         Cell start=auto?standing:points.getFirst();
                         var draft=auto?null:List.copyOf(points);
                         reviewing=true;
@@ -143,7 +143,7 @@ final class PathPaintPage extends EterniaInteractiveCustomUIPage<ChoicePage.Data
                         if(index<0||index>=shown.length)return;
                         Cell next=cell(index);
                         if(!available(next)||road(next))throw new IllegalArgumentException("Choose open ground on your plot or beside the road.");
-                        if(points.isEmpty()&&!plot.containsColumn(next.x(),next.z()))throw new IllegalArgumentException("Start inside your plot by the door.");
+                        if(points.isEmpty()&&!plot.containsColumn(next.x(),next.z()))throw new IllegalArgumentException("Start inside your plot.");
                         if(!points.isEmpty()&&points.getLast().equals(next))return;
                         points.add(next);
                         try{updatePaint();}catch(IllegalArgumentException bad){points.removeLast();throw bad;}
