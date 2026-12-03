@@ -64,7 +64,7 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
     private int lastPreviewRotationSteps = -1;
 
     @Nullable
-    private Vector3i lastPreviewOriginFloored;
+    private Vector3i lastPreviewOrigin;
 
     public BuildingPlacementPage(@Nonnull PlayerRef playerRef, @Nonnull BuildingPlacementSession session) {
         super(playerRef, CustomPageLifetime.CanDismissOrCloseThroughInteraction, PageData.CODEC);
@@ -611,7 +611,6 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
                     def.getPrefabPath(),
                     session.getRotationSteps(),
                     prefabOriginWorld,
-                    session.getPrefabYaw(),
                     session
                 );
             if (!ok) {
@@ -627,28 +626,14 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
             clientPrefabPreviewActive = true;
             lastPreviewBuildingId = session.getBuildingId();
             lastPreviewRotationSteps = session.getRotationSteps();
-            lastPreviewOriginFloored =
-                BuildingPlacementClientPrefabPreview.flooredClientPreviewOrigin(
-                    prefabOriginWorld,
-                    session,
-                    session.getPrefabYaw()
-                );
+            lastPreviewOrigin = new Vector3i(prefabOriginWorld);
             return;
         }
-        BuildingPlacementClientPrefabPreview.Payload payload = session.getClientPrefabPreviewPayload();
-        Vector3i floored =
-            BuildingPlacementClientPrefabPreview.flooredClientPreviewOrigin(
-                prefabOriginWorld,
-                session,
-                session.getPrefabYaw()
-            );
-        if (lastPreviewOriginFloored != null && lastPreviewOriginFloored.equals(floored)) {
+        if (lastPreviewOrigin != null && lastPreviewOrigin.equals(prefabOriginWorld)) {
             return;
         }
-        if (payload != null) {
-            BuildingPlacementClientPrefabPreview.sendPositionOnly(pr, prefabOriginWorld, payload, session.getPrefabYaw());
-        }
-        lastPreviewOriginFloored = floored;
+        BuildingPlacementClientPrefabPreview.sendPositionOnly(pr, prefabOriginWorld);
+        lastPreviewOrigin = new Vector3i(prefabOriginWorld);
     }
 
     private void clearClientPrefabPreview(@Nullable PlayerRef pr) {
@@ -661,7 +646,7 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
         clientPrefabPreviewActive = false;
         lastPreviewBuildingId = null;
         lastPreviewRotationSteps = -1;
-        lastPreviewOriginFloored = null;
+        lastPreviewOrigin = null;
     }
 
     private void clearPreview(@Nullable PlayerRef pr) {

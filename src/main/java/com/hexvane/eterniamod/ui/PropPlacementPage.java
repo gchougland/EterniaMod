@@ -59,7 +59,7 @@ public final class PropPlacementPage extends EterniaInteractiveCustomUIPage<Prop
     private int lastPreviewRotationSteps = -1;
 
     @Nullable
-    private Vector3i lastPreviewOriginFloored;
+    private Vector3i lastPreviewOrigin;
 
     @Nullable
     private String lastValidationError;
@@ -427,17 +427,11 @@ public final class PropPlacementPage extends EterniaInteractiveCustomUIPage<Prop
         @Nonnull PropDefinition def,
         @Nonnull Vector3i prefabOriginWorld
     ) {
-        Vector3i floored =
-            BuildingPlacementClientPrefabPreview.flooredClientPreviewOrigin(
-                prefabOriginWorld,
-                session,
-                session.getPrefabYaw()
-            );
         boolean rotationOrPropChanged =
             !clientPrefabPreviewActive
                 || !session.getPropId().equals(lastPreviewPropId)
                 || session.getRotationSteps() != lastPreviewRotationSteps;
-        boolean positionChanged = lastPreviewOriginFloored == null || !lastPreviewOriginFloored.equals(floored);
+        boolean positionChanged = lastPreviewOrigin == null || !lastPreviewOrigin.equals(prefabOriginWorld);
         if (!rotationOrPropChanged && !positionChanged) {
             return;
         }
@@ -450,7 +444,6 @@ public final class PropPlacementPage extends EterniaInteractiveCustomUIPage<Prop
                 def.getPrefabPath(),
                 session.getRotationSteps(),
                 prefabOriginWorld,
-                session.getPrefabYaw(),
                 session
             );
         if (!ok) {
@@ -460,7 +453,7 @@ public final class PropPlacementPage extends EterniaInteractiveCustomUIPage<Prop
         clientPrefabPreviewActive = true;
         lastPreviewPropId = session.getPropId();
         lastPreviewRotationSteps = session.getRotationSteps();
-        lastPreviewOriginFloored = floored;
+        lastPreviewOrigin = new Vector3i(prefabOriginWorld);
     }
 
     private void clearClientPrefabPreview(@Nullable PlayerRef pr) {
@@ -473,7 +466,7 @@ public final class PropPlacementPage extends EterniaInteractiveCustomUIPage<Prop
         clientPrefabPreviewActive = false;
         lastPreviewPropId = null;
         lastPreviewRotationSteps = -1;
-        lastPreviewOriginFloored = null;
+        lastPreviewOrigin = null;
     }
 
     private void clearPreview(@Nullable PlayerRef pr) {
