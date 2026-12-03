@@ -26,6 +26,8 @@
 
 - Beds in housing worlds are decoration only. They no longer let you sleep or set a respawn point.
 
+- Players no longer take damage in the Hub or housing worlds.
+
 - Storing items and attaching them to mail now lets the world keep running while your deposit is saved.
 
 - Use the terrain brush in your Home menu to raise or lower a patch of soil on your plot.

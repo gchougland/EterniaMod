@@ -6,6 +6,9 @@ import com.hypixel.hytale.component.*;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.EntityEventSystem;
 import com.hypixel.hytale.server.core.event.events.ecs.*;
+import com.hypixel.hytale.server.core.entity.entities.Player;
+import com.hypixel.hytale.server.core.entity.knockback.KnockbackComponent;
+import com.hypixel.hytale.server.core.modules.entity.damage.*;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import org.joml.Vector3i;
@@ -17,6 +20,23 @@ public final class HousingProtection {
         var registry=plugin.getEntityStoreRegistry();
         registry.registerSystem(new BreakProtection(plugin));registry.registerSystem(new PlaceProtection(plugin));
         registry.registerSystem(new DamageProtection(plugin));registry.registerSystem(new UseProtection(plugin));
+        registry.registerSystem(new PlayerDamageProtection(plugin));
+    }
+    private static final class PlayerDamageProtection extends DamageEventSystem {
+        private final EterniaModPlugin plugin;
+        PlayerDamageProtection(EterniaModPlugin plugin) { this.plugin = plugin; }
+
+        @Override public Query<EntityStore> getQuery() { return Player.getComponentType(); }
+        @Override public SystemGroup<EntityStore> getGroup() { return DamageModule.get().getFilterDamageGroup(); }
+
+        @Override public void handle(int index, ArchetypeChunk<EntityStore> chunk, Store<EntityStore> store,
+                                     CommandBuffer<EntityStore> commands, Damage event) {
+            var plan = plugin.getInfrastructure().world(store.getExternalData().getWorld().getName()).orElse(null);
+            if (plan != null && (plan.supportsHousing() || "hub".equals(plan.role()))) {
+                event.setCancelled(true);
+                commands.tryRemoveComponent(chunk.getReferenceTo(index), KnockbackComponent.getComponentType());
+            }
+        }
     }
     private static boolean denied(EterniaModPlugin plugin,ArchetypeChunk<EntityStore> chunk,int index,Store<EntityStore> store,Vector3i pos,String capability) {
         boolean use=!capability.startsWith("housing.block.");
