@@ -1,0 +1,9 @@
+$T = "Theme/Citadel.ui";
+Group {
+  Anchor: (Left: 24, Top: 110, Width: 280, Height: 140);
+  Background: $T.@JournalPanelSurface;
+  Padding: (Full: 12);
+  LayoutMode: Top;
+  Label { Anchor: (Height: 24, Bottom: 4); Text: "Packaging Wand"; Style: $T.@SubtitleStyle; }
+  Group #ControlRows { LayoutMode: Top; }
+}

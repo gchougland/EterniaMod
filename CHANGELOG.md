@@ -2,6 +2,8 @@
 
 ## [1.2.4] - Unreleased
 
+- Holding the Packaging Wand shows which controls move a decoration and which pack it away.
+
 - Replacing a block in a recently built spot in an adventure world skips the wait to record that spot again.
 
 - Adventure crop harvests now give you the crop while your quest credit is saved in the background.

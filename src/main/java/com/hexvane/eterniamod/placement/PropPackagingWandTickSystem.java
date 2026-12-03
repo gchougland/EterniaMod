@@ -51,9 +51,12 @@ public final class PropPackagingWandTickSystem extends EntityTickingSystem<Entit
         UUID playerUuid = playerRef.getUuid();
         // Debug shapes share one client surface. A held wand must never clear a placement page's grid.
         var player=store.getComponent(ref,Player.getComponentType());
-        if(player!=null&&player.getPageManager().getCustomPage()!=null){if(tickCounters.remove(playerUuid)!=null){var world=store.getExternalData().getWorld();world.execute(()->PropPackHighlight.clear(world,playerUuid));}return;}
+        if (player == null) return;
         ItemStack held = InventoryComponent.getItemInHand(store, ref);
-        if (ItemStack.isEmpty(held) || !EterniaModConstants.PACKAGING_WAND_ID.equals(held.getItemId())) {
+        boolean aiming = !ItemStack.isEmpty(held) && EterniaModConstants.PACKAGING_WAND_ID.equals(held.getItemId())
+            && player.getPageManager().getCustomPage() == null && PropPlacementSessions.get(playerUuid) == null;
+        PackagingWandHud.setVisible(player, playerRef, aiming);
+        if (!aiming) {
             if (tickCounters.remove(playerUuid) != null) {
                 var world = store.getExternalData().getWorld();
                 world.execute(() -> PropPackHighlight.clear(world, playerUuid));
