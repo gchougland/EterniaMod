@@ -176,7 +176,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         int start = Math.min(page * pageSize, rows.size());
         int end = Math.min(start + pageSize, rows.size());
         String footer = busy ? "Working…" : status;
-        if ((footer.isEmpty() || (section == Section.QUESTS && !busy)) && pending == null && !commandsMode() && !petMenu() && view.season == null
+        if (section == Section.GREETER && pending == null && footer.isEmpty() && end > start) {
+            footer = "Scroll for more tips. Talk to Prowl and choose Getting started to read them again.";
+        } else if ((footer.isEmpty() || (section == Section.QUESTS && !busy)) && pending == null && !commandsMode() && !petMenu() && view.season == null
             && !(searchable && !collectionSearch.isEmpty()) && end > start) {
             footer = (footer.isEmpty() ? "" : footer + "  ") + "Showing " + (start + 1) + " to " + end + " of " + rows.size();
         }
@@ -236,6 +238,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             if (rowAction && !row.route.isEmpty()) bind(events, selector + " #RowAction", row.route);
         }
         String[] labels = pending == null ? view.fields : new String[] {"", "", ""};
+        if (section == Section.GREETER) commands.set("#FeaturePanel.Visible", false);
         boolean hasFields=Arrays.stream(labels).anyMatch(label->!label.isEmpty());commands.set("#Fields.Visible",hasFields);
         if(!Set.of("ServicesMail","ServicesRoster").contains(layout()))commands.setObject("#Fields.Anchor",UiAnchors.heightWithBottom(hasFields?(int)Arrays.stream(labels).filter(label->!label.isEmpty()).count()*50:0,10));
         if(section==Section.MAIL){commands.set("#Reader.Visible",!hasFields);commands.set("#Document.Text",pending==null?view.document:pending.explanation);commands.setObject("#Document.Anchor",UiAnchors.heightWithRight(Math.max(250,UiPresentation.wrappedHeight(view.document,820,25)),12));}
