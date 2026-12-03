@@ -353,24 +353,27 @@ public final class MailboxPage extends EterniaInteractiveCustomUIPage<MailboxPag
             if (stale(ref, version)) return;
             if (error != null) { finish(error, null); return; }
             var ids = new ArrayList<String>();
+            long next = ++generation;
+            String receipt = "native:mail:" + UUID.randomUUID();
+            CompletableFuture<Void> deposits = CompletableFuture.completedFuture(null);
             for (var pick : parcel) {
-                if (pick.kind == Kind.STORE) { ids.add(pick.escrowId); continue; }
-                try { ids.add(EterniaModPlugin.get().getItemEscrow().depositSlot(ref, store, playerRef, pick.section, pick.slot, pick.itemId, pick.quantity)); }
-                catch (RuntimeException failure) {
-                    boolean moved = ids.size() > parcel.stream().filter(p -> p.kind == Kind.STORE).count();
-                    busy = false; picks.clear(); selected = -1;
-                    status = message(failure) + (moved ? " Items already taken from your bag are safe in market storage." : "");
-                    work(this::load, loaded -> snapshot = loaded, status); return;
-                }
+                deposits = deposits.thenComposeAsync(ignored -> {
+                    if (stale(ref,next)) throw new IllegalStateException("The mailbox closed.");
+                    if (pick.kind == Kind.STORE) {
+                        ids.add(pick.escrowId);
+                        return CompletableFuture.completedFuture(null);
+                    }
+                    return EterniaModPlugin.get().getItemEscrow().depositSlot(ref,store,playerRef,pick.section,
+                        pick.slot,pick.itemId,pick.quantity).thenAccept(ids::add);
+                },world);
             }
-            long next = ++generation; String receipt = "native:mail:" + UUID.randomUUID();
-            CompletableFuture.runAsync(() -> services.mail().send(actor, recipient, title, text, ids, receipt), registration.executor)
+            deposits.thenRunAsync(() -> services.mail().send(actor,recipient,title,text,ids,receipt),registration.executor)
                 .whenComplete((ignored, sendError) -> world.execute(() -> {
                     if (stale(ref, next)) return;
                     picks.clear(); selected = -1;
                     if (sendError != null) {
                         boolean fromBag = parcel.stream().anyMatch(p -> p.kind == Kind.BAG);
-                        busy = false; status = "The letter could not be sent: " + message(sendError) + (fromBag ? " The items from your bag are safe in market storage." : "");
+                        busy = false; status = "The letter could not be sent: " + message(sendError) + (fromBag ? " Any items already taken from your bag are in market storage." : "");
                         work(this::load, loaded -> snapshot = loaded, status); return;
                     }
                     to = subject = body = ""; view = View.LETTERS;

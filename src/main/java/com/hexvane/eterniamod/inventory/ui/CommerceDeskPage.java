@@ -117,7 +117,17 @@ public final class CommerceDeskPage extends EterniaInteractiveCustomUIPage<Comme
             busy=true;generation++;rebuild();
             try{
                 String notice;
-                if(route.equals("deposit")){plugin.getItemEscrow().depositHand(ref,store,playerRef);notice="Held stack saved. It can now be listed, mailed, traded, or withdrawn.";}
+                if(route.equals("deposit")){
+                    long version = generation;
+                    plugin.getItemEscrow().depositHand(ref,store,playerRef).whenCompleteAsync((escrow,failure) -> {
+                        if (!current(ref,store) || generation != version) return;
+                        busy = false;
+                        if (failure != null) { notice(failure); return; }
+                        receiptSignature = "";
+                        refresh(ref,store,"Held stack saved. It can now be listed, mailed, traded, or withdrawn.");
+                    },store.getExternalData().getWorld());
+                    return;
+                }
                 else {boolean delivered=plugin.getItemEscrow().claim(ref,store,playerRef,route.substring(9));notice=delivered?"Items delivered to your inventory.":"Make room in your inventory; the delivery remains saved.";}
                 receiptSignature="";busy=false;refresh(ref,store,notice);
             }catch(RuntimeException failure){busy=false;notice(failure);}return;

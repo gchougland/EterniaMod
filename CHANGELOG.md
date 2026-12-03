@@ -24,6 +24,8 @@
 
 - Adventure crop harvests now give you the crop while your quest credit is saved in the background.
 
+- Storing items and attaching them to mail now lets the world keep running while your deposit is saved.
+
 - Use the terrain brush in your Home menu to raise or lower a patch of soil on your plot.
 
 - Paint a garden path anywhere inside your plot, even before placing a house. A single click can pave a small patch.

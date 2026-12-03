@@ -20,6 +20,7 @@ import com.hexvane.eterniamod.runtime.WorkerPools;
 /** World-thread native item custody. Database acknowledgements follow the forced inventory+receipt save. */
 public final class NativeItemEscrow {
     private final EterniaModPlugin plugin;
+    private final Set<UUID> depositing = ConcurrentHashMap.newKeySet();
     private final Map<UUID,Object> recoveredSessions=new ConcurrentHashMap<>();
     public NativeItemEscrow(EterniaModPlugin plugin){this.plugin=plugin;}
     /** The parts of a player's inventory items can be taken from. */
@@ -28,7 +29,7 @@ public final class NativeItemEscrow {
     /** A stack in the player's inventory, as offered for mail. */
     public record BagStack(Section section,short slot,String itemId,int quantity,boolean sendable) {}
 
-    public String depositHand(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player) {
+    public CompletableFuture<String> depositHand(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player) {
         var hotbar=store.getComponent(ref,InventoryComponent.Hotbar.getComponentType());
         if(hotbar==null)throw new IllegalStateException("Hotbar unavailable");
         short slot=hotbar.getActiveSlot();ItemStack item=hotbar.getInventory().getItemStack(slot);
@@ -40,8 +41,8 @@ public final class NativeItemEscrow {
      * Moves {@code quantity} of the stack in one inventory slot into the player's saved market storage and returns its
      * escrow id. The slot must still hold {@code expectedItemId}; nothing moves if it changed. World thread.
      */
-    public String depositSlot(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,Section section,short slot,String expectedItemId,int quantity) {
-        requireReady(ref,store,player);
+    public CompletableFuture<String> depositSlot(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,Section section,short slot,String expectedItemId,int quantity) {
+        requireSession(ref,store,player);
         var container=container(ref,store,section);
         if(container==null||slot<0||slot>=container.getCapacity())throw new IllegalStateException("That inventory slot is unavailable.");
         ItemStack item=container.getItemStack(slot);
@@ -50,19 +51,65 @@ public final class NativeItemEscrow {
         BsonDocument encoded=ItemStack.CODEC.encode(item.withQuantity(quantity),new ExtraInfo());
         if(!sendable(item))throw new IllegalArgumentException("Account-bound housing and collection tokens cannot be traded.");
         if(!encoded.equals(ItemStack.CODEC.encode(ItemStack.CODEC.decode(encoded,new ExtraInfo()),new ExtraInfo())))throw new IllegalStateException("This item cannot be transferred without losing metadata.");
-        String source=UUID.randomUUID().toString();
-        var escrow=plugin.getServices().escrow().prepareDeposit(Owner.player(player.getUuid()),new EscrowService.Item(item.getItemId(),quantity,Base64.getEncoder().encodeToString(encoded.toJson().getBytes(StandardCharsets.UTF_8)),true),"native:"+source);
-        var receipts=receipts(ref,store);String operation="deposit."+escrow.id();receipts.beginMutation(operation);
-        final boolean removed;
-        try {removed=container.removeItemStackFromSlot(slot,item,quantity,true,true).succeeded();}
-        catch(RuntimeException failure){quarantine(player,operation,failure);disconnect(player);throw failure;}
-        if(!removed){receipts.mutationResolved();throw new IllegalStateException("Your inventory changed. Nothing was sent.");}
+        var world = store.getExternalData().getWorld();
+        UUID actor = player.getUuid();
+        Owner owner = Owner.player(actor);
+        String source = UUID.randomUUID().toString();
+        var payload = new EscrowService.Item(expectedItemId, quantity,
+            Base64.getEncoder().encodeToString(encoded.toJson().getBytes(StandardCharsets.UTF_8)), true);
+        var services = plugin.getServices();
+        long revision = receipts(ref,store).revision();
+        var worker = RECOVERY.get();
+        if (!depositing.add(actor)) throw new IllegalStateException("Wait for your current item transfer to finish.");
         try {
-            receipts.values().put(operation,new BsonString(source));receipts.mutationResolved();
-            save(ref,store,player);
-            plugin.getServices().escrow().acknowledgeNativeRemoval(escrow.id(),source);
-            receipts.values().remove(operation);return escrow.id();
-        }catch(RuntimeException failure){disconnect(player);throw failure;}
+            return CompletableFuture.supplyAsync(() -> services.batch(() -> {
+                services.escrow().verifyNativeInventoryCheckpoint(owner, revision);
+                return services.escrow().prepareDeposit(owner, payload, "native:"+source);
+            }), worker).thenComposeAsync(escrow -> {
+                requireSession(ref,store,player);
+                var markers = receipts(ref,store);
+                var current = container(ref,store,section);
+                if (markers.revision() != revision || current != container || !item.equals(current.getItemStack(slot)))
+                    throw new IllegalStateException("Your inventory changed. Nothing was sent.");
+                String operation = "deposit."+escrow.id();
+                markers.beginMutation(operation);
+                boolean removed;
+                try {
+                    removed = current.removeItemStackFromSlot(slot,item,quantity,true,true).succeeded();
+                } catch (RuntimeException uncertain) {
+                    disconnect(player);
+                    return CompletableFuture.<String>supplyAsync(() -> {
+                        quarantine(player,operation,uncertain);
+                        throw uncertain;
+                    }, worker);
+                }
+                markers.mutationResolved();
+                if (!removed) throw new IllegalStateException("Your inventory changed. Nothing was sent.");
+                markers.values().put(operation,new BsonString(source));
+                long savedRevision = markers.revision();
+                CompletableFuture<Void> saved;
+                try {
+                    saved = store.getComponent(ref,Player.getComponentType()).saveConfig(world,
+                        NativeInventorySnapshot.forImmediateSave(ref,store),true);
+                } catch (RuntimeException failure) {
+                    disconnect(player);
+                    throw failure;
+                }
+                return saved.copy().orTimeout(15,TimeUnit.SECONDS).thenApplyAsync(ignored -> services.batch(() -> {
+                    services.escrow().acknowledgeNativeInventoryCheckpoint(owner,savedRevision);
+                    services.escrow().acknowledgeNativeRemoval(escrow.id(),source);
+                    return escrow.id();
+                }),worker).whenComplete((id,failure) -> {
+                    if (failure != null) disconnect(player);
+                }).thenApplyAsync(id -> {
+                    if (ref.isValid() && ref.equals(player.getReference())) markers.values().remove(operation);
+                    return id;
+                },world);
+            },world).whenComplete((id,failure) -> depositing.remove(actor));
+        } catch (RuntimeException rejected) {
+            depositing.remove(actor);
+            throw rejected;
+        }
     }
 
     /** True when a stack may leave its owner: not an Eternia token and not bound to the account. */
@@ -199,13 +246,19 @@ public final class NativeItemEscrow {
     }
     public void forgetSession(PlayerRef player){recoveredSessions.remove(player.getUuid(),player.getPacketHandler());}
     private void requireReady(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player) {
+        if (depositing.contains(player.getUuid())) throw new IllegalStateException("Wait for your current item transfer to finish.");
+        requireSession(ref,store,player);
+        plugin.getServices().escrow().verifyNativeInventoryCheckpoint(Owner.player(player.getUuid()),receipts(ref,store).revision());
+    }
+    private void requireSession(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player) {
         store.assertThread();requireStorage();
-        if(!ref.isValid()||recoveredSessions.get(player.getUuid())!=player.getPacketHandler())throw new IllegalStateException("Your inventory is still being recovered. Reconnect if this persists.");
+        if(!ref.isValid() || !ref.equals(player.getReference()) || !player.getPacketHandler().stillActive()
+            || recoveredSessions.get(player.getUuid())!=player.getPacketHandler())
+            throw new IllegalStateException("Your inventory is still being recovered. Reconnect if this persists.");
         var actual=store.getComponent(ref,PlayerRef.getComponentType());
         if(actual==null||!actual.getUuid().equals(player.getUuid()))throw new IllegalStateException("Inventory player identity changed");
         if(!store.getExternalData().getWorld().getWorldConfig().isSavingPlayers())throw new IllegalStateException("Item transfers require a world that saves player inventory");
         if(Universe.get().isSavingLocked())throw new IllegalStateException("A server backup is in progress. Try the transfer again shortly.");
-        plugin.getServices().escrow().verifyNativeInventoryCheckpoint(Owner.player(player.getUuid()),receipts(ref,store).revision());
     }
     private static void requireStorage(){if(Universe.get().getPlayerStorage().getClass()!=DiskPlayerStorageProvider.DiskPlayerStorage.class)throw new IllegalStateException("This player storage provider has not been verified for native item custody");}
     private void quarantine(PlayerRef player,String operation,RuntimeException failure) {
