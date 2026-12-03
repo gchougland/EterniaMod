@@ -364,8 +364,10 @@ public final class NativePlacementTransactions {
             requireActive(plugin, plot);
             UUID target = requested.equals(plot.getPlotId()) ? house(plugin, plot) : requested;
             var item = services.provenance().find(target).orElseThrow(() -> new IllegalStateException("Unproven legacy object cannot be packaged"));
-            if (!item.state().equals("PLACED") || !item.propertyId().equals(plot.getPlotId()))
-                throw new IllegalStateException("Placed object provenance does not match this property");
+            if (!"PLACED".equals(item.state()))
+                throw new IllegalStateException("This object is no longer placed.");
+            if (!plot.getPlotId().equals(item.propertyId()))
+                throw new IllegalStateException("This object is registered to a different plot.");
             if (actor == null) {
                 if (!item.owner().equals(owner(plot))) throw new IllegalStateException("Guild custody pickup requires the authorized actor");
             } else if ("HOUSE".equals(item.nativeData().get("kind"))) {

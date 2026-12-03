@@ -483,7 +483,7 @@ final class StationVisuals {
         }).handleAsync((changed, failure) -> {
             s.busy = false;
             if (failure != null) {
-                plugin.getLogger().atWarning().withCause(failure).log("Could not rebuild station %s",s.id());
+                plugin.getLogger().atWarning().withCause(failure).log("Could not rebuild station %s on plot %s in %s",s.id(),snapshot.getPlotId(),world.getName());
                 ProductionFeedback.lookKept(runtime,s,s.row.placed ? "Check the space around your station and try again." : "Place the station again from your Collection.");
                 return false;
             }
