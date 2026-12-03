@@ -23,21 +23,13 @@ $T.@CodexScreen {
 $T.@JournalNavigation #Navigation {}
   $T.@CodexBody {
     $T.@CodexPanel { Anchor: (Width: 420, Right: 24);
-      Label { Anchor: (Height: 20, Bottom: 6); Text: "ESTATE"; Style: $T.@CodexKickerStyle; }
-      Group { Anchor: (Height: 76); LayoutMode: Left;
-        Group { Anchor: (Width: 72, Height: 72, Right: 14); Background: $T.@IconTilePrimarySurface; Padding: (Full: 8); ItemIcon #PjSealItem { Anchor: (Width: 56, Height: 56); } }
-        Label #PjSeals { Anchor: (Right: 12); Text: ""; Style: (FontName: "Secondary", FontSize: 52, TextColor: $T.@Primary, RenderBold: true, VerticalAlignment: Center); }
-        Label #PjSealsWord { FlexWeight: 1; Anchor: (Top: 14); Text: ""; Style: (FontSize: 18, TextColor: $T.@Muted, VerticalAlignment: Center); }
-      }
-      Label #PjSealsNote { Anchor: (Height: 62, Bottom: 10); Text: ""; Style: (...$T.@MutedStyle, FontSize: 14); }
+      Label { Anchor: (Height: 28, Bottom: 6); Text: "Production summary"; Style: $T.@CodexKickerStyle; }
       @StatTile { @StatIcon { ItemIcon #PjStatItem0 { Anchor: (Width: 44, Height: 44); } }
         Group { FlexWeight: 1; LayoutMode: Top; Label #PjStatValue0 { Anchor: (Height: 32); Text: ""; Style: @StatValue; } Label #PjStatLabel0 { Anchor: (Height: 22); Text: ""; Style: @StatLabel; } } }
       @StatTile { @StatIcon { ItemIcon #PjStatItem1 { Anchor: (Width: 44, Height: 44); } }
         Group { FlexWeight: 1; LayoutMode: Top; Label #PjStatValue1 { Anchor: (Height: 32); Text: ""; Style: @StatValue; } Label #PjStatLabel1 { Anchor: (Height: 22); Text: ""; Style: @StatLabel; } } }
       @StatTile { @StatIcon { ItemIcon #PjStatItem2 { Anchor: (Width: 44, Height: 44); } }
         Group { FlexWeight: 1; LayoutMode: Top; Label #PjStatValue2 { Anchor: (Height: 32); Text: ""; Style: @StatValue; } Label #PjStatLabel2 { Anchor: (Height: 22); Text: ""; Style: @StatLabel; } } }
-      Label { Anchor: (Height: 20, Top: 8, Bottom: 6); Text: "ESTATE RANKS"; Style: $T.@CodexKickerStyle; }
-      Group #PjEstate { FlexWeight: 1; LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle; }
     }
     $T.@CodexPanel { FlexWeight: 1; Anchor: (Right: 24);
       Group { Anchor: (Height: 64, Bottom: 14); LayoutMode: Left;

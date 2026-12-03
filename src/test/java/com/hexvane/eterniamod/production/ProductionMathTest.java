@@ -14,6 +14,20 @@ class ProductionMathTest {
     private static final ProductionRules R = ProductionRules.DEFAULT;
     private static final Profession MINER = Profession.load(ProductionMathTest.class.getClassLoader(), "Miner");
 
+    @Test void oldEstateBonusesAreRetiredAndDailyOrderProgressSurvives() {
+        var saved = new com.hexvane.eterniamod.persistence.TransactionalStore.Row(ProductionStore.PLOTS,
+            java.util.UUID.randomUUID().toString(), 1, java.util.Map.of("seals", "90", "estate", "10,9,8",
+                "orders", "hand:20:8:1:false;levels:10:10:1:true;", "streak", "3"));
+        var row = ProductionStore.plot(saved);
+        assertEquals(8, row.plot.orders.getFirst().done);
+        assertTrue(row.plot.orders.getLast().complete());
+        var fields = ProductionStore.fields(row);
+        assertFalse(fields.containsKey("seals"));
+        assertFalse(fields.containsKey("estate"));
+        assertEquals(3, row.plot.streak);
+        assertEquals("hand:20.0:8.0;levels:10.0:10.0;", fields.get("orders"));
+    }
+
     @Test void handWorkRechargesOfflineAndUpgradesChangeItsPaceAndYield() {
         long start = 1_000_000L;
         var row = new ProductionStore.StationRow();
@@ -54,7 +68,7 @@ class ProductionMathTest {
         var station = row.progress;
         var farm = Profession.load(getClass().getClassLoader(), "Farmer");
         java.util.Arrays.fill(station.tools, 0, 4, 10);
-        var previous = Professions.mods(R, farm, station, null, 1);
+        var previous = Professions.mods(R, farm, station, 1);
         double previousGain = Double.POSITIVE_INFINITY;
         for (int rank = 10; rank < 15; rank++) {
             double cost = ProductionMath.stationToolCost(R, rank);
@@ -65,7 +79,7 @@ class ProductionMathTest {
             station.purse++;
             assertTrue(ProductionMath.buyTool(R, station, ProductionRules.FORTUNE));
             assertEquals(0, station.purse);
-            var improved = Professions.mods(R, farm, station, null, 1);
+            var improved = Professions.mods(R, farm, station, 1);
             assertTrue(improved.pace < previous.pace && improved.pace > 0.25);
             assertTrue(improved.cap > previous.cap && improved.luck > previous.luck);
             assertTrue(improved.harvestWorth > previous.harvestWorth);
@@ -174,8 +188,7 @@ class ProductionMathTest {
         var plot = new ProductionStore.PlotRow();
         plot.id = java.util.UUID.randomUUID();
         plot.plot.roles = "0:0=HOUSE";
-        plot.plot.seals = 7;
-        plot.plot.estate[0] = 2;
+        plot.plot.streak = 7;
         scores.save(plot);
         var mine = new ProductionStore.StationRow();
         mine.id = java.util.UUID.randomUUID();
@@ -211,14 +224,13 @@ class ProductionMathTest {
         assertTrue(scores.leaderboards().get("miner").isEmpty());
         var estate = scores.plots().getFirst().plot;
         assertEquals(plot.plot.roles, estate.roles);
-        assertEquals(0, estate.estate[0]);
-        assertEquals(0, estate.seals);
+        assertEquals(0, estate.streak);
         database.transaction(tx -> {
             var archived = tx.find("production_station_archive", "1/" + mine.id).orElseThrow();
             assertEquals("600.0", archived.value("lifetime"));
             assertEquals("12", archived.value("oreRank1"));
             assertEquals("85.0", archived.value("oreValue1"));
-            assertEquals("7", tx.find("production_plot_archive", "1/" + plot.id).orElseThrow().value("seals"));
+            assertEquals("7", tx.find("production_plot_archive", "1/" + plot.id).orElseThrow().value("streak"));
             return null;
         });
         fresh.progress.lifetime = 23;
@@ -239,16 +251,16 @@ class ProductionMathTest {
         scores.save(mine);
         var plot = new ProductionStore.PlotRow();
         plot.id = java.util.UUID.randomUUID();
-        plot.plot.seals = 3;
+        plot.plot.streak = 3;
         scores.save(plot);
-        database.transaction(tx -> tx.save("production_plot_archive", "1/" + plot.id, 0, java.util.Map.of("seals","8")));
+        database.transaction(tx -> tx.save("production_plot_archive", "1/" + plot.id, 0, java.util.Map.of("streak","8")));
         org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, () -> ProductionStore.startSeason(services, 2));
         assertEquals(9, scores.stations().getFirst().progress.level);
-        assertEquals(3, scores.plots().getFirst().plot.seals);
+        assertEquals(3, scores.plots().getFirst().plot.streak);
         database.transaction(tx -> {
             assertTrue(tx.scan("production_station_archive").isEmpty());
             assertTrue(tx.scan("production_season").isEmpty());
-            assertEquals("8", tx.find("production_plot_archive", "1/" + plot.id).orElseThrow().value("seals"));
+            assertEquals("8", tx.find("production_plot_archive", "1/" + plot.id).orElseThrow().value("streak"));
             return null;
         });
     }
@@ -399,7 +411,7 @@ class ProductionMathTest {
         }
         var s = new StationProgress();
         for (var card : MINER.cards()) s.talents.add(card.id());
-        assertNotNull(Professions.mods(R, MINER, s, new int[3], 1));
+        assertNotNull(Professions.mods(R, MINER, s, 1));
     }
 
     @Test
@@ -533,9 +545,9 @@ class ProductionMathTest {
     void threeCardsOfAPathGiveItsSet() {
         var s = new StationProgress();
         s.talents.addAll(java.util.List.of("wide_tunnels", "deep_carts"));
-        double two = Professions.mods(R, MINER, s, null, 1).cap;
+        double two = Professions.mods(R, MINER, s, 1).cap;
         s.talents.add("sturdy_props");
-        assertEquals(two * 1.5, Professions.mods(R, MINER, s, null, 1).cap, 1e-9);
+        assertEquals(two * 1.5, Professions.mods(R, MINER, s, 1).cap, 1e-9);
     }
 
     @Test
@@ -551,15 +563,13 @@ class ProductionMathTest {
     }
 
     @Test
-    void ordersPaySealsOnce() {
+    void ordersCompleteOnce() {
         var plot = new PlotProduction();
         plot.dealOrders(10, 100);
         assertEquals(3, plot.orders.size());
-        assertEquals(2, plot.progress("collect", 1e9));
+        assertEquals(1, plot.progress("collect", 1e9));
         assertEquals(0, plot.progress("collect", 1e9));
-        assertEquals(2, plot.seals);
-        assertTrue(plot.buyEstate(0));
-        assertEquals(1, plot.seals);
+        assertTrue(plot.orders.getFirst().complete());
     }
 
     @Test

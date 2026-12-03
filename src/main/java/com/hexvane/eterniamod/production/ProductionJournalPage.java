@@ -29,12 +29,6 @@ import java.util.List;
 public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<ProductionJournalPage.Data> {
     /** Width of a station row's stockpile bar. */
     private static final int BAR = 440;
-    private static final String[] PATH_NAMES = {"Bounty", "Fortune", "Vigor"};
-    private static final String[] PATH_ITEMS = {"Furniture_Village_Crate", "Ore_Gold", "Tool_Pickaxe_Copper"};
-    private static final String[] ESTATE_TEXT = {
-        "Every station makes 5% more and holds 10% more with each rank.",
-        "Rare finds and golden moments come more often with each rank.",
-        "Each rank earns 10% more goods when you work by hand."};
     private final ProductionRuntime runtime;
     /** The stations shown, in the order of their rows. Live updates use the same row order. */
     private List<Station> stations = List.of();
@@ -91,8 +85,6 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
             plain(c, "#PjStations", 0, "Deco_Bucket", "No station is working yet",
                 "Every player gets a Mine Shaft. Add your free production hexagon on the Claim Map, stand on it, then open Production stations in Home to place it.");
         }
-        // Estate ranks and orders are rows too; their texts are filled by numbers().
-        for (int i = 0; i < 3; i++) c.append("#PjEstate", "EterniaMod/ProductionRow.ui");
         var estate = estate();
         int orders = estate == null ? 0 : orderCount(estate);
         for (int i = 0; i < Math.max(1, orders); i++) c.append("#PjOrders", "EterniaMod/ProductionRow.ui");
@@ -183,33 +175,24 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         c.set("#PjHint.TextSpans", Message.raw(stations.isEmpty() ? "" : "Stations work while you are online anywhere in Eternia. Collecting means a walk to the crate."));
 
         var plot = stations.isEmpty() ? null : runtime.plot(stations.getFirst().row.plot);
-        int seals = 0, streak = 0, energy = stations.stream().mapToInt(runtime::energyLeft).sum();
-        int[] ranks = new int[3];
+        int streak = 0, energy = stations.stream().mapToInt(runtime::energyLeft).sum();
         var orders = new ArrayList<String[]>();
         if (plot != null) synchronized (plot) {
             var estate = plot.plot();
-            seals = estate.seals;
             streak = estate.streak;
-            ranks = estate.estate.clone();
             Station first = stations.getFirst();
             Profession p = runtime.profession(first);
             int tier;
             synchronized (first) { tier = ProductionMath.tier(r, first.row.progress.level); }
             for (var order : estate.orders) orders.add(new String[] {
                 switch (order.kind) { case "collect" -> p.good(tier).item(); case "golden" -> "Ingredient_Bar_Gold"; case "levels" -> p.upgradeItem(tier); default -> "Tool_Pickaxe_Copper"; },
-                (order.paid ? "Done: " : "") + PlotProduction.orderText(order, p.unit()),
-                ProductionMath.format(Math.min(order.done, order.goal)) + " of " + ProductionMath.format(order.goal)
-                    + (order.paid ? "   Paid " : "   Pays ") + order.seals + (order.seals == 1 ? " Seal" : " Seals")});
+                (order.complete() ? "Done: " : "") + PlotProduction.orderText(order, p.unit()),
+                ProductionMath.format(Math.min(order.done, order.goal)) + " of " + ProductionMath.format(order.goal)});
         }
-        c.set("#PjSealItem.ItemId", "Ingredient_Bar_Gold");
-        c.set("#PjSeals.TextSpans", Message.raw(Integer.toString(seals)));
-        c.set("#PjSealsWord.TextSpans", Message.raw(seals == 1 ? "Seal" : "Seals"));
-        c.set("#PjSealsNote.TextSpans", Message.raw("Seals come from milestones, orders and Renown. Spend them at any station's signboard, on the Estate tab."));
         stat(c, 0, "Ingredient_Bar_Gold", streak > 0 ? "Day " + streak : "No streak", "Daily streak +" + Math.round(r.streakStep() * Math.min(streak, r.streakDays()) * 100) + "%");
         stat(c, 1, "Tool_Pickaxe_Copper", Integer.toString(energy), "Available hand work energy");
         stat(c, 2, "Deco_Lantern", findsTotal == 0 ? "None yet" : finds + " of " + findsTotal, "Rare finds");
-        for (int i = 0; i < 3; i++) plain(c, "#PjEstate", i, PATH_ITEMS[i], PATH_NAMES[i] + "   rank " + ranks[i] + " of " + PlotProduction.ESTATE_RANKS, ESTATE_TEXT[i]);
-        c.set("#PjOrdersNote.TextSpans", Message.raw(plot == null ? "Orders start once a station is placed." : "Small jobs for today. Each one pays Seals for your Estate."));
+        c.set("#PjOrdersNote.TextSpans", Message.raw(plot == null ? "Orders start once a station is placed." : "New orders arrive every day."));
         for (int i = 0; i < shownOrders; i++) {
             if (i < orders.size()) plain(c, "#PjOrders", i, orders.get(i)[0], orders.get(i)[1], orders.get(i)[2]);
             else plain(c, "#PjOrders", i, "", plot == null ? "Nothing yet" : "No orders today", plot == null ? "Place a station to get your first orders." : "New orders come tomorrow.");

@@ -197,7 +197,7 @@ $T.@CodexScreen {
         $T.@SecondaryTextButton #TabTalents { FlexWeight: 1; Anchor: (Height: 44, Right: 6); Text: "Talents"; }
         $T.@SecondaryTextButton #TabAlbum { FlexWeight: 1; Anchor: (Height: 44, Right: 6); Text: "Album"; }
         $T.@SecondaryTextButton #TabOrders { FlexWeight: 1; Anchor: (Height: 44, Right: 6); Text: "Orders"; }
-        $T.@SecondaryTextButton #TabEstate { FlexWeight: 1; Anchor: (Height: 44); Text: "Estate"; }
+        $T.@SecondaryTextButton #TabEstate { FlexWeight: 1; Anchor: (Height: 44); Text: "Renown"; }
       }
       Label #TabTitle { Anchor: (Height: 30); Text: ""; Style: (...$T.@SubtitleStyle, FontSize: 20); }
       Label #TabNote { Anchor: (Height: 44, Bottom: 8); Text: ""; Style: (...$T.@MutedStyle, FontSize: 14); }

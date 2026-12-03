@@ -48,7 +48,7 @@ class HarvestDayTest {
             s.talents.add(card.id());
             assertFalse(card.effects().containsKey("veinChance") || card.effects().containsKey("veinCycles"), card.id());
         }
-        Mods all = Professions.mods(R, FARMER, s, new int[3], 1);
+        Mods all = Professions.mods(R, FARMER, s, 1);
         assertNotNull(all);
         assertTrue(ProductionMath.harvestEvery(R, all) >= 2);
         // A pit-less station never picks a shallow twin, at any height.
@@ -140,12 +140,12 @@ class HarvestDayTest {
     void theScarecrowMakesHarvestDayRicher() {
         var s = roomy();
         s.tools[ProductionRules.FORTUNE] = 10;
-        Mods m = Professions.mods(R, FARMER, s, null, 1);
+        Mods m = Professions.mods(R, FARMER, s, 1);
         assertEquals(R.harvestWorth() + 2, ProductionMath.harvestWorth(R, m), 1e-9);
         // The Miner's lantern does not touch Harvest Day.
         var mine = new StationProgress();
         mine.tools[ProductionRules.FORTUNE] = 10;
-        assertEquals(0, Professions.mods(R, MINER, mine, null, 1).harvestWorth, 1e-9);
+        assertEquals(0, Professions.mods(R, MINER, mine, 1).harvestWorth, 1e-9);
     }
 
     @Test

@@ -154,7 +154,7 @@ final class ProductionActions {
                 ProductionHud.banner(player, fresh ? "NEW RARE FIND" : "RARE FIND", find.name(), 3.5);
             });
         }
-        String note = notes(haul, collected.streak(), collected.sealsPaid());
+        String note = notes(haul, collected.streak(), collected.ordersCompleted());
         later(runtime, world, player, ref, at + 350, () -> {
             ProductionHud.haul(player, "+" + ProductionMath.format(haul.amount()), note, ProductionMath.haulWord(haul), 4);
             sound(player, haul.record() || haul.fill() >= 0.9 ? "SFX_Discovery_Z1_Medium" : "SFX_Discovery_Z1_Short");
@@ -165,12 +165,12 @@ final class ProductionActions {
         });
     }
 
-    private static String notes(Haul haul, int streak, int seals) {
+    private static String notes(Haul haul, int streak, int completed) {
         var parts = new java.util.ArrayList<String>();
         if (haul.fullCart() >= 0.005) parts.add("Full Cart +" + Math.round(haul.fullCart() * 100) + "%");
         if (haul.streak() > 0) parts.add("Day " + streak + " streak +" + Math.round(haul.streak() * 100) + "%");
         if (haul.doubled()) parts.add("First collect doubled");
-        if (seals > 0) parts.add("Order done, +" + seals + (seals == 1 ? " Seal" : " Seals"));
+        if (completed > 0) parts.add("Order complete");
         return String.join("   ", parts);
     }
 

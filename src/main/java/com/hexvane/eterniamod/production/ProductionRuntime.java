@@ -202,8 +202,7 @@ public final class ProductionRuntime implements AutoCloseable {
     }
 
     public Mods mods(Station s) {
-        PlotState plot = s.row.plot == null ? null : plot(s.row.plot);
-        return Professions.mods(rules, profession(s), s.row.progress, plot == null ? null : plot.row.plot.estate,
+        return Professions.mods(rules, profession(s), s.row.progress,
             1 + s.row.progress.pressesOn(today()) / 100.0);
     }
 
@@ -347,32 +346,31 @@ public final class ProductionRuntime implements AutoCloseable {
         for (var entry : byPlot.entrySet()) {
             PlotState plot = plot(entry.getKey());
             synchronized (plot) {
-                if (plot.goldenIn <= 0) plot.goldenIn = nextGolden(plot);
+                if (plot.goldenIn <= 0) plot.goldenIn = nextGolden();
                 if (entry.getValue().stream().anyMatch(s -> s.golden > 0)) continue;
                 plot.goldenIn -= seconds;
                 if (plot.goldenIn > 0) continue;
-                plot.goldenIn = nextGolden(plot);
+                plot.goldenIn = nextGolden();
             }
             Station lucky = entry.getValue().get(random.nextInt(entry.getValue().size()));
             if (visuals.playersNear(lucky)) lucky.golden = rules.goldenWindowSeconds();
         }
     }
 
-    private double nextGolden(PlotState plot) {
-        double quicker = 1 - 0.04 * plot.row.plot.estate[1];
-        return (rules.goldenMinSeconds() + random.nextDouble() * (rules.goldenMaxSeconds() - rules.goldenMinSeconds())) * quicker;
+    private double nextGolden() {
+        return rules.goldenMinSeconds() + random.nextDouble() * (rules.goldenMaxSeconds() - rules.goldenMinSeconds());
     }
 
     // ---- what players do (world thread) ----
 
-    public record Collected(Haul haul, int streak, int sealsPaid) {}
+    public record Collected(Haul haul, int streak, int ordersCompleted) {}
 
     public Collected collect(Station s) { return collect(s, -1); }
 
     Collected collect(Station s, int ore) {
         PlotState plot = plot(s.row.plot);
         boolean first;
-        int streak, seals;
+        int streak, completed;
         Haul haul;
         synchronized (plot) {
             synchronized (s) {
@@ -387,12 +385,12 @@ public final class ProductionRuntime implements AutoCloseable {
                 s.dirty = true;
             }
             deal(plot, s);
-            seals = plot.row.plot.progress("collect", haul.amount());
+            completed = plot.row.plot.progress("collect", haul.amount());
             plot.dirty = true;
         }
         save(s);
         save(plot);
-        return new Collected(haul, streak, seals);
+        return new Collected(haul, streak, completed);
     }
 
     /** Hand work pays from the station energy reserve, independently of its daily output boost. */
@@ -446,12 +444,9 @@ public final class ProductionRuntime implements AutoCloseable {
         synchronized (plot) {
             synchronized (s) {
                 int before = ProductionMath.milestonesPassed(rules, s.row.progress.level);
-                int peak = ProductionMath.milestonesPassed(rules, s.row.progress.peakLevel);
                 bought = ProductionMath.buyLevels(rules, s.row.progress, count);
                 if (bought == 0) return new int[] {0, 0};
                 crossed = ProductionMath.milestonesPassed(rules, s.row.progress.level) - before;
-                int newPeak = ProductionMath.milestonesPassed(rules, s.row.progress.peakLevel) - peak;
-                plot.row.plot.seals += Math.max(0, newPeak);
                 s.dirty = true;
             }
             deal(plot, s);
@@ -460,11 +455,6 @@ public final class ProductionRuntime implements AutoCloseable {
         }
         save(s);
         return new int[] {bought, crossed};
-    }
-
-    private void award(Station s, int seals) {
-        PlotState plot = plot(s.row.plot);
-        synchronized (plot) { plot.row.plot.seals += seals; plot.dirty = true; }
     }
 
     boolean upgradeOre(Station s, int index) {
@@ -518,15 +508,7 @@ public final class ProductionRuntime implements AutoCloseable {
     public boolean rebuild(Station s) {
         boolean ok;
         synchronized (s) { ok = ProductionMath.rebuild(rules, s.row.progress); if (ok) s.dirty = true; }
-        if (ok) { award(s, 3); save(s); }
-        return ok;
-    }
-
-    public boolean estate(UUID plotId, int branch) {
-        PlotState plot = plot(plotId);
-        boolean ok;
-        synchronized (plot) { ok = plot.row.plot.buyEstate(branch); if (ok) plot.dirty = true; }
-        if (ok) save(plot);
+        if (ok) save(s);
         return ok;
     }
 

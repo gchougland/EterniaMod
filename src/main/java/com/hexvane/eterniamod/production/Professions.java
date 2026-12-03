@@ -34,11 +34,11 @@ public final class Professions {
     }
 
     /**
-     * Folds tools, talent cards and their set bonuses, the album, Renown and the plot's Estate ranks into one set of
-     * multipliers. {@code estate} is ranks in path order (bounty, fortune, vigor); {@code boost} is any outside boost
+     * Folds tools, talent cards and their set bonuses, the album and Renown into one set of
+     * multipliers. {@code boost} is any outside boost
      * to output (a good pair, feeding), 1 for none.
      */
-    public static Mods mods(ProductionRules r, Profession p, StationProgress s, int[] estate, double boost) {
+    public static Mods mods(ProductionRules r, Profession p, StationProgress s, double boost) {
         var m = new Mods();
         int start = r.startingToolRanks();
         int pace = s.tools[ProductionRules.PACE];
@@ -51,12 +51,7 @@ public final class Professions {
         for (String id : s.talents) { var card = p.card(id); if (card != null) apply(m, card.effects()); }
         for (String path : Profession.PATHS) if (held(p, s, path) >= r.setSize()) apply(m, p.sets().getOrDefault(path, Map.of()));
         m.output *= (1 + r.findBonus() * s.finds.size()) * (1 + r.renownBonus() * s.renown);
-        if (estate != null) {
-            m.output *= 1 + 0.05 * estate[0];
-            m.cap *= 1 + 0.10 * estate[0];
-            m.luck *= 1 + 0.10 * estate[1];
-            m.hand *= 1 + 0.10 * estate[2];
-        }
+
         if (pace > start) {
             // Even a fully talented station approaches the cycle floor gradually.
             m.pace = 0.25 + (m.pace - 0.25) / (1 + r.paceStep() * Math.log1p(pace - start));

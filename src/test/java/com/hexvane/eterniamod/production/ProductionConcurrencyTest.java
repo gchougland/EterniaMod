@@ -172,10 +172,10 @@ class ProductionConcurrencyTest {
                 assertEquals(milestone - 1, reader.get(2, TimeUnit.SECONDS));
             }
             assertArrayEquals(new int[] {1, 1}, upgrade.get(5, TimeUnit.SECONDS));
-            assertEquals(1, plot.plot().seals);
+            assertEquals(3, plot.plot().orders.size());
         }
         assertEquals(milestone, store.stations().getFirst().progress.level);
-        assertEquals(1, store.plots().getFirst().plot.seals);
+        assertEquals(3, store.plots().getFirst().plot.orders.size());
     }
 
     @Test void stalledWorldGetsOneRefreshAndDropsItAtShutdown() {

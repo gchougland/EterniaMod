@@ -32,14 +32,9 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
     static final int BAR = 776;
     private static final String[] PATH_NAMES = {"Bounty", "Fortune", "Vigor"};
     /** Vanilla items that picture the three paths: a full crate, a lump of gold, a pick in hand. */
-    private static final String[] PATH_ITEMS = {"Furniture_Village_Crate", "Ore_Gold", "Tool_Pickaxe_Copper"};
     private static final String[] TOOL_ROLES = {"Loads come up sooner", "More in every load", "A larger stockpile and a higher collection bonus", "Better luck with veins and rare finds"};
     /** The luck tool at a Harvest Day station, where there are no veins. */
     private static final String HARVEST_LUCK_ROLE = "Richer Harvest Days and better luck with rare finds";
-    private static final String[] ESTATE_TEXT = {
-        "Every station makes 5% more and holds 10% more with each rank.",
-        "Rare finds and golden moments come more often with each rank.",
-        "Each rank earns 10% more goods when you work by hand."};
     private final ProductionRuntime runtime;
     private final Station station;
     private final World world;
@@ -162,7 +157,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             c.set("#PurseNote.TextSpans", Message.raw("Earned this season: " + ProductionMath.format(s.lifetime)));
             c.set("#Level.TextSpans", Message.raw(Integer.toString(s.level)));
             c.set("#Renown.TextSpans", Message.raw(s.renown > 0 ? s.renown + " Renown: +" + Math.round(r.renownBonus() * 100 * s.renown) + "% output"
-                : ProductionMath.canRebuild(r, s) ? "Ready to rebuild for Renown. See the Estate tab." : ""));
+                : ProductionMath.canRebuild(r, s) ? "Ready to rebuild for Renown. See the Renown tab." : ""));
             for (int i = 0; i < TIER_ROWS; i++) {
                 boolean exists = i < p.goods().size();
                 c.set("#TierRow" + i + ".Visible", exists);
@@ -263,11 +258,11 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             var plot = runtime.plot(station.row.plot);
             synchronized (plot) {
                 var estate = plot.plot();
-                long open = estate.orders.stream().filter(order -> !order.paid).count();
+                long open = estate.orders.stream().filter(order -> !order.complete()).count();
                 title = "Today's orders";
-                note = "Small jobs for today. Each one pays Seals, which you spend on the Estate tab. New orders come every day.";
-                for (var order : estate.orders) rows.add(Row.plain((order.paid ? "Done: " : "") + PlotProduction.orderText(order, p.unit()),
-                    ProductionMath.format(Math.min(order.done, order.goal)) + " of " + ProductionMath.format(order.goal) + (order.paid ? "   Paid " : "   Pays ") + order.seals + (order.seals == 1 ? " Seal" : " Seals"))
+                note = "New orders arrive every day.";
+                for (var order : estate.orders) rows.add(Row.plain((order.complete() ? "Done: " : "") + PlotProduction.orderText(order, p.unit()),
+                    ProductionMath.format(Math.min(order.done, order.goal)) + " of " + ProductionMath.format(order.goal))
                     .icon(switch (order.kind) { case "collect" -> p.good(ProductionMath.tier(r, s.level)).item(); case "golden" -> "Ingredient_Bar_Gold"; case "levels" -> p.upgradeItem(ProductionMath.tier(r, s.level)); default -> "Tool_Pickaxe_Copper"; }));
                 if (estate.orders.isEmpty()) rows.add(Row.plain("No orders today", "New orders come tomorrow."));
                 else if (open == 0) rows.add(Row.plain("All done for today", "Come back tomorrow for new orders."));
@@ -276,18 +271,8 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                     + usesLeft + " energy. Streak: day " + estate.streak + ".").icon("Tool_Pickaxe_Copper"));
             }
         } else if (tab.equals("Estate")) {
-            var plot = runtime.plot(station.row.plot);
-            synchronized (plot) {
-                var estate = plot.plot();
-                title = "Estate   " + estate.seals + (estate.seals == 1 ? " Seal to spend" : " Seals to spend");
-                note = "Lasting upgrades for every station on your plot, bought with Seals. Earn Seals from orders, milestones and Renown.";
-                for (int i = 0; i < 3; i++) {
-                    int rank = estate.estate[i];
-                    boolean maxed = rank >= PlotProduction.ESTATE_RANKS;
-                    int cost = PlotProduction.estateCost(rank);
-                    rows.add(new Row(PATH_NAMES[i] + "   rank " + rank + " of " + PlotProduction.ESTATE_RANKS, ESTATE_TEXT[i], maxed ? "Max" : cost + (cost == 1 ? " Seal" : " Seals"), "Estate:" + i, !maxed && estate.seals >= cost).icon(PATH_ITEMS[i]));
-                }
-            }
+            title = "Renown";
+            note = "Rebuild this station to earn a lasting production boost.";
             if (ProductionMath.canRebuild(r, s)) rows.add(new Row("Rebuild for Renown", "Back to level 1 for a star worth +" + Math.round(r.renownBonus() * 100)
                 + "% output for good. Tools, talents and the album stay.", "Rebuild", "Rebuild", true).icon("Ingredient_Bar_Gold"));
             else rows.add(Row.plain("Renown", "From level " + r.renownLevel() + " the station can be rebuilt from level 1 for a lasting star.").icon("Ingredient_Bar_Gold"));
@@ -411,8 +396,6 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             if (ProductionTalentPage.owed(runtime, station)) { ProductionTalentPage.open(runtime, ref, store, playerRef, station); return; }
         } else if (action.equals("Reshuffle")) {
             runtime.reshuffle(station);
-        } else if (action.startsWith("Estate:")) {
-            if (runtime.estate(station.row.plot, Integer.parseInt(action.substring(7)))) ProductionActions.note(playerRef, 10);
         } else if (action.equals("Rebuild")) {
             if (runtime.rebuild(station)) {
                 ProductionActions.sound(playerRef, "SFX_Discovery_Z1_Medium");

@@ -20,6 +20,8 @@
 
 ### Changed
 
+- Retired Seals and plot wide Estate bonuses. Production upgrades now belong to each station.
+
 - In newly built towns, the six central desk attendants stand closer to their counters. Bramble stands on a wooden platform with a step.
 
 - Check Track quest beside each season quest you want to see on screen. You can follow several at once. Use Show quests on screen to hide or restore the tracker.

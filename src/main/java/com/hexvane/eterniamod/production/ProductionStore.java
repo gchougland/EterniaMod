@@ -329,12 +329,11 @@ public final class ProductionStore {
     static Map<String, String> fields(PlotRow r) {
         var p = r.plot;
         var f = new TreeMap<String, String>();
-        f.put("seals", Integer.toString(p.seals)); f.put("estate", p.estate[0] + "," + p.estate[1] + "," + p.estate[2]);
         f.put("streak", Integer.toString(p.streak)); f.put("collectDay", Long.toString(p.lastCollectDay));
         f.put("ordersDay", Long.toString(p.ordersDay)); f.put("golden", Integer.toString(p.goldenCaught));
         f.put("roles", p.roles);
         var orders = new StringBuilder();
-        for (var o : p.orders) orders.append(o.kind).append(':').append(o.goal).append(':').append(o.done).append(':').append(o.seals).append(':').append(o.paid).append(';');
+        for (var o : p.orders) orders.append(o.kind).append(':').append(o.goal).append(':').append(o.done).append(';');
         f.put("orders", orders.toString());
         return f;
     }
@@ -344,18 +343,16 @@ public final class ProductionStore {
         var p = r.plot;
         r.id = UUID.fromString(row.key());
         r.revision = row.revision();
-        p.seals = (int) number(row, "seals", 0);
-        String[] estate = row.value("estate").split(",");
-        for (int i = 0; i < 3 && i < estate.length; i++) if (!estate[i].isEmpty()) p.estate[i] = Integer.parseInt(estate[i]);
         p.streak = (int) number(row, "streak", 0); p.lastCollectDay = number(row, "collectDay", 0);
         p.ordersDay = number(row, "ordersDay", 0); p.goldenCaught = (int) number(row, "golden", 0);
         p.roles = row.value("roles");
         for (String part : row.value("orders").split(";")) {
             String[] o = part.split(":");
-            if (o.length != 5) continue;
-            var order = new PlotProduction.Order(o[0], Double.parseDouble(o[1]), Integer.parseInt(o[3]));
+            if (o.length != 3 && o.length != 5) continue;
+            var order = new PlotProduction.Order(o[0], Double.parseDouble(o[1]));
             if (order.kind.equals("hand")) order.goal = Math.min(order.goal, ProductionRules.DEFAULT.dailyEnergy());
-            order.done = Double.parseDouble(o[2]); order.paid = Boolean.parseBoolean(o[4]);
+            // Legacy orders also stored the Seal reward and whether it had been paid.
+            order.done = o.length == 5 && Boolean.parseBoolean(o[4]) ? order.goal : Double.parseDouble(o[2]);
             p.orders.add(order);
         }
         return r;
