@@ -33,6 +33,10 @@ public abstract class EterniaInteractiveCustomUIPage<T> extends InteractiveCusto
     protected final void showWallet(UICommandBuilder commands,Ref<EntityStore> ref,Store<EntityStore> store) {
         commands.append("#CurrencyWallet","EterniaMod/Wallet.ui");
         CurrencyUi.wallet(commands,walletCoins,walletCrowns);
+        refreshWallet(ref,store);
+    }
+
+    protected final void refreshWallet(Ref<EntityStore> ref,Store<EntityStore> store) {
         var plugin=com.hexvane.eterniamod.EterniaModPlugin.get();
         if(playerRef==null||ref==null||store==null||plugin==null)return;
         long request=++walletRequest;var services=plugin.getServices();var actor=playerRef.getUuid();var world=store.getExternalData().getWorld();

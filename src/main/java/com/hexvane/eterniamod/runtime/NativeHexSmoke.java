@@ -28,6 +28,7 @@ import com.hexvane.eterniamod.placement.PropPlacementCommit;
 import com.hexvane.eterniamod.placement.PropPackageCommit;
 import com.hexvane.eterniamod.production.HexRoles;
 import com.hexvane.eterniamod.production.PlotRoles;
+import com.hexvane.eterniamod.production.ProductionRuntime;
 import com.hexvane.eterniamod.setup.InfrastructureRules;
 import com.hexvane.eterniamod.setup.InfrastructureSetup;
 import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
@@ -376,15 +377,12 @@ final class NativeHexSmoke {
             UUID id, Owner owner, HexCoord production, HexClaimRules.Kind kind) {
         var services = plugin.getServices();
         var operation = UUID.randomUUID();
-        var context = PropWork.world(world, () -> {
-            var record = manager.getPlot(id);
-            HexRoles.of(plugin, record);
-            HexRoles.want(id, production, PlotRoles.Role.PRODUCTION);
-            return HexLand.context(plugin, world).orElseThrow();
-        });
+        var context = PropWork.world(world, () -> HexLand.context(plugin, world).orElseThrow());
+        var roles = PropWork.world(world, () -> HexRoles.of(plugin, manager.getPlot(id)).withAddedCell(production, PlotRoles.Role.PRODUCTION).text());
         var out = services.housing().expandPlot(owner, id, production, services.housing().home(owner).orElseThrow().revision(),
-            operation, kind, context, owner, 0L, MIRA);
+            operation, kind, context, owner, 0L, MIRA, null, roles, 0);
         if (!out.ok()) throw new IllegalStateException(out.result().message());
+        ProductionRuntime.get().saveExpansionRoles(id, roles).join();
         var plot = PropWork.world(world, () -> {
             var record = manager.getPlot(id);
             record.setFootprint(record.getFootprint().withCells(out.cells()));

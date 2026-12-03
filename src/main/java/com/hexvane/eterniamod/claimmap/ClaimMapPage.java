@@ -39,6 +39,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import com.hexvane.eterniamod.production.PlotRoles.Role;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -67,6 +68,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private long salePriceRequest;
     private long quotedRevision = -1;
     private long confirmedRevision = -1;
+    private Role confirmedRole;
     private long confirmedCrownPrice = -1;
     private Account account;
     private long accountRequest;
@@ -85,7 +87,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private Set<HexCoord> customLayout;
     private Set<HexCoord> packedSpots = Set.of();
     /** The kind the player picked for the hexagon they are adding; null takes the suggested one. */
-    private com.hexvane.eterniamod.production.PlotRoles.Role addRole;
+    private Role addRole;
     private static final int PACKED_RADIUS = 7, PACKED_LIMIT = 60;
 
     private ClaimMapPage(PlayerRef player, EterniaModPlugin plugin, World world, Mode mode, HousingRules.Scope scope, UUID plotId, ClaimMapGeometry window) {
@@ -232,7 +234,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             case "Back" -> confirming = false;
             case "RoleProduction", "RoleHouse" -> {
                 if (working || mode != Mode.EXPAND) return;
-                addRole = data.action.equals("RoleHouse") ? com.hexvane.eterniamod.production.PlotRoles.Role.HOUSE : com.hexvane.eterniamod.production.PlotRoles.Role.PRODUCTION;
+                addRole = data.action.equals("RoleHouse") ? Role.HOUSE : Role.PRODUCTION;
                 confirming = false;
                 result = null;
             }
@@ -261,7 +263,8 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                     return;
                 }
                 // Adding a hexagon: the kind the panel shows must be one this plot may still add.
-                if (cells.isEmpty() || mode == Mode.EXPAND && roleView(view, situation).blocked()) {
+                var roleChoice = mode == Mode.EXPAND ? roleView(view, situation) : null;
+                if (cells.isEmpty() || roleChoice != null && (roleChoice.blocked() || confirming && roleChoice.picked() != confirmedRole)) {
                     if (confirming) {
                         invalidateConfirmation(view);
                         refreshPanel();
@@ -272,6 +275,10 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                     if (mode == Mode.EXPAND || mode == Mode.CLAIM) {
                         confirmedCrownPrice = situation.knownPrice();
                         if (confirmedCrownPrice < 0) return;
+                        if (mode == Mode.EXPAND) {
+                            confirmedRole = roleChoice.picked();
+                            if (confirmedRole == null) return;
+                        }
                     }
                     if (mode == Mode.SELL) {
                         if (view.plots().get(plotId).cells().size() != salePrices.size()) { loadSalePrices(); return; }
@@ -311,14 +318,8 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         confirming = false;
         result = null;
         var commits = HexClaimCommits.current();
-        HexCoord adding = mode == Mode.EXPAND ? cells.iterator().next() : null;
-        UUID addingTo = plotId;
-        if (adding != null) {
-            var roles = roles(view);
-            if (roles != null) com.hexvane.eterniamod.production.HexRoles.want(addingTo, adding, ClaimMapRoles.picked(roles, adding, addRole, maxHouse()));
-        }
         var future = mode == Mode.EXPAND
-            ? commits.expandPlot(playerRef, world, plotId.toString(), cells.iterator().next(), confirmedCrownPrice)
+            ? commits.expandPlot(playerRef, world, plotId.toString(), cells.iterator().next(), confirmedCrownPrice, confirmedRole)
 
             : packedOperation != null && mode == Mode.PACKED
             ? plugin.getClaims().claimCells(playerRef, world, PlotCells.of(view.lattice(), cells), ClaimMapLogic.kind(scope), packedOperation)
@@ -334,12 +335,12 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                 result = done.message();
                 resultOk = done.ok();
             }
-            if (!resultOk && adding != null) com.hexvane.eterniamod.production.HexRoles.forget(addingTo, adding);
             if (done != null && done.reason() != null && done.reason().reason() == HexClaimRules.Reason.PRICE_CHANGED)
                 loadAccount(ref, store, view());
             if (mode == Mode.SELL && !resultOk) loadSalePrices();
             if (resultOk && mode == Mode.SELL && view().plots().get(plotId) == null) { close(); return; }
             if (resultOk) {
+                if (confirmedCrownPrice > 0) refreshWallet(ref,store);
                 packedOperation = null;
                 customLayout = null;
                 addRole = null;
@@ -559,7 +560,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         if (purchasePromptOpen()) {
             String price = situation.settings().priceText(confirmedCrownPrice);
             c.set("#PurchaseQuestion.Text", "Spend " + price + (scope == HousingRules.Scope.GUILD_ROOT ? " from your guild" : "") +
-                (mode == Mode.EXPAND ? " to add this hexagon?" : " to buy this plot?"));
+                (mode == Mode.EXPAND ? " to add this " + (confirmedRole == Role.PRODUCTION ? "production" : "house") + " hexagon?" : " to buy this plot?"));
         }
     }
 
@@ -633,7 +634,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                     if (roles == null || selected == null || account == null) return -1;
                     var role = ClaimMapRoles.picked(roles, selected, addRole, maxHouse());
                     boolean guildPlot = record.getGuildOwnerUuid() != null;
-                    boolean production = role == com.hexvane.eterniamod.production.PlotRoles.Role.PRODUCTION;
+                    boolean production = role == Role.PRODUCTION;
                     var owner = com.hexvane.eterniamod.housing.HousingAccess.owner(record);
                     boolean bonus = Owner.player(account.player()).equals(owner) && account.productionBonus();
                     long price = rules.hexagonPrice(guildPlot, production, roles.count(role), bonus);
@@ -680,8 +681,8 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     }
 
     /** What each hexagon of the player's own land is (their plot and their guild's estate), for the picture. */
-    private java.util.Map<HexCoord, com.hexvane.eterniamod.production.PlotRoles.Role> roleMarks(HexLandView view) {
-        var out = new java.util.HashMap<HexCoord, com.hexvane.eterniamod.production.PlotRoles.Role>();
+    private java.util.Map<HexCoord, Role> roleMarks(HexLandView view) {
+        var out = new java.util.HashMap<HexCoord, Role>();
         var manager = com.hexvane.eterniamod.hub.EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
         UUID me = playerRef.getUuid(), guild = account == null ? null : account.guild();
         for (HexLandView.PlotInfo plot : view.plots().values()) {

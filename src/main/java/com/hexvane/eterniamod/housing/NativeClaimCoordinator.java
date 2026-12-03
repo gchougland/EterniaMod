@@ -333,6 +333,10 @@ public final class NativeClaimCoordinator {
     }
 
     public CompletableFuture<HexCommitResult> expandPlot(PlayerRef player,World world,String plotId,HexCoord cell,long maxCharge) {
+        return expandPlot(player, world, plotId, cell, maxCharge, null);
+    }
+
+    public CompletableFuture<HexCommitResult> expandPlot(PlayerRef player,World world,String plotId,HexCoord cell,long maxCharge,PlotRoles.Role requestedRole) {
         Objects.requireNonNull(player);Objects.requireNonNull(world);Objects.requireNonNull(plotId);Objects.requireNonNull(cell);
         UUID operation=UUID.randomUUID();UUID plot=parse(plotId);
         var lattice=plugin.getInfrastructure().world(world.getName()).flatMap(HousingInfrastructure.WorldPlan::hexLattice).orElse(null);
@@ -346,7 +350,7 @@ public final class NativeClaimCoordinator {
         return terraformer.expand(world, request,
             () -> HexLand.view(plugin, world).map(v -> v.reservedCells().contains(cell) && v.plotAt(cell) == null
                 && !v.isStreet(cell) && !v.blockedCells().contains(cell) && v.plots().containsKey(plot)).orElse(false),
-            shape -> expandOnWorker(world, actor, plot, cell, operation, maxCharge, shape))
+            shape -> expandOnWorker(world, actor, plot, cell, operation, maxCharge, requestedRole, shape))
             .thenApplyAsync(done -> { tell(player, done); return done; }, world)
             .exceptionallyAsync(error->{
                 plugin.getLogger().atWarning().withCause(error).log("Hex expansion did not finish");
@@ -437,7 +441,7 @@ public final class NativeClaimCoordinator {
 
     /** The terraform worker owns the job until the footprint is saved and the journal acknowledges it.
      * No database transaction spans a world callback. */
-    private HexCommitResult expandOnWorker(World world, UUID actor, UUID plotId, HexCoord cell, UUID operation, long maxCharge,
+    private HexCommitResult expandOnWorker(World world, UUID actor, UUID plotId, HexCoord cell, UUID operation, long maxCharge, PlotRoles.Role requestedRole,
             java.util.function.Supplier<com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.Outcome> shape) {
         if (world.isInThread()) throw new IllegalStateException("Expansion storage requires a worker");
         var services = plugin.getServices();
@@ -458,12 +462,9 @@ public final class NativeClaimCoordinator {
             onWorld(world, () -> loadSections(world, new PlotRect(x, z, 1, 1),
                 HousingBiomes.SAMPLE_Y, HousingBiomes.SAMPLE_Y + 1)).thenCompose(loading -> loading).join();
         }
-        var charge = onWorld(world, () -> prepareExpansion(world, actor, property, cell, operation, maxCharge)).join();
+        var charge = onWorld(world, () -> prepareExpansion(world, actor, property, cell, operation, maxCharge, requestedRole)).join();
         var payment = services.batch(charge);
-        if (!payment.result().ok()) {
-            com.hexvane.eterniamod.production.HexRoles.forget(plotId, cell);
-            return payment.result();
-        }
+        if (!payment.result().ok()) return payment.result();
         var terrain = shape.get();
         onWorld(world, () -> saveExpandedPlot(world, plotId, property.slot().owner(), payment.cells(), cell, payment.roles(), terrain)).thenCompose(saved -> saved).join();
         housing.completeExpansion(plotId, operation);
@@ -480,7 +481,7 @@ public final class NativeClaimCoordinator {
 
     /** World thread. Capture role, location and rules. The returned function accesses only storage and these values. */
     private java.util.function.Supplier<ExpansionPayment> prepareExpansion(World world, UUID actor, HousingService.Property property,
-            HexCoord cell, UUID operation, long maxCharge) {
+            HexCoord cell, UUID operation, long maxCharge, PlotRoles.Role requestedRole) {
         var slot = property.slot();
         UUID plotId = slot.propertyId();
         var plot = EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(plotId);
@@ -497,7 +498,12 @@ public final class NativeClaimCoordinator {
         if (biome != null) return () -> new ExpansionPayment(refusedExpansion(biome), null);
         if (!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty())
             return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.ROAD_WORK), null);
-        String role = com.hexvane.eterniamod.production.HexRoles.addRefusal(plugin, plot, cell);
+        var before = com.hexvane.eterniamod.production.HexRoles.of(plugin, plot);
+        if (before == null || before.cells().contains(cell))
+            return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.CHANGED), null);
+        int maxHouse = com.hexvane.eterniamod.production.HexRoles.maxHouse(plot);
+        var chosen = requestedRole == null ? before.suggested(cell, maxHouse) : requestedRole;
+        String role = before.canAddAs(cell, chosen, maxHouse);
         if (role != null) {
             var failure = HexCommitResult.failed(HexPlotText.plots("expand."+role,switch(role){
                 case "roleProductionFull" -> "Your plot already has all its production hexagons.";
@@ -506,10 +512,6 @@ public final class NativeClaimCoordinator {
                 default -> "Add your free production hexagon first.";}),plotId.toString());
             return () -> new ExpansionPayment(failure, null);
         }
-        var before = com.hexvane.eterniamod.production.HexRoles.of(plugin, plot);
-        var chosen = com.hexvane.eterniamod.production.HexRoles.chosen(plotId,cell);
-        if (before == null || chosen == null || before.cells().contains(cell))
-            return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.CHANGED), null);
         try {
             var band=NativeRelocationCoordinator.bounds(plot);
             NativeSnapshotStore.Bounds.forCells(plot.getCells().with(cell),band.minY(),band.maxY());

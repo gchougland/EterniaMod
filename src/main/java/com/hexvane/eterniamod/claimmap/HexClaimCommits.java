@@ -10,6 +10,7 @@ import com.hexvane.eterniamod.housing.HousingRules;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.World;
+import com.hexvane.eterniamod.production.PlotRoles.Role;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
@@ -31,7 +32,10 @@ public interface HexClaimCommits {
     default CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell) {
         return expandPlot(player, world, plotId, cell, Long.MAX_VALUE);
     }
-    CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge);
+    default CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge) {
+        return expandPlot(player, world, plotId, cell, maxCharge, null);
+    }
+    CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge, Role role);
 
     /**
      * What a commit did. {@code message} is the friendly line for the page (the commit has already told the player in
@@ -60,15 +64,15 @@ public interface HexClaimCommits {
                 return claim.apply(player, world, cells, kind,maxCrowns).thenApply(result);
             }
 
-            @Override public CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge) {
-                return expand.apply(player, world, plotId, cell, maxCharge).thenApply(result);
+            @Override public CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge, Role role) {
+                return expand.apply(player, world, plotId, cell, maxCharge, role).thenApply(result);
             }
         };
     }
 
     @FunctionalInterface interface Claim<R> { CompletableFuture<R> apply(PlayerRef player, World world, PlotCells cells, HexClaimRules.Kind kind,long maxCrowns); }
 
-    @FunctionalInterface interface Expand<R> { CompletableFuture<R> apply(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge); }
+    @FunctionalInterface interface Expand<R> { CompletableFuture<R> apply(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge, Role role); }
 
     final class Holder {
         private static volatile HexClaimCommits current = new Development();
@@ -98,7 +102,7 @@ public interface HexClaimCommits {
             });
         }
 
-        @Override public CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge) {
+        @Override public CompletableFuture<Result> expandPlot(PlayerRef player, World world, String plotId, HexCoord cell, long maxCharge, Role role) {
             return onWorld(world, () -> {
                 var view = HexLand.view(world).orElse(null);
                 if (view == null) return refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_LATTICE));
