@@ -12,7 +12,7 @@ Label #ServicesTitle { Visible: false; Anchor: (Height: 34); Style: (...$T.@Titl
 Label #ServicesSubtitle { Anchor: (Height: 22); Style: (FontSize: 14, TextColor: $T.@Accent, RenderBold: true, RenderUppercase: true, VerticalAlignment: Center); }
 }
 }
-Group #Navigation { FlexWeight: 1; LayoutMode: Center; }
+Group { FlexWeight: 1; }
 Group { Anchor: (Width: 340); LayoutMode: Right;
 Group #CurrencyWallet { Anchor: (Width: 220, Height: 64, Top: 20); LayoutMode: Left; }
 $T.@SecondaryTextButton #Return { Anchor: (Width: 96, Height: 44, Top: 30, Right: 10); Text: "Back"; Visible: false; }
@@ -22,6 +22,7 @@ Group { Anchor: (Width: 18, Height: 18); Background: "Icons/close.png"; }
 }
 }
 }
+$T.@JournalNavigation #Navigation {}
 Group #Body { FlexWeight: 1; LayoutMode: Left; Padding: (Horizontal: 40, Top: 28, Bottom: 24);
 Group #SideBar { Anchor: (Width: 300, Right: 24); Background: $T.@JournalPanelSurface; Padding: (Full: 18); LayoutMode: Top;
 Group { Anchor: (Height: 52, Bottom: 6); LayoutMode: Left;

@@ -156,6 +156,7 @@ $C = "../../Common.ui";
 @KeyLabelStyle = LabelStyle(FontSize: 14, TextColor: @Text, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center);
 @HintLabelStyle = LabelStyle(FontSize: 15, TextColor: @Muted, VerticalAlignment: Center);
 @CodexScreen = Group { Anchor: (Full: 0); LayoutMode: Top; Background: "Surfaces/JournalVignette.png"; };
+@JournalNavigation = Group { Anchor: (Height: 44); LayoutMode: Center; Background: @JournalTopBarSurface; };
 @CodexTopBar = Group { Anchor: (Height: 104); Background: @JournalTopBarSurface; Padding: (Horizontal: 40); LayoutMode: Left; };
 @CodexBody = Group { FlexWeight: 1; LayoutMode: Left; Padding: (Horizontal: 40, Top: 28, Bottom: 24); };
 @CodexPanel = Group { Background: @JournalPanelSurface; Padding: (Full: 28); LayoutMode: Top; };

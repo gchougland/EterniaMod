@@ -15,11 +15,12 @@ $T.@CodexScreen {
     Group { Anchor: (Width: 200, Height: 104); LayoutMode: Middle;
       Group { Anchor: (Width: 180, Height: 40, Left: 0); Background: "Theme/Surfaces/EterniaWordmark.png"; }
     }
-    Group #Navigation { FlexWeight: 1; LayoutMode: Center; }
+    Group { FlexWeight: 1; }
     Group #CurrencyWallet { Anchor: (Width: 220, Height: 64, Top: 20, Right: 12); LayoutMode: Left; }
     Group { Anchor: (Width: 54, Height: 104); Padding: (Top: 30, Right: 10); LayoutMode: Top; $T.@HomeButton #MenuHome { TooltipText: "Open your Journal"; } }
     $T.@CodexClose #Close {}
   }
+$T.@JournalNavigation #Navigation {}
   $T.@CodexBody {
     $T.@CodexPanel { Anchor: (Width: 420, Right: 24);
       Label { Anchor: (Height: 20, Bottom: 6); Text: "ESTATE"; Style: $T.@CodexKickerStyle; }
