@@ -63,7 +63,7 @@ public final class BuildingPlacementClientPrefabPreview {
             return false;
         }
         // Both the editor packet and the placement buffer already contain anchor-relative coordinates.
-        writeShow(playerRef, new Vector3f(prefabOriginWorld), payload);
+        writeShow(playerRef, previewPacket(prefabOriginWorld, payload));
         return true;
     }
 
@@ -71,11 +71,7 @@ public final class BuildingPlacementClientPrefabPreview {
         @Nonnull PlayerRef playerRef,
         @Nonnull Vector3i prefabOriginWorld
     ) {
-        Vector3f pos = new Vector3f(prefabOriginWorld);
-        ShowTriggerVolumePastePrefabPreview packet = new ShowTriggerVolumePastePrefabPreview();
-        packet.position = pos;
-        applyTintFromPlayerPosition(playerRef, packet);
-        playerRef.getPacketHandler().write(packet);
+        writeShow(playerRef, previewPacket(prefabOriginWorld, null));
     }
 
     public static void clearSessionCache(@Nonnull PrefabPreviewCacheHolder session) {
@@ -149,12 +145,18 @@ public final class BuildingPlacementClientPrefabPreview {
         return payload;
     }
 
-    private static void writeShow(@Nonnull PlayerRef playerRef, @Nonnull Vector3f position, @Nonnull Payload payload) {
-        ShowTriggerVolumePastePrefabPreview packet = new ShowTriggerVolumePastePrefabPreview();
-        packet.position = position;
-        packet.blocksChange = payload.blocksChange();
-        packet.fluidsChange = payload.fluidsChange();
-        packet.entityChanges = payload.entityChanges();
+    static ShowTriggerVolumePastePrefabPreview previewPacket(Vector3i origin, @Nullable Payload payload) {
+        var packet = new ShowTriggerVolumePastePrefabPreview();
+        packet.position = new Vector3f(origin);
+        if (payload != null) {
+            packet.blocksChange = payload.blocksChange();
+            packet.fluidsChange = payload.fluidsChange();
+            packet.entityChanges = payload.entityChanges();
+        }
+        return packet;
+    }
+
+    private static void writeShow(PlayerRef playerRef, ShowTriggerVolumePastePrefabPreview packet) {
         applyTintFromPlayerPosition(playerRef, packet);
         playerRef.getPacketHandler().write(packet);
     }
