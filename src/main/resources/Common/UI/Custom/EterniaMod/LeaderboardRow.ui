@@ -1,2 +1,2 @@
 $T = "Theme/Citadel.ui";
-Label { Anchor: (Height: 48); Style: (...$T.@DefaultLabelStyle, FontSize: 20, VerticalAlignment: Center); }
+Label { Anchor: (Left: 16, Height: 48); Style: (...$T.@DefaultLabelStyle, FontSize: 20, VerticalAlignment: Center); }

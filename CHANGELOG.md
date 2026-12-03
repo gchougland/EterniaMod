@@ -4,6 +4,8 @@
 
 - Production leaderboards show which title each profession awards and how ties and guild prizes work.
 
+- Leaderboard rows have more space on the left so rank numbers stay visible.
+
 - The Renown tab now explains that a station's stars last until the production season ends.
 
 - In Collection, open Commands to send a message to another chat channel while keeping your usual channel selected.
