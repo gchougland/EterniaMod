@@ -16,23 +16,46 @@ class ManagedHubRegistryTest {
     private final UUID builder=UUID.randomUUID();
     private final Pose start=new Pose(12,70,12,0);
 
+    @Test void publicLocationsUseTheTownPlazaAndPortalsUseTheirOwnWorld() throws Exception {
+        var plan = com.hexvane.eterniamod.town.TownPlan.load();
+        var landmarks = new TownLandmarks(plan);
+        var plaza = new com.hexvane.eterniamod.housing.PlotRect(500, -400,
+            plan.plaza.max[0] - plan.plaza.min[0] + 1, plan.plaza.max[1] - plan.plaza.min[1] + 1);
+        assertTrue(landmarks.matches(plaza));
+        assertFalse(landmarks.matches(start.footprint()));
+        var names = landmarks.places.stream().map(TownLandmarks.Place::name).toList();
+        assertTrue(names.containsAll(List.of("Builders Hall", "Town Center", "Crown Store", "Bakery", "East Gate")));
+        var cells = new HashSet<String>();
+        for (var place : landmarks.places) {
+            assertTrue(plaza.contains(plaza.x() + place.x(), plaza.z() + place.z()));
+            assertTrue(cells.add(place.x() + "," + place.z()), place.name());
+        }
+        var registry = new ManagedHubRegistry(directory);
+        var portal = registry.create(Kind.PORTAL, "hub", "Eternia_World_Portal", start, builder);
+        assertTrue(registry.activeServices("hub").isEmpty());
+        var placed = registry.complete(portal.id(), portal.revision());
+        var restarted = new ManagedHubRegistry(directory);
+        assertEquals(List.of(placed), restarted.activeServices("hub"));
+        assertTrue(restarted.activeServices("adventure").isEmpty());
+    }
+
     @Test void interruptedNpcMovesRetainBothFootprintsAndStableIdentityAcrossRestart()throws Exception {
         var registry=new ManagedHubRegistry(directory);
         var placing=registry.create(Kind.NPC,"hub","Eternia_Greeter",start,builder);
-        assertTrue(registry.activeNpcs("hub").isEmpty());
+        assertTrue(registry.activeServices("hub").isEmpty());
         assertEquals(placing,new ManagedHubRegistry(directory).find(placing.id()).orElseThrow());
         var active=registry.complete(placing.id(),placing.revision());
-        assertEquals(List.of(active),registry.activeNpcs("hub"));
-        assertTrue(registry.activeNpcs("housing").isEmpty());
+        assertEquals(List.of(active),registry.activeServices("hub"));
+        assertTrue(registry.activeServices("housing").isEmpty());
         var destination=new Pose(20,70,16,1.5f);
         var moving=registry.begin(active.id(),active.revision(),State.MOVING,destination,builder);
         var restarted=new ManagedHubRegistry(directory);
         var pending=restarted.find(active.id()).orElseThrow();
-        assertTrue(restarted.activeNpcs("hub").isEmpty());
+        assertTrue(restarted.activeServices("hub").isEmpty());
         assertEquals(moving,pending);
         assertEquals(List.of(destination.footprint(),start.footprint()),pending.footprints());
         var moved=restarted.complete(pending.id(),pending.revision());
-        assertEquals(List.of(moved),new ManagedHubRegistry(directory).activeNpcs("hub"));
+        assertEquals(List.of(moved),new ManagedHubRegistry(directory).activeServices("hub"));
         assertEquals(active.id(),moved.id());
         assertEquals("Eternia_Greeter",moved.role());
         assertEquals(State.ACTIVE,moved.state());
@@ -42,7 +65,7 @@ class ManagedHubRegistryTest {
         var afterRemovalRestart=new ManagedHubRegistry(directory);
         assertEquals(removing,afterRemovalRestart.find(moved.id()).orElseThrow());
         var removed=afterRemovalRestart.complete(removing.id(),removing.revision());
-        assertTrue(afterRemovalRestart.activeNpcs("hub").isEmpty());
+        assertTrue(afterRemovalRestart.activeServices("hub").isEmpty());
         assertFalse(removed.live());
         assertEquals(removed,new ManagedHubRegistry(directory).find(removed.id()).orElseThrow());
     }
