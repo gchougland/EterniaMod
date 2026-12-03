@@ -72,7 +72,7 @@ public final class HubDialogue {
             if (state.met().contains(npc)) continue;
             String[] about = switch (npc) {
                 case "rules" -> new String[] {"Realm Rules", "Learn the rules of the realm.", "Deco_Book_Pile_Small"};
-                case "housing" -> new String[] {"Housing", "Get your free plot of land and a house. Plots sit beside a road; pick a green spot on the Claim Map.", "Furniture_Ancient_Bed"};
+                case "housing" -> new String[] {"Housing", "Get your free plot of land and a house. Choose a green spot on the Claim Map.", "Furniture_Ancient_Bed"};
                 case "gatehouse" -> new String[] {"Season Passes", "Pick up a Season Pass and earn rewards as you play.", "Furniture_Human_Ruins_Banner"};
                 case "store" -> new String[] {"Crown Store", "See the outfits, pets and decorations in the Crown Store.", "Halloween_Basket_Straw"};
                 case "shop" -> new String[] {"Player Market", "Buy from and sell to other players.", "Furniture_Ancient_Sack"};
@@ -81,7 +81,7 @@ public final class HubDialogue {
                 default -> new String[] {name(npc), "", ""};
             };
             String who = name(npc) + (profession(npc).isEmpty() ? "" : ", the " + profession(npc));
-            out.add(new OptionalQuest(npc, about[0], "Optional. Visit " + who + " in the Hub. " + about[1], about[2]));
+            out.add(new OptionalQuest(npc, about[0], "Visit " + who + " in the Hub. " + about[1], about[2]));
         }
         return List.copyOf(out);
     }

@@ -168,9 +168,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         int start = Math.min(page * pageSize, rows.size());
         int end = Math.min(start + pageSize, rows.size());
         String footer = busy ? "Working…" : status;
-        if (footer.isEmpty() && pending == null && !commandsMode() && !petMenu() && view.season == null
+        if ((footer.isEmpty() || (section == Section.QUESTS && !busy)) && pending == null && !commandsMode() && !petMenu() && view.season == null
             && !(searchable && !collectionSearch.isEmpty()) && end > start) {
-            footer = "Showing " + (start + 1) + " to " + end + " of " + rows.size();
+            footer = (footer.isEmpty() ? "" : footer + "  ") + "Showing " + (start + 1) + " to " + end + " of " + rows.size();
         }
         commands.set("#Status.TextSpans", Message.raw(footer));
         int offset = 0;
@@ -265,7 +265,13 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     /** Titles have no pictures of their own, so they show as a list in their chat colours instead of cards. */
     private boolean titleList(){return section==Section.COLLECTION&&mode.equals("titles");}
     /** Rows shown at once. The rules, inventories and collection grids show everything in one scrolling list. */
-    private int visiblePageSize(){if(section==Section.RULES || section==Section.GREETER)return Math.max(PAGE_SIZE,view.rows.size());return (section==Section.COLLECTION||section==Section.HOUSING)&&(mode.equals("inventory")||collectionGrid()||titleList())?Math.max(PAGE_SIZE,view.rows.size()):PAGE_SIZE;}
+    private int visiblePageSize() {
+        if (section == Section.QUESTS) return 10;
+        if (section == Section.RULES || section == Section.GREETER) return Math.max(PAGE_SIZE, view.rows.size());
+        boolean inventory = (section == Section.COLLECTION || section == Section.HOUSING)
+            && (mode.equals("inventory") || collectionGrid() || titleList());
+        return inventory ? Math.max(PAGE_SIZE, view.rows.size()) : PAGE_SIZE;
+    }
 
     private String layout(){if(section==Section.HOUSING&&desk==Desk.JOURNAL)return "ServicesCollection";return switch(section){case GREETER,HOUSING,WORLDS,COMING_SOON->"ServicesOverview";case GUILD->"ServicesRoster";case MAIL->"ServicesMail";case SEASON->"ServicesSeason";case COLLECTION->"ServicesCollection";default->"ServicesDirectory";};}
     private List<Tab> tabs(){return switch(section){
@@ -718,7 +724,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 status = cause instanceof DomainException || cause instanceof IllegalArgumentException ? cause.getMessage() : "This operation could not be completed. Try again or contact a steward.";
                 if (view.title.equals("Loading")) view = View.empty(section.title, "Account information is currently unavailable. Reopen this section to retry.");
             }
-            page = Math.min(page, Math.max(0, (view.rows.size() - 1) / PAGE_SIZE));
+            page = Math.min(page, Math.max(0, (view.rows.size() - 1) / visiblePageSize()));
             generation++; rebuild();
         }));
     }
@@ -1264,7 +1270,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     private View questJournal() {
         var active=services.seasons().progress(actor).stream().filter(SeasonService.Progress::active).findFirst();
         var meet=townspeopleQuests();
-        if(active.isEmpty())return new View("Quest journal","Choose an active Season Pass to begin earning quest XP."+(meet.isEmpty()?"":" Meeting the townspeople below is optional."),meet,noFields(),buttons("Choose pass","nav:SEASON","","","",""),null);
+        if(active.isEmpty())return new View("Quest journal","Choose an active Season Pass to begin earning quest XP."+(meet.isEmpty()?"":" Visit the townspeople below to finish your Hub tour."),meet,noFields(),buttons("Choose pass","nav:SEASON","","","",""),null);
         var pass=active.get();
         var rows=new ArrayList<Row>(meet);
         rows.addAll(questRows(pass.id(), true));

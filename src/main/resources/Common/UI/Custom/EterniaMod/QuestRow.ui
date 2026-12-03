@@ -1,11 +1,12 @@
 $T = "Theme/Citadel.ui";
-Group { Anchor: (Height: 186, Bottom: 12); Background: $T.@CodexCardSurface; Padding: (Full: 14); LayoutMode: Top;
-Group { Anchor: (Height: 28); LayoutMode: Left; Label #RowText { FlexWeight: 1; Style: $T.@SubtitleStyle; } Label #QuestReward { Anchor: (Width: 150); Style: (...$T.@SubtitleStyle, HorizontalAlignment: End); } }
-Group { Anchor: (Height: 26, Bottom: 4); LayoutMode: Left; Group { Anchor: (Width: 24, Height: 24, Right: 6); Background: "Icons/coins.png"; } Label #QuestCoins { FlexWeight: 1; Style: (...$T.@DefaultLabelStyle, TextColor: $T.@Primary); } }
-Label #QuestGoal { Anchor: (Height: 48); Style: $T.@DefaultLabelStyle; }
-Group { Anchor: (Height: 36, Bottom: 4); LayoutMode: Left;
+Group { Anchor: (Height: 128, Bottom: 6); Background: $T.@CodexCardSurface; Padding: (Horizontal: 12, Vertical: 8); LayoutMode: Top;
+Group { Anchor: (Height: 28); LayoutMode: Left; Label #RowText { FlexWeight: 1; Style: $T.@SubtitleStyle; } Label #QuestReward { Anchor: (Width: 100); Style: (...$T.@SubtitleStyle, HorizontalAlignment: End); } }
+Label #QuestGoal { Anchor: (Height: 34); Style: $T.@DefaultLabelStyle; }
+Group { Anchor: (Height: 34, Bottom: 4); LayoutMode: Left;
+  Group { Anchor: (Width: 20, Height: 20, Top: 6, Right: 6); Background: "Icons/coins.png"; }
+  Label #QuestCoins { FlexWeight: 1; Style: (...$T.@DefaultLabelStyle, TextColor: $T.@Primary, VerticalAlignment: Center); }
   Label #QuestCount { FlexWeight: 1; Style: $T.@MutedStyle; }
   $T.@SecondaryTextButton #QuestPin { Anchor: (Width: 140); Text: "Pin to HUD"; }
 }
-Group { Anchor: (Height: 10); Padding: (Full: 1); LayoutMode: Left; Background: #45615d; Group #QuestFill { FlexWeight: 1; Background: $T.@Accent; } Group #QuestRest { FlexWeight: 1; Background: #101e22; } }
+Group { Anchor: (Height: 8); Padding: (Full: 1); LayoutMode: Left; Background: #45615d; Group #QuestFill { FlexWeight: 1; Background: $T.@Accent; } Group #QuestRest { FlexWeight: 1; Background: #101e22; } }
 }

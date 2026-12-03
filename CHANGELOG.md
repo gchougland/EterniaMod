@@ -10,6 +10,8 @@
 
 ### Changed
 
+- The Quest journal fits more quests on each page and shows which entries you are viewing.
+
 - Scroll through Prowl's welcome tips to see what is free and how to choose your first house hexagon.
 
 - Press Esc while placing a house to walk around the preview. Press your Journal key (default O) or type `/e housing` to reopen the controls.
