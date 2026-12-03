@@ -65,6 +65,26 @@ public final class NativeSmoke {
                 if(com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSystem.getAssetMap().getAsset(id)==null||com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSpawner.getAssetMap().getAsset(id+"_Spawner")==null)throw new IllegalStateException("Mote boundary assets failed native loading: "+id);
             }
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_BORDER_ASSETS_PASS: all mote systems and spawners loaded");
+            if ("interaction-warnings".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                var ids = new TreeSet<String>();
+                var missing = java.util.regex.Pattern.compile("\\[Hytale\\] Missing interaction (\\S+)");
+                try (var lines = Files.lines(Path.of(System.getenv("ETERNIA_INTERACTION_LOG")))) {
+                    lines.takeWhile(line -> !line.contains("Hytale Server Booted"))
+                        .map(missing::matcher).filter(java.util.regex.Matcher::find)
+                        .forEach(match -> ids.add(match.group(1)));
+                }
+                if (ids.isEmpty()) throw new IllegalStateException("No missing interaction IDs in the supplied log");
+                var assets = com.hypixel.hytale.server.core.modules.interaction.interaction.config.Interaction.getAssetMap();
+                var unresolved = new TreeSet<String>();
+                for (String id : ids) {
+                    var interaction = assets.getAsset(id);
+                    if (interaction == null || interaction instanceof com.hypixel.hytale.server.core.modules.interaction.interaction.config.none.simple.SendMessageInteraction)
+                        unresolved.add(id);
+                }
+                if (!unresolved.isEmpty()) throw new IllegalStateException("Unresolved interactions after boot: " + unresolved);
+                plugin.getLogger().atInfo().log("ETERNIA_INTERACTIONS_PASS: all %d reported interactions resolved after boot", ids.size());
+                return;
+            }
             if ("playground-crops".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 var missing = new TreeSet<String>();
                 int checked = 0;
