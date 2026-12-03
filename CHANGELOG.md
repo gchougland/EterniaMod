@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Find the Crop Plot and Mine Shaft under Production stations in Home or Collection. Shared stations appear under Guild stations in Home.
+
 - The claim map shows the Crown cost on the purchase button and asks you to confirm before spending.
 
 - Housing hexagon purchases are final for personal plots and guild estates.

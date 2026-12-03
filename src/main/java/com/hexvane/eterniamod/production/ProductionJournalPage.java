@@ -90,7 +90,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         }
         if (stations.isEmpty()) {
             plain(c, "#PjStations", 0, "Deco_Bucket", "No station is working yet",
-                "Every player gets a Mine Shaft. Add your free production hexagon on the Claim Map, stand on it, then open Modules in Home to place it.");
+                "Every player gets a Mine Shaft. Add your free production hexagon on the Claim Map, stand on it, then open Production stations in Home to place it.");
         }
         // Estate ranks and orders are rows too; their texts are filled by numbers().
         for (int i = 0; i < 3; i++) c.append("#PjEstate", "EterniaMod/ProductionRow.ui");

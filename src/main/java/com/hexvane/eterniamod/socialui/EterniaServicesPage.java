@@ -276,15 +276,15 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             String current=mode.isEmpty()?"houses":mode.equals("pet")?"pets":mode.startsWith("commands")?"commands":mode;
             String[][] categories={{"Houses","housing"},{"Modules","storage"},{"Decorations","furnishing"},{"Materials","palette"},{"Titles","title"},{"Wardrobe","wardrobe"},{"Pets","pet"},{"Mounts","mount"},{"Upgrades","addition"},{"Commands","toolkit"}};
             List<Tab> list=new ArrayList<>();
-            for(String[] category:categories){String id=category[0].toLowerCase(java.util.Locale.ROOT);list.add(new Tab(category[0],"collection_view:"+id,category[1],id.equals(current)));}
+            for(String[] category:categories){String id=category[0].toLowerCase(java.util.Locale.ROOT);list.add(new Tab(id.equals("modules") ? "Production stations" : category[0],"collection_view:"+id,category[1],id.equals(current)));}
             yield list;
         }
         case HOUSING->{
             if(desk!=Desk.JOURNAL)yield List.of();
             String current=mode.isEmpty()?"home":mode;
             List<Tab> list=new ArrayList<>(List.of(new Tab("Your home","home_view:home","housing",current.equals("home")),new Tab("Production","home_production","storage",false),new Tab("Houses","home_view:houses","housing",current.equals("houses")),
-                new Tab("Modules","home_view:modules","storage",current.equals("modules")),new Tab("Decorations","home_view:decorations","furnishing",current.equals("decorations")),new Tab("Palettes and paths","home_view:materials","palette",current.equals("materials"))));
-            if(homeGuild){list.add(new Tab("Guild estate","home_view:guild","guild",current.equals("guild")));list.add(new Tab("Guild modules","home_view:guild_modules","storage",current.equals("guild_modules")));list.add(new Tab("Guild decorations","home_view:guild_decorations","furnishing",current.equals("guild_decorations")));}
+                new Tab("Production stations","home_view:modules","storage",current.equals("modules")),new Tab("Decorations","home_view:decorations","furnishing",current.equals("decorations")),new Tab("Palettes and paths","home_view:materials","palette",current.equals("materials"))));
+            if(homeGuild){list.add(new Tab("Guild estate","home_view:guild","guild",current.equals("guild")));list.add(new Tab("Guild stations","home_view:guild_modules","storage",current.equals("guild_modules")));list.add(new Tab("Guild decorations","home_view:guild_decorations","furnishing",current.equals("guild_decorations")));}
             yield list;
         }
         case SHOP->List.of(new Tab("Browse","back","market",true),new Tab("My shop","external:SHOP_MANAGE","storage",false),new Tab("Trade","external:TRADE_DESK","trade",false));
@@ -306,9 +306,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             case "decorations", "guild_decorations" -> new View(guildSide ? "Guild decorations" : "Decorations",
                 guildSide ? "Shared by your guild. Stand on the guild estate or an attached member plot to place them." : "Stand on your plot and press Place. Packed decorations keep everything stored inside them.",
                 orNothing(propCards(plugin, owner, side, false), "No decorations yet."), noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
-            case "modules", "guild_modules" -> new View(guildSide ? "Guild production modules" : "Production modules",
-                guildSide ? "Stand on a guild production hexagon to place a shared module." : "Stand on your production hexagon and choose Place.",
-                orNothing(propCards(plugin, owner, side, true), "No production modules yet."), noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
+            case "modules", "guild_modules" -> new View(guildSide ? "Guild production stations" : "Production stations",
+                guildSide ? "Stand on a guild production hexagon to place a shared station." : "Stand on your production hexagon and choose Place.",
+                orNothing(propCards(plugin, owner, side, true), "No production stations yet."), noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
             case "materials" -> new View("Palettes and paths", "Change your house's materials or lay a garden path. Stand on your plot first; every change shows a preview.",
                 orNothing(materialCards(plugin, owner), "You do not own a palette or a path yet."), noFields(), buttons("Refresh", "refresh", "", "", "", ""), null);
             default -> plotView(plugin, owner, side, guildSide, hexWorld);
@@ -798,7 +798,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 Row.info("Type /home to return to your plot. Stand inside your house hexagon and press O to open your Journal. Choose Home, then Houses. On your starter house, choose Place to see a preview."),
                 Row.info("Use the arrows to position your house and rotate it to face the road. Choose Place when you are happy with the preview. If you choose Walk around, press your Journal key (default O) or type /e housing to reopen the placement controls."),
                 Row.info("For your free production hexagon, open Home and choose Add a hexagon. Pick a green hexagon beside your plot. Choose Add production hexagon, then Yes, add it."),
-                Row.info("Stand on your production hexagon. Open Home, choose Modules, then choose Place on the Crop Plot to pick it up. Aim at the ground so the whole preview fits inside the hexagon. Use the control marked Place it to set it down."),
+                Row.info("Stand on your production hexagon. Open Home, choose Production stations, then choose Place on the Crop Plot to pick it up. Aim at the ground so the whole preview fits inside the hexagon. Use the control marked Place it to set it down."),
                 Row.info("Your starter house, mailbox and first plot move are free."),
                 Row.info("Your personal plot is yours. Talk to Torren Ironbough about claiming a separate estate for your guild."),
                 Row.info("Select a Season Pass and earn progress through normal play. Old seasons never expire."),
@@ -818,7 +818,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 rows.add(Row.info("Move credits available: " + services.ownership().available(Owner.player(actor), HousingService.MOVE_CREDIT)));
                 rows.add(Row.info("Press O any time to reopen your Journal. Choose Home, then Houses to place your starter house."));
                 rows.add(Row.info("To grow crops, open Home and choose Add a hexagon. Pick a green hexagon beside your plot, choose Add production hexagon, then Yes, add it. Your first production hexagon is free."));
-                rows.add(Row.info("Stand on your production hexagon. In Home, choose Modules, then Place on the Crop Plot. Aim at the ground and use the control marked Place it to set it down. You can now work the station by hand and collect what it makes."));
+                rows.add(Row.info("Stand on your production hexagon. In Home, choose Production stations, then Place on the Crop Plot. Aim at the ground and use the control marked Place it to set it down. You can now work the station by hand and collect what it makes."));
                 rows.add(Row.info("Your Crop Plot grows crops and your Mine Shaft produces ore while you are online in any world. When a station fills up, collect its goods to make room for more."));
                 rows.add(Row.info("Each time you work a station by hand, you get extra goods and it produces 1% more for the rest of the day. Each station has its own daily limit."));
                 var rules = com.hexvane.eterniamod.hexplots.PlotRules.current();
@@ -944,7 +944,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 rows.add(Row.card(name,availability,house||prop?"Place":"",house||prop?"collection_place:"+item.contentId():"",item.contentId()));
             }
             String category=input.mode.isEmpty()?"houses":input.mode;
-            return new View("Your "+category, switch(category){
+            return new View(category.equals("modules") ? "Your production stations" : "Your "+category, switch(category){
                 case "houses"->"Homes you can build. Stand on your plot and press Place.";
                 case "modules"->"Stand on your production hexagon and choose Place.";
                 case "decorations"->"Furniture, garden treasures and additions for your home. Stand on your plot and press Place.";
