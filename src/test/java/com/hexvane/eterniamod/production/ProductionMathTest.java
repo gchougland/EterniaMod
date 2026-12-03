@@ -405,15 +405,18 @@ class ProductionMathTest {
     }
 
     @Test
-    void aStationFillsAndThenStops() {
+    void aStationKeepsProducingAfterTheFirstFullNotification() {
         var s = new StationProgress();
         var m = new Mods();
         double cap = ProductionMath.cap(R, MINER, s, m);
         var tick = ProductionMath.advance(R, MINER, s, m, 60 * 60 * 5, new Random(1));
         assertTrue(tick.becameFull());
-        assertEquals(cap, s.stockpile, 1e-6);
+        assertTrue(s.stockpile > cap);
+        double previous = s.stockpile;
         var later = ProductionMath.advance(R, MINER, s, m, 600, new Random(1));
-        assertEquals(0, later.made(), 1e-9);
+        assertTrue(later.made() > 0);
+        assertEquals(previous + later.made(), s.stockpile, 1e-9);
+        assertEquals(s.stockpile, java.util.Arrays.stream(s.oreValue).sum(), 1e-9);
         assertFalse(later.becameFull());
     }
 
@@ -436,11 +439,36 @@ class ProductionMathTest {
         double base = s.stockpile;
         var haul = ProductionMath.collect(R, MINER, s, m, 7, true);
         assertEquals(0, s.stockpile, 1e-9);
-        assertEquals(Math.floor(base * 1.10 * 1.21), haul.amount(), 1);
+        assertEquals(Math.floor(base * 1.05 * 1.21), haul.amount(), 1);
         assertEquals(haul.amount(), s.purse, 1e-6);
         assertEquals(haul.amount(), haul.pieces().stream().mapToDouble(ProductionMath.Piece::value).sum(), 1e-6);
         assertTrue(haul.pieces().size() <= 36);
         assertEquals("Bountiful haul", ProductionMath.haulWord(haul));
+    }
+
+    @Test
+    void overflowPaysItsSaleValueAndOnlyOneCartEarnsTheStorageBonus() {
+        var s = new StationProgress();
+        var m = new Mods();
+        double cap = ProductionMath.cap(R, MINER, s, m);
+        s.stockpile = cap * 3;
+        s.oreValue[0] = cap * 2;
+        s.oreValue[1] = cap;
+        var overflow = ProductionMath.collect(R, MINER, s, m, 0, false, 0);
+        assertEquals(cap * 2, overflow.amount());
+        assertTrue(s.full);
+        var cart = ProductionMath.collect(R, MINER, s, m, 0, false, 1);
+        assertEquals(Math.floor(cap * 1.05), cart.amount());
+        assertFalse(s.full);
+        s.tools[ProductionRules.STORES] = 5;
+        assertEquals(0.10, ProductionMath.maxCartBonus(R, s), 1e-9);
+        for (int i = 0; i < 50; i++) {
+            s.stockpile = cap;
+            var haul = ProductionMath.collect(R, MINER, s, m, 0, false);
+            assertTrue(haul.fullCart() >= 0.05 && haul.fullCart() <= 0.10);
+        }
+        s.tools[ProductionRules.STORES] = Integer.MAX_VALUE;
+        assertTrue(ProductionMath.maxCartBonus(R, s) < 0.15);
     }
 
     @Test

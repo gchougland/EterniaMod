@@ -162,12 +162,12 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
                 c.set(row + " #SjSub.TextSpans", Message.raw("Level " + s.level + "  ·  " + p.doing() + " " + p.good(tier).name()
                     + (s.renown > 0 ? "  ·  " + s.renown + " Renown" : "")));
                 c.setObject(row + " #SjFill.Anchor", UiAnchors.size((int) Math.round(BAR * fill), 18));
-                c.set(row + " #SjStock.TextSpans", Message.raw(ProductionMath.format(s.stockpile) + " of " + ProductionMath.format(cap) + " in the stockpile"
+                c.set(row + " #SjStock.TextSpans", Message.raw(ProductionMath.format(s.stockpile) + " stored. Full cart at " + ProductionMath.format(cap)
                     + (s.full ? "" : station.running ? "  ·  Full in " + ProductionMath.duration(ProductionMath.secondsToFull(r, p, s, mods)) : "")));
                 int owed = ProductionMath.talentPicksOwed(r, s);
                 int afford = ProductionMath.affordableLevels(r, s.level, s.purse);
                 String status = station.golden > 0 ? "Golden moment! Go and touch it before it fades."
-                    : s.full ? "Full. Walk over and collect it."
+                    : s.full ? "Collect your full cart for a bonus."
                     : owed > 0 ? "Visit your station to choose a talent card."
                     : s.frenzySeconds > 0 ? "Frenzy: seven times the output."
                     : s.veinLeft > 0 && !p.harvest() ? "Vein struck: " + s.veinLeft + " rich loads to come."

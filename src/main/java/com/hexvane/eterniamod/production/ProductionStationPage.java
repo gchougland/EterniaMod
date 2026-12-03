@@ -33,7 +33,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
     private static final String[] PATH_NAMES = {"Bounty", "Fortune", "Vigor"};
     /** Vanilla items that picture the three paths: a full crate, a lump of gold, a pick in hand. */
     private static final String[] PATH_ITEMS = {"Furniture_Village_Crate", "Ore_Gold", "Tool_Pickaxe_Copper"};
-    private static final String[] TOOL_ROLES = {"Loads come up sooner", "More in every load", "The stockpile holds more", "Better luck with veins and rare finds"};
+    private static final String[] TOOL_ROLES = {"Loads come up sooner", "More in every load", "A larger stockpile and a higher collection bonus", "Better luck with veins and rare finds"};
     /** The luck tool at a Harvest Day station, where there are no veins. */
     private static final String HARVEST_LUCK_ROLE = "Richer Harvest Days and better luck with rare finds";
     private static final String[] ESTATE_TEXT = {
@@ -183,7 +183,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             String status = station.golden > 0 ? "Golden moment! Touch the station before it fades."
                 : s.frenzySeconds > 0 ? "Frenzy: seven times the output for " + (int) Math.ceil(s.frenzySeconds) + " seconds."
                 : s.veinLeft > 0 && !p.harvest() ? ProductionMath.quirkStatus(r, p, s, mods)
-                : s.full ? "The stockpile is full. Collect it to start work again."
+                : s.full ? "Your cart is ready. Extra loads keep their full sale value."
                 : !station.running ? "Resting while its owner is away."
                 : ProductionMath.quirkStatus(r, p, s, mods);
             c.set("#Status.TextSpans", Message.raw(status));
@@ -199,8 +199,8 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             }
             c.set("#StockState.TextSpans", Message.raw(s.full ? "Full" : station.running ? "Full in " + ProductionMath.duration(ProductionMath.secondsToFull(r, p, s, mods)) : "Resting"));
             c.setObject("#StockFill.Anchor", UiAnchors.size((int) Math.round(BAR * fill), 24));
-            c.set("#StockText.TextSpans", Message.raw(ProductionMath.format(s.stockpile) + " of " + ProductionMath.format(cap)
-                + "      A fuller cart pays more: +" + Math.round(r.fullCartBonus() * fill * 100) + "% now, +" + Math.round(r.fullCartBonus() * 100) + "% when full"));
+            c.set("#StockText.TextSpans", Message.raw(ProductionMath.format(s.stockpile) + " stored. Full cart at " + ProductionMath.format(cap)
+                + ". Bonus up to " + Math.round(ProductionMath.maxCartBonus(r, s) * 100) + "%."));
             stat(c, 0, good, s.bestHaul > 0 ? ProductionMath.format(s.bestHaul) : "None yet", "Best haul");
             stat(c, 1, "Deco_Lantern", s.finds.size() + " of " + p.finds().size(), "Rare finds");
             stat(c, 2, "Ingredient_Bar_Gold", streak > 0 ? "Day " + streak : "No streak",

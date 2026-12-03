@@ -224,7 +224,7 @@ final class StationVisuals {
             full = s.row.progress.full;
             tier = ProductionMath.tier(runtime.rules, s.row.progress.level);
         }
-        boolean working = s.running && !full;
+        boolean working = s.running;
         // The bucket, its rope, the cart and the hovering good are moved by motion(), many times a second, so they
         // glide. This slower pass only tells it where the station is in its load.
         v.cycle = Math.max(0.1, cycle);
@@ -309,7 +309,7 @@ final class StationVisuals {
 
         // The bucket goes down the shaft for the first half of a load and comes back up full for the second, easing
         // in and out at both ends.
-        double travel = v.working || v.full ? (v.full ? 1 : phase < 0.5 ? 1 - phase * 2 : (phase - 0.5) * 2) : 0.85;
+        double travel = v.working ? (phase < 0.5 ? 1 - phase * 2 : (phase - 0.5) * 2) : v.full ? 1 : 0.85;
         travel = travel * travel * (3 - 2 * travel);
         double low = StationPlacement.shallow(p, s.y) ? 0.2 : layout.liftLow();
         double bucketY = s.y + low + (layout.liftHigh() - low) * travel;
@@ -369,11 +369,11 @@ final class StationVisuals {
     /** The cart on the rail, when the prefab has one, and the good that hovers over a full stockpile. */
     private void cart(Store<EntityStore> store, Station s, Shown v, Profession.Layout layout, long now) {
         Profession p = runtime.profession(s);
-        // The cart rolls the rail back and forth while the station works, and waits by the stockpile when it is full.
+        // The cart rolls the rail back and forth while the station works, including when the stockpile is full.
         // It faces along the rail whichever way the station was turned.
         Marks m = marks(s);
         if (m.railFrom() != null) {
-            double along = v.full ? 1 : 0.5 - 0.5 * Math.cos(v.clock * Math.PI / 5);
+            double along = !v.working && v.full ? 1 : 0.5 - 0.5 * Math.cos(v.clock * Math.PI / 5);
             Vector3d cartAt = new Vector3d(s.x, s.y, s.z).add(new Vector3d(m.railFrom()).lerp(m.railTo(), along));
             float yaw = (float) Math.atan2(m.railTo().x - m.railFrom().x, m.railTo().z - m.railFrom().z);
             if (layout.cartBlock() != null) v.cart = move(store, v.cart, cartAt, () -> block(store, layout.cartBlock(), cartAt, 1f, yaw));

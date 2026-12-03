@@ -184,36 +184,31 @@ public final class ProductionMath {
     /** How much faster than normal the station runs right now (Rush from hand work). */
     public static double speed(ProductionRules r, StationProgress s) { return 1 + (r.rushBoost() - 1) * Math.clamp(s.rush, 0, 1); }
 
-    /** Lets {@code seconds} pass. A full stockpile makes nothing; Rush and Frenzy still run down. */
+    /** Lets {@code seconds} pass. The full mark unlocks the best collection bonus; loads keep accumulating beyond it. */
     public static Tick advance(ProductionRules r, Profession p, StationProgress s, Mods m, double seconds, RandomGenerator rng) {
         double cap = cap(r, p, s, m), cycle = cycleSeconds(p, m), made = 0;
-        boolean wasFull = s.stockpile >= cap, vein = false;
+        boolean wasFull = s.full, vein = false;
         var finds = new ArrayList<String>();
         int done = 0;
-        if (!wasFull) {
-            s.cycleSeconds += seconds * speed(r, s);
-            while (s.cycleSeconds >= cycle && s.stockpile < cap && done < 2_000) {
-                s.cycleSeconds -= cycle;
-                s.cycles++;
-                done++;
-                double goods = perCycle(r, s, m);
-                if (p.harvest()) {
-                    int every = harvestEvery(r, m);
-                    if (s.harvestLeft <= 0 || s.harvestLeft > every) s.harvestLeft = every;
-                    if (--s.harvestLeft <= 0) { goods *= harvestWorth(r, m); s.harvestLeft = every; vein = true; }
-                }
-                else if (s.veinLeft > 0) { goods *= r.veinBoost(); s.veinLeft--; }
-                else if (rng.nextDouble() < r.veinChance() * m.veinChance) { s.veinLeft = r.veinCycles() + m.veinCycles; vein = true; }
-                if (s.frenzySeconds > 0) goods *= r.frenzyBoost();
-                double room = cap - s.stockpile;
-                goods = Math.min(goods, room);
-                addStock(r, s, goods);
-                made += goods;
-                if (!p.finds().isEmpty() && rng.nextDouble() < r.findsPerHour() * m.luck * cycle / 3600) {
-                    finds.add(p.finds().get(rng.nextInt(p.finds().size())).id());
-                }
+        s.cycleSeconds += seconds * speed(r, s);
+        while (s.cycleSeconds >= cycle && done < 2_000) {
+            s.cycleSeconds -= cycle;
+            s.cycles++;
+            done++;
+            double goods = perCycle(r, s, m);
+            if (p.harvest()) {
+                int every = harvestEvery(r, m);
+                if (s.harvestLeft <= 0 || s.harvestLeft > every) s.harvestLeft = every;
+                if (--s.harvestLeft <= 0) { goods *= harvestWorth(r, m); s.harvestLeft = every; vein = true; }
             }
-            if (s.stockpile >= cap) s.cycleSeconds = 0;
+            else if (s.veinLeft > 0) { goods *= r.veinBoost(); s.veinLeft--; }
+            else if (rng.nextDouble() < r.veinChance() * m.veinChance) { s.veinLeft = r.veinCycles() + m.veinCycles; vein = true; }
+            if (s.frenzySeconds > 0) goods *= r.frenzyBoost();
+            addStock(r, s, goods);
+            made += goods;
+            if (!p.finds().isEmpty() && rng.nextDouble() < r.findsPerHour() * m.luck * cycle / 3600) {
+                finds.add(p.finds().get(rng.nextInt(p.finds().size())).id());
+            }
         }
         s.waitingFinds.addAll(finds);
         s.rush = Math.max(0, s.rush - seconds / Math.max(1, r.rushSeconds() + m.rushSeconds));
@@ -272,11 +267,21 @@ public final class ProductionMath {
         return collect(r, p, s, m, streakDays, firstToday, -1);
     }
 
+    static double maxCartBonus(ProductionRules r, StationProgress s) {
+        int rank = s.tools[ProductionRules.STORES];
+        return r.fullCartBonus() + 0.10 * rank / (rank + 5.0);
+    }
+
     static Haul collect(ProductionRules r, Profession p, StationProgress s, Mods m, int streakDays, boolean firstToday, int ore) {
         double cap = cap(r, p, s, m);
         double base = Math.floor(ore < 0 ? s.stockpile : s.oreValue[ore]);
         double fill = cap <= 0 ? 0 : Math.clamp(s.stockpile / cap, 0, 1);
-        double fullCart = r.fullCartBonus() * fill;
+        // An overflowing cart keeps every load. Only the first cartful earns a bonus.
+        // Selling overflow first also prevents splitting ore sales from paying the same bonus twice.
+        double eligible = Math.clamp(cap - (s.stockpile - base), 0, base);
+        double bonusRate = r.fullCartBonus() + java.util.concurrent.ThreadLocalRandom.current().nextDouble()
+            * (maxCartBonus(r, s) - r.fullCartBonus());
+        double fullCart = base == 0 ? 0 : eligible / base * fill * bonusRate;
         double streak = r.streakStep() * Math.clamp(streakDays, 0, r.streakDays());
         boolean doubled = firstToday && m.firstCollect > 1;
         double amount = Math.floor(base * (1 + fullCart) * (1 + streak) * (doubled ? m.firstCollect : 1));
