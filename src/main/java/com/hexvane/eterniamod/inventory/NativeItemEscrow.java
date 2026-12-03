@@ -95,11 +95,7 @@ public final class NativeItemEscrow {
                     disconnect(player);
                     throw failure;
                 }
-                return saved.copy().orTimeout(15,TimeUnit.SECONDS).thenApplyAsync(ignored -> services.batch(() -> {
-                    services.escrow().acknowledgeNativeInventoryCheckpoint(owner,savedRevision);
-                    services.escrow().acknowledgeNativeRemoval(escrow.id(),source);
-                    return escrow.id();
-                }),worker).whenComplete((id,failure) -> {
+                return acknowledgeSavedDeposit(saved,worker,services,owner,savedRevision,escrow.id(),source).whenComplete((id,failure) -> {
                     if (failure != null) disconnect(player);
                 }).thenApplyAsync(id -> {
                     if (ref.isValid() && ref.equals(player.getReference())) markers.values().remove(operation);
@@ -110,6 +106,15 @@ public final class NativeItemEscrow {
             depositing.remove(actor);
             throw rejected;
         }
+    }
+
+    static CompletableFuture<String> acknowledgeSavedDeposit(CompletableFuture<Void> saved, Executor worker,
+            EterniaServices services, Owner owner, long revision, String escrowId, String source) {
+        return saved.copy().orTimeout(15,TimeUnit.SECONDS).thenApplyAsync(ignored -> services.batch(() -> {
+            services.escrow().acknowledgeNativeInventoryCheckpoint(owner,revision);
+            services.escrow().acknowledgeNativeRemoval(escrowId,source);
+            return escrowId;
+        }),worker);
     }
 
     /** True when a stack may leave its owner: not an Eternia token and not bound to the account. */

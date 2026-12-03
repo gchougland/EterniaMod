@@ -11,6 +11,28 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Crash cut points use native document revisions as evidence without loading the Hytale runtime. */
 class NativeCustodyProtocolTest {
     @TempDir Path directory;
+    @Test void reconnectBeforeDelayedDepositAcknowledgementCreditsTheSavedStackOnce() {
+        try (var store = new LocalFileStore(directory.resolve("delayed-deposit.data"))) {
+            var services = new EterniaServices(store);
+            var escrow = services.escrow();
+            var owner = Owner.player(UUID.randomUUID());
+            var deposit = escrow.prepareDeposit(owner, new EscrowService.Item("Ore_Iron", 3, "", true), "native:deposit1");
+            var save = new java.util.concurrent.CompletableFuture<Void>();
+            var jobs = new ArrayDeque<Runnable>();
+            var acknowledgement = NativeItemEscrow.acknowledgeSavedDeposit(save, jobs::addLast, services, owner, 1, deposit.id(), "deposit1");
+            assertFalse(acknowledgement.isDone());
+            assertTrue(jobs.isEmpty());
+            assertEquals("AWAITING_NATIVE_REMOVAL", escrow.find(deposit.id()).orElseThrow().state());
+            save.complete(null);
+            var marker = "deposit." + deposit.id();
+            var evidence = new org.bson.BsonDocument(marker, new org.bson.BsonString("deposit1"));
+            assertEquals(Set.of(marker), NativeItemEscrow.reconcile(services, owner, 1, evidence));
+            jobs.removeFirst().run();
+            assertEquals(deposit.id(), acknowledgement.join());
+            assertEquals("AVAILABLE", escrow.find(deposit.id()).orElseThrow().state());
+            assertEquals(3, escrow.find(deposit.id()).orElseThrow().item().quantity());
+        }
+    }
     @Test void failedLoginRollsBackTransferAcknowledgementsButKeepsTheNewInventoryCheckpoint() {
         Path file = directory.resolve("login.data");
         Owner owner = Owner.player(UUID.randomUUID());
