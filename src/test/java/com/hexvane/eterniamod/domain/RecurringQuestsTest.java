@@ -59,6 +59,26 @@ class RecurringQuestsTest {
         assertTrue(QuestTargets.matches("crop:wheat","*Plant_Crop_Wheat_Block_State_StageFinal"));assertFalse(QuestTargets.matches("crop:wheat","Plant_Crop_Corn_Block"));
         assertEquals(QuestTargets.distinctTarget(SeasonService.ActivityKind.HARVEST,"*Plant_Crop_Wheat_Block_State_StageFinal"),QuestTargets.distinctTarget(SeasonService.ActivityKind.HARVEST,"Eternia_Trial_Wheat_State_StageFinal"));
     }
+    @Test void twelveRipePumpkinsCompleteThePublishedQuestOnce(){
+        var s=new EterniaServices(new InMemoryStore());
+        var actor=UUID.randomUUID();
+        s.accounts().recordAuthenticatedLogin(actor,"Farmer");
+        var quest=bundled().quests().stream().filter(q->q.id().endsWith("/daily_pumpkin")).findFirst().orElseThrow();
+        var pass=new SeasonService.Definition("eternia:test","Test",List.of(1000L),List.of(),List.of(quest));
+        s.seasons().register(pass);
+        s.seasons().select(actor,pass.id());
+        var world=UUID.randomUUID();
+        for(int x=0;x<12;x++){
+            var block=new ActivitySourceService.Block(world,x,80,10);
+            String target=x%2==0?"*Plant_Crop_Pumpkin_Block_State_Definitions_StageFinal":"*Plant_Crop_Pumpkin_Block_Eternal_State_Definitions_StageFinal";
+            assertTrue(s.activitySources().verifiedHarvestCycle(actor,block,target,"test-cycle",30));
+            assertFalse(s.activitySources().verifiedHarvestCycle(actor,block,target,"test-cycle",30));
+        }
+        assertEquals(12,s.activitySources().drain(20));
+        var progress=s.seasons().quests(actor,pass.id()).getFirst();
+        assertEquals(12,progress.count());
+        assertTrue(progress.completed());
+    }
     @Test void cropCyclesSurviveGenerationResetAndRejectDuplicateCallbacks(){
         var s=new EterniaServices(new InMemoryStore());UUID actor=UUID.randomUUID();s.accounts().recordAuthenticatedLogin(actor,"Tester");var block=new ActivitySourceService.Block(UUID.randomUUID(),10,1,20);
         assertTrue(s.activitySources().verifiedHarvestCycle(actor,block,"Plant_Crop_Wheat_Block","1:2026-09-27T12:00:00Z",30));

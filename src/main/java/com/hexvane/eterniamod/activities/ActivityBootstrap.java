@@ -113,11 +113,15 @@ public final class ActivityBootstrap implements AutoCloseable {
     private final class Mining extends EntityEventSystem<EntityStore,BreakBlockEvent>{
         Mining(){super(BreakBlockEvent.class);}public Query<EntityStore> getQuery(){return PlayerRef.getComponentType();}
         public void handle(int index,ArchetypeChunk<EntityStore> chunk,Store<EntityStore> store,CommandBuffer<EntityStore> buffer,BreakBlockEvent event){
-            World world=store.getExternalData().getWorld();Long xp=xp(world,SeasonService.ActivityKind.MINE,event.getBlockType().getId());if(!enabled(world)||xp==null||event.isCancelled()||!adventure(store,chunk.getReferenceTo(index)))return;
+            World world=store.getExternalData().getWorld();
+            var blockType=event.getBlockType();
+            boolean ripe=QuestTargets.matches("group:crops",blockType.getId()) && blockType.getGathering()!=null && blockType.getGathering().getHarvest()!=null;
+            Long xp=xp(world,ripe?SeasonService.ActivityKind.HARVEST:SeasonService.ActivityKind.MINE,blockType.getId());if(!enabled(world)||xp==null||event.isCancelled()||!adventure(store,chunk.getReferenceTo(index)))return;
             var player=chunk.getComponent(index,PlayerRef.getComponentType());if(player==null)return;UUID actor=player.getUuid();var position=new Vector3i(event.getTargetBlock());String target=event.getBlockType().getId();
             world.execute(()->{
                 if(closed||event.isCancelled()||!position.equals(event.getTargetBlock()))return;
                 BlockType after=blockType(world,position);if(after==null||!after.getId().equals(BlockType.EMPTY.getId()))return;
+                if(ripe) { harvested(world,actor,position,target,UUID.randomUUID().toString()); return; }
                 mining.offer(new ActivitySourceService.MinedBlock(actor, block(world, position), target, xp, java.time.Instant.now()));
             });
         }

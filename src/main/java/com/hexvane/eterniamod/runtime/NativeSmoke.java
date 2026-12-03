@@ -241,6 +241,10 @@ public final class NativeSmoke {
                 plugin.getLogger().atInfo().log("ETERNIA_TERRAIN_BRUSH_PASS");
                 return;
             }
+            if ("crop-quests".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                com.hexvane.eterniamod.activities.NativeCropQuestSmoke.run(plugin,world);
+                return;
+            }
             if ("starter-furniture".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 NativeFurnitureSmoke.run(plugin,world);
                 return;

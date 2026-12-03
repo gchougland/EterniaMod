@@ -22,7 +22,7 @@
 
 - Replacing a block in a recently built spot in an adventure world skips the wait to record that spot again.
 
-- Adventure crop harvests now give you the crop while your quest credit is saved in the background.
+- Picking or breaking ripe crops in adventure worlds now counts toward harvest quests, including Pumpkin Patch.
 
 - Beds in housing worlds are decoration only. They no longer let you sleep or set a respawn point.
 

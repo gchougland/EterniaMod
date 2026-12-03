@@ -1,0 +1,110 @@
+{
+  "TranslationProperties": {
+    "Name": "server.items.Plant_Crop_Mushroom_Boomshroom_Large.name"
+  },
+  "Icon": "Icons/ItemsGenerated/Plant_Mushroom_Boomshroom_Large.png",
+  "Parent": "Plant_Crop_Mushroom_Boomshroom_Small",
+  "BlockType": {
+    "InteractionHint": "server.interactionHints.pick",
+    "CustomModel": "Blocks/Foliage/Plants/Boomshroom_Large.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Blocks/Foliage/Plants/Boomshroom_Large_Texture.png",
+        "Weight": 1
+      }
+    ],
+    "Gathering": {
+      "Harvest": {
+        "DropList": "Plant_Mushroom_Boomshroom_Large"
+      },
+      "Soft": {
+        "DropList": "Empty"
+      }
+    },
+    "ParticleColor": "#9a7240",
+    "ExplosionConfig": {
+      "SoundEventId": "SFX_Explosion_Boomshroom",
+      "Particles": [
+        {
+          "SystemId": "Explosion_Shroom",
+          "Scale": 1,
+          "Color": "#ffffff",
+          "RotationOffset": {
+            "Yaw": 0,
+            "Pitch": 0,
+            "Roll": 0
+          }
+        }
+      ],
+      "DetonateExplosiveBlocks": true,
+      "DamageEntities": true,
+      "DamageBlocks": true,
+      "BlockDamageRadius": 10,
+      "BlockDropChance": 0.1,
+      "EntityDamage": 10.0,
+      "EntityDamageRadius": 10,
+      "Knockback": {
+        "Type": "Radial",
+        "Force": 20,
+        "VelocityConfig": {
+          "AirResistance": 0.99,
+          "AirResistanceMax": 0.3,
+          "GroundResistance": 0.9,
+          "GroundResistanceMax": 0.3,
+          "Threshold": 3.0,
+          "Style": "Exp"
+        },
+        "VelocityType": "Add"
+      },
+      "ItemTool": {
+        "Specs": [
+          {
+            "Power": 2,
+            "GatherType": "SoftBlocks"
+          },
+          {
+            "Power": 2,
+            "GatherType": "Soils"
+          },
+          {
+            "Power": 1.5,
+            "GatherType": "Woods"
+          }
+        ]
+      }
+    },
+    "ExplosionReactionState": "Exploding",
+    "State": {
+      "Definitions": {
+        "Exploding": {
+          "CustomModelAnimation": "Blocks/Foliage/Plants/Boomshroom_Large_Exploding.blockyanim",
+          "CustomModelTexture": [
+            {
+              "Texture": "Blocks/Foliage/Plants/Boomshroom_Large_Exploding_Texture.png",
+              "Weight": 1
+            }
+          ],
+          "BlockEntity": {
+            "Components": {
+              "BlockExplosive": {
+                "PrimedOnPlace": true,
+                "FuseDuration": 3.25
+              }
+            }
+          }
+        }
+      }
+    },
+    "TextureComputedColor": "#8C683F",
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "EterniaHarvestCrop"
+          }
+        ]
+      }
+    }
+  },
+  "DropOnDeath": true
+}
