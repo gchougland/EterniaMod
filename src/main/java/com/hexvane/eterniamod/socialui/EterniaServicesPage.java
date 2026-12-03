@@ -197,9 +197,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             if(!row.cells.isEmpty()) {commands.append("#Rows","EterniaMod/RewardLevel.ui");commands.set(selector+" #Level.Text",row.text);
                 for(int index=0;index<2;index++){Row cell=row.cells.get(index);String track=index==0?"Free":"Paid";ContentImages.row(commands,selector+" #"+track+"Reward",cell.contentId);commands.set(selector+" #"+track+"Name.Text",cell.text);commands.set(selector+" #"+track+"Action.Text",cell.label);commands.set(selector+" #"+track+"Action.Visible",!cell.label.isEmpty());commands.set(selector+" #"+track+"Action.Disabled",busy||cell.route.isEmpty());if(!cell.route.isEmpty())bind(events,selector+" #"+track+"Action",cell.route);}continue;}
             if(row.total>0) {commands.append("#Rows","EterniaMod/QuestRow.ui");commands.set(selector+" #RowText.Text",row.text);commands.set(selector+" #QuestGoal.Text",row.goal);commands.set(selector+" #QuestReward.Text","+"+CurrencyUi.amount(row.xp)+" XP");commands.set(selector+" #QuestCoins.Text",CurrencyUi.amount(row.coins)+" Coins"+(row.count>=row.total?" received":" on completion"));commands.set(selector+" #QuestCount.Text",Math.min(row.count,row.total)+" / "+row.total+(row.count>=row.total?" · Complete":""));bar(commands,selector+" #QuestFill",selector+" #QuestRest",row.count,row.total);
-                commands.set(selector+" #QuestPin.Visible", !row.route.isEmpty());
+                commands.set(selector+" #QuestTracking.Visible", !row.route.isEmpty());
                 if (!row.route.isEmpty()) {
-                    commands.set(selector+" #QuestPin.Text", row.label);
+                    commands.set(selector+" #QuestPin.Value", row.route.startsWith("quest_unpin:"));
                     commands.set(selector+" #QuestPin.Disabled", busy);
                     bind(events, selector+" #QuestPin", row.route);
                 }
@@ -568,7 +568,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (route.equals("collection_search")) data.append("@Search","#SearchText.Value");
         // The desk home has no text fields; asking the client for their values disconnects the player.
         if (!deskHome) data.append("@One", "#FieldOne.Value").append("@Two", "#FieldTwo.Value").append("@Three", "#FieldThree.Value");
-        events.addEventBinding(CustomUIEventBindingType.Activating, selector, data, false);
+        events.addEventBinding(selector.endsWith(" #QuestPin") ? CustomUIEventBindingType.ValueChanged : CustomUIEventBindingType.Activating, selector, data, false);
     }
 
     @Override public void handleDataEvent(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store, @Nonnull Data data) {
@@ -1282,7 +1282,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         return services.seasons().quests(actor, season).stream().map(progress -> {
             var quest = progress.quest();
             boolean canPin = active && !progress.completed();
-            boolean selected = pinned != null && pinned.quest().id().equals(quest.id());
+            boolean selected = pinned != null && pinned.stream().anyMatch(pin -> pin.quest().id().equals(quest.id()));
             return new Row(UiPresentation.questTitle(quest), selected ? "Unpin" : "Pin to HUD",
                 canPin ? (selected ? "quest_unpin:" : "quest_pin:") + quest.id() : "", List.of(),
                 UiPresentation.questGoal(quest), progress.count(), quest.required(), quest.bonusXp(), "", quest.coins());

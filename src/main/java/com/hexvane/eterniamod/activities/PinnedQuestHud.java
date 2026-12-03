@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 final class PinnedQuestHud extends CustomUIHud {
     private static final String ID = "eternia:pinnedQuest";
-    private SeasonService.QuestProgress shown;
+    private List<SeasonService.QuestProgress> shown = List.of();
 
     private PinnedQuestHud(PlayerRef player) { super(player, ID, 0); }
     @Override protected void build(UICommandBuilder c) { c.append("EterniaMod/PinnedQuestHud.ui"); }
@@ -57,9 +57,15 @@ final class PinnedQuestHud extends CustomUIHud {
                             visible.add(id);
                             if (!pin.equals(hud.shown)) {
                                 var c = new UICommandBuilder();
-                                c.set("#QuestName.Text", UiPresentation.questTitle(pin.quest()));
-                                c.set("#Goal.Text", UiPresentation.questGoal(pin.quest()));
-                                c.set("#Count.Text", pin.count() + " / " + pin.quest().required());
+                                c.clear("#TrackedRows");
+                                for (int i = 0; i < pin.size(); i++) {
+                                    var progress = pin.get(i);
+                                    String row = "#TrackedRows[" + i + "]";
+                                    c.append("#TrackedRows", "EterniaMod/PinnedQuestRow.ui");
+                                    c.set(row + " #QuestName.Text", UiPresentation.questTitle(progress.quest()));
+                                    c.set(row + " #Goal.Text", UiPresentation.questGoal(progress.quest()));
+                                    c.set(row + " #Count.Text", progress.count() + " / " + progress.quest().required());
+                                }
                                 hud.update(false, c);
                                 hud.shown = pin;
                             }

@@ -10,6 +10,8 @@
 
 ### Changed
 
+- Check Track quest beside each season quest you want to see on screen. You can follow several at once.
+
 - The Hub tour visits the town desks in a shorter loop and ends back at Prowl.
 
 - The Quest journal fits more quests on each page and shows which entries you are viewing.

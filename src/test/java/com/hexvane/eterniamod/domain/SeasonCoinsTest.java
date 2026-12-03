@@ -36,7 +36,7 @@ class SeasonCoinsTest {
             var s = new EterniaServices(store);
             var pins = s.seasons().pinnedQuests(List.of(actor, UUID.randomUUID()));
             assertEquals(Set.of(actor), pins.keySet());
-            assertEquals(1, pins.get(actor).count());
+            assertEquals(1, pins.get(actor).getFirst().count());
             s.seasons().pinQuest(actor, quest, false);
             assertTrue(s.seasons().pinnedQuests(List.of(actor)).isEmpty());
             s.seasons().pinQuest(actor, quest, true);
@@ -45,6 +45,31 @@ class SeasonCoinsTest {
             assertThrows(DomainException.class, () -> s.seasons().pinQuest(actor, quest, true));
         }
     }
+    @Test void trackingASecondQuestKeepsTheLegacyPinAndEachCanBeRemovedIndependently() {
+        var store = new InMemoryStore();
+        var s = new EterniaServices(store);
+        UUID actor = player(s);
+        var base = pass("eternia:test", SeasonService.ObjectiveKind.COUNT, 0L);
+        String first = base.quests().getFirst().id();
+        String second = "eternia:quest/harvest";
+        var harvest = new SeasonService.Quest(second, SeasonService.ActivityKind.HARVEST,
+            SeasonService.ObjectiveKind.COUNT, Set.of(), 3, 50, 0L);
+        s.seasons().register(new SeasonService.Definition(base.id(), "Test pass", List.of(100L),
+            List.of(), List.of(base.quests().getFirst(), harvest)));
+        s.seasons().select(actor, base.id());
+        s.seasons().pinQuest(actor, first, true);
+        store.transaction(tx -> {
+            var row = tx.find("active_season", actor.toString()).orElseThrow();
+            tx.save("active_season", row.key(), row.revision(), Map.of("season", base.id(),
+                "pinQuest", first, "pinObjective", row.value("tracked:" + first)));
+            return null;
+        });
+        s.seasons().pinQuest(actor, second, true);
+        assertEquals(2, s.seasons().pinnedQuests(List.of(actor)).get(actor).size());
+        s.seasons().pinQuest(actor, first, false);
+        assertEquals(second, s.seasons().pinnedQuests(List.of(actor)).get(actor).getFirst().quest().id());
+    }
+
     @Test void qualifiedCountAndDistinctGoalsPayOnceAcrossRetriesAndRestart(){
         for(var kind:SeasonService.ObjectiveKind.values()){
             Path file=directory.resolve(kind+".data");UUID actor;SeasonService.Activity last;

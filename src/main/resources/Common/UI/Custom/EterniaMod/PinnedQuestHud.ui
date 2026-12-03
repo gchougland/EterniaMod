@@ -1,10 +1,1 @@
-$T = "Theme/Citadel.ui";
-Group {
-  Anchor: (Right: 24, Bottom: 160, Width: 324, Height: 128);
-  Background: $T.@JournalPanelSurface;
-  Padding: (Full: 12);
-  LayoutMode: Top;
-  Label #QuestName { Anchor: (Height: 30); Style: (FontSize: 16, RenderBold: true, TextColor: #d8b66b); }
-  Label #Goal { Anchor: (Height: 48); Style: (FontSize: 14, Wrap: true, TextColor: $T.@Text); }
-  Label #Count { Anchor: (Height: 24); Style: (FontSize: 15, RenderBold: true, TextColor: #85c5b3); }
-}
+Group #TrackedRows { Anchor: (Right: 24, Bottom: 160, Width: 324); LayoutMode: Top; }

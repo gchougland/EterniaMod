@@ -6,7 +6,7 @@ Group { Anchor: (Height: 34, Bottom: 4); LayoutMode: Left;
   Group { Anchor: (Width: 20, Height: 20, Top: 6, Right: 6); Background: "Icons/coins.png"; }
   Label #QuestCoins { FlexWeight: 1; Style: (...$T.@DefaultLabelStyle, TextColor: $T.@Primary, VerticalAlignment: Center); }
   Label #QuestCount { FlexWeight: 1; Style: $T.@MutedStyle; }
-  $T.@SecondaryTextButton #QuestPin { Anchor: (Width: 140); Text: "Pin to HUD"; }
+  Group #QuestTracking { Anchor: (Width: 146); LayoutMode: Left; $T.@CheckBox #QuestPin {} Label { Anchor: (Left: 8); Text: "Track quest"; Style: $T.@MutedStyle; } }
 }
 Group { Anchor: (Height: 8); Padding: (Full: 1); LayoutMode: Left; Background: #45615d; Group #QuestFill { FlexWeight: 1; Background: $T.@Accent; } Group #QuestRest { FlexWeight: 1; Background: #101e22; } }
 }

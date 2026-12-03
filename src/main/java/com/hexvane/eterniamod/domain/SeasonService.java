@@ -273,50 +273,69 @@ public final class SeasonService extends DomainSupport {
             var states=tx.findAll("season_objective",quests.stream().map(q->objectiveKey(actor,seasonId,q,now)).toList());
             return quests.stream().map(q->{var state=Optional.ofNullable(states.get(objectiveKey(actor,seasonId,q,now)));boolean completed=state.map(r->Boolean.parseBoolean(r.value("complete"))).orElse(false);if(completed&&awardQuestCoins(tx,actor,seasonId,q,now))queueQuestNotice(tx,actor,seasonId,q,false,now);return new QuestProgress(q,state.map(r->r.number("count")).orElse(0L),completed);}).toList();});
     }
-    /** Pins one current objective on the active pass. The saved objective key includes its daily or weekly period. */
+    /** Read the previous single pin as well as independently selected objectives. */
+    private static Map<String,String> savedPins(TransactionalStore.Row active) {
+        var pins = new HashMap<String,String>();
+        if (!active.value("pinQuest").isEmpty()) pins.put(active.value("pinQuest"), active.value("pinObjective"));
+        active.fields().forEach((key, value) -> {
+            if (key.startsWith("tracked:")) pins.put(key.substring("tracked:".length()), value);
+        });
+        return pins;
+    }
+
     public void pinQuest(UUID actor, String questId, boolean pin) {
         store.transaction(tx -> {
             var active = row(tx, "active_season", actor.toString());
-            if (!pin) {
-                if (questId.equals(active.value("pinQuest"))) save(tx, active, "pinQuest", "");
-                return null;
-            }
-            var season = definition(row(tx, "season_definition", active.value("season")));
-            Instant now = clock.instant();
-            var quest = availableQuests(season, now).stream().filter(q -> q.id.equals(questId)).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("This quest is no longer available."));
-            String objective = objectiveKey(actor, season.id, quest, now);
-            require(tx.find("season_objective", objective).map(r -> !Boolean.parseBoolean(r.value("complete"))).orElse(true),
-                INVALID_INPUT, "This quest is already complete.");
+            var pins = savedPins(active);
+            if (pin) {
+                var season = definition(row(tx, "season_definition", active.value("season")));
+                Instant now = clock.instant();
+                var quest = availableQuests(season, now).stream().filter(q -> q.id.equals(questId)).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("This quest is no longer available."));
+                String objective = objectiveKey(actor, season.id, quest, now);
+                require(tx.find("season_objective", objective).map(r -> !Boolean.parseBoolean(r.value("complete"))).orElse(true),
+                    INVALID_INPUT, "This quest is already complete.");
+                if (objective.equals(pins.put(questId, objective))) return null;
+            } else if (pins.remove(questId) == null) return null;
             var fields = new TreeMap<>(active.fields());
-            fields.put("pinQuest", quest.id);
-            fields.put("pinObjective", objective);
+            fields.remove("pinQuest");
+            fields.remove("pinObjective");
+            fields.remove("tracked:" + questId);
+            pins.forEach((id, objective) -> fields.put("tracked:" + id, objective));
             tx.save("active_season", active.key(), active.revision(), fields);
             return null;
         });
     }
 
-    public Map<UUID, QuestProgress> pinnedQuests(Collection<UUID> players) {
+    public Map<UUID,List<QuestProgress>> pinnedQuests(Collection<UUID> players) {
         if (players.isEmpty()) return Map.of();
         return store.transaction(tx -> {
-            var active = tx.findAll("active_season", players.stream().map(UUID::toString).toList()).values().stream()
-                .filter(r -> !r.value("pinQuest").isEmpty()).toList();
-            if (active.isEmpty()) return Map.of();
+            var accounts = tx.findAll("active_season", players.stream().map(UUID::toString).toList());
+            var selected = new HashMap<String,Map<String,String>>();
+            accounts.forEach((id, account) -> {
+                var pins = savedPins(account);
+                if (!pins.isEmpty()) selected.put(id, pins);
+            });
+            if (selected.isEmpty()) return Map.of();
             Instant now = clock.instant();
-            var available = new HashMap<String, List<Quest>>();
-            tx.findAll("season_definition", active.stream().map(r -> r.value("season")).distinct().toList())
-                .forEach((id,r) -> available.put(id, availableQuests(definition(r), now)));
-            var objectives = tx.findAll("season_objective", active.stream().map(r -> r.value("pinObjective")).toList());
-            var result = new HashMap<UUID, QuestProgress>();
-            for (var r : active) {
-                UUID player = UUID.fromString(r.key());
-                for (var q : available.getOrDefault(r.value("season"), List.of())) {
-                    if (!q.id.equals(r.value("pinQuest")) || !objectiveKey(player, r.value("season"), q, now).equals(r.value("pinObjective"))) continue;
-                    var state = objectives.get(r.value("pinObjective"));
+            var available = new HashMap<String,List<Quest>>();
+            tx.findAll("season_definition", selected.keySet().stream().map(id -> accounts.get(id).value("season")).distinct().toList())
+                .forEach((id, r) -> available.put(id, availableQuests(definition(r), now)));
+            var objectives = tx.findAll("season_objective", selected.values().stream().flatMap(pins -> pins.values().stream()).toList());
+            var result = new HashMap<UUID,List<QuestProgress>>();
+            selected.forEach((id, pins) -> {
+                UUID player = UUID.fromString(id);
+                String season = accounts.get(id).value("season");
+                var rows = new ArrayList<QuestProgress>();
+                for (var quest : available.getOrDefault(season, List.of())) {
+                    String key = pins.get(quest.id);
+                    if (key == null || !key.equals(objectiveKey(player, season, quest, now))) continue;
+                    var state = objectives.get(key);
                     if (state == null || !Boolean.parseBoolean(state.value("complete")))
-                        result.put(player, new QuestProgress(q, state == null ? 0 : state.number("count"), false));
+                        rows.add(new QuestProgress(quest, state == null ? 0 : state.number("count"), false));
                 }
-            }
+                if (!rows.isEmpty()) result.put(player, List.copyOf(rows));
+            });
             return Map.copyOf(result);
         });
     }
