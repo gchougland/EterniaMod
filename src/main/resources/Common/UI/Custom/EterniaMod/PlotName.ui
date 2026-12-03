@@ -6,7 +6,12 @@ Group {
   Label { Text: "Use 2 to 16 letters, numbers or spaces."; Anchor: (Height: 30); Style: $T.@DefaultLabelStyle; }
   Label { Text: "Leave it empty to restore the default name."; Anchor: (Height: 30, Bottom: 8); Style: $T.@MutedStyle; }
   $T.@TextField #Name { Anchor: (Height: 46); MaxLength: 16; }
-  Label #Status { FlexWeight: 1; Style: $T.@MutedStyle; }
+  Group { FlexWeight: 1;
+    Group #Refusal { Anchor: (Full: 0); Background: #6b2a17(0.55); Visible: false;
+      Group { Anchor: (Left: 0, Top: 0, Bottom: 0, Width: 4); Background: #ff8a4c; }
+    }
+    Label #Status { Anchor: (Full: 0, Left: 12, Right: 8); Style: (...$T.@MutedStyle, VerticalAlignment: Center); }
+  }
   Group { Anchor: (Height: 46); LayoutMode: Left;
     $T.@SecondaryTextButton #Back { Text: "My plots"; FlexWeight: 1; Anchor: (Height: 46, Right: 12); }
     $T.@TextButton #Save { Text: "Save name"; FlexWeight: 1; Anchor: (Height: 46); }

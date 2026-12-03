@@ -38,7 +38,10 @@ final class PlotNamePage extends EterniaInteractiveCustomUIPage<PlotNamePage.Dat
     @Override public void build(Ref<EntityStore> ref, UICommandBuilder ui, UIEventBuilder events, Store<EntityStore> store) {
         ui.append("EterniaMod/PlotName.ui");
         ui.set("#Name.Value",draft);
-        ui.set("#Status.Text",status);
+        boolean refused = !saving && !status.isEmpty();
+        ui.set("#Refusal.Visible", refused);
+        var message = com.hypixel.hytale.server.core.Message.raw(status);
+        ui.set("#Status.TextSpans", refused ? message.color("#ffa36b").bold(true) : message);
         ui.set("#Save.Disabled",saving);
         events.addEventBinding(CustomUIEventBindingType.Activating,"#Save",new EventData().append("Action","Save").append("@Name","#Name.Value"),false);
         events.addEventBinding(CustomUIEventBindingType.Activating,"#Back",new EventData().append("Action","Back"),false);

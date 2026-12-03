@@ -2,6 +2,8 @@
 
 ## [1.2.4] - Unreleased
 
+- If a plot name cannot be saved, the reason now stands out below the name field.
+
 - Production leaderboards show which title each profession awards and how ties and guild prizes work.
 
 - Leaderboard rows have more space on the left so rank numbers stay visible.
