@@ -31,6 +31,8 @@ final class TownLandmarks {
             String name = name(piece);
             if (name.equals("Fountain") || name.equals("Well"))
                 result.add(new Place(name, "Coordinate.png", piece.at[0] - x, piece.at[1] - z));
+            else if (name.startsWith("Stall "))
+                result.add(new Place("Market Stall", "Eternia_Shop.png", piece.at[0] - x, piece.at[1] - z));
         }
         for (var gate : plan.walls.gates)
             result.add(new Place(Character.toUpperCase(gate.side.charAt(0)) + gate.side.substring(1) + " Gate",

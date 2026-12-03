@@ -40,7 +40,7 @@
 
 - Earn Silver Coins from mines and farms to upgrade each station. Higher tier materials pay more.
 
-- Find the World Portal on the map. Built towns also mark public buildings, shops, wells, fountains and gates.
+- Find the World Portal on the map. Built towns also mark public buildings, shops, market stalls, wells, fountains and gates.
 
 - Decorate your home with 20 free Village, Tavern and Lumberjack furniture pieces.
 

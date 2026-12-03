@@ -25,6 +25,13 @@ class ManagedHubRegistryTest {
         assertFalse(landmarks.matches(start.footprint()));
         var names = landmarks.places.stream().map(TownLandmarks.Place::name).toList();
         assertTrue(names.containsAll(List.of("Builders Hall", "Town Center", "Crown Store", "Bakery", "East Gate")));
+        var stalls = landmarks.places.stream().filter(place -> place.name().equals("Market Stall")).toList();
+        assertEquals(4, stalls.size());
+        for (var piece : plan.features) {
+            if (!piece.prefab.contains("/Eternia_Stall_")) continue;
+            assertTrue(stalls.contains(new TownLandmarks.Place("Market Stall", "Eternia_Shop.png",
+                piece.at[0] - plan.plaza.min[0], piece.at[1] - plan.plaza.min[1])));
+        }
         var cells = new HashSet<String>();
         for (var place : landmarks.places) {
             assertTrue(plaza.contains(plaza.x() + place.x(), plaza.z() + place.z()));
