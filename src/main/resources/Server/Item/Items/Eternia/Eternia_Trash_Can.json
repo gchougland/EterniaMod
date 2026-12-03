@@ -61,13 +61,14 @@
     "InteractionHint": "eterniamod_items.items.Eternia_Trash_Can.hint",
     "State": {
       "Definitions": {
-        "UseA": {
+        "UseA": {},
+        "UseB": {},
+        "OpenWindow": {
           "CustomModelAnimation": "Blocks/Eternia/TrashCan/TrashCan_Open.blockyanim",
           "InteractionSoundEventId": "SFX_Chest_Goblin_Open"
         },
-        "UseB": {
-          "CustomModelAnimation": "Blocks/Eternia/TrashCan/TrashCan_Open.blockyanim",
-          "InteractionSoundEventId": "SFX_Chest_Goblin_Open"
+        "CloseWindow": {
+          "CustomModelAnimation": "Blocks/Eternia/TrashCan/TrashCan_Close.blockyanim"
         }
       }
     }

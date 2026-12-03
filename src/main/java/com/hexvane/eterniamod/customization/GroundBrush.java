@@ -22,6 +22,14 @@ import com.hypixel.hytale.server.core.modules.entity.component.TransformComponen
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import com.hypixel.hytale.protocol.BlockUpdate;
+import com.hypixel.hytale.protocol.ComponentUpdate;
+import com.hypixel.hytale.protocol.Direction;
+import com.hypixel.hytale.protocol.EntityUpdate;
+import com.hypixel.hytale.protocol.ModelTransform;
+import com.hypixel.hytale.protocol.Position;
+import com.hypixel.hytale.protocol.TransformUpdate;
+import com.hypixel.hytale.protocol.packets.entities.EntityUpdates;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import org.joml.Vector3i;
@@ -57,13 +65,12 @@ public final class GroundBrush {
             (com.hypixel.hytale.server.core.io.adapter.PlayerPacketFilter)(player,packet) -> {
                 var brush=active.get(player.getUuid());
                 if (brush==null || brush.finishing) return false;
-                if(packet instanceof com.hypixel.hytale.protocol.packets.world.SetPaused pause && pause.paused) {
-                    brush.world.execute(()->{if(active.get(player.getUuid())==brush && !brush.finishing) brush.finish();});
-                    return false;
-                }
                 if(!(packet instanceof SyncInteractionChains chains)) return false;
-                return filterItemClicks(chains,update -> player.getPacketHandler().writeNoCache(
-                    new CancelInteractionChain(update.chainId,update.forkedId)));
+                return filterItemClicks(chains,update -> {
+                    if(update.interactionType==InteractionType.Ability1)
+                        brush.world.execute(()->{if(active.get(player.getUuid())==brush && !brush.finishing) brush.finish();});
+                    player.getPacketHandler().writeNoCache(new CancelInteractionChain(update.chainId,update.forkedId));
+                });
             });
         var events=plugin.getEventRegistry();
         events.register(PlayerMouseButtonEvent.class,event -> {
@@ -155,13 +162,12 @@ public final class GroundBrush {
         var brush=new GroundBrush(store.getExternalData().getWorld(),plot.getPlotId(),player,material,cutGrass);
         store.addComponent(ref,CarriedBlock.getComponentType(),new CarriedBlock(TOOL,null,null));
         active.put(player.getUuid(),brush);
-        brush.ringTimer=CustomizationBootstrap.brushTimer(brush::queueRing);
         brush.hud=new BrushHud(player,material,cutGrass);
         component.getHudManager().addCustomHud(player,brush.hud);
         BuildingPlacementCameraUtil.applyBirdsEye(player,24,pos.x,pos.y,pos.z,pos.x,pos.y,pos.z);
         player.sendMessage(Message.raw("Middle click to cycle brush sizes 1, 3 and 5. " + (cutGrass
             ? "Drag to trim grass blades. Right click to finish." : material==null
-            ? "Click or drag on the ground. Left raises it, right lowers it. Press Escape or open your Journal to finish."
+            ? "Click or drag on the ground. Left raises it, right lowers it. Press your first ability key (Q by default) to finish."
             : "Click or drag to paint "+material.name()+". Right click to finish.")));
     }
 
@@ -183,7 +189,7 @@ public final class GroundBrush {
         if(carried!=null && TOOL.equals(carried.getBlockTypeKey())) holder.removeComponent(CarriedBlock.getComponentType());
     }
     private void putAway() {
-        if(ringTimer!=null) ringTimer.cancel(false);
+        hideRing();
         var ref=player.getReference();
         if(ref!=null && inWorld(ref)) {
             var store=ref.getStore();
@@ -205,31 +211,44 @@ public final class GroundBrush {
         active.values().forEach(brush -> { if(brush.world.isInThread()) brush.abort(); else brush.world.execute(brush::abort); }); }
 
     private Vector3i cursor;
-    private long lastRing;
-    private java.util.concurrent.ScheduledFuture<?> ringTimer;
-    private final java.util.concurrent.atomic.AtomicBoolean ringQueued=new java.util.concurrent.atomic.AtomicBoolean();
-    private void queueRing() {
-        if(finishing || !ringQueued.compareAndSet(false,true)) return;
-        world.execute(()->{
-            try {drawRing();}
-            finally {ringQueued.set(false);}
-        });
-    }
+    private int ringId=-1;
+    private int ringWidth;
     private void aim(Vector3i target) {
+        if(Objects.equals(cursor,target)) return;
         cursor=target==null?null:new Vector3i(target);
-        if(cursor!=null && System.nanoTime()-lastRing>100_000_000L) drawRing();
+        if(cursor==null) hideRing(); else drawRing();
     }
+
+    private void hideRing() {
+        if(ringId<0) return;
+        player.getPacketHandler().writeNoCache(new EntityUpdates(new int[]{ringId},null));
+        ringId=-1;
+    }
+
     private void drawRing() {
-        if(cursor==null || finishing || active.get(player.getUuid())!=this) return;
-        lastRing=System.nanoTime();
-        double cx=cursor.x+.5,cz=cursor.z+.5,cy=cursor.y+1.08;
-        var ground=ChunkSectionBlockUtil.blockType(world,cursor.x,cursor.y,cursor.z);
-        if(ground!=null && TerraformBlocks.isKeptGrass(ground.getId())) cy--;
-        float radius=radius(width);
-        float[] params={radius,Math.max(.05f,radius-.08f),.035f,32,(float)(Math.PI*2),0,0,0,0,0,0,0,0,0,0,0};
-        player.getPacketHandler().writeNoCache(new com.hypixel.hytale.protocol.packets.player.DisplayDebug(
-            com.hypixel.hytale.protocol.DebugShape.Donut,com.hypixel.hytale.math.matrix.Matrix4dUtil.asFloatData(new org.joml.Matrix4d().translation(cx,cy,cz)),
-            new org.joml.Vector3f(.58f,.91f,.73f),.18f,(byte)com.hypixel.hytale.server.core.modules.debug.DebugUtils.FLAG_NO_WIREFRAME,params,1f));
+        if(cursor==null || finishing) return;
+        boolean spawn=ringId<0;
+        var updates=new ArrayList<ComponentUpdate>();
+        if(spawn || ringWidth!=width) {
+            var blocks=com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType.getAssetMap();
+            var ring=blocks.getAsset(TOOL).getBlockForState("Cursor");
+            if(ring==null) return;
+            if(spawn) ringId=world.getEntityStore().takeNextNetworkId();
+            updates.add(new BlockUpdate(blocks.getIndex(ring.getId()),2*radius(width)));
+            ringWidth=width;
+        }
+        var surface=ChunkSectionBlockUtil.blockType(world,cursor.x,cursor.y,cursor.z);
+        double y=cursor.y+(surface!=null && TerraformBlocks.isKeptGrass(surface.getId())?0:1)+.045;
+        var move=new TransformUpdate();
+        move.transform=new ModelTransform();
+        move.transform.position=new Position(cursor.x+.5,y,cursor.z+.5);
+        move.transform.bodyOrientation=new Direction(0,0,0);
+        move.transform.lookOrientation=new Direction(0,0,0);
+        updates.add(move);
+        var entity=new EntityUpdate();
+        entity.networkId=ringId;
+        entity.updates=updates.toArray(ComponentUpdate[]::new);
+        player.getPacketHandler().writeNoCache(new EntityUpdates(null,new EntityUpdate[]{entity}));
     }
 
     private void dab(Vector3i target) {
@@ -238,11 +257,11 @@ public final class GroundBrush {
         if(ref==null || !inWorld(ref)) return;
         var pos=ref.getStore().getComponent(ref,TransformComponent.getComponentType()).getPosition();
         if(Math.abs(pos.x-target.x)>48 || Math.abs(pos.z-target.z)>48 || Math.abs(pos.y-target.y)>48) return;
-        if(lastTarget!=null && target.y==lastTarget.y) {
+        if(lastTarget!=null && Math.abs(target.y-lastTarget.y)<=2) {
             int dx=target.x-lastTarget.x, dz=target.z-lastTarget.z;
             int steps=Math.max(Math.abs(dx),Math.abs(dz));
             if(steps<=32) for(int i=1;i<steps && queue.size()<510;i++)
-                enqueue(new Vector3i(lastTarget.x+Math.round((float)dx*i/steps),target.y,lastTarget.z+Math.round((float)dz*i/steps)));
+                enqueue(new Vector3i(lastTarget.x+Math.round((float)dx*i/steps),lastTarget.y+Math.round((float)(target.y-lastTarget.y)*i/steps),lastTarget.z+Math.round((float)dz*i/steps)));
         }
         enqueue(target);
         lastTarget=new Vector3i(target);

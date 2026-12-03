@@ -27,7 +27,7 @@
           "z": 1
         },
         "settings": {
-          "isPiece": false
+          "isPiece": true
         },
         "textureLayout": {},
         "unwrapMode": "custom",
@@ -1226,7 +1226,7 @@
         },
         {
           "id": "18",
-          "name": "TrashLid",
+          "name": "Lid",
           "position": {
             "x": 0,
             "y": 24,
@@ -1239,7 +1239,7 @@
             "w": 1
           },
           "shape": {
-            "type": "none",
+            "type": "box",
             "offset": {
               "x": 0,
               "y": 0,
@@ -1250,14 +1250,86 @@
               "y": 1,
               "z": 1
             },
-            "settings": {
-              "isPiece": false
-            },
-            "textureLayout": {},
             "unwrapMode": "custom",
             "visible": true,
             "doubleSided": false,
-            "shadingMode": "flat"
+            "shadingMode": "standard",
+            "settings": {
+              "size": {
+                "x": 8,
+                "y": 2,
+                "z": 2
+              },
+              "isPiece": false
+            },
+            "textureLayout": {
+              "front": {
+                "offset": {
+                  "x": 0,
+                  "y": 74
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "back": {
+                "offset": {
+                  "x": 24,
+                  "y": 74
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "left": {
+                "offset": {
+                  "x": 48,
+                  "y": 74
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "right": {
+                "offset": {
+                  "x": 70,
+                  "y": 74
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "top": {
+                "offset": {
+                  "x": 52,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              },
+              "bottom": {
+                "offset": {
+                  "x": 76,
+                  "y": 0
+                },
+                "mirror": {
+                  "x": false,
+                  "y": false
+                },
+                "angle": 0
+              }
+            }
           },
           "children": [
             {
@@ -1371,7 +1443,7 @@
             },
             {
               "id": "14",
-              "name": "Lid",
+              "name": "Lid panel",
               "position": {
                 "x": 0,
                 "y": 3,

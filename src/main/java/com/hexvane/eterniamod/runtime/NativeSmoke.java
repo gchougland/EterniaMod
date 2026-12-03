@@ -78,10 +78,10 @@ public final class NativeSmoke {
                     var pos=new Vector3i(4,5,4);
                     if(!ChunkSectionBlockUtil.setBlock(world,pos.x,pos.y,pos.z,block,0)) throw new AssertionError("Could not place trash can");
                     var current=block;
-                    for(String state : List.of("UseA","UseB","UseA")) {
+                    for(String state : List.of("OpenWindow","CloseWindow","OpenWindow")) {
                         var expected=block.getBlockForState(state);
-                        if(expected==null || !"Blocks/Eternia/TrashCan/TrashCan_Open.blockyanim".equals(expected.getCustomModelAnimation())
-                            || expected.getInteractionSoundEventIndex()<=0) throw new AssertionError("Missing trash can animation or sound");
+                        if(expected==null || !expected.getCustomModelAnimation().endsWith(state.equals("OpenWindow")?"Open.blockyanim":"Close.blockyanim")
+                            || state.equals("OpenWindow") && expected.getInteractionSoundEventIndex()<=0) throw new AssertionError("Missing trash can animation or sound");
                         com.hypixel.hytale.server.core.universe.world.chunk.BlockOperations.setBlockInteractionState(
                             grid,grid.getChunkSectionReferenceAtBlock(pos.x,pos.y,pos.z),pos.x,pos.y,pos.z,current,state,false);
                         current=ChunkSectionBlockUtil.blockType(world,pos.x,pos.y,pos.z);
@@ -263,7 +263,7 @@ public final class NativeSmoke {
                     com.hexvane.eterniamod.customization.GroundBrush.TOOL,null,null);
                 var bucketItem=com.hypixel.hytale.server.core.asset.type.item.config.Item.getAssetMap().getAsset(bucket.getCarriedItemId());
                 if(bucketItem==null || !bucketItem.getId().equals(com.hexvane.eterniamod.customization.GroundBrush.TOOL)
-                    || !bucketItem.getCarryInteractions().isEmpty()) throw new AssertionError("Ground painting pail has active item actions");
+                    || bucketItem.getCarryInteractions().size()!=1 || !bucketItem.getCarryInteractions().containsKey(com.hypixel.hytale.protocol.InteractionType.Ability1)) throw new AssertionError("Ground painting pail has active item actions");
                 var actor=UUID.randomUUID();
                 var plot=com.hexvane.eterniamod.placement.PropWork.world(world,()->{
                     plugin.getRuntime().welcome(actor,"TerrainTester");
@@ -350,6 +350,21 @@ public final class NativeSmoke {
                         return null;
                     });
                 }
+                var lowerCell=new Vector3i(21,8,20);
+                var oneStroke=List.of(grassCell,lowerCell,protectedCell,outside);
+                service.paintGround(world,plot,actor,grass,List.of(lowerCell),()->true);
+                if(service.editGround(world,plot,actor,null,true,List.of(grassCell),()->true)!=1
+                    || service.editGround(world,plot,actor,null,false,List.of(lowerCell),()->true)!=1
+                    || service.paintGround(world,plot,actor,material,oneStroke,()->true)!=2)
+                    throw new AssertionError("One stroke must paint raised and lowered grass while respecting protected columns");
+                PropWork.world(world,()->{
+                    if(!material.blockId().equals(ChunkSectionBlockUtil.blockType(world,19,9,19).getId())
+                        || !material.blockId().equals(ChunkSectionBlockUtil.blockType(world,21,7,20).getId()))
+                        throw new AssertionError("Material was not applied to both exposed heights");
+                    var ring=BlockType.getAssetMap().getAsset(com.hexvane.eterniamod.customization.GroundBrush.TOOL).getBlockForState("Cursor");
+                    if(ring==null || !ring.getCustomModel().endsWith("Ring.blockymodel")) throw new AssertionError("Missing brush cursor");
+                    return null;
+                });
                 plugin.getLogger().atInfo().log("ETERNIA_TERRAIN_BRUSH_PASS");
                 return;
             }

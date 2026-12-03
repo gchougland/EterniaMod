@@ -9,5 +9,5 @@ Group {
   Label #Left { Anchor: (Height: 23); Text: ""; Style: $T.@DefaultLabelStyle; }
   Label #Right { Anchor: (Height: 23); Text: ""; Style: $T.@DefaultLabelStyle; }
   Label { Anchor: (Height: 23); Text: "Middle click to resize"; Style: $T.@DefaultLabelStyle; }
-  Label #Finish { Anchor: (Height: 23); Text: "Esc or Journal to finish"; Style: $T.@DefaultLabelStyle; }
+  Label #Finish { Anchor: (Height: 23); Text: "Q (Ability 1) to finish"; Style: $T.@DefaultLabelStyle; }
 }

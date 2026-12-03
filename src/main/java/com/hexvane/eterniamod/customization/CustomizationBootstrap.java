@@ -21,7 +21,6 @@ public final class CustomizationBootstrap {
         return service;
     }
     public static CustomizationService service(){return service;}
-    static ScheduledFuture<?> brushTimer(Runnable task){return timer.scheduleWithFixedDelay(task,0,140,TimeUnit.MILLISECONDS);}
     static ScheduledFuture<?> previewTimer(Runnable task){return timer.scheduleWithFixedDelay(task,0,600,TimeUnit.MILLISECONDS);}
     public static void finishBrush(com.hypixel.hytale.server.core.universe.PlayerRef player){GroundBrush.finishFor(player);}
     static void stop(){if(timer!=null)timer.shutdownNow();GroundBrush.stop();service=null;HousingWorldPolicy.stop();HousingInteractionGuard.stop();}

@@ -6,7 +6,9 @@
   "MaxStack": 1,
   "Icon": "Icons/ItemsGenerated/Container_Bucket.png",
   "PlayerAnimationsId": "Block",
-  "CarryInteractions": {},
+  "CarryInteractions": {
+    "Ability1": "Root_Eternia_Ground_Brush_Finish"
+  },
   "BlockType": {
     "Material": "Solid",
     "DrawType": "Model",
@@ -23,7 +25,21 @@
         "Weight": 1
       }
     ],
-    "TextureComputedColor": "#C99164"
+    "TextureComputedColor": "#C99164",
+    "State": {
+      "Definitions": {
+        "Cursor": {
+          "CustomModel": "Blocks/Eternia/GroundBrush/Ring.blockymodel",
+          "CustomModelTexture": [
+            {
+              "Texture": "Blocks/Eternia/GroundBrush/Ring.png",
+              "Weight": 1
+            }
+          ],
+          "Opacity": "Transparent"
+        }
+      }
+    }
   },
   "IconProperties": {
     "Scale": 0.58823,

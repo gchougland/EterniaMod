@@ -156,15 +156,18 @@ public final class CustomizationService implements AutoCloseable {
                 int x=cell.x,y=cell.y,z=cell.z;
                 if(!live.containsColumn(x,z) || plugin.getInfrastructure().protectedColumn(world.getName(),x,z)
                     || roads.stream().anyMatch(r->r.contains(x,z)) || structures.stream().anyMatch(r->r.contains(x,z))) continue;
+                // The mouse supplies one height for the footprint. Resolve each column's exposed surface.
+                int top=Math.min(NativeSnapshotStore.MAX_Y-3,y+2);
+                for(;top>=Math.max(1,y-2);top--) {
+                    var candidate=ChunkSectionBlockUtil.blockType(world,x,top,z);
+                    if(candidate==null || (candidate!=BlockType.EMPTY && !TerraformBlocks.isKeptGrass(candidate.getId()))) break;
+                }
+                if(top<Math.max(1,y-2)) continue;
+                y=top;
+                var ground=ChunkSectionBlockUtil.blockType(world,x,y,z);
+                if(ground==null || (!paths.contains(ground.getId()) && !brushSoil(ground))) continue;
                 if(raise!=null) {
-                    // Each column follows the local slope within two blocks of the pointer.
-                    for(int top=y+2;top>=y-2;top--) {
-                        if(top<1 || top+2>=NativeSnapshotStore.MAX_Y) continue;
-                        var surface=ChunkSectionBlockUtil.blockType(world,x,top,z);
-                        if(surface==null || surface==BlockType.EMPTY || TerraformBlocks.isKeptGrass(surface.getId())) continue;
-                        if(shapeColumn(world,x,top,z,surface,raise,paths)) changed++;
-                        break;
-                    }
+                    if(shapeColumn(world,x,y,z,ground,raise,paths)) changed++;
                     continue;
                 }
                 if(!plainDry(world,x,y+1,z)) continue;
@@ -175,11 +178,7 @@ public final class CustomizationService implements AutoCloseable {
                     continue;
                 }
                 if((above!=BlockType.EMPTY && !grass) || !plainDry(world,x,y,z)) continue;
-                var surface=ChunkSectionBlockUtil.blockType(world,x,y,z);
-                if(surface==null || surface==replacement) continue;
-                String id=surface.getId();
-                if(!paths.contains(id) && (id.startsWith("Ore_") || !com.hexvane.eterniamod.hexplots.terraform.TerraformBlocks.isGround(id)
-                    || com.hexvane.eterniamod.hexplots.terraform.TerraformBlocks.isTilled(id))) continue;
+                if(ground==replacement) continue;
                 if(ChunkSectionBlockUtil.setBlock(world,x,y,z,replacement,0)) {
                     if(grass) ChunkSectionBlockUtil.setBlockEmpty(world,x,y+1,z,0);
                     changed++;

@@ -31,11 +31,12 @@ class GroundBrushTest {
         unrelated.interactionType=InteractionType.SwapFrom;
         var ability=new SyncInteractionChain();
         ability.interactionType=InteractionType.Ability1;
+        ability.initial=true;
         var packet=new SyncInteractionChains();
         packet.updates=new SyncInteractionChain[]{primary,unrelated,secondary,ability};
         var cancelled=new ArrayList<SyncInteractionChain>();
         assertFalse(GroundBrush.filterItemClicks(packet,cancelled::add));
-        assertEquals(List.of(primary),cancelled);
+        assertEquals(List.of(primary,ability),cancelled);
         assertArrayEquals(new SyncInteractionChain[]{unrelated},packet.updates);
         packet.updates=new SyncInteractionChain[]{secondary};
         assertTrue(GroundBrush.filterItemClicks(packet,cancelled::add));

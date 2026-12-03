@@ -1,9 +1,9 @@
 {
   "formatVersion": 1,
-  "duration": 55,
+  "duration": 14,
   "holdLastKeyframe": true,
   "nodeAnimations": {
-    "TrashLid": {
+    "Lid": {
       "orientation": [
         {
           "time": 0,
@@ -32,46 +32,6 @@
             "y": 0,
             "z": 0,
             "w": 0.8241262
-          },
-          "interpolationType": "smooth"
-        },
-        {
-          "time": 36,
-          "delta": {
-            "x": -0.5664062,
-            "y": 0,
-            "z": 0,
-            "w": 0.8241262
-          },
-          "interpolationType": "smooth"
-        },
-        {
-          "time": 50,
-          "delta": {
-            "x": 0.0,
-            "y": 0,
-            "z": 0,
-            "w": 1.0
-          },
-          "interpolationType": "smooth"
-        },
-        {
-          "time": 52,
-          "delta": {
-            "x": -0.0261769,
-            "y": 0,
-            "z": 0,
-            "w": 0.9996573
-          },
-          "interpolationType": "smooth"
-        },
-        {
-          "time": 55,
-          "delta": {
-            "x": 0.0,
-            "y": 0,
-            "z": 0,
-            "w": 1.0
           },
           "interpolationType": "smooth"
         }

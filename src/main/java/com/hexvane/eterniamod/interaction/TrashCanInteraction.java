@@ -24,6 +24,9 @@ public final class TrashCanInteraction extends SimpleBlockInteraction {
     public static final BuilderCodec<TrashCanInteraction> CODEC = BuilderCodec.builder(
         TrashCanInteraction.class, TrashCanInteraction::new, SimpleBlockInteraction.CODEC).build();
 
+    private record Bin(World world, Vector3i pos) {}
+    private static final java.util.Map<Bin,Integer> VIEWERS=new java.util.concurrent.ConcurrentHashMap<>();
+
     public TrashCanInteraction() { super("EterniaTrashCan"); }
 
     @Override protected void interactWithBlock(World world, CommandBuffer<EntityStore> commands, InteractionType type,
@@ -40,11 +43,19 @@ public final class TrashCanInteraction extends SimpleBlockInteraction {
         if (block == null || !BLOCK.equals(java.util.Objects.requireNonNullElse(block.getDefaultStateKey(),block.getId()))) return;
         var window = newWindow(pos, section.getRotationIndex(pos.x, pos.y, pos.z), block);
         if (!player.getPageManager().setPageWithWindows(ref, ref.getStore(), Page.Bench, true, window)) return;
-        // Alternating identical one-shot clips lets another use replay the hinge without a timer or a saved open lid.
-        var base=BlockType.getAssetMap().getAsset(BLOCK);
-        String next=block==base.getBlockForState("UseA")?"UseB":"UseA";
-        com.hypixel.hytale.server.core.universe.world.chunk.BlockOperations.setBlockInteractionState(grid,sectionRef,pos.x,pos.y,pos.z,block,next,false);
-        var sound=base.getBlockForState(next).getInteractionSoundEventIndex();
+        var key=new Bin(world,new Vector3i(pos));
+        int viewers=VIEWERS.merge(key,1,Integer::sum);
+        window.registerCloseEvent(ignored -> {
+            if(VIEWERS.computeIfPresent(key,(bin,count)->count==1?null:count-1)!=null) return;
+            var sectionNow=grid.getChunkSectionReferenceAtBlock(pos.x,pos.y,pos.z);
+            if(sectionNow==null || !sectionNow.isValid()) return;
+            var current=com.hexvane.eterniamod.world.ChunkSectionBlockUtil.blockType(world,pos.x,pos.y,pos.z);
+            if(current==block.getBlockForState("OpenWindow"))
+                com.hypixel.hytale.server.core.universe.world.chunk.BlockOperations.setBlockInteractionState(grid,sectionNow,pos.x,pos.y,pos.z,current,"CloseWindow",false);
+        });
+        if(viewers==1) com.hypixel.hytale.server.core.universe.world.chunk.BlockOperations.setBlockInteractionState(
+            grid,sectionRef,pos.x,pos.y,pos.z,block,"OpenWindow",true);
+        var sound=block.getBlockForState("OpenWindow").getInteractionSoundEventIndex();
         com.hypixel.hytale.server.core.universe.world.SoundUtil.playSoundEvent3d(sound,com.hypixel.hytale.protocol.SoundCategory.SFX,
             new org.joml.Vector3d(pos.x+.5,pos.y+.8,pos.z+.5),commands);
     }
