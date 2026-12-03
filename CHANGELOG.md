@@ -4,6 +4,8 @@
 
 ### Changed
 
+- The claim map shows the Crown cost on the purchase button and asks you to confirm before spending.
+
 - Housing hexagon purchases are final for personal plots and guild estates.
 
 - Each leaderboard now displays its title above the scores and shows whether it ranks players or plots.

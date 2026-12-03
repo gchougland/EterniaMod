@@ -36,7 +36,7 @@ public final class ClaimMapScreen {
         new Binding("#PanWest", "PanWest", null), new Binding("#PanEast", "PanEast", null),
         new Binding("#Recentre", "Recentre", null), new Binding("#FindLand", "FindLand", null), new Binding("#ShapePrev", "ShapePrev", null),
         new Binding("#ShapeNext", "ShapeNext", null), new Binding("#Claim", "Claim", null),
-        new Binding("#Back", "Back", null), new Binding("#ScopeMine", "ScopeMine", null),
+        new Binding("#Pay", "Pay", null), new Binding("#Decline", "Back", null), new Binding("#Back", "Back", null), new Binding("#ScopeMine", "ScopeMine", null),
         new Binding("#ScopeGuild", "ScopeGuild", null), new Binding("#Close", "Close", null),
         new Binding("#RoleProduction", "RoleProduction", null), new Binding("#RoleHouse", "RoleHouse", null));
 

@@ -142,8 +142,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         HexLandView view = HexLand.view(plugin, world).orElse(null);
         if (view != null) {
             var situation = situation(view);
-            ClaimMapScreen.show(c, ClaimMapLogic.panel(situation));
-            ClaimMapRoles.show(c, roleView(view, situation));
+            showPurchasePanel(c, view, situation);
         }
         if (stopListening == null) stopListening = HexLandEvents.listen(this::landChanged);
         loadAccount(ref, store, view);
@@ -174,6 +173,8 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     }
 
     private void act(Ref<EntityStore> ref, Store<EntityStore> store, Data data) {
+        if ("Pay".equals(data.action) && !purchasePromptOpen()) return;
+        if (purchasePromptOpen() && !Set.of("Pay", "Back", "Close").contains(data.action)) return;
         switch (data.action) {
             case "Hover", "Unhover" -> { hover(data.action.equals("Hover"), parse(data.slot)); return; }
             case "Close" -> { close(); return; }
@@ -245,7 +246,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                 result = null;
                 paint(ref, store);
             }
-            case "Claim" -> {
+            case "Claim", "Pay" -> {
                 if (working || account == null) return;
                 HexLandView view = view();
                 if (view == null) return;
@@ -539,14 +540,36 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             customLayout == null ? "layout.change" : "layout.original"));
     }
 
+    private boolean purchasePromptOpen() {
+        return confirming && confirmedCrownPrice > 0 && (mode == Mode.EXPAND || mode == Mode.CLAIM);
+    }
+
+    private void showPurchasePanel(UICommandBuilder c, HexLandView view, ClaimMapLogic.Situation situation) {
+        var panel = ClaimMapLogic.panel(situation);
+        var roles = roleView(view, situation);
+        ClaimMapScreen.show(c, panel);
+        ClaimMapRoles.show(c, roles);
+        boolean paid = (mode == Mode.EXPAND || mode == Mode.CLAIM) && situation.knownPrice() > 0;
+        c.set("#PriceCrown.Visible", paid && !working);
+        if (paid && !confirming && !working) {
+            var action = roles.claim() == null ? panel.claim() : roles.claim();
+            c.set("#Claim.TextSpans", Message.join(action, Message.raw("   " + situation.settings().priceText(situation.knownPrice()))));
+        }
+        c.set("#PurchaseOverlay.Visible", purchasePromptOpen());
+        if (purchasePromptOpen()) {
+            String price = situation.settings().priceText(confirmedCrownPrice);
+            c.set("#PurchaseQuestion.Text", "Spend " + price + (scope == HousingRules.Scope.GUILD_ROOT ? " from your guild" : "") +
+                (mode == Mode.EXPAND ? " to add this hexagon?" : " to buy this plot?"));
+        }
+    }
+
     private void refreshPanel() {
         HexLandView view = view();
         if (view == null || isDismissed()) return;
         var situation = situation(view);
         var c = new UICommandBuilder();
         showLayoutButton(c);
-        ClaimMapScreen.show(c, ClaimMapLogic.panel(situation));
-        ClaimMapRoles.show(c, roleView(view, situation));
+        showPurchasePanel(c, view, situation);
         sendUpdate(c, null, false);
         focus(situation);
     }

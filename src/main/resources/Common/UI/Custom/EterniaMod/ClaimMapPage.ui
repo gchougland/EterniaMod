@@ -23,6 +23,7 @@ $T = "Theme/Citadel.ui";
   Disabled: (Background: $T.@PrimarySurface, LabelStyle: (FontSize: 15, TextColor: #142528, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center))
 );
 
+Group { Anchor: (Full: 0);
 $T.@CodexScreen {
   $T.@CodexTopBar {
     $T.@CodexEmblem { Group { Anchor: (Width: 44, Height: 44); Background: "Icons/plot.png"; } }
@@ -150,7 +151,10 @@ $T.@CodexScreen {
         Group #StatusAlertEdge { Anchor: (Left: 0, Top: 0, Bottom: 0, Width: 4); Background: #ff8a4c; Visible: false; }
         Label #Status { Anchor: (Full: 0, Left: 12, Right: 8); Text: ""; Style: (...$T.@DefaultLabelStyle, FontSize: 15, VerticalAlignment: Center); }
       }
-      $T.@TextButton #Claim { Anchor: (Height: 48, Bottom: 8); Text: ""; }
+      Group { Anchor: (Height: 48, Bottom: 8);
+        $T.@TextButton #Claim { Anchor: (Full: 0); Text: ""; }
+        Group #PriceCrown { Anchor: (Left: 12, Top: 13, Width: 22, Height: 22); Background: "Icons/crown.png"; HitTestVisible: false; Visible: false; }
+      }
       $T.@SecondaryTextButton #Back { Anchor: (Height: 44, Bottom: 8); Text: ""; Visible: false; }
       Group { Anchor: (Height: 1, Top: 8, Bottom: 12); Background: #85c5b3(0.25); }
       Label #LegendTitle { Anchor: (Height: 20, Bottom: 6); Text: ""; Style: $T.@CodexKickerStyle; }
@@ -176,5 +180,20 @@ $T.@CodexScreen {
     $T.@KeyHint { @Key = "Esc"; @Hint = "Close"; }
     $T.@KeyHint { @Key = "/e claim"; @Hint = "Open the Claim Map"; }
     $T.@KeyHint { @Key = "/e myplots"; @Hint = "Manage your plots"; }
+  }
+}
+  Group #PurchaseOverlay { Anchor: (Full: 0); Background: #091516(0.82); LayoutMode: CenterMiddle; Visible: false;
+    $T.@CodexPanel { Anchor: (Width: 480, Height: 212); Padding: (Full: 24);
+      Label { Anchor: (Height: 40); Text: "Confirm purchase"; Style: $T.@TitleStyle; }
+      Label #PurchaseQuestion { FlexWeight: 1; Style: $T.@DefaultLabelStyle; }
+      Group { LayoutMode: Left; Anchor: (Height: 48);
+        $T.@TextButton #Pay { FlexWeight: 1; Anchor: (Right: 8); Text: "Confirm"; }
+        TextButton #Decline { FlexWeight: 1; Text: "Decline"; Style: TextButtonStyle(
+          Default: (Background: #803d42, LabelStyle: (FontSize: 16, TextColor: #ffffff, HorizontalAlignment: Center, VerticalAlignment: Center)),
+          Hovered: (Background: #a04b50, LabelStyle: (FontSize: 16, TextColor: #ffffff, HorizontalAlignment: Center, VerticalAlignment: Center)),
+          Pressed: (Background: #663036, LabelStyle: (FontSize: 16, TextColor: #ffffff, HorizontalAlignment: Center, VerticalAlignment: Center))
+        ); }
+      }
+    }
   }
 }
