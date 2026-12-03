@@ -1,6 +1,6 @@
 package com.hexvane.eterniamod.activities;
 
-import com.hexvane.eterniamod.domain.ActivitySourceService.Death;
+
 import com.hexvane.eterniamod.domain.EterniaServices;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -8,18 +8,22 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** World threads append immutable facts. One storage worker removes each batch after commit. */
-final class DeathInbox {
-    private final ArrayDeque<Death> pending = new ArrayDeque<>();
+final class ActivityInbox<T> {
+    private final java.util.function.BiConsumer<EterniaServices, T> writer;
+    private final ArrayDeque<T> pending = new ArrayDeque<>();
     private final int capacity;
     private boolean accepting = true;
     private int overflow;
 
-    DeathInbox(int capacity) { this.capacity = capacity; }
+    ActivityInbox(int capacity, java.util.function.BiConsumer<EterniaServices, T> writer) {
+        this.capacity = capacity;
+        this.writer = writer;
+    }
 
-    synchronized void offer(Death death) {
+    synchronized void offer(T event) {
         if (!accepting) return;
         if (pending.size() == capacity) { overflow++; return; }
-        pending.addLast(death);
+        pending.addLast(event);
     }
 
     synchronized void stopAccepting() { accepting = false; }
@@ -32,16 +36,16 @@ final class DeathInbox {
 
     int persistBatch(EterniaServices services, int limit) {
         return flush(limit, batch -> services.batch(() -> {
-            for (Death death : batch) services.activitySources().verifiedDeath(death);
+            for (T event : batch) writer.accept(services, event);
             return null;
         }));
     }
 
-    int flush(int limit, Consumer<List<Death>> persist) {
-        var batch = new ArrayList<Death>(limit);
+    int flush(int limit, Consumer<List<T>> persist) {
+        var batch = new ArrayList<T>(limit);
         synchronized (this) {
-            for (Death death : pending) {
-                batch.add(death);
+            for (T event : pending) {
+                batch.add(event);
                 if (batch.size() == limit) break;
             }
         }

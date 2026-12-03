@@ -25,10 +25,22 @@ public final class ActivitySourceService extends DomainSupport {
     }
     public record Block(UUID world,int x,int y,int z){public Block{Objects.requireNonNull(world);}}
     /** Persist before a placement is allowed. Even a subsequently cancelled placement conservatively disables mining rewards at this position. */
-    public void markPlayerPlacement(Block block){store.transaction(tx->{String id=blockKey(block);var old=tx.find("activity_block",id);if(old.isEmpty())tx.save("activity_block",id,0,fields("placed",true));else if(!old.get().value("placed").equals("true"))save(tx,old.get(),"placed",true);return null;});}
+    public void markPlayerPlacement(Block block){store.transaction(tx->{String id=blockKey(block);var old=tx.find("activity_block",id);if(old.isEmpty())tx.save("activity_block",id,0,fields("placed",true,"placedAt",clock.instant()));else if(!old.get().value("placed").equals("true"))save(tx,old.get(),"placed",true,"placedAt",clock.instant());return null;});}
     /** One natural mining award per position in a world UUID; placing and breaking it cannot create a new source. */
     public boolean verifiedNaturalBreak(UUID actor,Block block,String target,long xp){
-        return store.transaction(tx->{String id=blockKey(block);if(tx.find("activity_block",id).map(r->r.value("placed").equals("true")).orElse(false))return false;return enqueue(tx,actor,SeasonService.ActivityKind.MINE,target,xp,"mine:"+id);});
+        return verifiedNaturalBreak(new MinedBlock(actor, block, target, xp, clock.instant()));
+    }
+    public record MinedBlock(UUID actor, Block block, String target, long xp, java.time.Instant occurredAt) {}
+    public boolean verifiedNaturalBreak(MinedBlock mined) {
+        return store.transaction(tx -> {
+            String id = blockKey(mined.block());
+            var placement = tx.find("activity_block", id).filter(row -> row.value("placed").equals("true"));
+            if (placement.isPresent()) {
+                String placedAt = placement.get().value("placedAt");
+                if (placedAt.isEmpty() || !mined.occurredAt().isBefore(java.time.Instant.parse(placedAt))) return false;
+            }
+            return enqueue(tx, mined.actor(), SeasonService.ActivityKind.MINE, mined.target(), mined.xp(), "mine:" + id, mined.occurredAt());
+        });
     }
     public record Death(UUID actor, UUID world, UUID entity, String target, long xp, java.time.Instant occurredAt) {}
     public boolean verifiedDeath(UUID actor,UUID world,UUID entity,String target,long xp){

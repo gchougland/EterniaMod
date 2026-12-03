@@ -20,6 +20,39 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DeathInboxTest {
+    @Test void slowStorageDoesNotBlockMiningAndRebuildingKeepsTheOriginalCredit(@TempDir Path directory) throws Exception {
+        try (var store = new LocalFileStore(directory.resolve("mining.data"));
+             var threads = Executors.newVirtualThreadPerTaskExecutor()) {
+            var now = Instant.parse("2026-12-02T20:00:00Z");
+            var services = new EterniaServices(store, Clock.fixed(now, ZoneOffset.UTC), UUID::randomUUID);
+            var actor = UUID.randomUUID();
+            services.accounts().recordAuthenticatedLogin(actor, "Miner");
+            var block = new com.hexvane.eterniamod.domain.ActivitySourceService.Block(UUID.randomUUID(), 4, 80, 6);
+            var mined = new com.hexvane.eterniamod.domain.ActivitySourceService.MinedBlock(actor, block, "Ore_Iron", 5, now.minusSeconds(1));
+            var inbox = new ActivityInbox<com.hexvane.eterniamod.domain.ActivitySourceService.MinedBlock>(8,
+                (s, event) -> s.activitySources().verifiedNaturalBreak(event));
+            var entered = new CountDownLatch(1);
+            var release = new CompletableFuture<Void>();
+            var holding = threads.submit(() -> store.transaction(tx -> {
+                entered.countDown();
+                release.orTimeout(10, TimeUnit.SECONDS).join();
+                return null;
+            }));
+            try {
+                assertTrue(entered.await(2, TimeUnit.SECONDS));
+                threads.submit(() -> inbox.offer(mined)).get(2, TimeUnit.SECONDS);
+            } finally {
+                release.complete(null);
+                holding.get(5, TimeUnit.SECONDS);
+            }
+            services.activitySources().markPlayerPlacement(block);
+            assertFalse(services.activitySources().verifiedNaturalBreak(actor, block, "Ore_Iron", 5));
+            assertEquals(1, inbox.persistBatch(services, 8));
+            assertEquals(1, services.activitySources().drain(8));
+            assertFalse(services.activitySources().verifiedNaturalBreak(mined));
+        }
+    }
+
     @Test void busyStoragePreservesEachPlayersQuestAndCoinCredit(@TempDir Path directory) throws Exception {
         try (var store = new LocalFileStore(directory.resolve("activity.data"));
              var threads = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -37,7 +70,7 @@ class DeathInboxTest {
                 services.accounts().recordAuthenticatedLogin(actors.get(i), "Hunter" + i);
                 services.seasons().select(actors.get(i), pass.id());
             }
-            var inbox = new DeathInbox(32);
+            var inbox = new ActivityInbox<Death>(32, (s, d) -> s.activitySources().verifiedDeath(d));
             var world = UUID.randomUUID();
             var entered = new CountDownLatch(1);
             var release = new CompletableFuture<Void>();
@@ -84,7 +117,7 @@ class DeathInboxTest {
     }
 
     @Test void slowPersistenceDoesNotHoldProducersAndFailedBatchRemainsForShutdown() throws Exception {
-        var inbox=new DeathInbox(2);
+        var inbox=new ActivityInbox<Death>(2, (s, d) -> s.activitySources().verifiedDeath(d));
         var first=death(); var second=death();
         inbox.offer(first);
         var started=new CountDownLatch(1); var release=new CountDownLatch(1);

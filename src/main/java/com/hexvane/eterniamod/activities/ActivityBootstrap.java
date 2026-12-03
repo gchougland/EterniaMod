@@ -38,7 +38,10 @@ public final class ActivityBootstrap implements AutoCloseable {
     private final PinnedQuestHud.Tracker pinnedQuests = new PinnedQuestHud.Tracker();
     private final ConcurrentMap<UUID,Settings> localTrials=new ConcurrentHashMap<>();
     private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor(r->{var t=new Thread(r,"eternia-activity-outbox");t.setDaemon(true);return t;});
-    private final DeathInbox deaths = new DeathInbox(4096);
+    private final ActivityInbox<ActivitySourceService.Death> deaths = new ActivityInbox<>(4096,
+        (services, death) -> services.activitySources().verifiedDeath(death));
+    private final ActivityInbox<ActivitySourceService.MinedBlock> mining = new ActivityInbox<>(4096,
+        (services, mined) -> services.activitySources().verifiedNaturalBreak(mined));
     private volatile boolean closed;
     public ActivityBootstrap(EterniaModPlugin plugin,EterniaServices services,Settings settings){
         this.plugin=plugin;this.services=Objects.requireNonNull(services);this.settings=Objects.requireNonNull(settings);active=this;
@@ -50,7 +53,11 @@ public final class ActivityBootstrap implements AutoCloseable {
             if(closed)return;
             int overflow=deaths.takeOverflow();
             if(overflow>0) LOG.warning("Activity queue full: " + overflow + " kills could not be credited");
-            try { flushDeaths(4); }
+            int missedMining = mining.takeOverflow();
+            if (missedMining > 0) LOG.warning("Activity queue full: " + missedMining + " mining credits could not be saved");
+            try { flush(mining, 4); }
+            catch (RuntimeException e) { LOG.warning("Mining credits await storage: " + e.getClass().getSimpleName()); }
+            try { flush(deaths, 4); }
             catch (RuntimeException e) { LOG.warning("Kill credits await storage: "+e.getClass().getSimpleName()); }
             try{if(services.readView(ActivityBootstrap.class,java.time.Duration.ofSeconds(10),()->services.activitySources().hasPending()))for(int batch=0;batch<4;batch++){if(services.batch(()->services.activitySources().drain(25))<25)break;}}catch(RuntimeException e){LOG.warning("Activity outbox remains pending: "+e.getClass().getSimpleName());}
             try{questToasts.deliver();}catch(RuntimeException e){LOG.warning("Quest notification remains pending: "+e.getClass().getSimpleName());}
@@ -101,7 +108,7 @@ public final class ActivityBootstrap implements AutoCloseable {
             world.execute(()->{
                 if(closed||event.isCancelled()||!position.equals(event.getTargetBlock()))return;
                 BlockType after=blockType(world,position);if(after==null||!after.getId().equals(BlockType.EMPTY.getId()))return;
-                try{services.activitySources().verifiedNaturalBreak(actor,block(world,position),target,xp);}catch(RuntimeException e){LOG.warning("Mining source could not persist; no XP granted");}
+                mining.offer(new ActivitySourceService.MinedBlock(actor, block(world, position), target, xp, java.time.Instant.now()));
             });
         }
     }
@@ -114,9 +121,9 @@ public final class ActivityBootstrap implements AutoCloseable {
             deaths.offer(new ActivitySourceService.Death(killer.getUuid(),world.getWorldConfig().getUuid(),identity.getUuid(),npc.getRoleName(),xp,java.time.Instant.now()));
         }
     }
-    private void flushDeaths(int batches) {
+    private void flush(ActivityInbox<?> inbox, int batches) {
         for(int i=0;i<batches;i++){
-            int count=deaths.persistBatch(services,64);
+            int count=inbox.persistBatch(services,64);
             if(count<64)break;
         }
     }
@@ -124,9 +131,12 @@ public final class ActivityBootstrap implements AutoCloseable {
     @Override public void close(){
         closed=true;
         deaths.stopAccepting();
+        mining.stopAccepting();
         if(active==this)active=null;
         worker.execute(()->{
-            try { flushDeaths(Integer.MAX_VALUE); }
+            try { flush(mining, Integer.MAX_VALUE); }
+            catch(RuntimeException failure){LOG.log(java.util.logging.Level.SEVERE,"Could not persist queued mining credits at shutdown",failure);}
+            try { flush(deaths, Integer.MAX_VALUE); }
             catch(RuntimeException failure){LOG.log(java.util.logging.Level.SEVERE,"Could not persist queued kill credits at shutdown",failure);}
         });
         worker.shutdown();

@@ -10,6 +10,8 @@
 
 ### Fixed
 
+- Mining a block that earns quest or season progress no longer makes other players wait for that progress to save.
+
 - Personal plots and guild estates use the hexagon map. Home and Guild estate only offer land selection in housing worlds.
 
 - The watering can now tips its spout toward the crops when watering a crop plot.
