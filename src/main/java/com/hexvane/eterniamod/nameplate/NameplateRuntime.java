@@ -86,6 +86,15 @@ public final class NameplateRuntime {
         });
     }
 
+    /** The wearer never sees their own text. Keep its invisible models out of their targeting ray as well. */
+    public static void hideOwnAnchors(World world, UUID player, EntityTrackerSystems.EntityViewer viewer) {
+        var shown = SHOWN.get(new Wearer(world, player));
+        if (shown == null) return;
+        for (var anchor : shown.anchors()) {
+            if (viewer.visible.remove(anchor.ref())) viewer.hiddenCount++;
+        }
+    }
+
     /** Removes every anchor, on shutdown. */
     public static void shutdown() {
         var universe = Universe.get();

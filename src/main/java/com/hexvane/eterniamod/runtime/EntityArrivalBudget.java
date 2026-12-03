@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.runtime;
 
+import com.hexvane.eterniamod.nameplate.NameplateRuntime;
 import com.hypixel.hytale.component.ArchetypeChunk;
 import com.hypixel.hytale.component.CommandBuffer;
 import com.hypixel.hytale.component.Ref;
@@ -50,6 +51,7 @@ final class EntityArrivalBudget extends EntityTickingSystem<EntityStore> {
         var player = chunk.getComponent(index, PlayerRef.getComponentType());
         var transform = chunk.getComponent(index, TransformComponent.getComponentType());
         if (viewer == null || player == null || transform == null) return;
+        NameplateRuntime.hideOwnAnchors(store.getExternalData().getWorld(), player.getUuid(), viewer);
         int budget = SETTLING.contains(player.getUuid()) ? EntityArrival.SETTLING_BUDGET_PER_TICK : EntityArrival.BUDGET_PER_TICK;
         var self = chunk.getReferenceTo(index);
         var at = transform.getPosition();
