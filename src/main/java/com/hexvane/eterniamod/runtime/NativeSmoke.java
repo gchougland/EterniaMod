@@ -65,6 +65,19 @@ public final class NativeSmoke {
                 if(com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSystem.getAssetMap().getAsset(id)==null||com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSpawner.getAssetMap().getAsset(id+"_Spawner")==null)throw new IllegalStateException("Mote boundary assets failed native loading: "+id);
             }
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_BORDER_ASSETS_PASS: all mote systems and spawners loaded");
+            if ("housing-beds".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                var roots = com.hypixel.hytale.server.core.modules.interaction.interaction.config.RootInteraction.getAssetMap();
+                var configs = com.hypixel.hytale.server.core.asset.type.gameplay.GameplayConfig.getAssetMap();
+                var bed = Objects.requireNonNull(roots.getAsset("Block_Bed"));
+                var door = Objects.requireNonNull(roots.getAsset("Door"));
+                for (String id : List.of("Default", "Eternia_Housing", "Eternia_Housing_Build")) {
+                    var rules = configs.getAsset(id).getWorldConfig();
+                    if (rules.isRootInteractionAllowed(bed) != id.equals("Default") || !rules.isRootInteractionAllowed(door))
+                        throw new IllegalStateException("Unexpected bed or door interaction policy in " + id);
+                }
+                plugin.getLogger().atInfo().log("ETERNIA_HOUSING_BEDS_PASS");
+                return;
+            }
             if ("interaction-warnings".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 var ids = new TreeSet<String>();
                 var missing = java.util.regex.Pattern.compile("\\[Hytale\\] Missing interaction (\\S+)");

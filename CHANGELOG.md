@@ -24,6 +24,8 @@
 
 - Adventure crop harvests now give you the crop while your quest credit is saved in the background.
 
+- Beds in housing worlds are decoration only. They no longer let you sleep or set a respawn point.
+
 - Storing items and attaching them to mail now lets the world keep running while your deposit is saved.
 
 - Use the terrain brush in your Home menu to raise or lower a patch of soil on your plot.

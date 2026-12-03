@@ -68,7 +68,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         "guild.view", "guild.chat", "board.read", "board.post", "board.moderate", "party.create", "member.invite", "member.remove", "member.role.assign",
         "housing.structure", "housing.palette", "housing.addition", "housing.prop.place", "housing.prop.move", "housing.prop.pack",
         GuildService.PLACE_STATIONS, GuildService.BOOST_STATIONS, GuildService.COLLECT_STATIONS, "housing.block.build", "housing.block.break", "housing.road.manage", "inventory.deposit", "inventory.reserve_for_build", "inventory.withdraw",
-        "shop.manage", "mail.attachments.claim", "treasury.deposit", "treasury.withdraw", "housing.door.use", "housing.bed.use", "housing.bench.use",
+        "shop.manage", "mail.attachments.claim", "treasury.deposit", "treasury.withdraw", "housing.door.use", "housing.bench.use",
         "housing.container.open", "convenience.use", "housing.visit", "audit.view", "treasury.crowns.spend",
         "wild.claim", "wild.build", "wild.containers", "wild.use");
     private final SocialUiBootstrap.Registration registration;

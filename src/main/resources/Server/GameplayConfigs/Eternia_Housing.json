@@ -1,6 +1,7 @@
 {
   "Parent": "Default",
   "World": {
+    "BlockedRootInteractionTags": ["Type=Bed"],
     "AllowBlockBreaking": false,
     "AllowBlockGathering": false,
     "AllowBlockPlacement": false
