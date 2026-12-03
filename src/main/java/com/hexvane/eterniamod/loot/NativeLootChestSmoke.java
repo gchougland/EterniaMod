@@ -51,6 +51,25 @@ public final class NativeLootChestSmoke {
         if(marked(world,3)||!plain.getItemContainer().isEmpty())throw new IllegalStateException("A chest with no loot table changed");
         var stocked=place(world,5,DROPLIST,true);
         if(marked(world,5)||stocked.getItemContainer().isEmpty())throw new IllegalStateException("A chest holding items must keep working as a shared chest");
+        var chunks=world.getChunkStore();
+        var store=chunks.getStore();
+        var section=chunks.getChunkSectionReferenceAtBlock(5,2,1);
+        var ref=BlockModule.getBlockEntity(store,section,5,2,1);
+        var type=BlockType.getAssetMap().getAsset(CHEST);
+        stocked.setDroplist(null);
+        UUID first=UUID.randomUUID(), second=UUID.randomUUID();
+        var placed=com.hypixel.hytale.server.core.modules.interaction.components.PlacedByInteractionComponent.getComponentType();
+        store.putComponent(ref,placed,new com.hypixel.hytale.server.core.modules.interaction.components.PlacedByInteractionComponent(first));
+        if (LootChests.generatedLoot(world,ref,type)) throw new AssertionError("Player storage classified as loot");
+        store.removeComponent(ref,placed);
+        for (var block : BlockType.getAssetMap().getAssetMap().values()) {
+            if (block.getId().contains("Furniture_") && block.getId().contains("Chest") && !LootChests.generatedLoot(world,ref,block))
+                throw new AssertionError("Missed chest variant "+block.getId());
+        }
+        var converted=LootChests.convert(store,ref,stocked,first);
+        if (!stocked.getItemContainer().isEmpty() || converted.reservedContents(second)!=null
+            || LootChestContents.decode(converted.reservedContents(first)).isEmpty() || !marked(world,5))
+            throw new AssertionError("Old chest contents were lost or duplicated");
     }
     private static void rollAndCheck(EterniaModPlugin plugin,World world) {
         var chest=new LootChestService.Chest(world.getWorldConfig().getUuid(),1,2,1,"smoke",DROPLIST);var chests=plugin.getServices().lootChests();

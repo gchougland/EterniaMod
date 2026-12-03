@@ -19,6 +19,10 @@ public final class LootChestBlock implements Component<ChunkStore> {
             .add()
             .append(new KeyedCodec<>("Instance", Codec.STRING), (s, v) -> s.instance = v, s -> s.instance)
             .add()
+            .append(new KeyedCodec<>("FirstPlayer", Codec.UUID_BINARY), (s, v) -> s.firstPlayer = v, s -> s.firstPlayer)
+            .add()
+            .append(new KeyedCodec<>("FirstContents", Codec.STRING), (s, v) -> s.firstContents = v, s -> s.firstContents)
+            .add()
             .build();
 
     @Nullable
@@ -40,6 +44,18 @@ public final class LootChestBlock implements Component<ChunkStore> {
     private String droplist = "";
     private String instance = "";
 
+    private java.util.UUID firstPlayer;
+    private String firstContents;
+
+    void reserveContents(java.util.UUID player, String contents) {
+        firstPlayer = player;
+        firstContents = contents;
+    }
+
+    String reservedContents(java.util.UUID player) {
+        return player.equals(firstPlayer) ? firstContents : null;
+    }
+
     public LootChestBlock() {}
 
     LootChestBlock(@Nonnull String droplist, @Nonnull String instance) {
@@ -59,7 +75,9 @@ public final class LootChestBlock implements Component<ChunkStore> {
 
     @Nullable
     @Override
-    public Component<ChunkStore> clone() {
-        return new LootChestBlock(droplist, instance);
+    public LootChestBlock clone() {
+        var copy = new LootChestBlock(droplist, instance);
+        copy.reserveContents(firstPlayer, firstContents);
+        return copy;
     }
 }

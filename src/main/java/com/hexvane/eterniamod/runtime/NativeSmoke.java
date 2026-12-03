@@ -75,6 +75,7 @@ public final class NativeSmoke {
                 return;
             }
             com.hexvane.eterniamod.loot.NativeLootChestSmoke.run(plugin);
+            if ("loot-chests".equals(System.getenv("ETERNIA_NATIVE_CASE"))) return;
             if ("guild-station-limits".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "crop-hex".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "restore-changed-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "pack-failure".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "hex-claim-route".equals(System.getenv("ETERNIA_NATIVE_CASE"))

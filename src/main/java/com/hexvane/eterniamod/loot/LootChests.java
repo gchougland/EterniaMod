@@ -98,28 +98,67 @@ public final class LootChests implements AutoCloseable {
         var ref=blockEntity(world,position);
         return ref==null?null:world.getChunkStore().getStore().getComponent(ref,LootChestBlock.getComponentType());
     }
+    // Vanilla removes the drop table after generating shared loot. The placer component distinguishes
+    // ordinary player storage, even when it uses exactly the same furniture as a generated chest.
+    private boolean adventureLoot(World world, Ref<ChunkStore> ref, BlockType block) {
+        return plugin.getInfrastructure().world(world.getName()).map(w -> w.role().equals("adventure")).orElse(false)
+            && generatedLoot(world, ref, block);
+    }
+
+    static boolean generatedLoot(World world, Ref<ChunkStore> ref, BlockType block) {
+        var chunks = world.getChunkStore().getStore();
+        var container = chunks.getComponent(ref, ItemContainerBlock.getComponentType());
+        if (container == null || !opensAsContainer(block)) return false;
+        if (container.getDroplist() != null) return true;
+        String key = Objects.requireNonNullElse(block.getDefaultStateKey(), block.getId());
+        return key.toLowerCase(Locale.ROOT).contains("chest")
+            && chunks.getComponent(ref, com.hypixel.hytale.server.core.modules.interaction.components.PlacedByInteractionComponent.getComponentType()) == null;
+    }
+
+    static LootChestBlock convert(Store<ChunkStore> chunks, Ref<ChunkStore> blockRef, ItemContainerBlock shared, UUID opener) {
+        String table=Objects.requireNonNullElse(shared.getDroplist(),"Zone1_Encounters_Tier1");
+        var marker=new LootChestBlock(table,UUID.randomUUID().toString());
+        // Give remaining shared items to one opener. Copying them for everyone would duplicate player deposits.
+        if (!shared.getItemContainer().isEmpty())
+            marker.reserveContents(opener,LootChestContents.encode(shared.getItemContainer()));
+        chunks.putComponent(blockRef,LootChestBlock.getComponentType(),marker);
+        shared.setDroplist(null);
+        shared.setStayOpenWhenEmpty(false);
+        shared.getItemContainer().clear();
+        chunks.getComponent(blockRef,BlockModule.BlockStateInfo.getComponentType()).markNeedsSaving(chunks);
+        return marker;
+    }
+
     private final class Use extends EntityEventSystem<EntityStore,UseBlockEvent.Pre> {
         Use(){super(UseBlockEvent.Pre.class);}
         @Override public Query<EntityStore> getQuery(){return Query.any();}
         @Override public void handle(int index,ArchetypeChunk<EntityStore> chunk,Store<EntityStore> store,CommandBuffer<EntityStore> buffer,UseBlockEvent.Pre event) {
             if(event.isCancelled()||event.getInteractionType()!=InteractionType.Use)return;
             var world=store.getExternalData().getWorld();var position=base(world,event.getTargetBlock());
-            var marker=marker(world,position);
-            if(!LootChestRules.opensPersonally(marker!=null,housing(world)))return;
+            var blockRef=blockEntity(world,position);
+            if (blockRef==null || housing(world)) return;
+            var chunks=world.getChunkStore().getStore();
+            var marker=chunks.getComponent(blockRef,LootChestBlock.getComponentType());
+            if (marker==null && !adventureLoot(world,blockRef,event.getBlockType())) return;
             event.setCancelled(true);
             var ref=chunk.getReferenceTo(index);var player=chunk.getComponent(index,PlayerRef.getComponentType());var uuid=chunk.getComponent(index,UUIDComponent.getComponentType());
             if(player==null||uuid==null)return;
+            var shared=chunks.getComponent(blockRef,ItemContainerBlock.getComponentType());
+            if (shared==null) return;
+            if (marker==null) {
+                marker=convert(chunks,blockRef,shared,uuid.getUuid());
+            }
             var chest=new LootChestService.Chest(world.getWorldConfig().getUuid(),position.x,position.y,position.z,marker.getInstance(),marker.getDroplist());
-            short capacity=world.getChunkStore().getStore().getComponent(blockEntity(world,position),ItemContainerBlock.getComponentType()).getCapacity();
-            load(world,ref,player,uuid.getUuid(),position,chest,capacity);
+            short capacity=shared.getItemContainer().getCapacity();
+            load(world,ref,player,uuid.getUuid(),position,chest,capacity,marker.reservedContents(uuid.getUuid()));
         }
     }
-    private void load(World world,Ref<EntityStore> ref,PlayerRef player,UUID uuid,Vector3i position,LootChestService.Chest chest,short capacity) {
+    private void load(World world,Ref<EntityStore> ref,PlayerRef player,UUID uuid,Vector3i position,LootChestService.Chest chest,short capacity,String reserved) {
         if(!opening.add(uuid))return;
         try {
             worker.execute(()->{
                 try {
-                    var opened=plugin.getServices().lootChests().open(uuid,chest,()->LootChestContents.encode(LootChestContents.fill(ItemModule.get().getRandomItemDrops(chest.droplist()),capacity,new Random())));
+                    var opened=plugin.getServices().lootChests().open(uuid,chest,()->reserved!=null ? reserved : LootChestContents.encode(LootChestContents.fill(ItemModule.get().getRandomItemDrops(chest.droplist()),capacity,new Random())));
                     world.execute(()->{
                         try {show(world,ref,uuid,position,chest,opened.contents());}
                         catch(RuntimeException failure){failed(player,failure);}
@@ -180,24 +219,26 @@ public final class LootChests implements AutoCloseable {
         var at=new Vector3d();block.getBlockCenter(rotation,at);at.add(position.x,position.y,position.z);
         SoundUtil.playSoundEvent3d(ref,state.getInteractionSoundEventIndex(),at,store);
     }
-    private boolean protectedChest(World world,Vector3i position,boolean creative) {
-        var base=base(world,position);
-        return LootChestRules.breakDenied(marker(world,base)!=null,housing(world),creative);
+    private boolean protectedChest(World world,Vector3i position,BlockType block,boolean creative) {
+        if (creative || housing(world)) return false;
+        var ref=blockEntity(world,base(world,position));
+        return ref!=null && (world.getChunkStore().getStore().getComponent(ref,LootChestBlock.getComponentType())!=null
+            || adventureLoot(world,ref,block));
     }
     private static boolean creative(ArchetypeChunk<EntityStore> chunk,int index){var player=chunk.getComponent(index,Player.getComponentType());return player!=null&&player.getGameMode()==GameMode.Creative;}
     private final class Break extends EntityEventSystem<EntityStore,BreakBlockEvent> {
         Break(){super(BreakBlockEvent.class);}
         @Override public Query<EntityStore> getQuery(){return Query.any();}
-        @Override public void handle(int index,ArchetypeChunk<EntityStore> chunk,Store<EntityStore> store,CommandBuffer<EntityStore> buffer,BreakBlockEvent event){if(protectedChest(store.getExternalData().getWorld(),event.getTargetBlock(),creative(chunk,index)))event.setCancelled(true);}
+        @Override public void handle(int index,ArchetypeChunk<EntityStore> chunk,Store<EntityStore> store,CommandBuffer<EntityStore> buffer,BreakBlockEvent event){if(protectedChest(store.getExternalData().getWorld(),event.getTargetBlock(),event.getBlockType(),creative(chunk,index)))event.setCancelled(true);}
     }
     private final class Damage extends EntityEventSystem<EntityStore,DamageBlockEvent> {
         Damage(){super(DamageBlockEvent.class);}
         @Override public Query<EntityStore> getQuery(){return Query.any();}
-        @Override public void handle(int index,ArchetypeChunk<EntityStore> chunk,Store<EntityStore> store,CommandBuffer<EntityStore> buffer,DamageBlockEvent event){if(protectedChest(store.getExternalData().getWorld(),event.getTargetBlock(),creative(chunk,index)))event.setCancelled(true);}
+        @Override public void handle(int index,ArchetypeChunk<EntityStore> chunk,Store<EntityStore> store,CommandBuffer<EntityStore> buffer,DamageBlockEvent event){if(protectedChest(store.getExternalData().getWorld(),event.getTargetBlock(),event.getBlockType(),creative(chunk,index)))event.setCancelled(true);}
     }
     private final class EnvironmentDamage extends WorldEventSystem<EntityStore,DamageBlockEvent> {
         EnvironmentDamage(){super(DamageBlockEvent.class);}
-        @Override public void handle(Store<EntityStore> store,CommandBuffer<EntityStore> buffer,DamageBlockEvent event){if(protectedChest(store.getExternalData().getWorld(),event.getTargetBlock(),false))event.setCancelled(true);}
+        @Override public void handle(Store<EntityStore> store,CommandBuffer<EntityStore> buffer,DamageBlockEvent event){if(protectedChest(store.getExternalData().getWorld(),event.getTargetBlock(),event.getBlockType(),false))event.setCancelled(true);}
     }
     /** Finishes queued saves. Called before the store closes. */
     @Override public void close() {
