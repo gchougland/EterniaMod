@@ -35,7 +35,27 @@ public final class ProvenanceService extends DomainSupport {
             .map(ProvenanceService::instance).collect(java.util.stream.Collectors.toUnmodifiableSet()));
     }
     public Instance acknowledgePacked(UUID id,long revision,String snapshotRef){
-        text(snapshotRef,"snapshot reference",2000);return store.transaction(tx->{var r=row(tx,"placed_instance",id.toString());require(r.revision()==revision,CONFLICT,"Instance changed");require(r.value("state").equals("PLACED"),INVALID_STATE,"Instance is not placed");return instance(save(tx,r,"state","PACKED","snapshot",snapshotRef));});
+        return store.transaction(tx->packInstance(tx,row(tx,"placed_instance",id.toString()),revision,snapshotRef));
+    }
+    /** Commit custody of a plot's furnishings together, including separate returns to a guild. */
+    public void acknowledgePackedPlot(List<Instance> instances, String personalSnapshot, Map<UUID,String> guildSnapshots) {
+        if (instances.isEmpty()) return;
+        var keys = instances.stream().map(item -> item.id().toString()).toList();
+        store.transaction(tx -> {
+            var rows = tx.findAll("placed_instance", keys);
+            for (var item : instances) {
+                var row = rows.get(item.id().toString());
+                require(row != null, NOT_FOUND, "Placed instance not found");
+                packInstance(tx, row, item.revision(), guildSnapshots.getOrDefault(item.id(), personalSnapshot));
+            }
+            return null;
+        });
+    }
+    private static Instance packInstance(TransactionalStore.Transaction tx, TransactionalStore.Row row, long revision, String snapshot) {
+        text(snapshot,"snapshot reference",2000);
+        require(row.revision()==revision,CONFLICT,"Instance changed");
+        require(row.value("state").equals("PLACED"),INVALID_STATE,"Instance is not placed");
+        return instance(save(tx,row,"state","PACKED","snapshot",snapshot));
     }
     public Instance acknowledgeRestored(UUID id,long revision,UUID destinationPropertyId){
         return store.transaction(tx->{var r=row(tx,"placed_instance",id.toString());require(r.revision()==revision,CONFLICT,"Instance changed");require(r.value("state").equals("PACKED"),INVALID_STATE,"Instance is not packed");return instance(save(tx,r,"state","PLACED","property",destinationPropertyId));});

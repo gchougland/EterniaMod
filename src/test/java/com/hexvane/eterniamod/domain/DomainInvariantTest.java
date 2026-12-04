@@ -27,6 +27,28 @@ class DomainInvariantTest {
         assertThrows(DomainException.class,()->quantity(player,"eternia:chair",4,"drop:one"));quantity(player,"eternia:chair",2,"pass:one");
         services.ownership().revokeSource("drop:one");assertEquals(2,services.ownership().available(Owner.player(player),"eternia:chair"));
     }
+    @Test void packingMixedFurnishingsCommitsTogetherAndPreservesGuildCustody() {
+        var player = account("Mira");
+        var plot = UUID.randomUUID();
+        var provenance = services.provenance();
+        var chair = provenance.recordVerifiedPlacement(UUID.randomUUID(), Owner.player(player), player, plot,
+            "eternia:chair", "personal", Map.of(), "placed-chair");
+        var table = provenance.recordVerifiedPlacement(UUID.randomUUID(), Owner.guild(UUID.randomUUID()), player, plot,
+            "eternia:table", "guild", Map.of(), "placed-table");
+        var updated = provenance.acknowledgeCustomization(table.id(), table.revision(), Map.of("style","oak"));
+        var guildReturns = Map.of(table.id(), "guild-snapshot");
+        assertThrows(DomainException.class, () -> provenance.acknowledgePackedPlot(List.of(chair, table), "plot-snapshot", guildReturns));
+        assertEquals(chair, provenance.find(chair.id()).orElseThrow());
+        assertEquals(updated, provenance.find(table.id()).orElseThrow());
+        provenance.acknowledgePackedPlot(List.of(chair, updated), "plot-snapshot", guildReturns);
+        var packedChair = provenance.find(chair.id()).orElseThrow();
+        var packedTable = provenance.find(table.id()).orElseThrow();
+        assertEquals("PACKED", packedChair.state());
+        assertEquals("PACKED", packedTable.state());
+        assertEquals("plot-snapshot", packedChair.snapshotRef());
+        assertEquals("guild-snapshot", packedTable.snapshotRef());
+        assertEquals(table.owner(), packedTable.owner());
+    }
     @Test void concurrentQuantityReservationsHaveOneWinner()throws Exception{
         UUID player=account("Mira");quantity(player,"eternia:plot_move_credit",1,"starter");AtomicInteger wins=new AtomicInteger();CountDownLatch start=new CountDownLatch(1);
         try(var pool=Executors.newFixedThreadPool(8)){var tasks=new ArrayList<Future<?>>();for(int i=0;i<8;i++){int n=i;tasks.add(pool.submit(()->{try{start.await();services.ownership().reserve(Owner.player(player),"eternia:plot_move_credit",1,"move:"+n);wins.incrementAndGet();}catch(DomainException e){assertEquals(DomainException.Code.INSUFFICIENT_BALANCE,e.code());}catch(InterruptedException e){throw new RuntimeException(e);}}));}start.countDown();for(var task:tasks)task.get();}

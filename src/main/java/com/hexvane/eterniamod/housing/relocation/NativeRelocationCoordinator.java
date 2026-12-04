@@ -497,11 +497,12 @@ public final class NativeRelocationCoordinator {
             });
             compare.run();
             NativePlacementTransactions.flush(world,b);
-            for(var item:instances) {
-                String custody=reference(delta.file());
-                for(var value:returned)if(value.asDocument().getString("instance").getValue().equals(item.id().toString()))custody=value.asDocument().getString("snapshot").getValue();
-                services.provenance().acknowledgePacked(item.id(),item.revision(),custody);
+            var guildSnapshots = new HashMap<UUID,String>();
+            for (var value : returned) {
+                var entry = value.asDocument();
+                guildSnapshots.put(UUID.fromString(entry.getString("instance").getValue()), entry.getString("snapshot").getValue());
             }
+            services.provenance().acknowledgePackedPlot(instances, reference(delta.file()), guildSnapshots);
             PropWork.world(world, () -> { manager.removePlot(propertyId); return manager.saveAsync(); }).join();
             var op=services.journal().find(operation).orElseThrow();services.journal().advance(operation,op.revision(),JournalService.State.WORLD_APPLIED);services.housing().acknowledgePacked(slot.propertyId(),operation);
             return operation;
