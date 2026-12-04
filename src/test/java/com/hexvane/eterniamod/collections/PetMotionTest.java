@@ -13,9 +13,9 @@ class PetMotionTest {
         }
     }
     @Test void largeTickNeverOvershootsAndInvalidTicksDoNotMovePet() {
-        assertEquals(3,PetMotion.blend(0,10,10),1e-9);
-        assertEquals(5,PetMotion.blend(5,10,Double.NaN));
-        assertEquals(5,PetMotion.blend(5,10,-1));
+        assertEquals(.065,PetMotion.floatStep(10,10),1e-9);
+        assertEquals(0,PetMotion.floatStep(5,Double.NaN));
+        assertEquals(0,PetMotion.floatStep(5,-1));
         assertThrows(IllegalArgumentException.class,()->new PetMotion.Bounds(0,0,1,1));
     }
     @Test void followerTrailsItsCurrentPositionAndDoesNotOrbitOnCameraTurns() {
@@ -25,6 +25,12 @@ class PetMotionTest {
         assertTrue(corner.x()>6&&corner.x()<8);assertTrue(corner.z()>0&&corner.z()<6);
         assertEquals(1.8,Math.hypot(8-corner.x(),6-corner.z()),1e-9);
         assertEquals(new PetMotion.Point(0,0),PetMotion.follow(0,0,0,1,Math.PI/2));
+    }
+    @Test void aDistantWanderTargetNeverTeleportsAResident() {
+        assertEquals(.65,30*PetMotion.floatStep(30,1),1e-9);
+        assertFalse(PetMotion.catchUp(false, 30 * 30));
+        assertTrue(PetMotion.catchUp(true, 30 * 30));
+        assertFalse(PetMotion.catchUp(true, 12 * 12));
     }
     @Test void lostFollowerRecoversBehindOwner() {
         assertEquals(PetMotion.behind(100,100,Math.PI/2),PetMotion.follow(0,0,100,100,Math.PI/2));

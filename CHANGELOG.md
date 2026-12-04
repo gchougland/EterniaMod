@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- Pets living on your plot move toward their next spot and stay visible when a wall blocks it.
 - Keep placing copies of a decoration until you run out or put it away. This also works with unlimited furniture and trees.
 - Walking off your plot puts away the decoration you are carrying.
 - Use your housing deed to add a house or production hexagon to an existing plot.

@@ -24,9 +24,13 @@ public final class PetMotion {
         double step=Math.min(distance,Math.clamp(distance*2.2,1.2,6.5)*Math.min(dt,.1));
         return new Point(x+dx/distance*step,z+dz/distance*step);
     }
-    public static double blend(double from,double target,double dt) {
-        if (!Double.isFinite(from+target+dt) || dt<=0) return from;
-        return from+(target-from)*Math.min(1,Math.min(dt,.1)*3);
+    /** Only a following pet catches up instantly when its owner travels away. */
+    static boolean catchUp(boolean following, double distanceSquared) { return following && distanceSquared > 144; }
+
+    /** Keep a floating pet's speed bounded even when its next waypoint is across a large estate. */
+    static double floatStep(double distance,double dt) {
+        if(distance<=0||dt<=0||!Double.isFinite(distance+dt))return 0;
+        return Math.min(3,6.5/distance)*Math.min(dt,.1);
     }
     private PetMotion() {}
 }

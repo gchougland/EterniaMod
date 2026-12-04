@@ -166,12 +166,11 @@ public final class CollectionRuntime implements AutoCloseable {
                 if(plot==null||plot.getFootprint()==null)continue;
                 // Resident walkers stroll to a spot, stay a while, then pick another, instead of drifting without pause.
                 var current=visible.get(plan.pet.id());long now=System.nanoTime();
-                if(current!=null&&current.target!=null&&(now<current.nextWander||current.ref.isValid()&&distanceXZ(store,current)>.4))target=current.target;
+                if(current!=null&&Objects.equals(current.plan.pet.propertyId(),plan.pet.propertyId())&&current.target!=null&&now<current.nextWander)target=current.target;
                 else {
                     var random=ThreadLocalRandom.current();
                     target=surface(world,bounds.x(x+(random.nextDouble()*2-1)*location.width()*.32),bounds.z(z+(random.nextDouble()*2-1)*location.depth()*.32),plot.getFootprint().resolveVisualCenterY(),1);
-                    // Hex plots: the box corners belong to neighbours; pick again next time.
-                    if(target==null||!plot.containsColumn((int)Math.floor(target.x),(int)Math.floor(target.z)))continue;
+                    if(target!=null&&!plot.containsColumn((int)Math.floor(target.x),(int)Math.floor(target.z)))target=null;
                     if(current!=null)current.nextWander=now+(long)((6+random.nextDouble()*10)*1e9);
                 }
             }else {
@@ -186,11 +185,19 @@ public final class CollectionRuntime implements AutoCloseable {
                 double seed=(plan.pet.id().getLeastSignificantBits()&0xffff)*.001;
                 x=bounds.x(x+Math.sin(seed+System.nanoTime()/1e10)*(location.width()*.32));
                 z=bounds.z(z+Math.cos(seed+System.nanoTime()/1.3e10)*(location.depth()*.32));
-                target=surface(world,x,z,plot.getFootprint().resolveVisualCenterY(),1.4);if(target==null||!plot.containsColumn((int)Math.floor(target.x),(int)Math.floor(target.z)))continue;
+                target=surface(world,x,z,plot.getFootprint().resolveVisualCenterY(),1.4);
+                if(target!=null&&!plot.containsColumn((int)Math.floor(target.x),(int)Math.floor(target.z)))target=null;
             }
-            if(!clear(world,target))continue;
             VisiblePet existing=visible.get(plan.pet.id());
-            if(existing!=null&&(!existing.ref.isValid()||!existing.plan.definition.assetId().equals(plan.definition.assetId()))) {remove(store,existing);visible.remove(plan.pet.id());existing=null;}
+            if(target==null||!clear(world,target)) {
+                if(existing==null||!existing.ref.isValid()||!existing.plan.definition.assetId().equals(plan.definition.assetId())
+                    ||!Objects.equals(existing.plan.pet.propertyId(),plan.pet.propertyId()))continue;
+                var current=store.getComponent(existing.ref,TransformComponent.getComponentType());
+                if(current==null||bounds!=null&&!bounds.contains(current.getPosition().x,current.getPosition().z))continue;
+                target=new Vector3d(current.getPosition());
+            }
+            if(existing!=null&&(!existing.ref.isValid()||!existing.plan.definition.assetId().equals(plan.definition.assetId())
+                ||!Objects.equals(existing.plan.pet.propertyId(),plan.pet.propertyId()))) {remove(store,existing);visible.remove(plan.pet.id());existing=null;}
             if(existing==null) {
                 var asset=ModelAsset.getAssetMap().getAsset(plan.definition.assetId());if(asset==null)continue;
                 Model model=Model.createScaledModel(asset,Math.min(.65f,asset.getMaxScale()));var box=model.getBoundingBox();
@@ -304,8 +311,9 @@ public final class CollectionRuntime implements AutoCloseable {
                 var head=store.getComponent(pet.ref,HeadRotation.getComponentType());
                 if(head!=null)head.setRotation(new Rotation3f(pitch,yaw,0));
             }
-            var current=transform.getPosition();boolean recover=current.distanceSquared(target)>144;
-            Vector3d next=recover?target:new Vector3d(PetMotion.blend(current.x,target.x,dt),PetMotion.blend(current.y,target.y,dt),PetMotion.blend(current.z,target.z,dt));
+            var current=transform.getPosition();boolean recover=PetMotion.catchUp(pet.plan.property==null,current.distanceSquared(target));
+            double fraction=PetMotion.floatStep(current.distance(target),dt);
+            Vector3d next=recover?target:new Vector3d(current).lerp(target,fraction);
             if(pet.bounds!=null){next.x=pet.bounds.x(next.x);next.z=pet.bounds.z(next.z);}
             if(clear(world,next)&& (recover||clear(world,new Vector3d(current).add(next).mul(.5))))transform.setPosition(next);
         }
@@ -325,12 +333,12 @@ public final class CollectionRuntime implements AutoCloseable {
         }
         boolean ownerMoves=owner!=null&&pet.lastOwner!=null&&owner.distanceSquared(pet.lastOwner)>1e-4;
         if(owner!=null)pet.lastOwner=owner;
-        boolean recover=current.distanceSquared(target)>144;
+        boolean recover=PetMotion.catchUp(pet.plan.property==null,current.distanceSquared(target));
         if(owner!=null&&Math.hypot(owner.x-current.x,owner.z-current.z)>4&&(pet.hold||pet.behavior.asleep())) {
             pet.behavior.interrupt();pet.hold=false;AnimationUtils.stopAnimation(pet.ref,AnimationSlot.Action,store);
         }
         Vector3d next=current;
-        if(recover)next=target;
+        if(recover){if(clear(world,target))next=target;}
         else if(!pet.hold) {
             var point=PetMotion.walk(current.x,current.z,target.x,target.z,dt);
             double x=pet.bounds==null?point.x():pet.bounds.x(point.x()),z=pet.bounds==null?point.z():pet.bounds.z(point.z());
@@ -413,10 +421,6 @@ public final class CollectionRuntime implements AutoCloseable {
             if(block!=null&&block!=BlockType.EMPTY&&block.getMaterial()!=BlockMaterial.Empty)return new Vector3d(x,by+1,z);
         }
         return new Vector3d(x,y,z);
-    }
-    private static double distanceXZ(Store<EntityStore> store,VisiblePet pet) {
-        var transform=store.getComponent(pet.ref,TransformComponent.getComponentType());if(transform==null||pet.target==null)return 0;
-        return Math.hypot(transform.getPosition().x-pet.target.x,transform.getPosition().z-pet.target.z);
     }
     private Vector3d surface(World world,double x,double z,int baseline,double lift) {
         if(!ChunkSectionBlockUtil.isChunkInMemory(world,(int)Math.floor(x),(int)Math.floor(z)))return null;
