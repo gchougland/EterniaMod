@@ -16,3 +16,5 @@ items.Eternia_Ground_Brush.name=Ground painting pail
 items.Eternia_Trash_Can.name=Trash Can
 items.Eternia_Trash_Can.description=Items left inside are destroyed when you close the trash can.
 items.Eternia_Trash_Can.hint=Press [{key}] to open the trash can. Items left inside are destroyed on close.
+
+items.Eternia_Banner.name=Eternia Banner
