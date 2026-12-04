@@ -14,6 +14,38 @@ class ProductionMathTest {
     private static final ProductionRules R = ProductionRules.DEFAULT;
     private static final Profession MINER = Profession.load(ProductionMathTest.class.getClassLoader(), "Miner");
 
+    @Test void fishingRollsEachCastAndBanksTheBigCatchAndRareFind() throws Exception {
+        Profession fisher;
+        try (var input = getClass().getClassLoader().getResourceAsStream(Profession.resource("Farmer"));
+             var reader = new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8)) {
+            var definition = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject();
+            definition.addProperty("Id", "fisher");
+            definition.addProperty("CycleSeconds", 20);
+            definition.addProperty("QuirkKind", "bigCatch");
+            fisher = Profession.parse(new java.io.StringReader(definition.toString()));
+        }
+        var station = new StationProgress();
+        station.profession = fisher.id();
+        var mods = new Mods();
+        var rolls = new Random(0) {
+            final double[] values = {0.2, 1.5 * R.findsPerHour() * 20 / 3600, 0.19, 0.99};
+            int next;
+            @Override public double nextDouble() { return values[next++]; }
+        };
+        assertEquals(0, ProductionMath.advance(R, fisher, station, mods, 19, rolls).cycles());
+        var catches = ProductionMath.advance(R, fisher, station, mods, 21, rolls);
+        assertEquals(2, catches.cycles());
+        assertEquals(7, catches.made());
+        assertTrue(catches.veinStruck());
+        assertEquals(6, ProductionMath.perMinute(R, fisher, station, mods));
+        assertEquals(1, catches.finds().size());
+        var haul = ProductionMath.collect(R, fisher, station, mods, 0, false);
+        assertEquals(7, haul.base());
+        assertEquals(catches.finds(), haul.finds());
+        assertTrue(station.finds.containsAll(haul.finds()));
+        assertEquals(0, station.stockpile);
+    }
+
     @Test void oldEstateBonusesAreRetiredAndDailyOrderProgressSurvives() {
         var saved = new com.hexvane.eterniamod.persistence.TransactionalStore.Row(ProductionStore.PLOTS,
             java.util.UUID.randomUUID().toString(), 1, java.util.Map.of("seals", "90", "estate", "10,9,8",

@@ -8,6 +8,9 @@ import java.util.random.RandomGenerator;
 public final class ProductionMath {
     private ProductionMath() {}
 
+    private static final double BIG_CATCH_CHANCE = 0.2;
+    private static final int BIG_CATCH_LOADS = 6;
+
     /**
      * Everything outside the level that bends a station: tools, talents, album, Renown, the Estate tree and boosts,
      * folded into a few multipliers. Built by {@link Professions#mods}.
@@ -168,7 +171,8 @@ public final class ProductionMath {
     }
 
     public static double perMinute(ProductionRules r, Profession p, StationProgress s, Mods m) {
-        return perCycle(r, s, m) * 60 / cycleSeconds(p, m);
+        double expectedLoads = p.bigCatch() ? 1 + BIG_CATCH_CHANCE * (BIG_CATCH_LOADS - 1) : 1;
+        return expectedLoads * perCycle(r, s, m) * 60 / cycleSeconds(p, m);
     }
 
     public static double cap(ProductionRules r, Profession p, StationProgress s, Mods m) {
@@ -196,7 +200,12 @@ public final class ProductionMath {
             s.cycles++;
             done++;
             double goods = perCycle(r, s, m);
-            if (p.harvest()) {
+            if (p.bigCatch()) {
+                if (rng.nextDouble() < BIG_CATCH_CHANCE) {
+                    goods *= BIG_CATCH_LOADS;
+                    vein = true;
+                }
+            } else if (p.harvest()) {
                 int every = harvestEvery(r, m);
                 if (s.harvestLeft <= 0 || s.harvestLeft > every) s.harvestLeft = every;
                 if (--s.harvestLeft <= 0) { goods *= harvestWorth(r, m); s.harvestLeft = every; vein = true; }
@@ -206,7 +215,8 @@ public final class ProductionMath {
             if (s.frenzySeconds > 0) goods *= r.frenzyBoost();
             addStock(r, s, goods);
             made += goods;
-            if (!p.finds().isEmpty() && rng.nextDouble() < r.findsPerHour() * m.luck * cycle / 3600) {
+            double findsPerHour = r.findsPerHour() * (p.bigCatch() ? 2 : 1);
+            if (!p.finds().isEmpty() && rng.nextDouble() < findsPerHour * m.luck * cycle / 3600) {
                 finds.add(p.finds().get(rng.nextInt(p.finds().size())).id());
             }
         }
@@ -255,6 +265,7 @@ public final class ProductionMath {
      * Harvest Day is. Empty when a vein station has no vein running.
      */
     public static String quirkStatus(ProductionRules r, Profession p, StationProgress s, Mods m) {
+        if (p.bigCatch()) return "Every cast has a chance to land a big catch.";
         if (p.harvest()) {
             int in = harvestIn(r, s, m);
             return in <= 1 ? "Harvest Day on the next load!" : "Harvest Day in " + in + " loads.";
