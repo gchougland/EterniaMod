@@ -35,6 +35,8 @@ This starts a temporary loopback-only preview, checks that both local fonts load
 
 Client checks: open Housing, the season journal, mailbox, Crown Store and road settings at your normal UI scale. Confirm text fits the framed controls. Rebind both mouse actions, Use, abilities 1/2 and Pick Block; equip the Road Designer and verify all six item-HUD key labels update on that client. The native server cannot validate client glyph rendering or key remapping headlessly.
 
-## Plot previews
+## Housing claim map checks
 
-Claim lines are opaque, raised slightly above the ground and thicker in bird's-eye view, proportional to camera distance. A changed plot/validity/view replaces the overlay; the timer no longer accumulates coincident translucent copies. Closing the claim page clears it and restores the player camera. Check all free/paid personal and guild dimensions overhead, including the long rectangular guild plot. Default nearby property boundaries use the [aurora curtain](housing-navigation-and-boundaries.md#aurora-border), separately from this temporary grid.
+Open Home in a housing world and start a personal claim. Repeat from Guild estate with an eligible guild. Select a hexagon, review its price, then back out before confirming. Check that selecting a different hexagon updates the preview and leaves the first choice unclaimed.
+
+On an existing personal plot, open **Add a hexagon**. Select a neighboring house or production hexagon and check that its purpose and price match the confirmation. Close and reopen the map to check that an unconfirmed selection has not changed the plot. See the [claim map notes](../../notes/hex-map.md) for its controls.
