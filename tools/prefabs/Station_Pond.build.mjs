@@ -28,6 +28,13 @@ pond.set(1, 0, 0, 'Eternia_Station_Trough');
 for (const [x, z] of [[-3, -2], [-2, 2], [-1, 3]]) pond.set(x, 0, z, 'Plant_Reeds_Marsh');
 for (const z of [-2, 2]) pond.set(2, 0, z, 'Wood_Softwood_Beam');
 
-const problems = lint(pond, { quiet: true });
+// A one-block-deep plot has room for the pond bed at ground level. Raise the basin and
+// all three interactions together, then provide a step up from the eastern approach.
+const shallow = process.argv.includes('--shallow');
+const name = shallow ? 'Station_Pond_T1_Shallow' : 'Station_Pond_T1';
+const station = shallow ? new Prefab({ name, anchor: [0, 0, 0] }).stamp(pond, [0, 1, 0]) : pond;
+if (shallow) station.stairs([3, 0, 0], 'west', 1, 'Wood_Softwood_Stairs');
+
+const problems = lint(station, { quiet: true });
 if (problems.length) throw new Error(problems.join('\n'));
-pond.save(fileURLToPath(new URL('../../src/main/resources/Server/Prefabs/EterniaMod/Stations/Station_Pond_T1.prefab.json', import.meta.url)));
+station.save(fileURLToPath(new URL('../../src/main/resources/Server/Prefabs/EterniaMod/Stations/' + name + '.prefab.json', import.meta.url)));
