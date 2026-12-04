@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- In the local playground, mining ordinary blocks now skips a check used only for discovery caches.
 - Full size Crown Store pictures and season banners now load when you view them, leaving more room for other menu artwork.
 - Mine and crop station animations now clear when the last player leaves the world.
 - Confirming a guild road now saves it in the background and checks that you can still build there.

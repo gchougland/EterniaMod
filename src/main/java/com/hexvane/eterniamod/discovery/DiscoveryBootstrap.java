@@ -55,8 +55,8 @@ public final class DiscoveryBootstrap implements AutoCloseable {
     }
     private Optional<DiscoveryService.Definition> at(World world,Vector3i position){
         var authored=registry.at(world.getName(),position.x,position.y,position.z);if(authored.isPresent()||localExamples==null)return authored;
-        if(!com.hexvane.eterniamod.localplayground.LocalPlayground.managedWorld(plugin,world.getName()))return Optional.empty();
-        return localExamples.at(world.getWorldConfig().getUuid(),world.getName(),position.x,position.y,position.z);
+        return localExamples.at(world.getWorldConfig().getUuid(),world.getName(),position.x,position.y,position.z)
+            .filter(definition -> com.hexvane.eterniamod.localplayground.LocalPlayground.managedWorld(plugin,world.getName()));
     }
     private boolean adventureWorld(String name){return infrastructure.world(name).map(w->w.role().equals("adventure")).orElse(false);}
     void use(World world,CommandBuffer<EntityStore> buffer,Ref<EntityStore> ref,Vector3i position) {
