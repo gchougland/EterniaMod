@@ -329,8 +329,9 @@ final class StationVisuals {
         // in and out at both ends.
         double travel = v.working ? (phase < 0.5 ? 1 - phase * 2 : (phase - 0.5) * 2) : v.full ? 1 : 0.85;
         travel = travel * travel * (3 - 2 * travel);
-        double low = StationPlacement.shallow(p, s.y) ? 0.2 : layout.liftLow();
-        double bucketY = s.y + low + (layout.liftHigh() - low) * travel;
+        boolean shallow = StationPlacement.shallow(p, s.y);
+        double low = shallow && !p.bigCatch() ? 0.2 : layout.liftLow();
+        double bucketY = s.y + (shallow && p.bigCatch() ? 1 : 0) + low + (layout.liftHigh() - low) * travel;
         // Over the Lift cell, turned with the station (the Miner's is the anchor's own cell, the middle of the pit).
         Vector3i liftCell = new Vector3i((int) Math.floor(layout.lift()[0]), 0, (int) Math.floor(layout.lift()[2]));
         PrefabRotation.fromRotation(s.yaw).rotate(liftCell);
@@ -436,7 +437,7 @@ final class StationVisuals {
      */
     CompletableFuture<Boolean> showTier(World world, Station s, UUID actor) {
         int want;
-        synchronized (s) { want = ProductionMath.tier(runtime.rules, s.row.progress.level); }
+        synchronized (s) { want = Math.min(ProductionMath.tier(runtime.rules, s.row.progress.level), runtime.profession(s).layout().prefabs().size()); }
         if (want == s.row.tierShown || !s.located || s.busy) return CompletableFuture.completedFuture(false);
         var plugin = runtime.plugin;
         var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);

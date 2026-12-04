@@ -1,0 +1,339 @@
+{
+  "Id": "fisher",
+  "Name": "Fisher",
+  "Unit": "Silver Coins",
+  "CycleSeconds": 20,
+  "Quirk": "The Big One. One cast in five lands a catch worth six ordinary loads. Rare finds turn up twice as often at the pond.",
+  "QuirkKind": "bigCatch",
+  "Doing": "Fishing",
+  "Goods": [
+    {
+      "Name": "Minnow",
+      "Item": "Fish_Minnow_Item"
+    },
+    {
+      "Name": "Rainbow Trout",
+      "Item": "Fish_Trout_Rainbow_Item"
+    },
+    {
+      "Name": "Pike",
+      "Item": "Fish_Pike_Item"
+    },
+    {
+      "Name": "Catfish",
+      "Item": "Fish_Catfish_Item"
+    },
+    {
+      "Name": "Salmon",
+      "Item": "Fish_Salmon_Item"
+    },
+    {
+      "Name": "Glowfin",
+      "Item": "Fish_Frostgill_Item"
+    },
+    {
+      "Name": "Snapjaw",
+      "Item": "Fish_Snapjaw_Item"
+    },
+    {
+      "Name": "Leviathan",
+      "Item": "Fish_Whale_Humpback_Item"
+    }
+  ],
+  "Tools": [
+    "Casting Line",
+    "Fishing Net",
+    "Fish Crate",
+    "Lucky Lure"
+  ],
+  "ToolItems": [
+    "Tool_Fishing_Trap",
+    "Fish_Minnow_Item",
+    "Furniture_Village_Crate",
+    "Fish_Tang_Lemon_Peel_Item"
+  ],
+  "UpgradeItems": [
+    "Fish_Minnow_Item",
+    "Fish_Trout_Rainbow_Item",
+    "Fish_Pike_Item",
+    "Fish_Catfish_Item",
+    "Fish_Salmon_Item",
+    "Fish_Frostgill_Item",
+    "Fish_Snapjaw_Item",
+    "Fish_Whale_Humpback_Item"
+  ],
+  "Cards": [
+    {
+      "Id": "wide_net",
+      "Path": "bounty",
+      "Milestone": 1,
+      "Name": "Wide Net",
+      "Text": "Each catch is worth 30% more.",
+      "Effects": {
+        "output": 1.3
+      }
+    },
+    {
+      "Id": "bright_lure",
+      "Path": "fortune",
+      "Milestone": 1,
+      "Name": "Bright Lure",
+      "Text": "Rare finds turn up 50% more often.",
+      "Effects": {
+        "luck": 1.5
+      }
+    },
+    {
+      "Id": "steady_hands",
+      "Path": "vigor",
+      "Milestone": 1,
+      "Name": "Steady Hands",
+      "Text": "Fishing by hand earns 50% more.",
+      "Effects": {
+        "hand": 1.5
+      }
+    },
+    {
+      "Id": "school_finder",
+      "Path": "bounty",
+      "Milestone": 2,
+      "Name": "School Finder",
+      "Text": "Your stockpile holds 50% more before it fills.",
+      "Effects": {
+        "cap": 1.5
+      }
+    },
+    {
+      "Id": "shiny_spinner",
+      "Path": "fortune",
+      "Milestone": 2,
+      "Name": "Shiny Spinner",
+      "Text": "Rare finds sell for 50% more.",
+      "Effects": {
+        "rareValue": 1.5
+      }
+    },
+    {
+      "Id": "quick_cast",
+      "Path": "vigor",
+      "Milestone": 2,
+      "Name": "Quick Cast",
+      "Text": "Casts take 10% less time.",
+      "Effects": {
+        "pace": 0.9
+      }
+    },
+    {
+      "Id": "deep_nets",
+      "Path": "bounty",
+      "Milestone": 3,
+      "Name": "Deep Nets",
+      "Text": "Each catch is worth 30% more.",
+      "Effects": {
+        "output": 1.3
+      }
+    },
+    {
+      "Id": "copper_spoon",
+      "Path": "fortune",
+      "Milestone": 3,
+      "Name": "Copper Spoon",
+      "Text": "Rare finds turn up 50% more often.",
+      "Effects": {
+        "luck": 1.5
+      }
+    },
+    {
+      "Id": "sure_grip",
+      "Path": "vigor",
+      "Milestone": 3,
+      "Name": "Sure Grip",
+      "Text": "Fishing by hand earns 50% more.",
+      "Effects": {
+        "hand": 1.5
+      }
+    },
+    {
+      "Id": "long_lines",
+      "Path": "bounty",
+      "Milestone": 4,
+      "Name": "Long Lines",
+      "Text": "Your stockpile holds 50% more before it fills.",
+      "Effects": {
+        "cap": 1.5
+      }
+    },
+    {
+      "Id": "moonlit_float",
+      "Path": "fortune",
+      "Milestone": 4,
+      "Name": "Moonlit Float",
+      "Text": "Rare finds sell for 50% more.",
+      "Effects": {
+        "rareValue": 1.5
+      }
+    },
+    {
+      "Id": "swift_current",
+      "Path": "vigor",
+      "Milestone": 4,
+      "Name": "Swift Current",
+      "Text": "Casts take 10% less time.",
+      "Effects": {
+        "pace": 0.9
+      }
+    },
+    {
+      "Id": "full_creel",
+      "Path": "bounty",
+      "Milestone": 5,
+      "Name": "Full Creel",
+      "Text": "Each catch is worth 30% more.",
+      "Effects": {
+        "output": 1.3
+      }
+    },
+    {
+      "Id": "silver_spinner",
+      "Path": "fortune",
+      "Milestone": 5,
+      "Name": "Silver Spinner",
+      "Text": "Rare finds turn up 50% more often.",
+      "Effects": {
+        "luck": 1.5
+      }
+    },
+    {
+      "Id": "strong_arms",
+      "Path": "vigor",
+      "Milestone": 5,
+      "Name": "Strong Arms",
+      "Text": "Fishing by hand earns 50% more.",
+      "Effects": {
+        "hand": 1.5
+      }
+    },
+    {
+      "Id": "open_water",
+      "Path": "bounty",
+      "Milestone": 6,
+      "Name": "Open Water",
+      "Text": "Your stockpile holds 50% more before it fills.",
+      "Effects": {
+        "cap": 1.5
+      }
+    },
+    {
+      "Id": "gilded_hook",
+      "Path": "fortune",
+      "Milestone": 6,
+      "Name": "Gilded Hook",
+      "Text": "Rare finds sell for 50% more.",
+      "Effects": {
+        "rareValue": 1.5
+      }
+    },
+    {
+      "Id": "quick_reel",
+      "Path": "vigor",
+      "Milestone": 6,
+      "Name": "Quick Reel",
+      "Text": "Casts take 10% less time.",
+      "Effects": {
+        "pace": 0.9
+      }
+    },
+    {
+      "Id": "master_angler",
+      "Path": "bounty",
+      "Milestone": 7,
+      "Name": "Master Angler",
+      "Text": "Each catch is worth 30% more.",
+      "Effects": {
+        "output": 1.3
+      }
+    },
+    {
+      "Id": "lucky_tackle",
+      "Path": "fortune",
+      "Milestone": 7,
+      "Name": "Lucky Tackle",
+      "Text": "Rare finds turn up 50% more often.",
+      "Effects": {
+        "luck": 1.5
+      }
+    },
+    {
+      "Id": "last_cast",
+      "Path": "vigor",
+      "Milestone": 7,
+      "Name": "Last Cast",
+      "Text": "Fishing by hand earns 50% more.",
+      "Effects": {
+        "hand": 1.5
+      }
+    }
+  ],
+  "Sets": {
+    "bounty": {
+      "cap": 1.5
+    },
+    "fortune": {
+      "luck": 1.5
+    },
+    "vigor": {
+      "firstCollect": 2
+    }
+  },
+  "Finds": [
+    {
+      "Id": "old_boot",
+      "Name": "Old Boot",
+      "Item": "Rocket_Boots",
+      "Text": "The previous owner seems to have left in a hurry."
+    },
+    {
+      "Id": "golden_koi",
+      "Name": "Golden Koi",
+      "Item": "Fish_Tang_Lemon_Peel_Item",
+      "Text": "A flash of gold in the shallows."
+    }
+  ],
+  "Station": {
+    "Name": "Fishing Pond",
+    "Prefabs": [
+      "EterniaMod/Stations/Station_Pond_T1"
+    ],
+    "Radius": 3,
+    "Depth": 1,
+    "Height": 4,
+    "Collect": [
+      3.5,
+      1,
+      1.5
+    ],
+    "Board": [
+      3.5,
+      1,
+      -0.5
+    ],
+    "Heap": [
+      3.5,
+      1,
+      1.5
+    ],
+    "Lift": [
+      -0.5,
+      0,
+      -0.5
+    ],
+    "LiftLow": 0.05,
+    "LiftHigh": 0.45,
+    "LiftBlock": "Fish_Minnow_Item",
+    "LiftItem": true,
+    "LiftRope": false,
+    "WorkSound": "SFX_Tool_Watering_Can_Water",
+    "HandSound": "SFX_Tool_Watering_Can_Water",
+    "QuirkSound": "SFX_Discovery_Z2_Short"
+  }
+}

@@ -15,15 +15,11 @@ class ProductionMathTest {
     private static final Profession MINER = Profession.load(ProductionMathTest.class.getClassLoader(), "Miner");
 
     @Test void fishingRollsEachCastAndBanksTheBigCatchAndRareFind() throws Exception {
-        Profession fisher;
-        try (var input = getClass().getClassLoader().getResourceAsStream(Profession.resource("Farmer"));
-             var reader = new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8)) {
-            var definition = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject();
-            definition.addProperty("Id", "fisher");
-            definition.addProperty("CycleSeconds", 20);
-            definition.addProperty("QuirkKind", "bigCatch");
-            fisher = Profession.parse(new java.io.StringReader(definition.toString()));
-        }
+        var fisher = new Professions(getClass().getClassLoader()).get("fisher");
+        assertEquals("Fishing Pond", fisher.station());
+        assertEquals(R.tiers(), fisher.goods().size());
+        for (int milestone = 1; milestone <= R.milestones().length; milestone++)
+            assertEquals(3, fisher.deal(milestone).size());
         var station = new StationProgress();
         station.profession = fisher.id();
         var mods = new Mods();

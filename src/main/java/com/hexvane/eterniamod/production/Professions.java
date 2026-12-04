@@ -8,7 +8,7 @@ import java.util.Map;
 /** The professions that exist, and how a station's upgrades fold into its multipliers. */
 public final class Professions {
     /** Profession files to load, in the order they are offered. More professions are added here. */
-    private static final List<String> FILES = List.of("Miner", "Farmer");
+    private static final List<String> FILES = List.of("Miner", "Farmer", "Fisher");
     private final Map<String, Profession> byId = new LinkedHashMap<>();
     /** Extra loads Harvest Day is worth for each rank of the luck tool (the Scarecrow): 5 becomes 7 at rank 10. */
     static final double HARVEST_PER_FORTUNE = 0.2;

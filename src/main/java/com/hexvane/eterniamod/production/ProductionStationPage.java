@@ -254,7 +254,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         } else if (tab.equals("Album")) {
             title = "Album   " + s.finds.size() + " of " + p.finds().size();
             note = "Rare finds turn up now and then and come out when you collect. Each one adds 1% output for good.";
-            for (var find : p.finds()) rows.add(s.finds.contains(find.id()) ? Row.plain(find.name(), find.text()).icon(find.item()) : Row.plain("Not found yet", p.harvest() ? "Keep the plot growing." : "Keep the mine working."));
+            for (var find : p.finds()) rows.add(s.finds.contains(find.id()) ? Row.plain(find.name(), find.text()).icon(find.item()) : Row.plain("Not found yet", p.bigCatch() ? "Keep fishing at the pond." : p.harvest() ? "Keep the plot growing." : "Keep the mine working."));
         } else if (tab.equals("Orders")) {
             var plot = runtime.plot(station.row.plot);
             synchronized (plot) {
@@ -283,7 +283,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                 int rank = s.tools[i];
                 double cost = ProductionMath.stationToolCost(r, rank);
                 rows.add(new Row(p.tools().get(i) + "   rank " + rank,
-                    (i == ProductionRules.FORTUNE && p.harvest() ? HARVEST_LUCK_ROLE : TOOL_ROLES[i]) + ".",
+                    (i == ProductionRules.FORTUNE && p.bigCatch() ? "Better luck with rare finds" : i == ProductionRules.FORTUNE && p.harvest() ? HARVEST_LUCK_ROLE : TOOL_ROLES[i]) + ".",
                     ProductionMath.format(cost), "Tool:" + i, rank < Integer.MAX_VALUE && s.purse >= cost)
                     .icon(p.toolItems().get(i)));
             }

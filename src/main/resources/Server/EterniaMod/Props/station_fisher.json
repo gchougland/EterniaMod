@@ -1,0 +1,12 @@
+{
+  "id": "station_fisher",
+  "displayName": "Fishing Pond",
+  "prefabPath": "EterniaMod/Stations/Station_Pond_T1.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None",
+  "category": "generator"
+}

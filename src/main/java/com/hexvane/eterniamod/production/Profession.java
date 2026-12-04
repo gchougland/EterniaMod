@@ -50,6 +50,7 @@ public record Profession(String id, String name, String station, String unit, do
      */
     public String pathItem(String path) {
         int i = Math.max(0, PATHS.indexOf(path));
+        if (bigCatch()) return toolItems.get(switch (path) { case "fortune" -> 3; case "vigor" -> 0; default -> 2; });
         return (harvest() ? new String[] {"Furniture_Village_Crate", "Deco_Scarecrow", "Tool_Hoe_Copper"}
             : new String[] {"Furniture_Village_Crate", "Ore_Gold", "Tool_Pickaxe_Copper"})[i];
     }
