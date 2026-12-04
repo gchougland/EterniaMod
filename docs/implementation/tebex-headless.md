@@ -45,6 +45,12 @@ Hytale OAuth must work before checkout. `PUBLIC_BASE_URL` should be `https://ete
 
 Use one website replica for now. Session state persists in PostgreSQL, while checkout preparation locks are process local. A timeout retries the same stored basket and inspects its packages before adding again. Do not scale checkout across multiple replicas until basket preparation has a shared lock.
 
+### Eternal subscription acceptance before a future release
+
+Use Tebex test mode for a recurring payment rehearsal before opening Eternal. Verify that the first payment grants one guild plot voucher. Ending the subscription before three paid months withdraws the unused voucher. If the guild already used it, the plot is packed and placing it again costs a guild plot voucher or guild Crowns. After three paid months the voucher becomes permanent. A repeat notification for an existing payment must not count as another month.
+
+The game tests these rules in `EternalGuildPlotTrialTest`. A provider rehearsal also needs to verify the real recurring payment and cancellation callbacks. Alpha checkout remains Founder only.
+
 ## 2. Connect the website to Sparked Host
 
 The PostgreSQL connection does not provide the website's game API connection. Eternia needs an **additional TCP port** for its HTTP bridge and an **HTTPS reverse proxy** to that port.
