@@ -101,7 +101,7 @@ public final class PremiumService extends DomainSupport {
         return item.benefits().stream().allMatch(benefit -> {
             // Companions use quantity grants to create individual pets in the collection.
             boolean repeatable = benefit.kind() == OwnershipService.Kind.QUANTITY
-                && !benefit.contentId().startsWith("eternia:pet/");
+                && !benefit.contentId().startsWith("eternia:pet/") && !DecorationUnlock.applies(benefit.contentId());
             return !repeatable && ownsContent.test(benefit.contentId());
         });
     }

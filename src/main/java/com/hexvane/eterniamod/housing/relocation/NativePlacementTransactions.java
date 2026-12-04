@@ -261,9 +261,15 @@ public final class NativePlacementTransactions {
         var after=nativeStore.save(operation+"-after.json",bounds,cells,desiredDocument);
         var journal=plugin.getServices().journal();
         var op=journal.prepare(operation,house?"PLACE_HOUSE":"PLACE_PROP",owner,plot.getPlotId().toString());
-        boolean reusable=house || com.hexvane.eterniamod.prop.VanillaFurniture.includes(catalogId);
+        boolean freeFurniture = !house && com.hexvane.eterniamod.prop.VanillaFurniture.includes(catalogId);
+        boolean decoration = com.hexvane.eterniamod.domain.DecorationUnlock.applies(content);
+        boolean reusable = house || freeFurniture || decoration;
         String source;
-        try {source=packed!=null?packed.sourceReference():reusable?"unlock:"+content:plugin.getServices().ownership().reserve(custodyOwner,content,1,"native-place:"+operation).id();}
+        try {
+            if (decoration && !freeFurniture && packed == null && !plugin.getServices().ownership().owns(custodyOwner, content))
+                throw new IllegalStateException("Unlock this decoration before placing it.");
+            source=packed!=null?packed.sourceReference():reusable?"unlock:"+content:plugin.getServices().ownership().reserve(custodyOwner,content,1,"native-place:"+operation).id();
+        }
         catch(RuntimeException failure){journal.advance(operation,op.revision(),JournalService.State.CANCELLED);throw failure;}
         var manifest=new BsonDocument("before",new BsonString(before.file().reference())).append("beforeHash",new BsonString(before.file().sha256())).append("after",new BsonString(after.file().reference())).append("afterHash",new BsonString(after.file().sha256())).append("instance",new BsonString(instance.toString())).append("source",new BsonString(source));
         manifest.append("catalog",new BsonString(catalogId)).append("yaw",new BsonString(yaw.name()))

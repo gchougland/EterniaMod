@@ -72,7 +72,8 @@ public final class OwnershipService extends DomainSupport {
         return content;
     }
     private boolean usable(TransactionalStore.Row row) {
-        return active(row) && (!row.value("kind").equals(Kind.QUANTITY.name()) || row.number("available") > 0);
+        return active(row) && (!row.value("kind").equals(Kind.QUANTITY.name()) || row.number("available") > 0
+            || DecorationUnlock.applies(row.value("content")));
     }
     /** Content ids starting with {@code prefix} that the owner holds an active (unrevoked, unexpired) grant of, from one scan. */
     Set<String> activeContentIn(TransactionalStore.Transaction tx,Owner owner,String prefix) {

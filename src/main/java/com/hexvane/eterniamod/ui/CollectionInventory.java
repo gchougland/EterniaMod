@@ -9,7 +9,8 @@ import java.util.*;
 public final class CollectionInventory {
     private CollectionInventory() {}
     public record Entry(String contentId,long available,boolean unlocked,boolean active,Instant earliestExpiry,long packed,long placed) {
-        public String status(){return (!active&&packed==0&&placed==0?"Inactive":unlocked?"Owned":available+" available")+(packed>0?" • "+packed+" packed":"")+(placed>0?" • "+placed+" placed":"");}
+        public boolean unlimited(){return active && com.hexvane.eterniamod.domain.DecorationUnlock.applies(contentId);}
+        public String status(){return (unlimited()?"Unlimited":!active&&packed==0&&placed==0?"Inactive":unlocked?"Owned":available+" available")+(packed>0?" • "+packed+" packed":"")+(placed>0?" • "+placed+" placed":"");}
     }
     public static List<Entry> summarize(List<OwnershipService.Grant> grants,Instant now){
         return summarize(grants,List.of(),now);
@@ -20,7 +21,7 @@ public final class CollectionInventory {
             var previous=result.getOrDefault(grant.contentId(),new Entry(grant.contentId(),0,false,false,null,0,0));
             boolean active=!grant.revoked()&&(grant.validUntil()==null||grant.validUntil().isAfter(now));
             long count=active&&grant.kind()==OwnershipService.Kind.QUANTITY?grant.available():0;
-            boolean usable=active&&(grant.kind()!=OwnershipService.Kind.QUANTITY||count>0);
+            boolean usable=active&&(grant.kind()!=OwnershipService.Kind.QUANTITY||count>0||com.hexvane.eterniamod.domain.DecorationUnlock.applies(grant.contentId()));
             Instant expiry=previous.earliestExpiry();
             if(usable&&grant.validUntil()!=null&&(expiry==null||grant.validUntil().isBefore(expiry)))expiry=grant.validUntil();
             result.put(grant.contentId(),new Entry(grant.contentId(),Math.addExact(previous.available(),count),previous.unlocked()||active&&grant.kind()!=OwnershipService.Kind.QUANTITY,previous.active()||active,expiry,0,0));

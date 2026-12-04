@@ -96,9 +96,9 @@ class SeasonSaleTest {
         time.set("2026-12-24T10:00:00Z");s.premium().purchase(player,sledge.id(),1,200,"sledge");
         time.set("2027-02-14T10:00:00Z");
         assertThrows(DomainException.class,()->s.premium().purchase(player,sledge.id(),1,200,"sledge-again"));
-        s.premium().purchase(player,chair.id(),1,100,"chair-late");
+        s.premium().purchase(other,chair.id(),1,100,"chair-late");
         assertEquals(1,s.ownership().available(Owner.player(player),"eternia:prop/sledge"),"The sledge bought in season is kept");
-        assertEquals(2,s.ownership().available(Owner.player(player),"eternia:prop/chair"));
+        assertTrue(s.ownership().owns(Owner.player(other),"eternia:prop/chair"));
     }
 
     @Test void lateTebexCompletionOfASeasonPassIsStillDelivered(){

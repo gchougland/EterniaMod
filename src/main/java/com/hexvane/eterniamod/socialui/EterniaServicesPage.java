@@ -371,11 +371,10 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         }
         var instances = services.provenance().instances(slot.propertyId()).stream().filter(i -> i.state().equals("PLACED")).toList();
         var house = instances.stream().filter(i -> "HOUSE".equals(i.nativeData().get("kind"))).findFirst().orElse(null);
-        long placed = instances.stream().filter(i -> "PROP".equals(i.nativeData().get("kind")) && !VanillaFurniture.includes(i.nativeData().get("catalog"))).count();
+        long placed = instances.stream().filter(i -> "PROP".equals(i.nativeData().get("kind")) && DecorationUnlock.applies(i.contentId())).count();
         int cells = location == null || location.cells() == null ? 0 : location.cells().size();
         String world = location == null ? "an unloaded world" : com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId());
         String houseName = house == null ? "No house yet" : UiPresentation.contentName(house.contentId());
-        var settings = com.hexvane.eterniamod.hexplots.HexPlotSettings.current();
         // House and production hexagons are counted apart: they are separate allowances.
         String land = cells == 1 ? "1 hexagon" : cells + " hexagons";
         int productionCells = 0;
@@ -388,7 +387,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             land = houseCells + (houseCells == 1 ? " house hexagon" : " house hexagons") + ", " + productionCells + " production";
         }
         String summary = (cells > 0 ? land + " in " : "In ") + world + " · " + houseName
-            + (cells > 0 ? " · " + placed + " of " + cells * settings.propsPerCell() + " decorations placed" : "");
+            + (cells > 0 ? " · " + placed + (placed == 1 ? " decoration placed" : " decorations placed") : "");
         // No house yet: say where houses are placed, the step new players missed in the alpha.
         if (house == null && !guild) rows.add(Row.card("Place your house", "Stand on your plot, then pick a house", "Choose house", "home_view:houses", "eternia:house/log_cabin"));
         if (services.journal().unfinished().stream().anyMatch(op -> op.owner().equals(owner)))
@@ -447,13 +446,14 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             var entry = stock.get(content);
             if (entry == null) continue;
             long ready = entry.available(), packed = entry.packed(), placed = entry.placed();
-            if (ready == 0 && packed == 0 && placed == 0) continue;
+            if (!entry.unlimited() && ready == 0 && packed == 0 && placed == 0) continue;
             List<String> parts = new ArrayList<>();
-            if (ready > 0) parts.add(ready + " ready");
+            if (entry.unlimited()) parts.add("Unlimited");
+            else if (ready > 0) parts.add(ready + " ready");
             if (packed > 0) parts.add(packed + " packed");
             if (placed > 0) parts.add(placed + " placed");
             String name = def.getDisplayName() == null ? UiPresentation.friendlyId(def.getId()) : def.getDisplayName();
-            boolean can = ready > 0 || packed > 0;
+            boolean can = entry.unlimited() || ready > 0 || packed > 0;
             rows.add(Row.card(name, String.join(" · ", parts), can ? "Place" : "", can ? "home_place_prop:" + side + ":" + def.getId() : "", content));
         }
         return rows;
@@ -1046,7 +1046,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 String availability=item.status()+(item.earliestExpiry()==null?"":" • Some expire on "+java.time.format.DateTimeFormatter.ofPattern("d MMM",java.util.Locale.ENGLISH).withZone(java.time.ZoneOffset.UTC).format(item.earliestExpiry()));
                 // Houses and decorations are placed straight from here, on the plot the player stands on.
                 boolean house=item.contentId().startsWith("eternia:house/")&&item.unlocked();
-                boolean prop=item.contentId().startsWith("eternia:prop/")&&item.available()+item.packed()>0;
+                boolean prop=item.contentId().startsWith("eternia:prop/")&&(item.unlimited()||item.available()+item.packed()>0);
                 if (item.unlocked() && (item.contentId().startsWith("eternia:path/") || item.contentId().startsWith("eternia:palette/"))) {
                     boolean path = item.contentId().startsWith("eternia:path/");
                     rows.add(Row.card(name, availability, path ? "Paint ground" : "Preview palette",

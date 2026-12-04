@@ -87,9 +87,9 @@ final class NativeGuildSmoke {
         check(originalShelf.owner().equals(guildOwner) && originalShelf.placedBy().equals(architect)
                 && originalShelf.propertyId().equals(memberProperty),
             "Placing from guild inventory must retain guild custody on the member's property");
-        check(services.ownership().available(guildOwner, content) == 0
+        check(services.ownership().available(guildOwner, content) == 1
                 && services.ownership().available(memberOwner, content) == 0,
-            "Placed guild quantity must be held, never granted to the member");
+            "Placing the guild shelf must preserve its unlock for the guild alone");
         stage = stage(plugin, "guild-owned shelf placed by Architect; three native UUIDs recorded", stage);
 
         var roadProof = com.hexvane.eterniamod.guildroads.NativeGuildRoadSmoke
@@ -156,8 +156,8 @@ final class NativeGuildSmoke {
         check(stillPacked.equals(packedShelf), "Restoring the player must not mutate the guild's packed custody record");
         check(services.provenance().ownedInstances(memberOwner).stream().noneMatch(i -> i.contentId().equals(content))
                 && services.ownership().available(memberOwner, content) == 0
-                && services.ownership().available(guildOwner, content) == 0,
-            "Forced pack and restore must neither transfer nor duplicate the guild's reserved quantity");
+                && services.ownership().available(guildOwner, content) == 1,
+            "Forced pack and restore must preserve the guild's shelf unlock");
         var restoredSlot = services.housing().home(memberOwner).orElseThrow();
         check(restoredSlot.state() == HousingService.State.ACTIVE && restoredSlot.attachedGuild() == null
                 && services.ownership().available(memberOwner, HousingService.MOVE_CREDIT) == moveCredits,

@@ -52,7 +52,7 @@ public final class HexPlacement {
     public static boolean isGenerator(PropDefinition def) { return "generator".equals(def.getCategory()); }
 
     /** Additions belong to the house; everything else placed in the yard is a decoration. */
-    public static boolean isDecoration(PropDefinition def) { return !"addition".equals(def.getCategory()) && !isGenerator(def) && !com.hexvane.eterniamod.prop.VanillaFurniture.includes(def.getId()); }
+    public static boolean isDecoration(PropDefinition def) { return !"addition".equals(def.getCategory()) && !isGenerator(def) && !com.hexvane.eterniamod.domain.DecorationUnlock.applies("eternia:prop/" + def.getId()); }
 
     /** The rectangle of block columns a footprint covers. */
     public static PlotRect rect(HubPlotFootprint fp) {

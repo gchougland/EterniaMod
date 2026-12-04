@@ -47,7 +47,7 @@ public final class SeasonService extends DomainSupport {
             // Workstations, service desks and the guild portal also live in the prop catalog.
             String prop = contentId.substring("eternia:prop/".length());
             return !prop.isEmpty() && !prop.startsWith("station_") && !prop.startsWith("qa_")
-                && !prop.equals("guild_waygate") && reward.kind() == OwnershipService.Kind.QUANTITY;
+                && DecorationUnlock.applies(contentId);
         }
         return contentId.matches("eternia:(title|wearable|outfit|pet)/[a-z0-9_./-]+");
     }

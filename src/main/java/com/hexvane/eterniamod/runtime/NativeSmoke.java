@@ -2,6 +2,7 @@ package com.hexvane.eterniamod.runtime;
 
 import com.google.gson.Gson;
 import com.hexvane.eterniamod.placement.PropCarry;
+import com.hexvane.eterniamod.placement.PropPlacementCommit;
 import com.hexvane.eterniamod.placement.BuildingPlacementAnchorUtil;
 import com.hexvane.eterniamod.placement.PropWork;
 import com.hexvane.eterniamod.placement.BuildingPlacementValidator;
@@ -550,6 +551,16 @@ public final class NativeSmoke {
                     || !services.provenance().find(instance).orElseThrow().state().equals("PACKED"))
                     throw new IllegalStateException("Packed station still active");
             }
+            var shelves = new HashSet<UUID>();
+            for (var position : List.of(source, new Vector3i(source).add(6,0,0))) {
+                shelves.add(PropWork.world(world, () -> PropPlacementCommit.placeOnPlot(plugin,world,manager,plot,
+                    plot.snapshot(),actor,plugin.getPropCatalog().get(id),position,Rotation.None,buffer,owner,null,()->{})).join());
+            }
+            if (shelves.size()!=2 || !shelves.contains(original) || shelves.stream().anyMatch(shelf -> {
+                var item = services.provenance().find(shelf).orElseThrow();
+                return !item.state().equals("PLACED") || !item.sourceReference().equals("unlock:eternia:prop/potion_shelf");
+            })) throw new IllegalStateException("One shelf unlock must furnish two places without copying a packed instance");
+            plugin.getLogger().atInfo().log("ETERNIA_REUSABLE_SHELF_PASS");
         } catch (Exception error) { throw new CompletionException(error); }
     }
 
@@ -711,9 +722,9 @@ public final class NativeSmoke {
             return com.hexvane.eterniamod.placement.PropPlacementCommit.placeOnPlot(plugin, world, manager, record,
                 record.snapshot(), target, def, new Vector3i(20,2,20), Rotation.None, buffer, owner, null, () -> {});
         }).join();
-        if (services.ownership().available(owner, content) != 0 ||
+        if (services.ownership().available(owner, content) != 1 ||
             !services.provenance().find(instance).orElseThrow().state().equals("PLACED"))
-            throw new IllegalStateException("The beta decoration was not consumed by native placement");
+            throw new IllegalStateException("Placing the beta decoration must preserve its season unlock");
         services.playtest().recordAlphaTester(target, "ResetTester");
         com.hypixel.hytale.server.core.command.system.CommandManager.get().handleCommand(
             com.hypixel.hytale.server.core.console.ConsoleSender.INSTANCE, "eternia admin resetplayer resettester confirm").join();

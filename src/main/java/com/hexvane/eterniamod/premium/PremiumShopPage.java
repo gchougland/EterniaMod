@@ -81,6 +81,8 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
             boolean model=com.hexvane.eterniamod.ui.PrefabCardPreview.supports(imageId(selected));
             c.set("#PrefabPreview.Visible",model);c.set("#PreviewHint.Visible",model);if(model)c.set("#SelectedImage.Visible",false);
             String description=selected.description();
+            if (selected.benefits().stream().allMatch(b -> com.hexvane.eterniamod.domain.DecorationUnlock.applies(b.contentId())))
+                description += "\nUnlock once and place as many copies as fit on your plot.";
             if(!selected.bundlePrices().isEmpty() && snapshot.quote(selected).missing().size()<selected.benefits().size()){
                 var names=selected.benefits().stream().map(b->b.contentId()).filter(snapshot.ownedContent()::contains)
                     .map(UiPresentation::contentName).toList();

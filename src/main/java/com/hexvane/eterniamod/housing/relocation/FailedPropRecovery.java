@@ -51,7 +51,8 @@ public final class FailedPropRecovery {
         String source=manifest.getString("source").getValue();
         // Older finite decoration placements identify the item through their saved reservation.
         String catalog=manifest.getString("catalog",new BsonString("")).getValue();
-        boolean reusable=com.hexvane.eterniamod.prop.VanillaFurniture.includes(catalog) && source.equals("unlock:eternia:prop/"+catalog);
+        boolean reusable=!catalog.isEmpty() && com.hexvane.eterniamod.domain.DecorationUnlock.applies("eternia:prop/"+catalog)
+            && source.equals("unlock:eternia:prop/"+catalog);
         var reservation=reusable?null:plugin.getServices().ownership().findReservation(source).orElse(null);
         if(!reusable && reservation==null)return 0;
         if(!reusable && (!reservation.owner().equals(owner)||reservation.quantity()!=1||!reservation.contentId().startsWith("eternia:prop/")||(!catalog.isEmpty()&&!reservation.contentId().equals("eternia:prop/"+catalog))||!Set.of("RESERVED","RELEASED").contains(reservation.state())))return 0;

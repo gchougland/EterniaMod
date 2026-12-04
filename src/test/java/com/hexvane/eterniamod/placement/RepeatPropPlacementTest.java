@@ -10,11 +10,23 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RepeatPropPlacementTest {
+    @Test void spentLegacyDecorationGrantsAllowMoreCopiesOnlyForTheirActiveOwner() {
+        var services = new EterniaServices(new InMemoryStore());
+        var owner = Owner.player(UUID.randomUUID());
+        String content = "eternia:prop/cacti";
+        services.ownership().grant(new OwnershipService.GrantRequest("rank-reward",owner,content,OwnershipService.Kind.QUANTITY,1,null));
+        services.ownership().reserve(owner,content,1,"legacy-placement");
+        assertTrue(PropWork.spareCopy(services,owner,content));
+        assertFalse(PropWork.spareCopy(services,Owner.guild(UUID.randomUUID()),content));
+        services.ownership().revokeSource("rank-reward");
+        assertFalse(PropWork.spareCopy(services,owner,content));
+    }
+
     @Test void onlyUnusedCopiesInTheSelectedInventoryKeepPlacementOpen() {
         var services = new EterniaServices(new InMemoryStore());
         var actor = UUID.randomUUID();
         var owner = Owner.guild(UUID.randomUUID());
-        String content = "eternia:prop/cacti";
+        String content = "eternia:prop/station_miner";
         services.ownership().grant(new OwnershipService.GrantRequest("spares",owner,content,OwnershipService.Kind.QUANTITY,2,null));
         services.ownership().reserve(owner,content,1,"first");
         assertTrue(PropWork.spareCopy(services,owner,content));

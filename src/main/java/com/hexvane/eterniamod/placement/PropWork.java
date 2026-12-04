@@ -69,7 +69,7 @@ public final class PropWork {
     }
 
     static boolean spareCopy(EterniaServices services, Owner owner, String content) {
-        return services.batch(() -> services.ownership().available(owner,content) > 0 ||
+        return services.batch(() -> services.ownership().owns(owner,content) ||
             services.provenance().ownedInstances(owner).stream()
                 .anyMatch(item -> item.contentId().equals(content) && item.state().equals("PACKED")));
     }

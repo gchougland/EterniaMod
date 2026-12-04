@@ -71,8 +71,10 @@ class PremiumServiceTest {
         assertEquals(1,s.ownership().available(Owner.player(buyer),pet));
     }
     @Test void concurrentOrdersCannotOverspend()throws Exception{
-        topup("one");item(1,400,OwnershipService.Kind.QUANTITY);AtomicInteger wins=new AtomicInteger();
-        try(var pool=Executors.newFixedThreadPool(8)){var jobs=new ArrayList<Future<?>>();for(int n=0;n<8;n++){String id="click"+n;jobs.add(pool.submit(()->{try{s.premium().purchase(player,"eternia:store/chair",1,400,id);wins.incrementAndGet();}catch(DomainException e){assertEquals(DomainException.Code.INSUFFICIENT_BALANCE,e.code());}}));}for(var j:jobs)j.get();}
+        topup("one");var credit=new PremiumService.Item("eternia:store/move",1,"Move credit","Move a plot.","Housing",400,
+            List.of(new CommerceService.Benefit(HousingService.MOVE_CREDIT,OwnershipService.Kind.QUANTITY,1,false)));
+        s.premium().register(credit);AtomicInteger wins=new AtomicInteger();
+        try(var pool=Executors.newFixedThreadPool(8)){var jobs=new ArrayList<Future<?>>();for(int n=0;n<8;n++){String id="click"+n;jobs.add(pool.submit(()->{try{s.premium().purchase(player,credit.id(),1,400,id);wins.incrementAndGet();}catch(DomainException e){assertEquals(DomainException.Code.INSUFFICIENT_BALANCE,e.code());}}));}for(var j:jobs)j.get();}
         assertEquals(1,wins.get());assertEquals(100,s.premium().balance(player).available());
     }
     @Test void refundsCannotMintCreditAndSpentRefundCreatesRecoverableDebt(){
