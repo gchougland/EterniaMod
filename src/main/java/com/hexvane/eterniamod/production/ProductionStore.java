@@ -16,7 +16,7 @@ import java.util.UUID;
  */
 public final class ProductionStore {
     static final String STATIONS = "production_station", PLOTS = "production_plot";
-    public static final List<String> RANKED_PROFESSIONS = List.of("miner", "farmer");
+    public static final List<String> RANKED_PROFESSIONS = List.of("miner", "farmer", "fisher");
     private final TransactionalStore store;
 
     public ProductionStore(TransactionalStore store) { this.store = store; }

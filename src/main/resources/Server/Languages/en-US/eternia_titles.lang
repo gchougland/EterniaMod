@@ -103,3 +103,5 @@ champion_miner.name = the Champion Miner
 champion_miner.description = Finish the season in first place on the Mine Shaft board with your plot or your guild plot. Tied plots also win.
 champion_farmer.name = the Champion Farmer
 champion_farmer.description = Finish the season in first place on the Crop Plot board with your plot or your guild plot. Tied plots also win.
+champion_fisher.name = the Champion Fisher
+champion_fisher.description = Finish the season in first place on the Fishing Pond board with your plot or your guild plot. Tied plots also win.

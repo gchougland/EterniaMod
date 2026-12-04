@@ -221,12 +221,14 @@ class ProductionMathTest {
                     "lifetime", id.equals("c") ? "9" : "20", "placed", "false"));
             }
             tx.save("housing_slot","field",0,java.util.Map.of("owner","PLAYER:a","plotName","Sunny Field"));
+            tx.save(ProductionStore.STATIONS, "pond", 0, java.util.Map.of("owner", "PLAYER:c", "profession", "fisher", "lifetime", "62"));
             tx.save(ProductionStore.STATIONS, "farm", 0, java.util.Map.of("owner", "PLAYER:a", "profession", "farmer", "lifetime", "100","plot","field"));
             return null;
         });
         var boards = new ProductionStore(database).leaderboards();
         assertEquals(java.util.List.of("1.  a     20", "1.  b (guild)     20", "3.  c     9"), boards.get("miner"));
         assertEquals(java.util.List.of("1.  Sunny Field (a)     100"), boards.get("farmer"));
+        assertEquals(java.util.List.of("1.  c     62"), boards.get("fisher"));
     }
 
     @Test
@@ -316,8 +318,9 @@ class ProductionMathTest {
         });
     }
 
-    @Test
-    void seasonalTitlesGoToEveryTiedPlotAndCurrentGuildMembersOnce() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"farmer", "fisher"})
+    void seasonalTitlesGoToEveryTiedPlotAndCurrentGuildMembersOnce(String profession) throws Exception {
         var services = new com.hexvane.eterniamod.domain.EterniaServices(new com.hexvane.eterniamod.persistence.InMemoryStore());
         var db = services.store();
         var solo = java.util.UUID.randomUUID();
@@ -327,12 +330,12 @@ class ProductionMathTest {
         var guild = java.util.UUID.randomUUID();
         var scores = new ProductionStore(db);
         for (var owner : java.util.List.of("PLAYER:" + solo, "GUILD:" + guild, "PLAYER:" + runner, "PLAYER:" + runner)) {
-            var farm = new ProductionStore.StationRow();
-            farm.id = java.util.UUID.randomUUID();
-            farm.placeOn(owner, java.util.UUID.randomUUID());
-            farm.progress.profession = "farmer";
-            farm.progress.lifetime = owner.endsWith(runner.toString()) ? 90 : 100;
-            scores.save(farm);
+            var station = new ProductionStore.StationRow();
+            station.id = java.util.UUID.randomUUID();
+            station.placeOn(owner, java.util.UUID.randomUUID());
+            station.progress.profession = profession;
+            station.progress.lifetime = owner.endsWith(runner.toString()) ? 90 : 100;
+            scores.save(station);
         }
         db.transaction(tx -> {
             for (var player : java.util.List.of(solo,member,former))
@@ -342,8 +345,8 @@ class ProductionMathTest {
         ProductionStore.startSeason(services,2);
         ProductionStore.startSeason(services,2);
         var grants=db.transaction(tx -> tx.scan("grant"));
-        String title = "eternia:title/champion_farmer";
-        try (var resource = getClass().getResourceAsStream("/Server/EterniaMod/Collections/champion_farmer.json")) {
+        String title = "eternia:title/champion_" + profession;
+        try (var resource = getClass().getResourceAsStream("/Server/EterniaMod/Collections/champion_" + profession + ".json")) {
             assertNotNull(resource);
             var definition = new com.google.gson.Gson().fromJson(new String(resource.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8),
                 com.hexvane.eterniamod.domain.CollectionService.Definition.class);
@@ -355,7 +358,7 @@ class ProductionMathTest {
         org.junit.jupiter.api.Assertions.assertThrows(com.hexvane.eterniamod.domain.DomainException.class,
             () -> services.collection().equip(former,title));
         assertEquals(2,grants.size());
-        assertTrue(grants.stream().allMatch(g -> "eternia:title/champion_farmer".equals(g.value("content"))));
+        assertTrue(grants.stream().allMatch(g -> title.equals(g.value("content"))));
         assertEquals(java.util.Set.of("PLAYER:"+solo,"PLAYER:"+member),grants.stream().map(g -> g.value("owner")).collect(java.util.stream.Collectors.toSet()));
     }
 

@@ -14,12 +14,17 @@ import java.util.List;
 import java.util.function.BiConsumer;
 
 public final class LeaderboardPage extends EterniaInteractiveCustomUIPage<ChoicePage.Data> {
-    private record Board(String key, String title) {}
+    private record Board(String key, String title, String prize) {
+        Board(String key, String title) { this(key, title, ""); }
+    }
     private static final List<Board> RECORDS = List.of(new Board(StatsFields.BLOCKS, "Blocks travelled"),
         new Board(StatsFields.KILLS, "Creatures defeated"), new Board(StatsFields.BOSSES, "Boss victories"),
         new Board(StatsFields.CHESTS, "Chests opened"), new Board(StatsFields.LOOT_CHESTS, "Loot chests opened"),
         new Board(StatsFields.DEATHS, "Deaths"), new Board(StatsFields.PLAYTIME, "Time played"));
-    private static final List<Board> STATIONS = List.of(new Board("miner", "Mine Shaft earnings"), new Board("farmer", "Crop Plot earnings"));
+    private static final List<Board> STATIONS = List.of(
+        new Board("miner", "Mine Shaft earnings", "Champion Miner"),
+        new Board("farmer", "Crop Plot earnings", "Champion Farmer"),
+        new Board("fisher", "Fishing Pond earnings", "Champion Fisher"));
     private final List<Board> boards;
     private final BiConsumer<Ref<EntityStore>, Store<EntityStore>> back;
     private int index, request;
@@ -58,9 +63,8 @@ public final class LeaderboardPage extends EterniaInteractiveCustomUIPage<Choice
         c.set("#BoardTitle.Text", board.title());
         String description = "The top 10 players in each record.";
         if (boards == STATIONS) {
-            String prize = board.key().equals("miner") ? "Champion Miner" : "Champion Farmer";
             description = "Each plot is ranked by Silver Coins earned this season. First place earns the "
-                + prize + " title. Tied plots all win. For guild plots, members receive the title at season end.";
+                + board.prize() + " title. Tied plots all win. For guild plots, members receive the title at season end.";
         }
         c.set("#Description.Text", description);
         c.set("#Pagination.Text", "Board " + (index + 1) + " of " + boards.size());

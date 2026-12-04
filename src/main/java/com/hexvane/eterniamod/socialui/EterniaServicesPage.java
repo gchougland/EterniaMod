@@ -935,8 +935,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 rows.add(Row.info(String.format(java.util.Locale.US,
                     "Each production hexagon has room for %d stations. On each personal plot, you can place up to %d of each kind.",
                     personal.unitsPerHexagon(),personal.samePerPlot())));
-                rows.add(Row.info("Open Production in your Journal and choose Leaderboards to see how your Mine Shaft or Crop Plot ranks."));
-                rows.add(Row.info("First place earns the Champion Miner or Champion Farmer title when the season ends. Tied plots all win. If a guild plot wins, every current member gets the title."));
+                rows.add(Row.info("Open Production in your Journal and choose Leaderboards to see how your Mine Shaft, Crop Plot, or Fishing Pond ranks."));
+                rows.add(Row.info("First place earns the Champion Miner, Champion Farmer, or Champion Fisher title when the season ends. Tied plots all win. If a guild plot wins, every current member gets the title."));
                 if (request.desk == Desk.JOURNAL && housing == null) rows.add(Row.info("Visit Bramble Hearthleaf in the Hub to claim your free plot."));
                 yield new View("Housing Ledger", "Build and personalize your home. Purchases and placement tokens stay linked to your account.", rows, noFields(),
                     request.desk == Desk.JOURNAL
