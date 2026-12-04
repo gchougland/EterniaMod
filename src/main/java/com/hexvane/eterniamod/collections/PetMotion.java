@@ -16,6 +16,11 @@ public final class PetMotion {
         public double x(double value) { return Math.clamp(value,minX+1,maxX-1); }
         public double z(double value) { return Math.clamp(value,minZ+1,maxZ-1); }
         public boolean contains(double x,double z) { return x>=minX+1 && x<=maxX-1 && z>=minZ+1 && z<=maxZ-1; }
+        boolean nearViewer(double x, double z) {
+            double dx = x - Math.clamp(x, minX, maxX);
+            double dz = z - Math.clamp(z, minZ, maxZ);
+            return dx * dx + dz * dz < 96 * 96;
+        }
     }
     /** Walking pets cover ground at a steady pace that rises with distance, so they stroll near the owner and run to catch up. */
     public static Point walk(double x,double z,double targetX,double targetZ,double dt) {

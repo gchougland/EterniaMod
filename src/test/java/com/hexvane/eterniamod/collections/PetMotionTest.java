@@ -4,6 +4,15 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PetMotionTest {
+    @Test void residentsStayVisibleToVisitorsNearTheEdgesOfLargeProperties() {
+        var bounds = new PetMotion.Bounds(-220, -40, 0, 40);
+        assertTrue(bounds.nearViewer(-219, 0));
+        assertTrue(bounds.nearViewer(95, 0));
+        assertFalse(bounds.nearViewer(96, 0));
+        assertTrue(bounds.nearViewer(60, 100));
+        assertFalse(bounds.nearViewer(70, 110));
+    }
+
     @Test void propertyInsetContainsPetEnvelopeEvenAtNegativeWorldCoordinates() {
         var bounds=new PetMotion.Bounds(-24,-32,0,0);
         for(double value:new double[]{-1000,-32,-24,-1,0,1000}) {

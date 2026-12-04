@@ -139,8 +139,12 @@ public final class CollectionRuntime implements AutoCloseable {
     private void apply(World world,Map<UUID,Selection> selections,List<PetPlan> plans) {
         Store<EntityStore> store=world.getEntityStore().getStore();
         Map<UUID,PlayerRef> players=new HashMap<>();
+        var viewers = new ArrayList<Vector3d>();
+        var nearbyPlots = new HashMap<UUID,Boolean>();
         for(PlayerRef player:List.copyOf(world.getPlayerRefs())) {
             var ref=player.getReference();if(ref==null||!ref.isValid()||ref.getStore()!=store)continue;
+            var transform = store.getComponent(ref,TransformComponent.getComponentType());
+            if (transform != null) viewers.add(transform.getPosition());
             players.put(player.getUuid(),player);applyAppearance(player,ref,store,selections.get(player.getUuid()));
         }
         Map<UUID,VisiblePet> visible=worldPets.computeIfAbsent(world.getName(),ignored->new HashMap<>());
@@ -155,38 +159,32 @@ public final class CollectionRuntime implements AutoCloseable {
                 var last=visible.get(plan.pet.id());var lastTransform=last!=null&&last.ref.isValid()?store.getComponent(last.ref,TransformComponent.getComponentType()):null;
                 var position=transform.getPosition();var point=lastTransform==null?PetMotion.behind(position.x,position.z,transform.getRotation().yaw()):PetMotion.follow(lastTransform.getPosition().x,lastTransform.getPosition().z,position.x,position.z,transform.getRotation().yaw());
                 target=walker(plan)?ground(world,point.x(),point.z(),position.y):new Vector3d(point.x(),position.y+.85,point.z());
-            }else if(walker(plan)) {
-                var location=plan.property.location;if(!location.worldId().equals(world.getName()))continue;
-                if(residents.merge(plan.property.id,1,Integer::sum)>12)continue;
-                bounds=new PetMotion.Bounds(location.minX(),location.minZ(),(double)location.minX()+location.width(),(double)location.minZ()+location.depth());
-                double x=(bounds.minX()+bounds.maxX())*.5,z=(bounds.minZ()+bounds.maxZ())*.5;
-                boolean near=false;for(var player:players.values()) {var transform=store.getComponent(player.getReference(),TransformComponent.getComponentType());if(transform!=null&&Math.hypot(transform.getPosition().x-x,transform.getPosition().z-z)<96){near=true;break;}}
-                if(!near)continue;
-                var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(plan.property.id);
-                if(plot==null||plot.getFootprint()==null)continue;
-                // Resident walkers stroll to a spot, stay a while, then pick another, instead of drifting without pause.
-                var current=visible.get(plan.pet.id());long now=System.nanoTime();
-                if(current!=null&&Objects.equals(current.plan.pet.propertyId(),plan.pet.propertyId())&&current.target!=null&&now<current.nextWander)target=current.target;
-                else {
-                    var random=ThreadLocalRandom.current();
-                    target=surface(world,bounds.x(x+(random.nextDouble()*2-1)*location.width()*.32),bounds.z(z+(random.nextDouble()*2-1)*location.depth()*.32),plot.getFootprint().resolveVisualCenterY(),1);
-                    if(target!=null&&!plot.containsColumn((int)Math.floor(target.x),(int)Math.floor(target.z)))target=null;
-                    if(current!=null)current.nextWander=now+(long)((6+random.nextDouble()*10)*1e9);
-                }
             }else {
                 var location=plan.property.location;if(!location.worldId().equals(world.getName()))continue;
                 if(residents.merge(plan.property.id,1,Integer::sum)>12)continue;
-                bounds=new PetMotion.Bounds(location.minX(),location.minZ(),(double)location.minX()+location.width(),(double)location.minZ()+location.depth());
+                var locationBounds=new PetMotion.Bounds(location.minX(),location.minZ(),(double)location.minX()+location.width(),(double)location.minZ()+location.depth());
+                bounds=locationBounds;
                 double x=(bounds.minX()+bounds.maxX())*.5,z=(bounds.minZ()+bounds.maxZ())*.5;
-                boolean near=false;for(var player:players.values()) {var transform=store.getComponent(player.getReference(),TransformComponent.getComponentType());if(transform!=null&&Math.hypot(transform.getPosition().x-x,transform.getPosition().z-z)<96){near=true;break;}}
-                if(!near)continue;
+                if (!nearbyPlots.computeIfAbsent(plan.property.id, ignored -> viewers.stream().anyMatch(viewer -> locationBounds.nearViewer(viewer.x,viewer.z)))) continue;
                 var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(plan.property.id);
                 if(plot==null||plot.getFootprint()==null)continue;
-                double seed=(plan.pet.id().getLeastSignificantBits()&0xffff)*.001;
-                x=bounds.x(x+Math.sin(seed+System.nanoTime()/1e10)*(location.width()*.32));
-                z=bounds.z(z+Math.cos(seed+System.nanoTime()/1.3e10)*(location.depth()*.32));
-                target=surface(world,x,z,plot.getFootprint().resolveVisualCenterY(),1.4);
-                if(target!=null&&!plot.containsColumn((int)Math.floor(target.x),(int)Math.floor(target.z)))target=null;
+                if (walker(plan)) {
+                    // Resident walkers stroll to a spot, stay a while, then pick another, instead of drifting without pause.
+                    var current=visible.get(plan.pet.id());long now=System.nanoTime();
+                    if(current!=null&&Objects.equals(current.plan.pet.propertyId(),plan.pet.propertyId())&&current.target!=null&&now<current.nextWander)target=current.target;
+                    else {
+                        var random=ThreadLocalRandom.current();
+                        target=surface(world,bounds.x(x+(random.nextDouble()*2-1)*location.width()*.32),bounds.z(z+(random.nextDouble()*2-1)*location.depth()*.32),plot.getFootprint().resolveVisualCenterY(),1);
+                        if(target!=null&&!plot.containsColumn((int)Math.floor(target.x),(int)Math.floor(target.z)))target=null;
+                        if(current!=null)current.nextWander=now+(long)((6+random.nextDouble()*10)*1e9);
+                    }
+                } else {
+                    double seed=(plan.pet.id().getLeastSignificantBits()&0xffff)*.001;
+                    x=bounds.x(x+Math.sin(seed+System.nanoTime()/1e10)*(location.width()*.32));
+                    z=bounds.z(z+Math.cos(seed+System.nanoTime()/1.3e10)*(location.depth()*.32));
+                    target=surface(world,x,z,plot.getFootprint().resolveVisualCenterY(),1.4);
+                    if(target!=null&&!plot.containsColumn((int)Math.floor(target.x),(int)Math.floor(target.z)))target=null;
+                }
             }
             VisiblePet existing=visible.get(plan.pet.id());
             if(target==null||!clear(world,target)) {
