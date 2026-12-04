@@ -762,20 +762,26 @@ public final class NativeSmoke {
         services.seasons().claimReward(target, pass, SeasonService.Track.FREE, 1, 0);
         var def = plugin.getPropCatalog().get("potion_shelf");
         var buffer = PrefabResolveUtil.resolvePrefabBuffer(def.getPrefabPath());
-        var instance = PropWork.world(world, () -> {
-            var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
-            var record = manager.getPlot(plot);
-            return com.hexvane.eterniamod.placement.PropPlacementCommit.placeOnPlot(plugin, world, manager, record,
-                record.snapshot(), target, def, new Vector3i(20,2,20), Rotation.None, buffer, owner, null, () -> {});
-        }).join();
-        if (services.ownership().available(owner, content) != 1 ||
-            !services.provenance().find(instance).orElseThrow().state().equals("PLACED"))
-            throw new IllegalStateException("Placing the beta decoration must preserve its season unlock");
+        var instances = new ArrayList<UUID>();
+        for (int x : List.of(16, 23)) {
+            var instance = PropWork.world(world, () -> {
+                var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
+                var record = manager.getPlot(plot);
+                return com.hexvane.eterniamod.placement.PropPlacementCommit.placeOnPlot(plugin, world, manager, record,
+                    record.snapshot(), target, def, new Vector3i(x,2,20), Rotation.None, buffer, owner, null, () -> {});
+            }).join();
+            if (instances.contains(instance) || services.ownership().available(owner, content) != 1 ||
+                !services.provenance().find(instance).orElseThrow().state().equals("PLACED"))
+                throw new IllegalStateException("Each beta decoration copy must retain the same season unlock");
+            instances.add(instance);
+        }
         services.playtest().recordAlphaTester(target, "ResetTester");
         com.hypixel.hytale.server.core.command.system.CommandManager.get().handleCommand(
             com.hypixel.hytale.server.core.console.ConsoleSender.INSTANCE, "eternia admin resetplayer resettester confirm").join();
         if (!PlayerReset.pending(services).contains(target)) throw new IllegalStateException("Username command did not schedule the reset");
-        Files.write(plugin.getDataDirectory().resolve("alpha-reset-fixture.txt"), List.of(target.toString(), neighbor.toString(), plot.toString(), world.getName(), instance.toString()));
+        var fixture = new ArrayList<>(List.of(target.toString(), neighbor.toString(), plot.toString(), world.getName()));
+        instances.forEach(instance -> fixture.add(instance.toString()));
+        Files.write(plugin.getDataDirectory().resolve("alpha-reset-fixture.txt"), fixture);
         plugin.getLogger().atInfo().log("ETERNIA_ALPHA_RESET_QUEUED: restart this isolated fixture to verify");
     }
 
@@ -800,7 +806,7 @@ public final class NativeSmoke {
             if (CompletableFuture.supplyAsync(() -> EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin).getPlot(plot) != null, world).join())
                 throw new IllegalStateException("The native plot still exists");
             plugin.getRuntime().welcome(target, "ResetTester");
-            if (services.provenance().find(UUID.fromString(ids.get(4))).isPresent()
+            if (ids.subList(4,ids.size()).stream().map(UUID::fromString).anyMatch(id -> services.provenance().find(id).isPresent())
                     || services.ownership().available(Owner.player(target), "eternia:prop/potion_shelf") != 1
                     || !services.seasons().isClaimed(target, SeasonService.BETA_PASS, SeasonService.Track.FREE, 1, 0))
                 throw new IllegalStateException("Reset lost or duplicated the placed beta reward");
