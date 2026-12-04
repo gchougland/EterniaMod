@@ -8,6 +8,10 @@ import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import com.hexvane.eterniamod.hexplots.HexLandView;
+import com.hexvane.eterniamod.ui.ChoicePage;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.UUID;
 
 /**
@@ -27,6 +31,32 @@ public final class ClaimMapRoutes {
         // Adventure worlds have plain land claims instead of housing plots.
         if (com.hexvane.eterniamod.wildland.WildMapPage.open(plugin, ref, store, player, false)) return;
         claimNew(plugin, ref, store, player, false);
+    }
+
+    /** A deed can start another plot or expand any personal plot in this housing world. */
+    public static void deed(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
+        var view = HexLand.view(plugin, store.getExternalData().getWorld());
+        if (view.isEmpty()) {
+            claim(plugin, ref, store, player);
+            return;
+        }
+        var choices = new ArrayList<ChoicePage.Choice>();
+        var plots = view.get().plots().values().stream()
+            .filter(plot -> plot.ownerKind() == HexLandView.OwnerKind.PLAYER && player.getUuid().equals(plot.ownerId()))
+            .sorted(Comparator.comparing(HexLandView.PlotInfo::plotId)).toList();
+        for (var plot : plots) {
+            var bounds = plot.cells().bounds();
+            String label = "Add a house or production hexagon to your plot at X " + bounds.x() + ", Z " + bounds.z();
+            choices.add(new ChoicePage.Choice(label, "Add a hexagon", (r,s) -> {
+                if (!expand(plugin,r,s,player,plot.plotId())) player.sendMessage(Message.raw("Reopen your deed to choose a plot."));
+            }));
+        }
+        if (choices.isEmpty()) {
+            claimNew(plugin, ref, store, player, false);
+            return;
+        }
+        choices.add(new ChoicePage.Choice("Choose land for a new personal plot", "New plot", (r,s) -> claimNew(plugin,r,s,player,false)));
+        ChoicePage.open(ref,store,player,"Housing deed","To expand a plot, choose Add a hexagon and pick a neighboring hexagon on the map.",choices);
     }
 
     /** Start a fresh claim: personal, or the guild estate when {@code guild}. */
