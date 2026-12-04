@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- Walking off your plot puts away the decoration you are carrying.
 - Use your housing deed to add a house or production hexagon to an existing plot.
 - You can buy Founder on the website before joining Eternia. Your rewards arrive on your first visit.
 - You can aim, move, and shoot through player nameplates.

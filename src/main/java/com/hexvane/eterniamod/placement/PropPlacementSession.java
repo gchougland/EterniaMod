@@ -37,6 +37,7 @@ public final class PropPlacementSession implements PrefabPreviewCacheHolder {
 
     @Nonnull
     private UUID plotId;
+    private final UUID carryPlotId;
 
     @Nonnull
     private Vector3i anchor;
@@ -74,6 +75,7 @@ public final class PropPlacementSession implements PrefabPreviewCacheHolder {
         this.packedInstance = packedInstance;
         this.world = world;
         this.plotId = plotId;
+        this.carryPlotId = plotId;
         this.anchor = new Vector3i(anchor);
         this.rotationSteps = rotationSteps;
         this.propId = propId;
@@ -89,6 +91,9 @@ public final class PropPlacementSession implements PrefabPreviewCacheHolder {
     public UUID getPlotId() {
         return plotId;
     }
+
+    /** The player carries the box on this plot even when aiming a station into an adjacent plot. */
+    UUID carryPlotId() { return carryPlotId; }
 
     /** Carry previews may cross between the same owner's plots. Commit checks the selected plot again. */
     void targetStationPlot(com.hexvane.eterniamod.hub.HubPlotRecord current,

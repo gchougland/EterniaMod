@@ -52,6 +52,7 @@ class CropPlotPlacementTest {
         session.targetStationPlot(cottage, other);
         assertEquals(cottage.getPlotId(), session.getPlotId());
         session.targetStationPlot(cottage, aimed);
+        assertEquals(cottage.getPlotId(), session.carryPlotId(), "Moving the preview must not move the player's carry boundary");
         assertEquals(aimed.getPlotId(), session.getPlotId());
         for (int turn = 0; turn < 4; turn++) {
             var yaw = session.getPrefabYaw();

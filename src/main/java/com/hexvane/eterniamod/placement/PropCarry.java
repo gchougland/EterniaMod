@@ -14,6 +14,7 @@ import com.hypixel.hytale.protocol.packets.interface_.Page;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.entity.entities.Player;
+import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.modules.interaction.components.CarriedBlock;
 import com.hypixel.hytale.server.core.prefab.selection.buffer.impl.IPrefabBuffer;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
@@ -73,6 +74,10 @@ public final class PropCarry {
             player.sendMessage(Message.translation("eterniamod_common.eterniamod.common.carryHandsFull"));
             return false;
         }
+        if (!standingOn(ref, store, plot(session))) {
+            player.sendMessage(Message.raw("Stand on the plot to carry a decoration."));
+            return false;
+        }
         PropPlacementSession old = PropPlacementSessions.get(player.getUuid());
         if (old != null) {
             BuildingPlacementClientPrefabPreview.clearSessionCache(old);
@@ -105,6 +110,11 @@ public final class PropCarry {
         });
     }
 
+    private static boolean standingOn(Ref<EntityStore> ref, Store<EntityStore> store, HubPlotRecord plot) {
+        var transform = store.getComponent(ref, TransformComponent.getComponentType());
+        return plot != null && transform != null && plot.containsColumn((int)Math.floor(transform.getPosition().x), (int)Math.floor(transform.getPosition().z));
+    }
+
     /** Moves the hologram under the crosshair and refreshes the outline and hints. */
     static void follow(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store, @Nonnull PlayerRef player) {
         if (PropWork.pending(player.getUuid())) return;
@@ -118,7 +128,13 @@ public final class PropCarry {
             return;
         }
         EterniaModPlugin plugin = EterniaModPlugin.get();
-        PropDefinition def = plugin == null ? null : plugin.getPropCatalog().get(session.getPropId());
+        var manager = plugin == null ? null : EterniaWorldRegistries.getOrCreateHubPlotManager(session.getWorld(),plugin);
+        if (manager == null || !standingOn(ref,store,manager.getPlot(session.carryPlotId()))) {
+            end(ref,store,player);
+            player.sendMessage(Message.raw("You left the plot. Your decoration was put away."));
+            return;
+        }
+        PropDefinition def = plugin.getPropCatalog().get(session.getPropId());
         IPrefabBuffer buffer = def == null ? null : PrefabResolveUtil.resolvePrefabBuffer(def.getPrefabPath());
         if (def == null || buffer == null) {
             player.sendMessage(Message.translation("eterniamod_common.eterniamod.common.unknownProp"));
@@ -142,7 +158,6 @@ public final class PropCarry {
             }
             session.setAnchor(anchor);
             if (HexPlacement.isGenerator(def)) {
-                var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(session.getWorld(), plugin);
                 var origin = def.resolvePrefabAnchorWorld(anchor, session.getPrefabYaw());
                 var bounds = PlotFootprintUtil.computePropFootprint(origin, session.getPrefabYaw(), buffer);
                 var rect = HexPlacement.rect(bounds);
@@ -235,7 +250,8 @@ public final class PropCarry {
         PropDefinition def,
         IPrefabBuffer buffer
     ) {
-        View view = VIEWS.computeIfAbsent(player.getUuid(), id -> new View());
+        View view = VIEWS.get(player.getUuid());
+        if (view == null) return;
         String error = validate(session, def, player.getUuid());
         Vector3i origin = def.resolvePrefabAnchorWorld(session.getAnchor(), session.getPrefabYaw());
         boolean moved = !view.shown || !origin.equals(view.shownOrigin) || view.shownSteps != session.getRotationSteps()
