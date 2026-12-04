@@ -433,11 +433,7 @@ public final class NativeRelocationCoordinator {
             NativePlacementTransactions.requireActive(plugin,plot);
             if (checkEligibility != null) checkEligibility.run();
             if (actor != null) requireMover(actor, owner);
-            PropWork.world(world, () -> {
-                try { com.hexvane.eterniamod.guildroads.GuildRoads.beforePack(world,plot); }
-                catch (Exception failure) { throw new IllegalStateException("The plot roads could not be packed", failure); }
-                return null;
-            });
+            com.hexvane.eterniamod.guildroads.GuildRoads.beforePack(world,plot);
             var custom=com.hexvane.eterniamod.customization.CustomizationBootstrap.service();
             if(custom!=null)custom.beforePack(world,plot);
             var baselinePointer=store.files().resolve("baseline-"+plot.getPlotId()+".pointer");

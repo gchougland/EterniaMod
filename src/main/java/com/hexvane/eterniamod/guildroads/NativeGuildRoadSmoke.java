@@ -9,6 +9,39 @@ import java.util.*;
 public final class NativeGuildRoadSmoke {
     private NativeGuildRoadSmoke(){}
     public record Proof(UUID road,NativeSnapshotStore.Snapshot terrain){}
+    public static void packOnWorker(EterniaModPlugin plugin, World world) {
+        var leader = UUID.randomUUID();
+        plugin.getRuntime().welcome(leader, "RoadLeader");
+        var guilds = plugin.getServices().guilds();
+        guilds.create(leader, "Road Crew", "road-crew");
+        for (String name : List.of("RoadBuilder", "RoadVisitor")) {
+            var member = UUID.randomUUID();
+            plugin.getRuntime().welcome(member,name);
+            guilds.acceptInvite(member,guilds.invite(leader,member));
+        }
+        record Fixture(UUID plot, Proof proof) {}
+        var fixture = com.hexvane.eterniamod.placement.PropWork.world(world, () -> {
+            try {
+                var property = plugin.getClaims().claim(world,leader,new com.hexvane.eterniamod.housing.PlotRect(48,8,48,48),
+                    0,com.hexvane.eterniamod.housing.HousingRules.Scope.GUILD_ROOT,false,UUID.randomUUID());
+                var service = GuildRoads.service();
+                var preview = service.preview(world,leader,new GuildRoadPlanner.Cell(50,10),new GuildRoadPlanner.Cell(55,10),0,"cobblestone");
+                service.confirm(world,preview);
+                check(GuildRoads.protectedColumn(world.getName(),52,10),"Road was never placed");
+                return new Fixture(property,new Proof(preview.road().id(),NativePlacementTransactions.snapshots(plugin).load(preview.road().before())));
+            } catch (Exception failure) { throw new IllegalStateException(failure); }
+        });
+        plugin.getLogger().atInfo().log("ETERNIA_ROAD_WORKER_BEGIN");
+        plugin.getRelocation().packForAdmin(world,fixture.plot());
+        com.hexvane.eterniamod.placement.PropWork.world(world, () -> {
+            check(!GuildRoads.protectedColumn(world.getName(),52,10),"Packing retained road protection");
+            var terrain = fixture.proof().terrain();
+            NativePlacementTransactions.snapshots(plugin).verifyExact(world,terrain,terrain.bounds().origin(),Set.of(),false);
+            return null;
+        });
+        check(plugin.getServices().housing().slot(fixture.plot()).orElseThrow().state()==com.hexvane.eterniamod.domain.HousingService.State.PACKED,"Guild plot was not packed");
+        plugin.getLogger().atInfo().log("ETERNIA_ROAD_WORKER_PASS");
+    }
     public static Proof prepareForMemberPack(EterniaModPlugin plugin,World world,UUID leader,UUID member)throws Exception{
         var service=GuildRoads.service();var files=NativePlacementTransactions.snapshots(plugin);
         var root=service.preview(world,leader,new GuildRoadPlanner.Cell(50,10),new GuildRoadPlanner.Cell(55,10),0,"cobblestone");

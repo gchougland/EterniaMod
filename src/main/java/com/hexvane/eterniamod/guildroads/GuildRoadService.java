@@ -7,6 +7,7 @@ import com.hexvane.eterniamod.domain.*;
 import com.hexvane.eterniamod.housing.*;
 import com.hexvane.eterniamod.housing.relocation.*;
 import com.hexvane.eterniamod.hub.*;
+import com.hexvane.eterniamod.placement.PropWork;
 import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.universe.world.World;
@@ -25,6 +26,10 @@ final class GuildRoadService {
     private record PlotData(HousingService.Slot slot,boolean member,boolean locked,List<ProvenanceService.Instance> instances){}
     private final EterniaModPlugin plugin;private final GuildRoadRegistry registry;private final CustomizationCatalog catalog;
     private volatile Map<UUID,Road> emergency=Map.of();
+    private final java.util.concurrent.atomic.AtomicBoolean editing = new java.util.concurrent.atomic.AtomicBoolean();
+    private void beginEdit() {
+        if (!editing.compareAndSet(false,true)) throw new IllegalStateException("Another guild road change is in progress. Try again.");
+    }
     GuildRoadService(EterniaModPlugin plugin)throws IOException{
         this.plugin=plugin;registry=new GuildRoadRegistry(plugin.getDataDirectory().resolve("guild-roads"));catalog=new CustomizationCatalog(plugin.getDataDirectory());
         for(var road:registry.all()){files().files().read(road.before());files().files().read(road.after());}
@@ -65,6 +70,10 @@ final class GuildRoadService {
     HubPlotRecord personalPlot(World world,UUID actor,int x,int z){return EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).listPlots().stream().filter(p->actor.equals(p.getOwnerUuid())&&p.getGuildOwnerUuid()==null&&p.getAttachedGuildUuid()!=null&&p.getFootprint().containsHorizontal(x,z)).findFirst().orElse(null);}
     boolean easement(HubPlotRecord plot){return registry.easement(plot.getPlotId(),plot.getAttachedGuildUuid());}
     synchronized void setEasement(World world,UUID actor,UUID property,boolean allow)throws IOException{
+        beginEdit();
+        try { changeEasement(world, actor, property, allow); } finally { editing.set(false); }
+    }
+    private void changeEasement(World world,UUID actor,UUID property,boolean allow)throws IOException{
         var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property);
         if(plot==null||!actor.equals(plot.getOwnerUuid())||plot.getGuildOwnerUuid()!=null||plot.getAttachedGuildUuid()==null||!plot.getAttachedGuildUuid().equals(membership(actor)))throw new IllegalStateException("Only the current attached plot owner can change its road easement");
         NativePlacementTransactions.requireActive(plugin,plot);
@@ -97,6 +106,10 @@ final class GuildRoadService {
         return new Preview(actor,road,true,Instant.now().plusSeconds(90));
     }
     synchronized void confirm(World world,Preview preview)throws Exception{
+        beginEdit();
+        try { applyPreview(world, preview); } finally { editing.set(false); }
+    }
+    private void applyPreview(World world,Preview preview)throws Exception{
         world.getEntityStore().getStore().assertThread();if(Instant.now().isAfter(preview.expires())||!world.getName().equals(preview.road().world()))throw new IllegalStateException("Road preview expired or belongs to another world");
         var road=preview.road();
         if(preview.remove()){
@@ -114,23 +127,47 @@ final class GuildRoadService {
         }catch(Throwable failure){retainRecovery(road,op.id(),failure);throw new IllegalStateException("Road operation needs recovery. Its snapshots and protected columns are retained.",failure);}
     }
     /** Complete intersecting segments are returned to terrain before any plot baseline is compared. */
-    synchronized void beforePack(World world,HubPlotRecord plot)throws Exception{
-        world.getEntityStore().getStore().assertThread();
-        for(var road:roads().stream().filter(r->r.world().equals(world.getName())&&(com.hexvane.eterniamod.housing.PlotAreas.overlaps(plot,r.rectangle())||plot.getGuildOwnerUuid()!=null&&plot.getGuildOwnerUuid().equals(r.guild()))).toList()){
-            remove(world,road);
+    void beforePack(World world,HubPlotRecord plot)throws Exception{
+        beginEdit();
+        try {
+            for (var road : roads()) {
+                if (road.world().equals(world.getName()) && (com.hexvane.eterniamod.housing.PlotAreas.overlaps(plot,road.rectangle())
+                    || road.guild().equals(plot.getGuildOwnerUuid()))) remove(world,road);
+            }
+            if(plot.getGuildOwnerUuid()==null&&plot.getAttachedGuildUuid()!=null&&registry.easement(plot.getPlotId(),plot.getAttachedGuildUuid()))registry.easement(plot.getPlotId(),plot.getAttachedGuildUuid(),false);
+        } finally {
+            editing.set(false);
         }
-        if(plot.getGuildOwnerUuid()==null&&plot.getAttachedGuildUuid()!=null&&registry.easement(plot.getPlotId(),plot.getAttachedGuildUuid()))registry.easement(plot.getPlotId(),plot.getAttachedGuildUuid(),false);
+    }
+    private Set<UUID> intersecting(World world,Road road) {
+        publicClear(world,road.rectangle());
+        var ids = new HashSet<UUID>();
+        for (var plot : EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).listPlots()) {
+            if (!com.hexvane.eterniamod.housing.PlotAreas.overlaps(plot,road.rectangle())) continue;
+            if (HousingAccess.owner(plot) == null) throw new IllegalStateException("An intersecting plot has no known owner");
+            ids.add(plot.getPlotId());
+        }
+        return Set.copyOf(ids);
     }
     private void remove(World world,Road current)throws Exception{
-        publicClear(world,current.rectangle());boolean recovering=current.state()!=State.ACTIVE;
-        for(var plot:EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).listPlots())if(com.hexvane.eterniamod.housing.PlotAreas.overlaps(plot,current.rectangle())){var owner=HousingAccess.owner(plot);var slot=owner==null?null:plugin.getServices().housing().slot(plot.getPlotId()).orElse(null);if(slot==null||slot.state()!=HousingService.State.ACTIVE||!slot.propertyId().equals(plot.getPlotId()))throw new IllegalStateException("An intersecting property is moving or requires recovery; retain the road until that operation is resolved");}
+        boolean recovering=current.state()!=State.ACTIVE;
+        var plots = PropWork.world(world, () -> intersecting(world,current));
+        var services = plugin.getServices();
+        var slots = services.batch(() -> plots.stream().map(id -> services.housing().slot(id)
+            .filter(s -> s.state()==HousingService.State.ACTIVE).orElseThrow(() -> new IllegalStateException("An intersecting plot is moving or requires recovery"))).toList());
         var before=files().load(current.before());var after=files().load(current.after());
         var journal=plugin.getServices().journal();var road=current.state(State.REMOVING,recovering?current.operation():UUID.randomUUID());
         var op=recovering?journal.find(current.operation()).orElseThrow():prepare(road,"GUILD_ROAD_REMOVE");
         try{
             if(recovering&&op.state()!=JournalService.State.RECOVERY_REQUIRED)op=journal.advance(op.id(),op.revision(),JournalService.State.RECOVERY_REQUIRED);
             registry.put(road);
-            scoped(world,road,()->{files().apply(world,before,before.bounds().origin());files().verify(world,before,before.bounds().origin(),Set.of(),false);NativePlacementTransactions.flush(world,before.bounds());return null;});
+            PropWork.world(world, () -> {
+                if (!plots.equals(intersecting(world,road)) || slots.stream().anyMatch(s -> !services.housing().slotNow(s.propertyId()).filter(s::equals).isPresent()))
+                    throw new IllegalStateException("An intersecting plot changed during road removal");
+                try { return scoped(world,road,()->{files().apply(world,before,before.bounds().origin());files().verify(world,before,before.bounds().origin(),Set.of(),false);return null;}); }
+                catch (Exception failure) { throw new IllegalStateException("Could not restore the road terrain",failure); }
+            });
+            NativePlacementTransactions.flush(world,before.bounds());
             if(recovering){registry.put(road.state(State.REMOVED,op.id()));journal.advance(op.id(),op.revision(),JournalService.State.CANCELLED);}
             else{op=journal.advance(op.id(),op.revision(),JournalService.State.WORLD_APPLIED);registry.put(road.state(State.REMOVED,op.id()));journal.advance(op.id(),op.revision(),JournalService.State.COMPLETED);}
             var remaining=new HashMap<>(emergency);remaining.remove(road.id());emergency=Map.copyOf(remaining);

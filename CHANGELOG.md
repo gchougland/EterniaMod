@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- When a plot packs up, the server saves the removal of its guild roads in the background.
 - Automatic guild plot moves wait until everyone has left the plot.
 - Packing a plot now keeps its furnishings together if an item changes during the move.
 - Finding a spot for a house on a large hex plot takes less time.
