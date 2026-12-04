@@ -12,6 +12,7 @@ import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.*;
+import java.util.concurrent.*;
 
 /** Explicit administrator tools. Reusing a grant receipt with changed input is rejected by the authority. */
 public final class EterniaAdminCommand extends AbstractCommandCollection {
@@ -95,17 +96,42 @@ public final class EterniaAdminCommand extends AbstractCommandCollection {
             }catch(RuntimeException failure){context.sendMessage(Message.raw("Recovery could not start: "+failure.getMessage()));}
         }
     }
-    private static final class Grant extends CommandBase {
+    private static final class Grant extends AbstractAsyncCommand {
         final RequiredArg<String> owner=withRequiredArg("owner","PLAYER:uuid or GUILD:uuid",ArgTypes.STRING);
         final RequiredArg<String> content=withRequiredArg("content","Namespaced content ID",ArgTypes.STRING);
         final RequiredArg<String> kind=withRequiredArg("kind","UNLOCK, CAPABILITY or QUANTITY",ArgTypes.STRING);
         final RequiredArg<Integer> quantity=withRequiredArg("quantity","Quantity",ArgTypes.INTEGER);
         final RequiredArg<String> receipt=withRequiredArg("receipt","Unique support or testing receipt",ArgTypes.STRING);
         Grant(){super("grant","Record an audited content grant");}
-        protected void executeSync(CommandContext context){try{var p=EterniaModPlugin.get();var target=Owner.parse(owner.get(context));
-            if(target.kind()==Owner.Kind.PLAYER&&p.getServices().accounts().find(target.id()).isEmpty()||target.kind()==Owner.Kind.GUILD&&p.getServices().guilds().find(target.id()).isEmpty()||target.kind()==Owner.Kind.SERVER)throw new IllegalArgumentException("Recipient must be an existing player or guild");
-            p.getServices().ownership().grant(new OwnershipService.GrantRequest("admin:"+receipt.get(context),target,content.get(context),OwnershipService.Kind.valueOf(kind.get(context)),quantity.get(context),null));
-            p.getLogger().atInfo().log("Administrator %s recorded content grant receipt %s for %s",context.sender().getUsername(),receipt.get(context),target.key());context.sendMessage(Message.raw("Content grant recorded."));
-        }catch(RuntimeException failure){context.sendMessage(Message.raw("Grant rejected: "+failure.getMessage()));}}
+        @Override protected CompletableFuture<Void> executeAsync(CommandContext context) {
+            var plugin = EterniaModPlugin.get();
+            var services = plugin.getServices();
+            String administrator = context.sender().getUsername();
+            String reference = receipt.get(context);
+            try {
+                var request = new OwnershipService.GrantRequest("admin:" + reference, Owner.parse(owner.get(context)),
+                    content.get(context), OwnershipService.Kind.valueOf(kind.get(context)), quantity.get(context), null);
+                return AdminContentGrants.submit(AdminContentGrants.WORKER.get(), services, request).handle((grant, error) -> {
+                    if (error == null) {
+                        plugin.getLogger().atInfo().log("Administrator %s recorded content grant receipt %s for %s", administrator, reference, grant.owner().key());
+                        context.sendMessage(Message.raw("Content grant recorded."));
+                    } else {
+                        Throwable cause = error instanceof CompletionException ? error.getCause() : error;
+                        if (cause instanceof DomainException domain && domain.code() != DomainException.Code.STORAGE_UNAVAILABLE)
+                            context.sendMessage(Message.raw("Grant rejected: " + cause.getMessage()));
+                        else {
+                            plugin.getLogger().atWarning().withCause(cause).log("Could not confirm content grant %s", reference);
+                            context.sendMessage(Message.raw("Grant could not be confirmed. Retry with the same receipt."));
+                        }
+                    }
+                    return null;
+                });
+            } catch (RejectedExecutionException busy) {
+                context.sendMessage(Message.raw("Grants are busy. Retry with the same receipt."));
+            } catch (IllegalArgumentException | DomainException invalid) {
+                context.sendMessage(Message.raw("Grant rejected: " + invalid.getMessage()));
+            }
+            return CompletableFuture.completedFuture(null);
+        }
     }
 }

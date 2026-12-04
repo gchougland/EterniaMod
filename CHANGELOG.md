@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- Staff can grant collection items in the background. If grants are busy, staff can retry with the same receipt.
 - Fix my plot now checks and restores interrupted placements in the background.
 - Opening Home lets interrupted pickups finish in the background.
 - The Founder title now explains how to show its crown in chat.
