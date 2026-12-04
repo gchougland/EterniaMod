@@ -15,6 +15,18 @@ import java.util.function.Supplier;
 public final class WorkerPools {
     public enum Phase { WORLD, STORAGE }
 
+    public static Key<java.util.concurrent.ScheduledExecutorService> worldTimer(String name) {
+        return new Key<>(name, () -> {
+            var timer = new java.util.concurrent.ScheduledThreadPoolExecutor(1, task -> {
+                var thread = new Thread(task, name);
+                thread.setDaemon(true);
+                return thread;
+            });
+            timer.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+            return timer;
+        });
+    }
+
     public record Key<T extends ExecutorService>(String name, Phase phase, Supplier<T> factory) {
         public Key(String name, Supplier<T> factory) { this(name, Phase.WORLD, factory); }
 

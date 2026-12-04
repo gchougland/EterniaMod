@@ -137,7 +137,11 @@ class DomainInvariantTest {
         UUID leader=account("Leader"),member=account("Member");UUID guild=services.guilds().create(leader,"Guild","create").id();services.guilds().acceptInvite(member,services.guilds().invite(leader,member));
         UUID op=UUID.randomUUID();services.housing().beginClaim(Owner.player(member),UUID.randomUUID(),op,guild);var j=services.journal().find(op).orElseThrow();services.journal().advance(op,j.revision(),JournalService.State.WORLD_APPLIED);services.housing().activate(services.housing().slots(Owner.player(member)).getFirst().propertyId(),op);
         services.guilds().leave(member);assertFalse(services.guilds().can(member,guild,"guild.view"));clock.advance(Duration.ofHours(48));services.guilds().acceptInvite(member,services.guilds().invite(leader,member));
-        assertEquals(1,services.guilds().leaseDueDepartures("worker",10).size());
+        var job = services.guilds().leaseDueDepartures("worker",10).getFirst();
+        services.guilds().requireDepartureLease(job.id(),"worker");
+        assertThrows(DomainException.class, () -> services.guilds().requireDepartureLease(job.id(),"another-worker"));
+        clock.advance(Duration.ofMinutes(5));
+        assertThrows(DomainException.class, () -> services.guilds().requireDepartureLease(job.id(),"worker"));
     }
     @Test void acceptInviteWithoutCodeJoinsTheOpenInvitation(){
         UUID leader=account("Leader"),member=account("Member"),stranger=account("Stranger");UUID guild=services.guilds().create(leader,"Guild","create").id();

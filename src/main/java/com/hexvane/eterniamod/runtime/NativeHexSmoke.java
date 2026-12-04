@@ -115,6 +115,33 @@ final class NativeHexSmoke {
             try { done.complete(exercise(plugin, world)); } catch (Throwable failure) { done.completeExceptionally(failure); }
         });
         var move = done.join();
+        if ("automatic-pack".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            var services = plugin.getServices();
+            var relocation = plugin.getRelocation();
+            UUID refused = UUID.randomUUID();
+            var checks = new java.util.concurrent.atomic.AtomicInteger();
+            try {
+                relocation.packAutomatically(world, move.plot(), refused, () -> {
+                    if (world.isInThread()) throw new AssertionError("Eligibility queried on the world thread");
+                    if (checks.incrementAndGet() == 2) throw new IllegalStateException("Eligibility expired");
+                    CompletableFuture.runAsync(() -> {}, world).orTimeout(3, java.util.concurrent.TimeUnit.SECONDS).join();
+                });
+                throw new AssertionError("The pack ignored revoked eligibility");
+            } catch (IllegalStateException expected) {
+                if (!expected.getMessage().contains("Eligibility expired")) throw expected;
+            }
+            if (checks.get() != 2 || services.journal().find(refused).isPresent()
+                    || services.housing().slot(move.plot()).orElseThrow().state() != HousingService.State.ACTIVE)
+                throw new AssertionError("The refused pack changed the plot");
+            relocation.packAutomatically(world, move.plot(), refused, () -> {
+                if (world.isInThread()) throw new AssertionError("Packing moved onto the world thread");
+            });
+            if (services.housing().slot(move.plot()).orElseThrow().state() != HousingService.State.PACKED
+                    || !"PACKED".equals(services.provenance().find(move.shelf()).orElseThrow().state()))
+                throw new AssertionError("Automatic packing lost the plot or furnishings");
+            plugin.getLogger().atInfo().log("ETERNIA_AUTOMATIC_PACK_PASS");
+            return;
+        }
         if ("pack-world".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
             var services = plugin.getServices();
             var owner = Owner.player(MIRA);

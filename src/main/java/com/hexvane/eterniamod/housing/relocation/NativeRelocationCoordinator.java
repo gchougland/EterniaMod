@@ -363,7 +363,7 @@ public final class NativeRelocationCoordinator {
     }
     public UUID pack(World world,UUID propertyId,UUID operation,boolean forced,NativeSnapshotStore.Snapshot preparedGround) {
         long started=System.nanoTime();
-        try{return packTimed(world,propertyId,operation,forced,preparedGround,null);}
+        try{return packTimed(world,propertyId,operation,forced,preparedGround,null,null);}
         finally{long ms=(System.nanoTime()-started)/1_000_000;com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atInfo().log("Housing %s took %d ms","pack",ms);com.hexvane.eterniamod.perf.PerfLog.task("Housing pack",ms);}
     }
     /** Run on the plot move worker after evacuation. Recheck ownership when reserving the move credit. */
@@ -376,7 +376,7 @@ public final class NativeRelocationCoordinator {
     private UUID packOnWorker(World world, UUID propertyId, UUID operation, NativeSnapshotStore.Snapshot ground, UUID actor) {
         if (world.isInThread()) throw new IllegalStateException("Plot packing needs a storage worker");
         for (int attempt = 1; ; attempt++) {
-            try { return packTimed(world, propertyId, operation, actor == null, ground, actor); }
+            try { return packTimed(world, propertyId, operation, actor == null, ground, actor, null); }
             catch (PackSourceChanged changed) {
                 if (attempt >= 3) throw changed;
                 // The previous reservation was refunded. Its journal keeps its immutable snapshot.
@@ -387,7 +387,34 @@ public final class NativeRelocationCoordinator {
     private static final class PackSourceChanged extends IllegalStateException {
         PackSourceChanged() { super("Something on your land changed while packing. Try again."); }
     }
-    private UUID packTimed(World world,UUID propertyId,UUID operation,boolean forced,NativeSnapshotStore.Snapshot preparedGround,UUID actor) {
+    public void packAutomatically(World world, UUID propertyId, UUID operation, Runnable checkEligibility) {
+        if (world.isInThread()) throw new IllegalStateException("Automatic packing needs a storage worker");
+        packTimed(world, propertyId, operation, true, null, null, Objects.requireNonNull(checkEligibility));
+    }
+
+    static boolean evacuate(EterniaModPlugin plugin, World world, UUID propertyId) {
+        return PropWork.world(world, () -> {
+            var plot = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin).getPlot(propertyId);
+            if (plot == null) throw new IllegalStateException("The original plot could not be found");
+            var players = occupants(world, plot);
+            players.forEach(plugin.getTravel()::returnHub);
+            return !players.isEmpty();
+        });
+    }
+
+    private static List<com.hypixel.hytale.server.core.universe.PlayerRef> occupants(World world, HubPlotRecord plot) {
+        return world.getPlayerRefs().stream().filter(player -> {
+            var position = player.getTransform().getPosition();
+            return plot.containsColumn((int)Math.floor(position.x()), (int)Math.floor(position.z()));
+        }).toList();
+    }
+
+    static boolean waitForEvacuation(boolean occupied, int attempt) {
+        if (occupied && attempt >= 30) throw new IllegalStateException("Automatic packing is waiting for the plot to be empty");
+        return occupied;
+    }
+
+    private UUID packTimed(World world,UUID propertyId,UUID operation,boolean forced,NativeSnapshotStore.Snapshot preparedGround,UUID actor,Runnable checkEligibility) {
         groundReady(propertyId).join();
         var services=plugin.getServices();var slot=services.housing().slot(propertyId).orElseThrow();Owner owner=slot.owner();
         if(slot.state()==HousingService.State.PACKED&&slot.operationId().equals(operation))return operation;
@@ -404,6 +431,7 @@ public final class NativeRelocationCoordinator {
                 return live.snapshot();
             });
             NativePlacementTransactions.requireActive(plugin,plot);
+            if (checkEligibility != null) checkEligibility.run();
             if (actor != null) requireMover(actor, owner);
             PropWork.world(world, () -> {
                 try { com.hexvane.eterniamod.guildroads.GuildRoads.beforePack(world,plot); }
@@ -429,9 +457,11 @@ public final class NativeRelocationCoordinator {
             }
             var read = worldThreadCaller ? store.readPackedProperty(world,b,mask,known)
                 : com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, () -> store.readPackedProperty(world,b,mask,known));
-            var current=store.save(operation+"-property.json",b,cells,read.get());
+            // An automatic retry keeps its job ID, but may capture different terrain.
+            UUID attemptId = checkEligibility == null ? operation : UUID.randomUUID();
+            var current=store.save(attemptId+"-property.json",b,cells,read.get());
             for(var item:instances){var placed=store.load(new SnapshotFiles.Saved(item.nativeData().get("after"),item.nativeData().get("afterHash")));try{NativeDecorativeEntities.requireIdentity(placed.document(),current.document(),item.id());}catch(IllegalStateException moved){plugin.getLogger().atWarning().log("Plot pack: %s for %s; packing it as it is",moved.getMessage(),item.id());}}
-            var baseline=fitBaseline(plot,savedGround,b,cells,current,instances,operation);
+            var baseline=fitBaseline(plot,savedGround,b,cells,current,instances,attemptId);
             BsonDocument personal=current.document();BsonArray returned=new BsonArray();
             for(var item:instances)if(!item.owner().equals(owner)) {
                 if(item.owner().kind()!=Owner.Kind.GUILD)throw new IllegalStateException("Property contains foreign player-owned content");
@@ -442,19 +472,19 @@ public final class NativeRelocationCoordinator {
                 var sub=onlyCapturedCells(actual,changed);
                 NativeDecorativeEntities.filterInstances(sub,item.id(),true);try{NativeDecorativeEntities.requireIdentity(placedAfter.document(),sub,item.id());}catch(IllegalStateException moved){plugin.getLogger().atWarning().log("Plot pack: %s for %s; packing it as it is",moved.getMessage(),item.id());}
                 requireEmptyGuildContainers(sub);
-                var guildSnapshot=store.save(operation+"-guild-"+item.id()+".json",before.bounds(),cells,sub);
+                var guildSnapshot=store.save(attemptId+"-guild-"+item.id()+".json",before.bounds(),cells,sub);
                 // Overlapping provenance cannot tell whose later additions should be removed.
                 for(var other:instances)if(!other.id().equals(item.id())&&Long.parseLong(other.nativeData().getOrDefault("placedAt","9223372036854775807"))>=Long.parseLong(item.nativeData().getOrDefault("placedAt","0"))) {
                     var otherBefore=store.load(new SnapshotFiles.Saved(other.nativeData().get("before"),other.nativeData().get("beforeHash")));
                     if(overlaps(before.bounds(),otherBefore.bounds()))throw new IllegalStateException("Overlapping player/guild objects require ownership review");
                 }
-                var guildBefore=store.save(operation+"-guild-"+item.id()+"-before.json",before.bounds(),cells,onlyCapturedCells(before.document(),changed));
+                var guildBefore=store.save(attemptId+"-guild-"+item.id()+"-before.json",before.bounds(),cells,onlyCapturedCells(before.document(),changed));
                 if(personal==current.document())personal=personal.clone();
                 replaceRegion(personal,b,guildBefore);
                 NativeDecorativeEntities.filterInstances(personal,item.id(),false);
                 returned.add(new BsonDocument("instance",new BsonString(item.id().toString())).append("snapshot",new BsonString(reference(guildSnapshot.file()))));
             }
-            var delta=store.save(operation+"-personal.json",b,cells,difference(personal,baseline.document()));
+            var delta=store.save(attemptId+"-personal.json",b,cells,difference(personal,baseline.document()));
             var manifest=new BsonDocument("format",new BsonString("eternia-property-pack-1"))
                 .append("plot",BsonDocument.parse(JSON.toJson(plot)))
                 .append("original",new BsonString(reference(current.file())))
@@ -464,7 +494,7 @@ public final class NativeRelocationCoordinator {
                 .append("guildReturns",returned);
             var roles = cells == null ? null : com.hexvane.eterniamod.production.HexRoles.of(plugin,plot);
             if (roles != null) manifest.put("roles", new BsonString(roles.text()));
-            var file=store.files().write(operation+"-pack.json",manifest.toJson().getBytes(StandardCharsets.UTF_8));
+            var file=store.files().write(attemptId+"-pack.json",manifest.toJson().getBytes(StandardCharsets.UTF_8));
             var writes = NativeSnapshotStore.restoreBlocks(baseline.document(), difference(current.document(), baseline.document()));
             if (!worldThreadCaller) {
                 loadPlotSections(world, area, b);
@@ -473,6 +503,7 @@ public final class NativeRelocationCoordinator {
                 if (!Objects.equals(currentGround, latest)) throw new IllegalStateException("Your plot ground changed while packing. Try again.");
             }
             services.batch(() -> {
+                if (checkEligibility != null) checkEligibility.run();
                 if (actor != null) requireMover(actor, owner);
                 NativePlacementTransactions.requireActive(plugin,plot);
                 if (!slot.equals(services.housing().slot(propertyId).orElse(null))
@@ -490,6 +521,8 @@ public final class NativeRelocationCoordinator {
                 if (live == null || !JSON.toJson(live).equals(JSON.toJson(plot))) throw new IllegalStateException("Your plot changed while packing. Try again.");
                 if (!worldThreadCaller && !store.readPackedProperty(world,b,mask,known).sameProperty(read))
                     throw new PackSourceChanged();
+                if (checkEligibility != null && !occupants(world, live).isEmpty())
+                    throw new IllegalStateException("Someone is still on the plot");
                 mutated.set(true);
                 removeEntities(world,b,mask,known);
                 store.apply(world,baseline,b.origin(),writes);

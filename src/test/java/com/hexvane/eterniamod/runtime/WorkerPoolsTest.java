@@ -13,7 +13,7 @@ class WorkerPoolsTest {
         var pools = new WorkerPools();
         var world = new WorkerPools.Key<>("terraform", Executors::newSingleThreadExecutor);
         var storage = new WorkerPools.Key<>("saves", WorkerPools.Phase.STORAGE, Executors::newSingleThreadExecutor);
-        var timer = new WorkerPools.Key<>("preview", Executors::newSingleThreadScheduledExecutor);
+        var timer = WorkerPools.worldTimer("automatic-packing");
         var saved = new CountDownLatch(2);
         var pool = pools.get(world);
         var started = new CountDownLatch(1);
@@ -27,6 +27,7 @@ class WorkerPoolsTest {
         pool.submit(() -> pools.get(storage).execute(saved::countDown));
         var previews = pools.get(timer);
         previews.scheduleAtFixedRate(() -> {}, 10, 10, TimeUnit.SECONDS);
+        var retry = previews.schedule(() -> fail("A delayed evacuation retry ran during shutdown"), 1, TimeUnit.HOURS);
         var warnings = new ArrayList<String>();
         assertTrue(started.await(3, TimeUnit.SECONDS));
         var drain = Thread.startVirtualThread(() -> pools.drain(WorkerPools.Phase.WORLD, warnings::add));
@@ -43,6 +44,7 @@ class WorkerPoolsTest {
         assertTrue(first.get());
         assertTrue(pool.isTerminated());
         assertTrue(previews.isTerminated());
+        assertTrue(retry.isCancelled());
         var writes = pools.get(storage);
         pools.drain(WorkerPools.Phase.STORAGE, warnings::add);
         assertEquals(0, saved.getCount());

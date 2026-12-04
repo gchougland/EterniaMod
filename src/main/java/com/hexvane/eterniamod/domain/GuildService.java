@@ -325,9 +325,15 @@ public final class GuildService extends DomainSupport {
                 jobs.add(job(save(tx,r,"state","RUNNING","worker",worker,"leaseUntil",now.plus(Duration.ofMinutes(5)))));
             }return List.copyOf(jobs);});
     }
+    public void requireDepartureLease(String jobId,String worker) {
+        store.transaction(tx->{checkDepartureLease(row(tx,"guild_departure",jobId),worker);return null;});
+    }
+    private void checkDepartureLease(TransactionalStore.Row job,String worker) {
+        require(job.value("state").equals("RUNNING")&&job.value("worker").equals(worker)&&future(job.value("leaseUntil"),clock.instant()),CONFLICT,"Departure lease is not held");
+    }
     public void acknowledgeDeparture(String jobId,String worker,UUID packedOperation) {
         store.transaction(tx->{var job=row(tx,"guild_departure",jobId);if(job.value("state").equals("COMPLETED"))return null;
-            require(job.value("state").equals("RUNNING")&&job.value("worker").equals(worker)&&future(job.value("leaseUntil"),clock.instant()),CONFLICT,"Departure lease is not held");
+            checkDepartureLease(job,worker);
             var op=row(tx,"operation",packedOperation.toString());require(op.value("kind").equals("FORCED_RETURN")&&op.value("state").equals("PACKED")&&op.value("owner").equals(Owner.player(UUID.fromString(job.value("player"))).key()),INVALID_STATE,"Player property has not been durably packed");
             save(tx,job,"state","COMPLETED","operation",packedOperation);return null;});
     }
