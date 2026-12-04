@@ -54,6 +54,11 @@ public final class PlayerReset {
     }
 
     public static void preflight(Transaction tx, UUID player) {
+        preflightAndListBetaClaims(tx, player);
+    }
+
+    /** Check the same retained rewards before native cleanup and again in the final reset transaction. */
+    private static List<Row> preflightAndListBetaClaims(Transaction tx, UUID player) {
         String id = player.toString(), owner = Owner.player(player).key();
         var personalPlots = keysOfProperties(tx, Owner.player(player));
         if (tx.scan("placed_instance").stream().anyMatch(r -> owner.equals(r.value("owner")) && "PLACED".equals(r.value("state"))
@@ -77,6 +82,11 @@ public final class PlayerReset {
             throw new IllegalStateException("Finish the player's pending item delivery first.");
         if (tx.scan("commerce_purchase").stream().anyMatch(r -> owner.equals(r.value("recipient")) && !RankReset.rankPurchase(tx, r)))
             throw new IllegalStateException("This account has a non-rank payment provider purchase. Its paid entitlements need review first.");
+        var rewards = tx.scan(SeasonService.BETA_CLAIMS).stream()
+            .filter(claim -> owner.equals(claim.value("owner"))).toList();
+        if (PlaytestService.incompleteClaims(tx, rewards) != 0)
+            throw new IllegalStateException("Restore this player's missing or inconsistent beta reward records before resetting.");
+        return rewards;
     }
 
     /** Called only after native inventory and all active personal plots were cleared. All database deletions commit together. */
@@ -86,7 +96,7 @@ public final class PlayerReset {
             return services.store().transaction(tx -> {
                 String id = player.toString(), owner = Owner.player(player).key();
                 Row request = tx.find(PENDING, id).orElseThrow();
-                preflight(tx, player);
+                var betaClaims = preflightAndListBetaClaims(tx, player);
                 Set<String> propertyIds = new HashSet<>();
                 plots.forEach(p -> propertyIds.add(p.toString()));
                 if (!propertyIds.equals(keysOfProperties(tx, Owner.player(player))))
@@ -95,8 +105,7 @@ public final class PlayerReset {
                 Set<String> claims = keys(tx, "wild_claim", r -> owner.equals(r.value("owner")));
                 Set<String> grants = keys(tx, "grant", r -> owner.equals(r.value("owner")));
                 var keep = RankReset.protectedGrants(tx, owner);
-                for (var claim : tx.scan(SeasonService.BETA_CLAIMS))
-                    if (owner.equals(claim.value("owner"))) keep.add(claim.key());
+                betaClaims.forEach(claim -> keep.add(claim.key()));
                 // Personal resets retain staff and hand assigned ranks. Keep their backing title grants too.
                 tx.find(RankService.NAMESPACE, id).ifPresent(row -> row.fields().values().forEach(receipt -> keep.add(DomainSupport.key(receipt))));
                 for (String ns : List.of("grant", "grant_receipt")) {

@@ -60,6 +60,28 @@ class PlayerResetTest {
         assertEquals(900, fresh.premium().balance(player).available());
     }
 
+    @Test void missingBetaRewardStopsOnlyItsOwnersResetBeforeCleanup() {
+        var db = new InMemoryStore();
+        var services = new EterniaServices(db);
+        UUID player = UUID.randomUUID(), neighbor = UUID.randomUUID();
+        services.welcomePlayer(player, "Tester");
+        services.welcomePlayer(neighbor, "Neighbor");
+        db.transaction(tx -> {
+            tx.save(SeasonService.BETA_CLAIMS, "missing", 0, Map.of("owner", Owner.player(player).key()));
+            PlayerReset.preflight(tx, neighbor);
+            return null;
+        });
+        PlayerReset.queue(services, "Tester", "staff");
+        assertThrows(IllegalStateException.class, () -> db.transaction(tx -> { PlayerReset.preflight(tx, player); return null; }));
+        assertThrows(IllegalStateException.class, () -> PlayerReset.finish(services, player, Set.of()));
+        assertTrue(PlayerReset.releaseUntouched(services, player));
+        assertTrue(services.accounts().find(player).isPresent());
+        PlayerReset.queue(services, "Neighbor", "staff");
+        PlayerReset.finish(services, neighbor, Set.of());
+        assertTrue(services.accounts().find(neighbor).isEmpty());
+        assertTrue(services.accounts().find(player).isPresent());
+    }
+
     @Test void ambiguousNameChangesNeitherAccount() {
         var services = new EterniaServices(new InMemoryStore());
         services.welcomePlayer(UUID.randomUUID(), "Tester");

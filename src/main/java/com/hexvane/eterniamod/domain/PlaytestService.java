@@ -48,7 +48,7 @@ public final class PlaytestService extends DomainSupport {
         });
     }
 
-    private static int incompleteClaims(TransactionalStore.Transaction tx, List<TransactionalStore.Row> claims) {
+    static int incompleteClaims(TransactionalStore.Transaction tx, List<TransactionalStore.Row> claims) {
         if (claims.isEmpty()) return 0;
         var ids = claims.stream().map(TransactionalStore.Row::key).toList();
         var grants = tx.findAll("grant",ids);

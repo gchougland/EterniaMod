@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- A player reset now stops before clearing a plot or inventory if a beta pass reward needs repair.
 - Chat debugging commands are now limited to staff with world editing access.
 - Walking pets can follow clear floors beneath low overhangs.
 - In the local playground, mining ordinary blocks now skips a check used only for discovery caches.
