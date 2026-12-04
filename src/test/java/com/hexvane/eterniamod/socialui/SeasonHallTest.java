@@ -35,7 +35,7 @@ class SeasonHallTest {
         for (String id : List.of("eternia:foundations", "eternia:tides", "eternia:embers", "example:grove", "x")) {
             String style = SeasonHall.style(id);
             for (String file : List.of("Banner" + style, "Banner" + style + "Active"))
-                assertTrue(Files.exists(Path.of("src/main/resources/Common/UI/Custom/EterniaMod/SeasonArt", file + "@2x.png")), file);
+                assertTrue(Files.exists(Path.of("src/main/resources/Common/EterniaMod/SeasonArt", file + ".png")), file);
         }
     }
 }

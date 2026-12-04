@@ -157,7 +157,7 @@ public final class SeasonHall {
     /** Fills one appended SeasonBanner.ui; the Gatehouse desk shares it with the Journal. */
     public static void fillBanner(UICommandBuilder c, String selector, Banner banner) {
         boolean complete = banner.level() >= banner.maxLevel();
-        c.setObject(selector + " #BanArt.Background", new PatchStyle(Value.of("EterniaMod/SeasonArt/Banner" + banner.style() + (banner.active() ? "Active" : "") + ".png")));
+        c.set(selector + " #BanArt.AssetPath", "EterniaMod/SeasonArt/Banner" + banner.style() + (banner.active() ? "Active" : "") + ".png");
         c.set(selector + " #BanStatus.Text", (banner.active() ? "Active" : "Paused") + " · " + (banner.paid() ? "Premium" : "Free"));
         c.set(selector + " #BanName.Text", banner.name());
         c.set(selector + " #BanLevel.Text", String.valueOf(banner.level()));

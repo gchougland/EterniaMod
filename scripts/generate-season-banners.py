@@ -11,6 +11,8 @@ from PIL import Image, ImageDraw, ImageColor
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'src/main/resources/Common/UI/Custom/EterniaMod/SeasonArt'
 OUT.mkdir(parents=True, exist_ok=True)
+BANNERS = ROOT / "src/main/resources/Common/EterniaMod/SeasonArt"
+BANNERS.mkdir(parents=True, exist_ok=True)
 
 SS = 8  # drawing pixels per logical pixel; saved at 2x and 1x
 W, H = 280, 560
@@ -120,7 +122,8 @@ def banner(style, color_hex, active):
     # Divider above the next reward.
     d.line((44 * s, 358 * s, 236 * s, 358 * s), fill=rgba('#45615d'), width=s)
     d.polygon([(140 * s, 354 * s), (144 * s, 358 * s), (140 * s, 362 * s), (136 * s, 358 * s)], fill=color)
-    save(im, 'Banner' + style + ('Active' if active else ''), (W, H))
+    name = 'Banner' + style + ('Active' if active else '')
+    im.resize((W * 2, H * 2), Image.LANCZOS).save(BANNERS / (name + '.png'))
 
 def crest(style, color_hex):
     s, size = SS, 96

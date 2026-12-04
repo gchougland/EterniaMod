@@ -1,7 +1,7 @@
 $T = "Theme/Citadel.ui";
 @BannerButton = ButtonStyle(Default: (Background: #000000(0)), Hovered: (Background: #f0e8d5(0.04)), Pressed: (Background: #000000(0.12)));
 Button { Anchor: (Width: 280, Height: 560, Top: 4, Right: 24); Style: @BannerButton;
-Group #BanArt { Anchor: (Full: 0); HitTestVisible: false; Background: "SeasonArt/BannerHearth.png"; }
+AssetImage #BanArt { Anchor: (Full: 0); HitTestVisible: false; }
 Label #BanStatus { Anchor: (Left: 65, Top: 44, Width: 150, Height: 26); HitTestVisible: false; Style: (FontSize: 12, TextColor: $T.@Text, RenderBold: true, RenderUppercase: true, HorizontalAlignment: Center, VerticalAlignment: Center); }
 Label #BanName { Anchor: (Left: 36, Top: 212, Width: 208, Height: 56); HitTestVisible: false; Style: (FontName: "Secondary", FontSize: 19, Wrap: true, WrapMaxLines: 2, TextColor: $T.@Text, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center); }
 Group #BanLevelRow { Anchor: (Left: 24, Top: 266, Width: 232, Height: 44); HitTestVisible: false; LayoutMode: Center;
