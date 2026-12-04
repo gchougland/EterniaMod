@@ -94,8 +94,18 @@ public record HexLattice(int cellWidth, int bodyDepth, int originX, int originZ)
 
     /** West edge of the cell's flat sides. */
     public int minX(HexCoord cell) {
+        return Math.toIntExact(westEdge(cell));
+    }
+
+    private long westEdge(HexCoord cell) {
         long col = (long) cell.q() + Math.floorDiv(cell.r(), 2);
-        return Math.toIntExact(originX + col * cellWidth + ((cell.r() & 1) == 1 ? cellWidth / 2 : 0));
+        return originX + col * cellWidth + ((cell.r() & 1) == 1 ? cellWidth / 2 : 0);
+    }
+
+    /** Exclusive east end of the contiguous block run owned by this cell at z. */
+    long rowEndX(HexCoord cell, int z) {
+        int localZ = Math.toIntExact((long) z - originZ - (long) cell.r() * rowPitch());
+        return westEdge(cell) + cellWidth / 2 + halfWidthAt(localZ);
     }
 
     /** North tip row of the cell. */
@@ -166,8 +176,13 @@ public record HexLattice(int cellWidth, int bodyDepth, int originX, int originZ)
     /** Cells that own at least one block column of {@code rect}. */
     public Set<HexCoord> cellsTouching(PlotRect rect) {
         Set<HexCoord> out = new LinkedHashSet<>();
-        // A cell is never narrower than two blocks, so sampling every block is exact and still cheap for road strips.
-        for (int z = rect.z(); z < rect.endZ(); z++) for (int x = rect.x(); x < rect.endX(); x++) out.add(cellAt(x, z));
+        for (int z = rect.z(); z < rect.endZ(); z++) {
+            for (long x = rect.x(); x < rect.endX();) {
+                HexCoord cell = cellAt((int) x, z);
+                out.add(cell);
+                x = rowEndX(cell, z);
+            }
+        }
         return out;
     }
 

@@ -18,9 +18,14 @@ public final class HexFit {
         Set<HexCoord> set = Set.copyOf(cells);
         long fromX = (long) house.x() - setback, toX = (long) house.endX() + setback;
         long fromZ = (long) house.z() - setback, toZ = (long) house.endZ() + setback;
-        for (long z = fromZ; z < toZ; z++)
-            for (long x = fromX; x < toX; x++)
-                if (!set.contains(lattice.cellAt(Math.toIntExact(x), Math.toIntExact(z)))) return false;
+        for (long z = fromZ; z < toZ; z++) {
+            int row = Math.toIntExact(z);
+            for (long x = fromX; x < toX;) {
+                HexCoord cell = lattice.cellAt(Math.toIntExact(x), row);
+                if (!set.contains(cell)) return false;
+                x = lattice.rowEndX(cell, row);
+            }
+        }
         return true;
     }
 

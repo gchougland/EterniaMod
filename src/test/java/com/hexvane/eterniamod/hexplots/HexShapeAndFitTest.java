@@ -92,4 +92,21 @@ class HexShapeAndFitTest {
         assertEquals(6, new HashSet<>(placements).size(), "six triangles meet at a cell");
         for (Set<HexCoord> p : placements) assertTrue(p.contains(target));
     }
+
+    @Test void rowSearchMatchesEveryBlockAcrossSeamsGapsAndSetbacks() {
+        var lattice = new HexLattice(12, 5, -19, 7);
+        var cells = Set.copyOf(HexCoord.ring(HexCoord.ORIGIN, 1));
+        var bounds = lattice.bounds(cells);
+        for (int z = bounds.z()-1; z <= bounds.endZ(); z++) {
+            for (int x = bounds.x()-1; x <= bounds.endX(); x++) {
+                var rect = new PlotRect(x, z, 7, 4);
+                var touched = new java.util.LinkedHashSet<HexCoord>();
+                for (int rz = z; rz < rect.endZ(); rz++)
+                    for (int rx = x; rx < rect.endX(); rx++) touched.add(lattice.cellAt(rx, rz));
+                assertEquals(List.copyOf(touched), List.copyOf(lattice.cellsTouching(rect)));
+                assertEquals(cells.containsAll(touched), HexFit.fits(lattice, cells, rect, 0));
+                assertEquals(cells.containsAll(touched), HexFit.fits(lattice, cells, new PlotRect(x+1,z+1,5,2), 1));
+            }
+        }
+    }
 }

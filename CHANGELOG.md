@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- Finding a spot for a house on a large hex plot takes less time.
 - Unlock a decoration once in the Crown Store, a season pass or a rank reward and place as many copies as fit on your plot. Decorations you already own count too.
 - Bramble explains how to keep earning goods after a station reaches its daily work bonus.
 - Staff can grant collection items in the background. If grants are busy, staff can retry with the same receipt.
