@@ -313,14 +313,31 @@ public final class PropCarry {
             stop(ref, store, player);
             return;
         }
-        if (PropWork.pending(player.getUuid()) || !carrying(ref,store)) return;
+        if (session.placementPending() || PropWork.pending(player.getUuid()) || !carrying(ref,store)) return;
         follow(ref,store,player);
         if (PropPlacementSessions.get(player.getUuid()) != session) return;
         PropCarryGhost.clear(session.getWorld(), player.getUuid());
+        var target = plot(session);
+        if (target == null) { end(ref,store,player); return; }
+        var owner = session.getCustodyOwner() == null ? HousingAccess.owner(target) : session.getCustodyOwner();
         PropPlacementCommit.place(ref,store,session,plugin).thenAcceptAsync(placed -> {
             if (!ref.isValid() || PropPlacementSessions.get(player.getUuid()) != session) return;
             player.sendMessage(Message.translation(placed ? "eterniamod_common.eterniamod.common.propPlaced" : "eterniamod_common.eterniamod.common.propPlaceFailed"));
-            if (placed) end(ref,store,player);
+            if (!placed) return;
+            if (session.packedInstance != null) {
+                // Moving a particular object with the wand finishes when that object is set down.
+                end(ref,store,player);
+                return;
+            }
+            PropWork.hasAnother(plugin.getServices(),owner,session.getPropId()).whenCompleteAsync((more,failure) -> {
+                if (!ref.isValid() || PropPlacementSessions.get(player.getUuid()) != session) return;
+                if (failure != null || !Boolean.TRUE.equals(more)) {
+                    end(ref,store,player);
+                    return;
+                }
+                session.allowRetry();
+                follow(ref,store,player);
+            },session.getWorld());
         },session.getWorld());
     }
 

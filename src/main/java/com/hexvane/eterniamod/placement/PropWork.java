@@ -1,6 +1,9 @@
 package com.hexvane.eterniamod.placement;
 
 import com.hexvane.eterniamod.runtime.WorkerPools;
+import com.hexvane.eterniamod.domain.EterniaServices;
+import com.hexvane.eterniamod.domain.Owner;
+import com.hexvane.eterniamod.prop.VanillaFurniture;
 import com.hypixel.hytale.server.core.universe.world.World;
 import java.util.Set;
 import java.util.UUID;
@@ -37,6 +40,24 @@ public final class PropWork {
             if (inventory != null) inventories.remove(inventory);
             plots.remove(plot); actors.remove(actor); return busy();
         }
+    }
+
+    /** Advisory stock after a committed placement. Each subsequent click still reserves its own copy. */
+    static CompletableFuture<Boolean> hasAnother(EterniaServices services, Owner owner, String prop) {
+        if (VanillaFurniture.includes(prop)) return CompletableFuture.completedFuture(true);
+        if (owner == null) return CompletableFuture.completedFuture(false);
+        String content = "eternia:prop/" + prop;
+        try {
+            return CompletableFuture.supplyAsync(() -> spareCopy(services,owner,content), workers.get());
+        } catch (RejectedExecutionException full) {
+            return CompletableFuture.failedFuture(full);
+        }
+    }
+
+    static boolean spareCopy(EterniaServices services, Owner owner, String content) {
+        return services.batch(() -> services.ownership().available(owner,content) > 0 ||
+            services.provenance().ownedInstances(owner).stream()
+                .anyMatch(item -> item.contentId().equals(content) && item.state().equals("PACKED")));
     }
 
     /** Hold custody across pickup and replacement when the source inventory is only known on the worker. */

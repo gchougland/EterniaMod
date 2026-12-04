@@ -19,6 +19,8 @@ public final class PropPlacementSession implements PrefabPreviewCacheHolder {
         return true;
     }
 
+    boolean placementPending() { return placementPending; }
+
     void allowRetry() { placementPending = false; }
 
 

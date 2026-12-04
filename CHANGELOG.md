@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- Keep placing copies of a decoration until you run out or put it away. This also works with unlimited furniture and trees.
 - Walking off your plot puts away the decoration you are carrying.
 - Use your housing deed to add a house or production hexagon to an existing plot.
 - You can buy Founder on the website before joining Eternia. Your rewards arrive on your first visit.
