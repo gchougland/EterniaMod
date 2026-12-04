@@ -688,15 +688,23 @@ public final class NativeSmoke {
                 || !ground.equals(PropCarry.placementSurface(world, above, down)))
             throw new IllegalStateException("Placement did not target bare grass soil");
         var soilAnchor = BuildingPlacementAnchorUtil.pickAnchor(world, new com.hypixel.hytale.protocol.BlockPosition(22, 12, 22));
-        if (!ChunkSectionBlockUtil.setBlockByKey(world, 22, 13, 22, "Plant_Grass_Lush_Short", 0)
-                || !ground.equals(PropCarry.placementSurface(world, above, down)))
-            throw new IllegalStateException("Grass blades changed placement height");
-        if (!soilAnchor.equals(BuildingPlacementAnchorUtil.pickAnchor(world, new com.hypixel.hytale.protocol.BlockPosition(22, 13, 22))))
-            throw new IllegalStateException("A kit aimed at grass blades opened its preview above the soil anchor");
         var wall = new Vector3i(23, 13, 22);
-        if (!ChunkSectionBlockUtil.setBlockByKey(world, 23, 13, 22, "Rock_Stone", 0)
-                || !wall.equals(PropCarry.placementSurface(world, new Vector3d(20.5, 13.5, 22.5), new Vector3d(1, 0, 0))))
-            throw new IllegalStateException("Placement did not target the wall behind grass blades");
+        if (!ChunkSectionBlockUtil.setBlockByKey(world, wall.x, wall.y, wall.z, "Rock_Stone", 0))
+            throw new IllegalStateException("Could not prepare the wall behind grass blades");
+        var grassTypes = BlockType.getAssetMap().getAssetMap().values().stream()
+            .filter(block -> block.getId().startsWith("Plant_Grass_")).toList();
+        if (grassTypes.isEmpty()) throw new IllegalStateException("No native grass blade types loaded");
+        var side = new Vector3d(20.5, 13.5, 22.5);
+        var east = new Vector3d(1, 0, 0);
+        var bladeCell = new com.hypixel.hytale.protocol.BlockPosition(22, 13, 22);
+        for (var grass : grassTypes) {
+            if (!ChunkSectionBlockUtil.setBlock(world, 22, 13, 22, grass, 0)
+                    || !ground.equals(PropCarry.placementSurface(world, above, down))
+                    || !soilAnchor.equals(BuildingPlacementAnchorUtil.pickAnchor(world, bladeCell))
+                    || !wall.equals(PropCarry.placementSurface(world, side, east)))
+                throw new IllegalStateException("Placement targeted grass instead of its soil or the wall: " + grass.getId());
+        }
+        EterniaModPlugin.get().getLogger().atInfo().log("Verified placement targets for %d grass blade types", grassTypes.size());
     }
 
     private static <T> T underStorageContention(EterniaModPlugin plugin, World world, UUID actor,
