@@ -23,6 +23,30 @@ class MemoryChecksTest {
         assertEquals(services.journal().unfinished().stream().anyMatch(o -> o.owner().equals(owner)), services.journal().hasHousingLockNow(owner));
     }
 
+    @Test void homeChecksOnlyItsOwnersInterruptedPickups() {
+        var denyReads = new java.util.concurrent.atomic.AtomicBoolean();
+        var durable = new InMemoryStore();
+        var guarded = new com.hexvane.eterniamod.persistence.TransactionalStore() {
+            public <T> T transaction(java.util.function.Function<Transaction,T> work) {
+                assertFalse(denyReads.get(), "Home must open even when storage is unavailable");
+                return durable.transaction(work);
+            }
+        };
+        var journal = new EterniaServices(guarded).journal();
+        var owner = Owner.player(UUID.randomUUID());
+        var other = Owner.player(UUID.randomUUID());
+        var plot = UUID.randomUUID();
+        var op = journal.prepare(UUID.randomUUID(), "PICKUP", owner, plot.toString());
+        assertTrue(journal.pickupPlotsNow(owner).isEmpty());
+        op = journal.advance(op.id(), op.revision(), JournalService.State.RECOVERY_REQUIRED);
+        denyReads.set(true);
+        assertEquals(java.util.Set.of(plot), journal.pickupPlotsNow(owner));
+        assertTrue(journal.pickupPlotsNow(other).isEmpty());
+        denyReads.set(false);
+        journal.advance(op.id(), op.revision(), JournalService.State.CANCELLED);
+        assertTrue(journal.pickupPlotsNow(owner).isEmpty());
+    }
+
     @Test void aPackedPlotStaysInTheJournalWithoutLockingOtherPlots() {
         var journal = new EterniaServices(new InMemoryStore()).journal();
         var owner = Owner.player(UUID.randomUUID());

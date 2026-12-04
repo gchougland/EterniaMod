@@ -75,28 +75,34 @@ public final class HousingInventory {
         new WorkerPools.Key<>("HousingInventory", () -> java.util.concurrent.Executors.newSingleThreadExecutor(
         Thread.ofPlatform().daemon(true).name("eternia-housing-checks").factory()));
 
-    /**
-     * A pickup that stopped part way on the player's plot in this world is finished or cancelled. The menu opens at
-     * once: whether anything is stuck is read on the check worker, and only a plot that needs healing comes back to
-     * the world thread, which is rare.
-     */
+    /** Home reads the committed journal. Only interrupted pickups start a worker job. */
     private static void healStuckPickups(EterniaModPlugin plugin,Store<EntityStore> store,PlayerRef player){
-        var world=store.getExternalData().getWorld();var owner=Owner.player(player.getUuid());var services=plugin.getServices();
-        java.util.concurrent.CompletableFuture.supplyAsync(()->services.batch(()->
-            services.journal().unfinished().stream().noneMatch(op->op.owner().equals(owner)&&op.kind().equals("PICKUP"))?List.<UUID>of()
-                :services.housing().slots(owner).stream().map(HousingService.Slot::propertyId).toList()),CHECKS.get())
-            .thenAccept(plots->{
-                if(plots.isEmpty())return;
-                world.execute(()->{
-                    if(!world.isAlive())return;
-                    try{
-                        var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);int healed=0;
-                        for(UUID id:plots){var plot=manager.getPlot(id);if(plot!=null)healed+=com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.healPickups(plugin,world,plot);}
-                        if(healed>0)player.sendMessage(Message.raw("Something left unfinished on your plot has been sorted out. Nothing was lost."));
-                    }catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Could not finish an unfinished pickup");}
-                });
-            })
-            .exceptionally(failure->{plugin.getLogger().atWarning().withCause(failure).log("Could not check for unfinished pickups");return null;});
+        var world = store.getExternalData().getWorld();
+        var actor = player.getUuid();
+        var owner = Owner.player(actor);
+        var services = plugin.getServices();
+        var ids = services.journal().pickupPlotsNow(owner);
+        if (ids.isEmpty()) return;
+        var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
+        for (var id : ids) {
+            var plot = manager.getPlot(id);
+            if (plot == null || !owner.equals(HousingAccess.owner(plot)) ||
+                services.housing().slotNow(id).filter(slot -> owner.equals(slot.owner())).isEmpty()) continue;
+            var snapshot = plot.snapshot();
+            PropWork.recoverPlot(id, () -> {
+                if (!world.isAlive() || services.housing().property(id).filter(property ->
+                    owner.equals(property.slot().owner()) && property.location() != null &&
+                    world.getName().equals(property.location().worldId())).isEmpty()) return 0;
+                return com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.healPickups(plugin, world, snapshot);
+            }).thenAcceptAsync(healed -> {
+                var ref = player.getReference();
+                if (healed > 0 && ref != null && ref.isValid() && ref.getStore() == store)
+                    player.sendMessage(Message.raw("Your interrupted pickup has been sorted out."));
+            }, world).exceptionally(failure -> {
+                plugin.getLogger().atWarning().withCause(failure).log("Could not finish an interrupted pickup on plot %s", id);
+                return null;
+            });
+        }
     }
     private static HubPlotRecord plot(EterniaModPlugin p,Store<EntityStore>s,UUID id){return EterniaWorldRegistries.getOrCreateHubPlotManager(s.getExternalData().getWorld(),p).getPlot(id);}
     private static void houses(EterniaModPlugin p,Ref<EntityStore> r,Store<EntityStore>s,PlayerRef player,Owner owner) {

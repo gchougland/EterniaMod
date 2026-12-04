@@ -31,6 +31,18 @@ public final class JournalService extends DomainSupport {
         }
         return cached.owners().contains(owner);
     }
+    /** Personal plots with a committed interrupted pickup. Used to schedule recovery when Home opens. */
+    public Set<UUID> pickupPlotsNow(Owner owner) {
+        if (!hasHousingLockNow(owner)) return Set.of();
+        var plots = new HashSet<UUID>();
+        for (var row : operations.rows()) {
+            if (!"RECOVERY_REQUIRED".equals(row.value("state")) || !"PICKUP".equals(row.value("kind"))
+                || !owner.key().equals(row.value("owner"))) continue;
+            try { plots.add(UUID.fromString(row.value("detail"))); }
+            catch (IllegalArgumentException invalidPlot) { /* Legacy entries without a plot id require manual recovery. */ }
+        }
+        return Set.copyOf(plots);
+    }
     public Operation prepare(UUID id,String kind,Owner owner,String detail) { return store.transaction(tx->prepareIn(tx,id,kind,owner,detail)); }
     Operation prepareIn(TransactionalStore.Transaction tx,UUID id,String kind,Owner owner,String detail) {
         text(kind,"operation kind",80);text(detail,"operation detail",100000);

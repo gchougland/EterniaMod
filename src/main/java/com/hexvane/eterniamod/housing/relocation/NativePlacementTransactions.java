@@ -51,6 +51,7 @@ public final class NativePlacementTransactions {
         for(var op:locked){
             try{
                 var current=services.journal().find(op.id()).orElseThrow();
+                if(current.state()!=JournalService.State.RECOVERY_REQUIRED)continue;
                 var target=target(plugin,current);
                 if(target!=null){
                     var item=services.provenance().find(target).orElse(null);

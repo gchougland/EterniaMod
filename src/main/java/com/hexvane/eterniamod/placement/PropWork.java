@@ -42,6 +42,20 @@ public final class PropWork {
         }
     }
 
+    /** Automatic recovery shares the plot reservation with manual pickup and placement. A busy plot can retry on open. */
+    public static CompletableFuture<Integer> recoverPlot(UUID plot, Supplier<Integer> recover) {
+        if (!plots.add(plot)) return CompletableFuture.completedFuture(0);
+        try {
+            return CompletableFuture.supplyAsync(() -> {
+                try { return recover.get(); }
+                finally { plots.remove(plot); }
+            }, workers.get());
+        } catch (RejectedExecutionException busy) {
+            plots.remove(plot);
+            return CompletableFuture.completedFuture(0);
+        }
+    }
+
     /** Advisory stock after a committed placement. Each subsequent click still reserves its own copy. */
     static CompletableFuture<Boolean> hasAnother(EterniaServices services, Owner owner, String prop) {
         if (VanillaFurniture.includes(prop)) return CompletableFuture.completedFuture(true);
