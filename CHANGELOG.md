@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- Find your collection and season passes on the website home page. Visit About for the server story or Realm rules for the rules you see in game.
 - Fixed the lid animation on the Trash Can.
 - Craft a teal and gold Eternia banner at the workbench.
 - Pets living on your plot move toward their next spot and stay visible when a wall blocks it.

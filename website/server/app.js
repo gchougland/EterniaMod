@@ -13,7 +13,8 @@ export function createApp(cfg,repo){
  for(const folder of ['assets','fonts','icons','js','media'])app.use('/'+folder,express.static(path.join(root,'web',folder),{dotfiles:'deny'}));
  mountUploadedArt(app,catalog,queue);
  for(const file of ['styles.css','theme.css'])app.get('/'+file,(req,res)=>res.sendFile(path.join(root,'web',file)));
- for(const page of ['/','/account','/owned','/seasons','/store'])app.get(page,(req,res)=>res.sendFile(path.join(root,'web/index.html')));
+ for(const page of ['/','/about','/rules','/account','/owned','/seasons','/store'])app.get(page,(req,res)=>res.sendFile(path.join(root,'web/index.html')));
+ app.get('/api/v1/realm-rules',(req,res)=>res.sendFile(path.join(root,'config/realm-rules.json')));
  app.get('/api/v1/health',(req,res)=>res.json({status:'ok'}));
  mountPlayersOnline(app,bridge);
 
