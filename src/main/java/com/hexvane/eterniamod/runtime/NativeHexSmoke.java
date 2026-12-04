@@ -452,6 +452,45 @@ final class NativeHexSmoke {
             return null;
         });
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_STATION_LIMITS_PASS");
+        verifyFishingPonds(plugin, world, manager, plot, sign);
+    }
+
+    private static void verifyFishingPonds(EterniaModPlugin plugin, World world,
+            com.hexvane.eterniamod.hub.HubPlotManager manager, HubPlotRecord plot, Vector3i cropSign) {
+        var pond = plugin.getPropCatalog().get("station_fisher");
+        var snapshots = NativePlacementTransactions.snapshots(plugin);
+        var owner = Owner.player(MIRA);
+        plugin.getServices().ownership().grant(new OwnershipService.GrantRequest("pond-fixture", owner,
+            "eternia:prop/station_fisher", OwnershipService.Kind.QUANTITY, 2, null));
+        for (int height : List.of(1, 2)) {
+            var yaw = Rotation.Ninety;
+            var sign = new Vector3i(cropSign);
+            sign.y = height + com.hexvane.eterniamod.EterniaModConstants.PLOT_SIGN_BLOCK_Y_ABOVE_LOGICAL_ANCHOR;
+            var origin = pond.resolvePrefabAnchorWorld(sign, yaw);
+            var path = com.hexvane.eterniamod.production.StationPlacement.prefab(pond, origin.y);
+            if (path.contains("_Shallow") != (height == 1)) throw new AssertionError("Unexpected pond for " + origin);
+            var buffer = PrefabResolveUtil.resolvePrefabBuffer(path);
+            var bounds = new NativeSnapshotStore.Bounds(origin.x-4,0,origin.z-4,origin.x+5,height+5,origin.z+5);
+            var before = PropWork.world(world, () -> snapshots.capture(world,bounds,Set.of(),false,false));
+            var placed = PropPlacementCommit.placeOnPlot(plugin, world, manager, plot, PropWork.world(world, plot::snapshot),
+                MIRA, pond, origin, yaw, buffer, owner, null, () -> {
+                    var refusal = PropPlacementValidator.geometry(world,plot,sign,yaw,pond);
+                    if (refusal != null) throw new AssertionError("Fishing Pond placement refused: " + refusal);
+                }).join();
+            var prop = PropWork.world(world, () -> {
+                var ground = snapshots.capture(world,bounds,Set.of(),false,false);
+                var fluids = ground.getArray("fluids");
+                if (fluids.size() != 16 || fluids.stream().anyMatch(cell ->
+                    !"Water_Source".equals(cell.asDocument().getString("name").getValue())))
+                    throw new AssertionError("Expected 16 pond water sources: " + fluids);
+                return plot.getProps().stream().filter(p -> placed.equals(p.getInstanceId())).findFirst().orElseThrow();
+            });
+            PropPackageCommit.packOnPlot(plugin,world,manager,plot,PropWork.world(world,plot::snapshot),
+                MIRA,prop,() -> {},custody -> false).join();
+            var restored = PropWork.world(world, () -> snapshots.capture(world,bounds,Set.of(),false,false));
+            if (!before.equals(restored)) throw new AssertionError("Packing did not restore the terrain and fluids for " + path);
+        }
+        plugin.getLogger().atInfo().log("ETERNIA_FISHING_POND_PLACE_PACK_PASS");
     }
 
     private static HubPlotRecord addFreeProductionCell(EterniaModPlugin plugin, World world, com.hexvane.eterniamod.hub.HubPlotManager manager,
