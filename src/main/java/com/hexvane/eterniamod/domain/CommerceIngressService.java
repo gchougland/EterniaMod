@@ -77,12 +77,12 @@ public final class CommerceIngressService extends DomainSupport {
         tx.findAll("account",verified.stream().map(r->Owner.parse(r.value("recipient"))).filter(o->o.kind()==Owner.Kind.PLAYER).map(o->o.id().toString()).toList());
         tx.findAll("guild",verified.stream().map(r->Owner.parse(r.value("recipient"))).filter(o->o.kind()==Owner.Kind.GUILD).map(o->o.id().toString()).toList());
         return verified.stream().filter(r->tx.find("tebex_done",r.key()).isEmpty()&&tx.find("tebex_review",r.key()).isEmpty()&&
-            (tx.find("tebex_reversal",r.value("transaction")).isPresent()||tx.find("tebex_console",r.key()).isPresent()&&recipientExists(tx,r)&&tx.find("commerce_product",r.value("package")+":"+r.value("revision")).isPresent())).limit(limit).toList();
+            (tx.find("tebex_reversal",r.value("transaction")).isPresent()||tx.find("tebex_console",r.key()).isPresent()&&tx.find("commerce_product",r.value("package")+":"+r.value("revision"))
+                .map(product->CommerceService.canDeliverTo(tx,Owner.parse(r.value("recipient")),CommerceService.product(product))).orElse(false))).limit(limit).toList();
     }
     public boolean hasPending(){return store.transaction(tx->!candidates(tx,1).isEmpty()||!controls(tx,1).isEmpty());}
     public record Review(String transaction,String packageId,String reason){}
     public List<Review> reviews(){return store.transaction(tx->tx.scan("tebex_review").stream().map(r->new Review(r.value("transaction"),r.value("package"),r.value("reason"))).toList());}
-    private static boolean recipientExists(TransactionalStore.Transaction tx,TransactionalStore.Row line){Owner owner=Owner.parse(line.value("recipient"));return owner.kind()==Owner.Kind.PLAYER?tx.find("account",owner.id().toString()).isPresent():owner.kind()==Owner.Kind.GUILD&&tx.find("guild",owner.id().toString()).isPresent();}
     public void stageSubscriptionControl(String reference,String state,Instant at,String eventId){
         text(reference,"subscription reference",160);text(eventId,"provider event",160);Objects.requireNonNull(at);require(Set.of("CANCEL_REQUESTED","CANCEL_ABORTED","ENDED").contains(state),INVALID_INPUT,"Invalid subscription control");
         store.transaction(tx->{String id=key(reference);var previous=tx.find("tebex_sub_control",id);if(previous.isPresent()&&Instant.parse(previous.get().value("at")).isAfter(at))return null;

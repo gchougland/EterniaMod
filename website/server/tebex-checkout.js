@@ -51,7 +51,7 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
  }));
  app.get('/api/store/ranks',route(async(req,res)=>{
   const [live,account,deliveryStatus]=await Promise.all([
-   catalog(),req.session.user?bridge.getOverview(req.session.user.uuid).catch(()=>null):null,publicRanks()?bridge.getRankProducts().catch(()=>null):null
+   catalog(),req.session.user?bridge.getOverview(req.session.user.uuid,{founderCheckout:true}).catch(()=>null):null,publicRanks()?bridge.getRankProducts().catch(()=>null):null
   ]);
   const held=account?(account.ranks||NO_RANKS):null;
   const publicReady=deliveryStatus?.source==='game'&&deliveryStatus.rankResetSafe===true;
@@ -104,8 +104,10 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
   const offers=await bridge.getRankProducts();
   if(publicRanks() && offers.rankResetSafe!==true)throw new HttpError(503,'Rank purchases will open once the game update is ready.');
   if(offers.source!=='game'||!offers.products?.some(p=>rankMatches(p,mapping)))throw new HttpError(503,'Delivery for this rank is not ready yet.');
-  const account=await bridge.getOverview(req.session.user.uuid);
-  if(account.source!=='game'||account.account?.uuid?.toLowerCase()!==req.session.user.uuid)throw new HttpError(409,'Join Eternia once with this Hytale profile before buying a rank.');
+  const founderCheckout=mapping.rank==='founder';
+  const account=await bridge.getOverview(req.session.user.uuid,{founderCheckout});
+  const newFounder=founderCheckout&&account.unjoinedProfile===req.session.user.uuid&&Array.isArray(account.ranks?.paid);
+  if(account.source!=='game'||(!newFounder&&account.account?.uuid?.toLowerCase()!==req.session.user.uuid))throw new HttpError(409,'Join Eternia once with this Hytale profile before buying a rank.');
   // Checked at every start and resume; the game checks again at delivery, so a stale page can never buy an upgrade without its base.
   const choice=packageFor(mapping.rank,account.ranks||NO_RANKS,await catalog());
   if(choice.owned)throw new HttpError(409,'You already have this rank.');

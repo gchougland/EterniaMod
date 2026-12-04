@@ -40,9 +40,9 @@ public final class CommerceService extends DomainSupport {
             if(!purchase.value("state").equals("PENDING"))return purchase(purchase);
             var definition=tx.find("commerce_product",request.packageId+":"+request.productRevision);
             if(definition.isEmpty())return purchase(save(tx,purchase,"reason","UNKNOWN_PRODUCT"));
-            if(request.recipient.kind()==Owner.Kind.PLAYER&&tx.find("account",request.recipient.id().toString()).isEmpty()||request.recipient.kind()==Owner.Kind.GUILD&&tx.find("guild",request.recipient.id().toString()).isEmpty())return purchase(save(tx,purchase,"reason","RECIPIENT_REQUIRES_SUPPORT"));
             require(request.recipient.kind()!=Owner.Kind.SERVER,INVALID_INPUT,"Store products require player or guild recipient");
             Product product=product(definition.get());
+            if(!canDeliverTo(tx,request.recipient,product))return purchase(save(tx,purchase,"reason","RECIPIENT_REQUIRES_SUPPORT"));
             if(product.benefits.stream().anyMatch(b->b.contentId.equals(PremiumService.CROWNS)))require(request.recipient.kind()==Owner.Kind.PLAYER&&product.benefits.stream().filter(b->b.contentId.equals(PremiumService.CROWNS)).allMatch(b->b.kind==OwnershipService.Kind.QUANTITY&&!b.expiresWithSubscription),INVALID_INPUT,"Crowns are permanent player currency");
             if(product.subscription){require(!request.subscriptionId.isBlank()&&request.periodStart!=null&&request.paidUntil!=null&&request.paidUntil.isAfter(request.periodStart),INVALID_INPUT,"Subscription requires paid period");}
             else require(request.subscriptionId.isEmpty(),INVALID_INPUT,"One-off product has no subscription");
@@ -131,7 +131,15 @@ public final class CommerceService extends DomainSupport {
     public List<Purchase> transactionPurchases(String provider,String transaction){return store.transaction(tx->tx.scan("commerce_purchase").stream().filter(r->r.value("provider").equals(provider)&&r.value("transaction").equals(transaction)).map(CommerceService::purchase).toList());}
     private static Map<String,String> purchaseInput(VerifiedPurchase p){return fields("provider",p.provider,"transaction",p.transactionId,"line",p.lineId,"package",p.packageId,"productRevision",p.productRevision,"recipient",p.recipient.key(),"quantity",p.quantity,"subscription",p.subscriptionId,"periodStart",p.periodStart,"paidUntil",p.paidUntil);}
     private static Map<String,String> encode(Product p){var data=fields("package",p.packageId,"revision",p.revision,"name",p.name,"subscription",p.subscription,"count",p.benefits.size());for(int i=0;i<p.benefits.size();i++){var b=p.benefits.get(i);data.putAll(fields("b"+i+".content",b.contentId,"b"+i+".kind",b.kind,"b"+i+".quantity",b.quantity,"b"+i+".expires",b.expiresWithSubscription));}return data;}
-    private static Product product(TransactionalStore.Row r){var benefits=new ArrayList<Benefit>();for(int i=0;i<r.number("count");i++)benefits.add(new Benefit(r.value("b"+i+".content"),OwnershipService.Kind.valueOf(r.value("b"+i+".kind")),r.number("b"+i+".quantity"),Boolean.parseBoolean(r.value("b"+i+".expires"))));return new Product(r.value("package"),Integer.parseInt(r.value("revision")),r.value("name"),benefits,Boolean.parseBoolean(r.value("subscription")));}
+    static boolean canDeliverTo(TransactionalStore.Transaction tx, Owner recipient, Product product) {
+        if (recipient.kind()==Owner.Kind.GUILD) return tx.find("guild",recipient.id().toString()).isPresent();
+        if (recipient.kind()!=Owner.Kind.PLAYER) return false;
+        var founder = new Benefit(SupporterRanks.content(SupporterRanks.FOUNDER), OwnershipService.Kind.UNLOCK, 1, false);
+        return (!product.subscription() && product.benefits().equals(List.of(founder)))
+            || tx.find("account",recipient.id().toString()).isPresent();
+    }
+
+    static Product product(TransactionalStore.Row r){var benefits=new ArrayList<Benefit>();for(int i=0;i<r.number("count");i++)benefits.add(new Benefit(r.value("b"+i+".content"),OwnershipService.Kind.valueOf(r.value("b"+i+".kind")),r.number("b"+i+".quantity"),Boolean.parseBoolean(r.value("b"+i+".expires"))));return new Product(r.value("package"),Integer.parseInt(r.value("revision")),r.value("name"),benefits,Boolean.parseBoolean(r.value("subscription")));}
     private static Purchase purchase(TransactionalStore.Row r){return new Purchase(r.key(),r.value("transaction"),r.value("line"),r.value("package"),Owner.parse(r.value("recipient")),r.number("quantity"),r.value("state"),r.value("reason"),r.value("paidUntil").isEmpty()?null:Instant.parse(r.value("paidUntil")));}
     private static Subscription subscription(TransactionalStore.Row r){return new Subscription(r.key(),Owner.parse(r.value("recipient")),Instant.parse(r.value("paidUntil")),r.value("state"),Boolean.parseBoolean(r.value("cancelRequested")));}
 }

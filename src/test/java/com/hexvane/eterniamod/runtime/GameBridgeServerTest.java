@@ -113,7 +113,14 @@ class GameBridgeServerTest {
             var request=HttpRequest.newBuilder(root.resolve("/v1/commerce/tebex")).header("Authorization","Bearer "+token).POST(HttpRequest.BodyPublishers.ofByteArray(raw)).build();
             var response=client.send(request,HttpResponse.BodyHandlers.ofByteArray());assertEquals(200,response.statusCode());assertArrayEquals(raw,response.body());
             assertEquals(404,client.send(HttpRequest.newBuilder(root.resolve("/v1/commerce/tebex/extra")).header("Authorization","Bearer "+token).POST(HttpRequest.BodyPublishers.noBody()).build(),HttpResponse.BodyHandlers.ofString()).statusCode());
-            assertEquals(404,client.send(HttpRequest.newBuilder(root.resolve("/v1/players/"+UUID.randomUUID()+"/overview")).header("Authorization","Bearer "+token).build(),HttpResponse.BodyHandlers.ofString()).statusCode());
+            UUID newProfile = UUID.randomUUID();
+            var founderRequest = HttpRequest.newBuilder(root.resolve("/v1/players/"+newProfile+"/overview?founderCheckout=true")).header("Authorization","Bearer "+token).build();
+            var founderResponse = client.send(founderRequest,HttpResponse.BodyHandlers.ofString());
+            assertEquals(200,founderResponse.statusCode());
+            var unjoined = JsonParser.parseString(founderResponse.body()).getAsJsonObject();
+            assertEquals(newProfile.toString(),unjoined.get("unjoinedProfile").getAsString());
+            assertTrue(unjoined.getAsJsonObject("ranks").getAsJsonArray("paid").isEmpty());
+            assertEquals(404,client.send(HttpRequest.newBuilder(root.resolve("/v1/players/"+newProfile+"/overview")).header("Authorization","Bearer "+token).build(),HttpResponse.BodyHandlers.ofString()).statusCode());
         }
     }
 

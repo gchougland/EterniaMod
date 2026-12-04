@@ -76,6 +76,28 @@ class SupporterRanksTest {
         return w;
     }
 
+    @Test void founderCanBePaidBeforeFirstVisitAndRefundedBeforeJoining() {
+        for (boolean refunded : List.of(false,true)) {
+            var w = world();
+            var s = w.s();
+            var buyer = UUID.randomUUID();
+            var owner = Owner.player(buyer);
+            var line = new CommerceService.VerifiedPurchase("tebex","first-founder","3","3",1,owner,1,"",null,null);
+            s.commerceIngress().stageVerifiedLine(line);
+            assertEquals(0,s.commerceIngress().reconcile(10));
+            s.commerceIngress().expectConsole("first-founder","3",buyer,1,1);
+            assertEquals(1,s.commerceIngress().reconcile(10));
+            assertEquals(0,s.commerceIngress().reconcile(10));
+            assertTrue(s.accounts().find(buyer).isEmpty());
+            assertTrue(s.ranks().paid(buyer).contains("founder"));
+            if (refunded) s.commerceIngress().reverseTransaction("first-founder","refund");
+            assertTrue(s.welcomePlayer(buyer,"FirstFounder"));
+            assertFalse(s.welcomePlayer(buyer,"FirstFounder"));
+            assertEquals(!refunded,s.ranks().ranks(buyer).contains("founder"));
+            assertEquals(refunded ? 0 : 1,s.ownership().available(owner,"eternia:pet/corn_buddy_crowned"));
+        }
+    }
+
     @Test void aDeliveredPurchaseGivesTheRankAndItsTitleAtOnce() {
         var w = world();
         assertEquals("DELIVERED", w.buy("1", "pay-1").state());

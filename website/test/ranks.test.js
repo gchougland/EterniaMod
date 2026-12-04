@@ -24,7 +24,7 @@ async function harness(t,overrides={}){
  const headless={configured:true,packages:async()=>listings,create:async()=>{state.added=[];return basket();},get:async()=>basket(),auth:async()=>'https://headless.tebex.io/auth',
   add:async(ident,id)=>{state.added=[id];state.recurring=id==='9200';return basket();}};
  const bridge={getCrownProducts:async()=>({source:'game',products:[]}),getRankProducts:async()=>({source:'game',rankResetSafe:state.resetSafe,products:state.products}),
-  getOverview:async()=>({source:'game',account:{uuid:user.uuid},ranks:state.held})};
+  getOverview:async(uuid,options)=>state.unjoined ? {source:'game',unjoinedProfile:options?.founderCheckout?uuid:null,ranks:state.held} : {source:'game',account:{uuid},ranks:state.held}};
  const app=express();app.use(session({secret:'local-test-secret-12345678901234567890',resave:false,saveUninitialized:false}));app.use(express.json());
  app.use((req,res,next)=>{req.session.user={...user,admin:!overrides.publicRankSales};req.session.csrf='x';
   if(state.pending)req.session.tebexCheckout=state.pending;
@@ -104,4 +104,14 @@ test('Founder-only sales require a reset-safe game and leave Crown checkout clos
  assert.equal((await request('/api/store/checkout',{packageId:'9100'})).status,200);
  assert.equal((await (await request('/api/store')).json()).checkoutEnabled,false);
  assert.equal((await request('/api/store/checkout',{packageId:'7704919'})).status,503);
+});
+
+test('a verified profile can buy Founder before joining and sees the paid rank before its first visit',async t=>{
+ const {state,request}=await harness(t,{founderOnly:true,publicRankSales:true,tebexPrivateKey:'test'});
+ state.resetSafe=true;
+ state.unjoined=true;
+ assert.equal((await request('/api/store/checkout',{packageId:'9100'})).status,200);
+ state.held.paid=['founder'];
+ assert.equal(byRank(await (await request('/api/store/ranks')).json()).founder.owned,true);
+ assert.equal((await request('/api/store/checkout',{packageId:'9100'})).status,409);
 });

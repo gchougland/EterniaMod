@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- You can buy Founder on the website before joining Eternia. Your rewards arrive on your first visit.
 - You can aim, move, and shoot through player nameplates.
 
 ## [1.2.4] - 12/3/2026

@@ -76,7 +76,8 @@ public final class GameBridgeServer implements AutoCloseable {
             }
             if(path.matches("/v1/players/[0-9a-fA-F-]{36}/overview")) {
                 UUID player=UUID.fromString(path.split("/")[3]);
-                var payload=services.readView(new OverviewKey(player),java.time.Duration.ofSeconds(2),()->overviewPayload(player));
+                boolean founderCheckout = "founderCheckout=true".equals(exchange.getRequestURI().getRawQuery());
+                var payload=services.readView(new OverviewKey(player,founderCheckout),java.time.Duration.ofSeconds(2),()->overviewPayload(player,founderCheckout));
                 if(payload==null){reply(exchange,404,Map.of("error","Join Eternia once to create your game profile."));return;}
                 reply(exchange,200,payload);return;
             }
@@ -86,7 +87,7 @@ public final class GameBridgeServer implements AutoCloseable {
           catch(RuntimeException e){reply(exchange,500,Map.of("error","Internal server error"));}
         finally {exchange.close();}
     }
-    private record OverviewKey(UUID player) {}
+    private record OverviewKey(UUID player, boolean founderCheckout) {}
     private record AnalyticsKey(java.time.LocalDate from,java.time.LocalDate to) {}
     private final Object analyticsLock=new Object();
     /** One CSV report for the website's admin Analytics page: ?report=daily&from=2026-11-01&to=2026-11-30 (UTC days). */
@@ -114,9 +115,12 @@ public final class GameBridgeServer implements AutoCloseable {
         exchange.sendResponseHeaders(200,body.length);
         try(var out=exchange.getResponseBody()){out.write(body);}
     }
-    private String overviewPayload(UUID player){
+    private String overviewPayload(UUID player, boolean founderCheckout){
+                if (services.accounts().find(player).isEmpty()) {
+                    if (!founderCheckout) return null;
+                    return json.toJson(Map.of("source","game","unjoinedProfile",player.toString(),"ranks",Map.of("paid",services.ranks().paid(player))));
+                }
                 var overview=services.overview(player);
-                if(overview.account()==null)return null;
                 var payload=new LinkedHashMap<String,Object>();
                 payload.put("source","game");payload.put("updatedAt",Instant.now());
                 var held=services.ranks().ranks(player);var paid=services.ranks().paid(player);
