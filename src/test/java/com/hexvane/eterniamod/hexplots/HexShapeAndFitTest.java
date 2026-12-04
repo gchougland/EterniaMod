@@ -93,6 +93,31 @@ class HexShapeAndFitTest {
         for (Set<HexCoord> p : placements) assertTrue(p.contains(target));
     }
 
+    @Test void nearestPositionMatchesFullScanIncludingTiesAndHoles() {
+        var lattice = new HexLattice(12, 5, -19, 7);
+        for (var cells : List.of(HexShape.FLOWER.cells(), HexShape.TRIANGLE.cells(),
+                Set.copyOf(HexCoord.ring(HexCoord.ORIGIN, 1)))) {
+            var bounds = lattice.bounds(cells);
+            double cx = cells.stream().mapToDouble(lattice::centerX).average().orElseThrow();
+            double cz = cells.stream().mapToDouble(lattice::centerZ).average().orElseThrow();
+            for (int width : List.of(3, 4, 15, 50)) {
+                PlotRect expected = null;
+                double nearest = Double.POSITIVE_INFINITY;
+                for (int z = bounds.z(); z < bounds.endZ(); z++) {
+                    for (int x = bounds.x(); x < bounds.endX(); x++) {
+                        var candidate = new PlotRect(x, z, width, 5);
+                        double distance = Math.hypot(x + width / 2.0 - cx, z + 2.5 - cz);
+                        if (distance < nearest && HexFit.fits(lattice, cells, candidate, 1)) {
+                            expected = candidate;
+                            nearest = distance;
+                        }
+                    }
+                }
+                assertEquals(java.util.Optional.ofNullable(expected), HexFit.nearestFit(lattice, cells, width, 5, 1));
+            }
+        }
+    }
+
     @Test void rowSearchMatchesEveryBlockAcrossSeamsGapsAndSetbacks() {
         var lattice = new HexLattice(12, 5, -19, 7);
         var cells = Set.copyOf(HexCoord.ring(HexCoord.ORIGIN, 1));

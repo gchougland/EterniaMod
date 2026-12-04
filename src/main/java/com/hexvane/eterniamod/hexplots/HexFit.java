@@ -66,14 +66,23 @@ public final class HexFit {
         double cx = cells.stream().mapToDouble(lattice::centerX).average().orElseThrow();
         double cz = cells.stream().mapToDouble(lattice::centerZ).average().orElseThrow();
         PlotRect b = lattice.bounds(cells);
+        long minX = (long) b.x() + setback, maxX = (long) b.endX() - width - setback;
+        long minZ = (long) b.z() + setback, maxZ = (long) b.endZ() - depth - setback;
+        if (minX > maxX || minZ > maxZ) return Optional.empty();
+        // On a half-block tie the original row scan favours the smaller Z, then the smaller X.
+        int centerX = Math.toIntExact(Math.clamp((long) Math.ceil(cx - width / 2.0 - 0.5), minX, maxX));
+        int centerZ = Math.toIntExact(Math.clamp((long) Math.ceil(cz - depth / 2.0 - 0.5), minZ, maxZ));
+        var center = new PlotRect(centerX, centerZ, width, depth);
+        Set<HexCoord> occupied = Set.copyOf(cells);
+        if (fits(lattice, occupied, center, setback)) return Optional.of(center);
         PlotRect best = null;
         double bestDistance = Double.POSITIVE_INFINITY;
-        for (int z = b.z() + setback; z + depth + setback <= b.endZ(); z++) {
-            for (int x = b.x() + setback; x + width + setback <= b.endX(); x++) {
+        for (int z = (int) minZ; z <= maxZ; z++) {
+            for (int x = (int) minX; x <= maxX; x++) {
                 double d = Math.hypot(x + width / 2.0 - cx, z + depth / 2.0 - cz);
                 if (d >= bestDistance) continue;
                 PlotRect candidate = new PlotRect(x, z, width, depth);
-                if (fits(lattice, cells, candidate, setback)) { best = candidate; bestDistance = d; }
+                if (fits(lattice, occupied, candidate, setback)) { best = candidate; bestDistance = d; }
             }
         }
         return Optional.ofNullable(best);
