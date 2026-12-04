@@ -267,9 +267,8 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                     .icon(switch (order.kind) { case "collect" -> p.good(ProductionMath.tier(r, s.level)).item(); case "golden" -> "Ingredient_Bar_Gold"; case "levels" -> p.upgradeItem(ProductionMath.tier(r, s.level)); default -> "Tool_Pickaxe_Copper"; }));
                 if (estate.orders.isEmpty()) rows.add(Row.plain("No orders today", "New orders come tomorrow."));
                 else if (open == 0) rows.add(Row.plain("All done for today", "Come back tomorrow for new orders."));
-                int usesLeft = runtime.energyLeft(station);
-                rows.add(Row.plain("Daily work boost", "+" + s.pressesOn(ProductionRuntime.today()) + "% output here until midnight UTC. "
-                    + usesLeft + " energy. Streak: day " + estate.streak + ".").icon("Tool_Pickaxe_Copper"));
+                rows.add(Row.plain("Daily work boost", "+" + s.pressesOn(ProductionRuntime.today()) + "% output until midnight UTC. Daily maximum +"
+                    + r.dailyEnergy() + "%. " + runtime.energyLeft(station) + " energy. Streak: day " + estate.streak + ".").icon("Tool_Pickaxe_Copper"));
             }
         } else if (tab.equals("Estate")) {
             title = "Renown";

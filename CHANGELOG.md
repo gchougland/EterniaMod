@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- Bramble explains how to keep earning goods after a station reaches its daily work bonus.
 - Staff can grant collection items in the background. If grants are busy, staff can retry with the same receipt.
 - Fix my plot now checks and restores interrupted placements in the background.
 - Opening Home lets interrupted pickups finish in the background.

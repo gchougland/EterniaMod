@@ -920,7 +920,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 rows.add(Row.info("To grow crops, open Home and choose Add a hexagon. Pick a green hexagon beside your plot, choose Add production hexagon, then Yes, add it. Your first production hexagon is free."));
                 rows.add(Row.info("Stand on your production hexagon. In Home, choose Production stations, then Place on the Crop Plot. Aim at the ground and use the control marked Place it to set it down. You can now work the station by hand and collect what it makes."));
                 rows.add(Row.info("Your Crop Plot grows crops and your Mine Shaft produces ore while you are online in any world. When a station fills up, collect its goods to make room for more."));
-                rows.add(Row.info("Each time you work a station by hand, you get extra goods and it produces 1% more for the rest of the day. Each station has its own daily limit."));
+                rows.add(Row.info("Work a station by hand to earn extra goods. Each use adds 1% to its output until midnight UTC, up to "
+                    + com.hexvane.eterniamod.production.ProductionRules.DEFAULT.dailyEnergy() + "% per station."));
+                rows.add(Row.info("You can keep earning goods after the bonus is full. Hand work spends energy. Each station recovers one energy per minute."));
                 var rules = com.hexvane.eterniamod.hexplots.PlotRules.current();
                 var personal = rules.player();
                 rows.add(Row.info(String.format(java.util.Locale.US,
