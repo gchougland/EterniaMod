@@ -222,6 +222,11 @@ public final class NativeSmoke {
             }
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_LOOT_CHEST_PASS: marked chests stay empty, plain and stocked chests stay shared, stored copies are separate per player and never roll twice");
             World world=com.hexvane.eterniamod.localplayground.LocalPlayground.createFlatWorld("eternia_smoke").join();
+            if ("station-motion".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                com.hexvane.eterniamod.production.NativeStationMotionSmoke.verify(world,com.hypixel.hytale.server.core.universe.Universe.get().getDefaultWorld());
+                plugin.getLogger().atInfo().log("ETERNIA_STATION_MOTION_PASS");
+                return;
+            }
             if ("wardrobe".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 CompletableFuture.runAsync(() -> com.hexvane.eterniamod.collections.WardrobeSmoke.check(world), world).join();
                 plugin.getLogger().atInfo().log("ETERNIA_WARDROBE_PASS");

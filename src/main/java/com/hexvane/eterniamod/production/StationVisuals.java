@@ -65,22 +65,20 @@ final class StationVisuals {
     /** The Crop Plot's spot for work by hand, a water trough. Found like the Miner's ore face. */
     static final String TROUGH = "Eternia_Station_Trough";
     private final ProductionRuntime runtime;
-    private final Map<UUID, Shown> shown = new ConcurrentHashMap<>();
+    private final Map<World, Map<Station, Shown>> visible = new ConcurrentHashMap<>();
     private final Map<String, Marks> marks = new ConcurrentHashMap<>();
-    private final Map<String, Integer> refreshes = new ConcurrentHashMap<>();
+    private final Map<World, Integer> refreshes = new ConcurrentHashMap<>();
 
     /** Where the used blocks and the rail sit in a station's prefab once it is turned, in blocks from the anchor. */
     record Marks(Vector3i stockpile, Vector3i vein, Vector3i board, Vector3d railFrom, Vector3d railTo) {}
 
     private static final class Shown {
-        Station station;
         Ref<EntityStore> bucket, cart, marker;
         final List<Ref<EntityStore>> heap = new ArrayList<>();
         /** The rope from the headframe down to the bucket, one piece per block, lowest first. */
         final List<Ref<EntityStore>> rope = new ArrayList<>();
         int heapCount = -1, heapTier;
         double clock, sparkle;
-        volatile boolean near;
         // What the slow refresh last saw, for the fast one to glide between: how far into the load the station was,
         // how long a load takes, and when that was read.
         double cycle = 1, cycleAt;
@@ -151,17 +149,22 @@ final class StationVisuals {
 
     /** Any thread: is a player close enough to see this station? Kept from the last refresh. */
     boolean playersNear(Station s) {
-        Shown v = shown.get(s.row.id);
-        return v != null && v.near;
+        var world = com.hypixel.hytale.server.core.universe.Universe.get().getWorld(s.row.world);
+        return world != null && visible.getOrDefault(world,Map.of()).containsKey(s);
+    }
+
+    boolean hasVisible(World world) {
+        return !visible.getOrDefault(world,Map.of()).isEmpty();
     }
 
     // ---- the refresh, a few times a second per housing world ----
 
     void refresh(World world, double seconds) {
-        int count = refreshes.merge(world.getName(), 1, Integer::sum);
+        int count = refreshes.merge(world, 1, Integer::sum);
         if (count % 40 == 1) runtime.reconcile(world);
         var players = List.copyOf(world.getPlayerRefs());
         Store<EntityStore> store = world.getEntityStore().getStore();
+        var nearby = new ArrayList<Station>();
         for (Station s : runtime.stationsInWorld(world.getName())) {
             if (!s.row.placed || !s.located || !world.getName().equals(s.row.world) || s.busy) continue;
             boolean near = false;
@@ -175,14 +178,28 @@ final class StationVisuals {
                         returnToRim(world, store, player, s);
                 }
             }
-            Shown v = shown.computeIfAbsent(s.row.id, id -> new Shown());
-            v.station = s;
-            v.near = near;
-            if (!near) { remove(store, v); s.pulse = false; continue; }
+            if (near) nearby.add(s); else s.pulse = false;
+        }
+        refreshVisible(world,seconds,nearby);
+        ProductionHud.refresh(runtime,world);
+    }
+
+    void refreshVisible(World world, double seconds, List<Station> nearby) {
+        var store = world.getEntityStore().getStore();
+        var previous = visible.getOrDefault(world,Map.of());
+        var next = new java.util.HashMap<Station,Shown>();
+        for (Station s : nearby) {
+            var v = previous.get(s);
+            if (v == null) v = new Shown();
+            next.put(s,v);
             try { animate(world, store, s, v, seconds); }
             catch (RuntimeException failure) { runtime.plugin.getLogger().atWarning().withCause(failure).log("Station visuals failed for %s", s.row.id); }
         }
-        ProductionHud.refresh(runtime, world);
+        if (next.isEmpty()) visible.remove(world);
+        else visible.put(world,Map.copyOf(next));
+        previous.forEach((station,visual) -> {
+            if (!next.containsKey(station)) remove(store,visual);
+        });
     }
 
     // All deep mine tiers have the same open three by three shaft and a floor five blocks below the rim.
@@ -283,9 +300,10 @@ final class StationVisuals {
     /** Moves every station's bucket, rope, cart and hovering good a little, so they glide instead of jumping. */
     void motion(World world) {
         Store<EntityStore> store = world.getEntityStore().getStore();
-        for (Shown v : shown.values()) {
-            Station s = v.station;
-            if (s == null || !v.near || !v.ready || s.busy || !s.row.placed || !s.located || !world.getName().equals(s.row.world)) continue;
+        for (var entry : visible.getOrDefault(world,Map.of()).entrySet()) {
+            Station s = entry.getKey();
+            Shown v = entry.getValue();
+            if (!v.ready || s.busy || !s.row.placed || !s.located || !world.getName().equals(s.row.world)) continue;
             try { motion(store, s, v); }
             catch (RuntimeException failure) { runtime.plugin.getLogger().atWarning().withCause(failure).log("Station motion failed for %s", s.row.id); }
         }
@@ -499,8 +517,18 @@ final class StationVisuals {
     // ---- copies ----
 
     void hide(World world, Station s) {
-        Shown v = shown.remove(s.row.id);
-        if (v != null) remove(world.getEntityStore().getStore(), v);
+        var current = visible.get(world);
+        if (current == null || !current.containsKey(s)) return;
+        var remaining = new java.util.HashMap<>(current);
+        var hidden = remaining.remove(s);
+        if (remaining.isEmpty()) visible.remove(world);
+        else visible.put(world,Map.copyOf(remaining));
+        remove(world.getEntityStore().getStore(),hidden);
+    }
+
+    void unload(World world) {
+        visible.remove(world);
+        refreshes.remove(world);
     }
 
     private static void remove(Store<EntityStore> store, Shown v) {
@@ -552,5 +580,5 @@ final class StationVisuals {
         return store.addEntity(holder, AddReason.SPAWN);
     }
 
-    void close() { shown.clear(); }
+    void close() { visible.clear(); refreshes.clear(); }
 }

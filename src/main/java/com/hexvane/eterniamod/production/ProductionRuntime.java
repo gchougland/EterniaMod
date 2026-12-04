@@ -78,7 +78,7 @@ public final class ProductionRuntime implements AutoCloseable {
             if (universe == null || !running()) return;
             for (String name : motionWorlds) {
                 World world = universe.getWorld(name);
-                if (world != null) motionUpdates.submit(world, world, () -> running() && world.isAlive(),
+                if (world != null && visuals.hasVisible(world)) motionUpdates.submit(world, world, () -> running() && world.isAlive(),
                     () -> { if (world.isInThread()) visuals.motion(world); });
             }
         } catch (RuntimeException failure) {
@@ -318,6 +318,18 @@ public final class ProductionRuntime implements AutoCloseable {
                     moving.add(name);
                     visualUpdates.submit(world, world, () -> running() && world.isAlive(),
                         () -> { if (world.isInThread()) visuals.refresh(world, seconds); });
+                }
+            }
+            // Give the last visitor's world one empty refresh to retire its visible entities.
+            for (String previous : motionWorlds) {
+                if (moving.contains(previous)) continue;
+                var world = universe.getWorld(previous);
+                if (world != null && visuals.hasVisible(world)) {
+                    visualUpdates.submit(world,world,() -> running() && world.isAlive(),
+                        () -> {
+                            if (world.getPlayerRefs().isEmpty()) visuals.refreshVisible(world,seconds,List.of());
+                        });
+                    moving.add(previous);
                 }
             }
             motionWorlds = Set.copyOf(moving);

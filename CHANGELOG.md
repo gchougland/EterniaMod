@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- Mine and crop station animations now clear when the last player leaves the world.
 - Confirming a guild road now saves it in the background and checks that you can still build there.
 - Previewing a guild road now checks plot permissions and prepares the route in the background.
 - Granting or revoking permission for guild roads on your plot now saves in the background.

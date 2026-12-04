@@ -20,6 +20,9 @@ public final class ProductionBootstrap {
         plugin.getEventRegistry().registerGlobal(RemovedPlayerFromWorldEvent.class, ProductionHud::departed);
         plugin.getEventRegistry().registerGlobal(PlayerDisconnectEvent.class, event -> ProductionHud.forget(event.getPlayerRef().getUuid()));
         runtime = new ProductionRuntime(plugin);
+        var visuals = runtime.visuals;
+        plugin.getEventRegistry().registerGlobal(com.hypixel.hytale.server.core.universe.world.events.RemoveWorldEvent.class,
+            event -> { if (!event.isCancelled()) visuals.unload(event.getWorld()); });
         plugin.getLogger().atInfo().log("Eternia production ready (%d professions, %d stations)", runtime.professions.all().size(), runtime.stations().size());
     }
 
