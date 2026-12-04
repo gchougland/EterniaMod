@@ -103,7 +103,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
 
     /**
      * Opens the map on the player's world, centred on them (or on {@code plotId} when given). Returns false when the
-     * world has no hexagon grid. World thread.
+     * map is unavailable or the selected expansion plot no longer exists. World thread.
      */
     static boolean open(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, Mode mode, HousingRules.Scope scope, UUID plotId) {
         if (mode == Mode.SELL) return false;
@@ -113,6 +113,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         if (view == null || component == null) return false;
         ClaimMapGeometry window;
         HexLandView.PlotInfo plot = plotId == null || mode == Mode.PACKED ? null : view.plots().get(plotId);
+        if (mode == Mode.EXPAND && plot == null) return false;
         if (plot != null) {
             var b = plot.cells().bounds();
             window = ClaimMapGeometry.centredOn(view.lattice(), b.x() + b.width() / 2.0, b.z() + b.depth() / 2.0);
