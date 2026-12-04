@@ -4,6 +4,13 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PetMotionTest {
+    @Test void walkingPetsFindReachableFloorBelowOverhangs() {
+        assertEquals(64, PetMotion.groundHeight(64, y -> y == 63 || y == 65));
+        assertEquals(65, PetMotion.groundHeight(64, y -> y == 64));
+        assertEquals(63, PetMotion.groundHeight(64.25, y -> y == 62 || y == 65));
+        assertEquals(1, PetMotion.groundHeight(1, y -> y == 0));
+    }
+
     @Test void residentsStayVisibleToVisitorsNearTheEdgesOfLargeProperties() {
         var bounds = new PetMotion.Bounds(-220, -40, 0, 40);
         assertTrue(bounds.nearViewer(-219, 0));

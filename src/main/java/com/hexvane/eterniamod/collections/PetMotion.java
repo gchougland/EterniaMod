@@ -22,6 +22,15 @@ public final class PetMotion {
             return dx * dx + dz * dz < 96 * 96;
         }
     }
+    /** A supporting block ends one block above its base. Only look as high as the pet can step. */
+    static double groundHeight(double feet, java.util.function.IntPredicate solid) {
+        int highest = (int)Math.floor(feet);
+        for (int y = highest; y >= highest - 6 && y >= 0; y--) {
+            if (solid.test(y)) return y + 1;
+        }
+        return feet;
+    }
+
     /** Walking pets cover ground at a steady pace that rises with distance, so they stroll near the owner and run to catch up. */
     public static Point walk(double x,double z,double targetX,double targetZ,double dt) {
         double dx=targetX-x,dz=targetZ-z,distance=Math.hypot(dx,dz);

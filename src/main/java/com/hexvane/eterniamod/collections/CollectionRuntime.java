@@ -413,12 +413,13 @@ public final class CollectionRuntime implements AutoCloseable {
     }
     /** Standing spot at x,z: the top of the first solid block from a little above y downwards, else y itself. */
     private static Vector3d ground(World world,double x,double z,double y) {
-        int bx=(int)Math.floor(x),bz=(int)Math.floor(z),top=(int)Math.floor(y+1.5);
-        if(ChunkSectionBlockUtil.isChunkInMemory(world,bx,bz))for(int by=top;by>=top-6&&by>0;by--) {
-            var block=ChunkSectionBlockUtil.blockType(world,bx,by,bz);
-            if(block!=null&&block!=BlockType.EMPTY&&block.getMaterial()!=BlockMaterial.Empty)return new Vector3d(x,by+1,z);
-        }
-        return new Vector3d(x,y,z);
+        int bx=(int)Math.floor(x), bz=(int)Math.floor(z);
+        if (!ChunkSectionBlockUtil.isChunkInMemory(world,bx,bz)) return new Vector3d(x,y,z);
+        double feet = PetMotion.groundHeight(y, by -> {
+            var block = ChunkSectionBlockUtil.blockType(world,bx,by,bz);
+            return block!=null && block!=BlockType.EMPTY && block.getMaterial()!=BlockMaterial.Empty;
+        });
+        return new Vector3d(x,feet,z);
     }
     private Vector3d surface(World world,double x,double z,int baseline,double lift) {
         if(!ChunkSectionBlockUtil.isChunkInMemory(world,(int)Math.floor(x),(int)Math.floor(z)))return null;
