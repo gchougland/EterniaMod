@@ -14,8 +14,9 @@ public final class NativeGuildRoadSmoke {
         plugin.getRuntime().welcome(leader, "RoadLeader");
         var guilds = plugin.getServices().guilds();
         guilds.create(leader, "Road Crew", "road-crew");
+        var builder = UUID.randomUUID();
         for (String name : List.of("RoadBuilder", "RoadVisitor")) {
-            var member = UUID.randomUUID();
+            var member = name.equals("RoadBuilder") ? builder : UUID.randomUUID();
             plugin.getRuntime().welcome(member,name);
             guilds.acceptInvite(member,guilds.invite(leader,member));
         }
@@ -31,6 +32,44 @@ public final class NativeGuildRoadSmoke {
                 return new Fixture(property,new Proof(preview.road().id(),NativePlacementTransactions.snapshots(plugin).load(preview.road().before())));
             } catch (Exception failure) { throw new IllegalStateException(failure); }
         });
+        if ("guild-road-removal".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            var service = GuildRoads.service();
+            guilds.assignRole(leader,builder,"architect");
+            var stale = com.hexvane.eterniamod.placement.PropWork.world(world, () ->
+                service.previewRemoval(world,builder,fixture.proof().road()));
+            guilds.assignRole(leader,builder,"member");
+            try {
+                service.submitRemoval(world,stale).join();
+                throw new AssertionError("A revoked architect removed the guild road");
+            } catch (java.util.concurrent.CompletionException expected) {
+                check(expected.getCause().getMessage().contains("permission"),"Unexpected refusal: "+expected.getCause());
+            }
+            var removal = plugin.getServices().store().transaction(tx -> {
+                // Hold the local authority while a player previews and submits the removal.
+                var pending = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                    try {
+                        var preview = service.previewRemoval(world,leader,fixture.proof().road());
+                        var first = service.submitRemoval(world,preview);
+                        check(service.submitRemoval(world,preview).isCompletedExceptionally(),"Duplicate removal was queued");
+                        return first;
+                    } catch (Exception failure) { throw new IllegalStateException(failure); }
+                },world).orTimeout(3,java.util.concurrent.TimeUnit.SECONDS).join();
+                java.util.concurrent.CompletableFuture.runAsync(() ->
+                    check(GuildRoads.protectedColumn(world.getName(),52,10),"Road was released before storage resumed"),world)
+                    .orTimeout(3,java.util.concurrent.TimeUnit.SECONDS).join();
+                check(!pending.isDone(),"Storage delay did not hold the pending removal");
+                return pending;
+            });
+            removal.join();
+            com.hexvane.eterniamod.placement.PropWork.world(world, () -> {
+                check(!GuildRoads.protectedColumn(world.getName(),52,10),"Road protection survived removal");
+                var terrain = fixture.proof().terrain();
+                NativePlacementTransactions.snapshots(plugin).verifyExact(world,terrain,terrain.bounds().origin(),Set.of(),false);
+                return null;
+            });
+            plugin.getLogger().atInfo().log("ETERNIA_MANUAL_ROAD_REMOVAL_PASS");
+            return;
+        }
         plugin.getLogger().atInfo().log("ETERNIA_ROAD_WORKER_BEGIN");
         plugin.getRelocation().packForAdmin(world,fixture.plot());
         com.hexvane.eterniamod.placement.PropWork.world(world, () -> {
