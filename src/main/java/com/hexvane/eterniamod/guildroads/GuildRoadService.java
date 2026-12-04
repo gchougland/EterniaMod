@@ -78,16 +78,34 @@ final class GuildRoadService {
     boolean canManage(UUID actor,UUID guild){return guild!=null&&plugin.getServices().guilds().can(actor,guild,CAPABILITY);}
     HubPlotRecord personalPlot(World world,UUID actor,int x,int z){return EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).listPlots().stream().filter(p->actor.equals(p.getOwnerUuid())&&p.getGuildOwnerUuid()==null&&p.getAttachedGuildUuid()!=null&&p.getFootprint().containsHorizontal(x,z)).findFirst().orElse(null);}
     boolean easement(HubPlotRecord plot){return registry.easement(plot.getPlotId(),plot.getAttachedGuildUuid());}
-    synchronized void setEasement(World world,UUID actor,UUID property,boolean allow)throws IOException{
-        beginEdit();
-        try { changeEasement(world, actor, property, allow); } finally { editing.set(false); }
+    java.util.concurrent.CompletableFuture<Void> submitEasement(World world,UUID actor,UUID property,UUID guild,boolean allow) {
+        return PropWork.submit(actor,property,() -> {
+            setEasement(world,actor,property,guild,allow);
+            return null;
+        });
     }
-    private void changeEasement(World world,UUID actor,UUID property,boolean allow)throws IOException{
-        var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property);
-        if(plot==null||!actor.equals(plot.getOwnerUuid())||plot.getGuildOwnerUuid()!=null||plot.getAttachedGuildUuid()==null||!plot.getAttachedGuildUuid().equals(membership(actor)))throw new IllegalStateException("Only the current attached plot owner can change its road easement");
-        NativePlacementTransactions.requireActive(plugin,plot);
-        if(!allow&&roads().stream().anyMatch(r->r.world().equals(world.getName())&&com.hexvane.eterniamod.housing.PlotAreas.overlaps(plot,r.rectangle())))throw new IllegalStateException("Remove intersecting road segments before revoking this easement");
-        registry.easement(property,plot.getAttachedGuildUuid(),allow);
+    void setEasement(World world,UUID actor,UUID property,UUID guild,boolean allow)throws IOException{
+        beginEdit();
+        try { changeEasement(world, actor, property, guild, allow); } finally { editing.set(false); }
+    }
+    private void changeEasement(World world,UUID actor,UUID property,UUID guild,boolean allow)throws IOException{
+        PropWork.world(world, () -> {
+            var live = EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property);
+            if (live == null || !actor.equals(live.getOwnerUuid()) || live.getGuildOwnerUuid()!=null || !guild.equals(live.getAttachedGuildUuid()))
+                throw new IllegalStateException("Only the current attached plot owner can change its road easement");
+            if (!allow && roads().stream().anyMatch(r -> r.world().equals(world.getName()) && PlotAreas.overlaps(live,r.rectangle())))
+                throw new IllegalStateException("Remove intersecting road segments before revoking this easement");
+            return null;
+        });
+        var services = plugin.getServices();
+        services.batch(() -> {
+            var slot = services.housing().slot(property).orElseThrow();
+            if (!slot.owner().equals(Owner.player(actor)) || !guild.equals(slot.attachedGuild()) || !guild.equals(membership(actor)))
+                throw new IllegalStateException("The plot or your guild membership changed");
+            if (HousingAccess.locked(services,slot.owner(),property)) throw new IllegalStateException("The plot is locked by another operation");
+            return null;
+        });
+        registry.easement(property,guild,allow);
     }
     private boolean canRemoveNow(World world,UUID actor,Road road){
         if(plugin.getServices().guilds().canNow(actor,road.guild(),CAPABILITY))return true;

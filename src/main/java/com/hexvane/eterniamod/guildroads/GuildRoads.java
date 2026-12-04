@@ -40,7 +40,18 @@ public final class GuildRoads {
             if(personal!=null&&personal.getAttachedGuildUuid().equals(guild)){
                 boolean allow=!current.easement(personal);
                 choices.add(new ChoicePage.Choice("Road easement on your plot: "+(allow?"not granted":"granted"),allow?"Grant":"Revoke",(r,s)->ChoicePage.open(r,s,player,allow?"Allow guild roads here?":"Revoke road easement?",allow?"Guild road builders may create checked road segments on this plot. You can remove intersecting segments and revoke this permission later.":"Remove intersecting road segments first. Revoking blocks other guild members from building new roads here.",List.of(new ChoicePage.Choice(allow?"Grant this guild an easement on this property":"Revoke this property's road easement","Confirm",(rr,ss)->{
-                    try{current.setEasement(ss.getExternalData().getWorld(),player.getUuid(),personal.getPlotId(),allow);player.sendMessage(Message.raw(allow?"Guild road easement granted for this plot.":"Road easement revoked."));open(rr,ss,player);}catch(Exception e){error(player,e);}
+                    var worldNow=ss.getExternalData().getWorld();
+                    var page=ss.getComponent(rr,Player.getComponentType()).getPageManager().getCustomPage();
+                    current.submitEasement(worldNow,player.getUuid(),personal.getPlotId(),guild,allow).whenCompleteAsync((ignored,failure)->{
+                        if (!rr.isValid() || !rr.equals(player.getReference())) return;
+                        if (failure != null) {
+                            var cause = failure instanceof CompletionException ? failure.getCause() : failure;
+                            player.sendMessage(Message.raw(cause.getMessage()==null?"Road permission could not be changed.":cause.getMessage()));
+                            return;
+                        }
+                        player.sendMessage(Message.raw(allow?"Guild road easement granted for this plot.":"Road easement revoked."));
+                        if (ss.getComponent(rr,Player.getComponentType()).getPageManager().getCustomPage()==page) open(rr,ss,player);
+                    },worldNow);
                 })))));
             }
             if(manage)for(var style:access.styles())choices.add(new ChoicePage.Choice(style.name()+" · mark your feet as the start","Set start",(r,s)->{

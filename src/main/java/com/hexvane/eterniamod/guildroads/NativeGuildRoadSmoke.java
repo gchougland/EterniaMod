@@ -54,6 +54,34 @@ public final class NativeGuildRoadSmoke {
         });
         if ("guild-road-removal".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
             var service = GuildRoads.service();
+            var memberPlot = com.hexvane.eterniamod.placement.PropWork.world(world, () -> {
+                try {
+                    var manager = com.hexvane.eterniamod.hub.EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+                    com.hexvane.eterniamod.runtime.NativeGuildSmoke.placeHouse(plugin,world,manager.getPlot(fixture.plot()),
+                        leader,"founders_hall",new org.joml.Vector3i(72,1,32));
+                    var property=plugin.getClaims().claim(world,builder,new com.hexvane.eterniamod.housing.PlotRect(100,8,24,24),
+                        0,com.hexvane.eterniamod.housing.HousingRules.Scope.GUILD_MEMBER,false,UUID.randomUUID());
+                    return manager.getPlot(property).snapshot();
+                } catch(Exception failure) { throw new IllegalStateException(failure); }
+            });
+            var consent = plugin.getServices().store().transaction(tx -> {
+                var request = service.submitEasement(world,builder,memberPlot.getPlotId(),guild,true);
+                java.util.concurrent.CompletableFuture.runAsync(() -> check(!service.easement(memberPlot),
+                    "Consent changed before the owner check"),world).orTimeout(3,java.util.concurrent.TimeUnit.SECONDS).join();
+                check(!request.isDone(),"The store delay should hold the grant");
+                return request;
+            });
+            consent.join();
+            check(service.easement(memberPlot),"Owner grant was not saved");
+            try {
+                service.submitEasement(world,leader,memberPlot.getPlotId(),guild,false).join();
+                throw new AssertionError("A guild leader revoked a member's consent");
+            } catch(java.util.concurrent.CompletionException expected) {
+                check(expected.getCause().getMessage().contains("owner"),"Unexpected refusal: "+expected.getCause());
+            }
+            service.submitEasement(world,builder,memberPlot.getPlotId(),guild,false).join();
+            check(!service.easement(memberPlot),"Owner revocation was not saved");
+            plugin.getLogger().atInfo().log("ETERNIA_GUILD_EASEMENT_PASS");
             guilds.assignRole(leader,builder,"architect");
             var stale = com.hexvane.eterniamod.placement.PropWork.world(world, () ->
                 service.previewRemoval(world,builder,fixture.proof().road()));
@@ -88,6 +116,14 @@ public final class NativeGuildRoadSmoke {
                 return null;
             });
             plugin.getLogger().atInfo().log("ETERNIA_MANUAL_ROAD_REMOVAL_PASS");
+            guilds.leave(builder);
+            try {
+                service.submitEasement(world,builder,memberPlot.getPlotId(),guild,true).join();
+                throw new AssertionError("A former member granted their old guild an easement");
+            } catch(java.util.concurrent.CompletionException expected) {
+                check(expected.getCause().getMessage().contains("membership changed"),"Unexpected refusal: "+expected.getCause());
+            }
+            check(!service.easement(memberPlot),"Stale guild consent was saved");
             return;
         }
         plugin.getLogger().atInfo().log("ETERNIA_ROAD_WORKER_BEGIN");
@@ -117,14 +153,14 @@ public final class NativeGuildRoadSmoke {
         service.confirm(world,rebuilt);service.confirm(world,service.previewRemoval(world,leader,rebuilt.road().id()));
         var plot=service.personalPlot(world,member,100,9);check(plot!=null,"Expected fixture member plot");
         expectFailure(()->service.preview(world,leader,new GuildRoadPlanner.Cell(102,8),new GuildRoadPlanner.Cell(105,8),0,"cobblestone"),"A leader cannot build on a member plot without an easement");
-        service.setEasement(world,member,plot.getPlotId(),true);
+        service.setEasement(world,member,plot.getPlotId(),plot.getAttachedGuildUuid(),true);
         var stale=service.preview(world,leader,new GuildRoadPlanner.Cell(102,8),new GuildRoadPlanner.Cell(105,8),0,"cobblestone");
-        service.setEasement(world,member,plot.getPlotId(),false);
+        service.setEasement(world,member,plot.getPlotId(),plot.getAttachedGuildUuid(),false);
         expectFailure(()->service.confirm(world,stale),"Revoked owner consent must invalidate a preview");
-        service.setEasement(world,member,plot.getPlotId(),true);
+        service.setEasement(world,member,plot.getPlotId(),plot.getAttachedGuildUuid(),true);
         var attached=service.preview(world,leader,new GuildRoadPlanner.Cell(102,8),new GuildRoadPlanner.Cell(105,8),0,"cobblestone");
         service.confirm(world,attached);
-        expectFailure(()->service.setEasement(world,member,plot.getPlotId(),false),"An easement cannot strand an existing road");
+        expectFailure(()->service.setEasement(world,member,plot.getPlotId(),plot.getAttachedGuildUuid(),false),"An easement cannot strand an existing road");
         check(GuildRoads.protectedColumn(world.getName(),103,8)&&GuildRoads.protectedColumn(world.getName(),105,8),"Road must protect the selected member plot columns");
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_ROAD_SMOKE_STAGE: root build/remove/rebuild verified; owner consent and stale preview checked; attached road awaits forced pack");
         return new Proof(attached.road().id(),files.load(attached.road().before()));

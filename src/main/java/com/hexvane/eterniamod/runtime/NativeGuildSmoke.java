@@ -19,7 +19,7 @@ import org.bson.BsonDocument;
 import org.joml.Vector3i;
 
 /** Native acceptance fixture only; its caller enforces the isolated, empty local smoke environment. */
-final class NativeGuildSmoke {
+public final class NativeGuildSmoke {
     private NativeGuildSmoke() {}
 
     /** Runs on the world thread after NativeSmoke's personal property exercise. */
@@ -172,7 +172,7 @@ final class NativeGuildSmoke {
             + TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
     }
 
-    private static NativePlacementTransactions.Placed placeHouse(EterniaModPlugin plugin, World world,
+    public static NativePlacementTransactions.Placed placeHouse(EterniaModPlugin plugin, World world,
             HubPlotRecord plot, UUID actor, String catalogId, Vector3i origin) throws Exception {
         var definition = Objects.requireNonNull(plugin.getBuildingCatalog().get(catalogId));
         var prefab = Objects.requireNonNull(PrefabResolveUtil.resolvePrefabBuffer(definition.getPrefabPath()));

@@ -12,7 +12,8 @@ public final class HousingAccess {
         Owner owner=owner(plot);var property=plot.getPlotId();
         return plugin.getServices().batch(()->locked(plugin.getServices(),owner,property));
     }
-    private static boolean locked(EterniaServices services,Owner owner,UUID property){
+    /** Read the slot and journal inside the caller's storage batch. */
+    public static boolean locked(EterniaServices services,Owner owner,UUID property){
         if(owner==null)return true;
         // A plot with no record (local test fixtures, plots older than records) is not locked by it; one with a record is
         // locked while it is not active.
