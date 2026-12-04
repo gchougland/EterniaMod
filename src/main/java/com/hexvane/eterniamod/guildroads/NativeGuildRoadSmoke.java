@@ -13,7 +13,7 @@ public final class NativeGuildRoadSmoke {
         var leader = UUID.randomUUID();
         plugin.getRuntime().welcome(leader, "RoadLeader");
         var guilds = plugin.getServices().guilds();
-        guilds.create(leader, "Road Crew", "road-crew");
+        var guild = guilds.create(leader, "Road Crew", "road-crew").id();
         var builder = UUID.randomUUID();
         for (String name : List.of("RoadBuilder", "RoadVisitor")) {
             var member = name.equals("RoadBuilder") ? builder : UUID.randomUUID();
@@ -21,6 +21,26 @@ public final class NativeGuildRoadSmoke {
             guilds.acceptInvite(member,guilds.invite(leader,member));
         }
         record Fixture(UUID plot, Proof proof) {}
+        if ("guild-road-removal".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            var services = plugin.getServices();
+            var service = GuildRoads.service();
+            services.ownership().grant(new com.hexvane.eterniamod.domain.OwnershipService.GrantRequest(
+                "road-menu-gravel",com.hexvane.eterniamod.domain.Owner.guild(guild),"eternia:path/gravel",
+                com.hexvane.eterniamod.domain.OwnershipService.Kind.UNLOCK,1,null));
+            services.store().transaction(tx -> {
+                java.util.concurrent.CompletableFuture.runAsync(() -> {
+                    var access = service.menuAccess(leader);
+                    check(access.manage() && access.guild().equals(guild),"Guild leader lost the road controls");
+                    check(access.styles().stream().map(style -> style.id()).toList().equals(List.of("cobblestone","gravel")),
+                        "Guild menu did not show the free and unlocked road styles");
+                    check(service.menuAccess(builder).styles().isEmpty(),"A regular member received road building controls");
+                },world).orTimeout(3,java.util.concurrent.TimeUnit.SECONDS).join();
+                return null;
+            });
+            services.ownership().revokeSource("road-menu-gravel");
+            check(service.menuAccess(leader).styles().stream().noneMatch(style -> style.id().equals("gravel")),"Revoked gravel remained visible");
+            plugin.getLogger().atInfo().log("ETERNIA_GUILD_ROAD_MENU_PASS");
+        }
         var fixture = com.hexvane.eterniamod.placement.PropWork.world(world, () -> {
             try {
                 var property = plugin.getClaims().claim(world,leader,new com.hexvane.eterniamod.housing.PlotRect(48,8,48,48),

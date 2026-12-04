@@ -66,6 +66,15 @@ final class GuildRoadService {
     List<PlotRect> roadRects(String world){return protection().byWorld().getOrDefault(world,List.of());}
     private Road find(UUID id){return emergency.containsKey(id)?emergency.get(id):registry.find(id).orElseThrow();}
     UUID membership(UUID actor){return plugin.getServices().guilds().membership(actor).map(GuildService.Membership::guildId).orElse(null);}
+    record MenuAccess(UUID guild, boolean manage, List<CustomizationCatalog.PathStyle> styles) {}
+    MenuAccess menuAccess(UUID actor) {
+        var services = plugin.getServices();
+        var guild = services.guilds().membershipNow(actor).map(GuildService.Membership::guildId).orElse(null);
+        if (guild == null || !services.guilds().canNow(actor,guild,CAPABILITY)) return new MenuAccess(guild,false,List.of());
+        var paths = services.ownership().guildPathsNow(guild);
+        return new MenuAccess(guild,true,catalog.paths().stream()
+            .filter(style -> style.id().equals("cobblestone") || paths.contains("eternia:path/"+style.id())).toList());
+    }
     boolean canManage(UUID actor,UUID guild){return guild!=null&&plugin.getServices().guilds().can(actor,guild,CAPABILITY);}
     HubPlotRecord personalPlot(World world,UUID actor,int x,int z){return EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).listPlots().stream().filter(p->actor.equals(p.getOwnerUuid())&&p.getGuildOwnerUuid()==null&&p.getAttachedGuildUuid()!=null&&p.getFootprint().containsHorizontal(x,z)).findFirst().orElse(null);}
     boolean easement(HubPlotRecord plot){return registry.easement(plot.getPlotId(),plot.getAttachedGuildUuid());}

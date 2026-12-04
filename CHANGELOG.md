@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- Opening Guild roads shows your guild's available road styles without waiting for other players' purchases to finish.
 - Removing a guild road from its preview now saves the change in the background.
 - When a plot packs up, the server saves the removal of its guild roads in the background.
 - Automatic guild plot moves wait until everyone has left the plot.

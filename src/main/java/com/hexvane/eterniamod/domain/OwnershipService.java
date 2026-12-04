@@ -17,12 +17,20 @@ public final class OwnershipService extends DomainSupport {
     public record Grant(String id,Owner owner,String contentId,Kind kind,long quantity,long available,Instant validUntil,boolean revoked) {}
     public record Reservation(String id,Owner owner,String contentId,long quantity,String state) {}
     public Optional<Reservation> findReservation(String id) { return store.transaction(tx->tx.find("quantity_reservation",id).map(OwnershipService::reservation)); }
-    private final java.util.function.Function<String,List<TransactionalStore.Row>> waygates;
+    private final java.util.function.Function<String,List<TransactionalStore.Row>> guildBenefits;
     OwnershipService(com.hexvane.eterniamod.persistence.BatchedStore s,Clock c,Supplier<UUID> i) {
         super(s,c,i);
-        waygates=s.groupCommittedRows("grant",r->GuildBenefitService.WAYGATE.equals(r.value("content"))?r.value("owner"):null);
+        guildBenefits=s.groupCommittedRows("grant",row -> {
+            String owner = row.value("owner"), content = row.value("content");
+            if (GuildBenefitService.WAYGATE.equals(content)) return owner;
+            return content.startsWith("eternia:path/") && owner.startsWith(Owner.Kind.GUILD.name()+":") ? "paths:"+owner : null;
+        });
     }
-    public boolean ownsWaygateNow(Owner owner){return waygates.apply(owner.key()).stream().anyMatch(this::usable);}
+    public boolean ownsWaygateNow(Owner owner){return guildBenefits.apply(owner.key()).stream().anyMatch(this::usable);}
+    public Set<String> guildPathsNow(UUID guild) {
+        return guildBenefits.apply("paths:"+Owner.guild(guild).key()).stream().filter(this::usable)
+            .map(row -> row.value("content")).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
     public Grant grant(GrantRequest request) { return store.transaction(tx->grantIn(tx,request)); }
     /** Fetch existing receipts and grants together, then apply the usual receipt and ownership checks. */
     public void grantAll(List<GrantRequest> requests) {
