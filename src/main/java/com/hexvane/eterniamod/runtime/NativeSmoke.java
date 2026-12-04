@@ -55,10 +55,45 @@ public final class NativeSmoke {
             });
         });
     }
+    private static void checkPlayerCommands() {
+        var commands = com.hypixel.hytale.server.core.command.system.CommandManager.get().getCommandRegistration();
+        String basic = "hytale:Adventurer";
+        var permissions = com.hypixel.hytale.server.core.permissions.PermissionsModule.get();
+        UUID newcomer = UUID.randomUUID();
+        if (!permissions.getGroupsForUser(newcomer).equals(Set.of(basic)))
+            throw new AssertionError("Unexpected local default groups for a new player");
+        for (var entry : com.hexvane.eterniamod.socialui.CommandCatalog.ENTRIES) {
+            var command = Objects.requireNonNull(commands.get(entry.path().getFirst()), entry.typed());
+            var grants = command.getPermissionGroupsRecursive().getOrDefault(basic, Set.of());
+            for (int i = 0; i < entry.path().size(); i++) {
+                if (i > 0) command = Objects.requireNonNull(command.getSubCommand(entry.path().get(i)), entry.typed());
+                if (command.getPermission() != null && (!grants.contains(command.getPermission())
+                    || !permissions.hasPermission(newcomer, command.getPermission())))
+                    throw new AssertionError("Missing Adventurer permission for " + entry.typed() + " at " + command.getPermission());
+            }
+        }
+        var root = commands.get("eternia");
+        var grants = root.getPermissionGroupsRecursive();
+        var probe = root.getSubCommand("chat").getSubCommand("probe");
+        var diagnostics = new ArrayList<>(probe.getSubCommands().values());
+        diagnostics.add(probe);
+        for (var diagnostic : diagnostics) {
+            String permission = Objects.requireNonNull(diagnostic.getPermission());
+            if (permissions.hasPermission(newcomer, permission) || grants.get(basic).contains(permission)
+                || !grants.get("hytale:WorldEditor").contains(permission))
+                throw new AssertionError("Unexpected diagnostic permission assignment: " + permission);
+        }
+    }
+
     private static void run(EterniaModPlugin plugin) {
         long started=System.nanoTime();
         try {
             com.hexvane.eterniamod.ui.NativeUiSmoke.validate();
+            if ("player-commands".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                checkPlayerCommands();
+                plugin.getLogger().atInfo().log("ETERNIA_PLAYER_COMMANDS_PASS");
+                return;
+            }
             NativeRetainedPropSmoke.run(plugin);
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_UI_PASS: Citadel native UI commands, pagination and full action-label widths validated");
             for(String suffix:List.of("","_Soft","_Faint")){

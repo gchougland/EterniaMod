@@ -33,6 +33,7 @@ final class ChatKeyProbe extends AbstractPlayerCommand {
 
     ChatKeyProbe() {
         super("probe", "eternia_chat.command.help");
+        setPermissionGroups("hytale:WorldEditor");
         addSubCommand(new Mode("on", false, true));
         addSubCommand(new Mode("hide", true, true));
         addSubCommand(new Mode("off", false, false));

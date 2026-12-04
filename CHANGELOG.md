@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- Chat debugging commands are now limited to staff with world editing access.
 - Walking pets can follow clear floors beneath low overhangs.
 - In the local playground, mining ordinary blocks now skips a check used only for discovery caches.
 - Full size Crown Store pictures and season banners now load when you view them, leaving more room for other menu artwork.
