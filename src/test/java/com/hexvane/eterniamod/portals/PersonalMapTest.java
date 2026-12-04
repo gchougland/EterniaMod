@@ -19,6 +19,34 @@ class PersonalMapTest {
         assertTrue(PortalIndex.visible(List.of(), "Orbis").isEmpty());
     }
 
+    @Test void portalReadsAreCoalescedPerSessionAndBackOffOnFailure() {
+        var reads = new ArrayList<java.util.concurrent.CompletableFuture<List<PortalService.Portal>>>();
+        var clock = new AtomicLong(1000);
+        var index = new PortalIndex(null, id -> {
+            var result = new java.util.concurrent.CompletableFuture<List<PortalService.Portal>>();
+            reads.add(result);
+            return result;
+        }, clock::get);
+        UUID player = UUID.randomUUID(), other = UUID.randomUUID();
+        for (int i = 0; i < 100; i++) {
+            assertTrue(index.inWorld(player, "Hub").isEmpty());
+            assertTrue(index.inWorld(other, "Hub").isEmpty());
+        }
+        assertEquals(2, reads.size());
+        index.forget(player);
+        index.inWorld(player, "Hub");
+        var fresh = portal("Hub", 3);
+        reads.get(2).complete(List.of(fresh));
+        reads.get(0).complete(List.of(portal("Hub", 1)));
+        assertEquals(List.of(fresh), index.inWorld(player, "Hub"));
+        reads.get(1).completeExceptionally(new IllegalStateException("Storage unavailable"));
+        for (int i = 0; i < 100; i++) index.inWorld(other, "Hub");
+        assertEquals(3, reads.size());
+        clock.addAndGet(5000);
+        index.inWorld(other, "Hub");
+        assertEquals(4, reads.size());
+    }
+
     @Test void sharedMarkersShowToTheirMakerOnly() {
         UUID me = UUID.randomUUID(), them = UUID.randomUUID();
         assertTrue(PersonalMapMarkers.sharedVisibleTo(me, me));

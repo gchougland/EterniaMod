@@ -4,34 +4,83 @@ import com.hexvane.eterniamod.domain.EterniaServices;
 import com.hexvane.eterniamod.domain.PortalService;
 import com.hexvane.eterniamod.socialui.SocialUiBootstrap;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import com.hexvane.eterniamod.runtime.WorkerPools;
+import java.util.concurrent.*;
+import java.util.function.Function;
+import java.util.function.LongSupplier;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Each online player's usable portals, kept in memory for the world map, which asks for markers per player many
  * times a second on the world thread. Reads never touch the store: a missing or out of date list is loaded on the
- * menu executor and the map shows the previous list meanwhile. Any portal change bumps one version so every list
+ * portal worker and the map shows the previous list meanwhile. Any portal change bumps one version so every list
  * reloads on its next read (portal changes are rare; a whole-list reload is one row and a batched lookup).
  */
 public final class PortalIndex {
     private static final long MAX_AGE_MILLIS = 60_000;
-    private record Entry(List<PortalService.Portal> portals, long version, long loadedAt) {}
+    private static final long RETRY_MILLIS = 5_000;
+    private static final WorkerPools.Key<ExecutorService> workers = new WorkerPools.Key<>(
+        "PortalMarkers", WorkerPools.Phase.STORAGE, () -> new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
+        new ArrayBlockingQueue<>(64), Thread.ofPlatform().daemon().name("Eternia-portal-markers-", 0).factory()));
+
+    private static final class Viewer {
+        List<PortalService.Portal> portals = List.of();
+        long version = -1;
+        long loadedAt;
+        long retryAt;
+        boolean loading;
+    }
 
     private final EterniaServices services;
-    private final Map<UUID, Entry> lists = new ConcurrentHashMap<>();
-    private final Set<UUID> loading = ConcurrentHashMap.newKeySet();
+    private final Function<UUID, CompletableFuture<List<PortalService.Portal>>> lookup;
+    private final LongSupplier clock;
+    private final Map<UUID, Viewer> lists = new ConcurrentHashMap<>();
     private final AtomicLong version = new AtomicLong();
     /** Who owns each pad, for the break guard. Filled at start and kept as pads come and go. */
     private final Map<String, Optional<UUID>> owners = new ConcurrentHashMap<>();
 
-    PortalIndex(EterniaServices services) { this.services = services; }
+    PortalIndex(EterniaServices services) {
+        this(services, player -> CompletableFuture.supplyAsync(() -> services.portals().known(player), workers.get()),
+            System::currentTimeMillis);
+    }
+
+    PortalIndex(EterniaServices services, Function<UUID, CompletableFuture<List<PortalService.Portal>>> lookup,
+                LongSupplier clock) {
+        this.services = services;
+        this.lookup = lookup;
+        this.clock = clock;
+    }
 
     /** The player's usable portals in {@code world}, as last loaded. Starts a reload when out of date. */
     public List<PortalService.Portal> inWorld(UUID player, String world) {
-        var entry = lists.get(player);
-        long now = System.currentTimeMillis();
-        if (entry == null || entry.version < version.get() || now - entry.loadedAt > MAX_AGE_MILLIS) reload(player);
-        return entry == null ? List.of() : visible(entry.portals, world);
+        Viewer viewer = lists.computeIfAbsent(player, unused -> new Viewer());
+        synchronized (viewer) {
+            long now = clock.getAsLong();
+            long requested = version.get();
+            if (!viewer.loading && now >= viewer.retryAt &&
+                (viewer.version != requested || now - viewer.loadedAt >= MAX_AGE_MILLIS)) {
+                viewer.loading = true;
+                try {
+                    lookup.apply(player).whenComplete((portals, error) -> {
+                        // A reconnect gets a new Viewer. Late results can only update the detached one.
+                        synchronized (viewer) {
+                            viewer.loading = false;
+                            if (error == null) {
+                                viewer.portals = portals;
+                                viewer.version = requested;
+                                viewer.loadedAt = clock.getAsLong();
+                            } else {
+                                viewer.retryAt = clock.getAsLong() + RETRY_MILLIS;
+                            }
+                        }
+                    });
+                } catch (RejectedExecutionException full) {
+                    viewer.loading = false;
+                    viewer.retryAt = now + RETRY_MILLIS;
+                }
+            }
+            return visible(viewer.portals, world);
+        }
     }
 
     /** Which of a player's portals belong on the map of {@code world}. */
@@ -58,14 +107,5 @@ public final class PortalIndex {
         });
     }
 
-    public void forget(UUID player) { lists.remove(player); loading.remove(player); }
-
-    private void reload(UUID player) {
-        if (!loading.add(player)) return;
-        long asked = version.get();
-        SocialUiBootstrap.supply(services, () -> services.portals().known(player)).whenComplete((portals, error) -> {
-            loading.remove(player);
-            if (error == null) lists.put(player, new Entry(portals, asked, System.currentTimeMillis()));
-        });
-    }
+    public void forget(UUID player) { lists.remove(player); }
 }
