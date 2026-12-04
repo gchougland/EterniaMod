@@ -59,7 +59,21 @@ public final class GuildRoads {
             }));
             Start marked=starts.get(player.getUuid());
             if(manage&&marked!=null&&marked.guild().equals(guild)&&marked.world().equals(world)&&Instant.now().isBefore(marked.expires()))choices.add(new ChoicePage.Choice("From "+marked.cell().x()+", "+marked.cell().z()+" to your current feet","Preview road",(r,s)->{
-                try{if(!s.getExternalData().getWorld().getName().equals(marked.world())||Instant.now().isAfter(marked.expires()))throw new IllegalStateException("Road start expired or belongs to another world");var p=s.getComponent(r,TransformComponent.getComponentType()).getPosition();if((int)Math.floor(p.y)-1!=marked.ground())throw new IllegalStateException("Both endpoints must be at the same ground height");var preview=current.preview(s.getExternalData().getWorld(),player.getUuid(),marked.cell(),new GuildRoadPlanner.Cell((int)Math.floor(p.x),(int)Math.floor(p.z)),marked.ground(),marked.style());s.getComponent(r,Player.getComponentType()).getPageManager().openCustomPage(r,s,new GuildRoadPreviewPage(player,preview));}catch(Exception e){error(player,e);}
+                try{if(!s.getExternalData().getWorld().getName().equals(marked.world())||Instant.now().isAfter(marked.expires()))throw new IllegalStateException("Road start expired or belongs to another world");var p=s.getComponent(r,TransformComponent.getComponentType()).getPosition();if((int)Math.floor(p.y)-1!=marked.ground())throw new IllegalStateException("Both endpoints must be at the same ground height");
+                    ChoicePage.open(r,s,player,"Guild road preview","Checking your route…",
+                        List.of(new ChoicePage.Choice("Return to guild roads","Cancel",(rr,ss)->open(rr,ss,player))));
+                    var page=s.getComponent(r,Player.getComponentType()).getPageManager().getCustomPage();
+                    current.submitPreview(nativeWorld,player.getUuid(),guild,marked.cell(),new GuildRoadPlanner.Cell((int)Math.floor(p.x),(int)Math.floor(p.z)),marked.ground(),marked.style()).whenCompleteAsync((preview,failure)->{
+                        if (!r.isValid() || !r.equals(player.getReference()) || starts.get(player.getUuid())!=marked) return;
+                        var pages=s.getComponent(r,Player.getComponentType()).getPageManager();
+                        if (pages.getCustomPage()!=page) return;
+                        if (failure!=null) {
+                            open(r,s,player);
+                            var cause=failure instanceof CompletionException ? failure.getCause() : failure;
+                            player.sendMessage(Message.raw(cause.getMessage()==null?"The road preview could not open.":cause.getMessage()));
+                        } else pages.openCustomPage(r,s,new GuildRoadPreviewPage(player,preview));
+                    },nativeWorld);
+                }catch(Exception e){error(player,e);}
             }));
             for(var road:current.roads())if(road.world().equals(world)&&(manage&&road.guild().equals(guild)||personal!=null&&road.guild().equals(personal.getAttachedGuildUuid())&&com.hexvane.eterniamod.housing.PlotAreas.overlaps(personal,road.rectangle())))choices.add(new ChoicePage.Choice("Road at "+road.rectangle().x()+", "+road.rectangle().z()+" · "+road.rectangle().area()+" blocks · "+road.state(),road.state()==GuildRoadRegistry.State.ACTIVE?"Remove":"Recover",(r,s)->{
                 try{var preview=current.previewRemoval(s.getExternalData().getWorld(),player.getUuid(),road.id());s.getComponent(r,Player.getComponentType()).getPageManager().openCustomPage(r,s,new GuildRoadPreviewPage(player,preview));}catch(Exception e){error(player,e);}

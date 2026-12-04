@@ -41,15 +41,26 @@ public final class NativeGuildRoadSmoke {
             check(service.menuAccess(leader).styles().stream().noneMatch(style -> style.id().equals("gravel")),"Revoked gravel remained visible");
             plugin.getLogger().atInfo().log("ETERNIA_GUILD_ROAD_MENU_PASS");
         }
+        var propertyId = com.hexvane.eterniamod.placement.PropWork.world(world, () -> {
+            try {
+                return plugin.getClaims().claim(world,leader,new com.hexvane.eterniamod.housing.PlotRect(48,8,48,48),
+                    0,com.hexvane.eterniamod.housing.HousingRules.Scope.GUILD_ROOT,false,UUID.randomUUID());
+            } catch (Exception failure) { throw new IllegalStateException(failure); }
+        });
+        var roadService = GuildRoads.service();
+        var ready = plugin.getServices().store().transaction(tx -> {
+            var pending = java.util.concurrent.CompletableFuture.supplyAsync(() -> roadService.submitPreview(world,leader,guild,
+                new GuildRoadPlanner.Cell(50,10),new GuildRoadPlanner.Cell(55,10),0,"cobblestone"),world)
+                .orTimeout(3,java.util.concurrent.TimeUnit.SECONDS).join();
+            java.util.concurrent.CompletableFuture.runAsync(() -> check(!pending.isDone(),"Preview bypassed delayed storage"),world)
+                .orTimeout(3,java.util.concurrent.TimeUnit.SECONDS).join();
+            return pending;
+        }).join();
         var fixture = com.hexvane.eterniamod.placement.PropWork.world(world, () -> {
             try {
-                var property = plugin.getClaims().claim(world,leader,new com.hexvane.eterniamod.housing.PlotRect(48,8,48,48),
-                    0,com.hexvane.eterniamod.housing.HousingRules.Scope.GUILD_ROOT,false,UUID.randomUUID());
-                var service = GuildRoads.service();
-                var preview = service.preview(world,leader,new GuildRoadPlanner.Cell(50,10),new GuildRoadPlanner.Cell(55,10),0,"cobblestone");
-                service.confirm(world,preview);
+                roadService.confirm(world,ready);
                 check(GuildRoads.protectedColumn(world.getName(),52,10),"Road was never placed");
-                return new Fixture(property,new Proof(preview.road().id(),NativePlacementTransactions.snapshots(plugin).load(preview.road().before())));
+                return new Fixture(propertyId,new Proof(ready.road().id(),NativePlacementTransactions.snapshots(plugin).load(ready.road().before())));
             } catch (Exception failure) { throw new IllegalStateException(failure); }
         });
         if ("guild-road-removal".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
