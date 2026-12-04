@@ -15,21 +15,38 @@ public final class JournalService extends DomainSupport {
     private static boolean blocksHousing(String state){return !state.equals("COMPLETED")&&!state.equals("CANCELLED")&&!state.equals("PACKED");}
     JournalService(TransactionalStore s,Clock c,Supplier<UUID> i) { super(s,c,i); }
     private MemoryTable operations;
-    private record Unfinished(List<TransactionalStore.Row> source,Set<Owner> owners) {}
-    private volatile Unfinished unfinishedOwners=new Unfinished(null,Set.of());
+    private record Unfinished(List<TransactionalStore.Row> source,Map<Owner,String> firstLocks, Set<Owner> multipleLocks) {}
+    private volatile Unfinished unfinishedOwners=new Unfinished(null,Map.of(),Set.of());
     /** Keeps the operations in memory for checks that must answer on a world thread. Called once while the services start. */
     void keepInMemory(com.hexvane.eterniamod.persistence.BatchedStore batched){operations=new MemoryTable(batched,"operation");}
     /** Whether the owner has an operation that blocks housing, from the committed operations kept in memory: no storage, any
      * thread. The owner set is rebuilt only after a commit changes an operation. */
     public boolean hasHousingLockNow(Owner owner){
         if(operations==null)return unfinished().stream().anyMatch(op->op.owner().equals(owner)&&op.blocksHousing());
-        var rows=operations.rows();var cached=unfinishedOwners;
-        if(cached.source()!=rows){
-            var owners=new HashSet<Owner>();
-            for(var r:rows)if(blocksHousing(r.value("state"))){try{owners.add(Owner.parse(r.value("owner")));}catch(RuntimeException unreadable){/* skipped, as unfinished() would fail on it too */}}
-            cached=new Unfinished(rows,Set.copyOf(owners));unfinishedOwners=cached;
+        return housingLocks().firstLocks().containsKey(owner);
+    }
+    private Unfinished housingLocks() {
+        var rows=operations.rows();
+        var cached=unfinishedOwners;
+        if (cached.source()==rows) return cached;
+        var first=new HashMap<Owner,String>();
+        var multiple=new HashSet<Owner>();
+        for (var row : rows) {
+            if (!blocksHousing(row.value("state"))) continue;
+            Owner owner;
+            try { owner=Owner.parse(row.value("owner")); }
+            catch (RuntimeException invalidOwner) { continue; }
+            if (first.putIfAbsent(owner,row.key())!=null) multiple.add(owner);
         }
-        return cached.owners().contains(owner);
+        cached=new Unfinished(rows,Map.copyOf(first),Set.copyOf(multiple));
+        unfinishedOwners=cached;
+        return cached;
+    }
+    /** A prepared edit holds its own lock while checking for competing housing operations. */
+    public boolean hasOtherHousingLockNow(Owner owner, UUID operation) {
+        var locks=housingLocks();
+        var first=locks.firstLocks().get(owner);
+        return first!=null && (!operation.toString().equals(first) || locks.multipleLocks().contains(owner));
     }
     /** Personal plots with a committed interrupted pickup. Used to schedule recovery when Home opens. */
     public Set<UUID> pickupPlotsNow(Owner owner) {

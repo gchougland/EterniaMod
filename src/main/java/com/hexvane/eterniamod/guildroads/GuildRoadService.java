@@ -134,7 +134,9 @@ final class GuildRoadService {
         UUID guild=guild(actor);var root=root(world,guild,true);
         var style=styles(guild).stream().filter(s->s.id().equals(styleId)).findFirst().orElseThrow(()->new IllegalStateException("Road style is unavailable"));plainBlock(style.blockId());
         var route=validateRoute(world,guild,actor,start,end,groundY,null);var rect=GuildRoadPlanner.rectangle(route);var bounds=bounds(rect,groundY);
-        var beforeDoc=PropWork.world(world, () -> files().capture(world,bounds,Set.of(),false,false));requireGround(beforeDoc,route.size());
+        java.util.function.Supplier<BsonDocument> capture=() -> files().capture(world,bounds,Set.of(),false,false);
+        var beforeDoc=world.isInThread() ? capture.get() : com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,capture);
+        requireGround(beforeDoc,route.size());
         var afterDoc=beforeDoc.clone();for(var value:afterDoc.getArray("blocks"))value.asDocument().put("name",new BsonString(style.blockId()));
         UUID operation=UUID.randomUUID();var before=files().save(operation+"-road-before.json",bounds,beforeDoc);var after=files().save(operation+"-road-after.json",bounds,afterDoc);
         return new Preview(actor,new Road(UUID.randomUUID(),guild,root.getPlotId(),world.getName(),rect,groundY,style.blockId(),before.file(),after.file(),operation,State.ADDING),false,Instant.now().plusSeconds(90));
@@ -143,26 +145,80 @@ final class GuildRoadService {
         var road=find(id);if(!canRemoveNow(world,actor,road)||!road.world().equals(world.getName())||road.state()==State.REMOVED)throw new IllegalStateException("Guild road permission or ownership of an intersected attached plot is required");
         return new Preview(actor,road,true,Instant.now().plusSeconds(90));
     }
-    synchronized void confirm(World world,Preview preview)throws Exception{
+    void confirm(World world,Preview preview)throws Exception{
         beginEdit();
         try { applyPreview(world, preview); } finally { editing.set(false); }
     }
     private void applyPreview(World world,Preview preview)throws Exception{
-        world.getEntityStore().getStore().assertThread();if(Instant.now().isAfter(preview.expires())||!world.getName().equals(preview.road().world()))throw new IllegalStateException("Road preview expired or belongs to another world");
+        if(Instant.now().isAfter(preview.expires())||!world.getName().equals(preview.road().world()))throw new IllegalStateException("Road preview expired or belongs to another world");
         var road=preview.road();
         if(preview.remove()){
             confirmRemoval(world,preview);return;
         }
-        if(!guild(preview.actor()).equals(road.guild()))throw new IllegalStateException("Your guild changed");root(world,road.guild(),true);plainBlock(road.blockId());
-        if(catalog.paths().stream().filter(s->s.blockId().equals(road.blockId())).noneMatch(s->styles(road.guild()).contains(s)))throw new IllegalStateException("Road style ownership changed");
-        validateRoute(world,road.guild(),preview.actor(),start(road),end(road),road.groundY(),null);
-        var before=files().load(road.before());requireSame(files().capture(world,before.bounds(),Set.of(),false,false),before.document());
-        var journal=plugin.getServices().journal();var op=prepare(road,"GUILD_ROAD_ADD");
-        try{
-            registry.put(road);var after=files().load(road.after());
-            scoped(world,road,()->{files().apply(world,after,after.bounds().origin());files().verify(world,after,after.bounds().origin(),Set.of(),false);NativePlacementTransactions.flush(world,after.bounds());return null;});
-            op=journal.advance(op.id(),op.revision(),JournalService.State.WORLD_APPLIED);registry.put(road.state(State.ACTIVE,op.id()));journal.advance(op.id(),op.revision(),JournalService.State.COMPLETED);
-        }catch(Throwable failure){retainRecovery(road,op.id(),failure);throw new IllegalStateException("Road operation needs recovery. Its snapshots and protected columns are retained.",failure);}
+        var services = plugin.getServices();
+        if (!guild(preview.actor()).equals(road.guild()) || !root(world,road.guild(),true).getPlotId().equals(road.rootProperty()))
+            throw new IllegalStateException("Your guild estate changed.");
+        plainBlock(road.blockId());
+        if (styles(road.guild()).stream().noneMatch(s -> s.blockId().equals(road.blockId())))
+            throw new IllegalStateException("Road style ownership changed");
+        var plotsRevision = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getRevision());
+        var instancesRevision = services.provenance().instancesVersion();
+        var route = validateRoute(world,road.guild(),preview.actor(),start(road),end(road),road.groundY(),null);
+        var before = files().load(road.before());
+        var after = files().load(road.after());
+        var journal = services.journal();
+        var op = prepare(road,"GUILD_ROAD_ADD");
+        var touched = new java.util.concurrent.atomic.AtomicBoolean();
+        try {
+            registry.put(road);
+            PropWork.world(world, () -> {
+                var plots = EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+                var access = menuAccess(preview.actor());
+                if (Instant.now().isAfter(preview.expires()) || plots.getRevision()!=plotsRevision
+                        || services.provenance().instancesVersion()!=instancesRevision || !road.guild().equals(access.guild())
+                        || access.styles().stream().noneMatch(style -> style.blockId().equals(road.blockId())))
+                    throw new IllegalStateException("The road or your building permission changed. Preview it again.");
+                var properties = new HashSet<>(intersecting(world,road));
+                properties.add(road.rootProperty());
+                for (var id : properties) {
+                    var slot = services.housing().slotNow(id).orElseThrow();
+                    var owner = HousingAccess.owner(plots.getPlot(id));
+                    if (!slot.owner().equals(owner) || slot.state()!=HousingService.State.ACTIVE
+                            || (owner.kind()==Owner.Kind.GUILD ? !owner.equals(Owner.guild(road.guild()))
+                                : !road.guild().equals(slot.attachedGuild()) || services.guilds().membershipNow(owner.id())
+                                    .filter(m -> m.guildId().equals(road.guild())).isEmpty()
+                                    || !preview.actor().equals(owner.id()) && !registry.easement(id,road.guild())))
+                        throw new IllegalStateException("A plot on the road changed. Preview it again.");
+                    if (owner.kind()==Owner.Kind.GUILD ? journal.hasOtherHousingLockNow(owner,road.operation()) : journal.hasHousingLockNow(owner))
+                        throw new IllegalStateException("A plot on the road is busy. Preview it again.");
+                }
+                requireClearTerrain(world,route,road.groundY());
+                try { return scoped(world,road,() -> {
+                    requireSame(files().capture(world,before.bounds(),Set.of(),false,false),before.document());
+                    touched.set(true);
+                    files().apply(world,after,after.bounds().origin());
+                    files().verify(world,after,after.bounds().origin(),Set.of(),false);
+                    return null;
+                }); } catch(RuntimeException failure) { throw failure; } catch(Exception failure) { throw new IllegalStateException("Could not build the road",failure); }
+            });
+            NativePlacementTransactions.flush(world,after.bounds());
+            op=journal.advance(op.id(),op.revision(),JournalService.State.WORLD_APPLIED);
+            registry.put(road.state(State.ACTIVE,op.id()));
+            journal.advance(op.id(),op.revision(),JournalService.State.COMPLETED);
+        } catch(Throwable failure) {
+            if (!touched.get()) {
+                try {
+                    registry.put(road.state(State.REMOVED,op.id()));
+                    journal.advance(op.id(),op.revision(),JournalService.State.CANCELLED);
+                } catch(Throwable cleanup) {
+                    failure.addSuppressed(cleanup);
+                    retainRecovery(road,op.id(),failure);
+                }
+                throw failure;
+            }
+            retainRecovery(road,op.id(),failure);
+            throw new IllegalStateException("Road operation needs recovery. Its snapshots and protected columns are retained.",failure);
+        }
     }
     /** Complete intersecting segments are returned to terrain before any plot baseline is compared. */
     void beforePack(World world,HubPlotRecord plot)throws Exception{
@@ -187,11 +243,10 @@ final class GuildRoadService {
         }
         return Set.copyOf(ids);
     }
-    java.util.concurrent.CompletableFuture<Void> submitRemoval(World world, Preview preview) {
+    java.util.concurrent.CompletableFuture<Void> submitConfirmation(World world, Preview preview) {
         return PropWork.submit(preview.actor(),preview.road().rootProperty(), () -> {
-            beginEdit();
-            try { confirmRemoval(world,preview); return null; }
-            finally { editing.set(false); }
+            confirm(world,preview);
+            return null;
         });
     }
     private void confirmRemoval(World world, Preview preview) throws Exception {
@@ -268,9 +323,12 @@ final class GuildRoadService {
         }
         var route=GuildRoadPlanner.route(start,end,zone,forbidden,structures);
         return PropWork.world(world, () -> {
-            for(var cell:route){if(!naturalGround(world,cell.x(),y,cell.z())||!empty(world,cell.x(),y+1,cell.z())||!empty(world,cell.x(),y+2,cell.z()))throw new IllegalStateException("Roads need level natural ground with two clear, dry blocks above every cell");}
+            requireClearTerrain(world,route,y);
             return route;
         });
+    }
+    private static void requireClearTerrain(World world,List<GuildRoadPlanner.Cell> route,int y) {
+        for(var cell:route){if(!naturalGround(world,cell.x(),y,cell.z())||!empty(world,cell.x(),y+1,cell.z())||!empty(world,cell.x(),y+2,cell.z()))throw new IllegalStateException("Roads need level natural ground with two clear, dry blocks above every cell");}
     }
     private void publicClear(World world,PlotRect rect){var plan=plugin.getInfrastructure().world(world.getName()).orElseThrow();if(plan.roads().stream().anyMatch(r->r.overlaps(rect))||plan.portals().stream().anyMatch(r->r.overlaps(rect)))throw new IllegalStateException("Public infrastructure now overlaps this road; operator review is required");}
     private <T>T scoped(World world,Road road,java.util.concurrent.Callable<T> action)throws Exception{

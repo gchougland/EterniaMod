@@ -48,7 +48,7 @@ public final class NativeGuildRoadSmoke {
             } catch (Exception failure) { throw new IllegalStateException(failure); }
         });
         var roadService = GuildRoads.service();
-        var ready = plugin.getServices().store().transaction(tx -> {
+        var changed = plugin.getServices().store().transaction(tx -> {
             var pending = java.util.concurrent.CompletableFuture.supplyAsync(() -> roadService.submitPreview(world,leader,guild,
                 new GuildRoadPlanner.Cell(50,10),new GuildRoadPlanner.Cell(55,10),0,"cobblestone"),world)
                 .orTimeout(3,java.util.concurrent.TimeUnit.SECONDS).join();
@@ -56,9 +56,45 @@ public final class NativeGuildRoadSmoke {
                 .orTimeout(3,java.util.concurrent.TimeUnit.SECONDS).join();
             return pending;
         }).join();
+        guilds.assignRole(leader,builder,"architect");
+        var obsolete = roadService.submitPreview(world,builder,guild,new GuildRoadPlanner.Cell(50,10),new GuildRoadPlanner.Cell(55,10),0,"cobblestone").join();
+        guilds.assignRole(leader,builder,"member");
+        try {
+            roadService.submitConfirmation(world,obsolete).join();
+            throw new AssertionError("Revoked builder placed a road");
+        } catch (java.util.concurrent.CompletionException expected) {
+            check(expected.getCause().getMessage().contains("permission"),"Unexpected rejection: "+expected.getCause());
+        }
+        var original = com.hexvane.eterniamod.placement.PropWork.world(world, () -> {
+            var block = com.hexvane.eterniamod.world.ChunkSectionBlockUtil.blockType(world,52,0,10);
+            String other = block.getId().equals("Rock_Stone") ? "Soil_Dirt" : "Rock_Stone";
+            check(com.hexvane.eterniamod.world.ChunkSectionBlockUtil.setBlock(world,52,0,10,
+                com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType.getAssetMap().getAsset(other),0),"Could not alter road terrain");
+            return block;
+        });
+        try {
+            roadService.submitConfirmation(world,changed).join();
+            throw new AssertionError("Road overwrote changed ground");
+        } catch (java.util.concurrent.CompletionException expected) {
+            check(!GuildRoads.protectedColumn(world.getName(),52,10),"Rejected road kept its protection");
+            check(plugin.getServices().journal().find(changed.road().operation()).orElseThrow().state()
+                ==com.hexvane.eterniamod.domain.JournalService.State.CANCELLED,"Rejected road kept its journal lock");
+        }
+        com.hexvane.eterniamod.placement.PropWork.world(world, () -> {
+            check(com.hexvane.eterniamod.world.ChunkSectionBlockUtil.blockType(world,52,0,10)!=original,"Changed terrain was overwritten");
+            return com.hexvane.eterniamod.world.ChunkSectionBlockUtil.setBlock(world,52,0,10,original,0);
+        });
+        var ready = roadService.submitPreview(world,leader,guild,new GuildRoadPlanner.Cell(50,10),new GuildRoadPlanner.Cell(55,10),0,"cobblestone").join();
+        plugin.getServices().store().transaction(tx -> {
+            var pending = java.util.concurrent.CompletableFuture.supplyAsync(() -> roadService.submitConfirmation(world,ready),world)
+                .orTimeout(3,java.util.concurrent.TimeUnit.SECONDS).join();
+            java.util.concurrent.CompletableFuture.runAsync(() -> {
+                check(!pending.isDone() && !GuildRoads.protectedColumn(world.getName(),52,10),"Road built before storage resumed");
+            },world).orTimeout(3,java.util.concurrent.TimeUnit.SECONDS).join();
+            return pending;
+        }).join();
         var fixture = com.hexvane.eterniamod.placement.PropWork.world(world, () -> {
             try {
-                roadService.confirm(world,ready);
                 check(GuildRoads.protectedColumn(world.getName(),52,10),"Road was never placed");
                 return new Fixture(propertyId,new Proof(ready.road().id(),NativePlacementTransactions.snapshots(plugin).load(ready.road().before())));
             } catch (Exception failure) { throw new IllegalStateException(failure); }
@@ -98,7 +134,7 @@ public final class NativeGuildRoadSmoke {
                 service.previewRemoval(world,builder,fixture.proof().road()));
             guilds.assignRole(leader,builder,"member");
             try {
-                service.submitRemoval(world,stale).join();
+                service.submitConfirmation(world,stale).join();
                 throw new AssertionError("A revoked architect removed the guild road");
             } catch (java.util.concurrent.CompletionException expected) {
                 check(expected.getCause().getMessage().contains("permission"),"Unexpected refusal: "+expected.getCause());
@@ -108,8 +144,8 @@ public final class NativeGuildRoadSmoke {
                 var pending = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
                     try {
                         var preview = service.previewRemoval(world,leader,fixture.proof().road());
-                        var first = service.submitRemoval(world,preview);
-                        check(service.submitRemoval(world,preview).isCompletedExceptionally(),"Duplicate removal was queued");
+                        var first = service.submitConfirmation(world,preview);
+                        check(service.submitConfirmation(world,preview).isCompletedExceptionally(),"Duplicate removal was queued");
                         return first;
                     } catch (Exception failure) { throw new IllegalStateException(failure); }
                 },world).orTimeout(3,java.util.concurrent.TimeUnit.SECONDS).join();

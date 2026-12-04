@@ -23,6 +23,19 @@ class MemoryChecksTest {
         assertEquals(services.journal().unfinished().stream().anyMatch(o -> o.owner().equals(owner)), services.journal().hasHousingLockNow(owner));
     }
 
+    @Test void roadMayIgnoreOnlyItsOwnHousingLock() {
+        var journal = new EterniaServices(new InMemoryStore()).journal();
+        var owner = Owner.guild(UUID.randomUUID());
+        var road = journal.prepare(UUID.randomUUID(),"GUILD_ROAD_ADD",owner,"road");
+        assertFalse(journal.hasOtherHousingLockNow(owner,road.id()));
+        var pack = journal.prepare(UUID.randomUUID(),"PACK",owner,"estate");
+        assertTrue(journal.hasOtherHousingLockNow(owner,road.id()));
+        assertTrue(journal.hasOtherHousingLockNow(owner,pack.id()));
+        journal.advance(road.id(),road.revision(),JournalService.State.CANCELLED);
+        assertTrue(journal.hasOtherHousingLockNow(owner,road.id()));
+        assertFalse(journal.hasOtherHousingLockNow(owner,pack.id()));
+    }
+
     @Test void homeChecksOnlyItsOwnersInterruptedPickups() {
         var denyReads = new java.util.concurrent.atomic.AtomicBoolean();
         var durable = new InMemoryStore();

@@ -35,26 +35,17 @@ final class GuildRoadPreviewPage extends EterniaInteractiveCustomUIPage<GuildRoa
         if (!data.action.equals("Confirm")) return;
         submitted = true;
         var world = store.getExternalData().getWorld();
-        if (preview.remove()) {
-            GuildRoads.service().submitRemoval(world,preview).whenCompleteAsync((ignored,failure) -> {
-                if (!ref.isValid() || !ref.equals(playerRef.getReference())) return;
-                if (failure == null) playerRef.sendMessage(Message.raw("Road removed. Its original ground is back."));
-                else {
-                    var cause = failure instanceof java.util.concurrent.CompletionException ? failure.getCause() : failure;
-                    playerRef.sendMessage(Message.raw(cause.getMessage() == null ? "The road could not be removed." : cause.getMessage()));
-                }
-                if (!isDismissed()) close();
-            },world);
-            return;
-        }
-        world.execute(() -> {
-            try {
-                if (!ref.isValid()) return;
-                GuildRoads.service().confirm(world,preview);
-                playerRef.sendMessage(Message.raw("Guild road built and saved."));
-            } catch (Exception e) { GuildRoads.error(playerRef,e); }
-            finally { close(); }
-        });
+        GuildRoads.service().submitConfirmation(world,preview).whenCompleteAsync((ignored,failure) -> {
+            if (!ref.isValid() || !ref.equals(playerRef.getReference())) return;
+            if (failure == null) playerRef.sendMessage(Message.raw(preview.remove()
+                ? "Road removed. Its original ground is back." : "Guild road built and saved."));
+            else {
+                var cause=failure;
+                while (cause instanceof java.util.concurrent.CompletionException && cause.getCause()!=null) cause=cause.getCause();
+                playerRef.sendMessage(Message.raw(cause.getMessage()==null?"The road change could not finish.":cause.getMessage()));
+            }
+            if (!isDismissed()) close();
+        },world);
     }
     @Override public void onDismiss(Ref<EntityStore> ref,Store<EntityStore> store){if(timer!=null)timer.cancel(false);super.onDismiss(ref,store);}
     public static final class Data{public String action;public static final BuilderCodec<Data> CODEC=BuilderCodec.builder(Data.class,Data::new).append(new KeyedCodec<>("Action",Codec.STRING),(d,v)->d.action=v,d->d.action).add().build();}

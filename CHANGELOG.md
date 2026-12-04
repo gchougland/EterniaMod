@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- Confirming a guild road now saves it in the background and checks that you can still build there.
 - Previewing a guild road now checks plot permissions and prepares the route in the background.
 - Granting or revoking permission for guild roads on your plot now saves in the background.
 - Opening Guild roads shows your guild's available road styles without waiting for other players' purchases to finish.
