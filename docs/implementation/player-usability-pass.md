@@ -26,7 +26,7 @@ The isolated native smoke reproduces the Player clone failure, saves an inventor
 
 ## Catalog pictures
 
-Native menus resolve images by stable entitlement ID under `Common/UI/Custom/EterniaMod/Catalog/<kind>/<id>/icon.png` and `screenshot.png`. Additions use the prop directory, matching their native ownership IDs. Missing custom images use the shared category artwork. Never put website URLs into native image fields.
+Native menus resolve images by stable entitlement ID under `Common/UI/Custom/EterniaMod/Catalog/<kind>/<id>/icon.png` with full store previews under `Common/EterniaMod/Catalog/<kind>/<id>/screenshot.png`. Additions use the prop directory, matching their native ownership IDs. Missing custom images use the shared category artwork. Never put website URLs into native image fields.
 
 Crown Store cards use icons, with screenshots in the purchase detail view. Housing choices and Collection entries use icons. Bundled houses and props include rendered prefab pictures, and Rootling uses its native model icon. Appearance items without an authored render use the Collection emblem.
 

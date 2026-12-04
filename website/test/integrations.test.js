@@ -33,7 +33,7 @@ test('native export converts typed fields and creates deterministic indexed asse
  const imageRecord={...house,key:'house-fixture'},png=Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0]);
  const illustrated=exportNativeBundle([imageRecord],new Map([['house-fixture:icon',png],['house-fixture:screenshot',png]]));
  assert.deepEqual(illustrated.files.get('Common/UI/Custom/EterniaMod/Catalog/house/hub_house/icon.png'),png);
- assert.deepEqual(illustrated.files.get('Common/UI/Custom/EterniaMod/Catalog/house/hub_house/screenshot.png'),png);
+ assert.deepEqual(illustrated.files.get('Common/EterniaMod/Catalog/house/hub_house/screenshot.png'),png);
  assert.throws(()=>exportNativeBundle([imageRecord],new Map([['house-fixture:icon',Buffer.from('invalid')]])),/Invalid rendered/);
  const definition=JSON.parse(a.files.get('Server/EterniaMod/Buildings/hub_house.json'));assert.deepEqual(definition.plotAnchorOffset,[4,0,4]);assert.deepEqual(definition.spawnLocalPos,[0,1,0]);assert.ok(a.files.has('Server/Prefabs/'+definition.prefabPath));assert.equal(a.files.get('Server/EterniaMod/Buildings/catalog.index').toString(),'hub_house.json\n');
  assert.throws(()=>exportNativeBundle([prop,prop]),/one revision/);assert.throws(()=>exportNativeBundle([{...house,definition:{...house.definition,native:{}}}]),/spawnLocalPos/);assert.throws(()=>exportNativeBundle([{...prop,definition:{...prop.definition,id:'eternia:prop/../../oops'}}]),/safe_catalog_id/);

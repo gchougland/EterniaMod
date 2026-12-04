@@ -89,7 +89,9 @@ try {
    c.getContext('2d').drawImage(img,(c.width-c.height)/2,0,c.height,c.height);
    return c.toDataURL('image/png').split(',')[1];
   },png);
-  await fs.writeFile(path.join(out,'screenshot.png'),Buffer.from(screenshot,'base64'));
+  const preview=path.join(repo,'src/main/resources/Common/EterniaMod/Catalog',item.id.slice(8));
+  await fs.mkdir(preview,{recursive:true});
+  await fs.writeFile(path.join(preview,'screenshot.png'),Buffer.from(screenshot,'base64'));
   // Downsample in the browser so the script only needs the website's existing dependencies.
   const icon=await page.evaluate(async png=>{const img=new Image();img.src='data:image/png;base64,'+png;await img.decode();const c=document.createElement('canvas');c.width=c.height=128;c.getContext('2d').drawImage(img,0,0,128,128);return c.toDataURL('image/png').split(',')[1];},png);
   await fs.writeFile(path.join(out,'icon.png'),Buffer.from(icon,'base64'));

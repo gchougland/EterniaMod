@@ -33,6 +33,20 @@ public final class NativeUiSmoke {
             require(value(Arrays.asList(rewards.getCommands()),"#"+track+"Reward #RowImage.Visible").getBoolean("0").getValue(),"Season rewards need artwork on both tracks");
             require(!value(Arrays.asList(rewards.getCommands()),"#"+track+"Reward #RowItem.Visible").getBoolean("0").getValue(),"Collection rewards must not be treated as physical item stacks");
         }
+        var preview=new UICommandBuilder();
+        ContentImages.shopPreview(preview,"eternia:pet/corn_buddy_crowned",false);
+        var commandsForPreview=Arrays.asList(preview.getCommands());
+        String asset=value(commandsForPreview,"#SelectedPreview.AssetPath").getString("0").getValue();
+        require(com.hypixel.hytale.server.core.asset.common.CommonAssetRegistry.getByName(asset)!=null,"Crown Store preview missing from client assets");
+        require(value(commandsForPreview,"#SelectedPreview.Visible").getBoolean("0").getValue(),"Selected pet needs its full preview");
+        require(!value(commandsForPreview,"#SelectedImage.Visible").getBoolean("0").getValue(),"Pet preview should replace the icon");
+        for(boolean model:List.of(false,true)){
+            var fallback=new UICommandBuilder();
+            ContentImages.shopPreview(fallback,model?"eternia:house/garden_cottage":"eternia:plot_move_credit",model);
+            var states=Arrays.asList(fallback.getCommands());
+            require(!value(states,"#SelectedPreview.Visible").getBoolean("0").getValue(),"Unexpected standalone preview");
+            require(value(states,"#SelectedImage.Visible").getBoolean("0").getValue()!=model,"Missing icon or duplicate prefab art");
+        }
         var choices=new ArrayList<ChoicePage.Choice>();
         for(int i=0;i<9;i++)choices.add(new ChoicePage.Choice("A furnished house and the decorations around it",i==0?"Transfer leadership":"Preview",(r,s)->{}));
         // This page's build is deliberately independent of entity reads; no player is attached or mutated.

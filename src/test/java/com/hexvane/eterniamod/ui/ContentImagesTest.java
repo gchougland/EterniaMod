@@ -38,9 +38,9 @@ class ContentImagesTest {
     @Test void actualCollectionPreviewsTakePrecedenceAndKeepTheirFrameRatio() throws Exception {
         for(String id:List.of("wearable/citadel_jacket","outfit/citadel_traveler","pet/rootling","pet/corn_buddy","pet/corn_buddy_crowned")) {
             for(boolean screenshot:List.of(false,true)) {
-                String image=ContentImages.path("eternia:"+id,screenshot);
+                String image=screenshot?ContentImages.previewAsset("eternia:"+id):ContentImages.path("eternia:"+id,false);
                 assertEquals("EterniaMod/Catalog/"+id+"/"+(screenshot?"screenshot":"icon")+".png",image);
-                try(var stream=getClass().getClassLoader().getResourceAsStream("Common/UI/Custom/"+image)) {
+                try(var stream=getClass().getClassLoader().getResourceAsStream((screenshot?"Common/":"Common/UI/Custom/")+image)) {
                     assertNotNull(stream);var decoded=ImageIO.read(stream);assertNotNull(decoded);
                     assertEquals(screenshot?1.6:1,(double)decoded.getWidth()/decoded.getHeight(),.001);
                 }

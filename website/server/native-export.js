@@ -33,7 +33,8 @@ export function exportNativeBundle(records,images=new Map()){
    const png=images.get(record.key+':'+mode);if(!png)continue;
    if(!Buffer.isBuffer(png)||png.length>8*1024*1024||!png.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))throw new HttpError(400,'Invalid rendered catalog image');
    const kind=record.definition.kind==='house'?'house':'prop';
-   files.set('Common/UI/Custom/EterniaMod/Catalog/'+kind+'/'+converted.definition.id+'/'+mode+'.png',png);
+   const root=mode==='icon'?'Common/UI/Custom/EterniaMod/Catalog/':'Common/EterniaMod/Catalog/';
+   files.set(root+kind+'/'+converted.definition.id+'/'+mode+'.png',png);
   }
   const prefab=Buffer.from(json(record.prefab));prefabBytes+=prefab.length;if(prefabBytes>64*1024*1024)throw new HttpError(413,'Native export exceeds 64 MB; select fewer revisions');files.set('Server/Prefabs/'+converted.prefabPath,prefab);
   manifest.push({id:record.definition.id,revision:record.definition.revision,nativeId:converted.definition.id,entitlementId:'eternia:'+(record.definition.kind==='house'?'house':'prop')+'/'+converted.definition.id,prefabPath:converted.prefabPath,prefabSha256:crypto.createHash('sha256').update(prefab).digest('hex'),requiresNativeEntityAdapter:Boolean(record.prefab.entities?.length)});

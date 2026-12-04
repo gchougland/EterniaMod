@@ -76,10 +76,11 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
                 c.set(s+" #Review.Text",owned?"Owned":"View");c.set(s+" #Review.Disabled",busy);bind(e,s+" #Review","Select:"+n);
             }
         }else{
-            com.hexvane.eterniamod.ui.ContentImages.show(c,"#SelectedImage",imageId(selected),true);
-            boolean screenshot=com.hexvane.eterniamod.ui.ContentImages.path(imageId(selected),true).endsWith("screenshot.png");c.setObject("#SelectedImage.Anchor",UiAnchors.size(screenshot?560:320,screenshot?350:320));
-            boolean model=com.hexvane.eterniamod.ui.PrefabCardPreview.supports(imageId(selected));
-            c.set("#PrefabPreview.Visible",model);c.set("#PreviewHint.Visible",model);if(model)c.set("#SelectedImage.Visible",false);
+            String content=imageId(selected);
+            boolean model=com.hexvane.eterniamod.ui.PrefabCardPreview.supports(content);
+            com.hexvane.eterniamod.ui.ContentImages.shopPreview(c,content,model);
+            c.set("#PrefabPreview.Visible",model);
+            c.set("#PreviewHint.Visible",model);
             String description=selected.description();
             if (selected.benefits().stream().allMatch(b -> com.hexvane.eterniamod.domain.DecorationUnlock.applies(b.contentId())))
                 description += "\nUnlock once and place as many copies as fit on your plot.";
