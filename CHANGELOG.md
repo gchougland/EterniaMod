@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- Fixed the lid animation on the Trash Can.
 - Craft a teal and gold Eternia banner at the workbench.
 - Pets living on your plot move toward their next spot and stay visible when a wall blocks it.
 - Keep placing copies of a decoration until you run out or put it away. This also works with unlimited furniture and trees.

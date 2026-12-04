@@ -4,6 +4,10 @@
   "holdLastKeyframe": true,
   "nodeAnimations": {
     "Lid": {
+      "position": [],
+      "shapeStretch": [],
+      "shapeVisible": [],
+      "shapeUvOffset": [],
       "orientation": [
         {
           "time": 0,
