@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- The Founder title now explains how to show its crown in chat.
 - Reconnecting keeps your personal portal markers from reverting to an older list.
 - Find your collection and season passes on the website home page. Visit About for the server story or Realm rules for the rules you see in game.
 - Fixed the lid animation on the Trash Can.
