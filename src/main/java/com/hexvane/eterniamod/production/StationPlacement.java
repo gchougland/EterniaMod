@@ -41,7 +41,8 @@ public final class StationPlacement {
         if (profession == null) return "prefabMissing";
         int same = 0;
         for (HubPlotProp prop : plot.getProps()) if (profession.equals(ProductionRuntime.professionOf(prop.getPropId()))) same++;
-        if (same >= sameAllowed(plot)) return "stationAlready";
+        int limit = sameAllowed(plot);
+        if (same >= limit) return "stationAlready:" + limit;
         PlotRoles roles = HexRoles.of(plugin, plot);
         if (roles != null) {
             var cell = com.hexvane.eterniamod.placement.HexPlacement.standingCell(plot.getCells().lattice(), com.hexvane.eterniamod.placement.HexPlacement.rect(footprint));

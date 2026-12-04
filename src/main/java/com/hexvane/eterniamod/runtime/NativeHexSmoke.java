@@ -417,7 +417,7 @@ final class NativeHexSmoke {
             if (!"Eternia_Station_Soil".equals(ChunkSectionBlockUtil.blockType(world, soil).getId()))
                 throw new IllegalStateException("Crop soil did not replace the surface grass block");
             var refusal = PropPlacementValidator.geometry(world, plot, sign, Rotation.None, farm);
-            if (!"stationAlready".equals(refusal)) throw new IllegalStateException("Expected the personal profession limit, got " + refusal);
+            if (!"stationAlready:1".equals(refusal)) throw new IllegalStateException("Expected the personal profession limit, got " + refusal);
             return plot.getProps().getFirst();
         });
         var mine = plugin.getPropCatalog().get("station_miner");
@@ -515,7 +515,7 @@ final class NativeHexSmoke {
         var sign = HexFixtures.centre(plot.getCells().lattice(),first,2);
         PropWork.world(world, () -> {
             String refusal = PropPlacementValidator.validate(world,plot,MIRA,sign,Rotation.None,farm);
-            if (!"stationAlready".equals(refusal)) throw new IllegalStateException("Expected guild profession limit across hexagons, got " + refusal);
+            if (!"stationAlready:2".equals(refusal)) throw new IllegalStateException("Expected guild profession limit across hexagons, got " + refusal);
             var placed = plot.getProps().stream().filter(prop -> instances.getFirst().equals(prop.getInstanceId())).findFirst().orElseThrow();
             return PropPackageCommit.packOnPlot(plugin,world,manager,plot,plot.snapshot(),MIRA,placed,() -> {}, custody -> false);
         }).join();
