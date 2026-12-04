@@ -11,12 +11,11 @@ import java.util.*;
 import org.bson.*;
 
 /** Roll back an unrecorded block-only prop, only when the world still matches a saved endpoint.
- * Never infer custody from location or discard an edited block/container/entity. World-thread only. */
+ * Never infer custody from location or discard an edited block/container/entity. */
 public final class FailedPropRecovery {
     private FailedPropRecovery() {}
     /** Loading is asynchronous; never join chunk work from its owning world thread. */
     public static java.util.concurrent.CompletableFuture<Void> loadPending(EterniaModPlugin plugin,World world,HubPlotRecord plot,UUID actor) throws Exception {
-        world.getEntityStore().getStore().assertThread();
         if(!plot.isOwnedBy(actor)&&(plot.getGuildOwnerUuid()==null||!plugin.getServices().guilds().can(actor,plot.getGuildOwnerUuid(),HousingCustody.PACK)&&!plugin.getServices().guilds().can(actor,plot.getGuildOwnerUuid(),"housing.structure")))throw new IllegalStateException("Plot management permission is required.");
         var snapshots=NativePlacementTransactions.snapshots(plugin);
         var columns=new ArrayList<java.util.concurrent.CompletableFuture<?>>();
@@ -50,11 +49,12 @@ public final class FailedPropRecovery {
         UUID instance=UUID.fromString(manifest.getString("instance").getValue());
         if(plugin.getServices().provenance().find(instance).isPresent()||plot.getProps().stream().anyMatch(p->p.getInstanceId().equals(instance)))return 0;
         String source=manifest.getString("source").getValue();
-        String catalog=manifest.getString("catalog").getValue();
+        // Older finite decoration placements identify the item through their saved reservation.
+        String catalog=manifest.getString("catalog",new BsonString("")).getValue();
         boolean reusable=com.hexvane.eterniamod.prop.VanillaFurniture.includes(catalog) && source.equals("unlock:eternia:prop/"+catalog);
         var reservation=reusable?null:plugin.getServices().ownership().findReservation(source).orElse(null);
         if(!reusable && reservation==null)return 0;
-        if(!reusable && (!reservation.owner().equals(owner)||reservation.quantity()!=1||!reservation.contentId().startsWith("eternia:prop/")||!Set.of("RESERVED","RELEASED").contains(reservation.state())))return 0;
+        if(!reusable && (!reservation.owner().equals(owner)||reservation.quantity()!=1||!reservation.contentId().startsWith("eternia:prop/")||(!catalog.isEmpty()&&!reservation.contentId().equals("eternia:prop/"+catalog))||!Set.of("RESERVED","RELEASED").contains(reservation.state())))return 0;
         if(owner.kind()==Owner.Kind.GUILD&&!plugin.getServices().guilds().can(actor,owner.id(),HousingCustody.RESERVE))return 0;
         var before=snapshots.load(new SnapshotFiles.Saved(manifest.getString("before").getValue(),manifest.getString("beforeHash").getValue()));
         var after=snapshots.load(new SnapshotFiles.Saved(manifest.getString("after").getValue(),manifest.getString("afterHash").getValue()));

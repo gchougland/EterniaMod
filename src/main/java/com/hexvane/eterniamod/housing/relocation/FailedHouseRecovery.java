@@ -3,6 +3,7 @@ package com.hexvane.eterniamod.housing.relocation;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.*;
 import com.hexvane.eterniamod.housing.HousingAccess;
+import com.hexvane.eterniamod.placement.PropWork;
 import com.hexvane.eterniamod.hub.*;
 import com.hexvane.eterniamod.prefab.PrefabResolveUtil;
 import com.hypixel.hytale.math.util.FastRandom;
@@ -17,13 +18,12 @@ import org.bson.*;
 import org.joml.Vector3i;
 
 /** Finish an interrupted house only after proving the entire saved world image and custody.
- * Does not paste, remove, or replace any blocks or entities. World-thread only. */
+ * Does not paste, remove, or replace any blocks or entities. */
 public final class FailedHouseRecovery {
     private FailedHouseRecovery() {}
     private record Pose(Vector3i origin,Rotation yaw) {}
 
     public static boolean recover(EterniaModPlugin plugin,World world,HubPlotRecord plot,UUID actor) throws Exception {
-        world.getEntityStore().getStore().assertThread();
         var services=plugin.getServices();var owner=HousingAccess.owner(plot);
         if(!plot.isOwnedBy(actor)&&(plot.getGuildOwnerUuid()==null||!services.guilds().can(actor,plot.getGuildOwnerUuid(),"housing.structure")))
             throw new IllegalStateException("You do not have permission to manage this house.");
@@ -60,7 +60,7 @@ public final class FailedHouseRecovery {
         }
         if(existing!=null&&existing.state().equals("PLACED")&&(!after.file().reference().equals(existing.nativeData().get("after"))||!after.file().sha256().equals(existing.nativeData().get("afterHash"))))return false;
         // Verify before changing any ownership/plot metadata. Includes entity identity, contents and rotation.
-        snapshots.verifyExact(world,after,bounds.origin(),Set.of(instance),true);
+        PropWork.world(world, () -> snapshots.readForVerification(world,after,bounds.origin(),Set.of(instance),true)).run();
         NativePlacementTransactions.flush(world,bounds);
         var data=Map.of("before",before.file().reference(),"beforeHash",before.file().sha256(),"after",after.file().reference(),"afterHash",after.file().sha256(),
             "kind","HOUSE","catalog",catalog,"yaw",pose.yaw.name(),"placedAt",manifest.getString("placedAt",new BsonString("0")).getValue());
@@ -68,8 +68,15 @@ public final class FailedHouseRecovery {
         if(existing==null)services.provenance().recordVerifiedPlacement(instance,owner,
             UUID.fromString(manifest.getString("actor",new BsonString(actor.toString())).getValue()),plot.getPlotId(),content,source,data,"native-placement:"+op.id());
         else if(existing.state().equals("PACKED"))services.provenance().acknowledgeRestored(instance,existing.revision(),plot.getPlotId(),data);
-        plot.setBuilding(new HubPlotBuilding(catalog,pose.origin.x,pose.origin.y,pose.origin.z,pose.yaw,List.of()));
-        var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);manager.updatePlot(plot);manager.saveIfDirty();
+        PropWork.world(world, () -> {
+            var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+            var live=manager.getPlot(plot.getPlotId());
+            if(live==null || !owner.equals(HousingAccess.owner(live)))
+                throw new IllegalStateException("The plot changed during house recovery.");
+            live.setBuilding(new HubPlotBuilding(catalog,pose.origin.x,pose.origin.y,pose.origin.z,pose.yaw,List.of()));
+            manager.updatePlot(live);
+            return manager.saveAsync();
+        }).join();
         services.housing().updateBuildingPresent(plot.getPlotId(),true);
         if(op.state()!=JournalService.State.WORLD_APPLIED)services.journal().advance(op.id(),op.revision(),JournalService.State.WORLD_APPLIED);
         NativePlacementTransactions.complete(plugin,op.id());

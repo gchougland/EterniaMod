@@ -4,6 +4,7 @@ import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.*;
 import com.hexvane.eterniamod.hub.*;
 import com.hexvane.eterniamod.prefab.PrefabResolveUtil;
+import com.hexvane.eterniamod.placement.PropWork;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.Rotation;
 import com.hypixel.hytale.server.core.universe.world.World;
 import java.util.*;
@@ -14,6 +15,32 @@ import org.joml.Vector3i;
 /** Runs only in the isolated native acceptance server. */
 public final class NativeHouseRecoverySmoke {
     private NativeHouseRecoverySmoke() {}
+    /** Run the manual recovery on the same worker used by the Home menu, with real world dispatch. */
+    public static void worker(EterniaModPlugin plugin,World world) throws Exception {
+        var actor=UUID.randomUUID();
+        var owner=Owner.player(actor);
+        plugin.getRuntime().welcome(actor,"RecoveryTester");
+        var rect=new com.hexvane.eterniamod.housing.PlotRect(8,8,24,24);
+        var id=PropWork.world(world,()->plugin.getClaims().submitRectangle(world,actor,rect,0,
+            com.hexvane.eterniamod.housing.HousingRules.Scope.PUBLIC,false,UUID.randomUUID())).join();
+        var plot=PropWork.world(world,()->EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(id).snapshot());
+        var house=plugin.getBuildingCatalog().get("garden_cottage");
+        plugin.getServices().ownership().grant(new OwnershipService.GrantRequest("recovery-house",owner,
+            "eternia:house/garden_cottage",OwnershipService.Kind.UNLOCK,1,null));
+        var placed=NativePlacementTransactions.place(plugin,world,plot,actor,"garden_cottage",new Vector3i(20,2,20),
+            Rotation.None,PrefabResolveUtil.resolvePrefabBuffer(house.getPrefabPath()),true);
+        NativePlacementTransactions.lock(plugin,placed.operation());
+        PropWork.submit(actor,id,()->{
+            if(world.isInThread())throw new AssertionError("Recovery entered on the world thread");
+            FailedPropRecovery.loadPending(plugin,world,plot,actor).join();
+            if(!FailedHouseRecovery.recover(plugin,world,plot,actor) || FailedHouseRecovery.recover(plugin,world,plot,actor))
+                throw new AssertionError("Worker did not finish recovery exactly once");
+            return true;
+        }).get(45,java.util.concurrent.TimeUnit.SECONDS);
+        if(!PropWork.world(world,()->EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(id).hasBuilding()))
+            throw new AssertionError("Recovered house missing from the live plot");
+        plugin.getLogger().atInfo().log("ETERNIA_HOUSE_RECOVERY_WORKER_PASS: loaded chunks and restored interrupted house exactly once");
+    }
     private static void verifyGroundComparison() {
         var previous = new com.hypixel.hytale.server.core.prefab.selection.standard.BlockSelection();
         previous.setPosition(-30, 50, 90);

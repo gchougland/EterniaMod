@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- Fix my plot now checks and restores interrupted placements in the background.
 - Opening Home lets interrupted pickups finish in the background.
 - The Founder title now explains how to show its crown in chat.
 - Reconnecting keeps your personal portal markers from reverting to an older list.

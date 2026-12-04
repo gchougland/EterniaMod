@@ -377,6 +377,10 @@ public final class NativeSmoke {
                 NativeFurnitureSmoke.run(plugin,world);
                 return;
             }
+            if ("house-recovery-worker".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                NativeHouseRecoverySmoke.worker(plugin,world);
+                return;
+            }
             if ("log-cabin-preview".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 com.hexvane.eterniamod.placement.NativeCabinPreviewSmoke.run(plugin,world);
                 return;
