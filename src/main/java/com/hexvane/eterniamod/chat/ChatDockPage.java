@@ -169,17 +169,23 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
         if (missing > history.lines().size()) { rebuild(); return; }
         var c = new UICommandBuilder();
         var e = new UIEventBuilder();
-        var answered = dock.answered(playerRef.getUuid());
-        long now = System.currentTimeMillis();
-        for (var line : history.lines().subList(history.lines().size() - (int)missing, history.lines().size())) {
-            int index = rows++;
-            if (index >= ChatDock.HISTORY) c.remove(ChatLines.row(false,index-ChatDock.HISTORY));
-            ChatLines.append(c, "#DockLog", index, line, false, open(line, answered, now),dock.display(playerRef.getUuid()).size());
-            bindInvite(e,index,line,answered,now);
-        }
+        var incoming = history.lines().subList(history.lines().size() - (int)missing, history.lines().size());
+        appendIncoming(c, e, rows, incoming, dock.answered(playerRef.getUuid()), System.currentTimeMillis(),
+            dock.display(playerRef.getUuid()).size());
+        rows += incoming.size();
         renderedThrough = history.received();
         // Rebuilds send immediately on this same thread. A queued delta could otherwise arrive after a rebuild.
         sendWorldUpdate(c,e,false);
+    }
+
+    static void appendIncoming(UICommandBuilder c, UIEventBuilder e, int index, List<ChatLine> incoming,
+                               java.util.Set<String> answered, long now, ChatPreferences.Size size) {
+        for (var line : incoming) {
+            if (index >= ChatDock.HISTORY) c.remove(ChatLines.row(false, index - ChatDock.HISTORY));
+            ChatLines.append(c, "#DockLog", index, line, false, open(line, answered, now), size);
+            bindInvite(e, index, line, answered, now);
+            index++;
+        }
     }
 
     private void settingsVisibility(UICommandBuilder c) {

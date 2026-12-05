@@ -36,6 +36,7 @@ class ChatDockSelectorsTest {
         }
 
         private static void verify() {
+            verifyHistoryRollover();
             for (boolean hud : new boolean[]{false,true}) {
                 var commands = new UICommandBuilder();
                 ChatLines.append(commands,hud ? "#ChatHud" : "#DockLog",4,
@@ -53,6 +54,41 @@ class ChatDockSelectorsTest {
                     }
                 }
                 if (writes != 3) throw new AssertionError("Expected three text labels, got " + writes);
+            }
+        }
+
+        private static void verifyHistoryRollover() {
+            var message = ChatLine.chat(ChatChannel.SERVER, "Tester", null, null, "Hello :heart:");
+            var invitation = ChatLine.invite(new ChatLine.GuildInvite("invite", "Tester", "Guild", Long.MAX_VALUE));
+            var batch = java.util.List.of(message, invitation, ChatLine.system(com.hypixel.hytale.server.core.Message.raw("Welcome")));
+            var live = new java.util.LinkedHashSet<String>();
+            var initial = new UICommandBuilder();
+            ChatDockPage.commands(initial, ChatChannel.SERVER, false, "", java.util.Collections.nCopies(ChatDock.HISTORY, message));
+            replayRows(initial, live);
+            for (int offset = 0; offset < 2 * ChatDock.HISTORY; offset += batch.size()) {
+                var delta = new UICommandBuilder();
+                var events = new com.hypixel.hytale.server.core.ui.builder.UIEventBuilder();
+                int first = ChatDock.HISTORY + offset;
+                ChatDockPage.appendIncoming(delta, events, first, batch, java.util.Set.of(), 0, ChatPreferences.Size.MEDIUM);
+                replayRows(delta, live);
+                var expected = java.util.stream.IntStream.range(offset + batch.size(), first + batch.size())
+                    .mapToObj(i -> ChatLines.row(false, i)).toList();
+                if (!java.util.List.copyOf(live).equals(expected)) throw new AssertionError("Incorrect history after row " + first);
+                var bindings = events.getEvents();
+                if (bindings.length != 1 || !(ChatLines.row(false, first + 1) + " #InviteYes").equals(bindings[0].selector))
+                    throw new AssertionError("Incorrect invite binding after row " + first);
+            }
+        }
+
+        private static void replayRows(UICommandBuilder commands, java.util.Set<String> live) {
+            for (var command : commands.getCommands()) {
+                if ("#DockLog".equals(command.selector) && "AppendInline".equals(command.type.name())) {
+                    if (!live.add(command.text.split(" ", 3)[1])) throw new AssertionError("Duplicate chat row");
+                } else if (command.selector != null && command.selector.startsWith("#DockRow")) {
+                    String row = command.selector.split(" ", 2)[0];
+                    if (!live.contains(row)) throw new AssertionError("Missing row for " + command.selector);
+                    if ("Remove".equals(command.type.name())) live.remove(row);
+                }
             }
         }
     }
