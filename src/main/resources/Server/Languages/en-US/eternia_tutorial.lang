@@ -36,6 +36,7 @@ hud.why.store=See the outfits, pets and decorations in the Crown Store.
 hud.why.shop=Buy from and sell to other players.
 hud.why.guild=Find out how to start or join a guild.
 hud.why.minigame=Hear about the games on the way.
+hud.why.news=Find Eternia news, updates and community links.
 hud.why.return=You've met everyone. Prowl will help you pick a world.
 hud.footer=Hide this with /e tutorial hide
 step.done=Tutorial: you met {name}. Follow the arrow to {next} next.

@@ -34,7 +34,7 @@ import javax.annotation.Nonnull;
 public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<EterniaServicesPage.Data> {
     public enum Section {
         GREETER("Welcome"), HOUSING("Housing"), GUILD("Guild"), FRIENDS("Friends"), PARTY("Party"), MAIL("Mailbox"), SHOP("Player shops"),
-        QUESTS("Quests"), SEASON("Season Passes"), COLLECTION("Collection"), STORE("Crown Store"), WORLDS("Worlds"), COMING_SOON("Minigames"), RULES("Rules of the realm");
+        QUESTS("Quests"), SEASON("Season Passes"), COLLECTION("Collection"), STORE("Crown Store"), WORLDS("Worlds"), COMING_SOON("Minigames"), RULES("Rules of the realm"), NEWS("Town news");
         final String title;
         Section(String title) { this.title = title; }
     }
@@ -49,6 +49,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         BROKER(HubNpcIdentity.SHOP, "market", List.of(Section.SHOP), Set.of(SocialUiActions.Action.SHOP_MANAGE, SocialUiActions.Action.ITEM_DESK, SocialUiActions.Action.TRADE_DESK)),
         GAMES(HubNpcIdentity.MINIGAME, "games", List.of(Section.COMING_SOON), Set.of()),
         GATEHOUSE(HubNpcIdentity.GATEHOUSE, "season", List.of(Section.SEASON), Set.of(SocialUiActions.Action.STORE_OPEN)),
+        CRIER(HubNpcIdentity.NEWS, "board", List.of(Section.NEWS), Set.of()),
         ARMS(HubNpcIdentity.RULES, "charter", List.of(Section.RULES), Set.of());
         final HubNpcIdentity identity; final String emblem; final List<Section> sections; final Set<SocialUiActions.Action> actions;
         Desk(HubNpcIdentity identity, String emblem, List<Section> sections, Set<SocialUiActions.Action> actions) {
@@ -56,7 +57,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         }
         /** The desk a Hub NPC's role opens; sections without an NPC of their own belong to the Journal. */
         public static Desk forNpc(Section section) {
-            return switch (section) { case GREETER, WORLDS -> GUIDE; case HOUSING -> STEWARD; case GUILD -> MARSHAL; case SHOP -> BROKER; case COMING_SOON -> GAMES; case SEASON -> GATEHOUSE; case RULES -> ARMS; default -> JOURNAL; };
+            return switch (section) { case GREETER, WORLDS -> GUIDE; case HOUSING -> STEWARD; case GUILD -> MARSHAL; case SHOP -> BROKER; case COMING_SOON -> GAMES; case SEASON -> GATEHOUSE; case RULES -> ARMS; case NEWS -> CRIER; default -> JOURNAL; };
         }
         /** The desk a menu shortcut in code reaches: personal sections open the Journal, trades open their NPC's desk. */
         public static Desk forShortcut(Section section) {
@@ -571,6 +572,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if(route.startsWith("nav:")){try{return desk.sections.contains(Section.valueOf(route.substring(4)));}catch(IllegalArgumentException unknown){return false;}}
         if(route.startsWith("external:")){try{return desk.actions.contains(SocialUiActions.Action.valueOf(route.substring(9)));}catch(IllegalArgumentException unknown){return false;}}
         if(route.startsWith("shop_visit:"))return desk==Desk.BROKER;
+        if(route.equals("news_website") || route.equals("news_discord")) return desk == Desk.CRIER;
         if(route.equals("intro_toolkit"))return desk==Desk.GUIDE;
         if(route.equals("records"))return desk==Desk.JOURNAL;
         return true;
@@ -608,7 +610,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     public static String journalTabIcon(Section entry){return sectionIcon(entry);}
     private String tabLabel(Section entry){return switch(entry){case HOUSING->"Home";case MAIL->"Mail";case SEASON->"Seasons";default->entry.title;};}
     private String sectionName(Section entry){return desk==Desk.JOURNAL?tabLabel(entry):entry.title;}
-    private static String sectionIcon(Section entry){return switch(entry){case GREETER,WORLDS->"worlds";case HOUSING->"housing";case GUILD->"guild";case FRIENDS->"members";case PARTY->"party";case MAIL->"mail";case SHOP->"market";case QUESTS->"quests";case SEASON->"season";case COLLECTION->"collection";case STORE->"crown";case COMING_SOON->"games";case RULES->"charter";};}
+    private static String sectionIcon(Section entry){return switch(entry){case GREETER,WORLDS->"worlds";case HOUSING->"housing";case GUILD->"guild";case FRIENDS->"members";case PARTY->"party";case MAIL->"mail";case SHOP->"market";case QUESTS->"quests";case SEASON->"season";case COLLECTION->"collection";case STORE->"crown";case COMING_SOON->"games";case RULES->"charter";case NEWS->"board";};}
     private String sectionNote(Section entry){return switch(entry){
         case GREETER->"How life in Eternia works.";
         case HOUSING->desk==Desk.JOURNAL?"Your plot and home at a glance.":"Your plot, moves and building rules.";
@@ -623,6 +625,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         case STORE->"Styles, decorations, titles and pets.";
         case WORLDS->"The worlds beyond the Hub.";
         case COMING_SOON->"Something fun is on the way.";
+        case NEWS->"News from the Eternia community.";
         case RULES->"How we keep Eternia fun for everyone.";
     };}
     private static void bar(UICommandBuilder commands,String fill,String rest,long value,long total){int amount=total<=0?0:(int)Math.max(0,Math.min(1000,(double)value/total*1000));commands.set(fill+".Visible",amount>0);commands.set(rest+".Visible",amount<1000);commands.set(fill+".FlexWeight",Math.max(1,amount));commands.set(rest+".FlexWeight",Math.max(1,1000-amount));}
@@ -649,6 +652,14 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (route.equals("close")) { close(); return; }
         if (busy) return;
         if(!allowed(route))return;
+        if (route.equals("news_website") || route.equals("news_discord")) {
+            boolean discord = route.equals("news_discord");
+            String url = discord ? System.getenv().getOrDefault("ETERNIA_DISCORD_URL", "https://discord.com/channels/1533475578211078314")
+                : "https://eternia-hytale.com";
+            playerRef.sendMessage(Message.raw(discord ? "Eternia Discord: " : "Eternia website: ").insert(Message.raw(url).link(url)));
+            close();
+            return;
+        }
         if (route.equals("collection_search") || route.equals("collection_search_clear")) {
             collectionSearch = route.equals("collection_search_clear") || data.search == null ? "" : bounded(data.search,80).strip();
             previewContent = ""; page = 0;
@@ -885,7 +896,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     private View loadSnapshot(Request request){
         return switch(request.section){
             case COLLECTION,SHOP -> services.readView(new ViewKey(actor,request),java.time.Duration.ofSeconds(2),()->load(request));
-            case GREETER,STORE,WORLDS,COMING_SOON,RULES -> load(request);
+            case GREETER,STORE,WORLDS,COMING_SOON,RULES,NEWS -> load(request);
             default -> services.batch(()->load(request));
         };
     }
@@ -964,6 +975,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             case WORLDS -> new View("Choose your destination", "Travel through the hub's world-select portal, or use the destinations made available by the server.",
                 List.of(Row.info("The hub connects housing, player services and adventure worlds."), Row.info("After more than 30 minutes offline, your next login returns you to a safe point in your home.")),
                 noFields(), buttons("Select a world", "external:WORLD_SELECT", "Return to hub", "external:HUB_TRAVEL", "", ""), null);
+            case NEWS -> deskView(Desk.CRIER);
             case RULES -> new View("Rules of the realm", "By continuing to play on Eternia, you agree to all of the rules of the realm.",
                 com.hexvane.eterniamod.tutorial.RealmRules.all().stream().map(rule -> Row.info(rule)).toList(), noFields(), buttons("", "", "", "", "", ""), null);
             case COMING_SOON -> new View("Minigames — Coming Soon", "Minigames are being prepared for Eternia. There is no queue or entry fee yet.",
@@ -1018,6 +1030,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             }
             case GAMES -> View.desk("Minigames are on their way! Until then, your home and Season Pass are ready for you.", List.of(
                 new Tile("Minigames", "Coming soon.", "games", "", true)));
+            case CRIER -> View.desk("Find the latest from Eternia.", List.of(
+                new Tile("Eternia website", "Get the website link in chat.", "worlds", "news_website", true),
+                new Tile("Community Discord", "Get the Discord link in chat.", "board", "news_discord", false)));
             case ARMS -> View.desk("Welcome back. There have been no changes to our laws.", List.of(
                 new Tile("Rules of the realm", "Read the rules every adventurer agrees to.", "charter", "nav:RULES", true)));
             case JOURNAL -> throw new IllegalStateException("The Journal has no desk home.");

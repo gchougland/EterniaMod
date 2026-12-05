@@ -312,7 +312,7 @@ public final class NativeSmoke {
                 return;
             }
             com.hexvane.eterniamod.setup.NativeHubSpawnsSmoke.globalRoute(plugin,world);
-            if ("managed-npc-loss".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            if ("managed-npc-loss".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "hub-services".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 CompletableFuture.runAsync(()->{
                     try { com.hexvane.eterniamod.setup.ManagedHubServices.nativeSmoke(plugin,world); }
                     catch(Exception failure){throw new java.util.concurrent.CompletionException(failure);}

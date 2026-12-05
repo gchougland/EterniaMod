@@ -15,7 +15,7 @@ public final class TutorialService extends DomainSupport {
     /** The guide, met first and last. */
     public static final String GUIDE = "greeter";
     /** The townspeople to meet, in the order the walkthrough lists them. */
-    public static final List<String> TOWNSPEOPLE = List.of("rules", "housing", "gatehouse", "store", "shop", "guild", "minigame");
+    public static final List<String> TOWNSPEOPLE = List.of("rules", "housing", "gatehouse", "store", "shop", "guild", "minigame", "news");
 
     public record State(Set<String> met, boolean finished, boolean skipped, boolean hidden, boolean trackerHidden, Set<String> untracked) {
         public State(Set<String> met, boolean finished, boolean skipped, boolean hidden) {

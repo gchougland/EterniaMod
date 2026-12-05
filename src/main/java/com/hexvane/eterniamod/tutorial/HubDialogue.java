@@ -25,6 +25,7 @@ public final class HubDialogue {
             case STORE -> "store";
             case MINIGAME -> "minigame";
             case GATEHOUSE -> "gatehouse";
+            case NEWS -> "news";
             case RULES -> "rules";
         };
     }
@@ -77,6 +78,7 @@ public final class HubDialogue {
                 case "store" -> new String[] {"Crown Store", "See the outfits, pets and decorations in the Crown Store.", "Halloween_Basket_Straw"};
                 case "shop" -> new String[] {"Player Market", "Buy from and sell to other players.", "Furniture_Ancient_Sack"};
                 case "guild" -> new String[] {"Guild Building", "Find out how to start or join a guild.", "Furniture_Outlander_Banner"};
+                case "news" -> new String[] {"Town news", "Find community news and updates.", "Deco_Scroll"};
                 case "minigame" -> new String[] {"Minigames", "Hear about the games on the way.", "Deco_Halloween_Pumpkin_Lamp_Orange"};
                 default -> new String[] {name(npc), "", ""};
             };

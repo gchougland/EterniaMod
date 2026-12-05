@@ -59,7 +59,7 @@ public final class LocalPlayground {
     private static void guide(Ref<EntityStore> r,Store<EntityStore>s,PlayerRef p){ChoicePage.open(r,s,p,"Your testing route","Use Adventure mode for activity XP. The village is a housing world: use the housing and road tools to build.",List.of(
         new ChoicePage.Choice("1. Talk to all seven NPCs; check names, professions and your interaction key","Village",(rr,ss)->visit(EterniaModPlugin.get(),p)),
         new ChoicePage.Choice("2. Collect supplies, then buy a pet, decoration or plot upgrade from Lyra","Crown Store",(rr,ss)->com.hexvane.eterniamod.premium.PremiumShopPage.open(EterniaModPlugin.get(),rr,ss,p)),
-        new ChoicePage.Choice("3. Visit Iris Wren’s player shop, buy with coins and collect your delivery","Player shops",(rr,ss)->EterniaModPlugin.get().getMenuActions().perform(com.hexvane.eterniamod.socialui.SocialUiActions.Action.SHOP_BROWSE,rr,ss,p)),
+        new ChoicePage.Choice("3. Visit Iris Wrenâ€™s player shop, buy with coins and collect your delivery","Player shops",(rr,ss)->EterniaModPlugin.get().getMenuActions().perform(com.hexvane.eterniamod.socialui.SocialUiActions.Action.SHOP_BROWSE,rr,ss,p)),
         new ChoicePage.Choice("4. Claim west of the main lane near (-19, 34); place your free house","Housing",(rr,ss)->HousingInventory.open(EterniaModPlugin.get(),rr,ss,p)),
         new ChoicePage.Choice("5. Open your mailbox, claim the parcel, and send a letter to Iris Wren","Mailbox",(rr,ss)->com.hexvane.eterniamod.socialui.SocialUiBootstrap.openMailbox(rr,ss,p)),
         new ChoicePage.Choice("6. Complete actual activity objectives, then claim free and paid pass rewards","Trials",(rr,ss)->visitTrials(EterniaModPlugin.get(),p))));}
@@ -168,7 +168,13 @@ public final class LocalPlayground {
             register(plugin,w,hasHub?"housing":"hub",true,new HousingInfrastructure.Point(.5,1,.5),Map.of("village-plaza",new HousingInfrastructure.Area(HousingInfrastructure.AreaKind.PORTAL,new PlotRect(-20,-20,40,40))));
         }
         com.hexvane.eterniamod.pathtool.SplineRoadTool.ensureExample(w,actor);
-        int n=0;for(var identity:HubNpcIdentity.values()){int x=-15+(n%4)*10,z=n<4?-10:10;ManagedHubServices.ensureNpc(plugin,w,actor,identity,x,1,z,n<4?0:(float)Math.PI);n++;}
+        int n=0;
+        for(var identity:HubNpcIdentity.values()){
+            int x=-15+(n%4)*10;
+            int z=n<4?-10:n<8?10:0;
+            ManagedHubServices.ensureNpc(plugin,w,actor,identity,x,1,z,n<4?0:(float)Math.PI);
+            n++;
+        }
         ManagedHubServices.ensurePortal(plugin,w,actor,16,1,0,0);
         plugin.getRuntime().welcome(SELLER,"Iris Wren");// Hex villages: the shop takes the hexagon east of the plaza, the guild hall a diamond beside the example road.
         var shop=house(plugin,w,SELLER,Owner.player(SELLER),new PlotRect(8,22,24,24),List.of(SHOP_CELL),"log_cabin",HousingRules.Scope.PUBLIC);

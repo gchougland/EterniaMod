@@ -58,6 +58,7 @@ public final class TutorialRuntime {
             case STORE -> "store";
             case SEASON -> "gatehouse";
             case COMING_SOON -> "minigame";
+            case NEWS -> "news";
             case RULES -> "rules";
             default -> null;
         };

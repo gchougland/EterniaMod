@@ -11,11 +11,12 @@ public enum HubNpcIdentity {
     STORE("Eternia_Store","Lyra Starweave","Royal Quartermaster","Eternia_Royal_Quartermaster","store"),
     MINIGAME("Eternia_Minigame","Pip Coppercap","Games Master","Eternia_Games_Master","minigame"),
     GATEHOUSE("Eternia_Gatehouse","Varek Dawnmantle","Gate Warden","Eternia_Gatehouse_Warden","gatehouse"){@Override public String hint(){return "eternia_gatehouse.interact";}},
-    RULES("Eternia_Rules","Hexvane","Master of Arms","Eternia_Master_Of_Arms","rules");
+    RULES("Eternia_Rules","Hexvane","Master of Arms","Eternia_Master_Of_Arms","rules"),
+    NEWS("Eternia_News","Moss Reedwhistle","Town Crier","Eternia_Town_Crier","news");
     public static final int REVISION=3;
     private final String role,name,profession,model,key;
     HubNpcIdentity(String role,String name,String profession,String model,String key){this.role=role;this.name=name;this.profession=profession;this.model=model;this.key=key;}
     public String role(){return role;} public String characterName(){return name;} public String profession(){return profession;} public String model(){return model;}
-    public String nameplate(){return name+" ["+profession+"]";} public String label(){return name+" · "+profession;} public String hint(){return "eternia_services.interact."+key;}
+    public String nameplate(){return name+" ["+profession+"]";} public String label(){return name+" Â· "+profession;} public String hint(){return "eternia_services.interact."+key;}
     public static Optional<HubNpcIdentity> forRole(String role){return Arrays.stream(values()).filter(identity->identity.role.equals(role)).findFirst();}
 }

@@ -69,6 +69,7 @@
 - Automatic guild plot moves wait until everyone has left the plot.
 - Packing a plot now keeps its furnishings together if an item changes during the move.
 - Finding a spot for a house on a large hex plot takes less time.
+- Meet Moss Reedwhistle, the town crier, for Eternia news and community links.
 - Unlock a decoration once in the Crown Store, a season pass or a rank reward and place as many copies as fit on your plot. Decorations you already own count too.
 - Bramble explains how to keep earning goods after a station reaches its daily work bonus.
 - Staff can grant collection items in the background. If grants are busy, staff can retry with the same receipt.
