@@ -13,14 +13,13 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import org.bson.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.time.Duration;
 import java.util.concurrent.*;
 import com.hexvane.eterniamod.runtime.WorkerPools;
 
 /** World-thread native item custody. Database acknowledgements follow the forced inventory+receipt save. */
 public final class NativeItemEscrow {
     private final EterniaModPlugin plugin;
-    private final Set<UUID> depositing = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> transferring = ConcurrentHashMap.newKeySet();
     private final Map<UUID,Object> recoveredSessions=new ConcurrentHashMap<>();
     public NativeItemEscrow(EterniaModPlugin plugin){this.plugin=plugin;}
     /** The parts of a player's inventory items can be taken from. */
@@ -60,7 +59,7 @@ public final class NativeItemEscrow {
         var services = plugin.getServices();
         long revision = receipts(ref,store).revision();
         var worker = RECOVERY.get();
-        if (!depositing.add(actor)) throw new IllegalStateException("Wait for your current item transfer to finish.");
+        if (!transferring.add(actor)) throw new IllegalStateException("Wait for your current item transfer to finish.");
         try {
             return CompletableFuture.supplyAsync(() -> services.batch(() -> {
                 services.escrow().verifyNativeInventoryCheckpoint(owner, revision);
@@ -101,9 +100,9 @@ public final class NativeItemEscrow {
                     if (ref.isValid() && ref.equals(player.getReference())) markers.values().remove(operation);
                     return id;
                 },world);
-            },world).whenComplete((id,failure) -> depositing.remove(actor));
+            },world).whenComplete((id,failure) -> transferring.remove(actor));
         } catch (RuntimeException rejected) {
-            depositing.remove(actor);
+            transferring.remove(actor);
             throw rejected;
         }
     }
@@ -162,29 +161,88 @@ public final class NativeItemEscrow {
         return ItemStack.CODEC.decode(value,new ExtraInfo()).withQuantity(Math.toIntExact(delivery.item().quantity()));
     }
 
-    public boolean claim(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,String deliveryId) {
-        requireReady(ref,store,player);Owner owner=Owner.player(player.getUuid());
-        var delivery=plugin.getServices().escrow().delivery(owner,deliveryId);
-        if(delivery.state().equals("DELIVERED"))return true;
-        if(!delivery.state().equals("READY"))throw new IllegalStateException("This delivery is being recovered; it cannot be issued twice.");
-        var value=BsonDocument.parse(new String(Base64.getDecoder().decode(delivery.item().metadataBase64()),StandardCharsets.UTF_8));
-        ItemStack item=ItemStack.CODEC.decode(value,new ExtraInfo()).withQuantity(Math.toIntExact(delivery.item().quantity()));
-        if(!item.getItemId().equals(delivery.item().itemId()))throw new IllegalStateException("Delivery metadata does not match its item.");
-        var inventory=InventoryComponent.getCombined(store,ref,InventoryComponent.EVERYTHING);
-        if(inventory==null||!inventory.canAddItemStack(item))return false;
-        var receipts=receipts(ref,store);UUID attempt=UUID.randomUUID();plugin.getServices().escrow().beginNativeDelivery(owner,deliveryId,attempt);
-        String operation="delivery."+deliveryId;receipts.beginMutation(operation);
+    public CompletableFuture<Boolean> claim(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, String deliveryId) {
         try {
-            final boolean inserted;
-            try {var result=inventory.addItemStack(item,true,false,true);inserted=result.succeeded();
-                if(inserted&&!ItemStack.isEmpty(result.getRemainder()))throw new IllegalStateException("Native inventory returned a partial all-or-nothing insertion");}
-            catch(RuntimeException failure){quarantine(player,operation,failure);throw failure;}
-            if(!inserted){receipts.mutationResolved();plugin.getServices().escrow().resolveNativeDelivery(deliveryId,attempt,EscrowService.NativeOutcome.NOT_INSERTED);return false;}
-            receipts.values().put(operation,new BsonString(attempt.toString()));receipts.mutationResolved();
-            save(ref,store,player);
-            plugin.getServices().escrow().resolveNativeDelivery(deliveryId,attempt,EscrowService.NativeOutcome.INSERTED);
-            receipts.values().remove(operation);return true;
-        }catch(RuntimeException failure){disconnect(player);throw failure;}
+            requireSession(ref, store, player);
+            var world = store.getExternalData().getWorld();
+            var owner = Owner.player(player.getUuid());
+            var worker = RECOVERY.get();
+            long revision = receipts(ref, store).revision();
+            UUID attempt = UUID.randomUUID();
+            if (!transferring.add(owner.id())) throw new IllegalStateException("Wait for your current item transfer to finish.");
+            try {
+                var services = plugin.getServices();
+                return CompletableFuture.supplyAsync(() -> services.batch(() -> {
+                    var escrow = services.escrow();
+                    escrow.verifyNativeInventoryCheckpoint(owner, revision);
+                    var delivery = escrow.delivery(owner, deliveryId);
+                    if (delivery.state().equals("DELIVERED")) return delivery;
+                    return escrow.beginNativeDelivery(owner, deliveryId, attempt);
+                }), worker).thenComposeAsync(delivery -> {
+                    if (delivery.state().equals("DELIVERED")) return CompletableFuture.completedFuture(true);
+                    String operation = "delivery." + deliveryId;
+                    boolean mutating = false;
+                    try {
+                        requireSession(ref, store, player);
+                        var markers = receipts(ref, store);
+                        if (markers.revision() != revision) throw new IllegalStateException("Your inventory changed. Try again.");
+                        var item = deliveryStack(delivery);
+                        if (!item.getItemId().equals(delivery.item().itemId())) throw new IllegalStateException("Delivery metadata does not match its item.");
+                        var inventory = InventoryComponent.getCombined(store, ref, InventoryComponent.EVERYTHING);
+                        if (inventory != null && inventory.canAddItemStack(item)) {
+                            markers.beginMutation(operation);
+                            mutating = true;
+                            var result = inventory.addItemStack(item, true, false, true);
+                            if (result.succeeded()) {
+                                if (!ItemStack.isEmpty(result.getRemainder())) throw new IllegalStateException("Partial inventory insertion");
+                                markers.values().put(operation, new BsonString(attempt.toString()));
+                                markers.mutationResolved();
+                                var saved = store.getComponent(ref, Player.getComponentType()).saveConfig(world,
+                                    NativeInventorySnapshot.forImmediateSave(ref, store), true);
+                                return acknowledgeSavedDelivery(saved, worker, services, owner, markers.revision(), deliveryId, attempt)
+                                    .whenComplete((ok, failure) -> { if (failure != null) disconnect(player); })
+                                    .thenApplyAsync(ok -> {
+                                        if (ref.isValid() && ref.equals(player.getReference())) markers.values().remove(operation);
+                                        return ok;
+                                    }, world);
+                            }
+                            markers.mutationResolved();
+                        }
+                    } catch (RuntimeException failure) {
+                        if (mutating) {
+                            boolean uncertain = receipts(ref, store).values().containsKey("uncertain");
+                            disconnect(player);
+                            return CompletableFuture.<Boolean>supplyAsync(() -> {
+                                if (uncertain) quarantine(player, operation, failure);
+                                throw failure;
+                            }, worker);
+                        }
+                        return CompletableFuture.<Boolean>supplyAsync(() -> {
+                            services.escrow().resolveNativeDelivery(deliveryId, attempt, EscrowService.NativeOutcome.NOT_INSERTED);
+                            throw failure;
+                        }, worker);
+                    }
+                    return CompletableFuture.supplyAsync(() -> {
+                        services.escrow().resolveNativeDelivery(deliveryId, attempt, EscrowService.NativeOutcome.NOT_INSERTED);
+                        return false;
+                    }, worker);
+                }, world).whenComplete((ok, failure) -> transferring.remove(owner.id()));
+            } catch (RuntimeException rejected) {
+                transferring.remove(owner.id());
+                throw rejected;
+            }
+        } catch (RuntimeException failure) {
+            return CompletableFuture.failedFuture(failure);
+        }
+    }
+
+    static CompletableFuture<Boolean> acknowledgeSavedDelivery(CompletableFuture<Void> saved, Executor worker,
+            EterniaServices services, Owner owner, long revision, String deliveryId, UUID attempt) {
+        return saved.copy().orTimeout(15, TimeUnit.SECONDS).thenApplyAsync(ignored -> services.batch(() -> {
+            services.escrow().acknowledgeNativeInventoryCheckpoint(owner, revision);
+            services.escrow().resolveNativeDelivery(deliveryId, attempt, EscrowService.NativeOutcome.INSERTED);
+            return true;
+        }), worker);
     }
     private static final WorkerPools.Key<ExecutorService> RECOVERY = new WorkerPools.Key<>("Inventory login recovery",
         WorkerPools.Phase.STORAGE, () -> new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(64),
@@ -250,11 +308,6 @@ public final class NativeItemEscrow {
         });
     }
     public void forgetSession(PlayerRef player){recoveredSessions.remove(player.getUuid(),player.getPacketHandler());}
-    private void requireReady(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player) {
-        if (depositing.contains(player.getUuid())) throw new IllegalStateException("Wait for your current item transfer to finish.");
-        requireSession(ref,store,player);
-        plugin.getServices().escrow().verifyNativeInventoryCheckpoint(Owner.player(player.getUuid()),receipts(ref,store).revision());
-    }
     private void requireSession(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player) {
         store.assertThread();requireStorage();
         if(!ref.isValid() || !ref.equals(player.getReference()) || !player.getPacketHandler().stillActive()
@@ -272,15 +325,6 @@ public final class NativeItemEscrow {
     }
     private static InventoryReceipts receipts(Ref<EntityStore> ref,Store<EntityStore> store) {
         var value=store.getComponent(ref,InventoryReceipts.type());if(value==null){value=new InventoryReceipts();store.putComponent(ref,InventoryReceipts.type(),value);}return value;
-    }
-    private void save(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player) {
-        try {
-            NativeSaveBarrier.await(store.getComponent(ref,Player.getComponentType()).saveConfig(store.getExternalData().getWorld(),NativeInventorySnapshot.forImmediateSave(ref,store),true),Duration.ofSeconds(15));
-        } catch(RuntimeException failure) {
-            plugin.getLogger().atSevere().withCause(failure).log("Native inventory checkpoint could not be saved for %s",player.getUuid());
-            throw failure;
-        }
-        plugin.getServices().escrow().acknowledgeNativeInventoryCheckpoint(Owner.player(player.getUuid()),receipts(ref,store).revision());
     }
     private void disconnect(PlayerRef player) {
         forgetSession(player);

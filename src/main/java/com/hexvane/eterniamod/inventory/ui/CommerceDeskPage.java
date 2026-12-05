@@ -104,19 +104,13 @@ public final class CommerceDeskPage extends EterniaInteractiveCustomUIPage<Comme
                     focus = "";
                     selected.clear();
                     receiptSignature = "";
-                    try {
-                        boolean delivered = plugin.getItemEscrow().claim(ref, store, playerRef, purchase.deliveryId());
-                        refresh(ref, store, delivered ? "Purchase complete. Items are in your inventory." : "Purchase complete. Make room, then collect it from Deliveries.");
-                    } catch (RuntimeException deliveryFailure) {
-                        refresh(ref, store, "Purchase complete. Check Deliveries for your items.");
-                    }
+                    collectDelivery(ref, store, purchase.deliveryId(), true);
                 }, world);
             return;
         }
         if(route.equals("deposit")||route.startsWith("delivery:")){
             busy=true;generation++;rebuild();
             try{
-                String notice;
                 if(route.equals("deposit")){
                     long version = generation;
                     plugin.getItemEscrow().depositHand(ref,store,playerRef).whenCompleteAsync((escrow,failure) -> {
@@ -128,8 +122,7 @@ public final class CommerceDeskPage extends EterniaInteractiveCustomUIPage<Comme
                     },store.getExternalData().getWorld());
                     return;
                 }
-                else {boolean delivered=plugin.getItemEscrow().claim(ref,store,playerRef,route.substring(9));notice=delivered?"Items delivered to your inventory.":"Make room in your inventory; the delivery remains saved.";}
-                receiptSignature="";busy=false;refresh(ref,store,notice);
+                collectDelivery(ref, store, route.substring(9), false);
             }catch(RuntimeException failure){busy=false;notice(failure);}return;
         }
         work(ref,store,()->{
@@ -158,6 +151,19 @@ public final class CommerceDeskPage extends EterniaInteractiveCustomUIPage<Comme
         case "trade_cancel"->"Cancel this trade and release both players' offers?";
         default->"Close this listing? Unsold stock will return to your saved delivery inbox.";
     };}
+    private void collectDelivery(Ref<EntityStore> ref, Store<EntityStore> store, String delivery, boolean purchased) {
+        busy = true;
+        long expected = ++generation;
+        rebuild();
+        plugin.getItemEscrow().claim(ref, store, playerRef, delivery).whenCompleteAsync((ok, failure) -> {
+            if (!current(ref, store) || generation != expected) return;
+            busy = false;
+            receiptSignature = "";
+            if (failure != null && !purchased) { notice(failure); return; }
+            String prefix = purchased ? "Purchase complete. " : "";
+            refresh(ref, store, prefix + (Boolean.TRUE.equals(ok) ? "Items are in your inventory." : "Check Deliveries for your items."));
+        }, store.getExternalData().getWorld());
+    }
     private void refresh(Ref<EntityStore> ref,Store<EntityStore> store,String notice){Draft snapshot=draft();work(ref,store,()->new Loaded(load(snapshot),notice,snapshot.mode,snapshot.focus),false);}
     private void work(Ref<EntityStore> ref,Store<EntityStore> store,Supplier<Loaded> task,boolean mutation){
         if(busy||!current(ref,store))return;busy=true;long expected=++generation;rebuild();var world=store.getExternalData().getWorld();

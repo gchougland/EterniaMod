@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Collecting mail parcels and market deliveries lets the world keep running while your items are saved.
+
 - Mailbox flags now update using the latest plot layout when decorations are moved or packed.
 
 - Hub tour directions point to an available desk when staff are moving another NPC with the same role.

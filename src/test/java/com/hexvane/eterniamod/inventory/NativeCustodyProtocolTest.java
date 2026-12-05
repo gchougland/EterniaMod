@@ -11,6 +11,32 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Crash cut points use native document revisions as evidence without loading the Hytale runtime. */
 class NativeCustodyProtocolTest {
     @TempDir Path directory;
+    @Test void delayedDeliverySaveCanBeRecoveredBeforeItsAcknowledgementRuns() {
+        try (var store = new LocalFileStore(directory.resolve("delayed-delivery.data"))) {
+            var services = new EterniaServices(store);
+            var owner = Owner.player(UUID.randomUUID());
+            var escrow = services.escrow();
+            var deposit = escrow.prepareDeposit(owner, new EscrowService.Item("Ore_Iron", 3, "", true), "ore");
+            escrow.acknowledgeNativeRemoval(deposit.id(), "removed");
+            var delivery = escrow.withdraw(owner, deposit.id(), "collect");
+            var attempt = UUID.randomUUID();
+            escrow.beginNativeDelivery(owner, delivery.id(), attempt);
+            var jobs = new ArrayDeque<Runnable>();
+            var save = new java.util.concurrent.CompletableFuture<Void>();
+            var result = NativeItemEscrow.acknowledgeSavedDelivery(save, jobs::addLast, services, owner, 2, delivery.id(), attempt);
+            assertFalse(result.isDone());
+            assertTrue(jobs.isEmpty());
+            assertEquals("HANDOFF", escrow.delivery(owner, delivery.id()).state());
+            save.complete(null);
+            String marker = "delivery." + delivery.id();
+            var evidence = new org.bson.BsonDocument(marker, new org.bson.BsonString(attempt.toString()));
+            assertEquals(Set.of(marker), NativeItemEscrow.reconcile(services, owner, 2, evidence));
+            jobs.removeFirst().run();
+            assertTrue(result.join());
+            assertEquals("DELIVERED", escrow.delivery(owner, delivery.id()).state());
+            assertThrows(DomainException.class, () -> escrow.beginNativeDelivery(owner, delivery.id(), UUID.randomUUID()));
+        }
+    }
     @Test void reconnectBeforeDelayedDepositAcknowledgementCreditsTheSavedStackOnce() {
         try (var store = new LocalFileStore(directory.resolve("delayed-deposit.data"))) {
             var services = new EterniaServices(store);

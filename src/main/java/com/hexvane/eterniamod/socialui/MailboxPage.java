@@ -327,13 +327,19 @@ public final class MailboxPage extends EterniaInteractiveCustomUIPage<MailboxPag
                     .whenComplete((deliveries, claimError) -> world.execute(() -> {
                         if (stale(ref, next)) return;
                         if (claimError != null) { finish(claimError, null); return; }
-                        int left = 0;
+                        var remaining = CompletableFuture.completedFuture(0);
                         for (var delivery : deliveries) {
-                            try { if (!EterniaModPlugin.get().getItemEscrow().claim(ref, store, playerRef, delivery.id())) left++; }
-                            catch (RuntimeException failure) { left++; }
+                            remaining = remaining.thenComposeAsync(left -> {
+                                if (stale(ref, next)) return CompletableFuture.completedFuture(left + 1);
+                                return EterniaModPlugin.get().getItemEscrow().claim(ref, store, playerRef, delivery.id())
+                                    .handle((ok, failure) -> failure == null && ok ? left : left + 1);
+                            }, world);
                         }
-                        String notice = left == 0 ? "Everything is in your bag." : left + " stack(s) did not fit and are waiting in Deliveries at the market.";
-                        work(this::load, loaded -> snapshot = loaded, notice);
+                        remaining.thenAcceptAsync(left -> {
+                            if (stale(ref, next)) return;
+                            String notice = left == 0 ? "Everything is in your bag." : "Check Deliveries at the market for the remaining items.";
+                            work(this::load, loaded -> snapshot = loaded, notice);
+                        }, world);
                     }));
             }));
     }
