@@ -40,11 +40,13 @@ public final class HousingService extends DomainSupport {
     public record Slot(Owner owner,UUID propertyId,State state,UUID operationId,long revision,String snapshotRef,UUID attachedGuild) {}
     private final OwnershipService ownership;private final JournalService journal;private final EconomyService economy;
     private final Supplier<List<TransactionalStore.Row>> reservedGround;
+    private final java.util.function.Function<String,List<TransactionalStore.Row>> plotsByOwner;
     /** Parsed view of {@link #reservedGround}, rebuilt only when a housing row commits (the row list is replaced). */
     private volatile GroundView groundView=new GroundView(null,Map.of(),Map.of(),Map.of());
     private record GroundView(List<TransactionalStore.Row> source,Map<String,List<ClaimLocation>> byWorld,Map<String,Set<HexCoord>> reservedCells, Map<UUID,String> names) {}
     HousingService(com.hexvane.eterniamod.persistence.BatchedStore s,Clock c,Supplier<UUID> i,OwnershipService ownership,JournalService journal,EconomyService economy) {
         super(s,c,i);this.ownership=ownership;this.journal=journal;this.economy=Objects.requireNonNull(economy);reservedGround=s.committedRows("housing_slot");
+        plotsByOwner=s.groupCommittedRows("housing_slot", HousingService::ownerKey);
     }
     /** World-thread protection check, including interrupted claims that have no native plot yet. No I/O. Cell exact for hex plots. */
     public boolean hasReservedGround(String world,int x,int z) {
@@ -86,7 +88,7 @@ public final class HousingService extends DomainSupport {
     }
     /** Whether the owner holds any plot, packed or placed; the same answer as {@link #home} being present.
      * No I/O: read from the committed housing rows kept in memory. */
-    public boolean hasPlot(Owner owner){String key=owner.key();for(var row:reservedGround.get())if(ownerKey(row).equals(key))return true;return false;}
+    public boolean hasPlot(Owner owner){return !plotsByOwner.apply(owner.key()).isEmpty();}
     public Set<HexCoord> reservedCells(String world){return ground().reservedCells().getOrDefault(world,Set.of());}
     private GroundView ground(){
         var rows=reservedGround.get();var view=groundView;if(view.source()==rows)return view;
@@ -147,8 +149,8 @@ public final class HousingService extends DomainSupport {
 
     public Optional<Property> travelHome(UUID player, Set<String> housingWorlds, UUID selectedPlot) {
         String owner = Owner.player(player).key();
-        return reservedGround.get().stream()
-            .filter(row -> ownerKey(row).equals(owner) && row.value("state").equals("ACTIVE") && housingWorlds.contains(row.value("world")))
+        return plotsByOwner.apply(owner).stream()
+            .filter(row -> row.value("state").equals("ACTIVE") && housingWorlds.contains(row.value("world")))
             .filter(row -> selectedPlot == null || row.value("property").equals(selectedPlot.toString()))
             .min(Comparator.comparing((TransactionalStore.Row row) -> !row.value("travelHome").equals("true"))
                 .thenComparingLong(row -> row.value("since").isEmpty() ? 0 : Long.parseLong(row.value("since")))
@@ -181,12 +183,16 @@ public final class HousingService extends DomainSupport {
             var destination = travelHome(owner.id(), housingWorlds);
             if (destination.isPresent()) return destination;
         }
-        return homeRow(reservedGround.get(), owner).map(HousingService::property);
+        return homeRow(plotsByOwner.apply(owner.key()), owner).map(HousingService::property);
     }
     /** One plot with where it stands. */
     public Optional<Property> property(UUID propertyId){return store.transaction(tx->tx.find("housing_slot",propertyId.toString()).map(HousingService::property));}
     /** Every plot an owner holds with where each stands, oldest first. */
     public List<Property> properties(Owner owner){return store.transaction(tx->ownerRowsIn(tx,owner).stream().map(HousingService::property).toList());}
+    /** Directory display only. Mutations continue to check the current slot inside their transaction. */
+    public List<Property> propertiesNow(Owner owner) {
+        return plotsByOwner.apply(owner.key()).stream().sorted(OLDEST_PLOT).map(HousingService::property).toList();
+    }
     public List<Property> properties(){return store.transaction(tx->tx.scan("housing_slot").stream().map(HousingService::property).toList());}
     /** Look up the current plot for a claim or move from committed housing rows, without opening storage. */
     private Optional<TransactionalStore.Row> operationRowNow(UUID operationId) {
@@ -209,7 +215,7 @@ public final class HousingService extends DomainSupport {
     /** Destination previews use the same oldest packed plot as the claim, from one committed snapshot. */
     public Optional<Property> packedPropertyNow(Owner owner) {
         String key = owner.key();
-        return reservedGround.get().stream().filter(row -> ownerKey(row).equals(key) && row.value("state").equals("PACKED"))
+        return plotsByOwner.apply(key).stream().filter(row -> row.value("state").equals("PACKED"))
             .min(OLDEST_PLOT).map(HousingService::property);
     }
     public static Optional<Slot> packedSlot(List<Slot> slots, UUID operation) {

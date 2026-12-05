@@ -92,7 +92,7 @@ public final class MyPlotsPage {
             // Every plot each owner holds, oldest first, then a row to claim another while the owner may.
             var out=new ArrayList<Property>();var rules=com.hexvane.eterniamod.hexplots.PlotRules.current();
             for(var owner:owners){
-                var held=services.housing().properties(owner);int n=0;
+                var held=services.housing().propertiesNow(owner);int n=0;
                 for(var p:held)out.add(new Property(owner,p.slot(),p.location(),++n,false,p.name()));
                 if(held.size()<rules.tier(owner.kind()==Owner.Kind.GUILD).maxPlots()&&held.stream().noneMatch(p->p.slot().state()==HousingService.State.PACKED)){
                     boolean guild=owner.kind()==Owner.Kind.GUILD;
@@ -101,7 +101,7 @@ public final class MyPlotsPage {
                 }
             }
             var unfinished=new HashSet<Owner>();
-            for(var op:services.journal().unfinished())if(owners.contains(op.owner())&&op.blocksHousing())unfinished.add(op.owner());
+            for(var owner:owners)if(services.journal().hasHousingLockNow(owner))unfinished.add(owner);
             var credits=new HashMap<Owner,Long>();
             for(var owner:owners)credits.put(owner,services.ownership().available(owner,HousingService.MOVE_CREDIT));
             return new Loaded(List.copyOf(out),Set.copyOf(unfinished),Map.copyOf(credits));

@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- My plots now looks up just your land and your guild’s land when you open the list.
+
 - Adventure claims now refresh owners and building permissions together.
 
 - The beta pass editor now flags paid rewards and noncosmetic items before staff save a draft.

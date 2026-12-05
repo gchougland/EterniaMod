@@ -32,7 +32,8 @@ class PlotOwnershipTest {
     }
     private static final HousingService.HexContext CONTEXT = new HousingService.HexContext(L, STREET, Set.of(), CROWNS);
 
-    private final EterniaServices services = new EterniaServices(new InMemoryStore(), Clock.systemUTC(), UUID::randomUUID);
+    private final InMemoryStore backing = new InMemoryStore();
+    private final EterniaServices services = new EterniaServices(backing, Clock.systemUTC(), UUID::randomUUID);
     private int next = 0;
 
     private UUID account(String name, long crowns) {
@@ -162,6 +163,8 @@ class PlotOwnershipTest {
         var housing = services.housing();
         var worlds = Set.of("housing");
         assertEquals(first, housing.travelHome(mira, worlds).orElseThrow().slot().propertyId());
+        assertEquals(List.of(first, second), housing.propertiesNow(owner).stream().map(p -> p.slot().propertyId()).toList());
+        assertTrue(housing.propertiesNow(Owner.player(lee)).isEmpty());
         assertFalse(housing.setTravelHome(lee, second, worlds));
         assertFalse(housing.setTravelHome(mira, second, Set.of("anotherWorld")));
         assertTrue(housing.setTravelHome(mira, second, worlds));
@@ -194,8 +197,32 @@ class PlotOwnershipTest {
             HexClaimRules.Kind.PUBLIC, CROWNS, Set.of(), Set.of(), owner);
         assertTrue(sale.ok(), sale.result().message());
         assertTrue(services.housing().propertyNow(first.propertyId()).isEmpty());
+        assertEquals(List.of(second.propertyId()), services.housing().propertiesNow(owner).stream().map(p -> p.slot().propertyId()).toList());
         assertEquals(second.propertyId(), services.housing().travelHome(player, worlds).orElseThrow().slot().propertyId());
         assertEquals(1, services.housing().plotCount(owner));
+    }
+
+    @Test void reopenedPlotDirectoryCanReadTwoOwnersWhileStorageIsBusy() throws Exception {
+        var first = Owner.player(account("Fern", 0));
+        var second = Owner.player(account("Ash", 0));
+        var firstPlot = activate(claim(first, freeCell(), first, first.id())).propertyId();
+        var secondPlot = activate(claim(second, freeCell(), second, second.id())).propertyId();
+        var reopened = new EterniaServices(backing);
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var held = java.util.concurrent.CompletableFuture.runAsync(() -> backing.transaction(tx -> {
+            entered.countDown();
+            try { assertTrue(release.await(5, java.util.concurrent.TimeUnit.SECONDS)); }
+            catch (InterruptedException e) { throw new AssertionError(e); }
+            return null;
+        }));
+        try {
+            assertTrue(entered.await(3, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(List.of(firstPlot), reopened.housing().propertiesNow(first).stream().map(p -> p.slot().propertyId()).toList());
+            assertEquals(secondPlot, reopened.housing().travelHome(second.id(), Set.of("housing")).orElseThrow().slot().propertyId());
+            assertFalse(reopened.journal().hasHousingLockNow(first));
+        } finally { release.countDown(); }
+        held.get(5, java.util.concurrent.TimeUnit.SECONDS);
     }
 
     @Test void anotherPlotNeedsTheCrownsForIt() {
