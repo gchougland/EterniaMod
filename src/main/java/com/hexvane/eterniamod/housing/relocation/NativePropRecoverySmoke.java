@@ -25,7 +25,10 @@ public final class NativePropRecoverySmoke {
 
         services.ownership().grant(new OwnershipService.GrantRequest("native-cactus-recovery",owner,"eternia:prop/cacti",OwnershipService.Kind.QUANTITY,1,null));
         var snapshots=NativePlacementTransactions.snapshots(plugin);var operation=UUID.randomUUID();var instance=UUID.randomUUID();
+        long beforeReservation = services.ownership().available(owner, "eternia:prop/cacti");
         var reservation=services.ownership().reserve(owner,"eternia:prop/cacti",1,"native-recovery:"+operation);
+        if (services.ownership().available(owner, "eternia:prop/cacti") != beforeReservation - 1)
+            throw new AssertionError("Legacy reservation must hold one cactus");
         var manifest=new BsonDocument("before",new BsonString(placed.before().file().reference())).append("beforeHash",new BsonString(placed.before().file().sha256()))
             .append("after",new BsonString(placed.after().file().reference())).append("afterHash",new BsonString(placed.after().file().sha256()))
             .append("instance",new BsonString(instance.toString())).append("source",new BsonString(reservation.id()));
@@ -40,7 +43,7 @@ public final class NativePropRecoverySmoke {
         if(!services.ownership().findReservation(reservation.id()).orElseThrow().state().equals("RESERVED"))throw new AssertionError("Rejected recovery returned quantity");
         snapshots.apply(world,placed.after(),placed.after().bounds().origin());
         if(FailedPropRecovery.recover(plugin,world,plot,actor)!=1||FailedPropRecovery.recover(plugin,world,plot,actor)!=0)throw new AssertionError("Recovery must complete once");
-        if(services.ownership().available(owner,"eternia:prop/cacti")!=1||com.hexvane.eterniamod.housing.HousingAccess.locked(plugin,plot))throw new AssertionError("Recovery did not return exactly one item and unlock property");
+        if(services.ownership().available(owner,"eternia:prop/cacti")!=beforeReservation||com.hexvane.eterniamod.housing.HousingAccess.locked(plugin,plot))throw new AssertionError("Recovery did not return exactly one item and unlock property");
         snapshots.verifyExact(world,placed.before(),placed.before().bounds().origin(),Set.of(),true);
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_PROP_RECOVERY_PASS: cactus placement/pickup, clock initialization, foreign actor and edited-block rejection, single quantity return and unlocked plot");
     }
