@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- In Records, servers linked to Aetherhaven show the top towns by treasury gold and crafted goods in storage.
+
 - When a Crop Plot starts working again, its watering can begins upright and tips into a fresh pour.
 
 - Search for “claim” in Collection → Commands to find the housing and adventure land maps, including the guild map.

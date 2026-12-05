@@ -21,6 +21,8 @@ The regular `runServer` and `runServerNoSync` tasks also default to local file s
 
 Set `ETERNIA_INACTIVE_PLOTS=true` at startup to enable inactivity packing. It defaults to off. The server sends in-game mail after 75 days of inactivity and allows at least 15 more days before packing. Guild reminders go to the leader, and activity by any member counts. Packed plots use the usual restore flow.
 
+To show Aetherhaven town scores in Records, set `ETERNIA_AETHERHAVEN_WORLDS` to the readable `mods/Hexvane_Aetherhaven/worlds` directory or a mounted copy. The treasury and warehouse boards use the latest saved towns in that directory. Their timestamp shows when Eternia read the saves. Leave the setting unset on servers without this integration.
+
 Server shutdown never copies build resources back into source. `syncAssets` is manual only, for deliberately importing in-game asset edits; it can overwrite newer source changes. Compare and preserve those edits before running it.
 
 Before rehearsing the alpha reset, back up both the database and the world files. Run `/e admin playtest launchpreview` to check beta reward claims. The wipe checks those records again and refuses to clear progress if a grant or receipt is missing or inconsistent. A placed decoration can legitimately have zero copies available. The alpha wipe adds existing accounts to the alpha tester list, so it must not be used for the beta to launch transition.

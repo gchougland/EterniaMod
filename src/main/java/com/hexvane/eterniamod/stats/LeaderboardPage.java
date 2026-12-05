@@ -32,7 +32,13 @@ public final class LeaderboardPage extends EterniaInteractiveCustomUIPage<Choice
 
     private LeaderboardPage(PlayerRef player, boolean production, BiConsumer<Ref<EntityStore>, Store<EntityStore>> back) {
         super(player, CustomPageLifetime.CanDismissOrCloseThroughInteraction, ChoicePage.Data.CODEC);
-        this.boards = production ? STATIONS : RECORDS;
+        var runtime = StatsRuntime.active();
+        if (!production && runtime != null && runtime.hasTownBoards()) {
+            var records = new java.util.ArrayList<>(RECORDS);
+            records.add(new Board(TownEconomyBoards.TREASURY, "Town treasury"));
+            records.add(new Board(TownEconomyBoards.GOODS, "Goods in storage"));
+            this.boards = List.copyOf(records);
+        } else this.boards = production ? STATIONS : RECORDS;
         this.back = back;
     }
 
@@ -49,9 +55,7 @@ public final class LeaderboardPage extends EterniaInteractiveCustomUIPage<Choice
         c.append("EterniaMod/ChoicePage.ui");
         bindHome(e);
         showWallet(c, ref, store);
-        c.set("#Title.Text", boards == STATIONS ? "Production leaderboards" : "Player leaderboards");
         c.set("#BoardHeader.Visible", true);
-        c.set("#BoardScope.Text", boards == STATIONS ? "THIS SEASON · TOP 10 PLOTS" : "TOP 10 PLAYERS");
         c.set("#Back.Visible", true);
         c.set("#SinglePageSpacer.Visible", false);
         for (String action : List.of("Previous", "Next", "Back", "Close"))
@@ -61,8 +65,13 @@ public final class LeaderboardPage extends EterniaInteractiveCustomUIPage<Choice
 
     private void controls(UICommandBuilder c) {
         Board board = boards.get(index);
+        boolean treasury = TownEconomyBoards.TREASURY.equals(board.key());
+        boolean town = treasury || TownEconomyBoards.GOODS.equals(board.key());
+        c.set("#Title.Text", town ? "Aetherhaven town leaderboards" : boards == STATIONS ? "Production leaderboards" : "Player leaderboards");
+        c.set("#BoardScope.Text", town ? "TOP 10 TOWNS" : boards == STATIONS ? "THIS SEASON · TOP 10 PLOTS" : "TOP 10 PLAYERS");
         c.set("#BoardTitle.Text", board.title());
         String description = "The top 10 players in each record.";
+        if (town) description = treasury ? "Gold Coins held in each town treasury." : "Crafted goods currently stored in each town warehouse.";
         if (boards == STATIONS) {
             description = "Each plot is ranked by Silver Coins earned this season. First place earns the "
                 + board.prize() + " title. Tied plots all win. For guild plots, members receive the title at season end.";

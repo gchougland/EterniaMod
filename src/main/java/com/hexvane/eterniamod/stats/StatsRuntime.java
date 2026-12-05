@@ -98,8 +98,17 @@ public final class StatsRuntime implements AutoCloseable {
 
     private final AsyncBoardCache<List<String>> boards = new AsyncBoardCache<>();
     private final AsyncBoardCache<Map<String,List<String>>> productionBoards = new AsyncBoardCache<>();
+    private final AsyncBoardCache<Map<String,List<String>>> townBoards = new AsyncBoardCache<>();
+    private final String townWorlds = System.getenv("ETERNIA_AETHERHAVEN_WORLDS");
+
+    boolean hasTownBoards() { return townWorlds != null && !townWorlds.isBlank(); }
 
     CompletableFuture<List<String>> leaderboard(String key) {
+        if (TownEconomyBoards.TREASURY.equals(key) || TownEconomyBoards.GOODS.equals(key)) {
+            return townBoards.get("towns", () -> CompletableFuture.supplyAsync(() ->
+                TownEconomyBoards.read(java.nio.file.Path.of(townWorlds), java.time.Clock.systemUTC()), worker))
+                .thenApply(snapshot -> snapshot.get(key));
+        }
         if (ProductionStore.RANKED_PROFESSIONS.contains(key)) {
             // Station scores do not depend on pending player stats. Never flush them to open this page.
             return productionBoards.get("production", () -> CompletableFuture.supplyAsync(
