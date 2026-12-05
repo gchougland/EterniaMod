@@ -11,6 +11,32 @@ import org.junit.jupiter.api.Test;
 class MemoryChecksTest {
     private static final GuildBanner RED = new GuildBanner("crimson", "chief", "gold", "swords", "white");
 
+    @Test void restartingLoadsOnlyUnfinishedLocksForEachOwner() {
+        var disk = new InMemoryStore();
+        var owner = Owner.player(UUID.randomUUID());
+        var guild = Owner.guild(owner.id());
+        disk.transaction(tx -> {
+            for (int i = 0; i < 2048; i++) tx.save("operation", UUID.randomUUID().toString(), 0,
+                java.util.Map.of("owner", guild.key(), "state", "COMPLETED"));
+            return null;
+        });
+        var journal = new EterniaServices(disk).journal();
+        var plot = UUID.randomUUID();
+        var pickup = journal.prepare(UUID.randomUUID(), "PICKUP", owner, plot.toString());
+        journal.advance(pickup.id(), pickup.revision(), JournalService.State.RECOVERY_REQUIRED);
+        var restarted = new EterniaServices(disk);
+        var reloaded = restarted.journal();
+        assertFalse(reloaded.hasHousingLockNow(guild));
+        assertTrue(reloaded.hasHousingLockNow(owner));
+        assertEquals(java.util.Set.of(plot), reloaded.pickupPlotsNow(owner));
+        assertFalse(reloaded.hasOtherHousingLockNow(owner, pickup.id()));
+        assertFalse(com.hexvane.eterniamod.housing.HousingAccess.canUseStationNow(restarted, owner, plot,
+            owner.id(), GuildService.BOOST_STATIONS));
+        reloaded.advance(pickup.id(), reloaded.find(pickup.id()).orElseThrow().revision(), JournalService.State.CANCELLED);
+        assertTrue(com.hexvane.eterniamod.housing.HousingAccess.canUseStationNow(restarted, owner, plot,
+            owner.id(), GuildService.BOOST_STATIONS));
+    }
+
     @Test void unfinishedOperationsShowAndClearAtOnce() {
         var services = new EterniaServices(new InMemoryStore());
         var owner = Owner.player(UUID.randomUUID());

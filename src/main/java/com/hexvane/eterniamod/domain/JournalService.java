@@ -13,48 +13,30 @@ public final class JournalService extends DomainSupport {
     }
     // PACKED is a stable waiting state. Its own slot stays locked until the player restores it.
     private static boolean blocksHousing(String state){return !state.equals("COMPLETED")&&!state.equals("CANCELLED")&&!state.equals("PACKED");}
-    JournalService(TransactionalStore s,Clock c,Supplier<UUID> i) { super(s,c,i); }
-    private MemoryTable operations;
-    private record Unfinished(List<TransactionalStore.Row> source,Map<Owner,String> firstLocks, Set<Owner> multipleLocks) {}
-    private volatile Unfinished unfinishedOwners=new Unfinished(null,Map.of(),Set.of());
-    /** Keeps the operations in memory for checks that must answer on a world thread. Called once while the services start. */
-    void keepInMemory(com.hexvane.eterniamod.persistence.BatchedStore batched){operations=new MemoryTable(batched,"operation");}
-    /** Whether the owner has an operation that blocks housing, from the committed operations kept in memory: no storage, any
-     * thread. The owner set is rebuilt only after a commit changes an operation. */
-    public boolean hasHousingLockNow(Owner owner){
-        if(operations==null)return unfinished().stream().anyMatch(op->op.owner().equals(owner)&&op.blocksHousing());
-        return housingLocks().firstLocks().containsKey(owner);
+    private final java.util.function.Function<String,List<TransactionalStore.Row>> locksByOwner;
+    JournalService(com.hexvane.eterniamod.persistence.BatchedStore store, Clock clock, Supplier<UUID> ids) {
+        super(store, clock, ids);
+        locksByOwner = store.groupCommittedRows("operation", row -> {
+            if (!blocksHousing(row.value("state"))) return null;
+            try { return Owner.parse(row.value("owner")).key(); }
+            catch (RuntimeException invalidOwner) { return null; }
+        });
     }
-    private Unfinished housingLocks() {
-        var rows=operations.rows();
-        var cached=unfinishedOwners;
-        if (cached.source()==rows) return cached;
-        var first=new HashMap<Owner,String>();
-        var multiple=new HashSet<Owner>();
-        for (var row : rows) {
-            if (!blocksHousing(row.value("state"))) continue;
-            Owner owner;
-            try { owner=Owner.parse(row.value("owner")); }
-            catch (RuntimeException invalidOwner) { continue; }
-            if (first.putIfAbsent(owner,row.key())!=null) multiple.add(owner);
-        }
-        cached=new Unfinished(rows,Map.copyOf(first),Set.copyOf(multiple));
-        unfinishedOwners=cached;
-        return cached;
+    public boolean hasHousingLockNow(Owner owner) {
+        return !locksByOwner.apply(owner.key()).isEmpty();
     }
     /** A prepared edit holds its own lock while checking for competing housing operations. */
     public boolean hasOtherHousingLockNow(Owner owner, UUID operation) {
-        var locks=housingLocks();
-        var first=locks.firstLocks().get(owner);
-        return first!=null && (!operation.toString().equals(first) || locks.multipleLocks().contains(owner));
+        var locks = locksByOwner.apply(owner.key());
+        return locks.size() > 1 || (!locks.isEmpty() && !locks.getFirst().key().equals(operation.toString()));
     }
     /** Personal plots with a committed interrupted pickup. Used to schedule recovery when Home opens. */
     public Set<UUID> pickupPlotsNow(Owner owner) {
-        if (!hasHousingLockNow(owner)) return Set.of();
+        var locks = locksByOwner.apply(owner.key());
+        if (locks.isEmpty()) return Set.of();
         var plots = new HashSet<UUID>();
-        for (var row : operations.rows()) {
-            if (!"RECOVERY_REQUIRED".equals(row.value("state")) || !"PICKUP".equals(row.value("kind"))
-                || !owner.key().equals(row.value("owner"))) continue;
+        for (var row : locks) {
+            if (!"RECOVERY_REQUIRED".equals(row.value("state")) || !"PICKUP".equals(row.value("kind"))) continue;
             try { plots.add(UUID.fromString(row.value("detail"))); }
             catch (IllegalArgumentException invalidPlot) { /* Legacy entries without a plot id require manual recovery. */ }
         }

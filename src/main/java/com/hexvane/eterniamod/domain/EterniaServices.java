@@ -53,7 +53,7 @@ public final class EterniaServices {
         store=batched;
         accounts=new AccountService(store,clock,ids);ownership=new OwnershipService(batched,clock,ids);
         creatorCodes=new CreatorCodes(store,clock,ids,ownership);
-        economy=new EconomyService(store,clock,ids);journal=new JournalService(store,clock,ids);
+        economy=new EconomyService(store,clock,ids);journal=new JournalService(batched,clock,ids);
         guilds=new GuildService(store,clock,ids);housing=new HousingService(batched,clock,ids,ownership,journal,economy);
         escrow=new EscrowService(store,clock,ids);mail=new MailService(store,clock,ids,escrow);
         market=new MarketService(store,clock,ids,economy,escrow);trades=new TradeService(store,clock,ids,economy,escrow);
@@ -77,7 +77,7 @@ public final class EterniaServices {
         guildCommunications=new GuildCommunicationService(store,clock,ids);
         friends=new FriendService(store,clock,ids);
         // Small social tables read on every menu open and panel refresh are kept in memory, updated on commit.
-        friends.keepInMemory(batched);parties.keepInMemory(batched);guilds.keepInMemory(batched);journal.keepInMemory(batched);
+        friends.keepInMemory(batched);parties.keepInMemory(batched);guilds.keepInMemory(batched);
         portals=new PortalService(store,clock,ids);
         travel=new TravelService(store,clock,ids,economy);
         telemetry=new TelemetryService(store,clock,ids);

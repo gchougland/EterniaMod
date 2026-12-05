@@ -29,7 +29,7 @@ public final class BatchedStore implements TransactionalStore {
     public synchronized Function<String,List<Row>> groupCommittedRows(String namespace, Function<Row,String> group) {
         if(current.get()!=null)throw new IllegalStateException("Indexes must initialize outside a transaction");
         var index=new GroupedRows(group);
-        for(var row:transaction(tx->tx.scan(namespace)))index.put(row);
+        index.publish(transaction(tx->tx.scan(namespace)), List.of());
         groups.computeIfAbsent(namespace,ignored->new CopyOnWriteArrayList<>()).add(index);
         return key->index.rows.getOrDefault(key,List.of());
     }
@@ -39,26 +39,34 @@ public final class BatchedStore implements TransactionalStore {
         private final Map<String,String> keys=new HashMap<>();
         private final Map<String,List<Row>> rows=new ConcurrentHashMap<>();
         GroupedRows(Function<Row,String> group){this.group=group;}
-        synchronized void remove(String key){
-            var previous=keys.remove(key);
-            if(previous!=null) rows.computeIfPresent(previous,(k,old)->{
-                var kept=old.stream().filter(r->!r.key().equals(key)).toList();
-                return kept.isEmpty()?null:kept;
+        // Publish each affected group once. Readers cannot see a partially applied batch for their owner.
+        synchronized void publish(Collection<Row> saved, Collection<String> deleted) {
+            var changed = new HashMap<String,LinkedHashMap<String,Row>>();
+            for (String key : deleted) {
+                String previous = keys.remove(key);
+                if (previous != null) changed.computeIfAbsent(previous, this::copyGroup).remove(key);
+            }
+            for (var row : saved) {
+                String next = group.apply(row);
+                String previous = keys.get(row.key());
+                if (previous != null && !previous.equals(next)) {
+                    changed.computeIfAbsent(previous, this::copyGroup).remove(row.key());
+                    keys.remove(row.key());
+                }
+                if (next != null) {
+                    changed.computeIfAbsent(next, this::copyGroup).put(row.key(), row);
+                    keys.put(row.key(), next);
+                }
+            }
+            changed.forEach((key, values) -> {
+                if (values.isEmpty()) rows.remove(key);
+                else rows.put(key, List.copyOf(values.values()));
             });
         }
-        synchronized void put(Row row){
-            String next=group.apply(row), previous=keys.get(row.key());
-            if(previous!=null && !previous.equals(next))remove(row.key());
-            if(next==null)return;
-            keys.put(row.key(),next);
-            rows.compute(next,(key,old)->{
-                var result=new ArrayList<Row>(old==null?List.of():old);
-                for(int i=0;i<result.size();i++)if(result.get(i).key().equals(row.key())){
-                    if(result.get(i).revision()>=row.revision())return old;
-                    result.set(i,row);return List.copyOf(result);
-                }
-                result.add(row);return List.copyOf(result);
-            });
+        private LinkedHashMap<String,Row> copyGroup(String key) {
+            var result = new LinkedHashMap<String,Row>();
+            for (var row : rows.getOrDefault(key,List.of())) result.put(row.key(), row);
+            return result;
         }
     }
 
@@ -141,8 +149,9 @@ public final class BatchedStore implements TransactionalStore {
             if(!scope.writes.isEmpty())synchronized(views){generation++;scope.writes.forEach(ns->versions.merge(ns,1L,Long::sum));}
             scope.savedRows.forEach((namespace,rows)->{var index=committed.get(namespace);if(index!=null)index.merge(rows.values());});
             scope.deletedKeys.forEach((namespace,keys)->{var index=committed.get(namespace);if(index!=null)index.remove(keys);});
-            scope.savedRows.forEach((ns,rows)->groups.getOrDefault(ns,List.of()).forEach(index->rows.values().forEach(index::put)));
-            scope.deletedKeys.forEach((ns,keys)->groups.getOrDefault(ns,List.of()).forEach(index->keys.forEach(index::remove)));
+            for (String ns : scope.writes)
+                for (var index : groups.getOrDefault(ns,List.of()))
+                    index.publish(scope.savedRows.getOrDefault(ns,Map.of()).values(), scope.deletedKeys.getOrDefault(ns,Set.of()));
         } finally {
             if(completed[0]!=null && completed[0].publishingGroups)groupPublisher.unlock();
         }

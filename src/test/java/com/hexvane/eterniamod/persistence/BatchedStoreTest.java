@@ -9,6 +9,34 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BatchedStoreTest {
+    @Test void replacingSeveralLocksPublishesOneCompleteOwnerSnapshot() throws Exception {
+        var store = new BatchedStore(new InMemoryStore());
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var secondRow = new java.util.concurrent.CountDownLatch(1);
+        var resume = new java.util.concurrent.CountDownLatch(1);
+        var groups = store.groupCommittedRows("locks", row -> {
+            if (row.revision() == 2 && calls.incrementAndGet() == 2) {
+                secondRow.countDown();
+                try { if (!resume.await(10, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("Timed out"); }
+                catch (InterruptedException interrupted) { throw new AssertionError(interrupted); }
+            }
+            return row.value("owner");
+        });
+        for (String key : List.of("a", "b"))
+            store.transaction(tx -> tx.save("locks", key, 0, Map.of("owner","guild")));
+        var changing = java.util.concurrent.CompletableFuture.runAsync(() -> store.transaction(tx -> {
+            for (String key : List.of("a", "b")) tx.save("locks", key, 1, Map.of("owner","guild"));
+            return null;
+        }));
+        try {
+            assertTrue(secondRow.await(5, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(List.of(1L,1L), groups.apply("guild").stream().map(TransactionalStore.Row::revision).toList());
+        } finally {
+            resume.countDown();
+            changing.get(5, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        assertEquals(List.of(2L,2L), groups.apply("guild").stream().map(TransactionalStore.Row::revision).toList());
+    }
     @Test void groupedReadersDoNotWaitOnDelayedPublicationOrResurrectDeletedAccess()throws Exception {
         var durable=new InMemoryStore();
         var committed=new java.util.concurrent.CountDownLatch(1);

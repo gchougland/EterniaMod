@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Using a production station checks only its owner's unfinished housing work.
+
 - My plots shows when it is loading and stays closed if you leave before your plots appear.
 
 - Staff can record a short mining session to investigate missed hits.
