@@ -57,10 +57,26 @@ class PlaytestServiceTest {
             return null;
         });
         assertTrue(services.ownership().owns(owner, reward.contentId()));
+        var collection = services.collection();
+        collection.register(new CollectionService.Definition(reward.contentId(), "Herald",
+            CollectionService.Kind.PREFIX_TITLE, "", "Herald"));
+        assertFalse(collection.ownedForTitleMenu(tester).contains(reward.contentId()));
+        assertThrows(DomainException.class, () -> collection.equip(tester, reward.contentId()));
         assertThrows(DomainException.class, () -> services.creatorCodes().issue(tester, 1));
         services.ownership().grantCreatorTitle(tester);
+        assertTrue(collection.ownedForTitleMenu(tester).contains(reward.contentId()));
+        assertEquals(reward.contentId(), collection.equip(tester, reward.contentId()).prefix());
+        assertEquals(reward.contentId(), collection.renderState(java.util.Set.of(tester)).selections().get(tester).prefix());
         assertDoesNotThrow(() -> services.creatorCodes().issue(tester, 1));
         services.ownership().revokeSource(PlaytestService.heraldReceipt(owner.key()));
+        assertEquals("", collection.selection(tester).prefix());
+        assertFalse(collection.ownedForTitleMenu(tester).contains(reward.contentId()));
+        var rendered = collection.renderState(java.util.Set.of(tester));
+        assertEquals("", rendered.selections().get(tester).prefix());
+        assertTrue(rendered.needsRepair());
+        assertEquals(1, collection.reconcileEntitlements());
+        assertFalse(collection.renderState(java.util.Set.of(tester)).needsRepair());
+        assertTrue(services.ownership().owns(owner, reward.contentId()), "Legacy grant history is preserved");
         assertThrows(DomainException.class, () -> services.creatorCodes().issue(tester, 1));
     }
 

@@ -22,7 +22,26 @@ public final class CollectionService extends DomainSupport {
             tx.save("collection_definition",definition.id,old.get().revision(),data);
         }return null;});}
     public List<Definition> definitions(){return store.transaction(tx->tx.scan("collection_definition").stream().map(CollectionService::definition).toList());}
-    public Selection selection(UUID actor){return store.transaction(tx->selection(tx.find("collection_selection",actor.toString()).map(TransactionalStore.Row::fields).orElse(Map.of())));}
+    public Selection selection(UUID actor){return store.transaction(tx->{
+        var fields = new TreeMap<>(tx.find("collection_selection",actor.toString()).map(TransactionalStore.Row::fields).orElse(Map.of()));
+        if (PlaytestService.HERALD_TITLE.equals(fields.get("prefix")) && !ownership.approvedCreator(tx, actor)) fields.remove("prefix");
+        return selection(fields);
+    });}
+
+    /** Older catalogs could issue Herald without a creator approval. Keep those historical grants on record. */
+    public Set<String> ownedForTitleMenu(UUID actor) {
+        return store.transaction(tx -> {
+            var owned = ownership.ownedContentIn(tx, Owner.player(actor));
+            if (!owned.contains(PlaytestService.HERALD_TITLE) || ownership.approvedCreator(tx, actor)) return owned;
+            var available = new HashSet<>(owned);
+            available.remove(PlaytestService.HERALD_TITLE);
+            return Set.copyOf(available);
+        });
+    }
+
+    private boolean canEquip(TransactionalStore.Transaction tx, Owner owner, String id) {
+        return PlaytestService.HERALD_TITLE.equals(id) ? ownership.approvedCreator(tx, owner.id()) : ownership.ownsIn(tx, owner, id);
+    }
     /** A Journal choice equips the mount. A command reads the same choice without writing it. */
     public Definition mountForRide(UUID actor, String choice) {
         return store.transaction(tx -> {
@@ -43,7 +62,7 @@ public final class CollectionService extends DomainSupport {
         });
     }
     public Selection equip(UUID actor,String contentId){
-        return store.transaction(tx->{row(tx,"account",actor.toString());var definition=definition(row(tx,"collection_definition",contentId));require(definition.kind!=Kind.PET&&definition.kind!=Kind.MOUNT,INVALID_INPUT,"Choose a companion from its collection");require(ownership.ownsIn(tx,Owner.player(actor),contentId),FORBIDDEN,"Collection item is not owned");
+        return store.transaction(tx->{row(tx,"account",actor.toString());var definition=definition(row(tx,"collection_definition",contentId));require(definition.kind!=Kind.PET&&definition.kind!=Kind.MOUNT,INVALID_INPUT,"Choose a companion from its collection");require(canEquip(tx,Owner.player(actor),contentId),FORBIDDEN,"You cannot wear this collection item.");
             var old=tx.find("collection_selection",actor.toString());var data=new TreeMap<>(old.map(TransactionalStore.Row::fields).orElse(Map.of()));
             switch(definition.kind){case PREFIX_TITLE->data.put("prefix",contentId);case SUFFIX_TITLE->data.put("suffix",contentId);case OUTFIT->{data.keySet().removeIf(k->k.startsWith("wearable."));data.put("outfit",contentId);}case WEARABLE->{data.put("outfit","");data.put("wearable."+definition.slot,contentId);}default->throw new DomainException(INVALID_INPUT,"Not equippable");}
             tx.save("collection_selection",actor.toString(),old.map(TransactionalStore.Row::revision).orElse(0L),data);return selection(data);});
@@ -73,7 +92,7 @@ public final class CollectionService extends DomainSupport {
     public Pet unassign(UUID actor,UUID petId){return store.transaction(tx->{var r=row(tx,"pet",petId.toString());authorizeOwner(tx,actor,Owner.parse(r.value("owner")));return pet(save(tx,r,"assignment","UNASSIGNED","property",""));});}
     public int reconcileEntitlements(){
         return store.transaction(tx->{int changes=0;for(var r:tx.scan("pet"))if(!r.value("assignment").equals("UNASSIGNED")){var grant=row(tx,"grant",r.value("source"));if(!validPet(tx,r,grant)){save(tx,r,"assignment","UNASSIGNED","property","");changes++;}}
-            for(var r:tx.scan("collection_selection")){Owner owner=Owner.player(UUID.fromString(r.key()));var data=new TreeMap<>(r.fields());data.entrySet().removeIf(e->!e.getValue().isEmpty()&&!ownership.ownsIn(tx,owner,e.getValue()));if(!data.equals(r.fields())){tx.save(r.namespace(),r.key(),r.revision(),data);changes++;}}return changes;});
+            for(var r:tx.scan("collection_selection")){Owner owner=Owner.player(UUID.fromString(r.key()));var data=new TreeMap<>(r.fields());data.entrySet().removeIf(e->!e.getValue().isEmpty()&&!canEquip(tx,owner,e.getValue()));if(!data.equals(r.fields())){tx.save(r.namespace(),r.key(),r.revision(),data);changes++;}}return changes;});
     }
     private boolean validPet(TransactionalStore.Transaction tx,TransactionalStore.Row r,TransactionalStore.Row grant){
         boolean invalidProperty=false;
@@ -93,7 +112,7 @@ public final class CollectionService extends DomainSupport {
         tx.scan("grant");
         var rows=tx.findAll("collection_selection",actors.stream().map(UUID::toString).toList());
         for(var actor:actors){var row=rows.get(actor.toString());var data=new TreeMap<String,String>(row==null?Map.of():row.fields());
-            repair|=data.entrySet().removeIf(e->!e.getValue().isEmpty()&&!ownership.ownsIn(tx,Owner.player(actor),e.getValue()));selected.put(actor,selection(data));}
+            repair|=data.entrySet().removeIf(e->!e.getValue().isEmpty()&&!canEquip(tx,Owner.player(actor),e.getValue()));selected.put(actor,selection(data));}
         var pets=new ArrayList<Pet>();for(var row:tx.scan("pet"))if(!row.value("assignment").equals("UNASSIGNED")){
             var grant=tx.find("grant",row.value("source")).orElse(null);if(grant!=null&&validPet(tx,row,grant))pets.add(pet(row));else repair=true;}
         return new RenderState(tx.scan("collection_definition").stream().map(CollectionService::definition).toList(),Map.copyOf(selected),List.copyOf(pets),repair);

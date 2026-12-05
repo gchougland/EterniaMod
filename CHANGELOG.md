@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- The Herald title can only be worn while its creator approval is active.
+
 - Wearing the Founder title adds its crown above your nameplate.
 
 - Bramble’s Housing Ledger explains what all four stations produce and how the full cart bonus works.

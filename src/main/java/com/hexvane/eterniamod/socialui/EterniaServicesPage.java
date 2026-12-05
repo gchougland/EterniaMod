@@ -1029,7 +1029,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var definitions = services.collection().definitions();
         Map<String, CollectionService.Definition> catalog = new HashMap<>();
         definitions.forEach(definition -> catalog.put(definition.id(), definition));
-        if (input.mode.equals("titles")) return titleView(catalog, services.collection().selection(actor), services.ownership().ownedContent(owner), definitions);
+        if (input.mode.equals("titles")) return titleView(catalog, services.collection().selection(actor), services.collection().ownedForTitleMenu(actor), definitions);
         if(input.mode.equals("decorations") && VanillaFurniture.sets().containsKey(input.focus)) return furnitureSet(input.focus,"p");
         var grants = services.ownership().grants(owner);
         if (Set.of("", "houses", "modules", "decorations", "materials", "upgrades").contains(input.mode)) {
