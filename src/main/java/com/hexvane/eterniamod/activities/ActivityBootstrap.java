@@ -67,7 +67,10 @@ public final class ActivityBootstrap implements AutoCloseable {
             if (missedHarvests > 0) LOG.warning("Activity queue full: " + missedHarvests + " harvest credits could not be saved");
             try { flush(harvests, 4); }
             catch (RuntimeException e) { LOG.warning("Harvest credits await storage: " + e.getClass().getSimpleName()); }
-            try{if(services.readView(ActivityBootstrap.class,java.time.Duration.ofSeconds(10),()->services.activitySources().hasPending()))for(int batch=0;batch<4;batch++){if(services.batch(()->services.activitySources().drain(25))<25)break;}}catch(RuntimeException e){LOG.warning("Activity outbox remains pending: "+e.getClass().getSimpleName());}
+            try {
+                for (int batch = 0; batch < 4; batch++)
+                    if (services.activitySources().pollPending(25) < 25) break;
+            } catch (RuntimeException e) { LOG.warning("Activity outbox remains pending: " + e.getClass().getSimpleName()); }
             try{questToasts.deliver();}catch(RuntimeException e){LOG.warning("Quest notification remains pending: "+e.getClass().getSimpleName());}
             try { pinnedQuests.refresh(services.seasons()); }
             catch (RuntimeException e) { LOG.warning("Pinned quests could not refresh: " + e.getClass().getSimpleName()); }

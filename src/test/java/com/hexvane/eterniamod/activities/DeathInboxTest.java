@@ -20,6 +20,37 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DeathInboxTest {
+    @Test void pollingSkipsIdleStorageAndRestartFindsUndeliveredRewards(@TempDir Path directory) {
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        try (var disk = new LocalFileStore(directory.resolve("poll.data"))) {
+            var counted = new com.hexvane.eterniamod.persistence.TransactionalStore() {
+                public <T> T transaction(java.util.function.Function<Transaction,T> work) {
+                    calls.incrementAndGet();
+                    return disk.transaction(work);
+                }
+            };
+            var services = new EterniaServices(counted);
+            var source = services.activitySources();
+            assertEquals(0, source.pollPending(1));
+            int idle = calls.get();
+            for (int i = 0; i < 1000; i++) assertEquals(0, source.pollPending(1));
+            assertEquals(idle, calls.get());
+            var world = UUID.randomUUID();
+            for (var name : List.of("Miner", "Hunter")) {
+                var actor = UUID.randomUUID();
+                services.accounts().recordAuthenticatedLogin(actor, name);
+                assertTrue(source.verifiedDeath(actor, world, UUID.randomUUID(), "Skeleton", 10));
+            }
+            assertEquals(1, source.pollPending(1));
+            var restarted = new EterniaServices(counted).activitySources();
+            assertEquals(1, restarted.pollPending(1));
+            assertEquals(0, restarted.pollPending(1));
+            idle = calls.get();
+            assertEquals(0, restarted.pollPending(1));
+            assertEquals(idle, calls.get());
+        }
+    }
+
     @Test void slowStorageDoesNotBlockMiningAndRebuildingKeepsTheOriginalCredit(@TempDir Path directory) throws Exception {
         try (var store = new LocalFileStore(directory.resolve("mining.data"));
              var threads = Executors.newVirtualThreadPerTaskExecutor()) {

@@ -69,7 +69,7 @@ public final class EterniaServices {
         wildLand=new WildLandService(store,clock,ids,economy);
         collection=new CollectionService(store,clock,ids,ownership);
         commerceIngress=new CommerceIngressService(store,clock,ids,commerce);
-        activitySources=new ActivitySourceService(store,clock,ids,seasons,economy);
+        activitySources=new ActivitySourceService(batched,clock,ids,seasons,economy);
         parties=new PartyService(store,clock,ids);
         discoveries=new DiscoveryService(store,clock,ids,ownership);
         memories=new MemoryService(store,clock,ids);

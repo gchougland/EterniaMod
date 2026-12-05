@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- The server stops checking for mining, harvest and combat rewards while there are none waiting.
+
 - A player's nameplate disappears when they leave your view, including the Founder crown above their title.
 
 - The server now loads Eternia's game files once during startup.

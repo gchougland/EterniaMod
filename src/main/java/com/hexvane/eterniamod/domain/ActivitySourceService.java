@@ -1,6 +1,7 @@
 package com.hexvane.eterniamod.domain;
 
 import com.hexvane.eterniamod.persistence.TransactionalStore;
+import com.hexvane.eterniamod.persistence.BatchedStore;
 import java.time.Clock;
 import java.util.*;
 import java.util.function.Supplier;
@@ -11,7 +12,9 @@ public final class ActivitySourceService extends DomainSupport {
     private final SeasonService seasons;
     private final EconomyService economy;
     private volatile Map<SeasonService.ActivityKind,Map<String,Long>> coinRewards=Map.of();
-    ActivitySourceService(TransactionalStore s,Clock c,Supplier<UUID> i,SeasonService seasons,EconomyService economy){super(s,c,i);this.seasons=seasons;this.economy=economy;}
+    private final BatchedStore batched;
+    private volatile long lastEmptyOutboxVersion = -1;
+    ActivitySourceService(BatchedStore s,Clock c,Supplier<UUID> i,SeasonService seasons,EconomyService economy){super(s,c,i);this.batched=s;this.seasons=seasons;this.economy=economy;}
     /** Server configuration only. Each source snapshots its reward when first accepted; changing
      * this map never changes queued or already delivered rewards. */
     public void configureCoinRewards(Map<SeasonService.ActivityKind,Map<String,Long>> configured) {
@@ -79,6 +82,15 @@ public final class ActivitySourceService extends DomainSupport {
     /** XP and coins have independent stable receipts. A retry after XP committed still credits
      * pending coins, and a retry after the ledger committed never pays twice. */
     public boolean hasPending(){return store.transaction(tx->tx.scan("activity_outbox").stream().anyMatch(row->row.value("state").equals("READY")));}
+    /** Worker entry point. A committed outbox write wakes the next poll, even during an empty scan. */
+    public int pollPending(int limit) {
+        require(limit>0 && limit<=500, INVALID_INPUT, "Invalid activity batch");
+        long version = batched.committedVersion("activity_outbox");
+        if (version == lastEmptyOutboxVersion) return 0;
+        int delivered = batched.batch(() -> drain(limit));
+        if (delivered == 0) lastEmptyOutboxVersion = version;
+        return delivered;
+    }
     public int drain(int limit){
         require(limit>0&&limit<=500,INVALID_INPUT,"Invalid activity batch");var batch=store.transaction(tx->tx.scan("activity_outbox").stream().filter(r->r.value("state").equals("READY")).limit(limit).toList());
         for(var row:batch){seasons.recordActivity(new SeasonService.Activity(UUID.fromString(row.value("event")),UUID.fromString(row.value("actor")),SeasonService.ActivityKind.valueOf(row.value("kind")),row.value("target"),1,row.number("xp"),row.value("source"),true,row.value("occurredAt").isEmpty()?null:java.time.Instant.parse(row.value("occurredAt"))));
