@@ -19,6 +19,8 @@ Connect to **`127.0.0.1:5523`** when using `runServerLocal`; plain `localhost` u
 
 The regular `runServer` and `runServerNoSync` tasks also default to local file storage, while preserving an explicitly set `ETERNIA_MODE`. They keep their existing `run/` world and normal game port (5520 by default, so `localhost` works). The packaged plugin still defaults to production and requires PostgreSQL when launched outside these development tasks.
 
+Set `ETERNIA_INACTIVE_PLOTS=true` at startup to enable inactivity packing. It defaults to off. The server sends in-game mail after 75 days of inactivity and allows at least 15 more days before packing. Guild reminders go to the leader, and activity by any member counts. Packed plots use the usual restore flow.
+
 Server shutdown never copies build resources back into source. `syncAssets` is manual only, for deliberately importing in-game asset edits; it can overwrite newer source changes. Compare and preserve those edits before running it.
 
 Before rehearsing the alpha reset, back up both the database and the world files. Run `/e admin playtest launchpreview` to check beta reward claims. The wipe checks those records again and refuses to clear progress if a grant or receipt is missing or inconsistent. A placed decoration can legitimately have zero copies available. The alpha wipe adds existing accounts to the alpha tester list, so it must not be used for the beta to launch transition.

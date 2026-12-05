@@ -43,6 +43,7 @@ public final class EterniaModPlugin extends JavaPlugin {
     private com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator relocation;
     private com.hexvane.eterniamod.housing.relocation.GuildDepartureWorker departures;
     private com.hexvane.eterniamod.housing.relocation.OwedPlotWorker owedPlots;
+    private com.hexvane.eterniamod.housing.relocation.InactivePlotWorker inactivePlots;
     private com.hexvane.eterniamod.inventory.NativeItemEscrow itemEscrow;
     private com.hexvane.eterniamod.collections.CollectionRuntime collectionRuntime;
     private com.hexvane.eterniamod.runtime.GameplayAdapters gameplayAdapters;
@@ -196,6 +197,10 @@ public final class EterniaModPlugin extends JavaPlugin {
         owedPlots = new com.hexvane.eterniamod.housing.relocation.OwedPlotWorker(this,
             error -> getLogger().atWarning().withCause(error).log("Packing an owed guild plot failed; trying again shortly"));
         owedPlots.start();
+        if (Boolean.parseBoolean(System.getenv("ETERNIA_INACTIVE_PLOTS"))) {
+            inactivePlots = new com.hexvane.eterniamod.housing.relocation.InactivePlotWorker(this);
+            inactivePlots.start();
+        }
         mailboxFlags = new com.hexvane.eterniamod.customization.MailboxFlags(this);
         mailboxFlags.start();
         telemetrySampler = new com.hexvane.eterniamod.runtime.TelemetrySampler(this);
@@ -223,6 +228,7 @@ public final class EterniaModPlugin extends JavaPlugin {
         if (socialUi != null) socialUi.close();
         if (departures != null) departures.close();
         if (owedPlots != null) owedPlots.close();
+        if (inactivePlots != null) inactivePlots.close();
         if (mailboxFlags != null) mailboxFlags.close();
         if (telemetrySampler != null) telemetrySampler.close();
         if (plotMover != null) plotMover.close();

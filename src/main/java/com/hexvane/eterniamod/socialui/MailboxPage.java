@@ -257,7 +257,7 @@ public final class MailboxPage extends EterniaInteractiveCustomUIPage<MailboxPag
             case "letters" -> { view = View.LETTERS; status = ""; redraw(); }
             case "cards_prev" -> { cardPage = Math.max(0, cardPage - 1); redraw(); }
             case "cards_next" -> { cardPage++; redraw(); }
-            case "reply" -> { var l = current(); if (l == null) return; view = View.WRITE; to = l.from; subject = cut(l.subject.startsWith("Re: ") ? l.subject : "Re: " + l.subject, 100); status = ""; redraw(); }
+            case "reply" -> { var l = current(); if (l == null || l.senderId == null) return; view = View.WRITE; to = l.from; subject = cut(l.subject.startsWith("Re: ") ? l.subject : "Re: " + l.subject, 100); status = ""; redraw(); }
             case "archive" -> archive();
             case "take" -> take(ref, store);
             case "less" -> adjust(-1);
@@ -428,8 +428,9 @@ public final class MailboxPage extends EterniaInteractiveCustomUIPage<MailboxPag
         for (var mail : inbox.stream().sorted(Comparator.comparing(MailService.Message::sentAt).reversed()).toList()) {
             var items = new ArrayList<Attach>();
             for (String id : mail.attachments()) services.escrow().find(id).ifPresent(e -> items.add(new Attach(id, e.item().itemId(), e.item().quantity())));
-            String from = services.accounts().find(mail.sender()).map(AccountService.Account::displayName).orElse("Eternia");
-            letters.add(new Letter(mail.id(), mail.sender(), from, mail.subject(), mail.body(), mail.read(), mail.claimed(), mail.sentAt(), List.copyOf(items)));
+            UUID sender = MailService.POSTMASTER.equals(mail.sender()) ? null : mail.sender();
+            String from = sender == null ? "Eternia" : services.accounts().find(sender).map(AccountService.Account::displayName).orElse("Eternia");
+            letters.add(new Letter(mail.id(), sender, from, mail.subject(), mail.body(), mail.read(), mail.claimed(), mail.sentAt(), List.copyOf(items)));
         }
         var mine = services.friends().friends(actor);
         var names = services.accounts().findAll(mine.stream().map(FriendService.Friend::id).toList());

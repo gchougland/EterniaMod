@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- When inactive plot packing is enabled, Eternia sends a reminder after 75 days away. After 90 days your plot can be packed for you to place again. Any guild member signing in keeps the guild estate active.
+
 - Targets using a nameplate model now show the usual damage number when hit.
 
 - Scroll to resize the ground brush while painting, shaping terrain or cutting grass. Middle click still cycles through the sizes.

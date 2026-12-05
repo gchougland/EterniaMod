@@ -159,6 +159,28 @@ final class NativeHexSmoke {
             try { done.complete(exercise(plugin, world)); } catch (Throwable failure) { done.completeExceptionally(failure); }
         });
         var move = done.join();
+        if ("inactive-plot".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            var services = plugin.getServices();
+            var now = java.time.Instant.now();
+            ageFixtureRecord(services, "account", MIRA.toString(), "lastSeen", now.minus(java.time.Duration.ofDays(100)));
+            try (var worker = new com.hexvane.eterniamod.housing.relocation.InactivePlotWorker(plugin)) {
+                worker.review();
+            }
+            var notice = services.mail().inbox(MIRA).stream()
+                .filter(m -> m.sender().equals(com.hexvane.eterniamod.domain.MailService.POSTMASTER)).findFirst().orElseThrow();
+            if (services.housing().slot(move.plot()).orElseThrow().state() != HousingService.State.ACTIVE)
+                throw new AssertionError("Overdue plot was packed before the owner had notice");
+            ageFixtureRecord(services, "mail", notice.id(), "at", now.minus(java.time.Duration.ofDays(16)));
+            try (var worker = new com.hexvane.eterniamod.housing.relocation.InactivePlotWorker(plugin)) {
+                worker.review();
+            }
+            if (services.housing().slot(move.plot()).orElseThrow().state() != HousingService.State.PACKED
+                    || !"PACKED".equals(services.provenance().find(move.shelf()).orElseThrow().state())
+                    || services.housing().slots(Owner.player(NOOR)).stream().noneMatch(s -> s.state() == HousingService.State.ACTIVE))
+                throw new AssertionError("Expected only the inactive plot and its furnishings to be packed");
+            plugin.getLogger().atInfo().log("ETERNIA_INACTIVE_PLOT_PASS");
+            return;
+        }
         if ("automatic-pack".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
             var services = plugin.getServices();
             var relocation = plugin.getRelocation();
@@ -697,6 +719,16 @@ final class NativeHexSmoke {
     }
 
     private record ReturnMove(UUID operation, PlotCells cells, UUID plot, UUID shelf, Set<UUID> houseEntities, Runnable verify) {}
+
+    private static void ageFixtureRecord(com.hexvane.eterniamod.domain.EterniaServices services,
+            String table, String key, String field, java.time.Instant value) {
+        services.store().transaction(tx -> {
+            var row = tx.find(table, key).orElseThrow();
+            var fields = new java.util.HashMap<>(row.fields());
+            fields.put(field, value.toString());
+            return tx.save(table, key, row.revision(), fields);
+        });
+    }
 
     private static ReturnMove exercise(EterniaModPlugin plugin, World world) throws Exception {
         world.getWorldConfig().setSpawningNPC(false);

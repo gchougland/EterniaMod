@@ -7,6 +7,23 @@ import java.util.function.Supplier;
 import static com.hexvane.eterniamod.domain.DomainException.Code.*;
 
 public final class MailService extends DomainSupport {
+    public static final UUID POSTMASTER = new UUID(0, 0);
+
+    Instant plotReminder(TransactionalStore.Transaction tx, UUID recipient, Owner owner, Instant activity) {
+        String id = key("inactive-plot-reminder", owner.key(), recipient.toString(), activity.toString());
+        var existing = tx.find("mail", id);
+        if (existing.isPresent()) return Instant.parse(existing.get().value("at"));
+        boolean guild = owner.kind() == Owner.Kind.GUILD;
+        String body = guild
+            ? "Any guild member can sign in within 15 days to keep your guild estate in place. After that it may be packed for your guild."
+            : "Sign in within 15 days to keep your housing plots in place. After that they may be packed for you to place again.";
+        Instant sent = clock.instant();
+        tx.save("mail", id, 0, fields("sender", POSTMASTER, "recipient", recipient, "subject",
+            guild ? "Your guild estate" : "Your housing plots", "body", body, "attachments", "",
+            "claimed", true, "read", false, "archived", false, "at", sent));
+        committed(recipient, id, true);
+        return sent;
+    }
     public record Message(String id,UUID sender,UUID recipient,String subject,String body,List<String> attachments,boolean claimed,boolean read,Instant sentAt) {public Message{attachments=List.copyOf(attachments);}}
     private final EscrowService escrow;
     MailService(TransactionalStore s,Clock c,Supplier<UUID> i,EscrowService escrow){super(s,c,i);this.escrow=escrow;}
@@ -29,7 +46,7 @@ public final class MailService extends DomainSupport {
             String id=key(receiptId);if(!receipt(tx,"mail_receipt",receiptId,input))return new SendResult(message(row(tx,"mail",id)),false);
             row(tx,"account",sender.toString());row(tx,"account",recipient.toString());
             require(tx.find("mail_block",recipient+":"+sender).filter(r->r.value("blocked").equals("true")).isEmpty(),FORBIDDEN,"Recipient does not accept this sender");
-            long active=tx.scan("mail").stream().filter(r->r.value("recipient").equals(recipient.toString())&&!r.value("archived").equals("true")).count();require(active<20,CAPACITY,"Recipient mailbox is full");
+            require(playerLetterCount(tx,recipient)<20,CAPACITY,"Recipient mailbox is full");
             for(String item:items){var r=escrow.holdIn(tx,item,Owner.player(sender),"mail:"+id);require(Boolean.parseBoolean(r.value("transferable")),FORBIDDEN,"Bound attachment cannot be mailed");}
             input.putAll(fields("claimed",items.isEmpty(),"read",false,"archived",false,"at",clock.instant()));return new SendResult(message(tx.save("mail",id,0,input)),true);});
         if(sent.created())committed(recipient,sent.message().id(),true);
@@ -45,8 +62,11 @@ public final class MailService extends DomainSupport {
         require(!sender.equals(recipient),INVALID_INPUT,"You cannot send a letter to yourself");
         store.transaction(tx->{
             require(tx.find("mail_block",recipient+":"+sender).filter(r->r.value("blocked").equals("true")).isEmpty(),FORBIDDEN,"That player does not accept letters from you");
-            long active=tx.scan("mail").stream().filter(r->r.value("recipient").equals(recipient.toString())&&!r.value("archived").equals("true")).count();
-            require(active<20,CAPACITY,"That player's mailbox is full");return null;});
+            require(playerLetterCount(tx,recipient)<20,CAPACITY,"That player's mailbox is full");return null;});
+    }
+    private static long playerLetterCount(TransactionalStore.Transaction tx, UUID recipient) {
+        return tx.scan("mail").stream().filter(r -> r.value("recipient").equals(recipient.toString())
+            && !r.value("archived").equals("true") && !r.value("sender").equals(POSTMASTER.toString())).count();
     }
     public List<Message> inbox(UUID recipient){return store.transaction(tx->tx.scan("mail").stream().filter(r->r.value("recipient").equals(recipient.toString())&&!r.value("archived").equals("true")).map(MailService::message).toList());}
     /** Everyone with at least one unread letter still in their mailbox. */

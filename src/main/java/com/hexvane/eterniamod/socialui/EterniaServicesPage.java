@@ -900,7 +900,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         return services.accounts().findByName(value.trim()).orElseThrow(() -> new IllegalArgumentException("No known player has that name. They must join Eternia first.")).id();
     }
 
-    private String name(UUID id) { return services.accounts().find(id).map(AccountService.Account::displayName).orElse("Unknown player"); }
+    private String name(UUID id) { return MailService.POSTMASTER.equals(id) ? "Eternia" : services.accounts().find(id).map(AccountService.Account::displayName).orElse("Unknown player"); }
 
     private record ViewKey(UUID actor,Request request) {}
     private View loadSnapshot(Request request){

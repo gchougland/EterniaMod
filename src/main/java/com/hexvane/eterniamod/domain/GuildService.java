@@ -307,6 +307,8 @@ public final class GuildService extends DomainSupport {
     }
     private void depart(TransactionalStore.Transaction tx,TransactionalStore.Row member) {
         require(!member.value("role").equals("leader"),FORBIDDEN,"Transfer leadership before leaving");
+        // Leaving or removing a member is itself activity by a guild member. Preserve it after the roster changes.
+        save(tx, row(tx, "guild", member.value("guild")), "lastRosterDeparture", clock.instant());
         var changed=save(tx,member,"active",false);        // A plot joined to the guild (no longer made, but old ones still leave with their owner).
         var slot=HousingService.ownerRowsIn(tx,Owner.player(UUID.fromString(member.key()))).stream().filter(r->r.value("attachedGuild").equals(member.value("guild"))).findFirst();
         if(slot.isPresent()) {
