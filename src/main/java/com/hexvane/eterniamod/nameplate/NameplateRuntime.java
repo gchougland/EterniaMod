@@ -53,6 +53,7 @@ import org.joml.Vector3f;
  */
 public final class NameplateRuntime {
     static final String ANCHOR_MODEL = "Eternia_Nameplate_Anchor";
+    static final String FOUNDER_MODEL = "Eternia_Nameplate_Founder";
     /** Where the anchors sit, above the player's feet. */
     private static final float HEAD_HEIGHT = 2.3f;
     /** How far apart the line anchors sit, in blocks; the lines themselves are spaced by their text styles. */
@@ -143,7 +144,7 @@ public final class NameplateRuntime {
         var look = collections == null ? null : collections.look(id);
         String guild = plugin.getServices().guilds().cachedGuildName(id);
         var lines = NameplateLines.of(player.getUsername(), look == null ? "" : look.prefix(),
-            look == null ? "" : look.suffix(), look == null ? null : look.colour(), guild);
+            look == null ? "" : look.suffix(), look == null ? null : look.colour(), guild, look != null && "founder".equals(look.chatMark()));
         var key = new Wearer(world, id);
         var shown = SHOWN.get(key);
         if (shown == null || !shown.wearer().equals(ref)) {
@@ -189,7 +190,8 @@ public final class NameplateRuntime {
         }
         for (var line : lines) {
             if (kept.stream().anyMatch(anchor -> anchor.line().equals(line))) continue;
-            var anchor = spawn(player, store, asset, transform.getPosition(), line);
+            var model = line.founderBadge() ? ModelAsset.getAssetMap().getAsset(FOUNDER_MODEL) : asset;
+            var anchor = spawn(player, store, model == null ? asset : model, transform.getPosition(), line);
             if (anchor != null) { kept.add(anchor); changed = true; }
         }
         return changed ? new Shown(player, lines, List.copyOf(kept)) : shown;
@@ -238,6 +240,20 @@ public final class NameplateRuntime {
             shown = reconcile(wearer, store, shown, lines);
             if (original.ref().isValid() || !attached(store, wearer, shown.anchors().getFirst()))
                 throw new IllegalStateException("Detached nameplate was not replaced");
+            var founder = NameplateLines.of("xxMinotaurxx", "Founder", "", "#ffcf4a", "", true);
+            shown = reconcile(wearer, store, shown, founder);
+            var badge = shown.anchors().stream().filter(a -> a.line().founderBadge()).findFirst().orElseThrow();
+            var model = store.getComponent(badge.ref(), ModelComponent.getComponentType()).getModel();
+            if (!FOUNDER_MODEL.equals(model.getModelAssetId()) || model.getParticles().length != 1
+                || !"Eternia_Founder_Badge".equals(model.getParticles()[0].getSystemId())
+                || !attached(store, wearer, badge) || collisionQuery.test(store.getArchetype(badge.ref())))
+                throw new IllegalStateException("Founder crown did not attach to the intangible title");
+            var titleStyles = store.getComponent(badge.ref(), UIComponentList.getComponentType()).getComponentIds();
+            if (titleStyles.length != 1 || titleStyles[0] != EntityUIComponent.getAssetMap().getIndex(NameplateLines.TITLE_STYLE))
+                throw new IllegalStateException("Founder crown lost its title text style");
+            shown = reconcile(wearer, store, shown, lines);
+            if (badge.ref().isValid() || shown.anchors().size() != 1)
+                throw new IllegalStateException("Founder crown remained after unequipping");
         } finally {
             despawn(store, shown);
             store.removeEntity(wearer, RemoveReason.REMOVE);

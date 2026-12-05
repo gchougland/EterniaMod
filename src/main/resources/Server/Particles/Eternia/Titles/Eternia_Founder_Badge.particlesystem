@@ -1,0 +1,8 @@
+{
+  "Spawners": [{
+    "SpawnerId": "Eternia_Founder_Crown",
+    "PositionOffset": { "Y": 0.8 }
+  }],
+  "CullDistance": 96,
+  "BoundingRadius": 1.25
+}

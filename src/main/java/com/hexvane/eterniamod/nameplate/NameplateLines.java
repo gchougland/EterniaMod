@@ -20,7 +20,9 @@ public final class NameplateLines {
     public static final String GUILD_COLOUR = "#b5c3b8";
 
     /** One line: which text style draws it, the text and its colour as #rrggbb. */
-    public record Line(String style, String text, String colour) {}
+    public record Line(String style, String text, String colour, boolean founderBadge) {
+        public Line(String style, String text, String colour) { this(style, text, colour, false); }
+    }
 
     private NameplateLines() {}
 
@@ -36,10 +38,14 @@ public final class NameplateLines {
      * none), {@code titleColour} their colour or null, {@code guild} the guild's name or null.
      */
     public static List<Line> of(String name, String prefix, String suffix, @Nullable String titleColour, @Nullable String guild) {
+        return of(name, prefix, suffix, titleColour, guild, false);
+    }
+
+    static List<Line> of(String name, String prefix, String suffix, @Nullable String titleColour, @Nullable String guild, boolean founderBadge) {
         var lines = new ArrayList<Line>(3);
         String colour = titleColour == null ? PLAIN : titleColour;
         String title = join(clean(prefix), clean(suffix));
-        if (!title.isEmpty()) lines.add(new Line(TITLE_STYLE, title, colour));
+        if (!title.isEmpty()) lines.add(new Line(TITLE_STYLE, title, colour, founderBadge));
         lines.add(new Line(NAME_STYLE, clean(name), colour));
         String guildName = clean(guild);
         if (!guildName.isEmpty()) lines.add(new Line(GUILD_STYLE, "<" + guildName + ">", GUILD_COLOUR));

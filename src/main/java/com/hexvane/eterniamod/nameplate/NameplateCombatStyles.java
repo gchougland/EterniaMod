@@ -26,7 +26,10 @@ final class NameplateCombatStyles extends RefChangeSystem<EntityStore, UICompone
 
     private static void filter(Ref<EntityStore> ref, UIComponentList list, CommandBuffer<EntityStore> commands) {
         var model = commands.getComponent(ref, ModelComponent.getComponentType());
-        if (model != null && NameplateRuntime.ANCHOR_MODEL.equals(model.getModel().getModelAssetId())) return;
+        if (model != null) {
+            var id = model.getModel().getModelAssetId();
+            if (NameplateRuntime.ANCHOR_MODEL.equals(id) || NameplateRuntime.FOUNDER_MODEL.equals(id)) return;
+        }
         var styles = EntityUIComponent.getAssetMap();
         var keep = new ArrayList<String>();
         boolean found = false;

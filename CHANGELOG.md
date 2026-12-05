@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Wearing the Founder title adds its crown above your nameplate.
+
 - Bramble’s Housing Ledger explains what all four stations produce and how the full cart bonus works.
 
 - The station tracker updates when its progress bar, text, or alerts change on screen.
