@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- The Production Journal shows your station choices before you place one. Its list updates when a station is placed or packed.
+
 - Place a Lumber Yard on a production hex to collect timber or chop wood by hand.
 - Place a Fishing Pond on a production hex to catch fish and discover rare finds.
 

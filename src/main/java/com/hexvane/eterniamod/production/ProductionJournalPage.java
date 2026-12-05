@@ -32,6 +32,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
     private final ProductionRuntime runtime;
     /** The stations shown, in the order of their rows. Live updates use the same row order. */
     private List<Station> stations = List.of();
+    private List<Station> ownerMembership = List.of();
 
     private final com.hypixel.hytale.server.core.universe.world.World world;
 
@@ -59,17 +60,18 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
 
     private void refresh() {
         if (!world.isInThread()) return;
+        // PlotStations reuses the owner's immutable list until a station is placed or packed.
+        if (!ownerMembership.equals(currentMembership())) {
+            rebuild();
+            return;
+        }
         var update = new UICommandBuilder();
         numbers(update);
         sendUpdate(update, null, false);
     }
 
-    private List<Station> mine() {
-        String owner = Owner.player(playerRef.getUuid()).key();
-        var out = new ArrayList<Station>();
-        for (Station s : runtime.stationsForOwner(owner)) if (s.row.placed && owner.equals(s.row.owner)) out.add(s);
-        out.sort(Comparator.comparing((Station s) -> runtime.profession(s).station()).thenComparing(s -> s.row.id));
-        return out;
+    private List<Station> currentMembership() {
+        return runtime.stationsForOwner(Owner.player(playerRef.getUuid()).key());
     }
 
     @Override
@@ -77,13 +79,18 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         c.append("EterniaMod/ProductionJournal.ui");
         c.set("#TrackerPreference.Text", "Station tracker: " + StationTrackerPreference.current(ref, store).label);
         e.addEventBinding(CustomUIEventBindingType.Activating, "#TrackerPreference", new EventData().append("Action", "tracker"), false);
-        stations = mine();
+        ownerMembership = currentMembership();
+        stations = ownerMembership.stream().sorted(Comparator.comparing((Station s) -> runtime.profession(s).station())
+            .thenComparing(s -> s.row.id)).toList();
         for (int i = 0; i < stations.size(); i++) {
             c.append("#PjStations", "EterniaMod/ProductionJournalStation.ui");
         }
         if (stations.isEmpty()) {
-            plain(c, "#PjStations", 0, "Deco_Bucket", "No station is working yet",
-                "Every player gets a Mine Shaft. Add your free production hexagon on the Claim Map, stand on it, then open Production stations in Home to place it.");
+            int index = 0;
+            for (Profession p : runtime.professions.all()) {
+                c.append("#PjStations", "EterniaMod/ProductionRow.ui");
+                plain(c, "#PjStations", index++, p.good(1).item(), p.station(), p.quirk());
+            }
         }
         var estate = estate();
         int orders = estate == null ? 0 : orderCount(estate);
@@ -119,7 +126,6 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
     }
 
     private static void plain(UICommandBuilder c, String list, int index, String item, String title, String text) {
-        if (index == 0 && list.equals("#PjStations")) c.append(list, "EterniaMod/ProductionRow.ui");
         String row = list + "[" + index + "]";
         c.set(row + " #PRowTitle.TextSpans", Message.raw(title));
         c.set(row + " #PRowText.TextSpans", Message.raw(text));
@@ -172,7 +178,9 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         c.set("#PjHeadItem.ItemId", headItem);
         c.set("#PjKicker.TextSpans", Message.raw(stations.isEmpty() ? "No stations yet" : stations.size() == 1 ? "1 station at work" : stations.size() + " stations at work"));
         c.set("#PjCount.TextSpans", Message.raw(full > 0 ? full + (full == 1 ? " station is full" : " stations are full") : ""));
-        c.set("#PjHint.TextSpans", Message.raw(stations.isEmpty() ? "" : "Stations work while you are online anywhere in Eternia. Collecting means a walk to the crate."));
+        c.set("#PjHint.TextSpans", Message.raw(stations.isEmpty()
+            ? "Claim a production hexagon on the Claim Map. Stand on it, open Home, then choose Production stations to place one."
+            : "Stations work while you are online anywhere in Eternia. Visit a station to collect."));
 
         var plot = stations.isEmpty() ? null : runtime.plot(stations.getFirst().row.plot);
         int streak = 0, energy = stations.stream().mapToInt(runtime::energyLeft).sum();
