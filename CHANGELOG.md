@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Player nameplates reappear sooner when someone comes back into view.
+
 - Mining skips an extra check for protected loot chests on each hit.
 
 - The Herald title can only be worn while its creator approval is active.

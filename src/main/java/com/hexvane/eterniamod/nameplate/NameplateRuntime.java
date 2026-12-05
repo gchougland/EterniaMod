@@ -226,6 +226,7 @@ public final class NameplateRuntime {
             if (store.getComponent(original.ref(), Intangible.getComponentType()) == null
                     || collisionQuery.test(store.getArchetype(original.ref())))
                 throw new IllegalStateException("Nameplate can intercept projectiles");
+            verifyVisibilityReturn(store, shown);
             int[] anchorStyles = store.getComponent(original.ref(), UIComponentList.getComponentType()).getComponentIds();
             if (anchorStyles.length != 1 || anchorStyles[0] != EntityUIComponent.getAssetMap().getIndex(original.line().style()))
                 throw new IllegalStateException("Nameplate lost its private text style");
@@ -258,6 +259,28 @@ public final class NameplateRuntime {
             despawn(store, shown);
             store.removeEntity(wearer, RemoveReason.REMOVE);
         }
+    }
+
+    private static void verifyVisibilityReturn(Store<EntityStore> store, Shown shown) {
+        var tracker = new EntityTrackerSystems.EntityViewer(64, new com.hypixel.hytale.server.core.receiver.IPacketReceiver() {
+            public void write(com.hypixel.hytale.protocol.ToClientPacket packet) { throw new AssertionError("Unexpected direct send"); }
+            public void writeNoCache(com.hypixel.hytale.protocol.ToClientPacket packet) { throw new AssertionError("Unexpected direct send"); }
+        });
+        var wearer = shown.wearer();
+        var anchor = shown.anchors().getFirst().ref();
+        var viewpoint = store.getComponent(wearer, TransformComponent.getComponentType());
+        var sent = new java.util.HashMap<Ref<EntityStore>, Long>();
+        tracker.visible.add(anchor);
+        sent.put(anchor, 10000L);
+        sendWearer(store, tracker, viewpoint, sent, shown, 10400L);
+        if (sent.containsKey(anchor) || !tracker.updates.isEmpty())
+            throw new IllegalStateException("Hidden wearer retained a nameplate delivery");
+        tracker.visible.add(wearer);
+        sendWearer(store, tracker, viewpoint, sent, shown, 10800L);
+        if (!tracker.updates.isEmpty()) throw new IllegalStateException("Text preceded the returning anchor");
+        sendWearer(store, tracker, viewpoint, sent, shown, 11200L);
+        if (!tracker.updates.containsKey(anchor) || !Long.valueOf(11200L).equals(sent.get(anchor)))
+            throw new IllegalStateException("Returning wearer waited for the old text timer");
     }
 
     /** Loading, adding and replacing styles all happen independently of spawning a fresh creature. */
@@ -318,27 +341,36 @@ public final class NameplateRuntime {
         var viewpoint = store.getComponent(viewerRef, TransformComponent.getComponentType());
         if (tracker == null || viewpoint == null) return;
         var sent = SENT.computeIfAbsent(viewer, ignored -> new ConcurrentHashMap<>());
-        sent.keySet().removeIf(anchor -> !anchor.isValid());
-        for (var entry : SHOWN.entrySet()) {
-            if (entry.getKey().world() != world || entry.getKey().player().equals(viewer)) continue;
-            var wearer = entry.getValue().wearer();
-            if (!wearer.isValid() || !tracker.visible.contains(wearer)) continue;
-            var subject = store.getComponent(wearer, TransformComponent.getComponentType());
-            if (subject == null) continue;
-            String suffix = NameplateLines.distanceSuffix(viewpoint.getPosition().distanceSquared(subject.getPosition()));
-            for (var anchor : entry.getValue().anchors()) {
-                if (!tracker.visible.contains(anchor.ref()) || !attached(store, wearer, anchor)) { sent.remove(anchor.ref()); continue; }
-                Long at = sent.get(anchor.ref());
-                // Newly seen: wait one check so the anchor and its text style reach the viewer before its text does.
-                if (at == null) { sent.put(anchor.ref(), now - RESEND_MILLIS + CHECK_MILLIS); continue; }
-                if (now - at < RESEND_MILLIS) continue;
-                byte[] rgb = NameplateLines.rgb(anchor.line().colour());
-                int style = EntityUIComponent.getAssetMap().getIndex(anchor.line().style() + suffix);
-                if (style < 0) continue;
-                tracker.queueUpdate(anchor.ref(), new UIComponentsUpdate(new int[]{style}));
-                tracker.queueUpdate(anchor.ref(), new CombatTextUpdate(0f, anchor.line().text(), new Color(rgb[0], rgb[1], rgb[2])));
-                sent.put(anchor.ref(), now);
-            }
+        sent.keySet().removeIf(anchor -> !tracker.visible.contains(anchor) || !anchor.isValid());
+        for (PlayerRef other : world.getPlayerRefs()) {
+            if (other.getUuid().equals(viewer)) continue;
+            var shown = SHOWN.get(new Wearer(world, other.getUuid()));
+            if (shown != null) sendWearer(store, tracker, viewpoint, sent, shown, now);
+        }
+    }
+
+    private static void sendWearer(Store<EntityStore> store, EntityTrackerSystems.EntityViewer tracker,
+            TransformComponent viewpoint, Map<Ref<EntityStore>, Long> sent, Shown shown, long now) {
+        var wearer = shown.wearer();
+        if (!tracker.visible.contains(wearer) || !wearer.isValid()) {
+            for (var anchor : shown.anchors()) sent.remove(anchor.ref());
+            return;
+        }
+        var subject = store.getComponent(wearer, TransformComponent.getComponentType());
+        if (subject == null) return;
+        String suffix = NameplateLines.distanceSuffix(viewpoint.getPosition().distanceSquared(subject.getPosition()));
+        for (var anchor : shown.anchors()) {
+            if (!tracker.visible.contains(anchor.ref()) || !attached(store, wearer, anchor)) { sent.remove(anchor.ref()); continue; }
+            Long at = sent.get(anchor.ref());
+            // Give the tracker one check to send a newly visible anchor and its style first.
+            if (at == null) { sent.put(anchor.ref(), now - RESEND_MILLIS + CHECK_MILLIS); continue; }
+            if (now - at < RESEND_MILLIS) continue;
+            byte[] rgb = NameplateLines.rgb(anchor.line().colour());
+            int style = EntityUIComponent.getAssetMap().getIndex(anchor.line().style() + suffix);
+            if (style < 0) continue;
+            tracker.queueUpdate(anchor.ref(), new UIComponentsUpdate(new int[]{style}));
+            tracker.queueUpdate(anchor.ref(), new CombatTextUpdate(0f, anchor.line().text(), new Color(rgb[0], rgb[1], rgb[2])));
+            sent.put(anchor.ref(), now);
         }
     }
 }
