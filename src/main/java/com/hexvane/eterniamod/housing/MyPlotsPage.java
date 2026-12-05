@@ -1,7 +1,7 @@
 package com.hexvane.eterniamod.housing;
 
 import com.hexvane.eterniamod.runtime.WorkerPools;
-import java.util.concurrent.ExecutorService;
+import java.util.concurrent.*;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.*;
 import com.hexvane.eterniamod.ui.ChoicePage;
@@ -22,40 +22,41 @@ public final class MyPlotsPage {
     private record Loaded(List<Property> directory,Set<Owner> unfinished,Map<Owner,Long> moveCredits) {}
     /** Storage reads for this page; never a world thread. */
     private static final WorkerPools.Key<ExecutorService> WORK =
-        new WorkerPools.Key<>("MyPlotsPage", () -> java.util.concurrent.Executors.newSingleThreadExecutor(
-        Thread.ofPlatform().daemon(true).name("eternia-my-plots").factory()));
+        new WorkerPools.Key<>("MyPlotsPage", () -> new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(64), Thread.ofPlatform().daemon(true).name("eternia-my-plots").factory()));
+    private static final Map<UUID, CompletableFuture<Loaded>> loading = new HashMap<>();
     private MyPlotsPage() {}
     private static String hexagons(int count){return count==1?"1 hexagon":count+" hexagons";}
     /** World thread. Reads the player's plots on the page worker, then opens the page back on this world. */
     public static void open(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player) {
-        loadPage(plugin, ref, store, player, null, false);
+        boolean hexWorld = com.hexvane.eterniamod.claimmap.ClaimMapRoutes.inHexWorld(store);
+        ChoicePage.openLoading(ref, store, player, "My plots",
+            "Find your land, restore a packed home, or review moving it. Choose new hexagons in a housing world.",
+            directory(plugin, player.getUuid()), loaded -> plotChoices(plugin, player, loaded, hexWorld));
     }
 
     public static void chooseForMove(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store,
                                      PlayerRef player, boolean guild, boolean move) {
-        loadPage(plugin, ref, store, player, guild, move);
+        ChoicePage.openLoading(ref, store, player, move ? "Choose a plot to move" : "Choose a plot to pack",
+            "Choose a placed plot. Each " + (move ? "move" : "pack") + " uses one move credit.",
+            directory(plugin, player.getUuid()), loaded -> moveChoices(plugin, player, loaded, guild, move));
     }
 
-    private static void loadPage(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,
-                                 Boolean guild, boolean move) {
-        var world=store.getExternalData().getWorld();
-        var originalPage=store.getComponent(ref,com.hypixel.hytale.server.core.entity.entities.Player.getComponentType()).getPageManager().getCustomPage();
-        boolean hexWorld=com.hexvane.eterniamod.claimmap.ClaimMapRoutes.inHexWorld(store);
-        UUID id=player.getUuid();
-        java.util.concurrent.CompletableFuture.supplyAsync(()->load(plugin,id),WORK.get()).whenComplete((loaded,failure)->{
-            try{world.execute(()->{
-                if(!ref.isValid()||!world.isAlive())return;
-                var component=ref.getStore().getComponent(ref,com.hypixel.hytale.server.core.entity.entities.Player.getComponentType());
-                if(component==null||guild!=null&&component.getPageManager().getCustomPage()!=originalPage)return;
-                if(failure!=null){plugin.getLogger().atWarning().withCause(failure).log("My plots could not load");player.sendMessage(Message.raw("Your plots could not be loaded. Try again in a moment."));return;}
-                if(guild==null)show(plugin,ref,ref.getStore(),player,loaded,hexWorld);
-                else chooseForMove(plugin,ref,ref.getStore(),player,loaded,guild,move);
-            });}catch(RuntimeException closing){/* the world is going away */}
-        });
+    private static synchronized CompletableFuture<Loaded> directory(EterniaModPlugin plugin, UUID id) {
+        var pending = loading.get(id);
+        if (pending != null && !pending.isDone()) return pending;
+        try {
+            var request = CompletableFuture.supplyAsync(() -> load(plugin, id), WORK.get());
+            loading.put(id, request);
+            request.whenComplete((result, failure) -> {
+                synchronized (MyPlotsPage.class) { loading.remove(id, request); }
+                if (failure != null) plugin.getLogger().atWarning().withCause(failure).log("My plots could not load");
+            });
+            return request;
+        } catch (RejectedExecutionException busy) { return CompletableFuture.failedFuture(busy); }
     }
 
-    private static void chooseForMove(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store,
-                                      PlayerRef player, Loaded loaded, boolean guild, boolean move) {
+    private static List<ChoicePage.Choice> moveChoices(EterniaModPlugin plugin, PlayerRef player, Loaded loaded, boolean guild, boolean move) {
         var choices = new ArrayList<ChoicePage.Choice>();
         for (var entry : loaded.directory()) {
             if ((entry.owner().kind() == Owner.Kind.GUILD) != guild || entry.slot() == null
@@ -67,8 +68,7 @@ public final class MyPlotsPage {
             choices.add(new ChoicePage.Choice(label, "Choose", (r,s) ->
                 confirmMove(plugin, r, s, player, entry, name, loaded.moveCredits().getOrDefault(entry.owner(),0L), move)));
         }
-        ChoicePage.open(ref, store, player, move ? "Choose a plot to move" : "Choose a plot to pack",
-            choices.isEmpty() ? "You have no placed plots here." : "Choose the plot you want. Each " + (move ? "move" : "pack") + " uses one move credit.", choices);
+        return choices;
     }
 
     private static void confirmMove(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player,
@@ -109,7 +109,7 @@ public final class MyPlotsPage {
     }
 
     /** World thread. Builds the page from what {@link #load} read; no storage here. */
-    private static void show(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,Loaded loaded,boolean hexWorld) {
+    private static List<ChoicePage.Choice> plotChoices(EterniaModPlugin plugin,PlayerRef player,Loaded loaded,boolean hexWorld) {
         var choices=new ArrayList<ChoicePage.Choice>();
         var worlds = plugin.getTravel().housingWorlds();
         var home = plugin.getServices().housing().travelHome(player.getUuid(), worlds).map(p -> p.slot().propertyId());
@@ -161,6 +161,6 @@ public final class MyPlotsPage {
                 ChoicePage.open(r,s,player,name,where+"\n"+(slot.state()==HousingService.State.ACTIVE?"The land is already claimed, even if a house has not been placed yet.":slot.state()==HousingService.State.PACKED?"Choose Place packed plot to set it down again.":"State: "+slot.state()+". Unfinished operations retain your belongings; an administrator can inspect operation "+slot.operationId()+"."),actions);
             }));
         }
-        ChoicePage.open(ref,store,player,"My plots","Find your land, restore a packed home, or review moving it. Choose new hexagons in a housing world.",choices);
+        return choices;
     }
 }

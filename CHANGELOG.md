@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- My plots shows when it is loading and stays closed if you leave before your plots appear.
+
 - Staff can record a short mining session to investigate missed hits.
 
 - Building in adventure worlds no longer pauses to record each new block for mining rewards.

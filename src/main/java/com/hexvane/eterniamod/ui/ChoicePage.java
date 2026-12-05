@@ -17,6 +17,7 @@ public final class ChoicePage extends EterniaInteractiveCustomUIPage<ChoicePage.
     public record Choice(String label,String button,BiConsumer<Ref<EntityStore>,Store<EntityStore>> action,String contentId) {public Choice(String label,String button,BiConsumer<Ref<EntityStore>,Store<EntityStore>> action){this(label,button,action,"");}}
     private final String title;private String description;private List<Choice> choices;private int page;private BiConsumer<Ref<EntityStore>,Store<EntityStore>> back;
     private boolean showEmptyHint = true;
+    private boolean loadFailed;
     public ChoicePage(PlayerRef player,String title,String description,List<Choice> choices){super(player,CustomPageLifetime.CanDismissOrCloseThroughInteraction,Data.CODEC);this.title=title;this.description=description;this.choices=List.copyOf(choices);}
     public static void open(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,String title,String description,List<Choice> choices){var component=store.getComponent(ref,Player.getComponentType());if(component!=null){var next=new ChoicePage(player,title,description,choices);next.back=returnAction(component.getPageManager().getCustomPage());component.getPageManager().openCustomPage(ref,store,next);}}
     public static <T> void openLoading(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player,
@@ -35,6 +36,7 @@ public final class ChoicePage extends EterniaInteractiveCustomUIPage<ChoicePage.
             if (current == null || current.getPageManager().getCustomPage() != next) return;
             if (failure == null) next.choices = List.copyOf(makeChoices.apply(result));
             next.description = failure == null ? description : "Could not load your list. Open this menu again to retry.";
+            next.loadFailed = failure != null;
             next.showEmptyHint = failure == null;
             next.rebuild();
         }));
@@ -51,6 +53,7 @@ public final class ChoicePage extends EterniaInteractiveCustomUIPage<ChoicePage.
         int start=page*6,end=Math.min(start+6,choices.size());
         for(int i=start;i<end;i++){String selector="#Rows["+(i-start)+"]";c.append("#Rows","EterniaMod/ServiceRow.ui");ContentImages.row(c,selector,choices.get(i).contentId);c.set(selector+" #RowText.Text",choices.get(i).label);c.set(selector+" #RowAction.Text",choices.get(i).button);int width=UiPresentation.buttonWidth(choices.get(i).button);c.setObject(selector+" #RowAction.Anchor",UiAnchors.serviceAction(width));c.setObject(selector+".Anchor",UiAnchors.heightWithBottom(Math.max(76,UiPresentation.wrappedHeight(choices.get(i).label,810-width-(choices.get(i).contentId.isEmpty()?0:78),23)+24),8));e.addEventBinding(CustomUIEventBindingType.Activating,selector+" #RowAction",new EventData().append("Action","Choose:"+i),false);}
         if(choices.isEmpty()&&showEmptyHint)c.set("#Description.Text",description+"\nNo entries are available yet.");
+        if (loadFailed) c.set("#Description.TextSpans", Message.raw(description).color("#ffa36b").bold(true));
         for(String action:new String[]{"Previous","Next","Back","Close"})e.addEventBinding(CustomUIEventBindingType.Activating,"#"+action,new EventData().append("Action",action),false);
     }
     @Override public void handleDataEvent(Ref<EntityStore> ref,Store<EntityStore> store,Data data){if(data.action==null||isDismissed())return;store.getExternalData().getWorld().execute(()->{
