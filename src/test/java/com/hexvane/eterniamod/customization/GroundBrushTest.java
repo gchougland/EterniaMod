@@ -9,6 +9,15 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GroundBrushTest {
+    @Test void adjacentHotbarChangesResizeInBothDirectionsIncludingWraparound() {
+        assertEquals(3, GroundBrush.scrolledWidth(1, 4, 3, 9));
+        assertEquals(5, GroundBrush.scrolledWidth(3, 0, 8, 9));
+        assertEquals(3, GroundBrush.scrolledWidth(5, 8, 0, 9));
+        assertEquals(1, GroundBrush.scrolledWidth(1, 4, 5, 9));
+        assertEquals(5, GroundBrush.scrolledWidth(5, 4, 3, 9));
+        assertEquals(3, GroundBrush.scrolledWidth(3, 4, 7, 9));
+        assertEquals(3, GroundBrush.scrolledWidth(3, -1, 0, 9));
+    }
     @Test void circularFootprintsMatchAllThreeBrushSizes() {
         for (int width : List.of(1,3,5)) {
             int count=0;

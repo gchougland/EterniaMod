@@ -35,6 +35,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.joml.Vector3i;
 import com.hypixel.hytale.server.core.modules.interaction.components.CarriedBlock;
 import com.hypixel.hytale.component.Holder;
+import com.hypixel.hytale.component.ArchetypeChunk;
+import com.hypixel.hytale.component.CommandBuffer;
+import com.hypixel.hytale.component.query.Query;
+import com.hypixel.hytale.component.system.EntityEventSystem;
+import com.hypixel.hytale.server.core.event.events.ecs.InventorySetActiveSlotEvent;
+import com.hypixel.hytale.server.core.inventory.InventoryComponent;
 
 /** The camera sends the ground under its cursor. All brush state is owned by the player's world thread. */
 public final class GroundBrush {
@@ -61,6 +67,7 @@ public final class GroundBrush {
     }
 
     static void register(EterniaModPlugin plugin) {
+        plugin.getEntityStoreRegistry().registerSystem(new SlotChange());
         inputFilter=com.hypixel.hytale.server.core.io.adapter.PacketAdapters.registerInbound(
             (com.hypixel.hytale.server.core.io.adapter.PlayerPacketFilter)(player,packet) -> {
                 var brush=active.get(player.getUuid());
@@ -92,9 +99,7 @@ public final class GroundBrush {
                 return;
             }
             if(button.mouseButtonType==MouseButtonType.Middle) {
-                brush.width=brush.width==5?1:brush.width+2;
-                brush.hud.size(brush.width);
-                brush.drawRing();
+                brush.resize(brush.width==5?1:brush.width+2);
                 return;
             }
             if(button.mouseButtonType!=MouseButtonType.Left && button.mouseButtonType!=MouseButtonType.Right) return;
@@ -165,7 +170,7 @@ public final class GroundBrush {
         brush.hud=new BrushHud(player,material,cutGrass);
         component.getHudManager().addCustomHud(player,brush.hud);
         BuildingPlacementCameraUtil.applyBirdsEye(player,24,pos.x,pos.y,pos.z,pos.x,pos.y,pos.z);
-        player.sendMessage(Message.raw("Middle click to cycle brush sizes 1, 3 and 5. " + (cutGrass
+        player.sendMessage(Message.raw("Scroll to resize the brush, or middle click to cycle sizes. " + (cutGrass
             ? "Drag to trim grass blades. Right click to finish." : material==null
             ? "Click or drag on the ground. Left raises it, right lowers it. Press your first ability key (Q by default) to finish."
             : "Click or drag to paint "+material.name()+". Right click to finish.")));
@@ -173,6 +178,35 @@ public final class GroundBrush {
 
     private boolean inWorld(Ref<EntityStore> ref) {
         return ref.isValid() && ref.getStore()==world.getEntityStore().getStore();
+    }
+
+    private static final class SlotChange extends EntityEventSystem<EntityStore, InventorySetActiveSlotEvent> {
+        SlotChange() { super(InventorySetActiveSlotEvent.class); }
+        @Override public Query<EntityStore> getQuery() { return PlayerRef.getComponentType(); }
+        @Override public void handle(int index, ArchetypeChunk<EntityStore> chunk, Store<EntityStore> store,
+                                     CommandBuffer<EntityStore> buffer, InventorySetActiveSlotEvent event) {
+            if (event.getInventorySectionId() != InventoryComponent.HOTBAR_SECTION_ID || active.isEmpty()) return;
+            var player = chunk.getComponent(index, PlayerRef.getComponentType());
+            var brush = active.get(player.getUuid());
+            if (brush == null || brush.finishing || brush.world != store.getExternalData().getWorld()) return;
+            var hotbar = chunk.getComponent(index, InventoryComponent.Hotbar.getComponentType());
+            if (hotbar != null) brush.resize(scrolledWidth(brush.width, event.getPreviousSlot(),
+                event.getNewSlot(), hotbar.getInventory().getCapacity()));
+        }
+    }
+
+    static int scrolledWidth(int width, int previous, int next, int slots) {
+        if (slots < 3 || previous < 0 || previous >= slots || next < 0 || next >= slots) return width;
+        if (next == (previous + slots - 1) % slots) return Math.min(5, width + 2);
+        if (next == (previous + 1) % slots) return Math.max(1, width - 2);
+        return width;
+    }
+
+    private void resize(int next) {
+        if (width == next) return;
+        width = next;
+        hud.size(width);
+        drawRing();
     }
     static void finishFor(PlayerRef player) {
         var brush=active.get(player.getUuid());

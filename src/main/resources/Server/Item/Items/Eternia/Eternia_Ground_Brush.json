@@ -7,6 +7,7 @@
   "Icon": "Icons/ItemsGenerated/Container_Bucket.png",
   "PlayerAnimationsId": "Block",
   "CarryInteractions": {
+    "SwapFrom": "*Default_Swap",
     "Ability1": "Root_Eternia_Ground_Brush_Finish"
   },
   "BlockType": {

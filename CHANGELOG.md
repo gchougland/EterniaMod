@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Scroll to resize the ground brush while painting, shaping terrain or cutting grass. Middle click still cycles through the sizes.
+
 - Quest cards and completion notices now show only the rewards you earn.
 
 - Once your account loads, the game can choose your join spot while other players’ progress is being saved.

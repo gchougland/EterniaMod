@@ -8,6 +8,6 @@ Group {
   Label #Size { Anchor: (Height: 26); Text: ""; Style: (FontSize: 15, TextColor: #85c5b3); }
   Label #Left { Anchor: (Height: 23); Text: ""; Style: $T.@DefaultLabelStyle; }
   Label #Right { Anchor: (Height: 23); Text: ""; Style: $T.@DefaultLabelStyle; }
-  Label { Anchor: (Height: 23); Text: "Middle click to resize"; Style: $T.@DefaultLabelStyle; }
+  Label { Anchor: (Height: 23); Text: "Scroll or middle click to resize"; Style: $T.@DefaultLabelStyle; }
   Label #Finish { Anchor: (Height: 23); Text: "Q (Ability 1) to finish"; Style: $T.@DefaultLabelStyle; }
 }
