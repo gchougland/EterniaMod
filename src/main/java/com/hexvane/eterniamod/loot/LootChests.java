@@ -234,9 +234,10 @@ public final class LootChests implements AutoCloseable {
         var at=new Vector3d();block.getBlockCenter(rotation,at);at.add(position.x,position.y,position.z);
         SoundUtil.playSoundEvent3d(ref,state.getInteractionSoundEventIndex(),at,store);
     }
-    private boolean protectedChest(World world,Vector3i position,BlockType block,boolean creative) {
+    private boolean protectedChest(World world,Vector3i position,BlockType block,boolean creative,boolean resolveFiller) {
         if (creative || housing(world)) return false;
-        var ref=blockEntity(world,base(world,position));
+        // Native damage events already target the multiblock origin. Break events can target a filler.
+        var ref=blockEntity(world,resolveFiller ? base(world,position) : position);
         return ref!=null && (personalMarker(world.getChunkStore().getStore(),ref)!=null
             || adventureLoot(world,ref,block));
     }
@@ -244,16 +245,16 @@ public final class LootChests implements AutoCloseable {
     private final class Break extends EntityEventSystem<EntityStore,BreakBlockEvent> {
         Break(){super(BreakBlockEvent.class);}
         @Override public Query<EntityStore> getQuery(){return Query.any();}
-        @Override public void handle(int index,ArchetypeChunk<EntityStore> chunk,Store<EntityStore> store,CommandBuffer<EntityStore> buffer,BreakBlockEvent event){if(protectedChest(store.getExternalData().getWorld(),event.getTargetBlock(),event.getBlockType(),creative(chunk,index)))event.setCancelled(true);}
+        @Override public void handle(int index,ArchetypeChunk<EntityStore> chunk,Store<EntityStore> store,CommandBuffer<EntityStore> buffer,BreakBlockEvent event){if(protectedChest(store.getExternalData().getWorld(),event.getTargetBlock(),event.getBlockType(),creative(chunk,index),true))event.setCancelled(true);}
     }
     private final class Damage extends EntityEventSystem<EntityStore,DamageBlockEvent> {
         Damage(){super(DamageBlockEvent.class);}
         @Override public Query<EntityStore> getQuery(){return Query.any();}
-        @Override public void handle(int index,ArchetypeChunk<EntityStore> chunk,Store<EntityStore> store,CommandBuffer<EntityStore> buffer,DamageBlockEvent event){if(protectedChest(store.getExternalData().getWorld(),event.getTargetBlock(),event.getBlockType(),creative(chunk,index)))event.setCancelled(true);}
+        @Override public void handle(int index,ArchetypeChunk<EntityStore> chunk,Store<EntityStore> store,CommandBuffer<EntityStore> buffer,DamageBlockEvent event){if(protectedChest(store.getExternalData().getWorld(),event.getTargetBlock(),event.getBlockType(),creative(chunk,index),false))event.setCancelled(true);}
     }
     private final class EnvironmentDamage extends WorldEventSystem<EntityStore,DamageBlockEvent> {
         EnvironmentDamage(){super(DamageBlockEvent.class);}
-        @Override public void handle(Store<EntityStore> store,CommandBuffer<EntityStore> buffer,DamageBlockEvent event){if(protectedChest(store.getExternalData().getWorld(),event.getTargetBlock(),event.getBlockType(),false))event.setCancelled(true);}
+        @Override public void handle(Store<EntityStore> store,CommandBuffer<EntityStore> buffer,DamageBlockEvent event){if(protectedChest(store.getExternalData().getWorld(),event.getTargetBlock(),event.getBlockType(),false,false))event.setCancelled(true);}
     }
     /** Finishes queued saves. Called before the store closes. */
     @Override public void close() {

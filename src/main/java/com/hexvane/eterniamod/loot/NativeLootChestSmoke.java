@@ -4,6 +4,7 @@ import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.LootChestService;
 import com.hypixel.hytale.math.util.ChunkUtil;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
+import com.hypixel.hytale.server.core.event.events.ecs.DamageBlockEvent;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.modules.block.BlockEntity;
 import com.hypixel.hytale.server.core.modules.block.BlockModule;
@@ -47,6 +48,10 @@ public final class NativeLootChestSmoke {
     private static void placeAndCheck(World world) {
         var loot=place(world,1,DROPLIST,false);
         if(!marked(world,1)||loot.getDroplist()!=null||!loot.getItemContainer().isEmpty())throw new IllegalStateException("A loot chest was still rolled into its shared container");
+        var typeAtOrigin = BlockType.getAssetMap().getAsset(CHEST);
+        var hit = new DamageBlockEvent(null, new org.joml.Vector3i(1,2,1), typeAtOrigin, 0f, 1f);
+        world.getEntityStore().getStore().invoke(hit);
+        if (!hit.isCancelled()) throw new AssertionError("A generated personal chest accepted damage");
         var plain=place(world,3,null,false);
         if(marked(world,3)||!plain.getItemContainer().isEmpty())throw new IllegalStateException("A chest with no loot table changed");
         var stocked=place(world,5,DROPLIST,true);
