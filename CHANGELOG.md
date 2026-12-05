@@ -74,7 +74,7 @@
 - Station placement now shows how many of the same type your plot allows and how to free a slot.
 - A player reset now stops before clearing a plot or inventory if a beta pass reward needs repair.
 - Chat debugging commands are now limited to staff with world editing access.
-- Walking pets can follow clear floors beneath low overhangs.
+- Walking pets can follow clear floors beneath low overhangs and stop at deep drops.
 - In the local playground, mining ordinary blocks now skips a check used only for discovery caches.
 - Full size Crown Store pictures and season banners now load when you view them, leaving more room for other menu artwork.
 - Mine and crop station animations now clear when the last player leaves the world.

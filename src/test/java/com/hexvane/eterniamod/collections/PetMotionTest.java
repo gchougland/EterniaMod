@@ -9,6 +9,9 @@ class PetMotionTest {
         assertEquals(65, PetMotion.groundHeight(64, y -> y == 64));
         assertEquals(63, PetMotion.groundHeight(64.25, y -> y == 62 || y == 65));
         assertEquals(1, PetMotion.groundHeight(1, y -> y == 0));
+        assertEquals(-1, PetMotion.groundHeight(64, y -> false));
+        assertEquals(-1, PetMotion.groundHeight(64, y -> y == 57));
+        assertEquals(59, PetMotion.groundHeight(64, y -> y == 58));
     }
 
     @Test void residentsStayVisibleToVisitorsNearTheEdgesOfLargeProperties() {

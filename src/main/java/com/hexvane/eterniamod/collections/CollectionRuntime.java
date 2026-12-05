@@ -328,6 +328,7 @@ public final class CollectionRuntime implements AutoCloseable {
             owner=new Vector3d(position.getPosition());
             var point=PetMotion.follow(current.x,current.z,owner.x,owner.z,position.getRotation().yaw());
             target=ground(world,point.x(),point.z(),owner.y);
+            if (target == null) target = current;
         }
         boolean ownerMoves=owner!=null&&pet.lastOwner!=null&&owner.distanceSquared(pet.lastOwner)>1e-4;
         if(owner!=null)pet.lastOwner=owner;
@@ -341,9 +342,12 @@ public final class CollectionRuntime implements AutoCloseable {
             var point=PetMotion.walk(current.x,current.z,target.x,target.z,dt);
             double x=pet.bounds==null?point.x():pet.bounds.x(point.x()),z=pet.bounds==null?point.z():pet.bounds.z(point.z());
             // Hop straight up a single block; settle down slopes and ledges a little at a time.
-            double rise=ground(world,x,z,current.y).y-current.y;
-            next=new Vector3d(x,current.y+(rise>0?rise:Math.max(rise,-8*Math.min(dt,.1))),z);
-            if(rise>1.01||!clear(world,next))next=current;
+            var floor = ground(world,x,z,current.y);
+            if (floor != null) {
+                double rise = floor.y-current.y;
+                var step = new Vector3d(x,current.y+(rise>0?rise:Math.max(rise,-8*Math.min(dt,.1))),z);
+                if (rise<=1.01 && clear(world,step)) next=step;
+            }
         }
         double moved=Math.hypot(next.x-current.x,next.z-current.z);
         if(next!=current)transform.setPosition(next);
@@ -414,12 +418,12 @@ public final class CollectionRuntime implements AutoCloseable {
     /** Standing spot at x,z: the top of the first solid block from a little above y downwards, else y itself. */
     private static Vector3d ground(World world,double x,double z,double y) {
         int bx=(int)Math.floor(x), bz=(int)Math.floor(z);
-        if (!ChunkSectionBlockUtil.isChunkInMemory(world,bx,bz)) return new Vector3d(x,y,z);
-        double feet = PetMotion.groundHeight(y, by -> {
+        if (!ChunkSectionBlockUtil.isChunkInMemory(world,bx,bz)) return null;
+        int feet = PetMotion.groundHeight(y, by -> {
             var block = ChunkSectionBlockUtil.blockType(world,bx,by,bz);
             return block!=null && block!=BlockType.EMPTY && block.getMaterial()!=BlockMaterial.Empty;
         });
-        return new Vector3d(x,feet,z);
+        return feet < 0 ? null : new Vector3d(x,feet,z);
     }
     private Vector3d surface(World world,double x,double z,int baseline,double lift) {
         if(!ChunkSectionBlockUtil.isChunkInMemory(world,(int)Math.floor(x),(int)Math.floor(z)))return null;
