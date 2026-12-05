@@ -28,7 +28,7 @@
 
 - Using a production station checks only its owner's unfinished housing work.
 
-- My plots shows when it is loading and stays closed if you leave before your plots appear.
+- My plots shows when it is loading and stays closed if you leave. If your plot list or land sharing list fails to load, choose Try again.
 
 - Staff can record a short mining session to investigate missed hits.
 
@@ -105,7 +105,7 @@
 - Fixed the lid animation on the Trash Can.
 - Craft a teal and gold Eternia banner at the workbench.
 - Pets living on your plot move toward their next spot and stay visible when a wall blocks it.
-- Keep placing copies of a decoration until you run out or put it away. This also works with unlimited furniture and trees.
+- After placing a decoration, you can place another copy without reopening your Collection. Put it away when you’re finished.
 - Walking off your plot puts away the decoration you are carrying.
 - Use your housing deed to add a house or production hexagon to an existing plot.
 - You can buy Founder on the website before joining Eternia. Your rewards arrive on your first visit.
