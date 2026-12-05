@@ -46,8 +46,14 @@ public final class OwnershipService extends DomainSupport {
         Owner owner = Owner.player(player);
         return store.transaction(tx -> {
             row(tx, "account", player.toString());
-            return recordGrant(tx, new GrantRequest(PlaytestService.heraldReceipt(owner.key()), owner,
-                PlaytestService.HERALD_TITLE, Kind.UNLOCK, 1, null));
+            String receipt = PlaytestService.heraldReceipt(owner.key());
+            Grant approval = recordGrant(tx, new GrantRequest(receipt, owner, PlaytestService.HERALD_TITLE, Kind.UNLOCK, 1, null));
+            if (!approval.revoked()) return approval;
+            var existing = row(tx, "grant", approval.id());
+            require(matches(existing, owner, PlaytestService.HERALD_TITLE) && receipt.equals(existing.value("receipt"))
+                && approval.kind() == Kind.UNLOCK && approval.quantity() == 1 && approval.validUntil() == null,
+                INVALID_STATE, "The saved Herald approval does not match this creator.");
+            return grant(save(tx, existing, "revoked", false, "available", 1));
         });
     }
     Grant grantIn(TransactionalStore.Transaction tx,GrantRequest r) {

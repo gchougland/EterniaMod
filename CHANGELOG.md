@@ -8,7 +8,7 @@
 
 - Mining skips an extra check for protected loot chests on each hit.
 
-- The Herald title can only be worn while its creator approval is active.
+- The Herald title can only be worn while its creator approval is active. Staff can approve a returning creator again.
 
 - Wearing the Founder title adds its crown above your nameplate.
 

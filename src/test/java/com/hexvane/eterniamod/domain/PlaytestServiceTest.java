@@ -80,6 +80,21 @@ class PlaytestServiceTest {
         assertThrows(DomainException.class, () -> services.creatorCodes().issue(tester, 1));
     }
 
+    @Test void staffCanApproveAFormerCreatorAgain() {
+        services.welcomePlayer(tester, "ReturningCreator");
+        var ownership = services.ownership();
+        var owner = Owner.player(tester);
+        var original = ownership.grantCreatorTitle(tester);
+        ownership.revokeSource(PlaytestService.heraldReceipt(owner.key()));
+        assertThrows(DomainException.class, () -> services.creatorCodes().issue(tester, 1));
+
+        var restored = ownership.grantCreatorTitle(tester);
+        assertEquals(original, restored);
+        assertEquals(restored, ownership.grantCreatorTitle(tester));
+        assertEquals(1, ownership.grants(owner).stream().filter(g -> g.id().equals(original.id())).count());
+        assertDoesNotThrow(() -> services.creatorCodes().issue(tester, 1));
+    }
+
     @Test void guestRedemptionKeepsTheOriginalCreatorAndCannotSpendAUseTwice() {
         services.welcomePlayer(tester, "Creator");
         services.welcomePlayer(early, "Viewer");
