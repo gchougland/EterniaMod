@@ -462,6 +462,10 @@ public final class NativeSmoke {
                 propRoundTrip(plugin, world);
                 return;
             }
+            if ("mailbox-flags".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                mailboxFlags(plugin,world);
+                return;
+            }
             if ("alpha-reset".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 exerciseAlphaReset(plugin, world);
                 return;
@@ -504,6 +508,46 @@ public final class NativeSmoke {
             if (!cards.stream().map(card -> card.title()).toList().equals(expected))
                 throw new IllegalStateException("Wrong random destinations for " + role);
         }
+    }
+
+    private static void mailboxFlags(EterniaModPlugin plugin, World world) throws Exception {
+        UUID owner = UUID.randomUUID(), sender = UUID.randomUUID();
+        plugin.getRuntime().welcome(owner,"MailboxOwner");
+        plugin.getRuntime().welcome(sender,"MailboxSender");
+        var property = plugin.getClaims().submitRectangle(world,owner,new PlotRect(8,8,24,24),0,HousingRules.Scope.PUBLIC,false,UUID.randomUUID()).join();
+        var manager = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin));
+        var plot = PropWork.world(world, () -> manager.getPlot(property));
+        var mailbox = plugin.getPropCatalog().get("qa_mailbox");
+        var prefab = PrefabResolveUtil.resolvePrefabBuffer(mailbox.getPrefabPath());
+        var instance = PropWork.world(world, () -> PropPlacementCommit.placeOnPlot(plugin,world,manager,plot,plot.snapshot(),owner,mailbox,
+            new Vector3i(20,2,20),Rotation.None,prefab,Owner.player(owner),null,() -> {})).join();
+        var mail = plugin.getServices().mail();
+        var letter = mail.send(sender,owner,"Mail flag test","A letter for your mailbox.",List.of(),"mailbox-flag-fixture");
+        for (int phase = 0; phase < 3; phase++) {
+            boolean raised = phase != 1;
+            if (!raised) mail.markRead(owner,letter.id());
+            int x = phase == 2 ? 22 : 20;
+            if (phase == 2) {
+                PropWork.world(world, () -> com.hexvane.eterniamod.placement.PropPackageCommit.packOnPlot(plugin,world,manager,plot,
+                    plot.snapshot(),owner,plot.getProps().getFirst(),() -> {},custody -> false)).join();
+                var moved = PropWork.world(world, () -> PropPlacementCommit.placeOnPlot(plugin,world,manager,plot,plot.snapshot(),owner,mailbox,
+                    new Vector3i(x,2,20),Rotation.None,prefab,Owner.player(owner),instance,() -> {})).join();
+                if (!instance.equals(moved)) throw new AssertionError("Moving the mailbox changed its identity");
+                mail.send(sender,owner,"Moved mailbox","A letter at the new address.",List.of(),"mailbox-move-fixture");
+            }
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+            while (true) {
+                world.getChunkStore().getChunkSectionReferenceAsync(0,0,0,com.hypixel.hytale.server.core.universe.world.storage.GetChunkFlags.SET_TICKING).join();
+                if (PropWork.world(world, () -> {
+                    var block = ChunkSectionBlockUtil.blockType(world,x,2,20);
+                    return block != null && (raised ? "Mail".equals(block.getStateForBlock(block)) : "Eternia_QA_Mailbox".equals(block.getId()))
+                        && block.getInteractions().containsKey(com.hypixel.hytale.protocol.InteractionType.Use);
+                })) break;
+                if (System.nanoTime() >= deadline) throw new AssertionError("Mailbox flag did not reach raised=" + raised);
+                Thread.sleep(150);
+            }
+        }
+        plugin.getLogger().atInfo().log("ETERNIA_MAILBOX_FLAG_PASS");
     }
 
     private static void propRoundTrip(EterniaModPlugin plugin, World world) {

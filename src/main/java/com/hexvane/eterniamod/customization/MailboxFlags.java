@@ -15,9 +15,13 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.chunk.BlockOperations;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledFuture;
@@ -41,6 +45,9 @@ public final class MailboxFlags implements AutoCloseable {
         Thread.ofPlatform().daemon(true).name("eternia-mailbox-flags").factory());
     private final UnreadMailTracker tracker;
     private volatile ScheduledFuture<?> task;
+    private volatile boolean closed;
+    private final Set<World> queued = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+    private final Map<HubPlotManager, MailboxList> locations = Collections.synchronizedMap(new WeakHashMap<>());
 
     public MailboxFlags(EterniaModPlugin plugin) {
         this.plugin = plugin;
@@ -65,6 +72,7 @@ public final class MailboxFlags implements AutoCloseable {
 
     @Override
     public void close() {
+        closed = true;
         ScheduledFuture<?> running = task;
         if (running != null) running.cancel(false);
         try { plugin.getServices().mail().onUnreadChanged(null); } catch (RuntimeException alreadyClosed) { /* services are gone */ }
@@ -75,21 +83,20 @@ public final class MailboxFlags implements AutoCloseable {
     private void pass() {
         try {
             tracker.tick();
-            UnreadMailTracker.View unread = tracker.view();
             for (World world : Universe.get().getWorlds().values()) {
-                if (!world.isAlive()) continue;
-                HubPlotManager plots = EterniaWorldRegistries.existing(world);
-                if (plots == null) continue;
-                List<Mailbox> boxes = new ArrayList<>();
-                for (HubPlotRecord plot : plots.listPlots()) {
-                    Owner owner = HousingAccess.owner(plot);
-                    if (owner == null || owner.kind() != Owner.Kind.PLAYER) continue;
-                    for (HubPlotProp prop : plot.getProps())
-                        if (PROP_ID.equals(prop.getPropId())) boxes.add(new Mailbox(owner.id(), prop.getAnchorX(), prop.getAnchorY(), prop.getAnchorZ()));
+                if (closed || !world.isAlive() || EterniaWorldRegistries.existing(world) == null || !queued.add(world)) continue;
+                try {
+                    world.execute(() -> {
+                        try {
+                            if (closed || !world.isInThread() || !world.isAlive()) return;
+                            var plots = EterniaWorldRegistries.existing(world);
+                            if (plots != null) refresh(world, plots);
+                        } finally { queued.remove(world); }
+                    });
+                } catch (RuntimeException failure) {
+                    queued.remove(world);
+                    throw failure;
                 }
-                boxes.removeIf(box -> unread.hasUnread(box.owner()) == null);
-                if (boxes.isEmpty()) continue;
-                world.execute(() -> { for (Mailbox box : boxes) show(world, box, unread.hasUnread(box.owner())); });
             }
         } catch (RuntimeException failure) {
             plugin.getLogger().atWarning().withCause(failure).log("Mailbox flags could not be updated");
@@ -97,6 +104,28 @@ public final class MailboxFlags implements AutoCloseable {
     }
 
     private record Mailbox(UUID owner, int x, int y, int z) {}
+    private record MailboxList(long revision, List<Mailbox> boxes) {}
+
+    private void refresh(World world, HubPlotManager plots) {
+        var cached = locations.get(plots);
+        if (cached == null || cached.revision() != plots.getRevision()) {
+            var boxes = new ArrayList<Mailbox>();
+            for (HubPlotRecord plot : plots.listPlots()) {
+                Owner owner = HousingAccess.owner(plot);
+                if (owner == null || owner.kind() != Owner.Kind.PLAYER) continue;
+                for (HubPlotProp prop : plot.getProps())
+                    if (PROP_ID.equals(prop.getPropId())) boxes.add(new Mailbox(owner.id(), prop.getAnchorX(), prop.getAnchorY(), prop.getAnchorZ()));
+            }
+            cached = new MailboxList(plots.getRevision(), List.copyOf(boxes));
+            locations.put(plots,cached);
+        }
+        if (cached.boxes().isEmpty()) return;
+        var unread = tracker.view();
+        for (Mailbox box : cached.boxes()) {
+            Boolean mail = unread.hasUnread(box.owner());
+            if (mail != null) show(world,box,mail);
+        }
+    }
 
     private static void show(World world, Mailbox box, boolean mail) {
         var chunkStore = world.getChunkStore();

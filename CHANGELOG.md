@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Mailbox flags now update using the latest plot layout when decorations are moved or packed.
+
 - Hub tour directions point to an available desk when staff are moving another NPC with the same role.
 
 - Mining no longer rechecks the whole road layout after staff edit a different world.
