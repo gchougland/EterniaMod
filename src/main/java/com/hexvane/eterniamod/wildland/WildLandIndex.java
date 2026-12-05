@@ -1,6 +1,7 @@
 package com.hexvane.eterniamod.wildland;
 
 import com.hexvane.eterniamod.domain.EterniaServices;
+import com.hexvane.eterniamod.domain.AccountService;
 import com.hexvane.eterniamod.domain.GuildService;
 import com.hexvane.eterniamod.domain.Owner;
 import com.hexvane.eterniamod.domain.WildLandService;
@@ -34,21 +35,31 @@ public final class WildLandIndex {
     /** Reads every claim again. Any thread but the world's; storage work only. */
     public static synchronized void reload(EterniaServices services) {
         HexLattice lattice = WildLandSettings.current().lattice();
-        var trusts = services.wildLand().allTrusts();
-        Map<UUID, String> playerNames = new HashMap<>();
+        record ClaimData(List<WildLandService.Claim> claims, Map<UUID, Map<String, Set<WildPerm>>> trusts,
+                         Map<UUID, AccountService.Account> players, Map<UUID, GuildService.Profile> guilds) {}
+        var data = services.batch(() -> {
+            var claims = services.wildLand().all().stream().filter(c -> c.cells().latticeId().equals(lattice.id())).toList();
+            var players = claims.stream().map(WildLandService.Claim::owner).filter(o -> o.kind() == Owner.Kind.PLAYER)
+                .map(Owner::id).distinct().toList();
+            var guilds = claims.stream().map(WildLandService.Claim::owner).filter(o -> o.kind() == Owner.Kind.GUILD)
+                .map(Owner::id).distinct().toList();
+            return new ClaimData(claims, services.wildLand().allTrusts(), services.accounts().findAll(players),
+                services.guilds().profiles(guilds));
+        });
         Map<String, Map<HexCoord, Land>> byWorld = new HashMap<>();
         Map<UUID, Land> byId = new HashMap<>();
-        List<WildLandService.Claim> claims = services.wildLand().all();
-        var accounts = services.accounts().findAll(claims.stream().filter(c -> c.owner().kind() == Owner.Kind.PLAYER).map(c -> c.owner().id()).toList());
-        accounts.forEach((id, account) -> playerNames.put(id, account.displayName()));
         Map<String, List<HexLandView.PlotInfo>> plots = new HashMap<>();
-        for (var claim : claims) {
-            // Claims drawn on another hexagon size stay saved but are not shown or protected until the size matches again.
-            if (!claim.cells().latticeId().equals(lattice.id())) continue;
-            String name = claim.owner().kind() == Owner.Kind.GUILD
-                ? services.guilds().find(claim.owner().id()).map(GuildService.Guild::name).orElse("A guild")
-                : playerNames.getOrDefault(claim.owner().id(), "Someone");
-            Land land = new Land(claim.id(), claim.world(), claim.owner(), name, claim.cells().asSet(), trusts.getOrDefault(claim.id(), Map.of()), claim.paid());
+        for (var claim : data.claims()) {
+            UUID owner = claim.owner().id();
+            String name;
+            if (claim.owner().kind() == Owner.Kind.GUILD) {
+                var guild = data.guilds().get(owner);
+                name = guild == null ? "A guild" : guild.name();
+            } else {
+                var player = data.players().get(owner);
+                name = player == null ? "Someone" : player.displayName();
+            }
+            Land land = new Land(claim.id(), claim.world(), claim.owner(), name, claim.cells().asSet(), data.trusts().getOrDefault(claim.id(), Map.of()), claim.paid());
             byId.put(claim.id(), land);
             boolean guild = claim.owner().kind() == Owner.Kind.GUILD;
             plots.computeIfAbsent(claim.world(), w -> new ArrayList<>()).add(new HexLandView.PlotInfo(

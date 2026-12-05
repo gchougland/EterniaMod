@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Adventure claims now refresh owners and building permissions together.
+
 - The beta pass editor now flags paid rewards and noncosmetic items before staff save a draft.
 
 - Using a production station checks only its owner's unfinished housing work.

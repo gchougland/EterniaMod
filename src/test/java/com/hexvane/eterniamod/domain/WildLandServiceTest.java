@@ -16,6 +16,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
+import com.hexvane.eterniamod.persistence.TransactionalStore;
 import org.junit.jupiter.api.Test;
 
 /** Land in adventure worlds: Coin prices, the gap between claims, limits, giving land up, guild land and friends. */
@@ -168,6 +175,47 @@ class WildLandServiceTest {
         assertFalse(WildAccess.manages(estate, member, standing));
         assertTrue(WildAccess.manages(estate, leader, services.guilds().standing(leader)));
         assertFalse(WildAccess.allowed(estate, mira, services.guilds().standing(mira), WildPerm.BUILD));
+    }
+
+    @Test void miningReadsThePreviousClaimsWhileARefreshWaitsForStorage() throws Exception {
+        var entered = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        var delay = new AtomicBoolean();
+        var transactions = new AtomicInteger();
+        var backing = new InMemoryStore();
+        var delayed = new EterniaServices(new TransactionalStore() {
+            public <T> T transaction(Function<Transaction,T> work) {
+                if (delay.get()) {
+                    transactions.incrementAndGet();
+                    entered.countDown();
+                    try { assertTrue(resume.await(5, TimeUnit.SECONDS)); }
+                    catch (InterruptedException e) { throw new AssertionError(e); }
+                }
+                return backing.transaction(work);
+            }
+        });
+        var actor = UUID.randomUUID();
+        delayed.accounts().recordAuthenticatedLogin(actor, "Rin");
+        delayed.wildLand().add(WORLD, Owner.player(actor), actor, HexCoord.ORIGIN, SETTINGS, cell -> false);
+        WildLandIndex.reload(delayed);
+        var guild = delayed.guilds().create(actor, "Miners", "refresh-test");
+        var distant = new HexCoord(15, 0);
+        delayed.wildLand().add(WORLD, Owner.guild(guild.id()), actor, distant, SETTINGS, cell -> false);
+
+        delay.set(true);
+        var refresh = CompletableFuture.runAsync(() -> WildLandIndex.reload(delayed));
+        try {
+            assertTrue(entered.await(3, TimeUnit.SECONDS));
+            var lattice = SETTINGS.lattice();
+            var owned = WildLandIndex.at(WORLD, (int) lattice.centerX(HexCoord.ORIGIN), (int) lattice.centerZ(HexCoord.ORIGIN));
+            assertEquals("Rin", owned.ownerName());
+            assertTrue(WildAccess.allowed(owned, actor, Optional.empty(), WildPerm.BUILD));
+            assertFalse(WildAccess.allowed(owned, UUID.randomUUID(), Optional.empty(), WildPerm.BUILD));
+            assertNull(WildLandIndex.at(WORLD, distant));
+        } finally { resume.countDown(); }
+        refresh.get(5, TimeUnit.SECONDS);
+        assertEquals(1, transactions.get());
+        assertEquals("Miners", WildLandIndex.at(WORLD, distant).ownerName());
     }
 
     @Test void olderGuildsGetLandPermissionsOnce() {
