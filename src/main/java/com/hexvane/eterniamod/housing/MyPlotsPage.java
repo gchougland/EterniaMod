@@ -32,14 +32,14 @@ public final class MyPlotsPage {
         boolean hexWorld = com.hexvane.eterniamod.claimmap.ClaimMapRoutes.inHexWorld(store);
         ChoicePage.openLoading(ref, store, player, "My plots",
             "Find your land, restore a packed home, or review moving it. Choose new hexagons in a housing world.",
-            directory(plugin, player.getUuid()), loaded -> plotChoices(plugin, player, loaded, hexWorld));
+            () -> directory(plugin, player.getUuid()), loaded -> plotChoices(plugin, player, loaded, hexWorld));
     }
 
     public static void chooseForMove(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store,
                                      PlayerRef player, boolean guild, boolean move) {
         ChoicePage.openLoading(ref, store, player, move ? "Choose a plot to move" : "Choose a plot to pack",
             "Choose a placed plot. Each " + (move ? "move" : "pack") + " uses one move credit.",
-            directory(plugin, player.getUuid()), loaded -> moveChoices(plugin, player, loaded, guild, move));
+            () -> directory(plugin, player.getUuid()), loaded -> moveChoices(plugin, player, loaded, guild, move));
     }
 
     private static synchronized CompletableFuture<Loaded> directory(EterniaModPlugin plugin, UUID id) {

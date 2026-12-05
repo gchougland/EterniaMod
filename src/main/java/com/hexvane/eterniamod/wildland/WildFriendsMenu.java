@@ -30,10 +30,10 @@ public final class WildFriendsMenu {
         if (land == null) { player.sendMessage(Message.raw("That land is gone.")); return; }
         String who = land.owner().kind() == com.hexvane.eterniamod.domain.Owner.Kind.GUILD ? land.ownerName() + "'s land" : "your land";
         var trusted = land.trust().keySet().stream().filter(key -> !key.equals(WildLandService.EVERYONE)).map(UUID::fromString).toList();
-        var names = SocialUiBootstrap.supply(plugin.getServices(), () -> plugin.getServices().accounts().findAll(trusted));
         ChoicePage.openLoading(ref, store, player, "Friends on " + who,
             "Friends can build, open chests or use doors and benches here, as you choose. On guild land, guild roles decide what members may do.",
-            names, accounts -> sharingChoices(plugin, player, land, accounts));
+            () -> SocialUiBootstrap.supply(plugin.getServices(), () -> plugin.getServices().accounts().findAll(trusted)),
+            accounts -> sharingChoices(plugin, player, land, accounts));
     }
 
     private static List<ChoicePage.Choice> sharingChoices(EterniaModPlugin plugin, PlayerRef player, WildLandIndex.Land land,
@@ -82,15 +82,14 @@ public final class WildFriendsMenu {
         WildLandIndex.Land land = WildLandIndex.byId(claim);
         if (land == null) return;
         UUID actor = player.getUuid();
-        var friends = SocialUiBootstrap.supply(plugin.getServices(), () -> {
-            var ids = plugin.getServices().friends().friendsNow(actor).stream().map(com.hexvane.eterniamod.domain.FriendService.Friend::id).toList();
-            var accounts = plugin.getServices().accounts().findAll(ids);
-            Map<UUID, String> names = new java.util.LinkedHashMap<>();
-            for (UUID id : ids) names.put(id, accounts.containsKey(id) ? accounts.get(id).displayName() : "A friend");
-            return names;
-        });
         ChoicePage.openLoading(ref, store, player, "Add a friend", "New friends may do everything at first. You can change that after.",
-            friends, names -> friendChoices(plugin, player, land, names));
+            () -> SocialUiBootstrap.supply(plugin.getServices(), () -> {
+                var ids = plugin.getServices().friends().friendsNow(actor).stream().map(com.hexvane.eterniamod.domain.FriendService.Friend::id).toList();
+                var accounts = plugin.getServices().accounts().findAll(ids);
+                Map<UUID, String> names = new java.util.LinkedHashMap<>();
+                for (UUID id : ids) names.put(id, accounts.containsKey(id) ? accounts.get(id).displayName() : "A friend");
+                return names;
+            }), names -> friendChoices(plugin, player, land, names));
     }
 
     private static List<ChoicePage.Choice> friendChoices(EterniaModPlugin plugin, PlayerRef player, WildLandIndex.Land land, Map<UUID, String> friends) {
