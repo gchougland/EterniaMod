@@ -58,12 +58,12 @@ public final class CommandCatalog {
         e(Group.TRAVEL, "/tpdeny", "Turn down your newest teleport request.", "tpdeny"),
         e(Group.TRAVEL, "/tpaccept --player=NAME", "Accept the request from a specific player.", "tpaccept"),
         e(Group.TRAVEL, "/tpdeny --player=NAME", "Turn down the request from a specific player.", "tpdeny"),
-        e(Group.HOUSING, "/e claim", "Open the Claim Map to claim or grow your plot.", "eternia", "claim"),
+        e(Group.HOUSING, "/e claim", "Open the claim map for your current world, whether you want a housing plot or adventure land.", "eternia", "claim"),
         e(Group.HOUSING, "/e myplots", "See your list of plots.", "eternia", "myplots"),
         e(Group.HOUSING, "/e housing", "Open your housing inventory.", "eternia", "housing"),
         e(Group.HOUSING, "/e shopreturn", "Go back after visiting a player shop.", "eternia", "shopreturn"),
-        e(Group.HOUSING, "/e land map", "Open the land map in an adventure world.", "eternia", "land", "map"),
-        e(Group.HOUSING, "/e land guild", "Open the land map for your guild.", "eternia", "land", "guild"),
+        e(Group.HOUSING, "/e land map", "Open the map to claim personal land in an adventure world.", "eternia", "land", "map"),
+        e(Group.HOUSING, "/e land guild", "Open the map to claim guild land in an adventure world.", "eternia", "land", "guild"),
         e(Group.HOUSING, "/e land friends", "Choose who can use your adventure land.", "eternia", "land", "friends"),
         e(Group.HOUSING, "/e land unfriend NAME", "Stop sharing your adventure land with a player.", "eternia", "land", "unfriend"),
         e(Group.HOUSING, "/e land friend NAME", "Let someone build and open chests on your land.", "eternia", "land", "friend"),
@@ -110,8 +110,12 @@ public final class CommandCatalog {
         String query = search == null ? "" : search.strip().toLowerCase(Locale.ROOT);
         if (query.isEmpty()) return entries.stream().filter(entry -> entry.group == group).toList();
         String command = registeredSearch(query);
-        return entries.stream().filter(entry -> (entry.typed + " " + entry.does + " " + entry.group.label).toLowerCase(Locale.ROOT).contains(query)
-            || String.join(" ", entry.path).startsWith(command)).toList();
+        String[] terms = query.startsWith("/") ? new String[]{query} : query.split("\\s+");
+        return entries.stream().filter(entry -> {
+            String description = (entry.typed + " " + entry.does + " " + entry.group.label).toLowerCase(Locale.ROOT);
+            return java.util.Arrays.stream(terms).allMatch(description::contains)
+                || String.join(" ", entry.path).startsWith(command);
+        }).toList();
     }
 
     private static String registeredSearch(String query) {

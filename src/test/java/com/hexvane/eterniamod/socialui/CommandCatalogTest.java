@@ -8,6 +8,17 @@ import java.util.HashSet;
 import org.junit.jupiter.api.Test;
 
 class CommandCatalogTest {
+    @Test void claimSearchFindsTheHousingAndAdventureMapsThePlayerCanUse() {
+        var housing = entry("/e claim");
+        var personal = entry("/e land map");
+        var guild = entry("/e land guild");
+        assertEquals(java.util.List.of(housing, personal, guild),
+            CommandCatalog.shown(CommandCatalog.ENTRIES, CommandCatalog.Group.TRAVEL, "claim"));
+        assertEquals(java.util.List.of(housing, personal, guild),
+            CommandCatalog.shown(CommandCatalog.ENTRIES, CommandCatalog.Group.TRAVEL, "adventure claim"));
+        assertEquals(java.util.List.of(personal),
+            CommandCatalog.shown(java.util.List.of(personal), CommandCatalog.Group.TRAVEL, "claim adventure"));
+    }
     private static CommandCatalog.Entry entry(String typed) {
         return CommandCatalog.ENTRIES.stream().filter(entry -> entry.typed().equals(typed)).findFirst().orElseThrow();
     }
