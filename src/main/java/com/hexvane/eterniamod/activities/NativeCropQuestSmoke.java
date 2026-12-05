@@ -29,6 +29,7 @@ public final class NativeCropQuestSmoke {
         var infra=plugin.getInfrastructure();
         infra.saveWorld(infra.snapshot().revision(),world.getName(),new HousingInfrastructure.WorldPlan("adventure",List.of(),List.of(),new HousingInfrastructure.Point(0,2,0)));
         com.hexvane.eterniamod.customization.HousingWorldPolicy.refreshAll().join();
+        verifySavedPlacement(world);
         var actor=UUID.randomUUID();
         plugin.getRuntime().welcome(actor,"PumpkinTester");
         var seasons=plugin.getServices().seasons();
@@ -53,5 +54,37 @@ public final class NativeCropQuestSmoke {
             Thread.sleep(250);
         }
         throw new AssertionError("Twelve native pumpkin harvests did not finish Pumpkin Patch");
+    }
+
+    private static void verifySavedPlacement(World world) throws Exception {
+        var pos = new Vector3i(24, 2, 10);
+        var dirt = BlockType.getAssetMap().getAsset("Soil_Dirt");
+        PropWork.world(world, () -> {
+            var entities = world.getEntityStore().getStore();
+            var holder = com.hypixel.hytale.server.core.universe.world.storage.EntityStore.REGISTRY.newHolder();
+            holder.addComponent(com.hypixel.hytale.server.core.entity.UUIDComponent.getComponentType(),
+                new com.hypixel.hytale.server.core.entity.UUIDComponent(UUID.randomUUID()));
+            var actor = entities.addEntity(holder, com.hypixel.hytale.component.AddReason.SPAWN);
+            try {
+                var event = new com.hypixel.hytale.server.core.event.events.ecs.PlaceBlockEvent(
+                    new com.hypixel.hytale.server.core.inventory.ItemStack(dirt.getId(), 1), pos,
+                    com.hypixel.hytale.server.core.asset.type.blocktype.config.RotationTuple.NONE);
+                entities.invoke(actor, event);
+                if (event.isCancelled()) throw new AssertionError("Adventure placement cancelled");
+                ChunkSectionBlockUtil.setBlock(world, pos.x, pos.y, pos.z, dirt, 0);
+            } finally { entities.removeEntity(actor, com.hypixel.hytale.component.RemoveReason.REMOVE); }
+            return null;
+        });
+        com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.flush(world,
+            new com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.Bounds(24,2,10,25,3,11));
+        var section = ChunkSectionBlockUtil.savedSectionHolder(world, 0, 0, 0);
+        var components = com.hypixel.hytale.server.core.universe.world.storage.ChunkStore.REGISTRY
+            .serialize(section).getDocument("Components");
+        var marks = AdventurePlacementSection.CODEC.decode(components.getDocument("EterniaAdventurePlacements"),
+            new com.hypixel.hytale.codec.ExtraInfo());
+        var blocks = section.getComponent(com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection.getComponentType());
+        if (!marks.contains(pos) || marks.contains(new Vector3i(pos).add(0, 0, 1))
+            || blocks.get(com.hypixel.hytale.math.util.ChunkUtil.indexBlock(pos.x,pos.y,pos.z)) != BlockType.getAssetMap().getIndex(dirt.getId()))
+            throw new AssertionError("Saved adventure block and placement history disagree");
     }
 }

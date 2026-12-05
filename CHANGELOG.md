@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Building in adventure worlds no longer pauses to record each new block for mining rewards.
+
 - The server stops checking for mining, harvest and combat rewards while there are none waiting.
 
 - A player's nameplate disappears when they leave your view, including the Founder crown above their title.

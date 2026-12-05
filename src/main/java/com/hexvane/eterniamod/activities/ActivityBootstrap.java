@@ -16,6 +16,8 @@ import com.hypixel.hytale.server.core.modules.interaction.interaction.config.Int
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
+import com.hypixel.hytale.server.core.universe.world.chunk.section.ChunkSection;
+import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.npc.entities.NPCEntity;
 import org.joml.Vector3i;
@@ -35,7 +37,7 @@ public final class ActivityBootstrap implements AutoCloseable {
     private final EterniaModPlugin plugin;
     private final Settings settings;
     private final QuestToasts questToasts;
-    private final RecentPlacements placements;
+    private final ComponentType<ChunkStore, AdventurePlacementSection> placements;
     private final PinnedQuestHud.Tracker pinnedQuests = new PinnedQuestHud.Tracker();
     private final ConcurrentMap<UUID,Settings> localTrials=new ConcurrentHashMap<>();
     private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor(r->{var t=new Thread(r,"eternia-activity-outbox");t.setDaemon(true);return t;});
@@ -49,7 +51,8 @@ public final class ActivityBootstrap implements AutoCloseable {
     public ActivityBootstrap(EterniaModPlugin plugin,EterniaServices services,Settings settings){
         this.plugin=plugin;this.services=Objects.requireNonNull(services);this.settings=Objects.requireNonNull(settings);active=this;
         questToasts=new QuestToasts(services);
-        placements = new RecentPlacements(4096, services.activitySources()::markPlayerPlacement);
+        placements = plugin.getChunkStoreRegistry().registerComponent(AdventurePlacementSection.class,
+            "EterniaAdventurePlacements", AdventurePlacementSection.CODEC);
         var registry=plugin.getEntityStoreRegistry();registry.registerSystem(new Placement());registry.registerSystem(new Mining());registry.registerSystem(new Kills());
         plugin.getCodecRegistry(Interaction.CODEC).register("EterniaHarvestCrop",EterniaHarvestCrop.class,EterniaHarvestCrop.CODEC);
         plugin.getCodecRegistry(com.hypixel.hytale.server.core.asset.type.blocktype.config.farming.FarmingStageData.CODEC).register("EterniaAwaitHarvest",EterniaAwaitHarvestStage.class,EterniaAwaitHarvestStage.CODEC);
@@ -109,8 +112,17 @@ public final class ActivityBootstrap implements AutoCloseable {
         Placement(){super(PlaceBlockEvent.class);}public Query<EntityStore> getQuery(){return Query.any();}
         public void handle(int index,ArchetypeChunk<EntityStore> chunk,Store<EntityStore> store,CommandBuffer<EntityStore> buffer,PlaceBlockEvent event){
             World world=store.getExternalData().getWorld();if(!enabled(world)||event.isCancelled())return;
-            // A synchronous durable deny marker is required before native mutation; DB failure cancels placement.
-            try{placements.mark(block(world,event.getTargetBlock()));}catch(RuntimeException e){event.setCancelled(true);LOG.warning("Placement cancelled because source provenance could not persist");}
+            var chunks = world.getChunkStore();
+            var pos = event.getTargetBlock();
+            var ref = chunks.getChunkSectionReferenceAtBlock(pos.x, pos.y, pos.z);
+            if (ref == null || !ref.isValid()) { event.setCancelled(true); return; }
+            var section = chunks.getStore().getComponent(ref, ChunkSection.getComponentType());
+            if (section == null) { event.setCancelled(true); return; }
+            var marks = chunks.getStore().ensureAndGetComponent(ref, placements);
+            if (!marks.contains(pos)) {
+                marks.mark(pos);
+                section.markNeedsSaving();
+            }
         }
     }
     private final class Mining extends EntityEventSystem<EntityStore,BreakBlockEvent>{
@@ -121,6 +133,13 @@ public final class ActivityBootstrap implements AutoCloseable {
             boolean ripe=QuestTargets.matches("group:crops",blockType.getId()) && blockType.getGathering()!=null && blockType.getGathering().getHarvest()!=null;
             Long xp=xp(world,ripe?SeasonService.ActivityKind.HARVEST:SeasonService.ActivityKind.MINE,blockType.getId());if(!enabled(world)||xp==null||event.isCancelled()||!adventure(store,chunk.getReferenceTo(index)))return;
             var player=chunk.getComponent(index,PlayerRef.getComponentType());if(player==null)return;UUID actor=player.getUuid();var position=new Vector3i(event.getTargetBlock());String target=event.getBlockType().getId();
+            if (!ripe) {
+                var chunks = world.getChunkStore();
+                var section = chunks.getChunkSectionReferenceAtBlock(position.x, position.y, position.z);
+                if (section == null || !section.isValid()) return;
+                var marks = chunks.getStore().getComponent(section, placements);
+                if (marks != null && marks.contains(position)) return;
+            }
             world.execute(()->{
                 if(closed||event.isCancelled()||!position.equals(event.getTargetBlock()))return;
                 BlockType after=blockType(world,position);if(after==null||!after.getId().equals(BlockType.EMPTY.getId()))return;
