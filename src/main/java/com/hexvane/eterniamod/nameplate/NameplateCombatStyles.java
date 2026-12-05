@@ -9,7 +9,6 @@ import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.RefChangeSystem;
 import com.hypixel.hytale.component.system.RefSystem;
-import com.hypixel.hytale.server.core.modules.entity.component.ModelComponent;
 import com.hypixel.hytale.server.core.modules.entityui.UIComponentList;
 import com.hypixel.hytale.server.core.modules.entityui.asset.EntityUIComponent;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
@@ -17,19 +16,16 @@ import java.util.ArrayList;
 
 /** Living entities normally inherit every registered combat text style, including our private nameplate styles. */
 final class NameplateCombatStyles extends RefChangeSystem<EntityStore, UIComponentList> {
+    private final Query<EntityStore> targets;
+    NameplateCombatStyles(Query<EntityStore> targets) { this.targets = targets; }
     @Override public ComponentType<EntityStore, UIComponentList> componentType() { return UIComponentList.getComponentType(); }
-    @Override public Query<EntityStore> getQuery() { return componentType(); }
+    @Override public Query<EntityStore> getQuery() { return targets; }
 
     @Override public void onComponentAdded(Ref<EntityStore> ref, UIComponentList list, Store<EntityStore> store, CommandBuffer<EntityStore> commands) {
         filter(ref, list, commands);
     }
 
     private static void filter(Ref<EntityStore> ref, UIComponentList list, CommandBuffer<EntityStore> commands) {
-        var model = commands.getComponent(ref, ModelComponent.getComponentType());
-        if (model != null) {
-            var id = model.getModel().getModelAssetId();
-            if (NameplateRuntime.ANCHOR_MODEL.equals(id) || NameplateRuntime.FOUNDER_MODEL.equals(id)) return;
-        }
         var styles = EntityUIComponent.getAssetMap();
         var keep = new ArrayList<String>();
         boolean found = false;
@@ -49,7 +45,9 @@ final class NameplateCombatStyles extends RefChangeSystem<EntityStore, UICompone
     @Override public void onComponentRemoved(Ref<EntityStore> ref, UIComponentList list, Store<EntityStore> store, CommandBuffer<EntityStore> commands) {}
 
     static final class Spawn extends RefSystem<EntityStore> {
-        @Override public Query<EntityStore> getQuery() { return UIComponentList.getComponentType(); }
+        private final Query<EntityStore> targets;
+        Spawn(Query<EntityStore> targets) { this.targets = targets; }
+        @Override public Query<EntityStore> getQuery() { return targets; }
         @Override public void onEntityAdded(Ref<EntityStore> ref, AddReason reason, Store<EntityStore> store, CommandBuffer<EntityStore> commands) {
             filter(ref, commands.getComponent(ref, UIComponentList.getComponentType()), commands);
         }

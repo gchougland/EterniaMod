@@ -85,8 +85,9 @@ public final class NameplateRuntime {
             throw new UnsupportedOperationException("A nameplate must have a wearer");
         });
         plugin.getEntityStoreRegistry().registerSystem(new Tick());
-        plugin.getEntityStoreRegistry().registerSystem(new NameplateCombatStyles());
-        plugin.getEntityStoreRegistry().registerSystem(new NameplateCombatStyles.Spawn());
+        var ordinaryTargets = Query.and(UIComponentList.getComponentType(), Query.not(ownerType));
+        plugin.getEntityStoreRegistry().registerSystem(new NameplateCombatStyles(ordinaryTargets));
+        plugin.getEntityStoreRegistry().registerSystem(new NameplateCombatStyles.Spawn(ordinaryTargets));
         plugin.getEventRegistry().registerGlobal(RemovedPlayerFromWorldEvent.class, event -> {
             var player = event.getHolder().getComponent(PlayerRef.getComponentType());
             if (player != null) remove(event.getWorld(), player.getUuid());
@@ -321,6 +322,9 @@ public final class NameplateRuntime {
     private static void verifyDamageStyleChanges(Store<EntityStore> store, int[] expected) {
         var type = UIComponentList.getComponentType();
         var holder = EntityStore.REGISTRY.newHolder();
+        // An entity can wear the Founder model without being a player's text anchor.
+        holder.addComponent(ModelComponent.getComponentType(), new ModelComponent(
+            Model.createScaledModel(ModelAsset.getAssetMap().getAsset(FOUNDER_MODEL), 1f)));
         holder.addComponent(type,new UIComponentList((String[]) null));
         var target = store.addEntity(holder,AddReason.LOAD);
         try {

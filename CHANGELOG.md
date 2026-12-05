@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Targets using a nameplate model now show the usual damage number when hit.
+
 - Scroll to resize the ground brush while painting, shaping terrain or cutting grass. Middle click still cycles through the sizes.
 
 - Quest cards and completion notices now show only the rewards you earn.
