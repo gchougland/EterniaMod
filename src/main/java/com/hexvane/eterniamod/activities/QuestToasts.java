@@ -38,7 +38,14 @@ final class QuestToasts {
         packet.tag="eternia:quest:"+notice.id();
         packet.icon="UI/Custom/EterniaMod/Icons/"+(notice.completion()?"season":"coins")+".png";
         packet.message=Message.raw(notice.completion()?"Quest complete: "+quest:"Quest Coins received").getFormattedMessage();
-        packet.secondaryMessage=Message.raw(notice.completion()?CurrencyUi.amount(notice.xp())+" XP and "+CurrencyUi.amount(notice.coins())+" Coins":quest+": "+CurrencyUi.amount(notice.coins())+" Coins").getFormattedMessage();
+        if (notice.completion()) {
+            var rewards = new ArrayList<String>(2);
+            if (notice.xp() > 0) rewards.add(CurrencyUi.amount(notice.xp())+" XP");
+            if (notice.coins() > 0) rewards.add(CurrencyUi.amount(notice.coins())+" Coins");
+            if (!rewards.isEmpty()) packet.secondaryMessage = Message.raw(String.join(" and ", rewards)).getFormattedMessage();
+        } else {
+            packet.secondaryMessage = Message.raw(quest+": "+CurrencyUi.amount(notice.coins())+" Coins").getFormattedMessage();
+        }
         return packet;
     }
 }

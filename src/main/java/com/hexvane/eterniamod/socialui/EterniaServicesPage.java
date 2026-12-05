@@ -222,7 +222,17 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 bind(events, selector + " #QuestPin", row.route);
                 continue;
             }
-            if(row.total>0) {commands.append("#Rows","EterniaMod/QuestRow.ui");commands.set(selector+" #RowText.Text",row.text);commands.set(selector+" #QuestGoal.Text",row.goal);commands.set(selector+" #QuestReward.Text","+"+CurrencyUi.amount(row.xp)+" XP");commands.set(selector+" #QuestCoins.Text",CurrencyUi.amount(row.coins)+" Coins"+(row.count>=row.total?" received":" on completion"));commands.set(selector+" #QuestCount.Text",Math.min(row.count,row.total)+" / "+row.total+(row.count>=row.total?" · Complete":""));bar(commands,selector+" #QuestFill",selector+" #QuestRest",row.count,row.total);
+            if (row.total > 0) {
+                commands.append("#Rows", "EterniaMod/QuestRow.ui");
+                commands.set(selector+" #RowText.Text", row.text);
+                commands.set(selector+" #QuestGoal.Text", row.goal);
+                commands.set(selector+" #QuestReward.Visible", row.xp > 0);
+                if (row.xp > 0) commands.set(selector+" #QuestReward.Text", "+"+CurrencyUi.amount(row.xp)+" XP");
+                commands.set(selector+" #CoinIcon.Visible", row.coins > 0);
+                commands.set(selector+" #QuestCoins.Visible", row.coins > 0);
+                if (row.coins > 0) commands.set(selector+" #QuestCoins.Text", CurrencyUi.amount(row.coins)+" Coins"+(row.count>=row.total?" received":" on completion"));
+                commands.set(selector+" #QuestCount.Text", Math.min(row.count,row.total)+" / "+row.total+(row.count>=row.total?" · Complete":""));
+                bar(commands,selector+" #QuestFill",selector+" #QuestRest",row.count,row.total);
                 commands.set(selector+" #QuestTracking.Visible", !row.route.isEmpty());
                 if (!row.route.isEmpty()) {
                     commands.set(selector+" #QuestPin.Value", row.route.startsWith("quest_unpin:"));
@@ -1395,7 +1405,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var pass=active.get();
         var rows=new ArrayList<Row>(meet);
         rows.addAll(questRows(pass.id(), true));
-        return new View("Quest journal",pass.name()+" · Daily quests reset at 00:00 UTC. Weekly quests reset Monday at 00:00 UTC. Play in Adventure mode. XP and Coins arrive automatically.",rows.isEmpty()?List.of(Row.info("No quests have been published for this pass.")):rows,noFields(),buttons("Pin all","quest_pin_all","Season Passes","nav:SEASON","",""),null);
+        return new View("Quest journal",pass.name()+" · Daily quests reset at 00:00 UTC. Weekly quests reset Monday at 00:00 UTC. Play in Adventure mode. Quest rewards arrive automatically.",rows.isEmpty()?List.of(Row.info("No quests have been published for this pass.")):rows,noFields(),buttons("Pin all","quest_pin_all","Season Passes","nav:SEASON","",""),null);
     }
 
     private List<Row> questRows(String season, boolean active) {
@@ -1425,7 +1435,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var current = progress.stream().filter(p -> p.id().equals(input.focus)).findFirst().orElseThrow(() -> new IllegalArgumentException("Season is not available."));
         if (input.mode.equals("quests")) {
             var quests = questRows(input.focus, current.active());
-            return new View(current.name() + " · Quests", "Complete these goals while you explore. Quest XP and Coins are awarded automatically.", quests.isEmpty() ? List.of(Row.info("No quests have been added to this pass yet.")) : quests,
+            return new View(current.name() + " · Quests", "Complete these goals while you explore. Quest rewards arrive automatically.", quests.isEmpty() ? List.of(Row.info("No quests have been added to this pass yet.")) : quests,
                 noFields(), buttons(current.active()?"Active pass":"Activate pass",current.active()?"":"season_activate","","","",""),null).progress(current);
         }
         var definition = definitions.get(input.focus);

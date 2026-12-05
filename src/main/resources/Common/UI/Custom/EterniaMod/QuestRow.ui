@@ -3,7 +3,7 @@ Group { Anchor: (Height: 128, Bottom: 6); Background: $T.@CodexCardSurface; Padd
 Group { Anchor: (Height: 28); LayoutMode: Left; Label #RowText { FlexWeight: 1; Style: $T.@SubtitleStyle; } Label #QuestReward { Anchor: (Width: 100); Style: (...$T.@SubtitleStyle, HorizontalAlignment: End); } }
 Label #QuestGoal { Anchor: (Height: 34); Style: $T.@DefaultLabelStyle; }
 Group { Anchor: (Height: 34, Bottom: 4); LayoutMode: Left;
-  Group { Anchor: (Width: 20, Height: 20, Top: 6, Right: 6); Background: "Icons/coins.png"; }
+  Group #CoinIcon { Anchor: (Width: 20, Height: 20, Top: 6, Right: 6); Background: "Icons/coins.png"; }
   Label #QuestCoins { FlexWeight: 1; Style: (...$T.@DefaultLabelStyle, TextColor: $T.@Primary, VerticalAlignment: Center); }
   Label #QuestCount { FlexWeight: 1; Style: $T.@MutedStyle; }
   Group #QuestTracking { Anchor: (Width: 146); LayoutMode: Left; $T.@CheckBox #QuestPin {} Label { Anchor: (Left: 8); Text: "Track quest"; Style: $T.@MutedStyle; } }

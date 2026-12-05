@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Quest cards and completion notices now show only the rewards you earn.
+
 - Once your account loads, the game can choose your join spot while other players’ progress is being saved.
 
 - Packing your plot now waits for the ground to finish saving before picking it up.
