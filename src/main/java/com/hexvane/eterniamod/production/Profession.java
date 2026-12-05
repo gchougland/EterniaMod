@@ -23,7 +23,7 @@ public record Profession(String id, String name, String station, String unit, do
 
     public static final List<String> PATHS = List.of("bounty", "fortune", "vigor");
     /** The quirk kinds a profession file may name in {@code QuirkKind}. Veins when it names none. */
-    public static final String VEINS = "veins", HARVEST = "harvest", BIG_CATCH = "bigCatch";
+    public static final String VEINS = "veins", HARVEST = "harvest", BIG_CATCH = "bigCatch", TIMBER = "timber";
 
     /** A good of one tier. {@code item} is the vanilla item thrown out when it is collected. */
     public record Good(String name, String item) {}
@@ -59,6 +59,8 @@ public record Profession(String id, String name, String station, String unit, do
     public boolean harvest() { return HARVEST.equals(quirkKind); }
 
     public boolean bigCatch() { return BIG_CATCH.equals(quirkKind); }
+
+    public boolean timber() { return TIMBER.equals(quirkKind); }
 
     public Good good(int tier) { return goods.get(Math.clamp(tier, 1, goods.size()) - 1); }
 
@@ -133,7 +135,7 @@ public record Profession(String id, String name, String station, String unit, do
             l.has("CartFrom") ? point(l, "CartFrom") : null, l.has("CartTo") ? point(l, "CartTo") : null, text(l, "CartBlock"),
             text(l, "WorkSound"), text(l, "WorkParticles"), text(l, "HandSound"), text(l, "QuirkSound"));
         String quirkKind = json.has("QuirkKind") ? json.get("QuirkKind").getAsString() : VEINS;
-        if (!List.of(VEINS, HARVEST, BIG_CATCH).contains(quirkKind)) throw new IllegalStateException("Unknown quirk kind " + quirkKind);
+        if (!List.of(VEINS, HARVEST, BIG_CATCH, TIMBER).contains(quirkKind)) throw new IllegalStateException("Unknown quirk kind " + quirkKind);
         if (tools.size() != 4 || toolItems.size() != 4) throw new IllegalStateException("A profession needs exactly 4 tools, each with a picture");
         if (upgradeItems.isEmpty()) throw new IllegalStateException("A profession needs a picture for its upgrade button");
         return new Profession(json.get("Id").getAsString(), json.get("Name").getAsString(), json.get("Station").getAsJsonObject().get("Name").getAsString(),

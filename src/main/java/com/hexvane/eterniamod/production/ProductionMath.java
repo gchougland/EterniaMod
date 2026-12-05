@@ -172,7 +172,13 @@ public final class ProductionMath {
 
     public static double perMinute(ProductionRules r, Profession p, StationProgress s, Mods m) {
         double expectedLoads = p.bigCatch() ? 1 + BIG_CATCH_CHANCE * (BIG_CATCH_LOADS - 1) : 1;
-        return expectedLoads * perCycle(r, s, m) * 60 / cycleSeconds(p, m);
+        return expectedLoads * automaticLoad(r, p, s, m) * 60 / cycleSeconds(p, m);
+    }
+
+    private static double automaticLoad(ProductionRules r, Profession p, StationProgress s, Mods m) {
+        // A tree pays out all the ordinary ten-second loads that went into felling it.
+        double loads = p.timber() ? p.cycleSeconds() / 10.0 : 1;
+        return loads * perCycle(r, s, m);
     }
 
     public static double cap(ProductionRules r, Profession p, StationProgress s, Mods m) {
@@ -199,7 +205,7 @@ public final class ProductionMath {
             s.cycleSeconds -= cycle;
             s.cycles++;
             done++;
-            double goods = perCycle(r, s, m);
+            double goods = automaticLoad(r, p, s, m);
             if (p.bigCatch()) {
                 if (rng.nextDouble() < BIG_CATCH_CHANCE) {
                     goods *= BIG_CATCH_LOADS;
@@ -210,8 +216,10 @@ public final class ProductionMath {
                 if (s.harvestLeft <= 0 || s.harvestLeft > every) s.harvestLeft = every;
                 if (--s.harvestLeft <= 0) { goods *= harvestWorth(r, m); s.harvestLeft = every; vein = true; }
             }
-            else if (s.veinLeft > 0) { goods *= r.veinBoost(); s.veinLeft--; }
-            else if (rng.nextDouble() < r.veinChance() * m.veinChance) { s.veinLeft = r.veinCycles() + m.veinCycles; vein = true; }
+            else if (Profession.VEINS.equals(p.quirkKind())) {
+                if (s.veinLeft > 0) { goods *= r.veinBoost(); s.veinLeft--; }
+                else if (rng.nextDouble() < r.veinChance() * m.veinChance) { s.veinLeft = r.veinCycles() + m.veinCycles; vein = true; }
+            }
             if (s.frenzySeconds > 0) goods *= r.frenzyBoost();
             addStock(r, s, goods);
             made += goods;
@@ -266,6 +274,7 @@ public final class ProductionMath {
      */
     public static String quirkStatus(ProductionRules r, Profession p, StationProgress s, Mods m) {
         if (p.bigCatch()) return "Every cast has a chance to land a big catch.";
+        if (p.timber()) return "Next tree falls in " + duration(Math.max(0, cycleSeconds(p, m) - s.cycleSeconds) / speed(r, s)) + ".";
         if (p.harvest()) {
             int in = harvestIn(r, s, m);
             return in <= 1 ? "Harvest Day on the next load!" : "Harvest Day in " + in + " loads.";
@@ -395,7 +404,7 @@ public final class ProductionMath {
 
     public static String duration(double seconds) {
         long s = (long) Math.ceil(seconds);
-        if (s < 60) return s + " seconds";
+        if (s < 60) return s + (s == 1 ? " second" : " seconds");
         if (s < 3600) { long m = Math.round(s / 60.0); return m + (m == 1 ? " minute" : " minutes"); }
         long h = s / 3600, m = (s % 3600) / 60;
         return h + (h == 1 ? " hour" : " hours") + (m >= 5 ? " " + m + " minutes" : "");

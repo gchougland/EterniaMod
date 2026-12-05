@@ -14,6 +14,33 @@ class ProductionMathTest {
     private static final ProductionRules R = ProductionRules.DEFAULT;
     private static final Profession MINER = Profession.load(ProductionMathTest.class.getClassLoader(), "Miner");
 
+    @Test void timberPaysOneFullTreePerMinuteAndPaceShortensTheWait() throws Exception {
+        Profession lumberjack;
+        try (var input = getClass().getResourceAsStream("/" + Profession.resource("Miner"));
+             var reader = new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8)) {
+            var json = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject();
+            json.addProperty("Id", "lumberjack");
+            json.addProperty("QuirkKind", "timber");
+            json.addProperty("CycleSeconds", 60);
+            lumberjack = Profession.parse(new java.io.StringReader(json.toString()));
+        }
+        var station = new StationProgress();
+        station.profession = lumberjack.id();
+        var mods = new Mods();
+        var rng = new Random(42);
+        assertEquals(0, ProductionMath.advance(R, lumberjack, station, mods, 59, rng).made());
+        assertEquals("Next tree falls in 1 second.", ProductionMath.quirkStatus(R, lumberjack, station, mods));
+        assertEquals(6, ProductionMath.advance(R, lumberjack, station, mods, 1, rng).made());
+        mods.pace = 0.5;
+        mods.output = 2;
+        assertEquals(24, ProductionMath.perMinute(R, lumberjack, station, mods));
+        var timber = ProductionMath.advance(R, lumberjack, station, mods, 60, rng);
+        assertEquals(2, timber.cycles());
+        assertEquals(24, timber.made());
+        assertFalse(timber.veinStruck());
+        assertEquals(30, ProductionMath.collect(R, lumberjack, station, mods, 0, false).base());
+    }
+
     @Test void fishingRollsEachCastAndBanksTheBigCatchAndRareFind() throws Exception {
         var fisher = new Professions(getClass().getClassLoader()).get("fisher");
         assertEquals("Fishing Pond", fisher.station());
