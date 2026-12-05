@@ -59,7 +59,7 @@ public final class PlaytestService extends DomainSupport {
         return incomplete;
     }
 
-    private static boolean matchingRewardRecords(TransactionalStore.Row claim, TransactionalStore.Row grant,
+    static boolean matchingRewardRecords(TransactionalStore.Row claim, TransactionalStore.Row grant,
                                                  TransactionalStore.Row receipt) {
         if (grant == null || receipt == null || !claim.value("owner").equals(grant.value("owner"))) return false;
         String source = grant.value("receipt");

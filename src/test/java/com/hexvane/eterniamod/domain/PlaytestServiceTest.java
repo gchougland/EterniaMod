@@ -197,6 +197,25 @@ class PlaytestServiceTest {
         assertFalse(services.playtest().isAlphaTester(tester));
     }
 
+    @Test void personalResetChecksAllOwnersNamedOnABetaReward() {
+        services.welcomePlayer(tester, "Recipient");
+        var owner = Owner.player(tester);
+        var grant = services.ownership().grant(new OwnershipService.GrantRequest(
+            "season:test-claim", owner, "eternia:title/field_tester", OwnershipService.Kind.UNLOCK, 1, null));
+        store.transaction(tx -> {
+            tx.save(SeasonService.BETA_CLAIMS, grant.id(), 0, Map.of("owner", Owner.player(early).key()));
+            PlayerReset.preflight(tx, UUID.randomUUID());
+            return null;
+        });
+        PlayerReset.queue(services, "Recipient", "Staff");
+        assertThrows(IllegalStateException.class, () -> store.transaction(tx -> {
+            PlayerReset.preflight(tx, tester);
+            return null;
+        }));
+        assertThrows(IllegalStateException.class, () -> PlayerReset.finish(services, tester, java.util.Set.of()));
+        assertTrue(services.ownership().owns(owner, grant.contentId()));
+    }
+
     @Test void launchPreviewChecksRewardDetailsEvenWhenTheOwnerMatches() {
         var owner = Owner.player(tester);
         var title = "eternia:title/field_tester";

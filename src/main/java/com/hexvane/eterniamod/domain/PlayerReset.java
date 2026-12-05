@@ -82,10 +82,20 @@ public final class PlayerReset {
             throw new IllegalStateException("Finish the player's pending item delivery first.");
         if (tx.scan("commerce_purchase").stream().anyMatch(r -> owner.equals(r.value("recipient")) && !RankReset.rankPurchase(tx, r)))
             throw new IllegalStateException("This account has a non-rank payment provider purchase. Its paid entitlements need review first.");
-        var rewards = tx.scan(SeasonService.BETA_CLAIMS).stream()
-            .filter(claim -> owner.equals(claim.value("owner"))).toList();
-        if (PlaytestService.incompleteClaims(tx, rewards) != 0)
-            throw new IllegalStateException("Restore this player's missing or inconsistent beta reward records before resetting.");
+        var claims = tx.scan(SeasonService.BETA_CLAIMS);
+        var ids = claims.stream().map(Row::key).toList();
+        var grants = tx.findAll("grant", ids);
+        var receipts = tx.findAll("grant_receipt", ids);
+        var rewards = new ArrayList<Row>();
+        for (var claim : claims) {
+            var grant = grants.get(claim.key());
+            var receipt = receipts.get(claim.key());
+            if (!owner.equals(claim.value("owner")) && !(grant != null && owner.equals(grant.value("owner")))
+                    && !(receipt != null && owner.equals(receipt.value("owner")))) continue;
+            if (!PlaytestService.matchingRewardRecords(claim, grant, receipt))
+                throw new IllegalStateException("Restore this player's missing or inconsistent beta reward records before resetting.");
+            rewards.add(claim);
+        }
         return rewards;
     }
 
