@@ -327,13 +327,7 @@ public final class NativeTravelService {
             },world);
     }
     private CompletableFuture<Landing> withoutHomeLanding(UUID player) {
-        try {
-            return CompletableFuture.supplyAsync(() -> plugin.getServices().accounts().find(player)
-                .map(AccountService.Account::introduced).orElse(false), HOME_LOOKUPS.get())
-                .thenCompose(introduced -> introduced ? newcomerLanding() : firstJoinLanding());
-        } catch (RejectedExecutionException busy) {
-            return CompletableFuture.failedFuture(busy);
-        }
+        return plugin.getServices().accounts().introducedNow(player) ? newcomerLanding() : firstJoinLanding();
     }
     private CompletableFuture<Landing> firstJoinLanding(){return or(spotLanding(JoinSpawns.Kind.FIRST_JOIN),this::hubLanding);}
     private CompletableFuture<Landing> newcomerLanding() {

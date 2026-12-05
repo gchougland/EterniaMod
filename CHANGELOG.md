@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Once your account loads, the game can choose your join spot while other players’ progress is being saved.
+
 - Packing your plot now waits for the ground to finish saving before picking it up.
 
 - Staff can review roads and world setup while plot records are being saved.

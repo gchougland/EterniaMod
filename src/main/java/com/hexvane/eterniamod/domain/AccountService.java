@@ -18,6 +18,9 @@ public final class AccountService extends DomainSupport {
     public Optional<String> displayNameNow(UUID player) {
         return accounts.find(player.toString()).map(row -> row.value("name"));
     }
+    public boolean introducedNow(UUID player) {
+        return accounts.find(player.toString()).filter(row -> !row.value("introduced").isEmpty()).isPresent();
+    }
     /** Invoke only after the game adapter has authenticated this UUID. */
     public Account recordAuthenticatedLogin(UUID gameId,String displayName) {
         return login(gameId, displayName).account();

@@ -270,6 +270,10 @@ public final class NativeSmoke {
             }
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_LOOT_CHEST_PASS: marked chests stay empty, plain and stocked chests stay shared, stored copies are separate per player and never roll twice");
             World world=com.hexvane.eterniamod.localplayground.LocalPlayground.createFlatWorld("eternia_smoke").join();
+            if ("join-landing".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                verifyJoinLanding(plugin, world);
+                return;
+            }
             if ("station-motion".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 com.hexvane.eterniamod.production.NativeStationMotionSmoke.verify(world,com.hypixel.hytale.server.core.universe.Universe.get().getDefaultWorld());
                 plugin.getLogger().atInfo().log("ETERNIA_STATION_MOTION_PASS");
@@ -496,6 +500,41 @@ public final class NativeSmoke {
             NativeProwlSmoke.validate(plugin);
         } catch(Exception failure) { throw new CompletionException(failure); }
     }
+    private static void verifyJoinLanding(EterniaModPlugin plugin, World world) throws java.io.IOException {
+        var services = plugin.getServices();
+        UUID first = UUID.randomUUID(), returning = UUID.randomUUID();
+        services.accounts().recordAuthenticatedLogin(first, "FirstArrival");
+        services.accounts().recordAuthenticatedLogin(returning, "ReturningArrival");
+        services.accounts().markIntroduced(returning);
+        var firstSpot = new JoinSpawns.Spot(world.getName(), 8.5, 1, 8.5, 0);
+        var returningSpot = new JoinSpawns.Spot(world.getName(), 20.5, 1, 20.5, 0);
+        plugin.getJoinSpawns().set(JoinSpawns.Kind.FIRST_JOIN, firstSpot);
+        plugin.getJoinSpawns().set(JoinSpawns.Kind.NEWCOMER, returningSpot);
+        TravelLanding.load(world, new org.joml.Vector3d(16, 1, 16), 10).join();
+        var entered = new CompletableFuture<Void>();
+        var release = new CompletableFuture<Void>();
+        var writer = CompletableFuture.runAsync(() -> services.store().transaction(tx -> {
+            entered.complete(null);
+            release.orTimeout(15, java.util.concurrent.TimeUnit.SECONDS).join();
+            return null;
+        }), Thread.ofPlatform().daemon().name("join-landing-test-writer")::start);
+        try {
+            entered.orTimeout(5, java.util.concurrent.TimeUnit.SECONDS).join();
+            var firstLanding = plugin.getTravel().joinLanding(first);
+            var returningLanding = plugin.getTravel().joinLanding(returning);
+            CompletableFuture.allOf(firstLanding, returningLanding).orTimeout(5, java.util.concurrent.TimeUnit.SECONDS).join();
+            if (firstLanding.join() == null || returningLanding.join() == null ||
+                firstLanding.join().world() != world || returningLanding.join().world() != world ||
+                !firstLanding.join().point().equals(new org.joml.Vector3d(firstSpot.x(), firstSpot.y(), firstSpot.z())) ||
+                !returningLanding.join().point().equals(new org.joml.Vector3d(returningSpot.x(), returningSpot.y(), returningSpot.z())))
+                throw new AssertionError("Plotless players did not reach their configured join spots");
+        } finally {
+            release.complete(null);
+            writer.join();
+        }
+        plugin.getLogger().atInfo().log("ETERNIA_JOIN_LANDING_PASS");
+    }
+
     private static void verifyRandomPortal(EterniaModPlugin plugin, World first) throws java.io.IOException {
         var second = com.hexvane.eterniamod.localplayground.LocalPlayground.createFlatWorld("second_survival").join();
         var infra = plugin.getInfrastructure();
