@@ -46,7 +46,7 @@ public final class ManagedHubServices implements AutoCloseable {
         plugin.getEntityStoreRegistry().registerSystem(new com.hypixel.hytale.component.system.RefSystem<EntityStore>() {
             public com.hypixel.hytale.component.query.Query<EntityStore> getQuery(){return com.hypixel.hytale.component.query.Query.and(ManagedNpcTag.TYPE,NPCEntity.getComponentType());}
             public void onEntityAdded(Ref<EntityStore> ref,AddReason reason,Store<EntityStore> store,CommandBuffer<EntityStore> commands){
-                store.getExternalData().getWorld().execute(()->{if(result.closed||!ref.isValid())return;try{result.refreshIdentity(store.getExternalData().getWorld(),ref);}catch(Exception failure){plugin.getLogger().atWarning().withCause(failure).log("Managed NPC identity could not refresh; reopen its setup menu");}});
+                store.getExternalData().getWorld().execute(()->{if(result.closed||!ref.isValid())return;try{result.applyIdentity(store.getExternalData().getWorld(),ref);}catch(Exception failure){plugin.getLogger().atWarning().withCause(failure).log("Managed NPC identity could not refresh; reopen its setup menu");}});
             }
             public void onEntityRemove(Ref<EntityStore> ref,RemoveReason reason,Store<EntityStore> store,CommandBuffer<EntityStore> commands){
                 if(result.closed || reason==RemoveReason.UNLOAD) return;
@@ -136,8 +136,14 @@ public final class ManagedHubServices implements AutoCloseable {
         return require(plugin).add(world,actor,Kind.PORTAL,"Eternia_World_Portal",new Pose(x,y,z,yaw)).id();
     }
     private void refreshIdentity(World world,Ref<EntityStore> ref)throws IOException {
-        var store=world.getEntityStore().getStore();store.assertThread();var uuid=store.getComponent(ref,UUIDComponent.getComponentType());if(uuid==null)return;
-        var entry=registry.find(uuid.getUuid()).orElse(null);if(entry==null||!entry.live()||entry.kind()!=Kind.NPC||!entry.world().equals(world.getName()))return;
+        var entry=applyIdentity(world,ref);
+        if(entry!=null)flushNpc(world,ref,entry.pose());
+    }
+
+    /** Loading a service restores its live appearance. Explicit setup operations also flush it before acknowledging success. */
+    private Entry applyIdentity(World world,Ref<EntityStore> ref) {
+        var store=world.getEntityStore().getStore();store.assertThread();var uuid=store.getComponent(ref,UUIDComponent.getComponentType());if(uuid==null)return null;
+        var entry=registry.find(uuid.getUuid()).orElse(null);if(entry==null||!entry.live()||entry.kind()!=Kind.NPC||!entry.world().equals(world.getName()))return null;
         var tag=store.getComponent(ref,ManagedNpcTag.TYPE);var npc=store.getComponent(ref,NPCEntity.getComponentType());
         if(tag==null||!tag.matches(entry)||npc==null||!entry.role().equals(npc.getRoleName()))throw new IllegalStateException("Managed NPC identity does not match its saved service");
         var identity=HubNpcIdentity.forRole(entry.role()).orElseThrow();var component=store.getComponent(ref,ModelComponent.getComponentType());
@@ -149,7 +155,9 @@ public final class ManagedHubServices implements AutoCloseable {
         var interactions=store.ensureAndGetComponent(ref,com.hypixel.hytale.server.core.modules.interaction.Interactions.getComponentType());
         interactions.setInteractionId(com.hypixel.hytale.protocol.InteractionType.Use,com.hypixel.hytale.server.npc.interactions.UseNPCInteraction.DEFAULT_ID);
         interactions.setInteractionHint(identity.hint());
-        flushNpc(world,ref,entry.pose());
+        var dirty=store.getComponent(ref,Dirty.getComponentType());
+        if(dirty!=null)dirty.markDirty();
+        return entry;
     }
     private void guard(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
         SetupAccess.require(player.getUuid());store.assertThread();
@@ -434,6 +442,18 @@ public final class ManagedHubServices implements AutoCloseable {
             var npc=service.add(world,actor,Kind.NPC,"Eternia_Greeter",pose);var ref=service.ownedNpc(world,npc,true);var store=world.getEntityStore().getStore();
             checkSavedNpc(world,npc,true);
             if ("managed-npc-loss".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                var dirty=store.ensureAndGetComponent(ref,Dirty.getComponentType());
+                var pendingSave=new java.util.concurrent.CompletableFuture<Void>();
+                dirty.consumeDirty();
+                dirty.setSaving(pendingSave);
+                try {
+                    service.applyIdentity(world,ref);
+                    checkNpcPresentation(store,ref,HubNpcIdentity.GREETER);
+                    if(dirty.getSavingFuture()!=pendingSave||!dirty.isDirty())throw new AssertionError("NPC refresh lost its pending or next save");
+                } finally {
+                    pendingSave.complete(null);
+                    dirty.clearSaving(pendingSave);
+                }
                 store.removeEntity(ref,RemoveReason.REMOVE);
                 flush(world,pose);
                 checkSavedNpc(world,npc,false);

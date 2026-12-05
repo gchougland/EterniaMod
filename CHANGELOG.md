@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Entering the Hub no longer triggers an immediate terrain save for each service NPC that loads.
+
 - Player nameplates reappear sooner when someone comes back into view.
 
 - Mining skips an extra check for protected loot chests on each hit.
