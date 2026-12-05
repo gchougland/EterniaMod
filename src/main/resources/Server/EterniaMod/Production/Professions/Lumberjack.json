@@ -302,7 +302,14 @@
   "Station": {
     "Name": "Lumber Yard",
     "Prefabs": [
-      "EterniaMod/Stations/Station_Lumber_T1"
+      "EterniaMod/Stations/Station_Lumber_T1",
+      "EterniaMod/Stations/Station_Lumber_T2",
+      "EterniaMod/Stations/Station_Lumber_T3",
+      "EterniaMod/Stations/Station_Lumber_T4",
+      "EterniaMod/Stations/Station_Lumber_T5",
+      "EterniaMod/Stations/Station_Lumber_T6",
+      "EterniaMod/Stations/Station_Lumber_T7",
+      "EterniaMod/Stations/Station_Lumber_T8"
     ],
     "Radius": 3,
     "Depth": 0,

@@ -477,7 +477,16 @@ final class NativeHexSmoke {
         PropWork.world(world, () -> ProductionRuntime.placed(plugin,world,plot,id,yard,null)).join();
         var runtime = ProductionRuntime.get();
         var station = runtime.stationsOf(plot.getPlotId()).stream().filter(s -> id.equals(s.id())).findFirst().orElseThrow();
+        for (int tier = 2; tier <= 8; tier++) {
+            synchronized (station) { station.progress().level = runtime.rules().milestones()[tier - 2]; }
+            if (!PropWork.world(world, () -> runtime.showTier(world, station, MIRA)).join() || station.row.tierShown != tier)
+                throw new AssertionError("Lumber Yard failed to reach tier " + tier);
+        }
         var prop = PropWork.world(world, () -> {
+            var trim = new Vector3i(-3, 5, -3);
+            com.hypixel.hytale.server.core.prefab.PrefabRotation.fromRotation(yaw).rotate(trim);
+            if (!"Rock_Gold_Brick".equals(ChunkSectionBlockUtil.blockType(world, trim.add(origin)).getId()))
+                throw new AssertionError("Final Lumber Yard trim missing after rotated upgrade");
             var stump = ChunkSectionBlockUtil.blockType(world,origin);
             if (!"eternia_production.hint.chop".equals(stump.getInteractionHint())) throw new AssertionError("Missing chopping prompt");
             if (runtime.work(station) <= 0) throw new AssertionError("Chopping did not pay out");
