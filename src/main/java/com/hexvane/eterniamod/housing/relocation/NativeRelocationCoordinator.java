@@ -512,7 +512,7 @@ public final class NativeRelocationCoordinator {
                 return null;
             });
             began=true;
-            Runnable compare=PropWork.world(world, () -> {
+            java.util.function.Supplier<Runnable> clearPlot = () -> {
                 var live = manager.getPlot(propertyId);
                 if (live == null || !JSON.toJson(live).equals(JSON.toJson(plot))) throw new IllegalStateException("Your plot changed while packing. Try again.");
                 if (!worldThreadCaller && !store.readPackedProperty(world,b,mask,known).sameProperty(read))
@@ -520,10 +520,16 @@ public final class NativeRelocationCoordinator {
                 if (checkEligibility != null && !occupants(world, live).isEmpty())
                     throw new IllegalStateException("Someone is still on the plot");
                 mutated.set(true);
-                removeEntities(world,b,mask,known);
-                store.apply(world,baseline,b.origin(),writes);
-                return store.verifyMove(world,baseline,b.origin(),Set.of());
-            });
+                try {
+                    removeEntities(world,b,mask,known);
+                    store.apply(world,baseline,b.origin(),writes);
+                    return store.verifyMove(world,baseline,b.origin(),Set.of());
+                } catch (NativeSnapshotStore.StorageBusy busyAfterMutation) {
+                    throw new IllegalStateException("Storage changed while clearing the plot", busyAfterMutation);
+                }
+            };
+            Runnable compare = worldThreadCaller ? clearPlot.get()
+                : com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, clearPlot);
             compare.run();
             NativePlacementTransactions.flush(world,b);
             var guildSnapshots = new HashMap<UUID,String>();

@@ -177,9 +177,29 @@ final class NativeHexSmoke {
             if (checks.get() != 2 || services.journal().find(refused).isPresent()
                     || services.housing().slot(move.plot()).orElseThrow().state() != HousingService.State.ACTIVE)
                 throw new AssertionError("The refused pack changed the plot");
+            var saveFinished = new CompletableFuture<Void>();
+            var packChecks = new java.util.concurrent.atomic.AtomicInteger();
+            var sourceCells = PropWork.world(world, () -> HexFixtures.cells(plugin, world, move.plot()));
             relocation.packAutomatically(world, move.plot(), refused, () -> {
                 if (world.isInThread()) throw new AssertionError("Packing moved onto the world thread");
+                if (packChecks.incrementAndGet() == 2) world.execute(() -> {
+                    var chunk = sourceCells.cells().stream().map(cell -> HexFixtures.centre(lattice, cell, 1))
+                        .map(pos -> ChunkSectionBlockUtil.worldChunkIfInMemory(world, pos.x, pos.z))
+                        .filter(c -> c != null && !c.isSaving()).findFirst().orElse(null);
+                    if (chunk == null) {
+                        saveFinished.completeExceptionally(new AssertionError("Expected a loaded idle fixture chunk"));
+                        return;
+                    }
+                    chunk.setSaving(true);
+                    CompletableFuture.delayedExecutor(1, java.util.concurrent.TimeUnit.SECONDS, world).execute(() -> {
+                        chunk.setSaving(false);
+                        saveFinished.complete(null);
+                    });
+                });
             });
+            if (!saveFinished.isDone() || packChecks.get() != 2)
+                throw new AssertionError("Packing skipped the pending save or repeated the reservation");
+            saveFinished.join();
             if (services.housing().slot(move.plot()).orElseThrow().state() != HousingService.State.PACKED
                     || !"PACKED".equals(services.provenance().find(move.shelf()).orElseThrow().state()))
                 throw new AssertionError("Automatic packing lost the plot or furnishings");

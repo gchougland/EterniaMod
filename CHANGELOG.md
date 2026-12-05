@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Packing your plot now waits for the ground to finish saving before picking it up.
+
 - Staff can review roads and world setup while plot records are being saved.
 
 - Player shops show whether chest loot came from a new or tenured world when its origin is known.
