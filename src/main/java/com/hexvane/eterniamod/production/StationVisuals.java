@@ -273,7 +273,7 @@ final class StationVisuals {
             if (v.marker.isValid()) store.removeEntity(v.marker, RemoveReason.REMOVE);
             v.marker = null;
         }
-        motion(store, s, v);
+        motion(store, s, v, v.syncNanos);
 
         if (s.pulse) {
             // A load came up: a sound, no dust. Dust is kept for when the player works it by hand.
@@ -301,20 +301,23 @@ final class StationVisuals {
 
     /** Moves every station's bucket, rope, cart and hovering good a little, so they glide instead of jumping. */
     void motion(World world) {
+        motion(world, System.nanoTime());
+    }
+
+    void motion(World world, long now) {
         Store<EntityStore> store = world.getEntityStore().getStore();
         for (var entry : visible.getOrDefault(world,Map.of()).entrySet()) {
             Station s = entry.getKey();
             Shown v = entry.getValue();
             if (!v.ready || s.busy || !s.row.placed || !s.located || !world.getName().equals(s.row.world)) continue;
-            try { motion(store, s, v); }
+            try { motion(store, s, v, now); }
             catch (RuntimeException failure) { runtime.plugin.getLogger().atWarning().withCause(failure).log("Station motion failed for %s", s.row.id); }
         }
     }
 
-    private void motion(Store<EntityStore> store, Station s, Shown v) {
+    private void motion(Store<EntityStore> store, Station s, Shown v, long now) {
         Profession p = runtime.profession(s);
         var layout = p.layout();
-        long now = System.nanoTime();
         double step = v.movedNanos == 0 ? 0 : Math.min(0.5, (now - v.movedNanos) / 1e9);
         v.movedNanos = now;
         if (v.working) v.clock += step;
@@ -324,6 +327,7 @@ final class StationVisuals {
             return;
         }
         if (p.harvest()) {
+            if (!v.working) v.clock = 0;
             waterCrops(store, s, v, layout, now);
             cart(store, s, v, layout, now);
             return;
@@ -399,7 +403,7 @@ final class StationVisuals {
     }
 
     private static void waterCrops(Store<EntityStore> store, Station s, Shown v, Profession.Layout layout, long now) {
-        double angle = v.working ? v.clock * Math.PI / 2 : 0;
+        double angle = v.clock * Math.PI / 2;
         double tip = (1 - Math.cos(angle)) * 0.5;
         PrefabRotation facing = PrefabRotation.fromRotation(s.yaw);
         Vector3d at = new Vector3d(layout.lift()[0] - 0.5 + 0.65 * Math.sin(angle),

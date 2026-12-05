@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- When a Crop Plot starts working again, its watering can begins upright and tips into a fresh pour.
+
 - Search for “claim” in Collection → Commands to find the housing and adventure land maps, including the guild map.
 
 - When inactive plot packing is enabled, Eternia sends a reminder after 75 days away. After 90 days your plot can be packed for you to place again. Any guild member signing in keeps the guild estate active.
