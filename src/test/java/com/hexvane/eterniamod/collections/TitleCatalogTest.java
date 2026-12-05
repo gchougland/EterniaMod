@@ -131,7 +131,7 @@ class TitleCatalogTest {
         // Founding and Member come with the Founder rank's rewards (Ranks/rewards.json).
         titleIds.removeAll(Set.of("eternia:title/founding", "eternia:title/member"));
         assertEquals(Set.of("eternia:title/wayfarer", "eternia:title/of_the_hearth", "eternia:title/alpha_tester", "eternia:title/herald", "eternia:title/heralds_guest",
-            "eternia:title/champion_miner", "eternia:title/champion_farmer", "eternia:title/champion_fisher"), titleIds);
+            "eternia:title/champion_miner", "eternia:title/champion_farmer", "eternia:title/champion_fisher", "eternia:title/champion_lumberjack"), titleIds);
     }
 
     @Test void slugRejectsOtherContent() {

@@ -105,3 +105,5 @@ champion_farmer.name = the Champion Farmer
 champion_farmer.description = Finish the season in first place on the Crop Plot board with your plot or your guild plot. Tied plots also win.
 champion_fisher.name = the Champion Fisher
 champion_fisher.description = Finish the season in first place on the Fishing Pond board with your plot or your guild plot. Tied plots also win.
+champion_lumberjack.name = the Champion Lumberjack
+champion_lumberjack.description = Finish the season in first place on the Lumber Yard board with your plot or your guild plot. Tied plots also win.

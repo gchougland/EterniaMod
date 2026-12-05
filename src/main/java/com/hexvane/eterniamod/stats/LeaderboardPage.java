@@ -24,7 +24,8 @@ public final class LeaderboardPage extends EterniaInteractiveCustomUIPage<Choice
     private static final List<Board> STATIONS = List.of(
         new Board("miner", "Mine Shaft earnings", "Champion Miner"),
         new Board("farmer", "Crop Plot earnings", "Champion Farmer"),
-        new Board("fisher", "Fishing Pond earnings", "Champion Fisher"));
+        new Board("fisher", "Fishing Pond earnings", "Champion Fisher"),
+        new Board("lumberjack", "Lumber Yard earnings", "Champion Lumberjack"));
     private final List<Board> boards;
     private final BiConsumer<Ref<EntityStore>, Store<EntityStore>> back;
     private int index, request;

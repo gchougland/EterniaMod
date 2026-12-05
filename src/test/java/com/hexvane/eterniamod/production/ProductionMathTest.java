@@ -244,6 +244,7 @@ class ProductionMathTest {
                     "lifetime", id.equals("c") ? "9" : "20", "placed", "false"));
             }
             tx.save("housing_slot","field",0,java.util.Map.of("owner","PLAYER:a","plotName","Sunny Field"));
+            tx.save(ProductionStore.STATIONS, "yard", 0, java.util.Map.of("owner", "GUILD:b", "profession", "lumberjack", "lifetime", "48"));
             tx.save(ProductionStore.STATIONS, "pond", 0, java.util.Map.of("owner", "PLAYER:c", "profession", "fisher", "lifetime", "62"));
             tx.save(ProductionStore.STATIONS, "farm", 0, java.util.Map.of("owner", "PLAYER:a", "profession", "farmer", "lifetime", "100","plot","field"));
             return null;
@@ -252,6 +253,7 @@ class ProductionMathTest {
         assertEquals(java.util.List.of("1.  a     20", "1.  b (guild)     20", "3.  c     9"), boards.get("miner"));
         assertEquals(java.util.List.of("1.  Sunny Field (a)     100"), boards.get("farmer"));
         assertEquals(java.util.List.of("1.  c     62"), boards.get("fisher"));
+        assertEquals(java.util.List.of("1.  b (guild)     48"), boards.get("lumberjack"));
     }
 
     @Test
@@ -342,7 +344,7 @@ class ProductionMathTest {
     }
 
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(strings = {"farmer", "fisher"})
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"farmer", "fisher", "lumberjack"})
     void seasonalTitlesGoToEveryTiedPlotAndCurrentGuildMembersOnce(String profession) throws Exception {
         var services = new com.hexvane.eterniamod.domain.EterniaServices(new com.hexvane.eterniamod.persistence.InMemoryStore());
         var db = services.store();
