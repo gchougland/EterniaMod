@@ -43,11 +43,28 @@ public final class PerfCommand extends AbstractCommandCollection {
         addSubCommand(new Ticks());
         addSubCommand(new Tasks());
         addSubCommand(new Database());
+        addSubCommand(new Mining());
         addSubCommand(new Report());
         addSubCommand(new Reset());
     }
 
     private static void send(CommandContext context, List<String> lines) { lines.forEach(l -> context.sendMessage(Message.raw(l))); }
+
+    private static final class Mining extends AbstractAsyncCommand {
+        private final com.hypixel.hytale.server.core.command.system.arguments.system.RequiredArg<PlayerRef> player =
+            withRequiredArg("player", "Online player to observe", ArgTypes.PLAYER_REF);
+        Mining() {
+            super("mining", "Record one player's mining inputs and nearby block damage for 30 seconds");
+            setPermissionGroups("hytale:WorldEditor");
+        }
+        @Override protected CompletableFuture<Void> executeAsync(CommandContext context) {
+            var target = player.get(context);
+            boolean started = EterniaModPlugin.get().miningTrace().start(target);
+            context.sendMessage(Message.raw(started ? "Recording " + target.getUsername()
+                + " for 30 seconds. Look for [mining trace] in the server log." : "A mining recording cannot start right now."));
+            return CompletableFuture.completedFuture(null);
+        }
+    }
 
     // ---- bandwidth ----
 

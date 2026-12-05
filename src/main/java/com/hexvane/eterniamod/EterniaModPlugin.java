@@ -22,6 +22,8 @@ public final class EterniaModPlugin extends JavaPlugin {
     private final WorkerPools workerPools = new WorkerPools();
 
     public WorkerPools workerPools() { return workerPools; }
+    private final com.hexvane.eterniamod.perf.MiningTrace miningTrace = new com.hexvane.eterniamod.perf.MiningTrace();
+    public com.hexvane.eterniamod.perf.MiningTrace miningTrace() { return miningTrace; }
 
     private void drainWorldWorkers() {
         if (worldStallMonitor != null) worldStallMonitor.close();
@@ -207,6 +209,7 @@ public final class EterniaModPlugin extends JavaPlugin {
 
     @Override
     protected void shutdown() {
+        miningTrace.close();
         drainWorldWorkers();
         com.hexvane.eterniamod.nameplate.NameplateRuntime.shutdown();
         com.hexvane.eterniamod.hexplots.HexLand.clearCaches();

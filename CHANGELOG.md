@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Staff can record a short mining session to investigate missed hits.
+
 - Building in adventure worlds no longer pauses to record each new block for mining rewards.
 
 - The server stops checking for mining, harvest and combat rewards while there are none waiting.
