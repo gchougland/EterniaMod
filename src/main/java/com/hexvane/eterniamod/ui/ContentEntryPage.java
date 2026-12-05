@@ -133,7 +133,7 @@ public final class ContentEntryPage extends EterniaInteractiveCustomUIPage<Conte
             if(!entry.passId.isBlank()){
                 var live=services.seasons().definitions().stream().filter(d->d.id().equals(entry.passId)).findFirst();
                 if(live.isPresent()){if(!ContentAuthoring.liveHasReward(live.get(),entry))throw new IllegalArgumentException("That pass is live, so it cannot get new rewards. Make a new pass with /eternia season.");}
-                else{season=drafts.season(entry.passId).orElseThrow(()->new IllegalArgumentException("That draft pass was not found."));ContentAuthoring.placeReward(season,entry);save(drafts,season);notes.add("Added to "+season.name+" at level "+entry.level+".");}
+                else{season=drafts.season(entry.passId).orElseThrow(()->new IllegalArgumentException("That draft pass was not found."));ContentAuthoring.placeReward(season,entry);ContentAuthoring.validate(season);save(drafts,season);notes.add("Added to "+season.name+" at level "+entry.level+".");}
             }
             save(drafts,entry);
             return new Saved(notes,season);

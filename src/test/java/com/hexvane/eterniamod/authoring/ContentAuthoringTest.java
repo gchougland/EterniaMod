@@ -21,6 +21,35 @@ class ContentAuthoringTest {
         var season=pass();season.endsOn="2026-01-01";season.startsOn="2026-02-01";assertThrows(IllegalArgumentException.class,()->ContentAuthoring.validate(season));
         season.startsOn="Nov 1";assertThrows(IllegalArgumentException.class,()->ContentAuthoring.validate(season));
     }
+    @Test void bothEditorsRejectInvalidBetaRewardsBeforeSaving() {
+        var season = pass();
+        season.id = SeasonService.BETA_PASS;
+        season.thresholds = ContentAuthoring.thresholds(25, 100);
+        ContentAuthoring.validate(season);
+        var entry = lamp();
+        entry.passId = season.id;
+        ContentAuthoring.validate(entry);
+        ContentAuthoring.placeReward(season, entry);
+        ContentAuthoring.validate(season);
+
+        entry.track = "PAID";
+        assertThrows(DomainException.class, () -> ContentAuthoring.validate(entry));
+        season.rewards.getFirst().track = "PAID";
+        assertThrows(DomainException.class, () -> ContentAuthoring.validate(season));
+
+        entry.track = "FREE";
+        entry.id = "station_farmer";
+        assertThrows(DomainException.class, () -> ContentAuthoring.validate(entry));
+        season.rewards.getFirst().track = "FREE";
+        season.rewards.getFirst().contentId = "eternia:prop/station_farmer";
+        assertThrows(DomainException.class, () -> ContentAuthoring.validate(season));
+
+        season.id = "eternia:harvest";
+        entry.passId = season.id;
+        ContentAuthoring.validate(entry);
+        ContentAuthoring.validate(season);
+    }
+
     @Test void storeRevisionsOnlyAdvanceWhenTheListingChanges(){
         var first=ContentAuthoring.storeItem(lamp(),null).orElseThrow();
         assertEquals("eternia:store/garden_lamp",first.id());assertEquals(1,first.revision());assertEquals(120,first.price());

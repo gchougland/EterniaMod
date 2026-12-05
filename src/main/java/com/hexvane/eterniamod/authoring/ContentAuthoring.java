@@ -31,6 +31,9 @@ public final class ContentAuthoring {
             check(STORE_CATEGORIES.contains(d.category),"Choose a store category.");
         }
         if(!d.passId.isBlank()){check(d.track.equals("FREE")||d.track.equals("PAID"),"Choose the free or paid track.");check(d.level>=1&&d.level<=1000,"Choose a season level from 1 to 1000.");}
+        if (SeasonService.BETA_PASS.equals(d.passId))
+            SeasonService.validateBetaReward(new SeasonService.Reward(SeasonService.Track.valueOf(d.track), d.level, 0,
+                contentId(d), rewardKind(d), 1));
     }
 
     /** The next Crown store revision, or empty when the latest revision already matches. */
@@ -67,9 +70,16 @@ public final class ContentAuthoring {
         LocalDate start=date(s.startsOn,"start"),end=date(s.endsOn,"end");
         check(start==null||end==null||!end.isBefore(start),"The end date is before the start date.");
         check(!s.thresholds.isEmpty(),"A pass needs at least one level.");
+        if (SeasonService.BETA_PASS.equals(s.id))
+            s.rewards.forEach(r -> SeasonService.validateBetaReward(gameReward(r)));
         var tiers=new HashSet<String>();
         for(var r:s.rewards){check(r.level>=1&&r.level<=s.thresholds.size(),"A reward is above the last level. Remove it or add levels.");check(tiers.add(r.track+":"+r.level+":"+r.index),"Two rewards share one slot.");}
     }
+    public static SeasonService.Reward gameReward(AuthoringDrafts.Reward reward) {
+        return new SeasonService.Reward(SeasonService.Track.valueOf(reward.track), reward.level, reward.index,
+            reward.contentId, OwnershipService.Kind.valueOf(reward.kind), reward.quantity);
+    }
+
     private static LocalDate date(String value,String which){
         if(value==null||value.isBlank())return null;
         try{return LocalDate.parse(value.strip());}catch(DateTimeParseException e){throw new IllegalArgumentException("Write the "+which+" date like 2026-11-01.");}
@@ -77,7 +87,7 @@ public final class ContentAuthoring {
     /** The game definition for going live. Requirements and rewards are fixed from then on. */
     public static SeasonService.Definition definition(AuthoringDrafts.Season s,List<SeasonService.Quest> quests){
         validate(s);
-        var rewards=s.rewards.stream().map(r->new SeasonService.Reward(SeasonService.Track.valueOf(r.track),r.level,r.index,r.contentId,OwnershipService.Kind.valueOf(r.kind),r.quantity)).toList();
+        var rewards=s.rewards.stream().map(ContentAuthoring::gameReward).toList();
         if (SeasonService.BETA_PASS.equals(s.id))
             quests = quests.stream().map(q -> new SeasonService.Quest(q.id(), q.activity(), q.kind(), q.targets(), q.required(), q.bonusXp(), 0L, q.cadence(), q.name(), q.goal())).toList();
         return new SeasonService.Definition(s.id,s.name.strip(),s.thresholds,rewards,quests);

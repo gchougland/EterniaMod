@@ -31,14 +31,16 @@ public final class SeasonService extends DomainSupport {
             if (BETA_PASS.equals(id)) {
                 require(thresholds.size() >= 20 && thresholds.size() <= 30, INVALID_INPUT, "Choose 20 to 30 beta levels.");
                 require(!rewards.isEmpty(), INVALID_INPUT, "Add the beta rewards before publishing.");
-                for (Reward reward : rewards) {
-                    require(reward.track == Track.FREE && isBetaCosmetic(reward), INVALID_INPUT,
-                        "Beta rewards must be free decorations, titles, clothing or pets.");
-                }
+                rewards.forEach(SeasonService::validateBetaReward);
                 require(quests.stream().allMatch(q -> q.coins == 0), INVALID_INPUT, "Beta quests award season points only.");
             }
             var questIds=new HashSet<String>();for(var quest:quests)require(questIds.add(quest.id),INVALID_INPUT,"Duplicate quest");}
     }
+    public static void validateBetaReward(Reward reward) {
+        require(reward.track == Track.FREE && isBetaCosmetic(reward), INVALID_INPUT,
+            "Beta rewards must be free decorations, titles, clothing or pets.");
+    }
+
     private static boolean isBetaCosmetic(Reward reward) {
         String contentId = reward.contentId();
         if (reward.kind() == OwnershipService.Kind.CAPABILITY ||

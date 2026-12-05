@@ -138,6 +138,7 @@ public final class SeasonDesignerPage extends EterniaInteractiveCustomUIPage<Sea
         // Placeable things and move credits are counted; everything else is a one time unlock.
         r.kind=qty>1||rewardContent.startsWith("eternia:prop/")||rewardContent.startsWith("eternia:pet/")||rewardContent.equals("eternia:plot_move_credit")?"QUANTITY":"UNLOCK";
         r.index=(int)selected.rewards.stream().filter(x->x.track.equals(r.track)&&x.level==r.level).mapToInt(x->x.index+1).max().orElse(0);
+        if (SeasonService.BETA_PASS.equals(selected.id)) SeasonService.validateBetaReward(ContentAuthoring.gameReward(r));
         selected.rewards.add(r);rewardContent="";message="Reward added. Save to keep the change.";
     }
     private static long number(String value,String error){String v=value.strip().replace(",","");if(!v.matches("\\d{1,9}"))throw new IllegalArgumentException(error);return Long.parseLong(v);}
