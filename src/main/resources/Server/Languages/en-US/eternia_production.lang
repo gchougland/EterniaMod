@@ -27,3 +27,7 @@ hint.water=Press [{key}] to water the beds
 items.Eternia_Station_BaitTray.name=Fishing Bait Tray
 items.Eternia_Station_BaitTray.description=Use the bait tray to fish by hand.
 hint.fish=Press [{key}] to fish
+
+items.Eternia_Station_ChoppingBlock.name=Chopping Block
+items.Eternia_Station_ChoppingBlock.description=Split logs here to earn extra timber.
+hint.chop=Press [{key}] to chop wood

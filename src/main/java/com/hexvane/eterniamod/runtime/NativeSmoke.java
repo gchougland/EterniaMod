@@ -101,6 +101,15 @@ public final class NativeSmoke {
                 if(com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSystem.getAssetMap().getAsset(id)==null||com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSpawner.getAssetMap().getAsset(id+"_Spawner")==null)throw new IllegalStateException("Mote boundary assets failed native loading: "+id);
             }
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_BORDER_ASSETS_PASS: all mote systems and spawners loaded");
+            if ("lumber-yard".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                var yard = PrefabResolveUtil.resolvePrefabBuffer("EterniaMod/Stations/Station_Lumber_T1.prefab.json");
+                var stump = BlockType.getAssetMap().getAsset("Eternia_Station_ChoppingBlock");
+                if (yard == null || stump == null || !"eternia_production.hint.chop".equals(stump.getInteractionHint())
+                    || !stump.getInteractions().containsKey(com.hypixel.hytale.protocol.InteractionType.Use))
+                    throw new AssertionError("Lumber Yard or chopping block Use prompt failed to load");
+                plugin.getLogger().atInfo().log("ETERNIA_LUMBER_YARD_ASSETS_PASS");
+                return;
+            }
             if ("trash-can".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 var world=com.hexvane.eterniamod.localplayground.LocalPlayground.createFlatWorld("eternia_trash_smoke").join();
                 var grid=world.getChunkStore();

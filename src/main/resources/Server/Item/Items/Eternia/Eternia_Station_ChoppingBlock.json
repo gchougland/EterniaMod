@@ -1,0 +1,56 @@
+{
+  "TranslationProperties": {
+    "Name": "eternia_production.items.Eternia_Station_ChoppingBlock.name",
+    "Description": "eternia_production.items.Eternia_Station_ChoppingBlock.description"
+  },
+  "Icon": "Icons/ItemsGenerated/Wood_Oak_Trunk.png",
+  "Categories": [
+    "Furniture.Misc"
+  ],
+  "Set": "Eternia",
+  "Recipe": null,
+  "MaxStack": 1,
+  "Quality": "Technical",
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Cube",
+    "Group": "Wood",
+    "Textures": [
+      {
+        "Weight": 1,
+        "Sides": "BlockTextures/Wood_Trunk_Oak_Side.png",
+        "UpDown": "BlockTextures/Wood_Trunk_Oak_Top.png"
+      }
+    ],
+    "BlockParticleSetId": "Wood",
+    "ParticleColor": "#633625",
+    "BlockSoundSetId": "Wood",
+    "PhysicalMaterialId": "Wood",
+    "InteractionHint": "eternia_production.hint.chop",
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "EterniaStationUse",
+            "Route": "WORK"
+          }
+        ]
+      }
+    },
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Unbreakable"
+      }
+    }
+  },
+  "PlayerAnimationsId": "Block",
+  "Tags": {
+    "Type": [
+      "Furniture"
+    ],
+    "Family": [
+      "Eternia"
+    ]
+  },
+  "ItemSoundSetId": "ISS_Blocks_Wood"
+}
