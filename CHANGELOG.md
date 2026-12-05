@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Reconnecting reuses Eternia files your game has already downloaded.
+
 - Sharing your chests with a friend keeps your mailbox and other personal service decorations private.
 
 - Collecting mail parcels and market deliveries lets the world keep running while your items are saved.

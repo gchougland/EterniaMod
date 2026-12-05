@@ -53,7 +53,4 @@ public final class BuildingPlacementDebugLog {
         }
     }
 
-    public static void commonAssetsPushed(int assetCount, @Nonnull String packId) {
-        LOGGER.atInfo().log("Pushed %d common assets to joining client for pack %s", assetCount, packId);
-    }
 }

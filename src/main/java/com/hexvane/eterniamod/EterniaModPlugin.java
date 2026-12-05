@@ -10,20 +10,15 @@ import com.hexvane.eterniamod.runtime.WorkerPools;
 import com.hypixel.hytale.server.core.event.events.ShutdownEvent;
 import com.hypixel.hytale.assetstore.AssetPack;
 import com.hypixel.hytale.common.plugin.PluginIdentifier;
-import com.hypixel.hytale.event.EventPriority;
 import com.hypixel.hytale.protocol.packets.setup.RequestCommonAssetsRebuild;
 import com.hypixel.hytale.server.core.HytaleServer;
 import com.hypixel.hytale.server.core.asset.AssetModule;
 import com.hypixel.hytale.server.core.asset.AssetPackRegisterEvent;
-import com.hypixel.hytale.server.core.asset.common.CommonAsset;
 import com.hypixel.hytale.server.core.asset.common.CommonAssetModule;
-import com.hypixel.hytale.server.core.asset.common.CommonAssetRegistry;
-import com.hypixel.hytale.server.core.asset.common.events.SendCommonAssetsEvent;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.plugin.JavaPluginInit;
 import com.hypixel.hytale.server.core.universe.Universe;
 import java.nio.file.Path;
-import java.util.List;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
@@ -156,7 +151,6 @@ public final class EterniaModPlugin extends JavaPlugin {
         itemEscrow = new com.hexvane.eterniamod.inventory.NativeItemEscrow(this);
         buildingCatalog = BuildingCatalog.load(getClass().getClassLoader(), dataDirectory.resolve("Buildings"));
         propCatalog = PropCatalog.load(getClass().getClassLoader(), dataDirectory.resolve("Props"));
-        registerModCommonAssetDelivery();
         getCommandRegistry().registerCommand(new EterniaModCommand());
         getCommandRegistry().registerCommand(new com.hexvane.eterniamod.command.WhisperCommand());
         BuildingPlacementBootstrap.register(this);
@@ -289,10 +283,6 @@ public final class EterniaModPlugin extends JavaPlugin {
         });
     }
 
-    /**
-     * Ensures joining clients receive this mod's {@code Common/} blobs (UI layout, icons). Without this, the client
-     * may never acknowledge the custom page and server-side UI events (birds-eye toggle, nudge buttons) are ignored.
-     */
     /** Connects the Claim Map to the plots engine (commits), relocation (packed homes) and the in world border focus. */
     private void installClaimMapHooks() {
         com.hexvane.eterniamod.claimmap.HexClaimCommits.install(com.hexvane.eterniamod.claimmap.HexClaimCommits.adapt(
@@ -308,37 +298,4 @@ public final class EterniaModPlugin extends JavaPlugin {
         });
     }
 
-    private void registerModCommonAssetDelivery() {
-        if (!getManifest().includesAssetPack()) {
-            return;
-        }
-        getEventRegistry()
-            .registerAsyncGlobal(
-                EventPriority.LAST,
-                SendCommonAssetsEvent.class,
-                future -> future.thenApply(this::pushModCommonAssetsToJoiningClient)
-            );
-    }
-
-    @Nonnull
-    private SendCommonAssetsEvent pushModCommonAssetsToJoiningClient(@Nonnull SendCommonAssetsEvent event) {
-        CommonAssetModule module = CommonAssetModule.get();
-        if (module == null) {
-            return event;
-        }
-        String packId = new PluginIdentifier(getManifest()).toString();
-        List<CommonAsset> packAssets = CommonAssetRegistry.getCommonAssetsStartingWith(packId, "");
-        if (packAssets.isEmpty()) {
-            getLogger()
-                .atWarning()
-                .log(
-                    "No common assets registered for pack %s — BuildingPlacementPage UI may not work. Rebuild and restart the server.",
-                    packId
-                );
-            return event;
-        }
-        module.sendAssetsToPlayer(event.getPacketHandler(), packAssets, true);
-        com.hexvane.eterniamod.placement.BuildingPlacementDebugLog.commonAssetsPushed(packAssets.size(), packId);
-        return event;
-    }
 }
