@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Bramble’s Housing Ledger explains what all four stations produce and how the full cart bonus works.
+
 - The station tracker updates when its progress bar, text, or alerts change on screen.
 
 - The Production Journal shows your station choices before you place one. Its list updates when a station is placed or packed.

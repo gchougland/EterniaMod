@@ -917,9 +917,10 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 });
                 rows.add(Row.info("Move credits available: " + services.ownership().available(Owner.player(actor), HousingService.MOVE_CREDIT)));
                 rows.add(Row.info("Press O any time to reopen your Journal. Choose Home, then Houses to place your starter house."));
-                rows.add(Row.info("To grow crops, open Home and choose Add a hexagon. Pick a green hexagon beside your plot, choose Add production hexagon, then Yes, add it. Your first production hexagon is free."));
-                rows.add(Row.info("Stand on your production hexagon. In Home, choose Production stations, then Place on the Crop Plot. Aim at the ground and use the control marked Place it to set it down. You can now work the station by hand and collect what it makes."));
-                rows.add(Row.info("Your Crop Plot grows crops and your Mine Shaft produces ore while you are online in any world. When a station fills up, collect its goods to make room for more."));
+                rows.add(Row.info("For your first station, open Home and choose Add a hexagon. Pick a green hexagon beside your plot, choose Add production hexagon, then Yes, add it. Your first production hexagon is free."));
+                rows.add(Row.info("Choose a Crop Plot for crops, a Mine Shaft for ore, a Fishing Pond for fish, or a Lumber Yard for wood."));
+                rows.add(Row.info("Stand on your production hexagon. Open Home, then Production stations. Choose Place on your station, aim inside the hexagon, and use Place it to set it down."));
+                rows.add(Row.info("Your stations work while you are online in any world. Collect a full cart for its biggest bonus. If you leave it longer, the extra loads still sell for their regular value."));
                 rows.add(Row.info("Work a station by hand to earn extra goods. Each use adds 1% to its output until midnight UTC, up to "
                     + com.hexvane.eterniamod.production.ProductionRules.DEFAULT.dailyEnergy() + "% per station."));
                 rows.add(Row.info("You can keep earning goods after the bonus is full. Hand work spends energy. Each station recovers one energy per minute."));
