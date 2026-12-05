@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- The station tracker updates when its progress bar, text, or alerts change on screen.
+
 - The Production Journal shows your station choices before you place one. Its list updates when a station is placed or packed.
 
 - Place a Lumber Yard on a production hex to collect timber or chop wood by hand.

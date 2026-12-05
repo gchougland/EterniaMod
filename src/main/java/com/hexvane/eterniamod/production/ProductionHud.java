@@ -28,7 +28,10 @@ final class ProductionHud extends CustomUIHud {
     static final String ID = "eternia:production";
     static final int SLOTS = 6, BAR = 216, RUSH_BAR = 232;
     private static final Map<UUID, View> VIEWS = new ConcurrentHashMap<>();
-    private String sent = "";
+    private Display sent;
+
+    record Display(String haulNumber, String haulNote, String haulWord, String bannerTitle, String bannerText,
+                   int rushWidth, int energy, List<Slot> slots, boolean tutorialVisible) {}
 
     /** What one player should see right now. Times are {@link System#currentTimeMillis()} deadlines, 0 for hidden. */
     static final class View {
@@ -41,6 +44,12 @@ final class ProductionHud extends CustomUIHud {
         int energy;
         long rushUntil;
         List<Slot> slots = List.of();
+
+        Display display(boolean haul, boolean banner, int rushWidth) {
+            return new Display(haul ? haulNumber : null, haul ? haulNote : null, haul ? haulWord : null,
+                banner ? bannerTitle : null, banner ? bannerText : null, rushWidth, rushWidth >= 0 ? energy : 0,
+                slots, tutorialVisible);
+        }
 
         void worked(Station station, int energyLeft, long now) {
             workedStation = station;
@@ -57,7 +66,12 @@ final class ProductionHud extends CustomUIHud {
         }
     }
 
-    record Slot(String name, String state, double fill, boolean full) {}
+    record Slot(String name, String state, int width, boolean full) {
+        static Slot fromFill(String name, String state, double fill, boolean full) {
+            int width = full && fill < 0.05 ? BAR : (int) Math.round(BAR * fill);
+            return new Slot(name, state, width, full);
+        }
+    }
 
     private ProductionHud(PlayerRef player) { super(player, ID, 0); }
 
@@ -128,11 +142,11 @@ final class ProductionHud extends CustomUIHud {
                     String state = s.golden > 0 ? "Golden moment" : full ? "Full" : s.row.progress.veinLeft > 0 && !p.harvest() ? "Vein struck"
                         : p.harvest() && ProductionMath.harvestIn(runtime.rules, s.row.progress, mods) <= 1 ? "Harvest Day next"
                         : (int) Math.floor(fill * 100) + "%";
-                    slots.add(new Slot(p.station(), state, fill, full || s.golden > 0));
+                    slots.add(Slot.fromFill(p.station(), state, fill, full || s.golden > 0));
                 }
             }
             View v = view(player.getUuid());
-            v.slots = slots;
+            v.slots = List.copyOf(slots);
             push(player);
         }
     }
@@ -154,8 +168,7 @@ final class ProductionHud extends CustomUIHud {
         }
         if (hud == null) { hud = new ProductionHud(player); huds.addCustomHud(player, hud); }
         v.tutorialVisible = com.hexvane.eterniamod.tutorial.TutorialRuntime.hudVisible(component);
-        String signature = (haul ? v.haulNumber + "|" + v.haulNote + "|" + v.haulWord : "") + "#" + (banner ? v.bannerTitle + "|" + v.bannerText : "")
-            + "#" + (rushWidth >= 0 ? rushWidth + "|" + v.energy : "") + "#" + v.slots + "#" + v.tutorialVisible;
+        Display signature = v.display(haul, banner, rushWidth);
         if (signature.equals(hud.sent)) return;
         hud.sent = signature;
         hud.update(false, commands(v, haul, banner, rushWidth));
@@ -193,9 +206,8 @@ final class ProductionHud extends CustomUIHud {
             Slot s = v.slots.get(i);
             c.set(slot + " #Name.TextSpans", Message.raw(s.name()));
             c.set(slot + " #State.TextSpans", Message.raw(s.state()).color(s.full() ? "#d8b66b" : "#b5c3b8"));
-            int width = (int) Math.round(BAR * s.fill());
-            c.setObject(slot + " #Fill.Anchor", UiAnchors.size(s.full() ? 0 : width, 6));
-            c.setObject(slot + " #FillFull.Anchor", UiAnchors.size(s.full() ? Math.max(width, s.full() && s.fill() < 0.05 ? BAR : width) : 0, 6));
+            c.setObject(slot + " #Fill.Anchor", UiAnchors.size(s.full() ? 0 : s.width(), 6));
+            c.setObject(slot + " #FillFull.Anchor", UiAnchors.size(s.full() ? s.width() : 0, 6));
         }
         return c;
     }
