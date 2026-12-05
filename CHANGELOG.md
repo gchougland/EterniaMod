@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Staff can review roads and world setup while plot records are being saved.
+
 - Player shops show whether chest loot came from a new or tenured world when its origin is known.
 
 - My plots now looks up just your land and your guild’s land when you open the list.

@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.domain;
 
+import com.hexvane.eterniamod.persistence.BatchedStore;
 import com.hexvane.eterniamod.persistence.TransactionalStore;
 import java.time.*;
 import java.util.*;
@@ -9,7 +10,14 @@ import static com.hexvane.eterniamod.domain.DomainException.Code.*;
 public final class AccountService extends DomainSupport {
     public record Account(UUID id,String displayName,Instant lastSeen,Instant lastDisconnect,boolean introduced) {}
     public record Stats(long playtimeSeconds,Long mobsDefeated,Long resourcesGathered,Instant updatedAt) {}
-    AccountService(TransactionalStore s,Clock c,Supplier<UUID> i) { super(s,c,i); }
+    private final MemoryTable accounts;
+    AccountService(BatchedStore store, Clock clock, Supplier<UUID> ids) {
+        super(store, clock, ids);
+        accounts = new MemoryTable(store, "account");
+    }
+    public Optional<String> displayNameNow(UUID player) {
+        return accounts.find(player.toString()).map(row -> row.value("name"));
+    }
     /** Invoke only after the game adapter has authenticated this UUID. */
     public Account recordAuthenticatedLogin(UUID gameId,String displayName) {
         return login(gameId, displayName).account();

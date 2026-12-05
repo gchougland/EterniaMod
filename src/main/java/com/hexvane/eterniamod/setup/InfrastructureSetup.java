@@ -182,8 +182,8 @@ public final class InfrastructureSetup {
         var hexClaims=new LinkedHashMap<UUID,InfrastructureRules.HexClaim>();var owners=new HashMap<UUID,Owner>();
         for(var plot:manager.listPlots())if(plot.isHex()){if(plot.getOwnerUuid()!=null)owners.put(plot.getPlotId(),Owner.player(plot.getOwnerUuid()));var scope=plot.getGuildOwnerUuid()!=null?HousingRules.Scope.GUILD_ROOT:plot.getAttachedGuildUuid()!=null?HousingRules.Scope.GUILD_MEMBER:HousingRules.Scope.PUBLIC;hexClaims.put(plot.getPlotId(),new InfrastructureRules.HexClaim(plot.getPlotId(),"",plot.getCells(),scope,plot.getGuildOwnerUuid()!=null?plot.getGuildOwnerUuid():plot.getAttachedGuildUuid()));}
         else claims.put(plot.getPlotId(),new HousingRules.Anchor(plot.getPlotId(),NativeHousingChecks.rect(plot.getFootprint()),plot.getGuildOwnerUuid()!=null?HousingRules.Scope.GUILD_ROOT:plot.getAttachedGuildUuid()!=null?HousingRules.Scope.GUILD_MEMBER:HousingRules.Scope.PUBLIC,plot.getGuildOwnerUuid()!=null?plot.getGuildOwnerUuid():plot.getAttachedGuildUuid(),plot.hasBuilding()));
-        for(var property:plugin.getServices().housing().properties()) {
-            var slot=property.slot();var location=property.location();if(location==null||!location.worldId().equals(world.getName())||slot.state()==HousingService.State.PACKED)continue;
+        for(var property:plugin.getServices().housing().reservedPropertiesNow(world.getName())) {
+            var slot=property.slot();var location=property.location();
             if(slot.state()!=HousingService.State.ACTIVE)throw input("A housing operation is unfinished in this world. Recover it before changing infrastructure.");
             if(location.cells()!=null){
                 var hex=hexClaims.get(slot.propertyId());if(hex!=null&&!hex.cells().equals(location.cells()))throw input("A plot's saved hexagons differ from its world projection. Recover it first.");
@@ -200,8 +200,8 @@ public final class InfrastructureSetup {
     /** "Mira's plot at hexagon 3:1" or "the guild estate at hexagon 0:4": what an administrator needs to find it. */
     private static String plotLabel(EterniaModPlugin plugin,InfrastructureRules.HexClaim claim,Owner owner){
         String where=" at hexagon "+claim.cells().cells().getFirst();
-        if(claim.scope()==HousingRules.Scope.GUILD_ROOT){var guild=claim.guildId()==null?null:plugin.getServices().guilds().find(claim.guildId()).map(g->g.name()).orElse(null);return (guild==null?"a guild estate":guild+"'s guild estate")+where;}
-        String name=null;if(owner!=null&&owner.kind()==Owner.Kind.PLAYER){com.hexvane.eterniamod.hexplots.HexLand.loadNames(plugin.getServices(),List.of(owner.id()));name=com.hexvane.eterniamod.hexplots.HexLand.nameOf(owner.id());}
+        if(claim.scope()==HousingRules.Scope.GUILD_ROOT){var guild=claim.guildId()==null?null:plugin.getServices().guilds().profilesNow(List.of(claim.guildId())).get(claim.guildId());return (guild==null?"a guild estate":guild.name()+"'s guild estate")+where;}
+        String name=null;if(owner!=null&&owner.kind()==Owner.Kind.PLAYER){name=plugin.getServices().accounts().displayNameNow(owner.id()).orElse(null);}
         return (name==null?"a player's plot":name+"'s plot")+where;
     }
     private static void requireSafeArrival(World world,HousingInfrastructure.Point point) {

@@ -193,6 +193,12 @@ public final class HousingService extends DomainSupport {
     public List<Property> propertiesNow(Owner owner) {
         return plotsByOwner.apply(owner.key()).stream().sorted(OLDEST_PLOT).map(HousingService::property).toList();
     }
+    /** Current world reservations, including unfinished operations with no native plot yet. */
+    public List<Property> reservedPropertiesNow(String world) {
+        return reservedGround.get().stream()
+            .filter(row -> world.equals(row.value("world")) && !row.value("state").equals("PACKED"))
+            .map(HousingService::property).toList();
+    }
     public List<Property> properties(){return store.transaction(tx->tx.scan("housing_slot").stream().map(HousingService::property).toList());}
     /** Look up the current plot for a claim or move from committed housing rows, without opening storage. */
     private Optional<TransactionalStore.Row> operationRowNow(UUID operationId) {

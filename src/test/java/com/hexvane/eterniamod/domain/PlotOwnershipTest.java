@@ -207,6 +207,10 @@ class PlotOwnershipTest {
         var second = Owner.player(account("Ash", 0));
         var firstPlot = activate(claim(first, freeCell(), first, first.id())).propertyId();
         var secondPlot = activate(claim(second, freeCell(), second, second.id())).propertyId();
+        var pendingOwner = Owner.player(account("Thorn", 0));
+        var pendingId = UUID.randomUUID();
+        services.housing().beginClaim(pendingOwner, pendingId, UUID.randomUUID(), null,
+            new HousingService.ClaimLocation("north", 0, 0, 16, 16, HousingService.ClaimScope.PUBLIC, null, false));
         var reopened = new EterniaServices(backing);
         var entered = new java.util.concurrent.CountDownLatch(1);
         var release = new java.util.concurrent.CountDownLatch(1);
@@ -220,6 +224,13 @@ class PlotOwnershipTest {
             assertTrue(entered.await(3, java.util.concurrent.TimeUnit.SECONDS));
             assertEquals(List.of(firstPlot), reopened.housing().propertiesNow(first).stream().map(p -> p.slot().propertyId()).toList());
             assertEquals(secondPlot, reopened.housing().travelHome(second.id(), Set.of("housing")).orElseThrow().slot().propertyId());
+            assertEquals(Set.of(firstPlot, secondPlot), reopened.housing().reservedPropertiesNow("housing").stream()
+                .map(p -> p.slot().propertyId()).collect(java.util.stream.Collectors.toSet()));
+            var north = reopened.housing().reservedPropertiesNow("north");
+            assertEquals(List.of(pendingId), north.stream().map(p -> p.slot().propertyId()).toList());
+            assertEquals(HousingService.State.CLAIMING, north.getFirst().slot().state());
+            assertEquals("Ash", reopened.accounts().displayNameNow(second.id()).orElseThrow());
+            assertTrue(reopened.accounts().displayNameNow(UUID.randomUUID()).isEmpty());
             assertFalse(reopened.journal().hasHousingLockNow(first));
         } finally { release.countDown(); }
         held.get(5, java.util.concurrent.TimeUnit.SECONDS);

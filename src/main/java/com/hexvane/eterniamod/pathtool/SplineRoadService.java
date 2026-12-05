@@ -201,7 +201,7 @@ final class SplineRoadService {
     }
     private void validateInfrastructure(World world,HousingInfrastructure.WorldPlan before,HousingInfrastructure.WorldPlan after,UUID ignore,Version next){
         // Rectangle anchors and hex plots (cell exact), the same collection the setup review uses.
-        var claimSet=plugin.getServices().batch(()->com.hexvane.eterniamod.setup.InfrastructureSetup.claims(plugin,world));
+        var claimSet=com.hexvane.eterniamod.setup.InfrastructureSetup.claims(plugin,world);
         var pending=new ArrayList<>(com.hexvane.eterniamod.guildroads.GuildRoads.roadRects(world.getName()));pending.addAll(com.hexvane.eterniamod.setup.paving.RoadPaving.protectedRects(world.getName()));for(var r:roads())if(r.state()==State.PENDING&&!r.id().equals(ignore)&&r.world().equals(world.getName()))pending.addAll(SplineGeometry.rectangles(r.protectedCells().stream().map(SplineGeometry.Cell::column).toList()));
         InfrastructureRules.validate(before,after,claimSet.rects(),claimSet.hex(),pending,network(world.getName(),before,null),network(world.getName(),after,next));ManagedHubServices.validateInfrastructure(world,after);
     }
@@ -210,7 +210,13 @@ final class SplineRoadService {
         result.addAll(com.hexvane.eterniamod.guildroads.GuildRoads.roadRects(world.getName()));result.addAll(com.hexvane.eterniamod.setup.paving.RoadPaving.protectedRects(world.getName()));result.addAll(pendingRects(world.getName()));
         // Hex plots are checked cell by cell in cellProblem: their boxes overlap their neighbours' free hexagons.
         EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).listPlots().forEach(p->{if(!p.isHex())result.add(NativeHousingChecks.rect(p.getFootprint()));});
-        if(authoritative)plugin.getServices().batch(()->{for(var slot:plugin.getServices().housing().allSlots())if(slot.state()!=HousingService.State.PACKED)plugin.getServices().housing().property(slot.propertyId()).map(HousingService.Property::location).filter(l->l.worldId().equals(world.getName())&&!l.isHex()).ifPresent(l->result.add(new PlotRect(l.minX(),l.minZ(),l.width(),l.depth())));return null;});return result;
+        if (authoritative) {
+            for (var property : plugin.getServices().housing().reservedPropertiesNow(world.getName())) {
+                var location = property.location();
+                if (!location.isHex()) result.add(location.box());
+            }
+        }
+        return result;
     }
     /** Every registered road and plaza except the edited road's own, indexed by place. */
     private com.hexvane.eterniamod.housing.AreaIndex connectionRoads(World world,UUID editing){var edited=editing==null?null:find(editing);Set<String> own=edited==null||edited.current()==null?Set.of():edited.current().areas().keySet();
