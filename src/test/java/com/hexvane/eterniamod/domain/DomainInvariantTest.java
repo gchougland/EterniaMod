@@ -54,6 +54,20 @@ class DomainInvariantTest {
         try(var pool=Executors.newFixedThreadPool(8)){var tasks=new ArrayList<Future<?>>();for(int i=0;i<8;i++){int n=i;tasks.add(pool.submit(()->{try{start.await();services.ownership().reserve(Owner.player(player),"eternia:plot_move_credit",1,"move:"+n);wins.incrementAndGet();}catch(DomainException e){assertEquals(DomainException.Code.INSUFFICIENT_BALANCE,e.code());}catch(InterruptedException e){throw new RuntimeException(e);}}));}start.countDown();for(var task:tasks)task.get();}
         assertEquals(1,wins.get());assertEquals(0,services.ownership().available(Owner.player(player),"eternia:plot_move_credit"));
     }
+    @Test void listingsUseLootOriginEvenWhenSoldFromTheSameHouse() {
+        UUID seller = account("Merchant");
+        home(seller, 0);
+        var stack = new EscrowService.Item("Ore_Iron", 3, "", true);
+        for (String age : List.of("new", "tenured", "")) {
+            var held = services.escrow().prepareDeposit(Owner.player(seller), stack, "deposit:" + age, age);
+            services.escrow().acknowledgeNativeRemoval(held.id(), "removed");
+            var listing = services.market().list(seller, held.id(), 1, "list:" + age);
+            String label = age.isEmpty() ? "Unknown origin" : age.equals("new") ? "New world loot" : "Tenured world loot";
+            assertEquals(label, services.market().findActive(listing.id()).orElseThrow().worldLabel());
+            assertTrue(services.market().search("Ore").contains(listing));
+        }
+    }
+
     @Test void concurrentLastItemCheckoutTransfersExactlyOnce()throws Exception{
         UUID seller=account("Seller"),a=account("Alice"),b=account("Bob");home(seller,0);coins(a,20);coins(b,20);var listing=services.market().list(seller,item(seller,1,true),10,"listing");
         AtomicInteger wins=new AtomicInteger();try(var pool=Executors.newFixedThreadPool(2)){var tasks=List.of(a,b).stream().map(buyer->pool.submit(()->{try{services.market().buy(buyer,listing.id(),1,listing.revision(),"buy:"+buyer);wins.incrementAndGet();}catch(DomainException e){assertTrue(Set.of(DomainException.Code.CONFLICT,DomainException.Code.INVALID_STATE).contains(e.code()));}})).toList();for(var task:tasks)task.get();}

@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Player shops show whether chest loot came from a new or tenured world when its origin is known.
+
 - My plots now looks up just your land and your guild’s land when you open the list.
 
 - Adventure claims now refresh owners and building permissions together.

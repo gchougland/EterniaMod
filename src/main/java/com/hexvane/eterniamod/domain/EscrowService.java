@@ -46,7 +46,11 @@ public final class EscrowService extends DomainSupport {
             tx.save("native_inventory_checkpoint",owner.key(),prior.map(TransactionalStore.Row::revision).orElse(0L),fields("checkpoint",prior.map(r->r.number("checkpoint")).orElse(0L),"blocked",operation));return null;});
     }
     public Escrow prepareDeposit(Owner owner,Item item,String sourceReceipt) {
+        return prepareDeposit(owner, item, sourceReceipt, null);
+    }
+    public Escrow prepareDeposit(Owner owner, Item item, String sourceReceipt, String economyAge) {
         return store.transaction(tx->{var data=fields("owner",owner.key(),"item",item.itemId,"quantity",item.quantity,"metadata",item.metadataBase64,"transferable",item.transferable);
+            if ("new".equals(economyAge) || "tenured".equals(economyAge)) data.put("economyAge", economyAge);
             String id=key(sourceReceipt);if(receipt(tx,"escrow_deposit_receipt",sourceReceipt,data)) {
                 data.putAll(fields("remaining",item.quantity,"state","AWAITING_NATIVE_REMOVAL","holder","","proof",""));tx.save("escrow",id,0,data);
             }return escrow(row(tx,"escrow",id));});

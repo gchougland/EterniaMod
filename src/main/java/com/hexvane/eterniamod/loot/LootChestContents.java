@@ -17,13 +17,20 @@ final class LootChestContents {
     }
     /** Scatters stacks the way the engine's own chest roll does, one to a random slot. Stacks past the capacity are left out, as they are there. */
     static SimpleItemContainer fill(List<ItemStack> stacks,short capacity,Random random) {
+        return fill(stacks, capacity, random, null);
+    }
+    static SimpleItemContainer fill(List<ItemStack> stacks, short capacity, Random random, String economyAge) {
         var container=new SimpleItemContainer(capacity);
         var slots=new ArrayList<Short>(capacity);
         for(short slot=0;slot<capacity;slot++)slots.add(slot);
         Collections.shuffle(slots,random);
-        for(int i=0;i<stacks.size()&&i<slots.size();i++)container.addItemStackToSlot(slots.get(i),stacks.get(i));
+        for(int i=0;i<stacks.size()&&i<slots.size();i++)container.addItemStackToSlot(slots.get(i),tag(stacks.get(i), economyAge));
         if(LootChestRules.rollGold(stacks.size(),slots.size(),random))
-            container.addItemStackToSlot(slots.get(stacks.size()),new ItemStack("Ingredient_Bar_Gold",1));
+            container.addItemStackToSlot(slots.get(stacks.size()),tag(new ItemStack("Ingredient_Bar_Gold",1), economyAge));
         return container;
+    }
+    private static ItemStack tag(ItemStack item, String economyAge) {
+        return economyAge == null ? item : item.withMetadata(com.hexvane.eterniamod.inventory.NativeItemEscrow.ECONOMY_AGE,
+            com.hypixel.hytale.codec.Codec.STRING, economyAge);
     }
 }

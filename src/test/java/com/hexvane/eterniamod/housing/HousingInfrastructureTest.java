@@ -10,6 +10,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class HousingInfrastructureTest {
     @TempDir Path temp;
+    @Test void worldEconomyDesignationSurvivesEditsAndReload() throws Exception {
+        var infrastructure = infrastructure();
+        assertNull(infrastructure.world("housing").orElseThrow().economyAge());
+        var world = new HousingInfrastructure.WorldPlan("adventure", List.of(), List.of(), null,
+            false, null, "Wilds", null, null, "tenured");
+        var edited = world.withDescription("Northern wilds").withAreas(world.areas()).withArrival(null);
+        infrastructure.saveWorld(infrastructure.snapshot().revision(), "wilds", edited);
+        infrastructure.load();
+        assertEquals("tenured", infrastructure.world("wilds").orElseThrow().economyAge());
+    }
     @Test void editingHousingKeepsAdventureProtectionIndex() throws Exception {
         var infrastructure = infrastructure();
         var road = new PlotRect(12,14,2,3);

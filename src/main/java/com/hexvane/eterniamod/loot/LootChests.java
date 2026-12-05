@@ -169,11 +169,13 @@ public final class LootChests implements AutoCloseable {
         }
     }
     private void load(World world,Ref<EntityStore> ref,PlayerRef player,UUID uuid,Vector3i position,LootChestService.Chest chest,short capacity,String reserved) {
+        String economyAge = plugin.getInfrastructure().world(world.getName())
+            .map(com.hexvane.eterniamod.housing.HousingInfrastructure.WorldPlan::economyAge).orElse(null);
         if(!opening.add(uuid))return;
         try {
             worker.execute(()->{
                 try {
-                    var opened=plugin.getServices().lootChests().open(uuid,chest,()->reserved!=null ? reserved : LootChestContents.encode(LootChestContents.fill(ItemModule.get().getRandomItemDrops(chest.droplist()),capacity,new Random())));
+                    var opened=plugin.getServices().lootChests().open(uuid,chest,()->reserved!=null ? reserved : LootChestContents.encode(LootChestContents.fill(ItemModule.get().getRandomItemDrops(chest.droplist()),capacity,new Random(),economyAge)));
                     world.execute(()->{
                         try {show(world,ref,uuid,position,chest,opened.contents());}
                         catch(RuntimeException failure){failed(player,failure);}

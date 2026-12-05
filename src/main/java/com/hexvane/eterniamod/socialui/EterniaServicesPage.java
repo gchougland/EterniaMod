@@ -962,7 +962,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             case MAIL -> mailView(input);
             case SHOP -> {
                 var listings=services.market().search(input.one);services.accounts().findAll(listings.stream().map(MarketService.Listing::seller).toList());
-                List<Row> rows = listings.stream().map(listing -> new Row(UiPresentation.itemName(listing.itemId()) + "\n" + listing.stock() + " in stock · " + name(listing.seller()), "Visit shop", "shop_visit:" + listing.id()).image(listing.itemId()).price(listing.unitPrice())).toList();
+                List<Row> rows = listings.stream().map(listing -> new Row(UiPresentation.itemName(listing.itemId()) + "\n" + listing.stock() + " in stock · " + name(listing.seller()) + " · " + listing.worldLabel(), "Visit shop", "shop_visit:" + listing.id()).image(listing.itemId()).price(listing.unitPrice())).toList();
                 yield new View("Player shops", "Browse real listings, then visit the seller's house to buy. Sellers can be offline.", rows.isEmpty() ? List.of(Row.info("No active listings match this search.")) : rows,
                     new String[] {"Find an item", "", ""}, buttons("Search", "refresh", "Manage my shop", "external:SHOP_MANAGE", "Item desk", "external:ITEM_DESK"), null);
             }

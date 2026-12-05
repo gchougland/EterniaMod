@@ -7,7 +7,15 @@ import java.util.function.Supplier;
 import static com.hexvane.eterniamod.domain.DomainException.Code.*;
 
 public final class MarketService extends DomainSupport {
-    public record Listing(String id,UUID seller,UUID propertyId,String itemId,long unitPrice,long stock,String state,long revision) {}
+    public record Listing(String id,UUID seller,UUID propertyId,String itemId,long unitPrice,long stock,String state,long revision,String economyAge) {
+        public String worldLabel() {
+            return switch (economyAge) {
+                case "new" -> "New world loot";
+                case "tenured" -> "Tenured world loot";
+                default -> "Unknown origin";
+            };
+        }
+    }
     public record Purchase(String id,String listingId,UUID buyer,long quantity,long total,String deliveryId) {}
     private final EconomyService economy;private final EscrowService escrow;
     MarketService(TransactionalStore s,Clock c,Supplier<UUID> i,EconomyService economy,EscrowService escrow){super(s,c,i);this.economy=economy;this.escrow=escrow;}
@@ -15,7 +23,7 @@ public final class MarketService extends DomainSupport {
         positive(unitPrice);
         return store.transaction(tx->{String id=key(receiptId);if(!receipt(tx,"listing_receipt",receiptId,fields("seller",seller,"escrow",escrowId,"price",unitPrice)))return listing(row(tx,"listing",id));
             var home=activeHome(tx,seller);var stock=escrow.holdIn(tx,escrowId,Owner.player(seller),"listing:"+id);require(Boolean.parseBoolean(stock.value("transferable")),FORBIDDEN,"Bound items cannot be listed");
-            return listing(tx.save("listing",id,0,fields("seller",seller,"property",home.value("property"),"escrow",escrowId,"item",stock.value("item"),"unitPrice",unitPrice,"stock",stock.number("remaining"),"state","ACTIVE")));});
+            return listing(tx.save("listing",id,0,fields("seller",seller,"property",home.value("property"),"escrow",escrowId,"economyAge",stock.value("economyAge"),"item",stock.value("item"),"unitPrice",unitPrice,"stock",stock.number("remaining"),"state","ACTIVE")));});
     }
     public List<Listing> search(String itemQuery){
         String query=itemQuery==null?"":itemQuery.toLowerCase(Locale.ROOT);
@@ -45,6 +53,6 @@ public final class MarketService extends DomainSupport {
             escrow.deliverHeldIn(tx,r.value("escrow"),"listing:"+listingId,Owner.player(seller),stock.number("remaining"),"listing-return:"+listingId);save(tx,r,"state","CANCELLED","stock",0);return null;});
     }
     private static TransactionalStore.Row activeHome(TransactionalStore.Transaction tx,UUID seller){var r=HousingService.homeRowIn(tx,Owner.player(seller)).orElseThrow(()->new DomainException(NOT_FOUND,"Seller needs an active furnished house"));require(r.value("state").equals("ACTIVE")&&r.value("buildingPresent").equals("true"),INVALID_STATE,"Seller needs an active furnished house");return r;}
-    private static Listing listing(TransactionalStore.Row r){return new Listing(r.key(),UUID.fromString(r.value("seller")),UUID.fromString(r.value("property")),r.value("item"),r.number("unitPrice"),r.number("stock"),r.value("state"),r.revision());}
+    private static Listing listing(TransactionalStore.Row r){return new Listing(r.key(),UUID.fromString(r.value("seller")),UUID.fromString(r.value("property")),r.value("item"),r.number("unitPrice"),r.number("stock"),r.value("state"),r.revision(),r.value("economyAge"));}
     private static Purchase purchase(TransactionalStore.Row r){return new Purchase(r.key(),r.value("listing"),UUID.fromString(r.value("buyer")),r.number("quantity"),r.number("total"),r.value("delivery"));}
 }

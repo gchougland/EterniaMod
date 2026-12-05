@@ -18,6 +18,7 @@ import com.hexvane.eterniamod.runtime.WorkerPools;
 
 /** World-thread native item custody. Database acknowledgements follow the forced inventory+receipt save. */
 public final class NativeItemEscrow {
+    public static final String ECONOMY_AGE = "EterniaLootEconomyAge";
     private final EterniaModPlugin plugin;
     private final Set<UUID> transferring = ConcurrentHashMap.newKeySet();
     private final Map<UUID,Object> recoveredSessions=new ConcurrentHashMap<>();
@@ -56,6 +57,7 @@ public final class NativeItemEscrow {
         String source = UUID.randomUUID().toString();
         var payload = new EscrowService.Item(expectedItemId, quantity,
             Base64.getEncoder().encodeToString(encoded.toJson().getBytes(StandardCharsets.UTF_8)), true);
+        String economyAge = item.getFromMetadataOrNull(ECONOMY_AGE, com.hypixel.hytale.codec.Codec.STRING);
         var services = plugin.getServices();
         long revision = receipts(ref,store).revision();
         var worker = RECOVERY.get();
@@ -63,7 +65,7 @@ public final class NativeItemEscrow {
         try {
             return CompletableFuture.supplyAsync(() -> services.batch(() -> {
                 services.escrow().verifyNativeInventoryCheckpoint(owner, revision);
-                return services.escrow().prepareDeposit(owner, payload, "native:"+source);
+                return services.escrow().prepareDeposit(owner, payload, "native:"+source, economyAge);
             }), worker).thenComposeAsync(escrow -> {
                 requireSession(ref,store,player);
                 var markers = receipts(ref,store);

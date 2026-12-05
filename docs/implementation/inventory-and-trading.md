@@ -10,6 +10,8 @@ Use `/e menu` (also `/eternia menu`). Select **Player shops** or **Mailbox** in 
 
 ### Deposit and collect items
 
+An adventure world entry in `housing-infrastructure.json` can set `"economyAge": "new"` or `"economyAge": "tenured"`. Omit the field to leave that world unclassified. Newly rolled personal chest loot records that designation on the stack, including bonus gold. A later designation change applies to future rolls. Shop search and purchase details show the recorded designation. Older items, existing chest contents and other untagged goods display **Unknown origin**. Tagged and untagged stacks may occupy separate inventory slots.
+
 1. Hold the stack to transfer in the active hotbar slot.
 2. Open **Stored items** and select **Deposit held stack**. The entire stack is removed from carried inventory, losslessly encoded, and saved in escrow.
 3. Use the saved stack in a listing, mail attachment or trade. **Withdraw** moves it into the durable delivery inbox.

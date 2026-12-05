@@ -32,8 +32,15 @@ public final class HousingInfrastructure {
      * lattice. Use {@link #shape()} and {@link #hexLattice()} rather than the raw components.
      */
     public record WorldPlan(String role, List<PlotRect> roads, List<PlotRect> portals, Point arrival, boolean housingEnabled, Map<String,Area> areas, String description,
-                            com.hexvane.eterniamod.hexplots.PlotShape plotShape, com.hexvane.eterniamod.hexplots.HexLattice lattice) {
+                            com.hexvane.eterniamod.hexplots.PlotShape plotShape, com.hexvane.eterniamod.hexplots.HexLattice lattice, String economyAge) {
+        public WorldPlan(String role, List<PlotRect> roads, List<PlotRect> portals, Point arrival, boolean housingEnabled,
+                         Map<String,Area> areas, String description, com.hexvane.eterniamod.hexplots.PlotShape plotShape,
+                         com.hexvane.eterniamod.hexplots.HexLattice lattice) {
+            this(role, roads, portals, arrival, housingEnabled, areas, description, plotShape, lattice, null);
+        }
         public WorldPlan {
+            if (economyAge != null && !Set.of("new", "tenured").contains(economyAge))
+                throw new IllegalArgumentException("World economyAge must be new or tenured");
             if (plotShape == com.hexvane.eterniamod.hexplots.PlotShape.HEX && lattice == null) throw new IllegalArgumentException("A hex plot world needs a lattice");
             description = normalizeDescription(description);
             if (!Set.of("hub", "housing", "adventure").contains(role)) throw new IllegalArgumentException("Unknown world role: " + role);
@@ -61,9 +68,9 @@ public final class HousingInfrastructure {
         public WorldPlan(String role, List<PlotRect> roads, List<PlotRect> portals, Point arrival, boolean housingEnabled) { this(role,roads,portals,arrival,housingEnabled,null); }
         public WorldPlan(String role, List<PlotRect> roads, List<PlotRect> portals, Point arrival, boolean housingEnabled, Map<String,Area> areas) { this(role,roads,portals,arrival,housingEnabled,areas,""); }
         public WorldPlan(String role, List<PlotRect> roads, List<PlotRect> portals, Point arrival, boolean housingEnabled, Map<String,Area> areas, String description) { this(role,roads,portals,arrival,housingEnabled,areas,description,null,null); }
-        public WorldPlan withRole(String role,boolean housing) { return new WorldPlan(role,roads,portals,arrival,housing,areas,description,plotShape,lattice); }
-        public WorldPlan withArrival(Point point) { return new WorldPlan(role,roads,portals,point,housingEnabled,areas,description,plotShape,lattice); }
-        public WorldPlan withDescription(String value) { return new WorldPlan(role,roads,portals,arrival,housingEnabled,areas,value,plotShape,lattice); }
+        public WorldPlan withRole(String role,boolean housing) { return new WorldPlan(role,roads,portals,arrival,housing,areas,description,plotShape,lattice,economyAge); }
+        public WorldPlan withArrival(Point point) { return new WorldPlan(role,roads,portals,point,housingEnabled,areas,description,plotShape,lattice,economyAge); }
+        public WorldPlan withDescription(String value) { return new WorldPlan(role,roads,portals,arrival,housingEnabled,areas,value,plotShape,lattice,economyAge); }
         /** How this world cuts plots; {@code RECT} for every world saved before hex plots. */
         public com.hexvane.eterniamod.hexplots.PlotShape shape() { return plotShape == null ? com.hexvane.eterniamod.hexplots.PlotShape.RECT : plotShape; }
         /** True when housing is on and plots here are hexagons. */
@@ -71,7 +78,7 @@ public final class HousingInfrastructure {
         /** The world's lattice, present for every hex world and for rect worlds an admin has previewed one in. */
         public Optional<com.hexvane.eterniamod.hexplots.HexLattice> hexLattice() { return Optional.ofNullable(lattice); }
         /** Same plan with another plot shape and lattice. Admin setup refuses this while the world has claims. */
-        public WorldPlan withPlots(com.hexvane.eterniamod.hexplots.PlotShape shape,com.hexvane.eterniamod.hexplots.HexLattice value) { return new WorldPlan(role,roads,portals,arrival,housingEnabled,areas,description,shape,value); }
+        public WorldPlan withPlots(com.hexvane.eterniamod.hexplots.PlotShape shape,com.hexvane.eterniamod.hexplots.HexLattice value) { return new WorldPlan(role,roads,portals,arrival,housingEnabled,areas,description,shape,value,economyAge); }
         /**
          * A world becoming a housing world for the first time gets hex plots on the default lattice. A plan that
          * already chose a shape (including an explicit {@code rect}) keeps it.
@@ -88,7 +95,7 @@ public final class HousingInfrastructure {
         }
         public WorldPlan withAreas(Map<String,Area> values) {
             var sorted=new TreeMap<>(values);
-            return new WorldPlan(role,sorted.values().stream().filter(a->a.kind==AreaKind.ROAD).map(Area::rect).toList(),sorted.values().stream().filter(a->a.kind==AreaKind.PORTAL).map(Area::rect).toList(),arrival,housingEnabled,sorted,description,plotShape,lattice);
+            return new WorldPlan(role,sorted.values().stream().filter(a->a.kind==AreaKind.ROAD).map(Area::rect).toList(),sorted.values().stream().filter(a->a.kind==AreaKind.PORTAL).map(Area::rect).toList(),arrival,housingEnabled,sorted,description,plotShape,lattice,economyAge);
         }
         public boolean supportsHousing() { return role.equals("housing") || housingEnabled; }
         /** A residential hub keeps public travel at its portals; distant homes still need their convenience unlock. */
