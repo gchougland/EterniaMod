@@ -76,6 +76,7 @@ public final class CommandCatalog {
         e(Group.PARTY, "/e party kick NAME", "Remove a member if you lead the party.", "eternia", "party", "kick"),
         e(Group.PARTY, "/e party promote NAME", "Give party leadership to this member.", "eternia", "party", "promote"),
         e(Group.PARTY, "/e party disband", "End the party you lead.", "eternia", "party", "disband"),
+        e(Group.CHAT, "/e c", "See your current chat channel and the shortcuts for switching channels.", "eternia", "chat"),
         e(Group.CHAT, "/e c server", "Talk to the whole server.", "eternia", "chat", "server"),
         e(Group.CHAT, "/msg NAME MESSAGE", "Send a private message to an online player. You can also type /whisper.", "msg"),
         e(Group.CHAT, "/e c world", "Talk to everyone in your world.", "eternia", "chat", "world"),

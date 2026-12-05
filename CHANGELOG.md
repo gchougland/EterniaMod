@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Open Commands in your Collection and run /e c to see your current chat channel.
+
 - After placing a decoration, you can keep decorating without waiting for another inventory check.
 
 - Entering the Hub no longer triggers an immediate terrain save for each service NPC that loads.

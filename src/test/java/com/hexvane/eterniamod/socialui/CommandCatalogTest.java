@@ -83,6 +83,17 @@ class CommandCatalogTest {
         assertTrue(CommandCatalog.shown(permitted, CommandCatalog.Group.TRAVEL, "/e c g").isEmpty());
     }
 
+    @Test void chatStatusUsesTheParentCommandPermission() {
+        var status = entry("/e c");
+        assertEquals(java.util.List.of("eternia", "chat"), status.path());
+        assertEquals("e c", status.line(""));
+        assertFalse(status.needsInput());
+        for (String alias : java.util.List.of("/eternia chat", "/e c")) {
+            assertEquals(java.util.List.of(status), CommandCatalog.shown(java.util.List.of(status), CommandCatalog.Group.TRAVEL, alias));
+            assertTrue(CommandCatalog.shown(java.util.List.of(status), CommandCatalog.Group.CHAT, "/e chat help").isEmpty());
+        }
+    }
+
     @Test void eachOneTimeMessageUsesTheSamePermissionAsItsChannel() {
         for (var channel : com.hexvane.eterniamod.chat.ChatChannel.values()) {
             String typed = "/e c " + channel.id();
