@@ -260,6 +260,7 @@ public final class NativeSmoke {
                 || "pack-failure".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "automatic-pack".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "hex-claim-route".equals(System.getenv("ETERNIA_NATIVE_CASE"))
+                || "claim-ground-timing".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "restore-late-edit".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "restore-save-failure".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "restore-changed-custody".equals(System.getenv("ETERNIA_NATIVE_CASE"))

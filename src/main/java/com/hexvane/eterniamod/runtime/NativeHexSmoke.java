@@ -55,6 +55,41 @@ import org.joml.Vector3i;
 final class NativeHexSmoke {
     private NativeHexSmoke() {}
 
+    private static void measureGroundSave(EterniaModPlugin plugin, World world, PlotCells cells) throws Exception {
+        var property = UUID.randomUUID();
+        var plot = new HubPlotRecord(property,world.getName(),
+            com.hexvane.eterniamod.hub.HubPlotFootprint.forCells(cells,1),MIRA);
+        long[] readMillis = new long[1];
+        NativeClaimCoordinator.loadGroundFor(world,cells.bounds()).join();
+        var ground = PlotTerraformer.readWhenReady(world, () -> {
+            long start = System.nanoTime();
+            var result = NativeRelocationCoordinator.readBaseline(plugin,world,plot);
+            readMillis[0] = (System.nanoTime()-start)/1_000_000;
+            return result;
+        });
+        var saving = CompletableFuture.supplyAsync(() -> {
+            long start = System.nanoTime();
+            NativeRelocationCoordinator.saveBaseline(plugin,ground);
+            return (System.nanoTime()-start)/1_000_000;
+        }, task -> Thread.ofPlatform().daemon().name("claim-ground-test-writer").start(task));
+        int callbacks = 0;
+        long maxDispatchMillis = 0;
+        while (!saving.isDone()) {
+            long sent = System.nanoTime();
+            long received = CompletableFuture.supplyAsync(System::nanoTime,world).get(3,java.util.concurrent.TimeUnit.SECONDS);
+            maxDispatchMillis = Math.max(maxDispatchMillis,(received-sent)/1_000_000);
+            if (!saving.isDone()) callbacks++;
+            Thread.sleep(10);
+        }
+        long saveMillis = saving.join();
+        if (callbacks == 0) throw new AssertionError("The world did not run a callback during the ground save");
+        var saved = NativeRelocationCoordinator.resetBaseline(plugin,property);
+        if (!cells.equals(saved.cells()) || !ground.bounds().equals(saved.bounds()) || saved.document().getArray("blocks").isEmpty())
+            throw new AssertionError("Saved ground did not retain the claimed hexagons and their blocks");
+        plugin.getLogger().atInfo().log("ETERNIA_CLAIM_GROUND_TIMING cells=%d worldReadMs=%d workerEncodeAndSaveMs=%d callbacks=%d maxDispatchMs=%d",
+            cells.size(),readMillis[0],saveMillis,callbacks,maxDispatchMillis);
+    }
+
     static final String WORLD = "eternia_smoke_hex";
     private static final UUID MIRA = UUID.fromString("ffffffff-ffff-4fff-8fff-fffffffffaa1");
     private static final UUID NOOR = UUID.fromString("ffffffff-ffff-4fff-8fff-fffffffffaa2");
@@ -103,6 +138,14 @@ final class NativeHexSmoke {
         footprint.addAll(expanded.translate(new HexCoord(-3, 0)).cells());
         footprint.add(COTTAGE);
         NativeClaimCoordinator.loadGroundFor(world, lattice.bounds(footprint)).join();
+        if ("claim-ground-timing".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            for (int run = 0; run < 3; run++) {
+                for (var cells : List.of(PlotCells.of(lattice,List.of(MANOR.getFirst())),PlotCells.of(lattice,MANOR))) {
+                    measureGroundSave(plugin,world,cells);
+                }
+            }
+            return;
+        }
         if ("guild-station-limits".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
             guildStationLimits(plugin, world);
             return;
