@@ -39,6 +39,9 @@ public final class HousingProtection {
         }
     }
     private static boolean denied(EterniaModPlugin plugin,ArchetypeChunk<EntityStore> chunk,int index,Store<EntityStore> store,Vector3i pos,String capability) {
+        return denied(plugin,chunk,index,store,pos,capability,false);
+    }
+    private static boolean denied(EterniaModPlugin plugin,ArchetypeChunk<EntityStore> chunk,int index,Store<EntityStore> store,Vector3i pos,String capability,boolean serviceDecoration) {
         boolean use=!capability.startsWith("housing.block.");
         var world=store.getExternalData().getWorld();
         var infrastructure=plugin.getInfrastructure();
@@ -53,6 +56,7 @@ public final class HousingProtection {
         var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).findPlotContainingHorizontal(pos.x,pos.z);
         if (plot==null) return !use;
         var player=chunk.getComponent(index,PlayerRef.getComponentType());
+        if (serviceDecoration && requiresPersonalOwner(plot, player == null ? null : player.getUuid())) return true;
         // A disconnected visitor must still be able to leave a personal house.
         // Door use grants no storage/build rights; guild estates keep role checks.
         if(player!=null&&capability.equals("housing.door.use")&&plot.getGuildOwnerUuid()==null&&plot.hasBuilding()){
@@ -84,6 +88,8 @@ public final class HousingProtection {
         public Query<EntityStore> getQuery(){return Query.any();}
         public void handle(int i,ArchetypeChunk<EntityStore> c,Store<EntityStore>s,CommandBuffer<EntityStore>b,UseBlockEvent.Pre e){
             if(!plugin.getInfrastructure().isHousing(s.getExternalData().getWorld().getName()))return;
+            var block = e.getBlockType();
+            boolean serviceDecoration = isServiceDecoration(block.getId(), block.getDefaultStateKey());
             for(String capability:HousingUseCapabilities.required(s,e)){
                 if(HousingUseCapabilities.PORTAL_SERVICE.equals(capability)){
                     var pos=e.getTargetBlock();
@@ -92,8 +98,14 @@ public final class HousingProtection {
                     // The selected journey independently checks public proximity or a current home/guild entitlement.
                     capability="housing.visit";
                 }
-                if(denied(plugin,c,i,s,e.getTargetBlock(),capability)){e.setCancelled(true);return;}
+                if(denied(plugin,c,i,s,e.getTargetBlock(),capability,serviceDecoration)){e.setCancelled(true);return;}
             }
         }
+    }
+    static boolean isServiceDecoration(String blockId, String baseId) {
+        return (baseId == null ? blockId : baseId).startsWith("Eternia_QA_");
+    }
+    static boolean requiresPersonalOwner(HubPlotRecord plot, java.util.UUID actor) {
+        return plot.getGuildOwnerUuid() == null && (actor == null || !actor.equals(plot.getOwnerUuid()));
     }
 }

@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Sharing your chests with a friend keeps your mailbox and other personal service decorations private.
+
 - Collecting mail parcels and market deliveries lets the world keep running while your items are saved.
 
 - Mailbox flags now update using the latest plot layout when decorations are moved or packed.
