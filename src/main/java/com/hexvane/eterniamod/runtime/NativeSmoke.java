@@ -39,7 +39,9 @@ public final class NativeSmoke {
             && Path.of("").toAbsolutePath().getParent().getFileName().toString().equals("native-smoke");
         boolean resumeReset = "alpha-reset".equals(System.getenv("ETERNIA_NATIVE_CASE"))
             && Files.isRegularFile(plugin.getDataDirectory().resolve("alpha-reset-fixture.txt"));
-        if (!plugin.getRuntimeConfig().local() || plugin.getRuntimeConfig().postgres() || !resumeReset && !recoveryCopy &&
+        boolean resumeStation = "station-restart".equals(System.getenv("ETERNIA_NATIVE_CASE"))
+            && Files.isRegularFile(plugin.getDataDirectory().resolve("station-restart.txt"));
+        if (!plugin.getRuntimeConfig().local() || plugin.getRuntimeConfig().postgres() || !resumeReset && !resumeStation && !recoveryCopy &&
                 (!plugin.getInfrastructure().worlds().isEmpty() || !plugin.getServices().housing().allSlots().isEmpty()))
             throw new IllegalStateException("Native smoke requires a fresh isolated local file store without PostgreSQL");
         plugin.getEventRegistry().register(BootEvent.class, event -> {
@@ -47,7 +49,8 @@ public final class NativeSmoke {
                 if (recoveryCopy) {
                     try { com.hexvane.eterniamod.setup.ManagedHubServices.recoverNpcCopy(plugin,Path.of("verified-missing.txt")); }
                     catch(Exception failure){throw new CompletionException(failure);}
-                } else if (resumeReset) verifyResetAfterRestart(plugin);
+                } else if (resumeStation) com.hexvane.eterniamod.production.NativeStationRestartSmoke.verify(plugin);
+                else if (resumeReset) verifyResetAfterRestart(plugin);
                 else run(plugin);
             }).orTimeout(360, TimeUnit.SECONDS).whenComplete((unused, failure) -> {
                 if (failure == null) { plugin.getLogger().atInfo().log("ETERNIA_NATIVE_SMOKE_PASS"); HytaleServer.get().shutdownServer(); }
@@ -454,7 +457,7 @@ public final class NativeSmoke {
                 NativeHouseGroundSmoke.run(plugin, world);
                 return;
             }
-            if ("prop-roundtrip".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            if ("prop-roundtrip".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "station-restart".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 propRoundTrip(plugin, world);
                 return;
             }
@@ -590,6 +593,10 @@ public final class NativeSmoke {
                         throw new IllegalStateException("Remote milestone did not rebuild the original Crop Plot in its own world");
                     plugin.getLogger().atInfo().log("ETERNIA_NATIVE_REMOTE_STATION_TIER_PASS");
                     synchronized (station) { station.progress().level = 25; }
+                    if ("station-restart".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                        com.hexvane.eterniamod.production.NativeStationRestartSmoke.prepare(plugin, runtime, station, actor);
+                        return;
+                    }
                     if (!underStorageContention(plugin,world,actor,property, () -> runtime.showTier(world,station,actor))
                             || station.row.tierShown != 3 || !services.provenance().find(instance).orElseThrow().state().equals("PLACED"))
                         throw new IllegalStateException("Level 25 Crop Plot lost its building or its identity");
