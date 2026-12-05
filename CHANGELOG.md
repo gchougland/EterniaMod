@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- A player's nameplate disappears when they leave your view, including the Founder crown above their title.
+
 - The server now loads Eternia's game files once during startup.
 
 - Reconnecting reuses Eternia files your game has already downloaded.

@@ -290,6 +290,7 @@ public final class NativeSmoke {
             }
             if ("nameplate-anchor".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 CompletableFuture.runAsync(() -> com.hexvane.eterniamod.nameplate.NameplateRuntime.nativeAnchorSmoke(world), world).join();
+                plugin.getLogger().atInfo().log("ETERNIA_NAMEPLATE_ANCHOR_PASS");
                 return;
             }
             com.hexvane.eterniamod.inventory.NativeInventorySmoke.run(world);

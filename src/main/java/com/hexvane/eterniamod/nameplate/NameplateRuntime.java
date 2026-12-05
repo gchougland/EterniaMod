@@ -5,6 +5,9 @@ import com.hypixel.hytale.builtin.mounts.MountedComponent;
 import com.hypixel.hytale.component.AddReason;
 import com.hypixel.hytale.component.ArchetypeChunk;
 import com.hypixel.hytale.component.CommandBuffer;
+import com.hypixel.hytale.component.Component;
+import com.hypixel.hytale.component.ComponentAccessor;
+import com.hypixel.hytale.component.ComponentType;
 import com.hypixel.hytale.component.NonSerialized;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.RemoveReason;
@@ -69,11 +72,18 @@ public final class NameplateRuntime {
     private static final Map<UUID, Long> CHECKED = new ConcurrentHashMap<>();
 
     private record Anchor(NameplateLines.Line line, Ref<EntityStore> ref) {}
+    private record PlateOwner(Ref<EntityStore> wearer) implements Component<EntityStore> {
+        @Override public PlateOwner clone() { return this; }
+    }
+    private static ComponentType<EntityStore, PlateOwner> ownerType;
     private record Shown(Ref<EntityStore> wearer, List<NameplateLines.Line> lines, List<Anchor> anchors) {}
 
     private NameplateRuntime() {}
 
     public static void register(EterniaModPlugin plugin) {
+        ownerType = plugin.getEntityStoreRegistry().registerComponent(PlateOwner.class, () -> {
+            throw new UnsupportedOperationException("A nameplate must have a wearer");
+        });
         plugin.getEntityStoreRegistry().registerSystem(new Tick());
         plugin.getEntityStoreRegistry().registerSystem(new NameplateCombatStyles());
         plugin.getEntityStoreRegistry().registerSystem(new NameplateCombatStyles.Spawn());
@@ -88,12 +98,20 @@ public final class NameplateRuntime {
         });
     }
 
-    /** The wearer never sees their own text. Keep its invisible models out of their targeting ray as well. */
-    public static void hideOwnAnchors(World world, UUID player, EntityTrackerSystems.EntityViewer viewer) {
-        var shown = SHOWN.get(new Wearer(world, player));
-        if (shown == null) return;
-        for (var anchor : shown.anchors()) {
-            if (viewer.visible.remove(anchor.ref())) viewer.hiddenCount++;
+    /** An anchor can extend past the wearer's visibility range. Cull both together, including already sent models. */
+    public static void filterVisibleAnchors(ComponentAccessor<EntityStore> components, Ref<EntityStore> self,
+                                            EntityTrackerSystems.EntityViewer viewer) {
+        for (var it = viewer.visible.iterator(); it.hasNext();) {
+            var ref = it.next();
+            if (!ref.isValid()) continue;
+            var owner = components.getComponent(ref, ownerType);
+            if (owner == null) continue;
+            var mount = components.getComponent(ref, MountedComponent.getComponentType());
+            if (owner.wearer().equals(self) || !viewer.visible.contains(owner.wearer()) || mount == null
+                || !owner.wearer().equals(mount.getMountedToEntity())) {
+                it.remove();
+                viewer.hiddenCount++;
+            }
         }
     }
 
@@ -271,6 +289,22 @@ public final class NameplateRuntime {
         var viewpoint = store.getComponent(wearer, TransformComponent.getComponentType());
         var sent = new java.util.HashMap<Ref<EntityStore>, Long>();
         tracker.visible.add(anchor);
+        filterVisibleAnchors(store, anchor, tracker);
+        if (tracker.visible.contains(anchor)) throw new IllegalStateException("Hidden wearer left a visible anchor");
+        tracker.visible.add(wearer);
+        tracker.visible.add(anchor);
+        filterVisibleAnchors(store, anchor, tracker);
+        if (!tracker.visible.contains(anchor)) throw new IllegalStateException("Visible wearer's anchor was hidden");
+        filterVisibleAnchors(store, wearer, tracker);
+        if (tracker.visible.contains(anchor)) throw new IllegalStateException("Wearer saw their own anchor");
+        var attachment = store.getComponent(anchor, MountedComponent.getComponentType());
+        store.removeComponent(anchor, MountedComponent.getComponentType());
+        tracker.visible.add(anchor);
+        filterVisibleAnchors(store, anchor, tracker);
+        if (tracker.visible.contains(anchor)) throw new IllegalStateException("Detached anchor stayed visible");
+        store.addComponent(anchor, MountedComponent.getComponentType(), attachment);
+        tracker.visible.remove(wearer);
+        tracker.visible.add(anchor);
         sent.put(anchor, 10000L);
         sendWearer(store, tracker, viewpoint, sent, shown, 10400L);
         if (sent.containsKey(anchor) || !tracker.updates.isEmpty())
@@ -322,6 +356,7 @@ public final class NameplateRuntime {
         {
             float height = height(line);
             var holder = EntityStore.REGISTRY.newHolder();
+            holder.addComponent(ownerType, new PlateOwner(player));
             holder.ensureComponent(Intangible.getComponentType());
             holder.addComponent(NetworkId.getComponentType(), new NetworkId(store.getExternalData().takeNextNetworkId()));
             holder.addComponent(EntityStore.REGISTRY.getNonSerializedComponentType(), NonSerialized.get());

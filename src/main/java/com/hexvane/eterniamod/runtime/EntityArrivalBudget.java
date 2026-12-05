@@ -51,7 +51,6 @@ final class EntityArrivalBudget extends EntityTickingSystem<EntityStore> {
         var player = chunk.getComponent(index, PlayerRef.getComponentType());
         var transform = chunk.getComponent(index, TransformComponent.getComponentType());
         if (viewer == null || player == null || transform == null) return;
-        NameplateRuntime.hideOwnAnchors(store.getExternalData().getWorld(), player.getUuid(), viewer);
         int budget = SETTLING.contains(player.getUuid()) ? EntityArrival.SETTLING_BUDGET_PER_TICK : EntityArrival.BUDGET_PER_TICK;
         var self = chunk.getReferenceTo(index);
         var at = transform.getPosition();
@@ -64,7 +63,7 @@ final class EntityArrivalBudget extends EntityTickingSystem<EntityStore> {
             double distance = where == null ? 0 : where.getPosition().distanceSquared(at);
             candidates.add(new EntityArrival.Candidate<>(ref, distance, commands.getComponent(ref, PlayerRef.getComponentType()) != null));
         }
-        if (candidates.size() <= budget) return;
-        viewer.visible.removeAll(EntityArrival.holdBack(candidates, budget));
+        if (candidates.size() > budget) viewer.visible.removeAll(EntityArrival.holdBack(candidates, budget));
+        NameplateRuntime.filterVisibleAnchors(commands, self, viewer);
     }
 }
