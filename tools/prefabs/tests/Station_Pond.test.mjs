@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-for (const shallow of [false, true]) {
-  const name = 'Station_Pond_T1' + (shallow ? '_Shallow' : '');
+for (const tier of [1,2,3,4,5,6,7,8]) for (const shallow of [false, true]) {
+  const name = 'Station_Pond_T' + tier + (shallow ? '_Shallow' : '');
   test(name + ' encloses its water within the available build height', () => {
     const path = new URL('../../../src/main/resources/Server/Prefabs/EterniaMod/Stations/' + name + '.prefab.json', import.meta.url);
     const { blocks, fluids } = JSON.parse(readFileSync(path, 'utf8'));
@@ -12,6 +12,11 @@ for (const shallow of [false, true]) {
     const waterY = shallow ? 0 : -1;
     assert.equal(Math.min(...blocks.map(b => b.y)), waterY - 1);
     assert.equal(sources.size, 16);
+    const surface = waterY + 1;
+    assert.equal(cells.get([3,surface,0].join(',')), 'Empty');
+    assert.equal(cells.get([3,surface,-2].join(',')), 'Eternia_Station_Board');
+    assert.equal(cells.get([3,surface,1].join(',')), 'Eternia_Station_Stockpile');
+    assert.equal(cells.get([1,surface,0].join(',')), 'Eternia_Station_Trough');
     for (const { x, y, z, name, level } of fluids) {
       assert.equal(y, waterY);
       assert.equal(name, 'Water_Source');

@@ -677,7 +677,8 @@
       "x": 3,
       "y": 1,
       "z": -2,
-      "name": "Empty"
+      "name": "Eternia_Station_Board",
+      "rotation": 1
     },
     {
       "x": -3,
@@ -720,7 +721,8 @@
       "y": 1,
       "z": -1,
       "name": "Eternia_Station_Board",
-      "rotation": 1
+      "rotation": 1,
+      "filler": 32
     },
     {
       "x": -3,
@@ -763,9 +765,7 @@
       "x": 3,
       "y": 1,
       "z": 0,
-      "name": "Eternia_Station_Board",
-      "rotation": 1,
-      "filler": 32
+      "name": "Empty"
     },
     {
       "x": -3,
@@ -977,48 +977,6 @@
       "x": 3,
       "y": 2,
       "z": -2,
-      "name": "Empty"
-    },
-    {
-      "x": -3,
-      "y": 2,
-      "z": -1,
-      "name": "Empty"
-    },
-    {
-      "x": -2,
-      "y": 2,
-      "z": -1,
-      "name": "Empty"
-    },
-    {
-      "x": -1,
-      "y": 2,
-      "z": -1,
-      "name": "Empty"
-    },
-    {
-      "x": 0,
-      "y": 2,
-      "z": -1,
-      "name": "Empty"
-    },
-    {
-      "x": 1,
-      "y": 2,
-      "z": -1,
-      "name": "Empty"
-    },
-    {
-      "x": 2,
-      "y": 2,
-      "z": -1,
-      "name": "Empty"
-    },
-    {
-      "x": 3,
-      "y": 2,
-      "z": -1,
       "name": "Eternia_Station_Board",
       "rotation": 1,
       "filler": 1024
@@ -1026,43 +984,43 @@
     {
       "x": -3,
       "y": 2,
-      "z": 0,
+      "z": -1,
       "name": "Empty"
     },
     {
       "x": -2,
       "y": 2,
-      "z": 0,
+      "z": -1,
       "name": "Empty"
     },
     {
       "x": -1,
       "y": 2,
-      "z": 0,
+      "z": -1,
       "name": "Empty"
     },
     {
       "x": 0,
       "y": 2,
-      "z": 0,
+      "z": -1,
       "name": "Empty"
     },
     {
       "x": 1,
       "y": 2,
-      "z": 0,
+      "z": -1,
       "name": "Empty"
     },
     {
       "x": 2,
       "y": 2,
-      "z": 0,
+      "z": -1,
       "name": "Empty"
     },
     {
       "x": 3,
       "y": 2,
-      "z": 0,
+      "z": -1,
       "name": "Eternia_Station_Board",
       "rotation": 1,
       "filler": 1056
@@ -1070,6 +1028,48 @@
     {
       "x": -3,
       "y": 2,
+      "z": 0,
+      "name": "Empty"
+    },
+    {
+      "x": -2,
+      "y": 2,
+      "z": 0,
+      "name": "Empty"
+    },
+    {
+      "x": -1,
+      "y": 2,
+      "z": 0,
+      "name": "Empty"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 0,
+      "name": "Empty"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 0,
+      "name": "Empty"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "z": 0,
+      "name": "Empty"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "z": 0,
+      "name": "Empty"
+    },
+    {
+      "x": -3,
+      "y": 2,
       "z": 1,
       "name": "Empty"
     },
@@ -1275,48 +1275,6 @@
       "x": 3,
       "y": 3,
       "z": -2,
-      "name": "Empty"
-    },
-    {
-      "x": -3,
-      "y": 3,
-      "z": -1,
-      "name": "Empty"
-    },
-    {
-      "x": -2,
-      "y": 3,
-      "z": -1,
-      "name": "Empty"
-    },
-    {
-      "x": -1,
-      "y": 3,
-      "z": -1,
-      "name": "Empty"
-    },
-    {
-      "x": 0,
-      "y": 3,
-      "z": -1,
-      "name": "Empty"
-    },
-    {
-      "x": 1,
-      "y": 3,
-      "z": -1,
-      "name": "Empty"
-    },
-    {
-      "x": 2,
-      "y": 3,
-      "z": -1,
-      "name": "Empty"
-    },
-    {
-      "x": 3,
-      "y": 3,
-      "z": -1,
       "name": "Eternia_Station_Board",
       "rotation": 1,
       "filler": 2048
@@ -1324,6 +1282,50 @@
     {
       "x": -3,
       "y": 3,
+      "z": -1,
+      "name": "Empty"
+    },
+    {
+      "x": -2,
+      "y": 3,
+      "z": -1,
+      "name": "Empty"
+    },
+    {
+      "x": -1,
+      "y": 3,
+      "z": -1,
+      "name": "Empty"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": -1,
+      "name": "Empty"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": -1,
+      "name": "Empty"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": -1,
+      "name": "Empty"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": -1,
+      "name": "Eternia_Station_Board",
+      "rotation": 1,
+      "filler": 2080
+    },
+    {
+      "x": -3,
+      "y": 3,
       "z": 0,
       "name": "Empty"
     },
@@ -1361,9 +1363,7 @@
       "x": 3,
       "y": 3,
       "z": 0,
-      "name": "Eternia_Station_Board",
-      "rotation": 1,
-      "filler": 2080
+      "name": "Empty"
     },
     {
       "x": -3,

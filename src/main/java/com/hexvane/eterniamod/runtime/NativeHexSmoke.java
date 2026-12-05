@@ -477,6 +477,14 @@ final class NativeHexSmoke {
                     var refusal = PropPlacementValidator.geometry(world,plot,sign,yaw,pond);
                     if (refusal != null) throw new AssertionError("Fishing Pond placement refused: " + refusal);
                 }).join();
+            var runtime = ProductionRuntime.get();
+            PropWork.world(world, () -> ProductionRuntime.placed(plugin,world,plot,placed,pond,null)).join();
+            var station = runtime.stationsOf(plot.getPlotId()).stream().filter(s -> placed.equals(s.id())).findFirst().orElseThrow();
+            for (int tier = 2; tier <= 8; tier++) {
+                synchronized (station) { station.progress().level = runtime.rules().milestones()[tier - 2]; }
+                if (!PropWork.world(world, () -> runtime.showTier(world,station,MIRA)).join() || station.row.tierShown != tier)
+                    throw new AssertionError("Fishing Pond failed to reach tier " + tier + " at height " + height);
+            }
             var prop = PropWork.world(world, () -> {
                 var ground = snapshots.capture(world,bounds,Set.of(),false,false);
                 var fluids = ground.getArray("fluids");

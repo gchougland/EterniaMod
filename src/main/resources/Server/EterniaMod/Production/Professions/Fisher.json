@@ -302,7 +302,14 @@
   "Station": {
     "Name": "Fishing Pond",
     "Prefabs": [
-      "EterniaMod/Stations/Station_Pond_T1"
+      "EterniaMod/Stations/Station_Pond_T1",
+      "EterniaMod/Stations/Station_Pond_T2",
+      "EterniaMod/Stations/Station_Pond_T3",
+      "EterniaMod/Stations/Station_Pond_T4",
+      "EterniaMod/Stations/Station_Pond_T5",
+      "EterniaMod/Stations/Station_Pond_T6",
+      "EterniaMod/Stations/Station_Pond_T7",
+      "EterniaMod/Stations/Station_Pond_T8"
     ],
     "Radius": 3,
     "Depth": 1,
@@ -315,7 +322,7 @@
     "Board": [
       3.5,
       1,
-      -0.5
+      -1.5
     ],
     "Heap": [
       3.5,
