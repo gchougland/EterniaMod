@@ -129,7 +129,9 @@ public final class HousingInfrastructure {
             Files.move(pending,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
         }finally{Files.deleteIfExists(pending);}
         var previous=worlds.get(name);
-        worlds=Map.copyOf(validated.worlds);revision=validated.revision;loadedHash=hash(bytes);
+        // Reparse the saved plan, but retain other worlds' immutable plans and their spatial indexes.
+        next.put(name,validated.worlds.get(name));
+        worlds=Map.copyOf(next);revision=validated.revision;loadedHash=hash(bytes);
         announceLandChange(name,previous,validated.worlds.get(name));
     }
     /** Tells hex land listeners which street cells a setup change touched (or the whole world for a new grid). */
@@ -163,7 +165,16 @@ public final class HousingInfrastructure {
     private static byte[] hash(byte[] bytes){try{return MessageDigest.getInstance("SHA-256").digest(bytes);}catch(java.security.NoSuchAlgorithmException impossible){throw new IllegalStateException(impossible);}}
     public static void requireAreaId(String id){if(id==null||!id.matches("[a-z][a-z0-9_-]{0,47}"))throw new IllegalArgumentException("Area names use 1–48 lowercase letters, numbers, underscores or hyphens, starting with a letter");}
     private static boolean sameRectangles(List<PlotRect> rectangles,Map<String,Area> areas,AreaKind kind) {
-        var remaining=new ArrayList<>(rectangles);for(var area:areas.values())if(area.kind==kind&&!remaining.remove(area.rect))return false;return remaining.isEmpty();
+        var remaining=new HashMap<PlotRect,Integer>();
+        for(var rect:rectangles) remaining.merge(rect,1,Integer::sum);
+        for(var area:areas.values()) {
+            if(area.kind!=kind) continue;
+            var count=remaining.get(area.rect);
+            if(count==null) return false;
+            if(count==1) remaining.remove(area.rect);
+            else remaining.put(area.rect,count-1);
+        }
+        return remaining.isEmpty();
     }
     public Optional<WorldPlan> world(String name) { return Optional.ofNullable(worlds.get(name)); }
     private record Indexed(WorldPlan plan, AreaIndex index) {}

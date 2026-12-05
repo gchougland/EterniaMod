@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Mining no longer rechecks the whole road layout after staff edit a different world.
+
 - Production stations tell you when you press again before your tool is ready.
 
 - Open Commands in your Collection and run /e c to see your current chat channel.

@@ -10,6 +10,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class HousingInfrastructureTest {
     @TempDir Path temp;
+    @Test void editingHousingKeepsAdventureProtectionIndex() throws Exception {
+        var infrastructure = infrastructure();
+        var road = new PlotRect(12,14,2,3);
+        var wilds = new HousingInfrastructure.WorldPlan("adventure",List.of(road,road),List.of(),null);
+        infrastructure.saveWorld(infrastructure.snapshot().revision(),"wilds",wilds);
+        var index = infrastructure.index("wilds");
+        var housing = infrastructure.world("housing").orElseThrow();
+        infrastructure.saveWorld(infrastructure.snapshot().revision(),"housing",housing.withDescription("Village"));
+        assertSame(index,infrastructure.index("wilds"));
+        assertTrue(infrastructure.protectedColumn("wilds",12,14));
+        assertFalse(infrastructure.protectedColumn("wilds",11,14));
+        assertThrows(IllegalArgumentException.class, () -> new HousingInfrastructure.WorldPlan("adventure",
+            List.of(road,new PlotRect(30,30,1,1)),List.of(),null,false,wilds.areas()));
+    }
     @Test void namedAreaEditsPersistAtomicallyAndStaleReviewsCannotOverwriteThem() throws Exception {
         var infrastructure=infrastructure();var before=infrastructure.snapshot();var plan=before.worlds().get("housing");
         var legacyNames=plan.areas().keySet();assertEquals(2,legacyNames.size());
