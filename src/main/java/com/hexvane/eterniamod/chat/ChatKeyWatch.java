@@ -4,7 +4,9 @@ import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.logger.HytaleLogger;
 import com.hypixel.hytale.protocol.Packet;
+import com.hypixel.hytale.protocol.packets.inventory.SetActiveSlot;
 import com.hypixel.hytale.protocol.packets.player.ClientMovement;
+import com.hypixel.hytale.protocol.packets.player.MouseInteraction;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.command.system.CommandContext;
 import com.hypixel.hytale.server.core.command.system.basecommands.AbstractPlayerCommand;
@@ -37,11 +39,29 @@ final class ChatKeyWatch extends AbstractPlayerCommand {
     private static volatile PacketFilter filter;
 
     /** One player's recording. Touched on the network thread only, after it is published. */
-    private static final class Watch {
+    static final class Watch {
         final long until = System.currentTimeMillis() + MILLIS;
         final Map<String, String> last = new TreeMap<>();
         final Map<String, Integer> packets = new TreeMap<>();
+        Integer lastMouseSlot;
+        int slotReports;
         boolean first = true;
+
+        String slotChange(Packet packet) {
+            if (slotReports >= 24) return null;
+            if (packet instanceof SetActiveSlot selection) {
+                slotReports++;
+                return "SetActiveSlot section " + selection.inventorySectionId + " slot " + selection.activeSlot;
+            }
+            var mouse = (MouseInteraction) packet;
+            boolean changed = lastMouseSlot == null || lastMouseSlot != mouse.activeSlot;
+            lastMouseSlot = mouse.activeSlot;
+            if (!changed && mouse.mouseButton == null) return null;
+            slotReports++;
+            if (mouse.mouseButton != null)
+                return "MouseInteraction slot " + mouse.activeSlot + " button " + mouse.mouseButton.mouseButtonType + " " + mouse.mouseButton.state;
+            return "MouseInteraction slot " + mouse.activeSlot;
+        }
     }
 
     ChatKeyWatch() { super("keys", "eternia_chat.command.help"); }
@@ -52,7 +72,7 @@ final class ChatKeyWatch extends AbstractPlayerCommand {
             if (filter == null) filter = PacketAdapters.registerInbound((PlayerPacketFilter) ChatKeyWatch::see);
         }
         WATCHING.put(player.getUuid(), new Watch());
-        say(player, "Recording for 30 seconds. Press Alt standing still, then flying still, flying forward, falling and swimming. Leave a second between presses.");
+        say(player, "Recording input for 30 seconds. Leave a second between each input you want to compare.");
     }
 
     /** Network thread. Never drops a packet. */
@@ -77,7 +97,11 @@ final class ChatKeyWatch extends AbstractPlayerCommand {
                 else if (!changes.isEmpty()) say(player, String.join(", ", changes));
             } else {
                 String name = packet.getClass().getSimpleName();
-                if (watch.packets.merge(name, 1, Integer::sum) <= 3) say(player, "Packet: " + name);
+                int count = watch.packets.merge(name, 1, Integer::sum);
+                if (packet instanceof MouseInteraction || packet instanceof SetActiveSlot) {
+                    String detail = watch.slotChange(packet);
+                    if (detail != null) say(player, detail);
+                } else if (count <= 3) say(player, "Packet: " + name);
             }
         } catch (RuntimeException | ReflectiveOperationException failure) {
             WATCHING.remove(player.getUuid());
