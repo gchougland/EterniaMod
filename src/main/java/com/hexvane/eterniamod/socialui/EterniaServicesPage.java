@@ -654,7 +654,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if(!allowed(route))return;
         if (route.equals("news_website") || route.equals("news_discord")) {
             boolean discord = route.equals("news_discord");
-            String url = discord ? System.getenv().getOrDefault("ETERNIA_DISCORD_URL", "https://discord.com/channels/1533475578211078314")
+            String url = discord ? com.hexvane.eterniamod.EterniaModPlugin.get().getRuntimeConfig().discordUrl()
                 : "https://eternia-hytale.com";
             playerRef.sendMessage(Message.raw(discord ? "Eternia Discord: " : "Eternia website: ").insert(Message.raw(url).link(url)));
             close();

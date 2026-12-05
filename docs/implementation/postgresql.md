@@ -83,7 +83,10 @@ ETERNIA_DATABASE_URL=jdbc:postgresql://PUBLIC_DATABASE_HOST:PUBLIC_PORT/DATABASE
 ETERNIA_DATABASE_USER=DATABASE_USERNAME
 ETERNIA_DATABASE_PASSWORD=DATABASE_PASSWORD
 ETERNIA_WEBSITE_URL=https://eternia-hytale.com
+ETERNIA_DISCORD_URL=
 ```
+
+Set `ETERNIA_DISCORD_URL` to the community’s public invite so newcomers can join from the Hub town crier. Leaving it blank opens the server for existing members.
 
 Use the game's actual PostgreSQL connection details, then save and start. The placeholders above are not working credentials. When connecting to Railway from another host, take the public host, port and database from `DATABASE_PUBLIC_URL`, omit the embedded `user:password@` portion, and change the scheme to `jdbc:postgresql://`. Put the username and password in their separate settings. Retain any connection options. Configure TLS for the public connection as described in the deployment guidance below.
 

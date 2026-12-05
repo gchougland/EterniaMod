@@ -32,6 +32,7 @@ class ServerSettingsTest {
     @Test void firstStartCreatesEditableTemplateButDoesNotEnableLocalStorage() throws Exception {
         var settings = ServerSettings.load(data, Map.of());
         assertTrue(Files.isRegularFile(file()));
+        assertTrue(Files.readString(file()).contains("ETERNIA_DISCORD_URL="));
         assertEquals("production", settings.get("ETERNIA_MODE"));
         assertFalse(settings.containsKey("ETERNIA_DATABASE_URL"));
         var error = assertThrows(IllegalArgumentException.class, () -> RuntimeConfig.from(settings));
@@ -64,6 +65,20 @@ class ServerSettingsTest {
         assertEquals(contents, Files.readString(file()));
         assertFalse(config.toString().contains(config.databasePassword()));
         assertFalse(config.toString().contains(config.bridgeToken()));
+    }
+
+    @Test void townCrierInviteSupportsExistingFilesAndHostOverrides() throws Exception {
+        String existing = "ETERNIA_MODE=local\n";
+        Files.writeString(file(), existing);
+        assertEquals("https://discord.com/channels/1533475578211078314",
+            RuntimeConfig.from(ServerSettings.load(data, Map.of())).discordUrl());
+        assertEquals(existing, Files.readString(file()));
+
+        Files.writeString(file(), existing + "ETERNIA_DISCORD_URL=https://discord.gg/fromFile\n");
+        assertEquals("https://discord.gg/fromFile",
+            RuntimeConfig.from(ServerSettings.load(data, Map.of("ETERNIA_DISCORD_URL", " "))).discordUrl());
+        assertEquals("https://discord.gg/fromPanel",
+            RuntimeConfig.from(ServerSettings.load(data, Map.of("ETERNIA_DISCORD_URL", "https://discord.gg/fromPanel"))).discordUrl());
     }
 
     @Test void nonblankEnvironmentOverridesFileButEmptyPanelEntriesDoNotMaskIt() throws Exception {

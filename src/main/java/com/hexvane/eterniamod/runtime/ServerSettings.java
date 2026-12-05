@@ -11,7 +11,7 @@ public final class ServerSettings {
     public static final String FILE_NAME = "eternia-server.properties";
     private static final Set<String> KEYS = Set.of(
         "ETERNIA_MODE", "ETERNIA_DATABASE_URL", "ETERNIA_DATABASE_USER", "ETERNIA_DATABASE_PASSWORD",
-        "ETERNIA_WEBSITE_URL", "ETERNIA_BRIDGE_ADDRESS", "ETERNIA_BRIDGE_PORT", "ETERNIA_BRIDGE_TOKEN",
+        "ETERNIA_WEBSITE_URL", "ETERNIA_DISCORD_URL", "ETERNIA_BRIDGE_ADDRESS", "ETERNIA_BRIDGE_PORT", "ETERNIA_BRIDGE_TOKEN",
         "ETERNIA_TEBEX_WEBHOOK_SECRET", "ETERNIA_ALPHA", "ETERNIA_STARTING_CROWNS", "ETERNIA_STARTING_COINS",
         "ETERNIA_BETA_CREATORS", "ETERNIA_BETA_CREATOR_ALLOWANCE", "ETERNIA_BETA_CREATOR_BONUS");
     private static final String TEMPLATE = """
@@ -25,6 +25,8 @@ public final class ServerSettings {
         ETERNIA_DATABASE_USER=
         ETERNIA_DATABASE_PASSWORD=
         ETERNIA_WEBSITE_URL=
+        # Public Discord invitation shared by the Hub town crier.
+        ETERNIA_DISCORD_URL=
 
         # Optional website and Tebex connection. Leave blank until configured.
         ETERNIA_BRIDGE_ADDRESS=
