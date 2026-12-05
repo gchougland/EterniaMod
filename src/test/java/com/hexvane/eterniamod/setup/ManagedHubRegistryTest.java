@@ -16,6 +16,25 @@ class ManagedHubRegistryTest {
     private final UUID builder=UUID.randomUUID();
     private final Pose start=new Pose(12,70,12,0);
 
+    @Test void directionsUseAnAvailableDeskWhenADuplicateIsBeingMoved() throws Exception {
+        var registry = new ManagedHubRegistry(directory);
+        var role = HubNpcIdentity.HOUSING.role();
+        for (var pose : List.of(start,new Pose(80,70,16,0))) {
+            var pending = registry.create(Kind.NPC,"hub",role,pose,builder);
+            registry.complete(pending.id(),pending.revision());
+        }
+        var desks = registry.activeNpcs("hub");
+        var first = desks.getFirst();
+        assertTrue(first.id().compareTo(desks.getLast().id()) < 0);
+        assertEquals(first.pose(),registry.standing("hub",role).orElseThrow());
+        var moving = registry.begin(first.id(),first.revision(),State.MOVING,new Pose(40,70,16,0),builder);
+        var resumed = new ManagedHubRegistry(directory);
+        assertEquals(desks.getLast().pose(),resumed.standing("hub",role).orElseThrow());
+        assertTrue(resumed.standing("housing",role).isEmpty());
+        resumed.complete(moving.id(),moving.revision());
+        assertEquals(moving.pose(),resumed.standing("hub",role).orElseThrow());
+    }
+
     @Test void hubMarkersIncludeOnlyActiveNpcsInTheirOwnWorldAfterRestart() throws Exception {
         var registry=new ManagedHubRegistry(directory);
         var portal=registry.create(Kind.PORTAL,"hub","Eternia_World_Portal",start,builder);

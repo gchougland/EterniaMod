@@ -16,8 +16,9 @@ final class HubTour {
 
     static List<String> route(List<ManagedHubRegistry.Entry> entries) {
         var positions = new HashMap<String, ManagedHubRegistry.Pose>();
-        // The direction arrow resolves duplicate desks of a role by ascending placement id.
-        entries.stream().sorted(Comparator.comparing(ManagedHubRegistry.Entry::id)).forEach(entry ->
+        // Keep pending stops on the itinerary, but use an available desk when a role has duplicates.
+        entries.stream().sorted(Comparator.comparing((ManagedHubRegistry.Entry entry) -> entry.state() != ManagedHubRegistry.State.ACTIVE)
+            .thenComparing(ManagedHubRegistry.Entry::id)).forEach(entry ->
             HubNpcIdentity.forRole(entry.role()).ifPresent(identity ->
                 positions.putIfAbsent(HubDialogue.npcKey(identity), entry.pose())));
         var stops = TutorialService.TOWNSPEOPLE.stream().filter(positions::containsKey).toList();

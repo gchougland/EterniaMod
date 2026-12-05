@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Hub tour directions point to an available desk when staff are moving another NPC with the same role.
+
 - Mining no longer rechecks the whole road layout after staff edit a different world.
 
 - Production stations tell you when you press again before your tool is ready.

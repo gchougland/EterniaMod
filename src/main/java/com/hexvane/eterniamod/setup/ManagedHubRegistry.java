@@ -35,6 +35,9 @@ final class ManagedHubRegistry {
     private volatile Map<UUID,Entry> entries=Map.of();
     private volatile Map<String,List<Entry>> activeNpcs=Map.of();
     List<Entry> activeNpcs(String world){return activeNpcs.getOrDefault(world,List.of());}
+    Optional<Pose> standing(String world,String role) {
+        return activeNpcs(world).stream().filter(entry -> entry.role().equals(role)).findFirst().map(Entry::pose);
+    }
     private volatile Map<String,List<String>> tours = Map.of();
     List<String> tour(String world) {
         return tours.getOrDefault(world, com.hexvane.eterniamod.domain.TutorialService.TOWNSPEOPLE);
@@ -42,6 +45,7 @@ final class ManagedHubRegistry {
     private void publish(Map<UUID,Entry> next){
         entries=Map.copyOf(next);
         activeNpcs=entries.values().stream().filter(e->e.state()==State.ACTIVE && e.kind()==Kind.NPC)
+            .sorted(Comparator.comparing(Entry::id))
             .collect(java.util.stream.Collectors.groupingBy(Entry::world,java.util.stream.Collectors.toUnmodifiableList()));
         tours = entries.values().stream().filter(e -> e.kind() == Kind.NPC && e.live())
             .collect(java.util.stream.Collectors.groupingBy(Entry::world,
