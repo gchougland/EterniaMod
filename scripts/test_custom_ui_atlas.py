@@ -20,11 +20,19 @@ def png(width, height):
 
 
 class Atlas(unittest.TestCase):
-    def audit(self, *packs):
+    def audit(self, *packs, folders=()):
         with tempfile.TemporaryDirectory() as temp:
             args = []
             for i, textures in enumerate(packs):
                 pack = Path(temp) / f"{i}.zip"
+                if i in folders:
+                    pack = Path(temp) / f"pack {i}"
+                    ui = pack / "Common/UI/Custom"
+                    ui.mkdir(parents=True)
+                    for name, size in textures.items():
+                        (ui / (name + ".png")).write_bytes(png(*size))
+                    args.append(pack)
+                    continue
                 with zipfile.ZipFile(pack, "w") as out:
                     for name, size in textures.items():
                         out.writestr("Common/UI/Custom/" + name + ".png", png(*size))
@@ -37,6 +45,13 @@ class Atlas(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("2 textures", result.stdout)
         self.assertIn("8192 x 256", result.stdout)
+
+    def test_loose_hosted_pack_can_overflow_or_override(self):
+        base = {"A": (8190, 8190)}
+        self.assertNotEqual(self.audit(base, {"A": (1, 1)}, {"A": (8190, 8190), "B": (1, 1)}, folders=(2,)).returncode, 0)
+        fixed = self.audit(base, {"B": (1, 1)}, {"A": (1, 1)}, folders=(2,))
+        self.assertEqual(fixed.returncode, 0, fixed.stderr)
+        self.assertIn("2 textures, 18 padded pixels", fixed.stdout)
 
     def test_combined_height_overflow(self):
         result = self.audit({"A": (8190, 8190)}, {"B": (1, 1)})

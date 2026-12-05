@@ -57,8 +57,10 @@ val verifyCustomUiAtlas = tasks.register<Exec>("verifyCustomUiAtlas") {
     val checker = layout.projectDirectory.file("scripts/VerifyCustomUiAtlas.java")
     doFirst {
         val vanilla = atlasVanilla.orNull ?: error("Set -PatlasAssets to the installed Assets.zip.")
-        commandLine(File(System.getProperty("java.home"), "bin/java").absolutePath, checker.asFile.absolutePath,
-            file(vanilla).absolutePath, releaseJar.get().asFile.absolutePath)
+        val hostedPacks = providers.gradleProperty("atlasExtraPacks").orNull.orEmpty()
+            .split(File.pathSeparatorChar).filter { it.isNotBlank() }.map { file(it).absolutePath }
+        commandLine(listOf(File(System.getProperty("java.home"), "bin/java").absolutePath, checker.asFile.absolutePath,
+            file(vanilla).absolutePath, releaseJar.get().asFile.absolutePath) + hostedPacks)
     }
 }
 
@@ -66,7 +68,8 @@ tasks.register("verifyReleaseJar") {
     group = "verification"
     description = "Fails if the release jar accidentally bundles HytaleServer or other blocked packages."
     dependsOn(tasks.jar)
-    if (providers.gradleProperty("atlasAssets").isPresent || atlasVanilla.orNull?.let { file(it).isFile } == true)
+    if (providers.gradleProperty("atlasAssets").isPresent || providers.gradleProperty("atlasExtraPacks").isPresent ||
+        atlasVanilla.orNull?.let { file(it).isFile } == true)
         dependsOn(verifyCustomUiAtlas)
     else logger.lifecycle("verifyReleaseJar: vanilla atlas check unavailable. Supply -PatlasAssets=/path/to/Assets.zip to include it.")
     val releaseJar = tasks.named<Jar>("jar").flatMap { it.archiveFile }

@@ -13,7 +13,7 @@ Builders and admins: see [in-game Hub, housing and NPC setup](docs/implementatio
 .\gradlew.bat runServerLocal
 ```
 
-Release verification checks the Custom UI atlas against the 8192 pixel minimum GPU limit when the standard Windows installation is available. On other installations, pass `-PatlasAssets=/path/to/Assets.zip`. Use `verifyCustomUiAtlas` to require this check explicitly. To include additional hosted packs in the prediction, run `java scripts/VerifyCustomUiAtlas.java Assets.zip EterniaMod.jar OtherPack.zip` with archives in load order. Run `/atlasaudit` on the actual server to confirm its loaded pack set.
+Release verification checks the Custom UI atlas against the 8192 pixel minimum GPU limit when the standard Windows installation is available. On other installations, pass `-PatlasAssets=/path/to/Assets.zip`. Use `verifyCustomUiAtlas` to require this check explicitly. To include hosted packs that load after Eternia, pass their archives or unpacked pack roots in load order with `-PatlasExtraPacks`. Separate paths with a semicolon on Windows or a colon on Linux and quote the entire argument. Run `/atlasaudit` on the actual server to confirm its loaded pack set.
 
 Connect to **`127.0.0.1:5523`** when using `runServerLocal`; plain `localhost` uses the game's default port instead. This task uses normal Hytale authentication, durable local storage in `run-local/`, and never copies test assets back into source. Existing server authentication saved in that directory is reused.
 

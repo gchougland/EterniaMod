@@ -1,4 +1,5 @@
 import java.io.*;
+import java.nio.file.*;
 import java.util.*;
 import java.util.zip.*;
 
@@ -13,18 +14,24 @@ class VerifyCustomUiAtlas {
         Map<String,Texture> paths = new TreeMap<>();
         for (String pack : packs) {
             int count = 0;
-            try (ZipFile zip = new ZipFile(pack)) {
+            Path root = Path.of(pack);
+            if (Files.isDirectory(root)) {
+                Path ui = root.resolve("Common/UI/Custom");
+                if (Files.isDirectory(ui)) {
+                    try (var files = Files.walk(ui)) {
+                        for (var file : files.filter(Files::isRegularFile).filter(p -> p.toString().endsWith(".png")).toList()) {
+                            String path = root.relativize(file).toString().replace(File.separatorChar, '/');
+                            readTexture(paths, pack, path, Files.newInputStream(file));
+                            count++;
+                        }
+                    }
+                }
+            } else try (ZipFile zip = new ZipFile(pack)) {
                 for (ZipEntry e : Collections.list(zip.entries())) {
                     var path = e.getName();
                     if (!path.startsWith("Common/UI/Custom/") || !path.endsWith(".png")) continue;
-                    try (var in = new DataInputStream(zip.getInputStream(e))) {
-                        if (in.readLong() != 0x89504e470d0a1a0aL || in.readInt() != 13 || in.readInt() != 0x49484452)
-                            throw new IOException("Invalid PNG header in " + pack + " at " + path);
-                        int w = in.readInt(), h = in.readInt();
-                        if (w <= 0 || h <= 0) throw new IOException("Invalid dimensions at " + path);
-                        paths.put(path, new Texture(path,w,h));
-                        count++;
-                    }
+                    readTexture(paths, pack, path, zip.getInputStream(e));
+                    count++;
                 }
             }
             if (count == 0 && (pack.equals(packs[0]) || pack.equals(packs[1])))
@@ -52,6 +59,16 @@ class VerifyCustomUiAtlas {
         if (height > LIMIT) {
             textures.stream().sorted(Comparator.comparingLong(Texture::area).reversed()).limit(10).forEach(System.err::println);
             throw new IllegalStateException("Custom UI exceeds minimum GPU limit");
+        }
+    }
+
+    private static void readTexture(Map<String, Texture> paths, String pack, String path, InputStream source) throws IOException {
+        try (var in = new DataInputStream(new BufferedInputStream(source))) {
+            if (in.readLong() != 0x89504e470d0a1a0aL || in.readInt() != 13 || in.readInt() != 0x49484452)
+                throw new IOException("Invalid PNG header in " + pack + " at " + path);
+            int w = in.readInt(), h = in.readInt();
+            if (w <= 0 || h <= 0) throw new IOException("Invalid dimensions at " + path);
+            paths.put(path, new Texture(path,w,h));
         }
     }
 }
