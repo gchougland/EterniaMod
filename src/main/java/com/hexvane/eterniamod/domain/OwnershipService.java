@@ -17,18 +17,22 @@ public final class OwnershipService extends DomainSupport {
     public record Grant(String id,Owner owner,String contentId,Kind kind,long quantity,long available,Instant validUntil,boolean revoked) {}
     public record Reservation(String id,Owner owner,String contentId,long quantity,String state) {}
     public Optional<Reservation> findReservation(String id) { return store.transaction(tx->tx.find("quantity_reservation",id).map(OwnershipService::reservation)); }
-    private final java.util.function.Function<String,List<TransactionalStore.Row>> guildBenefits;
+    private final java.util.function.Function<String,List<TransactionalStore.Row>> groupedGrants;
     OwnershipService(com.hexvane.eterniamod.persistence.BatchedStore s,Clock c,Supplier<UUID> i) {
         super(s,c,i);
-        guildBenefits=s.groupCommittedRows("grant",row -> {
+        groupedGrants=s.groupCommittedRows("grant",row -> {
             String owner = row.value("owner"), content = row.value("content");
+            if (content.startsWith("eternia:prop/")) return owner + "/" + content;
             if (GuildBenefitService.WAYGATE.equals(content)) return owner;
             return content.startsWith("eternia:path/") && owner.startsWith(Owner.Kind.GUILD.name()+":") ? "paths:"+owner : null;
         });
     }
-    public boolean ownsWaygateNow(Owner owner){return guildBenefits.apply(owner.key()).stream().anyMatch(this::usable);}
+    public boolean ownsWaygateNow(Owner owner){return groupedGrants.apply(owner.key()).stream().anyMatch(this::usable);}
+    public boolean ownsPropNow(Owner owner, String content) {
+        return groupedGrants.apply(owner.key() + "/" + content).stream().anyMatch(this::usable);
+    }
     public Set<String> guildPathsNow(UUID guild) {
-        return guildBenefits.apply("paths:"+Owner.guild(guild).key()).stream().filter(this::usable)
+        return groupedGrants.apply("paths:"+Owner.guild(guild).key()).stream().filter(this::usable)
             .map(row -> row.value("content")).collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
     public Grant grant(GrantRequest request) { return store.transaction(tx->grantIn(tx,request)); }

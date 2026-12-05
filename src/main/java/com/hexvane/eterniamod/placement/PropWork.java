@@ -56,22 +56,12 @@ public final class PropWork {
         }
     }
 
-    /** Advisory stock after a committed placement. Each subsequent click still reserves its own copy. */
-    static CompletableFuture<Boolean> hasAnother(EterniaServices services, Owner owner, String prop) {
-        if (VanillaFurniture.includes(prop)) return CompletableFuture.completedFuture(true);
-        if (owner == null) return CompletableFuture.completedFuture(false);
+    /** Advisory only. Each placement checks current ownership and custody before committing. */
+    static boolean hasAnother(EterniaServices services, Owner owner, String prop) {
+        if (VanillaFurniture.includes(prop)) return true;
+        if (owner == null) return false;
         String content = "eternia:prop/" + prop;
-        try {
-            return CompletableFuture.supplyAsync(() -> spareCopy(services,owner,content), workers.get());
-        } catch (RejectedExecutionException full) {
-            return CompletableFuture.failedFuture(full);
-        }
-    }
-
-    static boolean spareCopy(EterniaServices services, Owner owner, String content) {
-        return services.batch(() -> services.ownership().owns(owner,content) ||
-            services.provenance().ownedInstances(owner).stream()
-                .anyMatch(item -> item.contentId().equals(content) && item.state().equals("PACKED")));
+        return services.ownership().ownsPropNow(owner, content) || services.provenance().hasPackedPropNow(owner, content);
     }
 
     /** Hold custody across pickup and replacement when the source inventory is only known on the worker. */

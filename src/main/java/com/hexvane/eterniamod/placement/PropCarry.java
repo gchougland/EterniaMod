@@ -329,15 +329,12 @@ public final class PropCarry {
                 end(ref,store,player);
                 return;
             }
-            PropWork.hasAnother(plugin.getServices(),owner,session.getPropId()).whenCompleteAsync((more,failure) -> {
-                if (!ref.isValid() || PropPlacementSessions.get(player.getUuid()) != session) return;
-                if (failure != null || !Boolean.TRUE.equals(more)) {
-                    end(ref,store,player);
-                    return;
-                }
+            if (PropWork.hasAnother(plugin.getServices(), owner, session.getPropId())) {
                 session.allowRetry();
                 follow(ref,store,player);
-            },session.getWorld());
+            } else {
+                end(ref,store,player);
+            }
         },session.getWorld());
     }
 

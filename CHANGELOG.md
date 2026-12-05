@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- After placing a decoration, you can keep decorating without waiting for another inventory check.
+
 - Entering the Hub no longer triggers an immediate terrain save for each service NPC that loads.
 
 - Player nameplates reappear sooner when someone comes back into view.

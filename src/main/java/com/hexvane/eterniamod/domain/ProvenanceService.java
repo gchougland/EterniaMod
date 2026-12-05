@@ -11,8 +11,15 @@ import static com.hexvane.eterniamod.domain.DomainException.Code.*;
  * a plot's location and never mints grants on pack/restore. Unknown legacy objects require review. */
 public final class ProvenanceService extends DomainSupport {
     public record Instance(UUID id,Owner owner,UUID placedBy,UUID propertyId,String contentId,String sourceReference,Map<String,String> nativeData,String state,long revision,String snapshotRef){public Instance{nativeData=Map.copyOf(nativeData);}}
+    private final java.util.function.Function<String,List<TransactionalStore.Row>> packedProps;
+    public boolean hasPackedPropNow(Owner owner, String content) {
+        return !packedProps.apply(owner.key() + "/" + content).isEmpty();
+    }
     private final BatchedStore batched;
-    ProvenanceService(BatchedStore s,Clock c,Supplier<UUID> i){super(s,c,i);batched=s;waygates=s.groupCommittedRows("placed_instance",r->GuildBenefitService.WAYGATE_PROP.equals(r.value("content"))?r.key():null);}
+    ProvenanceService(BatchedStore s,Clock c,Supplier<UUID> i){super(s,c,i);batched=s;
+        packedProps=s.groupCommittedRows("placed_instance", row -> "PACKED".equals(row.value("state")) && row.value("content").startsWith("eternia:prop/")
+            ? row.value("owner") + "/" + row.value("content") : null);
+        waygates=s.groupCommittedRows("placed_instance",r->GuildBenefitService.WAYGATE_PROP.equals(r.value("content"))?r.key():null);}
     private final java.util.function.Function<String,List<TransactionalStore.Row>> waygates;
     public Optional<Instance> waygateNow(UUID id){return waygates.apply(id.toString()).stream().findFirst().map(ProvenanceService::instance);}
     public long instancesVersion(){return batched.committedVersion("placed_instance");}
