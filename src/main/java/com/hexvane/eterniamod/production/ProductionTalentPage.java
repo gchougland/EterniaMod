@@ -87,7 +87,7 @@ final class ProductionTalentPage extends EterniaInteractiveCustomUIPage<Producti
             int after = held[path] + 1;
             c.set(card + " #TcSet.TextSpans", Message.raw(after >= r.setSize() && held[path] < r.setSize() ? "Completes the " + PATH_NAMES[path] + " set!"
                 : PATH_NAMES[path] + " card " + after + (after <= r.setSize() ? " of " + r.setSize() : "")));
-            c.set(card + " #TcSetNote.TextSpans", Message.raw((path == 1 && runtime.profession(station).bigCatch() ? "Rare finds and their value" : path == 1 && runtime.profession(station).harvest() ? HARVEST_FORTUNE_NOTE : PATH_NOTES[path]) + ". Three cards of one path give a set bonus."));
+            c.set(card + " #TcSetNote.TextSpans", Message.raw((path == 1 && (runtime.profession(station).bigCatch() || runtime.profession(station).timber()) ? "Rare finds and their value" : path == 1 && runtime.profession(station).harvest() ? HARVEST_FORTUNE_NOTE : PATH_NOTES[path]) + ". Three cards of one path give a set bonus."));
             e.addEventBinding(CustomUIEventBindingType.Activating, card + " #TcTake", new EventData().append("Action", "Pick:" + deal.id()), false);
         }
         e.addEventBinding(CustomUIEventBindingType.Activating, "#Close", new EventData().append("Action", "Close"), false);

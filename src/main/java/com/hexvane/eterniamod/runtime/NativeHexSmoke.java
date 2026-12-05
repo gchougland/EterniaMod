@@ -454,6 +454,39 @@ final class NativeHexSmoke {
         });
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_STATION_LIMITS_PASS");
         verifyFishingPonds(plugin, world, manager, plot, sign);
+        verifyLumberYard(plugin, world, manager, plot, sign);
+    }
+
+    private static void verifyLumberYard(EterniaModPlugin plugin, World world,
+            com.hexvane.eterniamod.hub.HubPlotManager manager, HubPlotRecord plot, Vector3i sign) {
+        var yard = plugin.getPropCatalog().get("station_lumberjack");
+        var owner = Owner.player(MIRA);
+        var content = "eternia:prop/station_lumberjack";
+        if (!plugin.getServices().starters().free().contains(content)) throw new AssertionError("Lumber Yard missing from starters");
+        plugin.getServices().ownership().grant(new OwnershipService.GrantRequest("yard-fixture",owner,content,OwnershipService.Kind.QUANTITY,1,null));
+        var yaw = Rotation.Ninety;
+        var origin = yard.resolvePrefabAnchorWorld(sign,yaw);
+        var bounds = new NativeSnapshotStore.Bounds(origin.x-3,origin.y-1,origin.z-3,origin.x+4,origin.y+6,origin.z+4);
+        var snapshots = NativePlacementTransactions.snapshots(plugin);
+        var before = PlotTerraformer.readWhenReady(world, () -> snapshots.capture(world,bounds,Set.of(),false,false));
+        var id = PropPlacementCommit.placeOnPlot(plugin,world,manager,plot,PropWork.world(world,plot::snapshot),MIRA,
+            yard,origin,yaw,PrefabResolveUtil.resolvePrefabBuffer(yard.getPrefabPath()),owner,null,() -> {
+                var refusal = PropPlacementValidator.geometry(world,plot,sign,yaw,yard);
+                if (refusal != null) throw new AssertionError("Lumber Yard placement refused: " + refusal);
+            }).join();
+        PropWork.world(world, () -> ProductionRuntime.placed(plugin,world,plot,id,yard,null)).join();
+        var runtime = ProductionRuntime.get();
+        var station = runtime.stationsOf(plot.getPlotId()).stream().filter(s -> id.equals(s.id())).findFirst().orElseThrow();
+        var prop = PropWork.world(world, () -> {
+            var stump = ChunkSectionBlockUtil.blockType(world,origin);
+            if (!"eternia_production.hint.chop".equals(stump.getInteractionHint())) throw new AssertionError("Missing chopping prompt");
+            if (runtime.work(station) <= 0) throw new AssertionError("Chopping did not pay out");
+            return plot.getProps().stream().filter(p -> id.equals(p.getInstanceId())).findFirst().orElseThrow();
+        });
+        PropPackageCommit.packOnPlot(plugin,world,manager,plot,PropWork.world(world,plot::snapshot),MIRA,prop,() -> {},custody -> false).join();
+        var after = PlotTerraformer.readWhenReady(world, () -> snapshots.capture(world,bounds,Set.of(),false,false));
+        if (!before.equals(after)) throw new AssertionError("Packing the Lumber Yard did not restore its ground");
+        plugin.getLogger().atInfo().log("ETERNIA_LUMBER_PLACE_WORK_PACK_PASS");
     }
 
     private static void verifyFishingPonds(EterniaModPlugin plugin, World world,

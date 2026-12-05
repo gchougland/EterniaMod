@@ -1,0 +1,12 @@
+{
+  "id": "station_lumberjack",
+  "displayName": "Lumber Yard",
+  "prefabPath": "EterniaMod/Stations/Station_Lumber_T1.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None",
+  "category": "generator"
+}

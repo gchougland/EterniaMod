@@ -15,15 +15,11 @@ class ProductionMathTest {
     private static final Profession MINER = Profession.load(ProductionMathTest.class.getClassLoader(), "Miner");
 
     @Test void timberPaysOneFullTreePerMinuteAndPaceShortensTheWait() throws Exception {
-        Profession lumberjack;
-        try (var input = getClass().getResourceAsStream("/" + Profession.resource("Miner"));
-             var reader = new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8)) {
-            var json = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject();
-            json.addProperty("Id", "lumberjack");
-            json.addProperty("QuirkKind", "timber");
-            json.addProperty("CycleSeconds", 60);
-            lumberjack = Profession.parse(new java.io.StringReader(json.toString()));
-        }
+        var lumberjack = new Professions(getClass().getClassLoader()).get("lumberjack");
+        assertEquals("Lumber Yard", lumberjack.station());
+        assertEquals(R.tiers(), lumberjack.goods().size());
+        for (int milestone = 1; milestone <= R.milestones().length; milestone++)
+            assertEquals(3, lumberjack.deal(milestone).size());
         var station = new StationProgress();
         station.profession = lumberjack.id();
         var mods = new Mods();

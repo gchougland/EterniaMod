@@ -1,0 +1,339 @@
+{
+  "Id": "lumberjack",
+  "Name": "Lumberjack",
+  "Unit": "Silver Coins",
+  "CycleSeconds": 60,
+  "Quirk": "Timber. Fell a tree once a minute for six loads of wood. Upgrade your axe to fell trees faster.",
+  "QuirkKind": "timber",
+  "Doing": "Felling trees",
+  "Goods": [
+    {
+      "Name": "Softwood",
+      "Item": "Wood_Fir_Trunk"
+    },
+    {
+      "Name": "Oak",
+      "Item": "Wood_Oak_Trunk"
+    },
+    {
+      "Name": "Birch",
+      "Item": "Wood_Birch_Trunk"
+    },
+    {
+      "Name": "Cedar",
+      "Item": "Wood_Cedar_Trunk"
+    },
+    {
+      "Name": "Redwood",
+      "Item": "Wood_Redwood_Trunk"
+    },
+    {
+      "Name": "Ebony",
+      "Item": "Wood_Burnt_Trunk"
+    },
+    {
+      "Name": "Stormbark",
+      "Item": "Wood_Stormbark_Trunk"
+    },
+    {
+      "Name": "Heartwood",
+      "Item": "Wood_Amber_Trunk"
+    }
+  ],
+  "Tools": [
+    "Felling Axe",
+    "Log Sledge",
+    "Timber Rack",
+    "Resin Tap"
+  ],
+  "ToolItems": [
+    "Tool_Hatchet_Iron",
+    "Wood_Oak_Trunk",
+    "Furniture_Village_Crate",
+    "Tool_Sap_Shunt"
+  ],
+  "UpgradeItems": [
+    "Tool_Hatchet_Wood",
+    "Tool_Hatchet_Crude",
+    "Tool_Hatchet_Copper",
+    "Tool_Hatchet_Iron",
+    "Tool_Hatchet_Thorium",
+    "Tool_Hatchet_Cobalt",
+    "Tool_Hatchet_Adamantite",
+    "Tool_Hatchet_Mithril"
+  ],
+  "Cards": [
+    {
+      "Id": "clean_cut",
+      "Path": "bounty",
+      "Milestone": 1,
+      "Name": "Clean Cut",
+      "Text": "Each tree is worth 30% more.",
+      "Effects": {
+        "output": 1.3
+      }
+    },
+    {
+      "Id": "amber_eye",
+      "Path": "fortune",
+      "Milestone": 1,
+      "Name": "Amber Eye",
+      "Text": "Rare finds turn up 50% more often.",
+      "Effects": {
+        "luck": 1.5
+      }
+    },
+    {
+      "Id": "split_grain",
+      "Path": "vigor",
+      "Milestone": 1,
+      "Name": "Split Grain",
+      "Text": "Chopping by hand earns 50% more.",
+      "Effects": {
+        "hand": 1.5
+      }
+    },
+    {
+      "Id": "stacking_rails",
+      "Path": "bounty",
+      "Milestone": 2,
+      "Name": "Stacking Rails",
+      "Text": "Your stockpile holds 50% more before it fills.",
+      "Effects": {
+        "cap": 1.5
+      }
+    },
+    {
+      "Id": "resin_dealer",
+      "Path": "fortune",
+      "Milestone": 2,
+      "Name": "Resin Dealer",
+      "Text": "Rare finds sell for 50% more.",
+      "Effects": {
+        "rareValue": 1.5
+      }
+    },
+    {
+      "Id": "quick_kerf",
+      "Path": "vigor",
+      "Milestone": 2,
+      "Name": "Quick Kerf",
+      "Text": "Trees take 10% less time.",
+      "Effects": {
+        "pace": 0.9
+      }
+    },
+    {
+      "Id": "long_logs",
+      "Path": "bounty",
+      "Milestone": 3,
+      "Name": "Long Logs",
+      "Text": "Each tree is worth 30% more.",
+      "Effects": {
+        "output": 1.3
+      }
+    },
+    {
+      "Id": "knot_reader",
+      "Path": "fortune",
+      "Milestone": 3,
+      "Name": "Knot Reader",
+      "Text": "Rare finds turn up 50% more often.",
+      "Effects": {
+        "luck": 1.5
+      }
+    },
+    {
+      "Id": "sure_swing",
+      "Path": "vigor",
+      "Milestone": 3,
+      "Name": "Sure Swing",
+      "Text": "Chopping by hand earns 50% more.",
+      "Effects": {
+        "hand": 1.5
+      }
+    },
+    {
+      "Id": "high_stacks",
+      "Path": "bounty",
+      "Milestone": 4,
+      "Name": "High Stacks",
+      "Text": "Your stockpile holds 50% more before it fills.",
+      "Effects": {
+        "cap": 1.5
+      }
+    },
+    {
+      "Id": "burl_merchant",
+      "Path": "fortune",
+      "Milestone": 4,
+      "Name": "Burl Merchant",
+      "Text": "Rare finds sell for 50% more.",
+      "Effects": {
+        "rareValue": 1.5
+      }
+    },
+    {
+      "Id": "crosscut",
+      "Path": "vigor",
+      "Milestone": 4,
+      "Name": "Crosscut",
+      "Text": "Trees take 10% less time.",
+      "Effects": {
+        "pace": 0.9
+      }
+    },
+    {
+      "Id": "straight_grain",
+      "Path": "bounty",
+      "Milestone": 5,
+      "Name": "Straight Grain",
+      "Text": "Each tree is worth 30% more.",
+      "Effects": {
+        "output": 1.3
+      }
+    },
+    {
+      "Id": "forest_lore",
+      "Path": "fortune",
+      "Milestone": 5,
+      "Name": "Forest Lore",
+      "Text": "Rare finds turn up 50% more often.",
+      "Effects": {
+        "luck": 1.5
+      }
+    },
+    {
+      "Id": "wedge_driver",
+      "Path": "vigor",
+      "Milestone": 5,
+      "Name": "Wedge Driver",
+      "Text": "Chopping by hand earns 50% more.",
+      "Effects": {
+        "hand": 1.5
+      }
+    },
+    {
+      "Id": "seasoned_racks",
+      "Path": "bounty",
+      "Milestone": 6,
+      "Name": "Seasoned Racks",
+      "Text": "Your stockpile holds 50% more before it fills.",
+      "Effects": {
+        "cap": 1.5
+      }
+    },
+    {
+      "Id": "fine_resin",
+      "Path": "fortune",
+      "Milestone": 6,
+      "Name": "Fine Resin",
+      "Text": "Rare finds sell for 50% more.",
+      "Effects": {
+        "rareValue": 1.5
+      }
+    },
+    {
+      "Id": "sharp_teeth",
+      "Path": "vigor",
+      "Milestone": 6,
+      "Name": "Sharp Teeth",
+      "Text": "Trees take 10% less time.",
+      "Effects": {
+        "pace": 0.9
+      }
+    },
+    {
+      "Id": "master_sawyer",
+      "Path": "bounty",
+      "Milestone": 7,
+      "Name": "Master Sawyer",
+      "Text": "Each tree is worth 30% more.",
+      "Effects": {
+        "output": 1.3
+      }
+    },
+    {
+      "Id": "old_growth",
+      "Path": "fortune",
+      "Milestone": 7,
+      "Name": "Old Growth",
+      "Text": "Rare finds turn up 50% more often.",
+      "Effects": {
+        "luck": 1.5
+      }
+    },
+    {
+      "Id": "heart_splitter",
+      "Path": "vigor",
+      "Milestone": 7,
+      "Name": "Heart Splitter",
+      "Text": "Chopping by hand earns 50% more.",
+      "Effects": {
+        "hand": 1.5
+      }
+    }
+  ],
+  "Sets": {
+    "bounty": {
+      "cap": 1.5
+    },
+    "fortune": {
+      "luck": 1.5
+    },
+    "vigor": {
+      "firstCollect": 2
+    }
+  },
+  "Finds": [
+    {
+      "Id": "amber_drop",
+      "Name": "Amber Drop",
+      "Item": "Ingredient_Tree_Sap",
+      "Text": "A golden bead of resin with a tiny gnat inside."
+    },
+    {
+      "Id": "ancient_burl",
+      "Name": "Ancient Burl",
+      "Item": "Wood_Spiral_Trunk",
+      "Text": "The rings twist around a knot older than the yard."
+    }
+  ],
+  "Station": {
+    "Name": "Lumber Yard",
+    "Prefabs": [
+      "EterniaMod/Stations/Station_Lumber_T1"
+    ],
+    "Radius": 3,
+    "Depth": 0,
+    "Height": 6,
+    "Collect": [
+      3.5,
+      1,
+      1.5
+    ],
+    "Board": [
+      3.5,
+      1,
+      -1.5
+    ],
+    "Heap": [
+      3.5,
+      1,
+      1.5
+    ],
+    "Lift": [
+      -1.5,
+      0,
+      0.5
+    ],
+    "LiftLow": 0.1,
+    "LiftHigh": 1,
+    "LiftBlock": "Wood_Fir_Trunk",
+    "LiftItem": false,
+    "LiftRope": false,
+    "WorkSound": "SFX_Wood_Break",
+    "HandSound": "SFX_Axe_Iron_Impact",
+    "QuirkSound": "SFX_Discovery_Z2_Short"
+  }
+}

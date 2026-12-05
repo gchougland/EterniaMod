@@ -2,6 +2,7 @@
 
 ## [1.2.5] - Unreleased
 
+- Place a Lumber Yard on a production hex to collect timber or chop wood by hand.
 - Place a Fishing Pond on a production hex to catch fish and discover rare finds.
 
 - Station placement now shows how many of the same type your plot allows and how to free a slot.
