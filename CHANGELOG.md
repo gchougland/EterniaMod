@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Production stations tell you when you press again before your tool is ready.
+
 - Open Commands in your Collection and run /e c to see your current chat channel.
 
 - After placing a decoration, you can keep decorating without waiting for another inventory check.

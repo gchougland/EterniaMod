@@ -3,6 +3,8 @@ package com.hexvane.eterniamod.production;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProductionRushHudTest {
     @Test void leavingAndReturningDuringRushStartsWithAnEmptyTracker() {
@@ -15,6 +17,18 @@ class ProductionRushHudTest {
         assertEquals(-1, returned.rushWidth(1100));
         assertEquals(0, returned.slots.size());
         ProductionHud.forget(player);
+    }
+
+    @Test void earlyStrokesGiveOneHintUntilTheStationIsReadyAndPreserveActiveBanners() {
+        var view = new ProductionHud.View();
+        assertTrue(view.showStrokeWait(1000, 1400));
+        assertEquals(1400, view.bannerUntil);
+        assertFalse(view.showStrokeWait(1100, 1400));
+        assertFalse(view.showStrokeWait(1400, 1400));
+        view.bannerTitle = "GOLDEN MOMENT";
+        view.bannerUntil = 4500;
+        assertFalse(view.showStrokeWait(1500, 2200));
+        assertEquals("GOLDEN MOMENT", view.bannerTitle);
     }
 
     @Test void trackerSendsOnlyChangesVisibleAtItsDisplayWidth() {

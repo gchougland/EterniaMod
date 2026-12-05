@@ -51,6 +51,14 @@ final class ProductionHud extends CustomUIHud {
                 slots, tutorialVisible);
         }
 
+        boolean showStrokeWait(long now, long readyAt) {
+            if (readyAt <= now || bannerUntil > now) return false;
+            bannerTitle = "TOOL RECOVERING";
+            bannerText = "Give it a moment before the next stroke.";
+            bannerUntil = readyAt;
+            return true;
+        }
+
         void worked(Station station, int energyLeft, long now) {
             workedStation = station;
             energy = energyLeft;
@@ -103,6 +111,10 @@ final class ProductionHud extends CustomUIHud {
         v.bannerTitle = title; v.bannerText = text;
         v.bannerUntil = System.currentTimeMillis() + (long) (seconds * 1000);
         push(player);
+    }
+
+    static void waitForStroke(PlayerRef player, long readyAt) {
+        if (view(player.getUuid()).showStrokeWait(System.currentTimeMillis(), readyAt)) push(player);
     }
 
     static void handWork(PlayerRef player, Station station, int energy, String number, String note) {

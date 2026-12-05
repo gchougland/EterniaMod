@@ -75,6 +75,11 @@ final class ProductionActions {
         double goods = runtime.work(s);
         if (goods <= 0) {
             if (runtime.energyLeft(s) == 0) ProductionHud.banner(player, "OUT OF ENERGY", "Recovers 1 energy each minute", 2);
+            else {
+                long readyAt;
+                synchronized (s) { readyAt = s.progress().nextHandAt; }
+                ProductionHud.waitForStroke(player, readyAt);
+            }
             return;
         }
         int usesLeft = runtime.energyLeft(s);
