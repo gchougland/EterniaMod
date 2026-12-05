@@ -10,14 +10,9 @@ import com.hexvane.eterniamod.runtime.WorkerPools;
 import com.hypixel.hytale.server.core.event.events.ShutdownEvent;
 import com.hypixel.hytale.assetstore.AssetPack;
 import com.hypixel.hytale.common.plugin.PluginIdentifier;
-import com.hypixel.hytale.protocol.packets.setup.RequestCommonAssetsRebuild;
-import com.hypixel.hytale.server.core.HytaleServer;
 import com.hypixel.hytale.server.core.asset.AssetModule;
-import com.hypixel.hytale.server.core.asset.AssetPackRegisterEvent;
-import com.hypixel.hytale.server.core.asset.common.CommonAssetModule;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.plugin.JavaPluginInit;
-import com.hypixel.hytale.server.core.universe.Universe;
 import java.nio.file.Path;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -264,17 +259,6 @@ public final class EterniaModPlugin extends JavaPlugin {
         if (pack == null) {
             getLogger().atWarning().log("Asset pack %s not found in AssetModule", packId);
             return;
-        }
-        HytaleServer.get()
-            .getEventBus()
-            .<Void, AssetPackRegisterEvent>dispatchFor(AssetPackRegisterEvent.class)
-            .dispatch(new AssetPackRegisterEvent(pack));
-        CommonAssetModule commonAssets = CommonAssetModule.get();
-        if (commonAssets != null) {
-            commonAssets.loadCommonAssets(pack, System.nanoTime());
-            if (Universe.get().getPlayerCount() > 0) {
-                Universe.get().broadcastPacketNoCache(new RequestCommonAssetsRebuild());
-            }
         }
         var catalogErrors=com.hexvane.eterniamod.catalog.CatalogAssetValidator.validateResolvedPrefabs(buildingCatalog,propCatalog);
         if(!catalogErrors.isEmpty())throw new IllegalStateException("Invalid Eternia catalog assets: "+String.join("; ",catalogErrors));

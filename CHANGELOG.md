@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- The server now loads Eternia's game files once during startup.
+
 - Reconnecting reuses Eternia files your game has already downloaded.
 
 - Sharing your chests with a friend keeps your mailbox and other personal service decorations private.
