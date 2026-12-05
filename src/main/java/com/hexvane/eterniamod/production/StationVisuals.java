@@ -74,6 +74,8 @@ final class StationVisuals {
 
     private static final class Shown {
         Ref<EntityStore> bucket, cart, marker;
+        Ref<EntityStore> trunk, branches, crown;
+        double treeAngle = Double.NaN;
         final List<Ref<EntityStore>> heap = new ArrayList<>();
         /** The rope from the headframe down to the bucket, one piece per block, lowest first. */
         final List<Ref<EntityStore>> rope = new ArrayList<>();
@@ -316,6 +318,11 @@ final class StationVisuals {
         double step = v.movedNanos == 0 ? 0 : Math.min(0.5, (now - v.movedNanos) / 1e9);
         v.movedNanos = now;
         if (v.working) v.clock += step;
+        if (p.timber()) {
+            fellTree(store, s, v, layout, now);
+            cart(store, s, v, layout, now);
+            return;
+        }
         if (p.harvest()) {
             waterCrops(store, s, v, layout, now);
             cart(store, s, v, layout, now);
@@ -359,6 +366,36 @@ final class StationVisuals {
         }
 
         cart(store, s, v, layout, now);
+    }
+
+    /** Swings the tree about the cut at its base just before each timber payout. */
+    private static void fellTree(Store<EntityStore> store, Station s, Shown v, Profession.Layout layout, long now) {
+        double elapsed = v.cycleAt + (v.working ? (now - v.syncNanos) / 1e9 : 0);
+        double fall = Math.clamp(1 - (v.cycle - elapsed) / 1.2, 0, 1);
+        double angle = fall * fall * Math.PI / 2;
+        if (angle == v.treeAngle && v.trunk != null && v.trunk.isValid()
+            && v.branches != null && v.branches.isValid() && v.crown != null && v.crown.isValid()) return;
+        var facing = PrefabRotation.fromRotation(s.yaw);
+        var base = new Vector3d(layout.lift()[0] - 0.5, 0.45, layout.lift()[2] - 0.5);
+        facing.rotate(base);
+        base.add(s.x + 0.5, s.y, s.z + 0.5);
+        var axis = new Vector3d(0, Math.cos(angle), Math.sin(angle));
+        facing.rotate(axis);
+        float yaw = (float) Math.atan2(facing.getX(0, 1), facing.getZ(0, 1));
+        v.trunk = treePart(store, v.trunk, layout.liftBlock(), base, axis, 0.35, 0.85f, yaw, angle);
+        v.branches = treePart(store, v.branches, "Plant_Leaves_Fir", base, axis, 1.4, 1.45f, yaw, angle);
+        v.crown = treePart(store, v.crown, "Plant_Leaves_Fir_Tip", base, axis, 2.35, 1.05f, yaw, angle);
+        v.treeAngle = angle;
+    }
+
+    private static Ref<EntityStore> treePart(Store<EntityStore> store, Ref<EntityStore> ref, String blockId,
+            Vector3d base, Vector3d axis, double height, float scale, float yaw, double angle) {
+        var at = new Vector3d(base).fma(height, axis);
+        var part = move(store, ref, at, () -> block(store, blockId, at, scale, yaw));
+        if (part == null || !part.isValid()) return null;
+        var transform = store.getComponent(part, TransformComponent.getComponentType());
+        if (transform != null) transform.setRotation(new Rotation3f((float) angle, yaw, 0));
+        return part;
     }
 
     private static void waterCrops(Store<EntityStore> store, Station s, Shown v, Profession.Layout layout, long now) {
@@ -538,7 +575,9 @@ final class StationVisuals {
         v.heapCount = -1;
         for (Ref<EntityStore> ref : v.rope) if (ref != null && ref.isValid()) store.removeEntity(ref, RemoveReason.REMOVE);
         v.rope.clear();
-        for (Ref<EntityStore> ref : java.util.Arrays.asList(v.bucket, v.cart, v.marker)) if (ref != null && ref.isValid()) store.removeEntity(ref, RemoveReason.REMOVE);
+        for (Ref<EntityStore> ref : java.util.Arrays.asList(v.bucket, v.cart, v.marker, v.trunk, v.branches, v.crown)) if (ref != null && ref.isValid()) store.removeEntity(ref, RemoveReason.REMOVE);
+        v.trunk = v.branches = v.crown = null;
+        v.treeAngle = Double.NaN;
         v.bucket = v.cart = v.marker = null;
         v.ready = false;
         v.movedNanos = 0;
