@@ -745,14 +745,14 @@
       "x": 0,
       "y": 0,
       "z": 0,
-      "name": "Eternia_Station_Trough",
+      "name": "Eternia_Station_BaitTray",
       "filler": 31
     },
     {
       "x": 1,
       "y": 0,
       "z": 0,
-      "name": "Eternia_Station_Trough"
+      "name": "Eternia_Station_BaitTray"
     },
     {
       "x": 2,

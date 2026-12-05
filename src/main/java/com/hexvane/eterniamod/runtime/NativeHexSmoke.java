@@ -8,6 +8,7 @@ import com.hexvane.eterniamod.hexplots.HexClaimRules;
 import com.hexvane.eterniamod.hexplots.HexCoord;
 import com.hexvane.eterniamod.hexplots.HexLand;
 import com.hexvane.eterniamod.hexplots.PlotCells;
+import com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer;
 import com.hexvane.eterniamod.housing.HousingInfrastructure;
 import com.hexvane.eterniamod.housing.HousingRules;
 import com.hexvane.eterniamod.housing.PlotRect;
@@ -471,7 +472,7 @@ final class NativeHexSmoke {
             if (path.contains("_Shallow") != (height == 1)) throw new AssertionError("Unexpected pond for " + origin);
             var buffer = PrefabResolveUtil.resolvePrefabBuffer(path);
             var bounds = new NativeSnapshotStore.Bounds(origin.x-4,0,origin.z-4,origin.x+5,height+5,origin.z+5);
-            var before = PropWork.world(world, () -> snapshots.capture(world,bounds,Set.of(),false,false));
+            var before = PlotTerraformer.readWhenReady(world, () -> snapshots.capture(world,bounds,Set.of(),false,false));
             var placed = PropPlacementCommit.placeOnPlot(plugin, world, manager, plot, PropWork.world(world, plot::snapshot),
                 MIRA, pond, origin, yaw, buffer, owner, null, () -> {
                     var refusal = PropPlacementValidator.geometry(world,plot,sign,yaw,pond);
@@ -485,7 +486,13 @@ final class NativeHexSmoke {
                 if (!PropWork.world(world, () -> runtime.showTier(world,station,MIRA)).join() || station.row.tierShown != tier)
                     throw new AssertionError("Fishing Pond failed to reach tier " + tier + " at height " + height);
             }
-            var prop = PropWork.world(world, () -> {
+            var prop = PlotTerraformer.readWhenReady(world, () -> {
+                var trayOffset = new Vector3i(1, height == 1 ? 1 : 0, 0);
+                com.hypixel.hytale.server.core.prefab.PrefabRotation.fromRotation(yaw).rotate(trayOffset);
+                var tray = ChunkSectionBlockUtil.blockType(world, trayOffset.add(origin));
+                if (!"eternia_production.hint.fish".equals(tray.getInteractionHint())
+                    || !tray.getInteractions().containsKey(com.hypixel.hytale.protocol.InteractionType.Use))
+                    throw new AssertionError("Fishing bait tray lost its prompt or Use action: " + tray.getId());
                 var ground = snapshots.capture(world,bounds,Set.of(),false,false);
                 var fluids = ground.getArray("fluids");
                 if (fluids.size() != 16 || fluids.stream().anyMatch(cell ->
@@ -495,7 +502,7 @@ final class NativeHexSmoke {
             });
             PropPackageCommit.packOnPlot(plugin,world,manager,plot,PropWork.world(world,plot::snapshot),
                 MIRA,prop,() -> {},custody -> false).join();
-            var restored = PropWork.world(world, () -> snapshots.capture(world,bounds,Set.of(),false,false));
+            var restored = PlotTerraformer.readWhenReady(world, () -> snapshots.capture(world,bounds,Set.of(),false,false));
             if (!before.equals(restored)) throw new AssertionError("Packing did not restore the terrain and fluids for " + path);
         }
         plugin.getLogger().atInfo().log("ETERNIA_FISHING_POND_PLACE_PACK_PASS");

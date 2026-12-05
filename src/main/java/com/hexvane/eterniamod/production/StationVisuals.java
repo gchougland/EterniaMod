@@ -127,7 +127,7 @@ final class StationVisuals {
                 if (type == null) return;
                 switch (type.getId()) {
                     case STOCKPILE -> found[0] = new Vector3i(x, y, z);
-                    case VEIN, TROUGH -> found[1] = new Vector3i(x, y, z);
+                    case VEIN, TROUGH, "Eternia_Station_BaitTray" -> found[1] = new Vector3i(x, y, z);
                     case BOARD -> found[2] = new Vector3i(x, y, z);
                     case "Rail" -> { rail[0] = Math.min(rail[0], x); rail[1] = Math.min(rail[1], z); rail[2] = Math.max(rail[2], x); rail[3] = Math.max(rail[3], z); rail[4] = y; }
                     default -> {}

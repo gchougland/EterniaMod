@@ -23,3 +23,7 @@ items.Eternia_Station_Crop_Chilli.name=Station Chillies
 items.Eternia_Station_Crop_Pumpkin.name=Station Pumpkins
 items.Eternia_Station_Crop.description=Part of a Crop Plot. It grows for the station, not for picking.
 hint.water=Press [{key}] to water the beds
+
+items.Eternia_Station_BaitTray.name=Fishing Bait Tray
+items.Eternia_Station_BaitTray.description=Use the bait tray to fish by hand.
+hint.fish=Press [{key}] to fish

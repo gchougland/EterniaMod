@@ -27,7 +27,7 @@ pond.each([-3, -1, -3], [3, -1, 3], (x, y, z) => {
 
 pond.set(3, 0, -2, 'Eternia_Station_Board', { facing: 'east' });
 pond.set(3, 0, 1, 'Eternia_Station_Stockpile');
-pond.set(1, 0, 0, 'Eternia_Station_Trough');
+pond.set(1, 0, 0, 'Eternia_Station_BaitTray');
 for (const [x, z] of [[-3, -2], [-2, 2], [-1, 3]]) pond.set(x, 0, z, 'Plant_Reeds_Marsh');
 for (const z of [-2, 2]) pond.set(2, 0, z, 'Wood_Softwood_Beam');
 
