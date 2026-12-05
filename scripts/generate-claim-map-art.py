@@ -133,7 +133,9 @@ def loading():
     draw = ImageDraw.Draw(image)
     for d in range(-h, w, 7):
         draw.line([(d, h), (d + h, 0)], fill=(0x22, 0x35, 0x36), width=1)
-    image.save(OUT / 'MapLoading.png')
+    directory = ROOT / 'src/main/resources/Common/EterniaMod/ClaimMap'
+    directory.mkdir(parents=True, exist_ok=True)
+    image.save(directory / 'MapLoading.png')
 
 
 brick(40, 200, 'HexHover')

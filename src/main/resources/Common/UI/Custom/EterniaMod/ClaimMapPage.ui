@@ -38,7 +38,7 @@ $T.@CodexScreen {
   $T.@CodexBody { LayoutMode: Center;
     $T.@CodexPanel #MapPanel { Anchor: (Width: 912, Right: 24); Padding: (Full: 16); LayoutMode: Middle;
       Group #MapStage { Anchor: (Width: @MapWidth, Height: @MapHeight); Background: #1b2a2b;
-        AssetImage #MapImage { Anchor: (Full: 0); AssetPath: ""; FallbackTexturePath: "UI/Custom/EterniaMod/ClaimMap/MapLoading.png"; HitTestVisible: false; }
+        AssetImage #MapImage { Anchor: (Full: 0); AssetPath: "EterniaMod/ClaimMap/MapLoading.png"; HitTestVisible: false; }
         // A scrolling box is the only thing that clips: it keeps marks of cells cut by the map edge inside the map.
         Group #MarksClip { Anchor: (Full: 0); LayoutMode: TopScrolling; ScrollbarStyle: (Spacing: 0, Size: 0); HitTestVisible: false;
         Group #Marks { Anchor: (Height: @MapHeight); HitTestVisible: false;

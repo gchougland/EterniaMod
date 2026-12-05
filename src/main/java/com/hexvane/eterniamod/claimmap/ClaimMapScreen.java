@@ -150,7 +150,8 @@ public final class ClaimMapScreen {
         c.set("#Back.Visible", p.back() != null);
         if (p.back() != null) c.set("#Back.TextSpans", p.back());
         if (p.legendFree() != null) c.set("#LegendFrontageFree.TextSpans", p.legendFree());
-        if (p.picture() != null) c.set("#MapImage.AssetPath", p.picture());
+        if (p.picture() != null) c.set("#MapImage.AssetPath",
+            p.picture().isEmpty() ? "EterniaMod/ClaimMap/MapLoading.png" : p.picture());
         c.set("#MapLoading.Visible", p.loading());
         c.set("#Selected.Visible", p.selected() != null);
         if (p.selected() != null) c.setObject("#Selected.Anchor", markBox(p.selected()));

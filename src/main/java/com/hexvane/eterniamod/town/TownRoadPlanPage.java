@@ -59,7 +59,7 @@ public final class TownRoadPlanPage extends EterniaInteractiveCustomUIPage<TownR
         c.append("EterniaMod/TownRoadPlanPage.ui");
         c.set("#Title.Text", preview.mode() == TownRoadNetwork.Mode.PORTAL ? "Place this portal town?" : "Build these town roads?");
         c.set("#Description.Text", preview.summary());
-        c.set("#Map.AssetPath", picture);
+        if (!picture.isEmpty()) c.set("#Map.AssetPath", picture);
         c.set("#BuildAll.Text", preview.mode() == TownRoadNetwork.Mode.PORTAL ? "Build the town and every road" : "Build every road now");
         c.set("#Grow.Text", preview.mode() == TownRoadNetwork.Mode.PORTAL ? "Build the town, grow the roads" : "Grow as homes are claimed");
         for (String action : new String[] {"BuildAll", "Grow", "Cancel", "Close"})

@@ -25,7 +25,7 @@ $T.@CodexScreen {
     }
     $T.@CodexPanel { FlexWeight: 1; Padding: (Full: 16); LayoutMode: Middle;
       Group #MapStage { Anchor: (Width: @MapSize, Height: @MapSize); Background: #1b2a2b;
-        AssetImage #Map { Anchor: (Full: 0); AssetPath: ""; FallbackTexturePath: "UI/Custom/EterniaMod/ClaimMap/MapLoading.png"; HitTestVisible: false; }
+        AssetImage #Map { Anchor: (Full: 0); AssetPath: "EterniaMod/ClaimMap/MapLoading.png"; HitTestVisible: false; }
       }
     }
   }

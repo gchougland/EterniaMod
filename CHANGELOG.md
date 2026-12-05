@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- The claim map and town road planner now load their background when opened, leaving more room for other menu artwork.
+
 - In Records, servers linked to Aetherhaven show the top towns by treasury gold and crafted goods in storage.
 
 - When a Crop Plot starts working again, its watering can begins upright and tips into a fresh pour.
