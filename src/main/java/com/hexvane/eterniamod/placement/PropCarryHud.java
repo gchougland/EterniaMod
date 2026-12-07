@@ -51,6 +51,19 @@ public final class PropCarryHud extends CustomUIHud {
         hud.refresh(def, session, error);
     }
 
+    static void showSample(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, String name) {
+        var component = store.getComponent(ref, Player.getComponentType());
+        var hud = new PropCarryHud(player);
+        component.getHudManager().addCustomHud(player, hud);
+        var c = new UICommandBuilder();
+        c.set("#Mode.Text", "STORE PREVIEW");
+        c.set("#Name.Text", name);
+        c.set("#Ready.Text", "Aim at the ground to see it at full size.");
+        ToolHudHotkeyRows.appendRow(c, "#ControlRows", 0, ToolKeybindSlot.ABILITY3, Message.raw("Rotate"), player);
+        ToolHudHotkeyRows.appendRow(c, "#ControlRows", 1, ToolKeybindSlot.ABILITY1, Message.raw("End preview"), player);
+        hud.update(false, c);
+    }
+
     static void hide(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store, @Nonnull PlayerRef player) {
         Player p = store.getComponent(ref, Player.getComponentType());
         if (p != null && p.getHudManager().getCustomHud(PropCarry.HUD) != null) {

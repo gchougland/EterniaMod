@@ -48,6 +48,7 @@ $T.@CodexScreen {
             Label #SaleNote { Visible: false; Anchor: (Height: 54, Bottom: 6); Style: (...$T.@DefaultLabelStyle, FontSize: 16, TextColor: $T.@Primary); }
             Label { Anchor: (Height: 70); Text: "Your item is delivered right away. Crowns are separate from the Coins used in player shops."; Style: $T.@MutedStyle; }
           }
+          $T.@SecondaryTextButton #WorldPreview { Visible: false; Anchor: (Height: 44, Bottom: 8); Text: "Preview in world"; }
           Group #PriceSummary { Anchor: (Height: 104, Bottom: 14); Padding: (Full: 16); Background: $T.@JournalInsetSurface; LayoutMode: Left;
             Group { Anchor: (Width: 40, Height: 40, Top: 16, Right: 14); Background: "Icons/crown.png"; }
             Label #SelectedPrice { FlexWeight: 1; Style: (...$T.@DefaultLabelStyle, FontSize: 17, VerticalAlignment: Center); }

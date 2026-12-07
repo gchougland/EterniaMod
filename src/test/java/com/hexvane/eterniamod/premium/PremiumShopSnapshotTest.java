@@ -22,6 +22,19 @@ class PremiumShopSnapshotTest {
         assertEquals(500,before.balance().available(),"A rendered snapshot must stay detached from later transactions");
         assertThrows(UnsupportedOperationException.class,()->retry.snapshot().items().clear());
     }
+    @Test void aShopperCanPreviewAnUnownedPetWithoutAPurchase() {
+        var services = new EterniaServices(new InMemoryStore());
+        var actor = UUID.randomUUID();
+        services.accounts().recordAuthenticatedLogin(actor, "Shopper");
+        var pet = new CollectionService.Definition("eternia:pet/rootling","Rootling",CollectionService.Kind.PET,"","Rootling");
+        services.collection().register(pet);
+        var benefit = new CommerceService.Benefit(pet.id(),OwnershipService.Kind.QUANTITY,1,false);
+        services.premium().register(new PremiumService.Item("eternia:store/rootling",1,"Rootling","A companion.","Companions",100,List.of(benefit)));
+        var snapshot = PremiumShopSnapshot.load(services,actor);
+        assertEquals(Map.of(pet.id(),pet), snapshot.definitions());
+        assertTrue(snapshot.ownedContent().isEmpty());
+        assertTrue(services.premium().orders(actor).isEmpty());
+    }
     @Test void decorationRemainsOwnedAfterItsOriginalCopyIsPlaced(){
         var services=new EterniaServices(new InMemoryStore());UUID actor=UUID.randomUUID();services.accounts().recordAuthenticatedLogin(actor,"Collector");
         var unlock=new PremiumService.Item("eternia:store/test_title",1,"Test title","A title.","Titles",100,List.of(new CommerceService.Benefit("eternia:title/test",OwnershipService.Kind.UNLOCK,1,false)));

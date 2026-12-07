@@ -44,6 +44,7 @@ public final class PropCarry {
 
     /** Per player preview state; touched on the world thread only, read by the tick for throttling. */
     static final class View {
+        @Nullable ShopHologram shop;
         volatile boolean pending;
         volatile long last;
         boolean shown;
@@ -62,6 +63,55 @@ public final class PropCarry {
         return carried != null && BOX.equals(carried.getBlockTypeKey());
     }
 
+    /** A store sample has a carry view but never enters either placement session registry. */
+    public static boolean preview(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, String path, String name) {
+        UUID actor = player.getUuid();
+        if (store.getComponent(ref, CarriedBlock.getComponentType()) != null || PropWork.pending(actor)
+            || PropPlacementSessions.get(actor) != null || BuildingPlacementSessions.get(actor) != null) return false;
+        var sample = new ShopHologram(path);
+        if (!sample.load()) return false;
+        var view = new View();
+        view.shop = sample;
+        VIEWS.put(actor, view);
+        store.addComponent(ref, CarriedBlock.getComponentType(), new CarriedBlock(BOX, null, null));
+        store.getComponent(ref, Player.getComponentType()).getPageManager().setPage(ref, store, Page.None);
+        PropCarryHud.showSample(ref, store, player, name);
+        follow(ref, store, player);
+        return true;
+    }
+
+    private static final class ShopHologram {
+        final String path;
+        int rotation;
+        Vector3i origin;
+        BuildingPlacementClientPrefabPreview.Payload payload;
+
+        ShopHologram(String path) { this.path = path; }
+
+        boolean load() {
+            payload = BuildingPlacementClientPrefabPreview.loadPayload(path, rotation);
+            origin = null;
+            return payload != null;
+        }
+
+        void follow(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
+            Aim aim = aim(ref, store);
+            if (aim == null) {
+                if (origin != null) BuildingPlacementClientPrefabPreview.hide(player);
+                origin = null;
+            } else if (!aim.floor().equals(origin)) {
+                BuildingPlacementClientPrefabPreview.writeShow(player,
+                    BuildingPlacementClientPrefabPreview.previewPacket(aim.floor(), origin == null ? payload : null));
+                origin = new Vector3i(aim.floor());
+            }
+        }
+    }
+
+    static boolean shopPreview(UUID actor) {
+        var view = VIEWS.get(actor);
+        return view != null && view.shop != null;
+    }
+
     /** Starts carrying the session's prop. Call on the world thread, outside a system tick. */
     public static boolean start(
         @Nonnull Ref<EntityStore> ref,
@@ -70,6 +120,7 @@ public final class PropCarry {
         @Nonnull PropPlacementSession session
     ) {
         CarriedBlock carried = store.getComponent(ref, CarriedBlock.getComponentType());
+        if (shopPreview(player.getUuid())) return false;
         if (carried != null && !BOX.equals(carried.getBlockTypeKey())) {
             player.sendMessage(Message.translation("eterniamod_common.eterniamod.common.carryHandsFull"));
             return false;
@@ -106,7 +157,7 @@ public final class PropCarry {
         view.last = now;
         store.getExternalData().getWorld().execute(() -> {
             view.pending = false;
-            if (ref.isValid()) follow(ref, store, player);
+            if (ref.isValid() && VIEWS.get(player.getUuid()) == view) follow(ref, store, player);
         });
     }
 
@@ -117,10 +168,16 @@ public final class PropCarry {
 
     /** Moves the hologram under the crosshair and refreshes the outline and hints. */
     static void follow(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store, @Nonnull PlayerRef player) {
+        var view = VIEWS.get(player.getUuid());
+        if (view != null && view.shop != null) {
+            if (carrying(ref, store)) view.shop.follow(ref, store, player);
+            else stop(ref, store, player);
+            return;
+        }
         if (PropWork.pending(player.getUuid())) return;
         PropPlacementSession session = PropPlacementSessions.get(player.getUuid());
         if (session == null || session.getWorld() != store.getExternalData().getWorld()) {
-            stop(ref, store, player);
+            end(ref, store, player);
             return;
         }
         if (!carrying(ref, store)) {
@@ -296,6 +353,13 @@ public final class PropCarry {
 
     /** Rotate key: a quarter turn, keeping the prop under the crosshair. */
     public static void rotate(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store, @Nonnull PlayerRef player) {
+        var view = VIEWS.get(player.getUuid());
+        if (view != null && view.shop != null) {
+            view.shop.rotation = (view.shop.rotation + 1) % 4;
+            if (view.shop.load()) follow(ref, store, player);
+            else end(ref, store, player);
+            return;
+        }
         PropPlacementSession session = PropPlacementSessions.get(player.getUuid());
         if (session == null) {
             stop(ref, store, player);
@@ -307,6 +371,7 @@ public final class PropCarry {
 
     /** Place key: places the prop when the spot is allowed, otherwise says why and keeps carrying. */
     public static void place(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store, @Nonnull PlayerRef player) {
+        if (shopPreview(player.getUuid())) return;
         PropPlacementSession session = PropPlacementSessions.get(player.getUuid());
         EterniaModPlugin plugin = EterniaModPlugin.get();
         if (session == null || plugin == null) {
@@ -354,7 +419,12 @@ public final class PropCarry {
 
     /** Clears the session and everything drawn for it, leaving any carried block alone. */
     static void stop(@Nullable Ref<EntityStore> ref, @Nullable Store<EntityStore> store, @Nonnull PlayerRef player) {
-        VIEWS.remove(player.getUuid());
+        View view = VIEWS.remove(player.getUuid());
+        if (view != null && view.shop != null) {
+            BuildingPlacementClientPrefabPreview.hide(player);
+            if (ref != null && store != null && ref.isValid()) PropCarryHud.hide(ref, store, player);
+            return;
+        }
         if (store != null) PropCarryGhost.clear(store.getExternalData().getWorld(), player.getUuid());
         PropPlacementOpenHelper.cancelActive(player, player.getUuid());
         if (ref != null && store != null && ref.isValid()) PropCarryHud.hide(ref, store, player);

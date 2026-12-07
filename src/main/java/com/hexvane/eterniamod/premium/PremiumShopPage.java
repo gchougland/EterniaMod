@@ -31,6 +31,20 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
     private long generation;
     private boolean busy,initial=true;
     private PremiumService.Item selected;
+    private com.hypixel.hytale.protocol.Model entityModel;
+
+    private com.hypixel.hytale.protocol.Model modelFor(PremiumService.Item item) {
+        var definitions=item.benefits().stream().map(b->snapshot.definitions().get(b.contentId())).toList();
+        if(definitions.isEmpty() || definitions.stream().anyMatch(Objects::isNull))return null;
+        var first=definitions.getFirst();
+        if(definitions.size()==1 && (first.kind()==CollectionService.Kind.PET || first.kind()==CollectionService.Kind.MOUNT)){
+            var asset=com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset.getAssetMap().getAsset(first.assetId());
+            return asset==null?null:com.hypixel.hytale.server.core.asset.type.model.config.Model.createUnitScaleModel(asset).toPacket();
+        }
+        if(definitions.stream().allMatch(d->d.kind()==CollectionService.Kind.WEARABLE))
+            return com.hexvane.eterniamod.collections.CustomWearables.preview(definitions.stream().map(CollectionService.Definition::assetId).toList());
+        return null;
+    }
 
     private static final int CARDS_PER_ROW=3;
     private static String imageId(PremiumService.Item item){return item.bundlePrices().isEmpty()?item.benefits().getFirst().contentId():item.id();}
@@ -73,11 +87,15 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
                 c.set(s+" #Price.Text",String.format(Locale.US,"%,d",snapshot.quote(item).price()));boolean owned=snapshot.owned().contains(item.id());
                 long savings=owned?0:snapshot.savings(item);
                 c.set(s+" #SaleBadge.Text",owned?"":savings>0?"Save "+savings:!item.bundlePrices().isEmpty()?"Bundle":SeasonSaleText.badge(snapshot.sale(item),snapshot.at()));
-                c.set(s+" #Review.Text",owned?"Owned":"View");c.set(s+" #Review.Disabled",busy);bind(e,s+" #Review","Select:"+n);
+                c.set(s+" #Review.Text",owned?"Owned":com.hexvane.eterniamod.ui.PrefabCardPreview.supports(imageId(item)) || item.benefits().stream().allMatch(b->snapshot.definitions().containsKey(b.contentId()))?"View":"Details");c.set(s+" #Review.Disabled",busy);bind(e,s+" #Review","Select:"+n);
             }
         }else{
             String content=imageId(selected);
-            boolean model=com.hexvane.eterniamod.ui.PrefabCardPreview.supports(content);
+            boolean prefab=com.hexvane.eterniamod.ui.PrefabCardPreview.supports(content);
+            entityModel=modelFor(selected);
+            boolean model=prefab || entityModel!=null;
+            c.set("#WorldPreview.Visible",prefab);
+            if(prefab && !busy) bind(e,"#WorldPreview","WorldPreview");
             com.hexvane.eterniamod.ui.ContentImages.shopPreview(c,content,model);
             c.set("#PrefabPreview.Visible",model);
             c.set("#PreviewHint.Visible",model);
@@ -110,7 +128,7 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
     }
     private final com.hexvane.eterniamod.ui.PrefabCardPreview preview;
     /** Every rebuild recreates the viewer, so the open item's model follows each rebuild; no item clears it. */
-    @Override protected void rebuild(){super.rebuild();if(isDismissed())return;var item=selected;preview.show(item==null?null:imageId(item));}
+    @Override protected void rebuild(){super.rebuild();if(isDismissed())return;var item=selected;preview.show(item==null?null:imageId(item),item==null?null:entityModel);}
     @Override public void onDismiss(Ref<EntityStore> ref,Store<EntityStore> store){preview.clear();super.onDismiss(ref,store);}
     private void bind(UIEventBuilder events,String selector,String action){String token=generation+":"+routes.size();routes.put(token,action);var event=new EventData().append("Action",token);
         if(action.equals("Search"))event.append("@Search","#SearchText.Value");
@@ -139,6 +157,11 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
             }else if(action.startsWith("Select:")&&selected==null){
                 int index=Integer.parseInt(action.substring(7));if(index>=0&&index<visible.size()){selected=visible.get(index);confirmNotice=null;requestId=snapshot.owned().contains(selected.id())?null:UUID.randomUUID().toString();}
             }else if(action.equals("Back")){selected=null;requestId=null;confirmNotice=null;}
+            else if(action.equals("WorldPreview") && selected!=null){
+                String path=com.hexvane.eterniamod.ui.PrefabCardPreview.prefabPath(imageId(selected));
+                if(path!=null && com.hexvane.eterniamod.placement.PropCarry.preview(ref,store,playerRef,path,selected.name()))return;
+                confirmNotice="Could not start the preview. Put away any active tool and try again.";
+            }
             else if(action.equals("Purchase")&&selected!=null&&requestId!=null){
                 var reviewed=selected;var quote=snapshot.quote(reviewed);String receipt=requestId;
                 work(ref,store,()->{

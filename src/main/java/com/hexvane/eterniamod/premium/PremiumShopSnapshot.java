@@ -6,9 +6,9 @@ import java.util.*;
 
 /** Detached catalog data. Loading and checkout are called only by the service-menu worker.
  * {@code sales} holds the sale status of season items (keyed by item ID) as of {@code at}. */
-public record PremiumShopSnapshot(PremiumService.Balance balance,List<PremiumService.Item> items,Set<String> owned,Map<String,SeasonService.SaleStatus> sales,Instant at,Set<String> ownedContent) {
-    public PremiumShopSnapshot {ownedContent=Set.copyOf(ownedContent);owned=Set.copyOf(owned);sales=Map.copyOf(sales);at=at==null?Instant.now():at;items=ordered(items,owned,sales);}
-    public PremiumShopSnapshot(PremiumService.Balance balance,List<PremiumService.Item> items,Set<String> owned){this(balance,items,owned,Map.of(),null,Set.of());}
+public record PremiumShopSnapshot(PremiumService.Balance balance,List<PremiumService.Item> items,Set<String> owned,Map<String,SeasonService.SaleStatus> sales,Instant at,Set<String> ownedContent,Map<String,CollectionService.Definition> definitions) {
+    public PremiumShopSnapshot {definitions=Map.copyOf(definitions);ownedContent=Set.copyOf(ownedContent);owned=Set.copyOf(owned);sales=Map.copyOf(sales);at=at==null?Instant.now():at;items=ordered(items,owned,sales);}
+    public PremiumShopSnapshot(PremiumService.Balance balance,List<PremiumService.Item> items,Set<String> owned){this(balance,items,owned,Map.of(),null,Set.of(),Map.of());}
     private record CacheKey(UUID actor) {}
     public static PremiumShopSnapshot empty(){return new PremiumShopSnapshot(new PremiumService.Balance(0,0),List.of(),Set.of());}
     public static PremiumShopSnapshot load(EterniaServices services,UUID actor){
@@ -18,7 +18,14 @@ public record PremiumShopSnapshot(PremiumService.Balance balance,List<PremiumSer
         var premium=services.premium();var items=premium.listed();var content=services.ownership().ownedContent(Owner.player(actor));
         var owned=new HashSet<String>();for(var item:items)if(PremiumService.owned(item,content::contains))owned.add(item.id());
         Instant now=services.seasons().now();
-        return new PremiumShopSnapshot(premium.balance(actor),items,owned,premium.sales(items,now),now,content);
+        var previewIds = new HashSet<String>();
+        for (var item : items) for (var benefit : item.benefits()) {
+            String id = benefit.contentId();
+            if (id.startsWith("eternia:pet/") || id.startsWith("eternia:mount/") || id.startsWith("eternia:wearable/"))
+                previewIds.add(id);
+        }
+        var definitions = services.collection().definitions(previewIds);
+        return new PremiumShopSnapshot(premium.balance(actor),items,owned,premium.sales(items,now),now,content,definitions);
     }
     public PremiumService.Quote quote(PremiumService.Item item){return PremiumService.quote(item,ownedContent);}
     /** Compare only currently listed, individually purchasable unlocks for pieces still needed. */

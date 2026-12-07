@@ -91,6 +91,13 @@ public final class BuildingPlacementClientPrefabPreview {
             && prefabPathKey.equals(session.getClientPrefabPreviewPathKey())) {
             return cached;
         }
+        Payload payload = loadPayload(prefabPathKey, steps);
+        if (payload != null) session.setClientPrefabPreviewCache(prefabPathKey, steps, payload);
+        return payload;
+    }
+
+    @Nullable
+    static Payload loadPayload(String prefabPathKey, int steps) {
         Path resolved = PrefabResolveUtil.resolvePrefabPath(prefabPathKey);
         if (resolved == null) {
             LOGGER.atWarning().log("Building placement prefab not found: %s", prefabPathKey);
@@ -132,7 +139,6 @@ public final class BuildingPlacementClientPrefabPreview {
                 editor.fluidsChange,
                 editor.entityChanges
             );
-        session.setClientPrefabPreviewCache(prefabPathKey, steps, payload);
         int blockCount = payload.blocksChange() != null ? payload.blocksChange().length : 0;
         LOGGER.atInfo().log(
             "Building placement prefab payload ready: %s blocks=%d anchor=(%d,%d,%d)",
@@ -156,7 +162,7 @@ public final class BuildingPlacementClientPrefabPreview {
         return packet;
     }
 
-    private static void writeShow(PlayerRef playerRef, ShowTriggerVolumePastePrefabPreview packet) {
+    static void writeShow(PlayerRef playerRef, ShowTriggerVolumePastePrefabPreview packet) {
         applyTintFromPlayerPosition(playerRef, packet);
         playerRef.getPacketHandler().write(packet);
     }

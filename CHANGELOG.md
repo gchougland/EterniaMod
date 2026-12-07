@@ -2,6 +2,8 @@
 
 ## [1.2.5] - Unreleased
 
+- Preview houses and decorations at full size before buying. Turn and zoom in on pets, mounts and custom clothing in the Crown Store.
+
 - The claim map and town road planner now load their background when opened, leaving more room for other menu artwork.
 
 - In Records, servers linked to Aetherhaven show the top towns by treasury gold and crafted goods in storage.

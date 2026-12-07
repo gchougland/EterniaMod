@@ -78,8 +78,12 @@ public final class PrefabCardPreview {
 
     /** Shows the content after the page has been (re)built, or clears the viewer when it has no prefab. World thread. */
     public void show(@Nullable String contentId) {
+        show(contentId, null);
+    }
+
+    public void show(@Nullable String contentId, @Nullable com.hypixel.hytale.protocol.Model entity) {
         long mine = ++serial;
-        if (!supports(contentId)) { clear(); return; }
+        if (entity == null && !supports(contentId)) { clear(); return; }
         Ref<EntityStore> ref = player.getReference();
         if (ref == null || !ref.isValid()) return;
         Store<EntityStore> store = ref.getStore();
@@ -90,7 +94,8 @@ public final class PrefabCardPreview {
                     world.execute(() -> {
                         if (mine != serial || !ref.isValid()) return;
                         spoof(store, ref);
-                        send(contentId);
+                        if (entity == null) send(contentId);
+                        else sendEntity(entity);
                         shown = contentId;
                     });
                 } catch (RuntimeException stopping) { /* The world is shutting down; nothing to show. */ }
@@ -126,6 +131,18 @@ public final class PrefabCardPreview {
         if (entities == null) return null;
         for (ClipboardEntityChange entity : entities) entity.y -= ENTITY_DROP;
         return entities;
+    }
+
+    private void sendEntity(com.hypixel.hytale.protocol.Model model) {
+        var entity = new ClipboardEntityChange();
+        entity.model = model;
+        entity.scale = 1f;
+        var packet = new BuilderToolPrefabPreview();
+        packet.entityChanges = new ClipboardEntityChange[]{entity};
+        packet.tilt = TILT;
+        packet.spinSpeed = SPIN_SPEED;
+        packet.previewScale = MAX_SIZE;
+        player.getPacketHandler().write(packet);
     }
 
     private void send(String contentId) {

@@ -22,6 +22,14 @@ public final class CollectionService extends DomainSupport {
             tx.save("collection_definition",definition.id,old.get().revision(),data);
         }return null;});}
     public List<Definition> definitions(){return store.transaction(tx->tx.scan("collection_definition").stream().map(CollectionService::definition).toList());}
+    public Map<String,Definition> definitions(Set<String> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return store.transaction(tx -> {
+            var definitions = new HashMap<String,Definition>();
+            tx.findAll("collection_definition", ids).forEach((id,row) -> definitions.put(id,definition(row)));
+            return Map.copyOf(definitions);
+        });
+    }
     public Selection selection(UUID actor){return store.transaction(tx->{
         var fields = new TreeMap<>(tx.find("collection_selection",actor.toString()).map(TransactionalStore.Row::fields).orElse(Map.of()));
         if (PlaytestService.HERALD_TITLE.equals(fields.get("prefix")) && !ownership.approvedCreator(tx, actor)) fields.remove("prefix");

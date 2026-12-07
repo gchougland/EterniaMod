@@ -72,7 +72,7 @@ public final class PropCarrySystems {
         public void onComponentAdded(@Nonnull Ref<EntityStore> ref, @Nonnull DeathComponent death, @Nonnull Store<EntityStore> store, @Nonnull CommandBuffer<EntityStore> commands) {
             PlayerRef player = store.getComponent(ref, PlayerRef.getComponentType());
             if(player!=null) com.hexvane.eterniamod.customization.GroundBrush.onDeath(player,store.getExternalData().getWorld());
-            if (player == null || PropPlacementSessions.get(player.getUuid()) == null) return;
+            if (player == null || (PropPlacementSessions.get(player.getUuid()) == null && !PropCarry.shopPreview(player.getUuid()))) return;
             store.getExternalData().getWorld().execute(() -> PropCarry.end(ref, store, player));
         }
     }

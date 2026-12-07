@@ -10,7 +10,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.*;
 
 /** Wardrobe meshes ride the player model. Inventory and equipment updates are entirely native. */
-final class CustomWearables {
+public final class CustomWearables {
     static final String ITEM="Eternia_Prowl_Shirt";
     private record Part(String mesh, String texture, List<String> covered) {
         ModelAttachment attachment(){return new ModelAttachment(mesh+".blockymodel",texture,null,null);}
@@ -25,6 +25,12 @@ final class CustomWearables {
         "Eternia_Eclipse_Court_Trousers",part("Eclipse_Court_Trousers","pants","overpants"),
         "Eternia_Dawnfire_Diadem",part("Dawnfire_Diadem","head_accessory"),
         "Eternia_Starweaver_Hat",part("Starweaver_Hat","head_accessory"));
+    public static com.hypixel.hytale.protocol.Model preview(List<String> assets){
+        if(assets.isEmpty() || !assets.stream().allMatch(CustomWearables::custom))return null;
+        var asset=com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset.getAssetMap().getAsset("Player");
+        return asset==null?null:attach(Model.createUnitScaleModel(asset).toPacket(),assets);
+    }
+
     static boolean custom(String id){return PARTS.containsKey(id);}
     static List<String> covered(String id){return custom(id)?PARTS.get(id).covered():List.of();}
     static List<String> selected(Collection<String> assets){return assets.stream().filter(CustomWearables::custom).distinct().sorted().toList();}
