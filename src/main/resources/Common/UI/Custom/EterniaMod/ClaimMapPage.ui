@@ -188,11 +188,7 @@ $T.@CodexScreen {
       Label #PurchaseQuestion { FlexWeight: 1; Style: $T.@DefaultLabelStyle; }
       Group { LayoutMode: Left; Anchor: (Height: 48);
         $T.@TextButton #Pay { FlexWeight: 1; Anchor: (Right: 8); Text: "Confirm"; }
-        TextButton #Decline { FlexWeight: 1; Text: "Decline"; Style: TextButtonStyle(
-          Default: (Background: #803d42, LabelStyle: (FontSize: 16, TextColor: #ffffff, HorizontalAlignment: Center, VerticalAlignment: Center)),
-          Hovered: (Background: #a04b50, LabelStyle: (FontSize: 16, TextColor: #ffffff, HorizontalAlignment: Center, VerticalAlignment: Center)),
-          Pressed: (Background: #663036, LabelStyle: (FontSize: 16, TextColor: #ffffff, HorizontalAlignment: Center, VerticalAlignment: Center))
-        ); }
+        $T.@CancelTextButton #Decline { FlexWeight: 1; Text: "Decline"; }
       }
     }
   }

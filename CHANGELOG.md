@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- The Decline button on the claim map now matches the other purchase controls.
+
 ### Crown Store
 
 - Three new houses are available. Nightshade Manor costs 500 Crowns. Kweebec House and The Anchor's Slumber cost 1,000 Crowns each.
