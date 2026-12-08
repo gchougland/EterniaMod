@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- The Anchor’s Slumber no longer places a grass border. Open ground around houses can be painted where the house has left the land untouched.
+
 - Use Smooth terrain in Materials to soften bumps and fill dips on your plot.
 
 - Use /e land friends to let a friend claim an adjacent adventure hexagon.

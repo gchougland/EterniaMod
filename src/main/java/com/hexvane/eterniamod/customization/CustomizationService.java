@@ -80,6 +80,59 @@ public final class CustomizationService implements AutoCloseable {
             throw new IllegalStateException("Move the brush away from your house, paths and decorations.");
     }
 
+    private record HouseSurfaceKey(SnapshotFiles.Saved before, SnapshotFiles.Saved after, String catalog, int x, int z, int turn) {}
+    private final Map<HouseSurfaceKey,List<PlotRect>> houseSurfaces = new LinkedHashMap<>();
+
+    private List<PlotRect> houseSurface(HubPlotRecord plot, ProvenanceService.Instance instance) throws IOException {
+        var building = plot.getBuilding();
+        var before = pointer(instance.nativeData(), "before");
+        var after = pointer(instance.nativeData(), "after");
+        var key = new HouseSurfaceKey(before, after, building.getBuildingId(), building.getAnchorX(), building.getAnchorZ(), building.resolveRotationYaw().ordinal());
+        synchronized (houseSurfaces) {
+            var cached = houseSurfaces.get(key);
+            if (cached != null) return cached;
+        }
+        var saved = snapshots().load(after);
+        var box = saved.bounds();
+        var def = plugin.getBuildingCatalog().get(building.getBuildingId());
+        var prefab = def == null ? null : PrefabResolveUtil.resolvePrefabBuffer(def.getPrefabPath());
+        if (prefab == null) return List.of(new PlotRect(box.minX(),box.minZ(),box.maxX()-box.minX(),box.maxZ()-box.minZ()));
+        var occupied = new TreeMap<Integer,TreeSet<Integer>>();
+        java.util.function.BiConsumer<Integer,Integer> protect = (x,z) -> occupied.computeIfAbsent(z,k -> new TreeSet<>()).add(x);
+        prefab.forEach(IPrefabBuffer.iterateAllColumns(),(x,y,z,id,h,s,r,f,t,fluid,level) -> {
+            if (id != 0 || f != 0 || fluid > 0) protect.accept(building.getAnchorX()+x,building.getAnchorZ()+z);
+        },(x,z,entities,t) -> { if (entities != null && entities.length > 0) protect.accept(building.getAnchorX()+x,building.getAnchorZ()+z); },
+            null,new PrefabBufferCall(new FastRandom(),PrefabRotation.fromRotation(building.resolveRotationYaw())));
+        // Packed and older houses can contain edits absent from today's prefab. Keep every column pickup will restore.
+        var original = snapshots().load(before).document();
+        for (String group : List.of("blocks","fluids")) {
+            var old = CellEdits.index(original,group);
+            var placed = CellEdits.index(saved.document(),group);
+            var keys = new HashSet<>(old.keySet());
+            keys.addAll(placed.keySet());
+            for (String cell : keys) {
+                if (Objects.equals(old.get(cell),placed.get(cell))) continue;
+                var data = placed.getOrDefault(cell,old.get(cell));
+                protect.accept(box.minX()+data.getInt32("x").getValue(),box.minZ()+data.getInt32("z").getValue());
+            }
+        }
+        var rows = new ArrayList<PlotRect>();
+        occupied.forEach((z,xs) -> {
+            int first=xs.first(), last=first;
+            for (int x : xs) {
+                if (x > last+1) { rows.add(new PlotRect(first,z,last-first+1,1)); first=x; }
+                last=x;
+            }
+            rows.add(new PlotRect(first,z,last-first+1,1));
+        });
+        var result=List.copyOf(rows);
+        synchronized (houseSurfaces) {
+            if(houseSurfaces.size()>=128) houseSurfaces.remove(houseSurfaces.keySet().iterator().next());
+            houseSurfaces.put(key,result);
+        }
+        return result;
+    }
+
     private List<PlotRect> brushStructures(HubPlotRecord plot)throws IOException {
         var protectedAreas=new ArrayList<PlotRect>();
         var instances=plugin.getServices().provenance().instances(plot.getPlotId());
@@ -89,6 +142,10 @@ public final class CustomizationService implements AutoCloseable {
             if(!placed.state().equals("PLACED")) continue;
             verified.add(placed.id());
             house |= "HOUSE".equals(placed.nativeData().get("kind"));
+            if (plot.hasBuilding() && "HOUSE".equals(placed.nativeData().get("kind"))) {
+                protectedAreas.addAll(houseSurface(plot,placed));
+                continue;
+            }
             var file=pointer(placed.nativeData(),"after");
             NativeSnapshotStore.Bounds box;
             synchronized(brushBounds) { box=brushBounds.get(file); }
