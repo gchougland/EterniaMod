@@ -10,20 +10,22 @@ final class BrushHud extends CustomUIHud {
     private final String title;
     private final boolean terrain;
     private final boolean mowing;
+    private final boolean smooth;
     private int width = 1;
 
-    BrushHud(PlayerRef player, CustomizationCatalog.PathStyle material, boolean mowing) {
+    BrushHud(PlayerRef player, CustomizationCatalog.PathStyle material, boolean mowing, boolean smooth) {
         super(player, ID, 0);
         this.mowing = mowing;
-        terrain = material == null && !mowing;
-        title = terrain ? "Shape ground" : mowing ? "Cut grass" : "Paint " + material.name();
+        this.smooth = smooth;
+        terrain = material == null && !mowing && !smooth;
+        title = smooth ? "Smooth terrain" : terrain ? "Shape ground" : mowing ? "Cut grass" : "Paint " + material.name();
     }
 
     @Override protected void build(UICommandBuilder commands) {
         commands.append("EterniaMod/GroundBrushHud.ui");
         commands.set("#Title.Text", title);
         commands.set("#Size.Text", sizeLabel());
-        commands.set("#Left.Text", terrain ? "Left drag to raise" : mowing ? "Left drag to cut grass" : "Left drag to paint");
+        commands.set("#Left.Text", smooth ? "Left drag to smooth" : terrain ? "Left drag to raise" : mowing ? "Left drag to cut grass" : "Left drag to paint");
         commands.set("#Right.Text", terrain ? "Right drag to lower" : "Right click to finish");
         commands.set("#Finish.Visible", terrain);
     }

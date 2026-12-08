@@ -483,6 +483,10 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         return Row.card("Terrain brush", "Raise or lower the ground from above", "Shape ground", "home_terrain", "Eternia_Ground_Brush");
     }
 
+    private static Row smoothBrush() {
+        return Row.card("Smooth terrain", "Soften bumps and fill small dips", "Smooth ground", "home_smooth", "Eternia_Ground_Brush");
+    }
+
     private static Row grassCutter() {
         return Row.card("Cut grass", "Trim grass blades on your plot", "Cut grass", "home_cut_grass", "Eternia_Ground_Brush");
     }
@@ -494,6 +498,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var owned = services.ownership().ownedContent(owner);
         rows.add(grassCutter());
         rows.add(terrainBrush());
+        rows.add(smoothBrush());
         for (var palette : service.catalog().palettes()) if (owned.contains("eternia:palette/" + palette.id()))
             rows.add(Row.card(palette.name(), "Changes your house's stone and wood", "Preview", "home_palette:" + palette.id(), "eternia:palette/" + palette.id()));
         for (var path : service.catalog().paths()) if (owned.contains("eternia:path/" + path.id()))
@@ -515,6 +520,10 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         }
         if (action.equals("home_path")) {
             com.hexvane.eterniamod.customization.CustomizationMenus.path(plugin, ref, store, playerRef, parts[1]);
+            return;
+        }
+        if (action.equals("home_smooth")) {
+            com.hexvane.eterniamod.customization.CustomizationMenus.smooth(plugin,ref,store,playerRef);
             return;
         }
         if (action.equals("home_cut_grass")) {
@@ -1076,7 +1085,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var grants = services.ownership().grants(owner);
         if (Set.of("", "houses", "modules", "decorations", "materials", "upgrades").contains(input.mode)) {
             List<Row> rows = new ArrayList<>();
-            if(input.mode.equals("materials")) { rows.add(terrainBrush()); rows.add(grassCutter()); }
+            if(input.mode.equals("materials")) { rows.add(terrainBrush()); rows.add(smoothBrush()); rows.add(grassCutter()); }
             if(input.mode.equals("decorations")) rows.addAll(furnitureFolders());
             var props = com.hexvane.eterniamod.EterniaModPlugin.get().getPropCatalog();
             for (var item : com.hexvane.eterniamod.ui.CollectionInventory.summarize(grants,services.provenance().ownedInstances(owner),Instant.now())) {
@@ -1102,7 +1111,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 rows.removeIf(row -> switch (input.focus) {
                     case "paint" -> !row.route.startsWith("home_path:");
                     case "palettes" -> !row.route.startsWith("home_palette:");
-                    case "tools" -> !(row.route.equals("home_terrain") || row.route.equals("home_cut_grass"));
+                    case "tools" -> !(row.route.equals("home_terrain") || row.route.equals("home_smooth") || row.route.equals("home_cut_grass"));
                     default -> false;
                 });
                 return new View("Your materials", "Select a filter again to show all materials.",

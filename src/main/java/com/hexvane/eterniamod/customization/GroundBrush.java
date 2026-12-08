@@ -55,6 +55,7 @@ public final class GroundBrush {
     private final PlayerRef player;
     private final CustomizationCatalog.PathStyle material;
     private final boolean cutGrass;
+    private final boolean smooth;
     private int width = 1;
     private static com.hypixel.hytale.server.core.io.adapter.PacketFilter inputFilter;
     private MouseButtonType held;
@@ -62,8 +63,8 @@ public final class GroundBrush {
     private volatile boolean finishing;
     private Vector3i lastTarget;
 
-    private GroundBrush(World world,UUID plot,PlayerRef player,CustomizationCatalog.PathStyle material,boolean cutGrass) {
-        this.cutGrass=cutGrass; this.world=world; this.plot=plot; this.player=player; this.material=material;
+    private GroundBrush(World world,UUID plot,PlayerRef player,CustomizationCatalog.PathStyle material,boolean cutGrass,boolean smooth) {
+        this.smooth=smooth; this.cutGrass=cutGrass; this.world=world; this.plot=plot; this.player=player; this.material=material;
     }
 
     static void register(EterniaModPlugin plugin) {
@@ -86,7 +87,7 @@ public final class GroundBrush {
             event.setCancelled(true);
             brush.aim(event.getTargetBlock());
             var button=event.getMouseButton();
-            if((brush.material!=null || brush.cutGrass) && button.mouseButtonType==MouseButtonType.Right) {
+            if((brush.material!=null || brush.cutGrass || brush.smooth) && button.mouseButtonType==MouseButtonType.Right) {
                 if(button.state==MouseButtonState.Released) brush.finish();
                 return;
             }
@@ -131,7 +132,7 @@ public final class GroundBrush {
     }
 
     static void start(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,HubPlotRecord plot,CustomizationCatalog.PathStyle material) {
-        start(ref,store,player,plot,material,false);
+        start(ref,store,player,plot,material,false,false);
     }
     static boolean filterItemClicks(SyncInteractionChains chains,java.util.function.Consumer<SyncInteractionChain> cancel) {
         if(chains.updates==null || chains.updates.length==0) return false;
@@ -153,7 +154,7 @@ public final class GroundBrush {
             || type==InteractionType.Ability1 || type==InteractionType.Ability2
             || type==InteractionType.Ability3 || type==InteractionType.Ability4;
     }
-    static void start(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,HubPlotRecord plot,CustomizationCatalog.PathStyle material,boolean cutGrass) {
+    static void start(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,HubPlotRecord plot,CustomizationCatalog.PathStyle material,boolean cutGrass,boolean smooth) {
         var pos=store.getComponent(ref,TransformComponent.getComponentType()).getPosition();
         if(!plot.containsColumn((int)Math.floor(pos.x),(int)Math.floor(pos.z))) {
             player.sendMessage(Message.raw("Stand on your plot to use the brush.")); return;
@@ -164,13 +165,13 @@ public final class GroundBrush {
         }
         var component=store.getComponent(ref,Player.getComponentType());
         component.getPageManager().setPage(ref,store,Page.None);
-        var brush=new GroundBrush(store.getExternalData().getWorld(),plot.getPlotId(),player,material,cutGrass);
+        var brush=new GroundBrush(store.getExternalData().getWorld(),plot.getPlotId(),player,material,cutGrass,smooth);
         store.addComponent(ref,CarriedBlock.getComponentType(),new CarriedBlock(TOOL,null,null));
         active.put(player.getUuid(),brush);
-        brush.hud=new BrushHud(player,material,cutGrass);
+        brush.hud=new BrushHud(player,material,cutGrass,smooth);
         component.getHudManager().addCustomHud(player,brush.hud);
         BuildingPlacementCameraUtil.applyBirdsEye(player,24,pos.x,pos.y,pos.z,pos.x,pos.y,pos.z);
-        player.sendMessage(Message.raw("Scroll to resize the brush, or middle click to cycle sizes. " + (cutGrass
+        player.sendMessage(Message.raw("Scroll to resize the brush, or middle click to cycle sizes. " + (smooth ? "Drag over uneven ground to smooth it. Right click to finish." : cutGrass
             ? "Drag to trim grass blades. Right click to finish." : material==null
             ? "Click or drag on the ground. Left raises it, right lowers it. Press your first ability key (Q by default) to finish."
             : "Click or drag to paint "+material.name()+". Right click to finish.")));
@@ -308,9 +309,34 @@ public final class GroundBrush {
         for(int x=target.x-r;x<=target.x+r;x++) for(int z=target.z-r;z<=target.z+r;z++) {
             if(!insideBrush(width,x-target.x,z-target.z)) continue;
             if(queue.size()>=512 || stroke.size()>=4096) return;
+            boolean raise = held == MouseButtonType.Left;
+            if (smooth) {
+                int height = naturalHeight(x, groundY, z);
+                if (height < 0) continue;
+                int sum = 0, count = 0;
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                    if (dx == 0 && dz == 0) continue;
+                    int nearby = naturalHeight(x + dx, height, z + dz);
+                    if (nearby >= 0) { sum += nearby; count++; }
+                }
+                if (count == 0) continue;
+                int wanted = Math.round((float)sum / count);
+                if (wanted == height) continue;
+                raise = wanted > height;
+            }
             if(!stroke.add(((long)x<<32)|Integer.toUnsignedLong(z))) continue;
-            queue.add(new Dab(x,groundY,z,held==MouseButtonType.Left));
+            queue.add(new Dab(x,groundY,z,raise));
         }
+    }
+
+    private int naturalHeight(int x, int near, int z) {
+        for (int y = Math.min(near + 2, com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MAX_Y - 3); y >= Math.max(1, near - 2); y--) {
+            var block = ChunkSectionBlockUtil.blockType(world,x,y,z);
+            if (block == null) return -1;
+            if (block == com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType.EMPTY || TerraformBlocks.isKeptGrass(block.getId())) continue;
+            return TerraformBlocks.isGround(block.getId()) && !TerraformBlocks.isTilled(block.getId()) ? y : -1;
+        }
+        return -1;
     }
 
     static boolean insideBrush(int width,int dx,int dz) {
