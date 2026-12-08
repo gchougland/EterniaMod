@@ -157,6 +157,15 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             bind(events,"#SearchClear","collection_search_clear");
             if (!collectionSearch.isEmpty() && !petMenu()) {
                 String query = collectionSearch.toLowerCase(Locale.ROOT);
+                if (mode.equals("decorations") && !VanillaFurniture.sets().containsKey(focus)) {
+                    var matches = new ArrayList<>(rows);
+                    VanillaFurniture.sets().forEach((set,pieces) -> {
+                        for (var piece : pieces) if (piece.displayName().toLowerCase(Locale.ROOT).contains(query))
+                            matches.add(Row.card(piece.displayName(), UiPresentation.friendlyId(set), "Place",
+                                "home_place_prop:p:"+piece.id(), piece.block()));
+                    });
+                    rows = matches;
+                }
                 rows = rows.stream().filter(row -> !row.contentId.isEmpty() && (!titleList() || row.goal.equals("title"))
                     && row.text.toLowerCase(Locale.ROOT).contains(query)).toList();
                 if (rows.isEmpty()) rows = List.of(Row.info("No items match your search in this category."));

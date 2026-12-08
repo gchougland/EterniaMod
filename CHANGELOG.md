@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- Searching Decorations also finds individual pieces inside furniture and tree sets.
+
 - House palettes show the block they apply.
 
 - The mailbox, market stall and other shortcut decorations show their block icons in Collection.
