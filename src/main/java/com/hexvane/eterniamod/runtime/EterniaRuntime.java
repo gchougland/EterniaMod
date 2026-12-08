@@ -89,7 +89,7 @@ public final class EterniaRuntime implements AutoCloseable {
         return account;
     }
     private void grantGroundMaterials(Owner owner) {
-        services.ownership().grantAll(java.util.List.of("cobblestone","grass","dirt","sand","gravel").stream()
+        services.ownership().grantAll(java.util.List.of("cobblestone","grass","dirt","sand","gravel","cut_stone").stream()
             .map(id -> starterGrant(owner,"eternia:path/" + id,OwnershipService.Kind.UNLOCK)).toList());
     }
     private void grant(Owner owner,String content,OwnershipService.Kind kind) {

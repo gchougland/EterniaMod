@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- Use the Cut Stone palette to paint your ground or preview a masonry finish on your log cabin.
+
 - House placement problems appear in red inside the placement menu.
 
 - Filter Materials by ground paint, house palettes, or brushes and tools.

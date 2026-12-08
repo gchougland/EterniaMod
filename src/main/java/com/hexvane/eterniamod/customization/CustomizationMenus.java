@@ -68,7 +68,17 @@ public final class CustomizationMenus {
     /** Previews palette {@code id} on the plot the player stands on. */
     public static void palette(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,String id) {
         var service=CustomizationBootstrap.service();var plot=standing(plugin,ref,store,player);if(service==null||plot==null)return;
-        service.catalog().palettes().stream().filter(p->p.id().equals(id)).findFirst().ifPresent(palette->previewPalette(service,plot.getPlotId(),palette,ref,store,player));
+        service.catalog().palettes().stream().filter(p->p.id().equals(id)).findFirst().ifPresent(palette -> {
+            var paint = service.catalog().paths().stream().filter(style -> style.id().equals(id)).findFirst();
+            if (paint.isEmpty()) {
+                previewPalette(service, plot.getPlotId(), palette, ref, store, player);
+                return;
+            }
+            ChoicePage.open(ref, store, player, palette.name(), "Choose where to use this material.", java.util.List.of(
+                new ChoicePage.Choice("Paint your plot", "Paint ground", (r,s) -> path(plugin,r,s,player,id)),
+                new ChoicePage.Choice("Change your " + palette.houseId().replace('_',' ') + " finish", "Preview house",
+                    (r,s) -> previewPalette(service,plot.getPlotId(),palette,r,s,player))));
+        });
     }
     /** Opens the ground brush with the selected paving material. */
     public static void path(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,String id) {
