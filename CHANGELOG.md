@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- House palettes show the block they apply.
+
 - The mailbox, market stall and other shortcut decorations show their block icons in Collection.
 
 - Pinned quests and their page number sit above the weapon ability controls.

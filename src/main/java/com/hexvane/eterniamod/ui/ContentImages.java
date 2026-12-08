@@ -83,6 +83,16 @@ public final class ContentImages {
             };
             if(shortcut!=null) id=shortcut;
         }
+        if(id!=null && id.startsWith("eternia:palette/")) {
+            var service=com.hexvane.eterniamod.customization.CustomizationBootstrap.service();
+            if(service!=null) {
+                String style=id.substring("eternia:palette/".length());
+                for(var palette:service.catalog().palettes()) if(palette.id().equals(style)) {
+                    id=palette.blocks().values().stream().sorted().findFirst().orElse(id);
+                    break;
+                }
+            }
+        }
         boolean item=id!=null&&!id.isBlank()&&!id.startsWith("eternia:")&&com.hypixel.hytale.server.core.asset.type.item.config.Item.getAssetMap().getAsset(id)!=null;
         show(c,selector+" #RowImage",item?"":id,false);c.set(selector+" #RowItem.Visible",item);
         if(item)c.set(selector+" #RowItem.ItemId",id);
