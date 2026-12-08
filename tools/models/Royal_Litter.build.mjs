@@ -363,7 +363,7 @@ const AnimationSets = {};
 for (const [clip, keys] of Object.entries(SETS)) for (const k of keys) AnimationSets[k] = anim(clip, { ...(clip === 'Idle' ? {} : { BlendingDuration: 0.15 }), ...(ONCE.has(k) ? { Looping: false } : {}) });
 write(path.join(OUT, 'Server/Models/Eternia', `${ASSET}.json`), json({
   Model: `${DIR}/Model.blockymodel`,
-  Texture: `${DIR}/Texture.png`,
+  Texture: `${DIR}/Texture_Painted.png`, // approved by Gibson 2026-12-08; Texture.png is the guide
   EyeHeight: 2.5,
   // Horse sized, so the mount moves like one; the bearers and pole ends are drawn outside it.
   HitBox: { Max: { X: 0.45, Y: 2.8, Z: 0.45 }, Min: { X: -0.45, Y: 0, Z: -0.45 } },

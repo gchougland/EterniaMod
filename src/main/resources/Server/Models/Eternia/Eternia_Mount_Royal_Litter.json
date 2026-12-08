@@ -1,6 +1,6 @@
 {
   "Model": "NPC/Eternia/Mounts/Royal_Litter/Model.blockymodel",
-  "Texture": "NPC/Eternia/Mounts/Royal_Litter/Texture.png",
+  "Texture": "NPC/Eternia/Mounts/Royal_Litter/Texture_Painted.png",
   "EyeHeight": 2.5,
   "HitBox": {
     "Max": {
