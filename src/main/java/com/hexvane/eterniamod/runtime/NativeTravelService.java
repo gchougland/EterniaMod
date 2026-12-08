@@ -236,7 +236,7 @@ public final class NativeTravelService {
     public Set<String> housingWorlds() {
         var worlds = new HashSet<String>();
         plugin.getInfrastructure().worlds().forEach((name, plan) -> {
-            if (plan.role().equals("housing")) worlds.add(name);
+            if (plan.supportsHousing()) worlds.add(name);
         });
         return Set.copyOf(worlds);
     }
