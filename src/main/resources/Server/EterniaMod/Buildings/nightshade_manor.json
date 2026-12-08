@@ -1,0 +1,17 @@
+{
+  "id": "nightshade_manor",
+  "displayName": "Nightshade Manor",
+  "prefabPath": "EterniaMod/Houses/Nightshade_Manor_House.prefab.json",
+  "plotAnchorOffset": [
+    13,
+    0,
+    14
+  ],
+  "spawnLocalPos": [
+    0,
+    2,
+    0
+  ],
+  "rotationYaw": "None",
+  "housingKind": "personal"
+}

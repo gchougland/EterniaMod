@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.6] - Unreleased
+
+### Crown Store
+
+- Three new houses are available. Nightshade Manor costs 500 Crowns. Kweebec House and The Anchor's Slumber cost 1,000 Crowns each.
+
 ## [1.2.5] - Unreleased
 
 ### Crown Store, ranks and collections

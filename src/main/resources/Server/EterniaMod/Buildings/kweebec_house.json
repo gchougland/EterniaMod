@@ -1,0 +1,17 @@
+{
+  "id": "kweebec_house",
+  "displayName": "Kweebec House",
+  "prefabPath": "EterniaMod/Houses/Kweebec_House.prefab.json",
+  "plotAnchorOffset": [
+    14,
+    0,
+    16
+  ],
+  "spawnLocalPos": [
+    0,
+    1,
+    0
+  ],
+  "rotationYaw": "None",
+  "housingKind": "personal"
+}

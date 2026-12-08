@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/kweebec_house",
+  "revision": 1,
+  "name": "Kweebec House",
+  "description": "A house shaped like a smiling Kweebec, with little flowers growing in its leafy crown.",
+  "category": "Housing",
+  "price": 1000,
+  "benefits": [
+    {
+      "contentId": "eternia:house/kweebec_house",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

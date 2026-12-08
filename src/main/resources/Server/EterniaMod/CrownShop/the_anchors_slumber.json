@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/the_anchors_slumber",
+  "revision": 1,
+  "name": "The Anchor's Slumber",
+  "description": "Make your home aboard a timber airship with a long red roof.",
+  "category": "Housing",
+  "price": 1000,
+  "benefits": [
+    {
+      "contentId": "eternia:house/the_anchors_slumber",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

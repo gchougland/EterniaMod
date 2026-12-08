@@ -1,0 +1,17 @@
+{
+  "id": "the_anchors_slumber",
+  "displayName": "The Anchor's Slumber",
+  "prefabPath": "EterniaMod/Houses/The_Anchors_Slumber.prefab.json",
+  "plotAnchorOffset": [
+    14,
+    0,
+    7
+  ],
+  "spawnLocalPos": [
+    0,
+    2,
+    0
+  ],
+  "rotationYaw": "None",
+  "housingKind": "personal"
+}

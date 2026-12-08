@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/nightshade_manor",
+  "revision": 1,
+  "name": "Nightshade Manor",
+  "description": "A tall stone manor with a steep darkwood roof.",
+  "category": "Housing",
+  "price": 500,
+  "benefits": [
+    {
+      "contentId": "eternia:house/nightshade_manor",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}
