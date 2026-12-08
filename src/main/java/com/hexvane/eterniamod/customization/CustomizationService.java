@@ -257,7 +257,8 @@ public final class CustomizationService implements AutoCloseable {
         for(var entry:surfaces.entrySet()) {
             String name=entry.getValue();String replacement=palette.blocks().get(name);
             var current=expectedCells.get(entry.getKey());if(current==null||current.containsKey("components")||current.getInt32("filler",new BsonInt32(0)).getValue()!=0)throw new IllegalStateException("Palette surfaces must be simple blocks");
-            simpleBlock(name);simpleBlock(replacement);int x=bounds.minX()+current.getInt32("x").getValue(),z=bounds.minZ()+current.getInt32("z").getValue();
+            checkPaletteBlocks(name, replacement);
+            int x=bounds.minX()+current.getInt32("x").getValue(),z=bounds.minZ()+current.getInt32("z").getValue();
             if(!clearOfEdges(plot,x,z,roads)||plugin.getInfrastructure().protectedColumn(world.getName(),x,z))throw new IllegalStateException("A palette surface crosses protected setbacks");
             var changed=current.clone();changed.put("name",new BsonString(replacement));if(!CellEdits.sameCell(current,changed))mask.add(changed);
         }
@@ -455,6 +456,17 @@ public final class CustomizationService implements AutoCloseable {
         return HousingRules.structure(rect(plot),new PlotRect(x,z,1,1),roads).valid();
     }
     private static PlotRect rect(HubPlotRecord plot){var p=plot.getFootprint();return new PlotRect(p.getMinX(),p.getMinZ(),p.getMaxX()-p.getMinX()+1,p.getMaxZ()-p.getMinZ()+1);}
+    private static void checkPaletteBlocks(String from, String to) {
+        var assets = BlockType.getAssetMap();
+        var original = assets.getAsset(from);
+        var replacement = assets.getAsset(to);
+        if (original != null && replacement != null && from.endsWith("_Stairs") && to.endsWith("_Stairs")
+                && original.getBlockEntity() == null && replacement.getBlockEntity() == null
+                && original.getCustomModel() != null && original.getCustomModel().equals(replacement.getCustomModel())
+                && Objects.equals(original.getHitboxType(), replacement.getHitboxType())) return;
+        simpleBlock(from);
+        simpleBlock(to);
+    }
     private static void simpleBlock(String id){var block=BlockType.getAssetMap().getAsset(id);if(block==null||!block.isCubeDrawType()||block.getBlockEntity()!=null)throw new IllegalStateException("Customization requires a valid plain cube block: "+id);}
     /**
      * Before a plot is packed, the stretch of its path that runs outside the plot (across the road hexagon to the road) is

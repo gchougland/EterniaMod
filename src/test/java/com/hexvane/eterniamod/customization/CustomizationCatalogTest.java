@@ -9,9 +9,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class CustomizationCatalogTest {
     @TempDir Path temp;
     @Test void manifestsAndLocalOverrideValidateThroughRecordConstructors()throws Exception {
-        var shipped=new CustomizationCatalog(temp);assertEquals("cut_stone",shipped.palettes().getFirst().id());assertEquals("cobblestone",shipped.paths().getFirst().id());
+        var shipped=new CustomizationCatalog(temp);assertEquals(Set.of("cut_stone","red_masonry","light_planks","birch_beams","lightwood_roof"),shipped.palettes().stream().map(CustomizationCatalog.Palette::id).collect(java.util.stream.Collectors.toSet()));assertEquals("cobblestone",shipped.paths().getFirst().id());
         Files.writeString(temp.resolve("Palettes/custom.json"),"{\"id\":\"cut_stone\",\"name\":\"Local\",\"houseId\":\"hub_house\",\"blocks\":{\"Rock_Stone_Cobble\":\"Rock_Stone_Brick\"}}");
-        assertEquals("Local",new CustomizationCatalog(temp).palettes().getFirst().name());
+        assertEquals("Local",new CustomizationCatalog(temp).palettes().stream().filter(palette -> palette.id().equals("cut_stone")).findFirst().orElseThrow().name());
         Files.copy(temp.resolve("Palettes/custom.json"),temp.resolve("Palettes/duplicate.json"));
         assertThrows(IllegalStateException.class,()->new CustomizationCatalog(temp));
     }

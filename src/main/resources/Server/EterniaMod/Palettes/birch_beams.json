@@ -1,0 +1,8 @@
+{
+  "id": "birch_beams",
+  "name": "Birch beams",
+  "houseId": "log_cabin",
+  "blocks": {
+    "Wood_Beech_Trunk_Full": "Wood_Birch_Trunk_Full"
+  }
+}

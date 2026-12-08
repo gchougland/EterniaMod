@@ -1,0 +1,8 @@
+{
+  "id": "red_masonry",
+  "name": "Red masonry",
+  "houseId": "log_cabin",
+  "blocks": {
+    "Rock_Stone_Cobble": "Rock_Sandstone_Red_Brick"
+  }
+}

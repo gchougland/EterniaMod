@@ -73,7 +73,8 @@ public final class EterniaRuntime implements AutoCloseable {
         grant(owner,"eternia:prop/qa_mailbox",OwnershipService.Kind.QUANTITY);
         // And a Crown Store Kiosk, free like the mailbox; the Crown Store itself is also a Journal tab.
         grant(owner,"eternia:prop/qa_crown_kiosk",OwnershipService.Kind.QUANTITY);
-        grant(owner,"eternia:palette/cut_stone",OwnershipService.Kind.UNLOCK);
+        services.ownership().grantAll(java.util.List.of("cut_stone", "red_masonry", "light_planks", "birch_beams", "lightwood_roof").stream()
+            .map(id -> starterGrant(owner, "eternia:palette/" + id, OwnershipService.Kind.UNLOCK)).toList());
         grantGroundMaterials(owner);
         // Staff rank titles follow the player's permission groups, so a new or removed Admin, Mod or Builder sees it here.
         if(com.hypixel.hytale.server.core.permissions.PermissionsModule.get()!=null)com.hexvane.eterniamod.ranks.RankPermissions.syncTitles(services,player);

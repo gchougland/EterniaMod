@@ -1,0 +1,8 @@
+{
+  "id": "lightwood_roof",
+  "name": "Lightwood roof",
+  "houseId": "log_cabin",
+  "blocks": {
+    "Wood_Darkwood_Stairs": "Wood_Lightwood_Stairs"
+  }
+}

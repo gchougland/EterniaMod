@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- Log cabins have four new free finishes for bricks, planks, beams and roofs.
+
 - The Eternia banner logo faces the right way on both sides.
 
 - Hang the Eternia banner flat against a wall.
