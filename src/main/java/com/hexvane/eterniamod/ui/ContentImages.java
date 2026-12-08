@@ -70,6 +70,19 @@ public final class ContentImages {
                 for(var path:service.catalog().paths()) if(path.id().equals(style)) { id=path.blockId(); break; }
             }
         }
+        if(id!=null && id.startsWith("eternia:prop/qa_")) {
+            String shortcut = switch(id.substring("eternia:prop/".length())) {
+                case "qa_crown_kiosk" -> "Eternia_QA_Crown_Kiosk";
+                case "qa_guild_board" -> "Eternia_QA_Guild_Board";
+                case "qa_guild_treasury" -> "Eternia_QA_Guild_Treasury";
+                case "qa_mailbox" -> "Eternia_QA_Mailbox";
+                case "qa_market_stall" -> "Eternia_QA_Market_Stall";
+                case "qa_production_ledger" -> "Eternia_QA_Production_Ledger";
+                case "qa_season_board" -> "Eternia_QA_Season_Board";
+                default -> null;
+            };
+            if(shortcut!=null) id=shortcut;
+        }
         boolean item=id!=null&&!id.isBlank()&&!id.startsWith("eternia:")&&com.hypixel.hytale.server.core.asset.type.item.config.Item.getAssetMap().getAsset(id)!=null;
         show(c,selector+" #RowImage",item?"":id,false);c.set(selector+" #RowItem.Visible",item);
         if(item)c.set(selector+" #RowItem.ItemId",id);

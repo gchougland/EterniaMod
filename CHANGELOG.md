@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- The mailbox, market stall and other shortcut decorations show their block icons in Collection.
+
 - Pinned quests and their page number sit above the weapon ability controls.
 
 - Use /home to return to your plot in any world that allows housing.
