@@ -64,7 +64,7 @@ public final class PropBoundsUtil {
         @Nonnull Rotation yaw,
         @Nonnull IPrefabBuffer buffer
     ) {
-        return toPaddedBox(PlotFootprintUtil.computeFootprint(origin, yaw, buffer));
+        return toPaddedBox(PlotFootprintUtil.computePropFootprint(origin, yaw, buffer));
     }
 
     @Nullable
