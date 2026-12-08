@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- Pinned quests and their page number sit above the weapon ability controls.
+
 - Use /home to return to your plot in any world that allows housing.
 
 - The Decline button on the claim map now matches the other purchase controls.

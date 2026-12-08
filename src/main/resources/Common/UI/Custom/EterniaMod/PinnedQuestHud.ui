@@ -1,4 +1,4 @@
 Group {
-  Group #TrackedRows { Anchor: (Right: 24, Bottom: 100, Width: 276, Height: 22); LayoutMode: Top; }
-  Label #PinPage { Visible: false; Anchor: (Right: 24, Bottom: 80, Width: 120, Height: 20); Style: (FontSize: 12, TextColor: #b9c9c6, HorizontalAlignment: End); }
+  Group #TrackedRows { Anchor: (Right: 24, Bottom: 236, Width: 276, Height: 22); LayoutMode: Top; }
+  Label #PinPage { Visible: false; Anchor: (Right: 24, Bottom: 216, Width: 120, Height: 20); Style: (FontSize: 12, TextColor: #b9c9c6, HorizontalAlignment: End); }
 }

@@ -69,7 +69,7 @@ final class PinnedQuestHud extends CustomUIHud {
                                 int lines = Math.ceilDiv(entries.size(), columns);
                                 var anchor = com.hexvane.eterniamod.ui.UiAnchors.size(columns * 276, lines * 22);
                                 anchor.setRight(com.hypixel.hytale.server.core.ui.Value.of(24));
-                                anchor.setBottom(com.hypixel.hytale.server.core.ui.Value.of(100));
+                                anchor.setBottom(com.hypixel.hytale.server.core.ui.Value.of(236));
                                 c.setObject("#TrackedRows.Anchor", anchor);
                                 c.set("#PinPage.Visible", pages > 1);
                                 if (pages > 1) c.set("#PinPage.Text", "Quest page " + (page + 1) + " of " + pages);
