@@ -18,4 +18,11 @@ class LitterBearersTest {
         assertEquals("Walk",LitterBearers.movement(1.65));
         assertEquals("Run",LitterBearers.movement(5.5));
     }
+
+    @Test
+    void bearersKeepTheirBuildButAlwaysHaveALightSkinTone(){
+        assertEquals("Muscular.01",LitterBearers.body("Muscular.53","01"));
+        assertEquals("Default.09",LitterBearers.body("Goblin.14","09"));
+        assertEquals("Default.15",LitterBearers.body(null,"15"));
+    }
 }

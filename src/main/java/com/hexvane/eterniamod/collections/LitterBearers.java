@@ -27,10 +27,11 @@ import java.util.*;
  */
 public final class LitterBearers {
     /** Where a bearer stands, in blocks from the litter's origin, facing its front; the Bearer- nodes of Royal_Litter.build.mjs. */
-    record Spot(double x, double z, String asset, long seed) {}
+    /** tone: a light skin tone id from the vanilla Skin gradient set, fixed so the bearers stay light skinned. */
+    record Spot(double x, double z, String asset, long seed, String tone) {}
     private static final Map<String,List<Spot>> LAYOUTS=Map.of("Eternia_Mount_Royal_Litter",List.of(
-        new Spot(65/64.0,84/64.0,"Eternia_Litter_Bearer_Right",11),new Spot(-65/64.0,84/64.0,"Eternia_Litter_Bearer_Left",23),
-        new Spot(65/64.0,-84/64.0,"Eternia_Litter_Bearer_Right",37),new Spot(-65/64.0,-84/64.0,"Eternia_Litter_Bearer_Left",41)));
+        new Spot(65/64.0,84/64.0,"Eternia_Litter_Bearer_Right",11,"01"),new Spot(-65/64.0,84/64.0,"Eternia_Litter_Bearer_Left",23,"09"),
+        new Spot(65/64.0,-84/64.0,"Eternia_Litter_Bearer_Right",37,"15"),new Spot(-65/64.0,-84/64.0,"Eternia_Litter_Bearer_Left",41,"02")));
     /** Linked (the client carries them with the litter) unless the server is started with -Deternia.litter.followBearers=true. */
     static final boolean FOLLOW=Boolean.getBoolean("eternia.litter.followBearers");
     /** Every bearer wears this; face, hair and build come from a fixed random skin per bearer, so the four look like different people. */
@@ -87,7 +88,7 @@ public final class LitterBearers {
             holder.addComponent(type,new Bearer(litter,spot.x(),spot.z()));
             holder.addComponent(TransformComponent.getComponentType(),new TransformComponent(new Vector3d(at.x+offset[0],at.y,at.z+offset[1]),new Rotation3f(0,yaw,0)));
             holder.addComponent(HeadRotation.getComponentType(),new HeadRotation(new Rotation3f(0,yaw,0)));
-            holder.addComponent(ModelComponent.getComponentType(),new ModelComponent(new Livery(Model.createUnitScaleModel(base),skin(spot.seed()),new UUID(0x11773e5L,spot.seed()))));
+            holder.addComponent(ModelComponent.getComponentType(),new ModelComponent(new Livery(Model.createUnitScaleModel(base),skin(spot.seed(),spot.tone()),new UUID(0x11773e5L,spot.seed()))));
             var animations=new ActiveAnimationComponent();animations.setPlayingAnimation(AnimationSlot.Movement,"Idle");
             holder.addComponent(ActiveAnimationComponent.getComponentType(),animations);
             if(!FOLLOW)holder.addComponent(MountedComponent.getComponentType(),new MountedComponent(litter,new Vector3f((float)spot.x(),0,(float)spot.z()),MountController.Minecart));
@@ -97,9 +98,10 @@ public final class LitterBearers {
         }
     }
 
-    static PlayerSkin skin(long seed){
+    static PlayerSkin skin(long seed,String tone){
         var skin=CosmeticsModule.get().generateRandomSkin(new Random(seed));
         var dressed=new PlayerSkin(skin);
+        dressed.bodyCharacteristic=body(skin.bodyCharacteristic,tone);
         dressed.overtop=LIVERY.get("overtop");dressed.undertop=LIVERY.get("undertop");dressed.pants=LIVERY.get("pants");dressed.shoes=LIVERY.get("shoes");
         dressed.headAccessory=LIVERY.get("headAccessory");dressed.overpants=null;dressed.gloves=null;dressed.cape=null;dressed.faceAccessory=null;dressed.earAccessory=null;
         try{CosmeticsModule.get().validateSkin(dressed);return dressed;}
@@ -107,6 +109,12 @@ public final class LitterBearers {
             EterniaModPlugin.get().getLogger().atWarning().log("Litter bearer livery is not a valid skin, using random clothes: %s",failure.getMessage());
             return skin;
         }
+    }
+
+    /** Keeps the random build (Default or Muscular, never Goblin) with this bearer's fixed skin tone. */
+    static String body(String random,String tone){
+        String build=random!=null&&random.startsWith("Muscular.")?"Muscular":"Default";
+        return build+"."+tone;
     }
 
     /** A bearer's place relative to the litter, turned by the litter's yaw: the model faces +Z, the game's yaw 0 faces -Z. */
