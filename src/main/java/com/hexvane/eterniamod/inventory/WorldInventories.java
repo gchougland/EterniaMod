@@ -106,10 +106,18 @@ public final class WorldInventories implements Component<EntityStore> {
         }
         var carried = new BsonDocument();
         for (var part : parts()) part.encodeInto(holder, carried);
+        var stats = holder.getComponent(com.hypixel.hytale.server.core.modules.entitystats.EntityStatMap.getComponentType());
+        int healthId = com.hypixel.hytale.server.core.modules.entitystats.asset.DefaultEntityStatTypes.getHealth();
+        var health = stats == null ? null : stats.get(healthId);
+        if (health != null) carried.put("Health", new org.bson.BsonDouble(health.get()));
         Optional<BsonDocument> saved = book.switchTo(group, carried);
         // Decode everything before touching the player, so a bad saved set leaves them exactly as they were.
         var incoming = new ArrayList<Runnable>();
         for (var part : parts()) incoming.add(part.prepare(holder, saved.orElse(null)));
+        if (health != null) {
+            float restored = saved.filter(doc -> doc.containsKey("Health")).map(doc -> (float)doc.getNumber("Health").doubleValue()).orElse(health.getMax());
+            incoming.add(() -> stats.setStatValue(healthId, Math.clamp(restored, health.getMin(), health.getMax())));
+        }
         incoming.forEach(Runnable::run);
         // Pickup and crafting cache combined views that retain the previous world's component instances.
         // Rebuild those views on first use against the inventory now attached to the player.

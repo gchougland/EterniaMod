@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- Adventure worlds remember your health separately from the Hub and housing worlds.
+
 - Log cabins have four new free finishes for bricks, planks, beams and roofs.
 
 - The Eternia banner logo faces the right way on both sides.
