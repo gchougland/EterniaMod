@@ -83,7 +83,7 @@ public final class WildLandCommand extends AbstractCommandCollection {
             var land = landFor(plugin, store, ref, player, world);
             if (land == null) { player.sendMessage(Message.raw("You have no land in this world. Use /e land map to claim some.")); return; }
             String wanted = name.get(context);
-            WildLand.trustByName(plugin, land, player.getUuid(), wanted, add ? WildPerm.ALL : Set.of()).whenComplete((displayName, failure) -> world.execute(() -> {
+            WildLand.trustByName(plugin, land, player.getUuid(), wanted, add ? WildPerm.DEFAULT_FRIEND : Set.of()).whenComplete((displayName, failure) -> world.execute(() -> {
                 if (failure != null) {
                     Throwable cause = failure.getCause() != null ? failure.getCause() : failure;
                     player.sendMessage(Message.raw(cause.getMessage() == null ? "That could not be saved. Try again." : cause.getMessage()));

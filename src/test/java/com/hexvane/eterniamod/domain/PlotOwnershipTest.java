@@ -9,6 +9,7 @@ import com.hexvane.eterniamod.hexplots.HexPlotSettings;
 import com.hexvane.eterniamod.hexplots.PlotCells;
 import com.hexvane.eterniamod.hexplots.PlotRules;
 import com.hexvane.eterniamod.housing.PlotRect;
+import com.hexvane.eterniamod.production.PlotRoles;
 import com.hexvane.eterniamod.persistence.InMemoryStore;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -243,6 +244,34 @@ class PlotOwnershipTest {
         var second = claim(me, freeCell(), me, poor);
         assertEquals(HexClaimRules.Reason.PLOT_CROWNS, second.result().reason());
         assertEquals(100, services.premium().balance(poor).available(), "nothing taken when refused");
+    }
+
+    @Test void alphaCrownsPayForASecondProductionHexWithoutCoins() {
+        UUID player = account("AlphaTester", 0);
+        Owner owner = Owner.player(player);
+        assertTrue(services.playtest().grantStartingAllowance(player, 4900, 0));
+        var start = freeCell();
+        var slot = activate(claim(owner, start, owner, player));
+        var cells = services.housing().property(slot.propertyId()).orElseThrow().location().cells();
+        var roles = PlotRoles.resolve(cells, "", Set.of(start), java.util.Map.of());
+        var candidates = start.neighbors().stream().filter(cell -> cell.r() != 0).toList();
+        for (int count = 0; count < 2; count++) {
+            var cell = candidates.get(count);
+            var operation = UUID.randomUUID();
+            roles = roles.withAddedCell(cell, PlotRoles.Role.PRODUCTION);
+            long price = PlotRules.current().hexagonPrice(false, true, count, false);
+            assertEquals(count == 0 ? 0 : 500, price);
+            var result = services.housing().expandPlot(owner, slot.propertyId(), cell, slot.revision(), operation,
+                HexClaimRules.Kind.PUBLIC, CONTEXT, owner, price, player, RankRewards.PRODUCTION_HEX, roles.text(), price);
+            assertTrue(result.ok(), result.result().message());
+            assertEquals(price, result.charged());
+            var replay = services.housing().expandPlot(owner, slot.propertyId(), cell, slot.revision(), operation,
+                HexClaimRules.Kind.PUBLIC, CONTEXT, owner, price, player, RankRewards.PRODUCTION_HEX, roles.text(), price);
+            assertTrue(replay.ok());
+            slot = services.housing().completeExpansion(slot.propertyId(), operation);
+        }
+        assertEquals(4400, services.premium().balance(player).available());
+        assertEquals(0, services.economy().balance(owner).available());
     }
 
     @Test void aSoldHexagonGivesBackOnlyWhatItCost() {

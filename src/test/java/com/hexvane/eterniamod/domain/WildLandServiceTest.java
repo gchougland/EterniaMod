@@ -73,6 +73,17 @@ class WildLandServiceTest {
         assertEquals(SETTINGS.player().maxCells(), refused.count());
     }
 
+    @Test void onlyAnInvitedNeighborCanClaimBesidePersonalLand() {
+        UUID mira = player("Mira", 5000), tom = player("Tom", 5000), ada = player("Ada", 5000);
+        var claim = add(Owner.player(mira), mira, HexCoord.ORIGIN).claimId();
+        var next = HexCoord.ORIGIN.neighbor(0);
+        services.wildLand().trust(claim, mira, tom.toString(), WildPerm.DEFAULT_FRIEND);
+        assertEquals(Reason.TOO_CLOSE, add(Owner.player(tom), tom, next).reason());
+        services.wildLand().trust(claim, mira, tom.toString(), Set.of(WildPerm.NEIGHBOR));
+        assertEquals(Reason.TOO_CLOSE, add(Owner.player(ada), ada, next).reason());
+        assertTrue(add(Owner.player(tom), tom, next).ok());
+    }
+
     @Test void nobodyClaimsRightBesideSomeoneElse() {
         UUID mira = player("Mira", 5000), tom = player("Tom", 5000);
         add(Owner.player(mira), mira, HexCoord.ORIGIN);

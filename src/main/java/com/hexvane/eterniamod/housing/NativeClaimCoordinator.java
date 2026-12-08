@@ -535,7 +535,18 @@ public final class NativeClaimCoordinator {
             }
             String voucher = guildPlot ? null : production ? RankRewards.PRODUCTION_HEX : RankRewards.HOUSE_HEX;
             var out = services.housing().expandPlot(owner, plotId, cell, slot.revision(), operation, kind, context, owner, price, actor, voucher, roles, maxCharge);
-            if (!out.ok()) return new ExpansionPayment(HexCommitResult.refused(out.result()), null);
+            if (!out.ok()) {
+                var reason = out.result().reason();
+                if (reason == HexClaimRules.Reason.CROWNS || reason == HexClaimRules.Reason.GUILD_CROWNS) {
+                    var line = guildPlot
+                        ? HexPlotText.plots("expand.guildBalance", "This hexagon costs {cost} guild Crowns. Your guild has {balance}.",
+                            "cost", out.result().count(), "balance", services.guildCrowns().balance(owner.id()))
+                        : HexPlotText.plots("expand.personalBalance", "This hexagon costs {cost} Crowns. You have {balance}.",
+                            "cost", out.result().count(), "balance", services.premium().balance(owner.id()).available());
+                    return new ExpansionPayment(new HexCommitResult(false, line.english(), null, line.message(), out.result()), null);
+                }
+                return new ExpansionPayment(HexCommitResult.refused(out.result()), null);
+            }
             var message = out.charged() > 0
                 ? HexPlotText.plots("expand.paid","Your plot grew to {cells} hexagons. {coins} paid.","cells",out.cells().size(),"coins",HexPlotSettings.current().priceText(out.charged()))
                 : HexPlotText.plots("expand.done","Your plot grew to {cells} hexagons.","cells",out.cells().size());

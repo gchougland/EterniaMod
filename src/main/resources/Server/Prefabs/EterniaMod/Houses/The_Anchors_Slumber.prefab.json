@@ -286,20 +286,6 @@
     {
       "x": -13,
       "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -13,
-      "y": 0,
-      "z": -5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -13,
-      "y": 0,
       "z": -4,
       "name": "Soil_Grass",
       "rotation": 3
@@ -677,20 +663,6 @@
     {
       "x": -13,
       "y": 0,
-      "z": 5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -13,
-      "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -13,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -699,20 +671,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": -12,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -12,
-      "y": 0,
-      "z": -5,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": -12,
@@ -1239,20 +1197,6 @@
     {
       "x": -12,
       "y": 0,
-      "z": 5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -12,
-      "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -12,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -1261,20 +1205,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": -11,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -11,
-      "y": 0,
-      "z": -5,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": -11,
@@ -1699,20 +1629,6 @@
     {
       "x": -11,
       "y": 0,
-      "z": 5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -11,
-      "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -11,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -1721,20 +1637,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": -10,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -10,
-      "y": 0,
-      "z": -5,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": -10,
@@ -2143,20 +2045,6 @@
       "y": 13,
       "z": 4,
       "name": "Wood_Darkwood_Planks",
-      "rotation": 3
-    },
-    {
-      "x": -10,
-      "y": 0,
-      "z": 5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -10,
-      "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
       "rotation": 3
     },
     {
@@ -2818,13 +2706,6 @@
     {
       "x": -8,
       "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -8,
-      "y": 0,
       "z": -5,
       "name": "Soil_Grass",
       "rotation": 3
@@ -3373,13 +3254,6 @@
     {
       "x": -8,
       "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -8,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -3388,13 +3262,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": -7,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": -7,
@@ -4107,13 +3974,6 @@
     {
       "x": -7,
       "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -7,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -4122,13 +3982,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": -6,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": -6,
@@ -4858,13 +4711,6 @@
     {
       "x": -6,
       "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -6,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -4873,13 +4719,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": -5,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": -5,
@@ -5426,13 +5265,6 @@
     {
       "x": -5,
       "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -5,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -5441,13 +5273,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": -4,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": -4,
@@ -5870,13 +5695,6 @@
     {
       "x": -4,
       "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -4,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -5885,13 +5703,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": -3,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": -3,
@@ -6344,13 +6155,6 @@
     {
       "x": -3,
       "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -3,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -6359,13 +6163,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": -2,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": -2,
@@ -7022,13 +6819,6 @@
     {
       "x": -2,
       "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -2,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -7037,13 +6827,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": -1,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": -1,
@@ -7535,13 +7318,6 @@
     {
       "x": -1,
       "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": -1,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -7550,13 +7326,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": 0,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": 0,
@@ -7996,13 +7765,6 @@
     {
       "x": 0,
       "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 0,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -8011,13 +7773,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": 1,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": 1,
@@ -8507,13 +8262,6 @@
     {
       "x": 1,
       "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 1,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -8522,13 +8270,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": 2,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": 2,
@@ -9187,13 +8928,6 @@
     {
       "x": 2,
       "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 2,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -9202,13 +8936,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": 3,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": 3,
@@ -9862,13 +9589,6 @@
     {
       "x": 3,
       "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 3,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -9877,13 +9597,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": 4,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": 4,
@@ -10299,13 +10012,6 @@
     {
       "x": 4,
       "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 4,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -10314,13 +10020,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": 5,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": 5,
@@ -10762,13 +10461,6 @@
     {
       "x": 5,
       "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 5,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -10777,13 +10469,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": 6,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": 6,
@@ -11295,13 +10980,6 @@
     {
       "x": 6,
       "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 6,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -11310,13 +10988,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": 7,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": 7,
@@ -12041,13 +11712,6 @@
     {
       "x": 7,
       "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 7,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -12056,20 +11720,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": 8,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 8,
-      "y": 0,
-      "z": -5,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": 8,
@@ -12457,20 +12107,6 @@
     {
       "x": 8,
       "y": 0,
-      "z": 5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 8,
-      "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 8,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -12479,27 +12115,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": 9,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 9,
-      "y": 0,
-      "z": -5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 9,
-      "y": 0,
-      "z": -4,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": 9,
@@ -12763,27 +12378,6 @@
     {
       "x": 9,
       "y": 0,
-      "z": 4,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 9,
-      "y": 0,
-      "z": 5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 9,
-      "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 9,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -12792,34 +12386,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": 10,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 10,
-      "y": 0,
-      "z": -5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 10,
-      "y": 0,
-      "z": -4,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 10,
-      "y": 0,
-      "z": -3,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": 10,
@@ -13053,34 +12619,6 @@
     {
       "x": 10,
       "y": 0,
-      "z": 3,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 10,
-      "y": 0,
-      "z": 4,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 10,
-      "y": 0,
-      "z": 5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 10,
-      "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 10,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -13089,34 +12627,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": 11,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 11,
-      "y": 0,
-      "z": -5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 11,
-      "y": 0,
-      "z": -4,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 11,
-      "y": 0,
-      "z": -3,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": 11,
@@ -13251,34 +12761,6 @@
     {
       "x": 11,
       "y": 0,
-      "z": 3,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 11,
-      "y": 0,
-      "z": 4,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 11,
-      "y": 0,
-      "z": 5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 11,
-      "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 11,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -13287,41 +12769,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": 12,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 12,
-      "y": 0,
-      "z": -5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 12,
-      "y": 0,
-      "z": -4,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 12,
-      "y": 0,
-      "z": -3,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 12,
-      "y": 0,
-      "z": -2,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": 12,
@@ -13396,41 +12843,6 @@
     {
       "x": 12,
       "y": 0,
-      "z": 2,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 12,
-      "y": 0,
-      "z": 3,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 12,
-      "y": 0,
-      "z": 4,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 12,
-      "y": 0,
-      "z": 5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 12,
-      "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 12,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -13439,48 +12851,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": 13,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 13,
-      "y": 0,
-      "z": -5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 13,
-      "y": 0,
-      "z": -4,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 13,
-      "y": 0,
-      "z": -3,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 13,
-      "y": 0,
-      "z": -2,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 13,
-      "y": 0,
-      "z": -1,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": 13,
@@ -13506,48 +12876,6 @@
     {
       "x": 13,
       "y": 0,
-      "z": 1,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 13,
-      "y": 0,
-      "z": 2,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 13,
-      "y": 0,
-      "z": 3,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 13,
-      "y": 0,
-      "z": 4,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 13,
-      "y": 0,
-      "z": 5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 13,
-      "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 13,
-      "y": 0,
       "z": 7,
       "name": "Rock_Basalt_Brick"
     },
@@ -13556,48 +12884,6 @@
       "y": 0,
       "z": -7,
       "name": "Rock_Basalt_Brick"
-    },
-    {
-      "x": 14,
-      "y": 0,
-      "z": -6,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 14,
-      "y": 0,
-      "z": -5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 14,
-      "y": 0,
-      "z": -4,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 14,
-      "y": 0,
-      "z": -3,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 14,
-      "y": 0,
-      "z": -2,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 14,
-      "y": 0,
-      "z": -1,
-      "name": "Soil_Grass",
-      "rotation": 3
     },
     {
       "x": 14,
@@ -13618,48 +12904,6 @@
       "y": 8,
       "z": 0,
       "name": "Wood_Darkwood_Stairs",
-      "rotation": 3
-    },
-    {
-      "x": 14,
-      "y": 0,
-      "z": 1,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 14,
-      "y": 0,
-      "z": 2,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 14,
-      "y": 0,
-      "z": 3,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 14,
-      "y": 0,
-      "z": 4,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 14,
-      "y": 0,
-      "z": 5,
-      "name": "Soil_Grass",
-      "rotation": 3
-    },
-    {
-      "x": 14,
-      "y": 0,
-      "z": 6,
-      "name": "Soil_Grass",
       "rotation": 3
     },
     {

@@ -59,7 +59,11 @@ public final class CustomizationMenus {
     }
     public static void cutGrass(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
         var plot=standing(plugin,ref,store,player);
-        if(plot!=null) GroundBrush.start(ref,store,player,plot,null,true);
+        if(plot!=null) GroundBrush.start(ref,store,player,plot,null,true,false);
+    }
+    public static void smooth(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
+        var plot=standing(plugin,ref,store,player);
+        if(plot!=null) GroundBrush.start(ref,store,player,plot,null,false,true);
     }
     public static void terrain(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
         var plot=standing(plugin,ref,store,player);

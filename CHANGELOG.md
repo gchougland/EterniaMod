@@ -2,6 +2,22 @@
 
 ## [1.2.6] - Unreleased
 
+- Confirming a production hexagon purchase keeps your chosen hexagon and price while the map refreshes.
+
+- If you need more Crowns for a hexagon, the claim map shows the price and how many Crowns you or your guild have.
+
+- Grass paint reaches dirt beneath wildflowers and ferns and keeps the plants in place.
+
+- Flower beds and herb planters use the ground beneath them. Trees and bookshelves have updated pictures in Collection.
+
+- Newly placed glowing potion lamps stay in place when switched on or off.
+
+- The Anchor’s Slumber no longer places a grass border. Open ground around houses can be painted where the house has left the land untouched.
+
+- Use Smooth terrain in Materials to soften bumps and fill dips on your plot.
+
+- Use /e land friends to let a friend claim an adjacent adventure hexagon.
+
 - Adventure worlds remember your health separately from the Hub and housing worlds.
 
 - Log cabins have four new free finishes for bricks, planks, beams and roofs.
