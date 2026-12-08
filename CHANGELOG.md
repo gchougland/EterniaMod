@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- Newly placed glowing potion lamps stay in place when switched on or off.
+
 - The Anchor’s Slumber no longer places a grass border. Open ground around houses can be painted where the house has left the land untouched.
 
 - Use Smooth terrain in Materials to soften bumps and fill dips on your plot.
