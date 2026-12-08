@@ -2,122 +2,110 @@
 
 ## [1.2.5] - Unreleased
 
+### Crown Store, ranks and collections
+
 - Preview houses and decorations at full size before buying. Turn and zoom in on pets, mounts and custom clothing in the Crown Store.
+- Unlock a decoration once in the Crown Store, a season pass or a rank reward and place as many copies as fit on your plot. Decorations you already own count too.
+- You can buy Founder on the website before joining Eternia. Your rewards arrive on your first visit.
+- Find your collection and season passes on the website home page. Visit About for the server story or Realm rules for the rules you see in game.
+- Wearing the Founder title adds its crown above your nameplate.
+- The Founder title now explains how to show its crown in chat.
+- The Herald title can only be worn while its creator approval is active. Staff can approve a returning creator again.
+- Walking pets can follow clear floors beneath low overhangs and stop at deep drops.
+- Pets living on your plot move toward their next spot and stay visible when a wall blocks it.
 
-- The claim map and town road planner now load their background when opened, leaving more room for other menu artwork.
+### Housing and decorating
 
-- In Records, servers linked to Aetherhaven show the top towns by treasury gold and crafted goods in storage.
-
-- When a Crop Plot starts working again, its watering can begins upright and tips into a fresh pour.
-
-- Search for “claim” in Collection → Commands to find the housing and adventure land maps, including the guild map.
-
+- Use your housing deed to add a house or production hexagon to an existing plot.
+- Finding a spot for a house on a large hex plot takes less time.
+- Scroll to resize the ground brush while painting, shaping terrain or cutting grass. Middle click still cycles through the sizes.
+- After placing a decoration, you can place another copy without reopening your Collection. Put it away when you’re finished.
+- After placing a decoration, you can keep decorating without waiting for another inventory check.
+- Walking off your plot puts away the decoration you are carrying.
+- My plots now looks up just your land and your guild’s land when you open the list.
+- My plots shows when it is loading and stays closed if you leave. If your plot list or land sharing list fails to load, choose Try again.
+- Opening Home lets interrupted pickups finish in the background.
+- Fix my plot now checks and restores interrupted placements in the background.
+- Packing a plot now keeps its furnishings together if an item changes during the move.
+- Packing your plot now waits for the ground to finish saving before picking it up.
 - When inactive plot packing is enabled, Eternia sends a reminder after 75 days away. After 90 days your plot can be packed for you to place again. Any guild member signing in keeps the guild estate active.
 
-- Targets using a nameplate model now show the usual damage number when hit.
-
-- Scroll to resize the ground brush while painting, shaping terrain or cutting grass. Middle click still cycles through the sizes.
-
-- Quest cards and completion notices now show only the rewards you earn.
-
-- Once your account loads, the game can choose your join spot while other players’ progress is being saved.
-
-- Packing your plot now waits for the ground to finish saving before picking it up.
-
-- Staff can review roads and world setup while plot records are being saved.
-
-- Player shops show whether chest loot came from a new or tenured world when its origin is known.
-
-- My plots now looks up just your land and your guild’s land when you open the list.
-
-- Adventure claims now refresh owners and building permissions together.
-
-- The beta pass editor now flags paid rewards and noncosmetic items before staff save a draft.
-
-- Using a production station checks only its owner's unfinished housing work.
-
-- My plots shows when it is loading and stays closed if you leave. If your plot list or land sharing list fails to load, choose Try again.
-
-- Staff can record a short mining session to investigate missed hits.
-
-- Building in adventure worlds no longer pauses to record each new block for mining rewards.
-
-- The server stops checking for mining, harvest and combat rewards while there are none waiting.
-
-- A player's nameplate disappears when they leave your view, including the Founder crown above their title.
-
-- The server now loads Eternia's game files once during startup.
-
-- Reconnecting reuses Eternia files your game has already downloaded.
-
-- Sharing your chests with a friend keeps your mailbox and other personal service decorations private.
-
-- Collecting mail parcels and market deliveries lets the world keep running while your items are saved.
-
-- Mailbox flags now update using the latest plot layout when decorations are moved or packed.
-
-- Hub tour directions point to an available desk when staff are moving another NPC with the same role.
-
-- Mining no longer rechecks the whole road layout after staff edit a different world.
-
-- Production stations tell you when you press again before your tool is ready.
-
-- Open Commands in your Collection and run /e c to see your current chat channel.
-
-- After placing a decoration, you can keep decorating without waiting for another inventory check.
-
-- Entering the Hub no longer triggers an immediate terrain save for each service NPC that loads.
-
-- Player nameplates reappear sooner when someone comes back into view.
-
-- Mining skips an extra check for protected loot chests on each hit.
-
-- The Herald title can only be worn while its creator approval is active. Staff can approve a returning creator again.
-
-- Wearing the Founder title adds its crown above your nameplate.
-
-- Bramble’s Housing Ledger explains what all four stations produce and how the full cart bonus works.
-
-- The station tracker updates when its progress bar, text, or alerts change on screen.
-
-- The Production Journal shows your station choices before you place one. Its list updates when a station is placed or packed.
+### Production stations
 
 - Place a Lumber Yard on a production hex to collect timber or chop wood by hand.
 - Place a Fishing Pond on a production hex to catch fish and discover rare finds.
-
+- The Production Journal shows your station choices before you place one. Its list updates when a station is placed or packed.
 - Station placement now shows how many of the same type your plot allows and how to free a slot.
-- A player reset now stops before clearing a plot or inventory if a beta pass reward needs repair.
-- Chat debugging commands are now limited to staff with world editing access.
-- Walking pets can follow clear floors beneath low overhangs and stop at deep drops.
-- In the local playground, mining ordinary blocks now skips a check used only for discovery caches.
-- Full size Crown Store pictures and season banners now load when you view them, leaving more room for other menu artwork.
+- Bramble’s Housing Ledger explains what all four stations produce and how the full cart bonus works.
+- Bramble explains how to keep earning goods after a station reaches its daily work bonus.
+- Production stations tell you when you press again before your tool is ready.
+- The station tracker updates when its progress bar, text, or alerts change on screen.
+- When a Crop Plot starts working again, its watering can begins upright and tips into a fresh pour.
+- Using a production station checks only its owner's unfinished housing work.
 - Mine and crop station animations now clear when the last player leaves the world.
-- Confirming a guild road now saves it in the background and checks that you can still build there.
-- Previewing a guild road now checks plot permissions and prepares the route in the background.
-- Granting or revoking permission for guild roads on your plot now saves in the background.
+
+### Guild roads and estates
+
 - Opening Guild roads shows your guild's available road styles without waiting for other players' purchases to finish.
+- Granting or revoking permission for guild roads on your plot now saves in the background.
+- Previewing a guild road now checks plot permissions and prepares the route in the background.
+- Confirming a guild road now saves it in the background and checks that you can still build there.
 - Removing a guild road from its preview now saves the change in the background.
 - When a plot packs up, the server saves the removal of its guild roads in the background.
 - Automatic guild plot moves wait until everyone has left the plot.
-- Packing a plot now keeps its furnishings together if an item changes during the move.
-- Finding a spot for a house on a large hex plot takes less time.
-- Meet Moss Reedwhistle, the town crier, for Eternia news and community links.
-- Unlock a decoration once in the Crown Store, a season pass or a rank reward and place as many copies as fit on your plot. Decorations you already own count too.
-- Bramble explains how to keep earning goods after a station reaches its daily work bonus.
-- Staff can grant collection items in the background. If grants are busy, staff can retry with the same receipt.
-- Fix my plot now checks and restores interrupted placements in the background.
-- Opening Home lets interrupted pickups finish in the background.
-- The Founder title now explains how to show its crown in chat.
-- Reconnecting keeps your personal portal markers from reverting to an older list.
-- Find your collection and season passes on the website home page. Visit About for the server story or Realm rules for the rules you see in game.
-- Fixed the lid animation on the Trash Can.
-- Craft a teal and gold Eternia banner at the workbench.
-- Pets living on your plot move toward their next spot and stay visible when a wall blocks it.
-- After placing a decoration, you can place another copy without reopening your Collection. Put it away when you’re finished.
-- Walking off your plot puts away the decoration you are carrying.
-- Use your housing deed to add a house or production hexagon to an existing plot.
-- You can buy Founder on the website before joining Eternia. Your rewards arrive on your first visit.
+
+### Adventure, mining and combat
+
+- Adventure claims now refresh owners and building permissions together.
+- Building in adventure worlds no longer pauses to record each new block for mining rewards.
+- Mining skips an extra check for protected loot chests on each hit.
+- Mining no longer rechecks the whole road layout after staff edit a different world.
+- The server stops checking for mining, harvest and combat rewards while there are none waiting.
 - You can aim, move, and shoot through player nameplates.
+- Targets using a nameplate model now show the usual damage number when hit.
+- A player's nameplate disappears when they leave your view, including the Founder crown above their title.
+- Player nameplates reappear sooner when someone comes back into view.
+
+### Shops, mail and deliveries
+
+- Player shops show whether chest loot came from a new or tenured world when its origin is known.
+- Collecting mail parcels and market deliveries lets the world keep running while your items are saved.
+- Sharing your chests with a friend keeps your mailbox and other personal service decorations private.
+- Mailbox flags now update using the latest plot layout when decorations are moved or packed.
+
+### Hub, Journal and quests
+
+- Meet Moss Reedwhistle, the town crier, for Eternia news and community links.
+- Hub tour directions point to an available desk when staff are moving another NPC with the same role.
+- Quest cards and completion notices now show only the rewards you earn.
+- Search for “claim” in Collection → Commands to find the housing and adventure land maps, including the guild map.
+- Open Commands in your Collection and run /e c to see your current chat channel.
+- In Records, servers linked to Aetherhaven show the top towns by treasury gold and crafted goods in storage.
+- Reconnecting keeps your personal portal markers from reverting to an older list.
+
+### Crafting
+
+- Craft a teal and gold Eternia banner at the workbench.
+- Fixed the lid animation on the Trash Can.
+
+### Loading and reconnecting
+
+- Reconnecting reuses Eternia files your game has already downloaded.
+- Once your account loads, the game can choose your join spot while other players’ progress is being saved.
+- The server now loads Eternia's game files once during startup.
+- Entering the Hub no longer triggers an immediate terrain save for each service NPC that loads.
+- The claim map and town road planner now load their background when opened, leaving more room for other menu artwork.
+- Full size Crown Store pictures and season banners now load when you view them, leaving more room for other menu artwork.
+
+### Staff and testing
+
+- Staff can record a short mining session to investigate missed hits.
+- In the local playground, mining ordinary blocks now skips a check used only for discovery caches.
+- Chat debugging commands are now limited to staff with world editing access.
+- Staff can grant collection items in the background. If grants are busy, staff can retry with the same receipt.
+- A player reset now stops before clearing a plot or inventory if a beta pass reward needs repair.
+- The beta pass editor now flags paid rewards and noncosmetic items before staff save a draft.
+- Staff can review roads and world setup while plot records are being saved.
 
 ## [1.2.4] - 12/3/2026
 
