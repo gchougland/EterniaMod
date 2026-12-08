@@ -24,7 +24,7 @@
   },
   "BlockType": {
     "BlockParticleSetId": "Wood",
-    "CustomModel": "Blocks/Decorative_Sets/Human_Ruins/Banner.blockymodel",
+    "CustomModel": "Blocks/Eternia/Banner/Banner.blockymodel",
     "CustomModelAnimation": "Blocks/Decorative_Sets/Human_Ruins/Banner_Swing.blockyanim",
     "CustomModelTexture": [
       {
@@ -56,13 +56,19 @@
           "AllowSupportPropagation": false,
           "Rotate": true
         }
+      ],
+      "North": [
+        {
+          "FaceType": "Full",
+          "AllowSupportPropagation": false
+        }
       ]
     },
     "VariantRotation": "NESW",
     "BlockSoundSetId": "Cloth",
     "PhysicalMaterialId": "Wool",
     "Looping": true,
-    "HitboxType": "Banner",
+    "HitboxType": "Eternia_Banner_Beam",
     "TextureComputedColor": "#266561"
   },
   "Icon": "Icons/ItemsGenerated/Eternia_Banner.png",

@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- Hang the Eternia banner flat against a wall.
+
 - Aim the packaging wand at the wall axes themselves to pack them up.
 
 - Use the Cut Stone palette to paint your ground or preview a masonry finish on your log cabin.
