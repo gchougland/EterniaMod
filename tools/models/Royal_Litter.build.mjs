@@ -55,14 +55,16 @@ function buildModel() {
   const cabin = (name, from, to, mat, extra = {}) => r.box(name, { parent: 'Litter', from, to, uv: { group: 'Cabin', mat, ...extra } });
   const roof = (name, from, to, mat, extra = {}) => r.box(name, { parent: 'Litter', from, to, uv: { group: 'Roof', mat, ...extra } });
 
-  cabin('Base', [-40, 56, -40], [40, 64, 40], 'wood');
-  // Posts stand a unit proud of the base and the rails a unit inside it, so no two faces share a plane.
+  cabin('Base', [-42, 56, -42], [42, 64, 42], 'wood');
+  // The posts stand inside the base's edge, so each post's foot is covered and the roof is held up by them.
   for (const [sx, sz, tag] of [[1, 1, 'FL'], [-1, 1, 'FR'], [1, -1, 'BL'], [-1, -1, 'BR']])
     cabin(`Post-${tag}`, [sx * 37 - 4, 63, sz * 37 - 4], [sx * 37 + 4, 188, sz * 37 + 4], 'wood', { key: 'Post', paired: 'sides' });
   cabin('Seat', [-18, 63, -20], [18, 94, 12], 'wood');
   cabin('Cushion', [-20, 93, -22], [20, 102, 14], 'cushion');
   cabin('Backrest', [-20, 101, -34], [20, 140, -21], 'cushion');
-  cabin('Back-Wall', [-32, 63, -38], [32, 188, -33], 'wood');
+  // The back wall stops just above the backrest, below the rider's eye (about y 159), so the third person camera
+  // behind the rider looks over it instead of into it.
+  cabin('Back-Wall', [-32, 63, -38], [32, 142, -33], 'wood');
   cabin('L-Rail', [35, 63, -32], [39, 76, 32], 'wood', { key: 'Rail', paired: true });
   cabin('R-Rail', [-39, 63, -32], [-35, 76, 32], 'wood', { key: 'Rail', paired: true });
 

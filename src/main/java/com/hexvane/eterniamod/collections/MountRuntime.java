@@ -8,6 +8,8 @@ import com.hypixel.hytale.component.*;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.tick.EntityTickingSystem;
 import com.hypixel.hytale.protocol.BlockMaterial;
+import com.hypixel.hytale.protocol.ClientCameraView;
+import com.hypixel.hytale.protocol.packets.camera.SetServerCamera;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.model.config.*;
@@ -50,7 +52,11 @@ public final class MountRuntime {
                 if(riding&&(!plugin.getInfrastructure().isHubOrHousing(store.getExternalData().getWorld().getName())||store.getComponent(rider,DeathComponent.getComponentType())!=null||store.getComponent(rider,Teleport.getComponentType())!=null)){
                     player.setMountEntityId(0);MountPlugin.resetOriginalPlayerMovementSettings(rider,commands);riding=false;
                 }
-                if(!riding)commands.removeEntity(ref,RemoveReason.REMOVE);
+                if(!riding){
+                    // Give the camera back: summon locked it in third person.
+                    if(tag.owner!=null&&tag.owner.isValid())tag.owner.getPacketHandler().writeNoCache(new SetServerCamera(ClientCameraView.Custom,false,null));
+                    commands.removeEntity(ref,RemoveReason.REMOVE);
+                }
             }
         });
     }
@@ -98,6 +104,8 @@ public final class MountRuntime {
                 var config=MovementConfig.getAssetMap().getAsset(definition.assetId());
                 if(config==null)config=MovementConfig.getAssetMap().getAsset("Mount");
                 if(config!=null){movement.setDefaultSettings(config,store.getComponent(ref,PhysicsValues.getComponentType()),rider.getGameMode());movement.applyDefaultSettings();movement.update(player.getPacketHandler());}
+                // Riders see their mount from behind, as on the horse, and cannot switch to first person while riding.
+                player.getPacketHandler().writeNoCache(new SetServerCamera(ClientCameraView.ThirdPerson,true,null));
                 player.sendMessage(Message.raw("Your mount is ready. Dismount to send it away."));
             }catch(RuntimeException error){if(!(error instanceof Unavailable))EterniaModPlugin.get().getLogger().atWarning().withCause(error).log("Could not summon collection mount");player.sendMessage(Message.raw(error instanceof Unavailable?error.getMessage():"Your mount could not be summoned. Try again."));}
         },world).whenComplete((ignored,error)->pending.remove(player.getUuid()));
