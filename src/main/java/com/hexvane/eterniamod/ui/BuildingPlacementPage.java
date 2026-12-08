@@ -122,7 +122,11 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
         var manager=plugin==null?null:EterniaWorldRegistries.getOrCreateHubPlotManager(store.getExternalData().getWorld(),plugin);
         var plot=manager==null?null:manager.getPlot(session.getPlotId());
         String problem=plot==null||def==null?"unavailable":BuildingPlacementValidator.preview(store.getExternalData().getWorld(),manager,plot,playerRef.getUuid(),sign,session.getPrefabYaw(),def,plugin);
-        commandBuilder.set("#Details.TextSpans",problem==null?Message.raw("Ready to place. You can adjust the position or rotate the house before confirming."):com.hexvane.eterniamod.placement.PlacementText.message(problem));
+        Message issue = placementError;
+        if (problem != null) issue = com.hexvane.eterniamod.placement.PlacementText.message(problem);
+        commandBuilder.set("#Details.TextSpans", issue == null
+            ? Message.raw("Ready to place. You can adjust the position or rotate the house before confirming.")
+            : issue.color("#ff8278"));
         bind(eventBuilder,"#FindValidPosition","FindValidPosition");
         bind(eventBuilder, "#WalkAround", "WalkAround");
         commandBuilder.set("#PlotTypeDropdown.Visible", false);
@@ -218,6 +222,7 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
             return;
         }
         float yawRad = BuildingPlacementNudgeUtil.getPlayerYawRadians(ref, store);
+        if (data.action.startsWith("Move") || data.action.equals("Rotate") || data.action.equals("FindValidPosition")) placementError = null;
         switch (data.action) {
             case "WalkAround" -> {
                 store.getExternalData().getWorld().execute(() -> {
@@ -485,6 +490,7 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
     }
 
     private boolean placing;
+    private Message placementError;
 
     private void schedulePlace(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store) {
         if (placing) return;
@@ -498,6 +504,7 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
             if (plot == null) {
                 placing = false;
                 sendError(store, ref, Message.translation("eterniamod_common.eterniamod.common.notInPlot"));
+                rebuild();
                 return;
             }
             var definition = plugin.getBuildingCatalog().get(session.getBuildingId());
@@ -656,9 +663,10 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
     }
 
     private void sendError(@Nonnull Store<EntityStore> store, @Nonnull Ref<EntityStore> ref, @Nonnull Message message) {
+        placementError = message;
         PlayerRef pr = store.getComponent(ref, PlayerRef.getComponentType());
         if (pr != null) {
-            pr.sendMessage(message);
+            pr.sendMessage(message.color("#ff8278"));
         }
     }
 

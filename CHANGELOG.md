@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- House placement problems appear in red inside the placement menu.
+
 - Filter Materials by ground paint, house palettes, or brushes and tools.
 
 - The town crier sends a clickable Discord invitation in chat.
