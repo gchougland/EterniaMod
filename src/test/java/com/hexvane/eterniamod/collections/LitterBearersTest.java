@@ -22,7 +22,7 @@ class LitterBearersTest {
     @Test
     void bearersKeepTheirBuildButAlwaysHaveALightSkinTone(){
         assertEquals("Muscular.01",LitterBearers.body("Muscular.53","01"));
-        assertEquals("Default.09",LitterBearers.body("Goblin.14","09"));
+        assertEquals("Goblin.09",LitterBearers.body("Goblin.14","09"));
         assertEquals("Default.15",LitterBearers.body(null,"15"));
     }
 }

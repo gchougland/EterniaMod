@@ -111,9 +111,10 @@ public final class LitterBearers {
         }
     }
 
-    /** Keeps the random build (Default or Muscular, never Goblin) with this bearer's fixed skin tone. */
+    /** Keeps the random build (Default, Muscular or Goblin) with this bearer's fixed skin tone. */
     static String body(String random,String tone){
-        String build=random!=null&&random.startsWith("Muscular.")?"Muscular":"Default";
+        int dot=random==null?-1:random.indexOf('.');
+        String build=dot>0?random.substring(0,dot):"Default";
         return build+"."+tone;
     }
 
