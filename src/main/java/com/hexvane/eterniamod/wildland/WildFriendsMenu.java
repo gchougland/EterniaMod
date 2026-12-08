@@ -82,7 +82,7 @@ public final class WildFriendsMenu {
         WildLandIndex.Land land = WildLandIndex.byId(claim);
         if (land == null) return;
         UUID actor = player.getUuid();
-        ChoicePage.openLoading(ref, store, player, "Add a friend", "New friends may do everything at first. You can change that after.",
+        ChoicePage.openLoading(ref, store, player, "Add a friend", "Friends start with access to build, use doors and open chests. You can also let them claim nearby.",
             () -> SocialUiBootstrap.supply(plugin.getServices(), () -> {
                 var ids = plugin.getServices().friends().friendsNow(actor).stream().map(com.hexvane.eterniamod.domain.FriendService.Friend::id).toList();
                 var accounts = plugin.getServices().accounts().findAll(ids);
@@ -99,13 +99,13 @@ public final class WildFriendsMenu {
             String key = friend.getKey().toString();
             if (land.trust().containsKey(key)) continue;
             String name = friend.getValue();
-            choices.add(new ChoicePage.Choice(name + " (friend)", "Add", (r, s) -> save(plugin, r, s, player, claim, key, WildPerm.ALL,
+            choices.add(new ChoicePage.Choice(name + " (friend)", "Add", (r, s) -> save(plugin, r, s, player, claim, key, WildPerm.DEFAULT_FRIEND,
                 () -> edit(plugin, r, s, player, claim, key, name))));
         }
         for (PlayerRef other : Universe.get().getPlayers()) {
             if (other.getUuid().equals(player.getUuid()) || friends.containsKey(other.getUuid()) || land.trust().containsKey(other.getUuid().toString())) continue;
             String name = other.getUsername();
-            choices.add(new ChoicePage.Choice(name, "Add", (r, s) -> save(plugin, r, s, player, claim, other.getUuid().toString(), WildPerm.ALL,
+            choices.add(new ChoicePage.Choice(name, "Add", (r, s) -> save(plugin, r, s, player, claim, other.getUuid().toString(), WildPerm.DEFAULT_FRIEND,
                 () -> edit(plugin, r, s, player, claim, other.getUuid().toString(), name))));
         }
         if (choices.isEmpty()) choices.add(new ChoicePage.Choice("No friends to add and nobody else is online. Use /e land friend NAME to add anyone.", "Back", (r, s) -> open(plugin, r, s, player, claim)));

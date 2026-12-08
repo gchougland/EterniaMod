@@ -11,7 +11,8 @@ public enum WildPerm {
     /** Open chests and other storage. */
     CONTAINERS("Chests", "wild.containers"),
     /** Doors, beds, benches and everything else you use. */
-    USE("Doors and benches", "wild.use");
+    USE("Doors and benches", "wild.use"),
+    NEIGHBOR("Claim nearby land", "wild.neighbor");
 
     private final String label;
     private final String capability;
@@ -22,6 +23,8 @@ public enum WildPerm {
 
     /** The guild role capability that grants this on guild land. */
     public String capability() { return capability; }
+
+    public static final Set<WildPerm> DEFAULT_FRIEND = Set.of(BUILD, CONTAINERS, USE);
 
     public static final Set<WildPerm> ALL = Set.copyOf(EnumSet.allOf(WildPerm.class));
 

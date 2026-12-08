@@ -99,7 +99,7 @@ public final class WildLandService extends DomainSupport {
             Claim mine = here.stream().filter(c -> c.owner().equals(owner)).findFirst().orElse(null);
             Set<HexCoord> cells = mine == null ? Set.of() : mine.cells().asSet();
             var tier = settings.tier(owner.kind() == Owner.Kind.GUILD);
-            Predicate<String> friendly = friends(tx, owner);
+            Predicate<String> friendly = friends(tx, owner, here);
             Reason refused = WildRules.add(land, cells, cell, owner.key(), settings.bufferRings(), friendly, tier.maxCells(), blocked);
             if (refused == Reason.MAX_CELLS) return Outcome.refused(refused, tier.maxCells());
             if (refused == Reason.TOO_CLOSE) {
@@ -250,10 +250,19 @@ public final class WildLandService extends DomainSupport {
     }
 
     /** Who may sit right beside {@code owner}'s land: a player's own guild, and a guild's own members. */
-    private static Predicate<String> friends(TransactionalStore.Transaction tx, Owner owner) {
+    private static Predicate<String> friends(TransactionalStore.Transaction tx, Owner owner, List<Claim> here) {
         if (owner.kind() == Owner.Kind.PLAYER) {
             String guild = tx.find("guild_member", owner.id().toString()).filter(r -> r.value("active").equals("true")).map(r -> Owner.guild(UUID.fromString(r.value("guild"))).key()).orElse(null);
-            return other -> other.equals(guild);
+            Map<String, UUID> claims = new HashMap<>();
+            for (Claim claim : here) claims.put(claim.owner().key(), claim.id());
+            return other -> {
+                if (other.equals(guild)) return true;
+                UUID claim = claims.get(other);
+                if (claim == null) return false;
+                return java.util.stream.Stream.of(owner.id().toString(), EVERYONE)
+                    .anyMatch(who -> tx.find(TRUST, claim + "|" + who)
+                        .map(row -> WildPerm.parse(row.value("perms")).contains(WildPerm.NEIGHBOR)).orElse(false));
+            };
         }
         return other -> {
             Owner o = Owner.parse(other);

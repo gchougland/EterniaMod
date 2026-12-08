@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- Use /e land friends to let a friend claim an adjacent adventure hexagon.
+
 - Adventure worlds remember your health separately from the Hub and housing worlds.
 
 - Log cabins have four new free finishes for bricks, planks, beams and roofs.

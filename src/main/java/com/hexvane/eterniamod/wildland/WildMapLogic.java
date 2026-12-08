@@ -50,7 +50,14 @@ public final class WildMapLogic {
         /** Personal claims may border their guild. Guild claims may border any current member. */
         Predicate<String> friendly() {
             String meKey = Owner.player(me).key(), guildKey = guild == null ? null : Owner.guild(guild).key();
-            return o -> o.equals(guildKey) || (guildTab ? memberOwners.contains(o) : o.equals(meKey));
+            Set<String> neighbors = new java.util.HashSet<>();
+            if (!guildTab) for (var claim : new java.util.HashSet<>(land.values())) {
+                var trust = claim.trust();
+                if (trust.getOrDefault(me.toString(), Set.of()).contains(WildPerm.NEIGHBOR)
+                    || trust.getOrDefault(com.hexvane.eterniamod.domain.WildLandService.EVERYONE, Set.of()).contains(WildPerm.NEIGHBOR))
+                    neighbors.add(claim.owner().key());
+            }
+            return o -> o.equals(guildKey) || (guildTab ? memberOwners.contains(o) : o.equals(meKey) || neighbors.contains(o));
         }
     }
 
