@@ -69,6 +69,18 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private long quotedRevision = -1;
     private long confirmedRevision = -1;
     private Role confirmedRole;
+    private ExpansionQuote expansionQuote;
+
+    record ExpansionQuote(UUID plot, HexCoord cell, Role role, long maximumCharge) {
+        boolean invalidatedBy(HexLandEvents.Change change) {
+            return change.wholeWorld() || change.cells().contains(cell);
+        }
+
+        java.util.concurrent.CompletableFuture<HexClaimCommits.Result> submit(
+                HexClaimCommits commits, PlayerRef player, World world) {
+            return commits.expandPlot(player, world, plot.toString(), cell, maximumCharge, role);
+        }
+    }
     private long confirmedCrownPrice = -1;
     private Account account;
     private long accountRequest;
@@ -178,6 +190,19 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private void act(Ref<EntityStore> ref, Store<EntityStore> store, Data data) {
         if ("Pay".equals(data.action) && !purchasePromptOpen()) return;
         if (purchasePromptOpen() && !Set.of("Pay", "Back", "Close").contains(data.action)) return;
+        if ("Pay".equals(data.action) && mode == Mode.EXPAND) {
+            // The coordinator rechecks ownership, land, role limits and price before charging.
+            // A map redraw or an unavailable display quote must not swallow an accepted offer.
+            var quote = expansionQuote;
+            if (quote == null) {
+                invalidateConfirmation(view());
+            } else {
+                beginCommit();
+                finishCommit(ref, store, quote.submit(HexClaimCommits.current(), playerRef, world));
+            }
+            refreshPanel();
+            return;
+        }
         switch (data.action) {
             case "Hover", "Unhover" -> { hover(data.action.equals("Hover"), parse(data.slot)); return; }
             case "Close" -> { close(); return; }
@@ -279,6 +304,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                         if (mode == Mode.EXPAND) {
                             confirmedRole = roleChoice.picked();
                             if (confirmedRole == null) return;
+                            expansionQuote = new ExpansionQuote(plotId, cells.iterator().next(), confirmedRole, confirmedCrownPrice);
                         }
                     }
                     if (mode == Mode.SELL) {
@@ -315,9 +341,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
 
     private void commit(Ref<EntityStore> ref, Store<EntityStore> store, HexLandView view, Set<HexCoord> cells) {
         if (mode == Mode.SELL) return;
-        working = true;
-        confirming = false;
-        result = null;
+        beginCommit();
         var commits = HexClaimCommits.current();
         var future = mode == Mode.EXPAND
             ? commits.expandPlot(playerRef, world, plotId.toString(), cells.iterator().next(), confirmedCrownPrice, confirmedRole)
@@ -326,6 +350,18 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             ? plugin.getClaims().claimCells(playerRef, world, PlotCells.of(view.lattice(), cells), ClaimMapLogic.kind(scope), packedOperation)
                 .thenApply(r -> new HexClaimCommits.Result(r.ok(), r.message(), r.plotId(), r.reason()))
             : commits.claimCells(playerRef, world, PlotCells.of(view.lattice(), cells), ClaimMapLogic.kind(scope),mode==Mode.CLAIM?confirmedCrownPrice:Long.MAX_VALUE);
+        finishCommit(ref, store, future);
+    }
+
+    private void beginCommit() {
+        working = true;
+        confirming = false;
+        expansionQuote = null;
+        result = null;
+    }
+
+    private void finishCommit(Ref<EntityStore> ref, Store<EntityStore> store,
+            java.util.concurrent.CompletableFuture<HexClaimCommits.Result> future) {
         future.whenComplete((done, failure) -> world.execute(() -> {
             if (isDismissed() || !ref.isValid()) return;
             working = false;
@@ -382,7 +418,9 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                     shown = null;
                     selected = null;
                 }
-                if (confirming) invalidateConfirmation(view());
+                if (confirming && (mode != Mode.EXPAND || expansionQuote == null || expansionQuote.invalidatedBy(change))) {
+                    invalidateConfirmation(view());
+                }
                 if (mode == Mode.SELL) {
                     var current = view();
                     var property = current == null ? null : current.plots().get(plotId);

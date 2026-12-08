@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- Confirming a production hexagon purchase keeps your chosen hexagon and price while the map refreshes.
+
 - If you need more Crowns for a hexagon, the claim map shows the price and how many Crowns you or your guild have.
 
 - Grass paint reaches dirt beneath wildflowers and ferns and keeps the plants in place.
