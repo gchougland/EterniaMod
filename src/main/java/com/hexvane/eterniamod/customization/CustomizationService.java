@@ -202,6 +202,7 @@ public final class CustomizationService implements AutoCloseable {
         var structures=brushStructures(plot);
         var paths=catalog.paths().stream().map(CustomizationCatalog.PathStyle::blockId).collect(java.util.stream.Collectors.toSet());
         var replacement=material==null?null:BlockType.getAssetMap().getAsset(material.blockId());
+        boolean paintingGrass = material != null && "Soil_Grass".equals(material.blockId());
         return PropWork.world(world,()->{
             var live=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property);
             if(!current.getAsBoolean() || live==null || !Objects.equals(HousingAccess.owner(live),HousingAccess.owner(plot))
@@ -217,7 +218,7 @@ public final class CustomizationService implements AutoCloseable {
                 int top=Math.min(NativeSnapshotStore.MAX_Y-3,y+2);
                 for(;top>=Math.max(1,y-2);top--) {
                     var candidate=ChunkSectionBlockUtil.blockType(world,x,top,z);
-                    if(candidate==null || (candidate!=BlockType.EMPTY && !TerraformBlocks.isKeptGrass(candidate.getId()))) break;
+                    if(candidate==null || (candidate!=BlockType.EMPTY && !TerraformBlocks.isKeptGrass(candidate.getId()) && !(paintingGrass && lightPlant(candidate)))) break;
                 }
                 if(top<Math.max(1,y-2)) continue;
                 y=top;
@@ -234,7 +235,7 @@ public final class CustomizationService implements AutoCloseable {
                     if(grass && ChunkSectionBlockUtil.setBlockEmpty(world,x,y+1,z,0)) changed++;
                     continue;
                 }
-                if((above!=BlockType.EMPTY && !grass) || !plainDry(world,x,y,z)) continue;
+                if((above!=BlockType.EMPTY && !grass && !(paintingGrass && lightPlant(above))) || !plainDry(world,x,y,z)) continue;
                 if(ground==replacement) continue;
                 if(ChunkSectionBlockUtil.setBlock(world,x,y,z,replacement,0)) {
                     if(grass) ChunkSectionBlockUtil.setBlockEmpty(world,x,y+1,z,0);
@@ -243,6 +244,12 @@ public final class CustomizationService implements AutoCloseable {
             }
             return changed;
         });
+    }
+
+    private static boolean lightPlant(BlockType type) {
+        if (type == null || type.getBlockEntity() != null) return false;
+        String id = type.getId();
+        return id.startsWith("Plant_Fern") || id.startsWith("Plant_Flower_");
     }
 
     private static boolean brushSoil(BlockType block) {

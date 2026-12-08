@@ -329,7 +329,7 @@ public final class NativeSmoke {
                     com.hexvane.eterniamod.customization.GroundBrush.TOOL,null,null);
                 var bucketItem=com.hypixel.hytale.server.core.asset.type.item.config.Item.getAssetMap().getAsset(bucket.getCarriedItemId());
                 if(bucketItem==null || !bucketItem.getId().equals(com.hexvane.eterniamod.customization.GroundBrush.TOOL)
-                    || bucketItem.getCarryInteractions().size()!=1 || !bucketItem.getCarryInteractions().containsKey(com.hypixel.hytale.protocol.InteractionType.Ability1)) throw new AssertionError("Ground painting pail has active item actions");
+                    || !bucketItem.getCarryInteractions().keySet().equals(Set.of(com.hypixel.hytale.protocol.InteractionType.Ability1,com.hypixel.hytale.protocol.InteractionType.SwapFrom))) throw new AssertionError("Ground painting pail has active item actions");
                 var actor=UUID.randomUUID();
                 var plot=com.hexvane.eterniamod.placement.PropWork.world(world,()->{
                     plugin.getRuntime().welcome(actor,"TerrainTester");
@@ -385,6 +385,20 @@ public final class NativeSmoke {
                 }
                 var grass=service.catalog().paths().stream().filter(path->path.id().equals("grass")).findFirst().orElseThrow();
                 var grassCell=new org.joml.Vector3i(19,8,19);
+                var dirtCell = new Vector3i(21,8,21);
+                PropWork.world(world, () -> {
+                    var fern = BlockType.getAssetMap().getAsset("Plant_Fern");
+                    ChunkSectionBlockUtil.setBlock(world,21,9,21,fern,0);
+                    return null;
+                });
+                if(service.paintGround(world,plot,actor,grass,List.of(dirtCell),()->true)!=1)
+                    throw new AssertionError("Grass paint did not reach exposed dirt beneath a fern");
+                PropWork.world(world, () -> {
+                    if (!"Soil_Grass".equals(ChunkSectionBlockUtil.blockType(world,21,8,21).getId())
+                            || !"Plant_Fern".equals(ChunkSectionBlockUtil.blockType(world,21,9,21).getId()))
+                        throw new AssertionError("Grass paint must preserve the growing fern");
+                    return null;
+                });
                 var protectedCell=new org.joml.Vector3i(20,8,20);
                 var outside=new org.joml.Vector3i(7,8,7);
                 var stroke=java.util.List.of(grassCell,protectedCell,outside);

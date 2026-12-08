@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- Grass paint reaches dirt beneath wildflowers and ferns and keeps the plants in place.
+
 - Flower beds and herb planters use the ground beneath them. Trees and bookshelves have updated pictures in Collection.
 
 - Newly placed glowing potion lamps stay in place when switched on or off.
