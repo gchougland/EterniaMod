@@ -27,7 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Rig, hiddenFaces, checkRig, checkJoints, checkHidden, checkEntity, report, sizeOf, namesOf, poseClip, writePng, drawUvMap, KIT_VERSION } from './kit/index.mjs';
+import { Rig, hiddenFaces, checkRig, checkJoints, checkHidden, checkEntity, report, sizeOf, namesOf, poseClip, writePng, drawUvMap, paintRig, clearBoxTexels, ramp, lch, rng, valueNoise, sstep, KIT_VERSION } from './kit/index.mjs';
 
 const NAME = 'Royal_Litter';
 const BUILTIN_BEARERS = process.argv.includes('--builtin-bearers');
@@ -149,6 +149,131 @@ const HINGE_TEST = Object.fromEntries(BEARERS.flatMap((P, i) => {
   ];
 }));
 
+// ------------------------------------------------------------------ the paint
+// Colours are measured ramps (kit paint/measure.mjs --ramp), 2026-12-08, game 0.7.7:
+//   WOOD   Village furniture wood: Blocks/Decorative_Sets/Village/Table, Chair and Wardrobe textures (hue 30:75)
+//   CLOTH  the bearers' tunic green: TintGradients/Dark_Fantasy_Cotton/Green.png (hue 100:175)
+//   GOLD   vanilla gold metal: Blocks/Structures/Pillars/Pillar_Base_Textures/Metal_Gold.png (L 60 to 88); its darks
+//          from that texture's shadow group (L 16, hue 46), joined by eye at L 28 and 44
+// The model is flat shaded, so paintRig adds all the light from above; recipes lay down material only.
+const WOOD = ramp([[8, 4.7, 7.2], [12, 10.4, 9.6], [16, 11.9, 11.9], [20, 14.6, 14.1], [24, 16.6, 16.4], [28, 17.6, 18.4], [32, 17.7, 21], [36, 17.1, 23.5], [40, 16.8, 25.3], [44, 17, 28.8], [48, 15.8, 30.4]]);
+const CLOTH = ramp([[8, -8.3, 6.3], [12, -10.7, 8.6], [16, -12.8, 10.1], [20, -14.7, 12.3], [24, -16.4, 14.2], [28, -18.2, 16.4], [32, -19.4, 18.3], [36, -20.4, 20.6], [40, -20.8, 22.5], [44, -21.1, 24.9], [48, -21.2, 27.2], [52, -21.1, 29]]);
+const GOLD = ramp([[16, 18, 22], [28, 26, 36], [44, 30, 50], [60, 30.7, 63.3], [64, 25.9, 64.6], [68, 19.8, 65.9], [72, 15.6, 67.1], [76, 12.8, 67.7], [80, 9.3, 68], [84, 2.9, 65.3], [88, -4.7, 59.4]]);
+const IVORY = lch(84, 9, 85);
+// Lifted one step along the ramp after a side by side with the Village chair, whose lit faces read lighter.
+const TONE = { wood: 32, seam: 18, post: 35, pole: 35, shingle: 29, cloth: 32, cushion: 35, gold: 70 };
+
+// The way a box face's long side runs along a given axis of the part ('p' across, 'q' down, or null).
+const along = (f, axis) => (f.axisAlong('p').axis === axis ? 'p' : f.axisAlong('q').axis === axis ? 'q' : null);
+
+/** Boards of uneven width running along the longer side, each a little different, with a groove between. */
+function boards(f, board = 7, L = TONE.wood) {
+  f.fill(WOOD.tone(L));
+  const runsP = f.w >= f.h, across = runsP ? f.h : f.w, r = rng(f.seed);
+  const edges = [0];
+  while (across - edges[edges.length - 1] > board * 1.5) edges.push(edges[edges.length - 1] + Math.max(4, Math.round(board * (0.75 + r() * 0.6))));
+  edges.push(across);
+  const tint = edges.map(() => (r() - 0.5) * 5);
+  const grain = runsP ? valueNoise(f.seed ^ 0x62, 17, 1.6) : valueNoise(f.seed ^ 0x62, 1.6, 17);
+  f.tone((p, q) => {
+    const v = runsP ? q : p;
+    let k = 0;
+    while (k < edges.length - 2 && v >= edges[k + 1]) k++;
+    return tint[k] + (grain(p, q) - 0.5) * 4;
+  });
+  f.mottle(1, 8);
+  for (const e of edges.slice(1, -1)) runsP ? f.seamH(e, 0, f.w, -10, 2.5) : f.seamV(e, 0, f.h, -10, 1.5);
+  return f;
+}
+/** Polished gold: the measured ramp with soft wear, and a lit band along the top of a side face. */
+function gold(f) {
+  f.fill(GOLD.tone(TONE.gold)).mottle(1.6, 5);
+  const worn = valueNoise(f.seed ^ 0x47, 6);
+  f.tone((p, q) => -6 * sstep(0.65, 0.95, worn(p, q)));
+  return f;
+}
+/** A carved post: vertical grain, a shallow spiral groove, and gold caps at its foot and head. */
+function post(f) {
+  if (f.kind !== 'side') return gold(f);
+  f.fill(WOOD.tone(TONE.post));
+  const grain = valueNoise(f.seed ^ 0x51, 1.4, 15);
+  f.tone((p, q) => (grain(p, q) - 0.5) * 4 + ((p + q) % 9 === 0 ? -7 : (p + q) % 9 === 1 ? 2 : 0));
+  f.block(0, 0, f.w, 4, GOLD.tone(TONE.gold), 1, true).seamH(4, 0, f.w, -8, 0);
+  f.block(0, f.h - 5, f.w, 5, GOLD.tone(TONE.gold - 4), 1, true).seamH(f.h - 6, 0, f.w, -8, 0);
+  return f;
+}
+/** A carrying pole: long grain, a gold ferrule near each end, its end grain where it shows. */
+function pole(f) {
+  const long = along(f, 'z');
+  if (!long) return f.fill(WOOD.tone(TONE.seam + 6)).mottle(1, 4); // the end grain
+  f.fill(WOOD.tone(TONE.pole));
+  const grain = long === 'p' ? valueNoise(f.seed ^ 0x33, 21, 1.5) : valueNoise(f.seed ^ 0x33, 1.5, 21);
+  f.tone((p, q) => (grain(p, q) - 0.5) * 5);
+  const len = long === 'p' ? f.w : f.h;
+  for (const at of [4, len - 8]) long === 'p' ? f.block(at, 0, 4, f.h, GOLD.tone(TONE.gold), 1, true) : f.block(0, at, f.w, 4, GOLD.tone(TONE.gold), 1, true);
+  return f;
+}
+/** Roof tiers: rows of wooden shingles on the sides, boards on top, the lowest tier's edge trimmed in gold. */
+function shingles(f) {
+  if (f.kind !== 'side') return boards(f, 6, TONE.shingle - 2);
+  f.fill(WOOD.tone(TONE.shingle));
+  const r = rng(f.seed);
+  for (let row = 0; row * 4 < f.h; row++) {
+    const q0 = row * 4, shift = row % 2 ? 3 : 0;
+    for (let p = -shift; p < f.w; p += 6) {
+      const d = (r() - 0.5) * 4;
+      f.tone((pp, qq) => (qq >= q0 && qq < q0 + 4 && pp >= p && pp < p + 6 ? d + (qq - q0) * 1.2 : 0));
+      if (p + 5 < f.w && p + 5 >= 0) f.seamV(p + 5, q0, Math.min(f.h, q0 + 4), -6, 0);
+    }
+    if (q0 + 3 < f.h) f.seamH(q0 + 3, 0, f.w, -9, 0);
+  }
+  return f;
+}
+/** The ceiling slab: boards, with a gold band round its side under the roof. */
+function ceiling(f) {
+  boards(f, 8);
+  if (f.kind === 'side') f.block(0, f.h - 3, f.w, 2, GOLD.tone(TONE.gold), 1, true);
+  return f;
+}
+/** The base: boards, and a gold strip along the top of each side. */
+function base(f) {
+  boards(f, 7);
+  if (f.kind === 'side') f.block(0, 0, f.w, 2, GOLD.tone(TONE.gold - 2), 1, true);
+  return f;
+}
+/** Tufted green upholstery: soft dimples in a diamond grid, each held by a small gold button. */
+function cushion(f) {
+  f.fill(CLOTH.tone(TONE.cushion)).mottle(1.2, 6);
+  const step = 11;
+  f.tone((p, q) => {
+    const row = Math.round((q - 4) / step), shift = row % 2 ? step / 2 : 0;
+    const cx = Math.round((p - 4 - shift) / step) * step + 4 + shift, cy = row * step + 4;
+    const d = Math.hypot(p + 0.5 - cx, q + 0.5 - cy);
+    return d < 5 ? -6 * (1 - d / 5) : 1.5;
+  });
+  if (f.kind !== 'under' && f.w >= 12 && f.h >= 12) for (let q = 4; q < f.h - 1; q += step) for (let p = 4 + ((q - 4) / step % 2 ? step / 2 : 0); p < f.w - 1; p += step) f.block(p, q, 1, 1, GOLD.tone(TONE.gold + 4), 1, true);
+  return f;
+}
+/** A curtain: green cloth in soft vertical folds, an ivory edge stripe and a gold fringe at the hem. */
+function curtain(f) {
+  f.fill(CLOTH.tone(TONE.cloth));
+  f.tone((p, q) => 4 * Math.sin((p + 0.5) * 1.3) - 1);
+  for (let q = 0; q < f.h; q++) f.put(f.w - 1, q, IVORY, 0.9);
+  for (let p = 0; p < f.w; p++) {
+    f.put(p, f.h - 3, GOLD.tone(TONE.gold), 1);
+    f.put(p, f.h - 2, GOLD.tone(TONE.gold - 6), 1);
+    if (p % 2 === 0) f.put(p, f.h - 1, GOLD.tone(TONE.gold - 10), 1);
+    else f.cut(p, f.h - 1);
+  }
+  f.block(0, 0, f.w, 2, GOLD.tone(TONE.gold - 4), 1, true); // the rod it hangs from
+  return f;
+}
+const BY_ISLAND = {
+  Base: base, Post: post, Pole: pole, Ceiling: ceiling, 'Roof-1': shingles, 'Roof-2': shingles, 'Roof-3': shingles,
+  Cushion: cushion, Backrest: cushion, Curtain: curtain, 'Curtain-Front': curtain, Seat: (f) => boards(f, 6, TONE.wood - 3),
+};
+const BY_MATERIAL = { default: (f) => boards(f), wood: (f) => boards(f), brass: gold, cloth: curtain, cushion };
+
 // ------------------------------------------------------------------ build, check, write
 const problems = [];
 const rig = buildModel();
@@ -189,8 +314,12 @@ if (CHECK_ONLY) {
 const write = (file, data) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, data); };
 const json = (v) => JSON.stringify(v, null, 2) + '\n';
 const guide = rig.texture(MATERIALS);
+const painted = paintRig(rig, { byIsland: BY_ISLAND, byMaterial: BY_MATERIAL });
+for (const bad of clearBoxTexels(painted)) problems.push(`${NAME}, painted: ${bad} is see-through on a box face`);
+if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
 write(path.join(OUT, 'Common', DIR, 'Model.blockymodel'), json(built.model));
 writePng(path.join(OUT, 'Common', DIR, 'Texture.png'), sheet.width, sheet.height, guide);
+writePng(path.join(OUT, 'Common', DIR, 'Texture_Painted.png'), painted.width, painted.height, painted.rgba);
 
 // Every animation set the Horse has, so a ridden litter never falls back to a pose it lacks: each maps to Idle, Walk or Run.
 const anim = (clip, extra = {}) => ({ Animations: [{ Animation: `${DIR}/Animations/${clip}.blockyanim`, ...extra }] });
