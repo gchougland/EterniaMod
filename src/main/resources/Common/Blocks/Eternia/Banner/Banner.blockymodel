@@ -16,7 +16,61 @@
                 {
                   "id": "2",
                   "name": "Cloth3",
-                  "children": [],
+                  "children": [
+                    {
+                      "id": "102",
+                      "name": "Cloth3Back",
+                      "children": [],
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "orientation": {
+                        "x": 0,
+                        "y": 1,
+                        "z": 0,
+                        "w": 0
+                      },
+                      "shape": {
+                        "type": "quad",
+                        "offset": {
+                          "x": 0,
+                          "y": -13.5,
+                          "z": 0
+                        },
+                        "stretch": {
+                          "x": 1,
+                          "y": 1,
+                          "z": 1
+                        },
+                        "settings": {
+                          "size": {
+                            "x": 32,
+                            "y": 27
+                          },
+                          "normal": "+Z"
+                        },
+                        "visible": true,
+                        "doubleSided": false,
+                        "shadingMode": "standard",
+                        "unwrapMode": "custom",
+                        "textureLayout": {
+                          "front": {
+                            "offset": {
+                              "x": 10,
+                              "y": 85
+                            },
+                            "mirror": {
+                              "x": false,
+                              "y": false
+                            },
+                            "angle": 0
+                          }
+                        }
+                      }
+                    }
+                  ],
                   "position": {
                     "x": 0,
                     "y": -15.5,
@@ -48,7 +102,7 @@
                       "normal": "+Z"
                     },
                     "visible": true,
-                    "doubleSided": true,
+                    "doubleSided": false,
                     "shadingMode": "standard",
                     "unwrapMode": "custom",
                     "textureLayout": {
@@ -56,6 +110,59 @@
                         "offset": {
                           "x": 10,
                           "y": 85
+                        },
+                        "mirror": {
+                          "x": false,
+                          "y": false
+                        },
+                        "angle": 0
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "105",
+                  "name": "Cloth2Back",
+                  "children": [],
+                  "position": {
+                    "x": 0,
+                    "y": 0,
+                    "z": 0
+                  },
+                  "orientation": {
+                    "x": 0,
+                    "y": 1,
+                    "z": 0,
+                    "w": 0
+                  },
+                  "shape": {
+                    "type": "quad",
+                    "offset": {
+                      "x": 0,
+                      "y": -15.5,
+                      "z": 0
+                    },
+                    "stretch": {
+                      "x": 1,
+                      "y": 1,
+                      "z": 1
+                    },
+                    "settings": {
+                      "size": {
+                        "x": 32,
+                        "y": 31
+                      },
+                      "normal": "+Z"
+                    },
+                    "visible": true,
+                    "doubleSided": false,
+                    "shadingMode": "standard",
+                    "unwrapMode": "custom",
+                    "textureLayout": {
+                      "front": {
+                        "offset": {
+                          "x": 10,
+                          "y": 54
                         },
                         "mirror": {
                           "x": false,
@@ -98,7 +205,7 @@
                   "normal": "+Z"
                 },
                 "visible": true,
-                "doubleSided": true,
+                "doubleSided": false,
                 "shadingMode": "standard",
                 "unwrapMode": "custom",
                 "textureLayout": {
@@ -106,6 +213,59 @@
                     "offset": {
                       "x": 10,
                       "y": 54
+                    },
+                    "mirror": {
+                      "x": false,
+                      "y": false
+                    },
+                    "angle": 0
+                  }
+                }
+              }
+            },
+            {
+              "id": "101",
+              "name": "ClothBack",
+              "children": [],
+              "position": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "orientation": {
+                "x": 0,
+                "y": 1,
+                "z": 0,
+                "w": 0
+              },
+              "shape": {
+                "type": "quad",
+                "offset": {
+                  "x": 0,
+                  "y": -18,
+                  "z": 0
+                },
+                "stretch": {
+                  "x": 1,
+                  "y": 1,
+                  "z": 1
+                },
+                "settings": {
+                  "size": {
+                    "x": 32,
+                    "y": 36
+                  },
+                  "normal": "+Z"
+                },
+                "visible": true,
+                "doubleSided": false,
+                "shadingMode": "standard",
+                "unwrapMode": "custom",
+                "textureLayout": {
+                  "front": {
+                    "offset": {
+                      "x": 10,
+                      "y": 18
                     },
                     "mirror": {
                       "x": false,
@@ -148,7 +308,7 @@
               "normal": "+Z"
             },
             "visible": true,
-            "doubleSided": true,
+            "doubleSided": false,
             "shadingMode": "standard",
             "unwrapMode": "custom",
             "textureLayout": {

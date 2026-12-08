@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- The Eternia banner logo faces the right way on both sides.
+
 - Hang the Eternia banner flat against a wall.
 
 - Aim the packaging wand at the wall axes themselves to pack them up.
