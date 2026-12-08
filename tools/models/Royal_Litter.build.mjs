@@ -152,81 +152,98 @@ const HINGE_TEST = Object.fromEntries(BEARERS.flatMap((P, i) => {
 // ------------------------------------------------------------------ the paint
 // Colours are measured ramps (kit paint/measure.mjs --ramp), 2026-12-08, game 0.7.7:
 //   WOOD   Village furniture wood: Blocks/Decorative_Sets/Village/Table, Chair and Wardrobe textures (hue 30:75)
-//   CLOTH  the bearers' tunic green: TintGradients/Dark_Fantasy_Cotton/Green.png (hue 100:175)
+//   CLOTH  the Royal Magic couch's teal green: Blocks/Decorative_Sets/Royal_Magic/Couch and Chair textures (hue 150:220)
 //   GOLD   vanilla gold metal: Blocks/Structures/Pillars/Pillar_Base_Textures/Metal_Gold.png (L 60 to 88); its darks
 //          from that texture's shadow group (L 16, hue 46), joined by eye at L 28 and 44
 // The model is flat shaded, so paintRig adds all the light from above; recipes lay down material only.
 const WOOD = ramp([[8, 4.7, 7.2], [12, 10.4, 9.6], [16, 11.9, 11.9], [20, 14.6, 14.1], [24, 16.6, 16.4], [28, 17.6, 18.4], [32, 17.7, 21], [36, 17.1, 23.5], [40, 16.8, 25.3], [44, 17, 28.8], [48, 15.8, 30.4]]);
-const CLOTH = ramp([[8, -8.3, 6.3], [12, -10.7, 8.6], [16, -12.8, 10.1], [20, -14.7, 12.3], [24, -16.4, 14.2], [28, -18.2, 16.4], [32, -19.4, 18.3], [36, -20.4, 20.6], [40, -20.8, 22.5], [44, -21.1, 24.9], [48, -21.2, 27.2], [52, -21.1, 29]]);
+const CLOTH = ramp([[16, -10.1, -4.2], [20, -10.5, -6.9], [24, -12.5, -6], [28, -16.5, -3.8], [32, -19.1, -2.2], [36, -23.2, 1.5], [40, -27, 5.5], [44, -32.4, 10.9], [48, -35.2, 15.4], [52, -38.3, 19.9], [56, -41.2, 23]]);
 const GOLD = ramp([[16, 18, 22], [28, 26, 36], [44, 30, 50], [60, 30.7, 63.3], [64, 25.9, 64.6], [68, 19.8, 65.9], [72, 15.6, 67.1], [76, 12.8, 67.7], [80, 9.3, 68], [84, 2.9, 65.3], [88, -4.7, 59.4]]);
 const IVORY = lch(84, 9, 85);
-// Lifted one step along the ramp after a side by side with the Village chair, whose lit faces read lighter.
-const TONE = { wood: 32, seam: 18, post: 35, pole: 35, shingle: 29, cloth: 32, cushion: 35, gold: 70 };
+// Painted so the finished wood lands on the Village chair's own lightness (L 16.5 dark, 23.3 face, 27.8 light) after
+// grooves and light, and the green on the couch's
+// (most of its texels L 20 to 40). A first pass lifted the wood to L 32 and Gibson called it washed out.
+const TONE = { wood: 20, seam: 11, post: 21, pole: 21, shingle: 18, cloth: 40, cushion: 43, gold: 68 };
 
 // The way a box face's long side runs along a given axis of the part ('p' across, 'q' down, or null).
 const along = (f, axis) => (f.axisAlong('p').axis === axis ? 'p' : f.axisAlong('q').axis === axis ? 'q' : null);
 
-/** Boards of uneven width running along the longer side, each a little different, with a groove between. */
+/**
+ * Boards of uneven width running along the longer side. Each board is shaded as a rounded plank: lit along its upper
+ * edge, darker toward the groove below, with grain streaks and a few knots, as vanilla's Village planks are painted.
+ */
 function boards(f, board = 7, L = TONE.wood) {
   f.fill(WOOD.tone(L));
-  const runsP = f.w >= f.h, across = runsP ? f.h : f.w, r = rng(f.seed);
+  const runsP = f.w >= f.h, across = runsP ? f.h : f.w, len = runsP ? f.w : f.h, r = rng(f.seed);
   const edges = [0];
   while (across - edges[edges.length - 1] > board * 1.5) edges.push(edges[edges.length - 1] + Math.max(4, Math.round(board * (0.75 + r() * 0.6))));
   edges.push(across);
-  const tint = edges.map(() => (r() - 0.5) * 5);
-  const grain = runsP ? valueNoise(f.seed ^ 0x62, 17, 1.6) : valueNoise(f.seed ^ 0x62, 1.6, 17);
+  const tint = edges.map(() => (r() - 0.5) * 7);
+  const grain = runsP ? valueNoise(f.seed ^ 0x62, 13, 1.3) : valueNoise(f.seed ^ 0x62, 1.3, 13);
+  const knots = edges.slice(0, -1).map((e, k) => (r() < 0.5 ? { at: Math.floor(r() * len), mid: (e + edges[k + 1]) / 2 } : null));
   f.tone((p, q) => {
-    const v = runsP ? q : p;
+    const v = runsP ? q : p, u = runsP ? p : q;
     let k = 0;
     while (k < edges.length - 2 && v >= edges[k + 1]) k++;
-    return tint[k] + (grain(p, q) - 0.5) * 4;
+    const t = (v - edges[k] + 0.5) / (edges[k + 1] - edges[k]); // 0 at the board's upper edge, 1 at its lower
+    const bevel = 5 * (1 - t) - 4 * t * t;
+    const knot = knots[k] ? -7 * Math.max(0, 1 - Math.hypot((u - knots[k].at) / 2.2, v + 0.5 - knots[k].mid) / 1.6) : 0;
+    return tint[k] + bevel + (grain(p, q) - 0.5) * 9 + knot;
   });
-  f.mottle(1, 8);
-  for (const e of edges.slice(1, -1)) runsP ? f.seamH(e, 0, f.w, -10, 2.5) : f.seamV(e, 0, f.h, -10, 1.5);
+  f.mottle(1.2, 7);
+  for (const e of edges.slice(1, -1)) runsP ? f.seamH(e, 0, f.w, -14, 4) : f.seamV(e, 0, f.h, -14, 3);
   return f;
 }
-/** Polished gold: the measured ramp with soft wear, and a lit band along the top of a side face. */
+/** Polished gold: a bright sheen high on each face, shading down to warm brown, with soft wear. */
 function gold(f) {
   f.fill(GOLD.tone(TONE.gold)).mottle(1.6, 5);
   const worn = valueNoise(f.seed ^ 0x47, 6);
-  f.tone((p, q) => -6 * sstep(0.65, 0.95, worn(p, q)));
+  f.tone((p, q) => {
+    const t = f.h > 1 ? q / (f.h - 1) : 0.5;
+    return 7 - 16 * t + 8 * Math.exp(-((t - 0.25) ** 2) / 0.01) - 6 * sstep(0.65, 0.95, worn(p, q));
+  });
   return f;
 }
-/** A carved post: vertical grain, a shallow spiral groove, and gold caps at its foot and head. */
+/** A carved post: vertical grain, a spiral groove with a lit lip, rounded corners, gold caps at foot and head. */
 function post(f) {
   if (f.kind !== 'side') return gold(f);
   f.fill(WOOD.tone(TONE.post));
-  const grain = valueNoise(f.seed ^ 0x51, 1.4, 15);
-  f.tone((p, q) => (grain(p, q) - 0.5) * 4 + ((p + q) % 9 === 0 ? -7 : (p + q) % 9 === 1 ? 2 : 0));
-  f.block(0, 0, f.w, 4, GOLD.tone(TONE.gold), 1, true).seamH(4, 0, f.w, -8, 0);
-  f.block(0, f.h - 5, f.w, 5, GOLD.tone(TONE.gold - 4), 1, true).seamH(f.h - 6, 0, f.w, -8, 0);
+  const grain = valueNoise(f.seed ^ 0x51, 1.3, 11);
+  f.tone((p, q) => {
+    const across = (p + 0.5) / f.w, m = (p + q) % 10;
+    return (grain(p, q) - 0.5) * 9 + 4 * Math.sin(Math.PI * across) - 3 + (m === 0 ? -12 : m === 1 ? 5 : m === 2 ? 2 : 0);
+  });
+  f.block(0, 0, f.w, 4, GOLD.tone(TONE.gold), 1, true).seamH(4, 0, f.w, -10, 0);
+  f.block(0, f.h - 5, f.w, 5, GOLD.tone(TONE.gold - 4), 1, true).seamH(f.h - 6, 0, f.w, -10, 0);
   return f;
 }
-/** A carrying pole: long grain, a gold ferrule near each end, its end grain where it shows. */
+/** A carrying pole, shaded round: lit along the top, dark below, with long grain and a gold ferrule near each end. */
 function pole(f) {
   const long = along(f, 'z');
-  if (!long) return f.fill(WOOD.tone(TONE.seam + 6)).mottle(1, 4); // the end grain
+  if (!long) return f.fill(WOOD.tone(TONE.seam + 6)).mottle(1, 4).tone((p, q) => -4 * Math.hypot(p + 0.5 - f.w / 2, q + 0.5 - f.h / 2) / 3); // end grain
   f.fill(WOOD.tone(TONE.pole));
-  const grain = long === 'p' ? valueNoise(f.seed ^ 0x33, 21, 1.5) : valueNoise(f.seed ^ 0x33, 1.5, 21);
-  f.tone((p, q) => (grain(p, q) - 0.5) * 5);
+  const grain = long === 'p' ? valueNoise(f.seed ^ 0x33, 17, 1.3) : valueNoise(f.seed ^ 0x33, 1.3, 17);
+  const span = long === 'p' ? f.h : f.w;
+  f.tone((p, q) => {
+    const t = ((long === 'p' ? q : p) + 0.5) / span;
+    return (grain(p, q) - 0.5) * 9 + 5 * Math.sin(Math.PI * t) - 3 * t;
+  });
   const len = long === 'p' ? f.w : f.h;
   for (const at of [4, len - 8]) long === 'p' ? f.block(at, 0, 4, f.h, GOLD.tone(TONE.gold), 1, true) : f.block(0, at, f.w, 4, GOLD.tone(TONE.gold), 1, true);
   return f;
 }
-/** Roof tiers: rows of wooden shingles on the sides, boards on top, the lowest tier's edge trimmed in gold. */
+/** Roof tiers: rows of wooden shingles, each row in the shadow of the one above and lit at its own lower edge. */
 function shingles(f) {
   if (f.kind !== 'side') return boards(f, 6, TONE.shingle - 2);
   f.fill(WOOD.tone(TONE.shingle));
-  const r = rng(f.seed);
-  for (let row = 0; row * 4 < f.h; row++) {
-    const q0 = row * 4, shift = row % 2 ? 3 : 0;
-    for (let p = -shift; p < f.w; p += 6) {
-      const d = (r() - 0.5) * 4;
-      f.tone((pp, qq) => (qq >= q0 && qq < q0 + 4 && pp >= p && pp < p + 6 ? d + (qq - q0) * 1.2 : 0));
-      if (p + 5 < f.w && p + 5 >= 0) f.seamV(p + 5, q0, Math.min(f.h, q0 + 4), -6, 0);
-    }
-    if (q0 + 3 < f.h) f.seamH(q0 + 3, 0, f.w, -9, 0);
-  }
+  const r = rng(f.seed), grain = valueNoise(f.seed ^ 0x19, 1.2, 5);
+  f.tone((p, q) => {
+    const row = Math.floor(q / 4), qq = q - row * 4, shift = row % 2 ? 3 : 0;
+    const col = Math.floor((p + shift) / 6), pp = (p + shift) - col * 6;
+    const d = ((col * 7 + row * 13 + (f.seed & 15)) % 5) - 2;
+    return d * 1.6 - 9 + qq * 4.5 + (pp === 0 ? 2 : pp === 5 ? -5 : 0) + (grain(p, q) - 0.5) * 6;
+  });
+  for (let q0 = 3; q0 < f.h; q0 += 4) f.seamH(q0, 0, f.w, -6, 0);
   return f;
 }
 /** The ceiling slab: boards, with a gold band round its side under the roof. */
@@ -241,28 +258,40 @@ function base(f) {
   if (f.kind === 'side') f.block(0, 0, f.w, 2, GOLD.tone(TONE.gold - 2), 1, true);
   return f;
 }
-/** Tufted green upholstery: soft dimples in a diamond grid, each held by a small gold button. */
+/**
+ * Tufted green upholstery: each button pulls the cloth into a deep dimple, and the cloth between puffs up, lit on its
+ * upper side and shaded under, as the Royal Magic couch's cushions are painted. A small gold button in each dimple.
+ */
 function cushion(f) {
-  f.fill(CLOTH.tone(TONE.cushion)).mottle(1.2, 6);
-  const step = 11;
-  f.tone((p, q) => {
-    const row = Math.round((q - 4) / step), shift = row % 2 ? step / 2 : 0;
+  f.fill(CLOTH.tone(TONE.cushion)).mottle(1.4, 6);
+  const step = 10;
+  const at = (p, q) => {
+    const row = Math.round((q - 4) / step), shift = ((row % 2) + 2) % 2 ? step / 2 : 0;
     const cx = Math.round((p - 4 - shift) / step) * step + 4 + shift, cy = row * step + 4;
-    const d = Math.hypot(p + 0.5 - cx, q + 0.5 - cy);
-    return d < 5 ? -6 * (1 - d / 5) : 1.5;
+    return [p + 0.5 - cx, q + 0.5 - cy];
+  };
+  f.tone((p, q) => {
+    const [dx, dy] = at(p, q), d = Math.hypot(dx, dy);
+    const dimple = d < 3.5 ? -12 * (1 - d / 3.5) : 0;
+    const puff = d >= 3.5 ? 5 * Math.sin(Math.min(1, (d - 3.5) / 3.5) * Math.PI / 2) - 2.2 * (dy / 5) : 0; // lit above, darker below
+    return dimple + puff;
   });
-  if (f.kind !== 'under' && f.w >= 12 && f.h >= 12) for (let q = 4; q < f.h - 1; q += step) for (let p = 4 + ((q - 4) / step % 2 ? step / 2 : 0); p < f.w - 1; p += step) f.block(p, q, 1, 1, GOLD.tone(TONE.gold + 4), 1, true);
+  if (f.kind !== 'under' && f.w >= 12 && f.h >= 12)
+    for (let q = 4; q < f.h - 1; q += step) for (let p = 4 + (((q - 4) / step) % 2 ? step / 2 : 0); p < f.w - 1; p += step) f.block(p, q, 1, 1, GOLD.tone(TONE.gold + 4), 1, true);
   return f;
 }
-/** A curtain: green cloth in soft vertical folds, an ivory edge stripe and a gold fringe at the hem. */
+/** A curtain: green cloth in deep vertical folds that darken toward the hem, an ivory edge and a gold fringe. */
 function curtain(f) {
   f.fill(CLOTH.tone(TONE.cloth));
-  f.tone((p, q) => 4 * Math.sin((p + 0.5) * 1.3) - 1);
+  f.tone((p, q) => {
+    const fold = Math.sin((p + 0.5) * 1.15);
+    return 8 * fold - 3 + (fold > 0.85 ? 3 : 0) - 7 * (q / f.h);
+  });
   for (let q = 0; q < f.h; q++) f.put(f.w - 1, q, IVORY, 0.9);
   for (let p = 0; p < f.w; p++) {
     f.put(p, f.h - 3, GOLD.tone(TONE.gold), 1);
-    f.put(p, f.h - 2, GOLD.tone(TONE.gold - 6), 1);
-    if (p % 2 === 0) f.put(p, f.h - 1, GOLD.tone(TONE.gold - 10), 1);
+    f.put(p, f.h - 2, GOLD.tone(TONE.gold - 8), 1);
+    if (p % 2 === 0) f.put(p, f.h - 1, GOLD.tone(TONE.gold - 14), 1);
     else f.cut(p, f.h - 1);
   }
   f.block(0, 0, f.w, 2, GOLD.tone(TONE.gold - 4), 1, true); // the rod it hangs from
