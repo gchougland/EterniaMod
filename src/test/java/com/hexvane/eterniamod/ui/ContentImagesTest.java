@@ -35,6 +35,17 @@ class ContentImagesTest {
             assertEquals("EterniaMod/Icons/collection.png",ContentImages.path(id,false));
     }
 
+    @Test void mountsShowTheirOwnSquareIcon() throws Exception {
+        for(String id:List.of("mount/horse","mount/royal_litter")) {
+            String image=ContentImages.path("eternia:"+id,false);
+            assertEquals("EterniaMod/Catalog/"+id+"/icon.png",image);
+            try(var stream=getClass().getClassLoader().getResourceAsStream("Common/UI/Custom/"+image)) {
+                assertNotNull(stream);var decoded=ImageIO.read(stream);assertNotNull(decoded);
+                assertEquals(decoded.getWidth(),decoded.getHeight());
+            }
+        }
+    }
+
     @Test void actualCollectionPreviewsTakePrecedenceAndKeepTheirFrameRatio() throws Exception {
         for(String id:List.of("wearable/citadel_jacket","outfit/citadel_traveler","pet/rootling","pet/corn_buddy","pet/corn_buddy_crowned")) {
             for(boolean screenshot:List.of(false,true)) {
