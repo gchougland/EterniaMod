@@ -85,8 +85,17 @@ public final class ChatDock implements AutoCloseable {
     /** Network thread. Returning true drops the packet, so the game's chat box stays empty. */
     private boolean capture(PlayerRef player, Packet packet) {
         if (!(packet instanceof ServerMessage message) || message.message == null) return false;
+        // The native chat handles the client's link confirmation. The dock's labels only display text.
+        if (containsLink(message.message)) return false;
         add(player, ChatLine.system(new Message(message.message)));
         return true;
+    }
+
+    static boolean containsLink(com.hypixel.hytale.protocol.FormattedMessage message) {
+        if (message == null) return false;
+        if (message.link != null && !message.link.isBlank()) return true;
+        if (message.children != null) for (var child : message.children) if (containsLink(child)) return true;
+        return false;
     }
 
     /** Network thread. The walk key going down toggles the dock. Movement packets always pass. */

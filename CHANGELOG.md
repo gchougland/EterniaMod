@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- The town crier sends a clickable Discord invitation in chat.
+
 - Searching Decorations also finds individual pieces inside furniture and tree sets.
 
 - House palettes show the block they apply.
