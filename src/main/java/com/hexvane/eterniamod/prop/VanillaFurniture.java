@@ -11,6 +11,9 @@ public final class VanillaFurniture {
             this(set,block,block.replaceFirst("^Furniture_","").toLowerCase(Locale.ROOT),
                 "EterniaMod/Props/"+block+".prefab.json",null);
         }
+        public String collectionImage() {
+            return set.equals("Trees") ? "eternia:prop/" + id : block;
+        }
         public String displayName() {
             return name!=null?name:com.hexvane.eterniamod.ui.UiPresentation.itemName(block);
         }

@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- Flower beds and herb planters use the ground beneath them. Trees and bookshelves have updated pictures in Collection.
+
 - Newly placed glowing potion lamps stay in place when switched on or off.
 
 - The Anchor’s Slumber no longer places a grass border. Open ground around houses can be painted where the house has left the land untouched.

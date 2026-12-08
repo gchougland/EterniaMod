@@ -162,7 +162,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                     VanillaFurniture.sets().forEach((set,pieces) -> {
                         for (var piece : pieces) if (piece.displayName().toLowerCase(Locale.ROOT).contains(query))
                             matches.add(Row.card(piece.displayName(), UiPresentation.friendlyId(set), "Place",
-                                "home_place_prop:p:"+piece.id(), piece.block()));
+                                "home_place_prop:p:"+piece.id(), piece.collectionImage()));
                     });
                     rows = matches;
                 }
@@ -447,7 +447,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
 
     private View furnitureSet(String set,String side) {
         List<Row> rows=VanillaFurniture.sets().get(set).stream().map(piece->Row.card(piece.displayName(),"Unlimited","Place",
-            "home_place_prop:"+side+":"+piece.id(),piece.block())).toList();
+            "home_place_prop:"+side+":"+piece.id(),piece.collectionImage())).toList();
         return new View(UiPresentation.friendlyId(set),set.equals("Trees")?"Choose a tree to place on your plot.":"Choose a piece to place on your plot.",rows,noFields(),buttons("All decorations","furniture_set:","","","",""),null);
     }
 
