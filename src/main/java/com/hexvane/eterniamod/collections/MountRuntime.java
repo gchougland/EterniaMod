@@ -38,6 +38,7 @@ public final class MountRuntime {
     }
     public static void register(EterniaModPlugin plugin){
         type=plugin.getEntityStoreRegistry().registerComponent(Tag.class,()->new Tag(null));
+        LitterBearers.register(plugin);
         plugin.getEntityStoreRegistry().registerSystem(new EntityTickingSystem<EntityStore>(){
             @Override public Query<EntityStore> getQuery(){return type;}
             @Override public void tick(float dt,int index,ArchetypeChunk<EntityStore> chunk,Store<EntityStore> store,CommandBuffer<EntityStore> commands){
@@ -92,7 +93,10 @@ public final class MountRuntime {
                         holder.putComponent(EntityStore.REGISTRY.getNonSerializedComponentType(),NonSerialized.get());
                         holder.putComponent(Invulnerable.getComponentType(),Invulnerable.INSTANCE);},null);
                 if(result==null)throw new Unavailable("Your mount could not be summoned. Try again.");
-                var movement=store.getComponent(ref,MovementManager.getComponentType());var config=MovementConfig.getAssetMap().getAsset("Mount");
+                if(LitterBearers.carries(definition.assetId()))LitterBearers.spawn(store,result.first(),definition.assetId());
+                var movement=store.getComponent(ref,MovementManager.getComponentType());// A mount may ship its own movement config, named after its model asset (the litter's bearers walk slower than a horse).
+                var config=MovementConfig.getAssetMap().getAsset(definition.assetId());
+                if(config==null)config=MovementConfig.getAssetMap().getAsset("Mount");
                 if(config!=null){movement.setDefaultSettings(config,store.getComponent(ref,PhysicsValues.getComponentType()),rider.getGameMode());movement.applyDefaultSettings();movement.update(player.getPacketHandler());}
                 player.sendMessage(Message.raw("Your mount is ready. Dismount to send it away."));
             }catch(RuntimeException error){if(!(error instanceof Unavailable))EterniaModPlugin.get().getLogger().atWarning().withCause(error).log("Could not summon collection mount");player.sendMessage(Message.raw(error instanceof Unavailable?error.getMessage():"Your mount could not be summoned. Try again."));}

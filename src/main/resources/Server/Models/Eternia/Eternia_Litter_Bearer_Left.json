@@ -1,0 +1,28 @@
+{
+  "Parent": "Player",
+  "AnimationSets": {
+    "Idle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Bearer_Left_Idle.blockyanim"
+        }
+      ]
+    },
+    "Walk": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Bearer_Left_Walk.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "Run": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Bearer_Left_Run.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    }
+  }
+}

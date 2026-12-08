@@ -1,0 +1,342 @@
+{
+  "Model": "NPC/Eternia/Mounts/Royal_Litter/Model.blockymodel",
+  "Texture": "NPC/Eternia/Mounts/Royal_Litter/Texture.png",
+  "EyeHeight": 2.5,
+  "HitBox": {
+    "Max": {
+      "X": 0.45,
+      "Y": 2.8,
+      "Z": 0.45
+    },
+    "Min": {
+      "X": -0.45,
+      "Y": 0,
+      "Z": -0.45
+    }
+  },
+  "AnimationSets": {
+    "Idle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim"
+        }
+      ]
+    },
+    "Crouch": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim"
+        }
+      ]
+    },
+    "Alerted": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim",
+          "Looping": false
+        }
+      ]
+    },
+    "Curious": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim"
+        }
+      ]
+    },
+    "Hurt": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim",
+          "Looping": false
+        }
+      ]
+    },
+    "Death": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim",
+          "Looping": false
+        }
+      ]
+    },
+    "Laydown": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim",
+          "Looping": false
+        }
+      ]
+    },
+    "Sleep": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim"
+        }
+      ]
+    },
+    "Wake": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim",
+          "Looping": false
+        }
+      ]
+    },
+    "Spawn": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim",
+          "Looping": false
+        }
+      ]
+    },
+    "Eat": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim"
+        }
+      ]
+    },
+    "LookAround": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim",
+          "Looping": false
+        }
+      ]
+    },
+    "Neigh": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim",
+          "Looping": false
+        }
+      ]
+    },
+    "FlyIdle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim"
+        }
+      ]
+    },
+    "SwimIdle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim"
+        }
+      ]
+    },
+    "SwimFloat": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim"
+        }
+      ]
+    },
+    "SwimSink": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim"
+        }
+      ]
+    },
+    "FluidIdle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim"
+        }
+      ]
+    },
+    "Fall": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim"
+        }
+      ]
+    },
+    "GreetAnimation": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Idle.blockyanim",
+          "Looping": false
+        }
+      ]
+    },
+    "Walk": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Walk.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "WalkBackward": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Walk.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "CrouchWalk": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Walk.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "CrouchWalkBackward": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Walk.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "Fly": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Walk.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "FlyBackward": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Walk.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "Swim": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Walk.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "SwimBackward": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Walk.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "FluidWalk": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Walk.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "FluidWalkBackward": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Walk.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "SwimDive": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Walk.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "SwimDiveBackward": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Walk.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "Run": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Run.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "Jump": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Run.blockyanim",
+          "BlendingDuration": 0.15,
+          "Looping": false
+        }
+      ]
+    },
+    "JumpWalk": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Run.blockyanim",
+          "BlendingDuration": 0.15,
+          "Looping": false
+        }
+      ]
+    },
+    "JumpRun": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Run.blockyanim",
+          "BlendingDuration": 0.15,
+          "Looping": false
+        }
+      ]
+    },
+    "FlyFast": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Run.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "SwimFast": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Run.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "SwimJump": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Run.blockyanim",
+          "BlendingDuration": 0.15,
+          "Looping": false
+        }
+      ]
+    },
+    "FluidRun": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Run.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    },
+    "SwimDiveFast": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Royal_Litter/Animations/Run.blockyanim",
+          "BlendingDuration": 0.15
+        }
+      ]
+    }
+  },
+  "MinScale": 1,
+  "MaxScale": 1
+}
