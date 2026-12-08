@@ -742,6 +742,14 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (route.equals("season_quests")) { mode = "quests"; page = 0; refresh(ref, store, ""); return; }
         if (route.equals("season_rewards")) { mode = "rewards"; page = 0; refresh(ref, store, ""); return; }
         if (route.equals("home_production")) { SocialUiBootstrap.rememberTab(playerRef,"PRODUCTION"); if (!com.hexvane.eterniamod.production.ProductionJournalPage.open(ref, store, playerRef)) homeStatus("Production is not running right now."); return; }
+        if (section == Section.COLLECTION && mode.equals("materials") && route.startsWith("material_filter:")) {
+            String selected = route.substring("material_filter:".length());
+            if (!Set.of("paint", "palettes", "tools").contains(selected)) return;
+            focus = selected.equals(focus) ? "" : selected;
+            page = 0;
+            refresh(ref, store, "");
+            return;
+        }
         if (route.startsWith("furniture_set:")) { focus=route.substring("furniture_set:".length()); page=0; refresh(ref,store,""); return; }
         if (route.startsWith("home_view:")) { mode = route.substring(10).equals("home") ? "" : route.substring(10); focus = ""; page = 0; refresh(ref, store, ""); return; }
         if (route.startsWith("home_")) { homeAction(ref, store, route); return; }
@@ -1089,6 +1097,19 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                     continue;
                 }
                 rows.add(Row.card(name,availability,house||prop?"Place":"",house||prop?"collection_place:"+item.contentId():"",item.contentId()));
+            }
+            if (input.mode.equals("materials")) {
+                rows.removeIf(row -> switch (input.focus) {
+                    case "paint" -> !row.route.startsWith("home_path:");
+                    case "palettes" -> !row.route.startsWith("home_palette:");
+                    case "tools" -> !(row.route.equals("home_terrain") || row.route.equals("home_cut_grass"));
+                    default -> false;
+                });
+                return new View("Your materials", "Select a filter again to show all materials.",
+                    rows.isEmpty() ? List.of(Row.info("No matching materials.")) : rows, noFields(),
+                    buttons(input.focus.equals("paint") ? "Show all" : "Ground paint", "material_filter:paint",
+                        input.focus.equals("palettes") ? "Show all" : "Palettes", "material_filter:palettes",
+                        input.focus.equals("tools") ? "Show all" : "Brushes and tools", "material_filter:tools"), null);
             }
             String category=input.mode.isEmpty()?"houses":input.mode;
             return new View(category.equals("modules") ? "Your production stations" : "Your "+category, switch(category){
