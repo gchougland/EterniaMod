@@ -131,14 +131,16 @@ public final class NativeDecorativeEntities {
         var store=world.getEntityStore().getStore();var dirty=store.getComponent(ref,Dirty.getComponentType());
         if(dirty!=null&&dirty.isSaving())throw new IllegalStateException("Decorative entity has in-flight storage work; retry after it completes");
         UUID uuid=store.getComponent(ref,UUIDComponent.getComponentType()).getUuid();
-        var sectionRef=store.getComponent(ref,TransformComponent.getComponentType()).getSectionRef();
+        var transform=store.getComponent(ref,TransformComponent.getComponentType());var sectionRef=transform.getSectionRef();
+        // The stored section row to delete with the body; read before UNLOAD clears the component.
+        Object storageState=transform.getStorageState();
         if(sectionRef==null||!sectionRef.isValid())throw new IllegalStateException("Decorative entity is not attached to a durable section");
         var section=world.getChunkStore().getStore().getComponent(sectionRef,EntitySection.getComponentType());
         if(section==null||section.isSaving())throw new IllegalStateException("Decorative entity section is unavailable or saving");
         section.removeEntityReference(ref);
         // No second asynchronous native REMOVE tombstone may race a same-UUID restoration after this method returns.
         store.removeEntity(ref,RemoveReason.UNLOAD);
-        if(world.getChunkStore().getSaver() instanceof IChunkSaver.Cubic cubic)return cubic.removeEntity(uuid);
+        if(world.getChunkStore().getSaver() instanceof IChunkSaver.Cubic cubic)return cubic.removeEntity(uuid,storageState);
         return java.util.concurrent.CompletableFuture.completedFuture(null);
     }
     /** Cubic stores keep a separate UUID body row; legacy stores embed these holders in ChunkColumn/EntitySection. */

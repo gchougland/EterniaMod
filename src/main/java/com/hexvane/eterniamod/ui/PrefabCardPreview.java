@@ -89,7 +89,7 @@ public final class PrefabCardPreview {
         Store<EntityStore> store = ref.getStore();
         var world = store.getExternalData().getWorld();
         for (long delay : RETRY_DELAYS_MS) {
-            HytaleServer.SCHEDULED_EXECUTOR.schedule(() -> {
+            com.hexvane.eterniamod.runtime.PluginTasks.schedule(() -> {
                 try {
                     world.execute(() -> {
                         if (mine != serial || !ref.isValid()) return;

@@ -7,17 +7,7 @@
     "Blocks.Plants"
   ],
   "Interactions": {
-    "Secondary": {
-      "Interactions": [
-        {
-          "Type": "Condition",
-          "RequiredGameMode": "Adventure",
-          "Crouching": false,
-          "Next": "Consume_Charge",
-          "Failed": "Block_Secondary"
-        }
-      ]
-    }
+    "Secondary": "Root_Secondary_Consume_Food_T1"
   },
   "InteractionVars": {
     "Effect": {
@@ -31,6 +21,11 @@
           }
         }
       ]
+    }
+  },
+  "InteractionConfig": {
+    "Priorities": {
+      "Secondary": 1
     }
   },
   "Utility": {

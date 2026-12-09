@@ -98,7 +98,7 @@ public final class BuildingPlacementWireframeOverlay {
                     (byte) LINE_FLAGS,
                     null,
                     DebugUtils.DEFAULT_OPACITY
-                )
+                , null)
             );
     }
 }

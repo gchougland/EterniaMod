@@ -22,9 +22,9 @@ class MiningTraceTest {
         operation.blockPosition = pos;
         swing.interactionData = new InteractionSyncData[]{operation};
         trace.record(true, world, new SyncInteractionChains(new SyncInteractionChain[]{swing}));
-        trace.record(false, world, new UpdateBlockDamage(pos, .75f, -.25f));
+        trace.record(false, world, new UpdateBlockDamage(0, pos, .75f, -.25f));
         var cmd = new BlockDamageCmd((short)ChunkUtil.indexBlock(pos.x, pos.y, pos.z), .5f, -.25f);
-        trace.record(false, world, new UpdateBlockDamages(-1, 2, 1, new BlockDamageCmd[]{cmd}));
+        trace.record(false, world, new UpdateBlockDamages(0, -1, 2, 1, new BlockDamageCmd[]{cmd}));
         String report = trace.report();
         assertTrue(report.contains("input chain=51 action=Primary initial=true desync=false tool=Iron_Pickaxe"));
         assertEquals(3, report.lines().filter(l -> l.contains("target=-31,92,63")).count());
@@ -35,7 +35,7 @@ class MiningTraceTest {
         var trace = new MiningTrace.Capture();
         var hits = new BlockDamageCmd[500];
         java.util.Arrays.fill(hits, new BlockDamageCmd());
-        trace.record(false, UUID.randomUUID(), new UpdateBlockDamages(0,0,0,hits));
+        trace.record(false, UUID.randomUUID(), new UpdateBlockDamages(0,0,0,0,hits));
         assertTrue(trace.report().startsWith("120 samples (capture limit reached)"));
         assertEquals(121, trace.report().lines().count());
     }

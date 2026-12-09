@@ -180,7 +180,7 @@ public final class WorldInventories implements Component<EntityStore> {
         // can carry is not part of the set, so it stays as it is. Left out if the memories module is not running.
         var memories = PlayerMemories.getComponentType();
         if (memories != null) all.add(new Part<>("Memories", memories, PlayerMemories.CODEC,
-            live -> live.takeMemories(new HashSet<>()), (live, loaded) -> loaded.setMemoriesCapacity(live.getMemoriesCapacity())));
+            live -> live.takeMemories(new com.hypixel.hytale.builtin.adventure.memories.memories.MemorySet()), (live, loaded) -> loaded.setMemoriesCapacity(live.getMemoriesCapacity())));
         return List.copyOf(all);
     }
 }

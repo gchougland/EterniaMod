@@ -116,6 +116,8 @@ public final class EterniaModPlugin extends JavaPlugin {
         try { worldBorders.load(); getLogger().atInfo().log("World borders: %s", worldBorders.all().keySet()); }
         catch (java.io.IOException | RuntimeException failure) { getLogger().atSevere().withCause(failure).log("world-borders.json could not be read; no world has a border until it is fixed"); }
         getEntityStoreRegistry().registerSystem(new com.hexvane.eterniamod.worldborder.WorldBorderSystem(worldBorders));
+        // Before any Eternia block rule: they all read positions as world positions.
+        com.hexvane.eterniamod.runtime.OffGridBlockGuard.register(this);
         com.hexvane.eterniamod.seasonsales.SeasonSaleSync.sync(getServices(), dataDirectory, warning -> getLogger().atWarning().log("%s", warning));
         com.hexvane.eterniamod.hexplots.HexPlotSettings.install(EterniaModPlugin.class.getClassLoader());
         com.hexvane.eterniamod.hexplots.PlotRules.install(EterniaModPlugin.class.getClassLoader());

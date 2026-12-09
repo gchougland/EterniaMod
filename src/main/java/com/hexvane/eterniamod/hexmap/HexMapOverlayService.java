@@ -87,8 +87,7 @@ public final class HexMapOverlayService implements AutoCloseable {
     }
 
     public void start() {
-        if (!MapTilesOnClient.available()) return;
-        task = HytaleServer.SCHEDULED_EXECUTOR.scheduleAtFixedRate(this::schedule, TICK_MS, TICK_MS, TimeUnit.MILLISECONDS);
+        task = com.hexvane.eterniamod.runtime.PluginTasks.scheduleAtFixedRate(this::schedule, TICK_MS, TICK_MS, TimeUnit.MILLISECONDS);
     }
 
     @Override
@@ -395,7 +394,7 @@ public final class HexMapOverlayService implements AutoCloseable {
         UUID id = playerRef.getUuid();
         PlayerState ps = players.compute(id, (k, old) -> old == null || !old.world.equals(world.getName()) ? new PlayerState(world.getName()) : old);
 
-        LongSet loaded = MapTilesOnClient.of(player);
+        LongSet loaded = MapTilesOnClient.of(playerRef, state.candidates, ps.painted, ps.tiles.keySet());
         // Tiles the client dropped: forget them, the engine sends the plain tile again when it reloads one.
         ps.tiles.keySet().removeIf(index -> !loaded.contains(index));
         ps.painted.removeIf(index -> !loaded.contains(index));
@@ -518,7 +517,7 @@ public final class HexMapOverlayService implements AutoCloseable {
         if (ref == null || !ref.isValid()) return false;
         var player = ref.getStore().getComponent(ref,Player.getComponentType());
         if (player == null) return false;
-        var loaded = MapTilesOnClient.of(player);
+        var loaded = MapTilesOnClient.of(playerRef, ps.painted);
         ps.painted.removeIf(index -> !loaded.contains(index));
         WorldMapManager maps = world.getWorldMapManager();
         List<MapChunk> send = new ArrayList<>();

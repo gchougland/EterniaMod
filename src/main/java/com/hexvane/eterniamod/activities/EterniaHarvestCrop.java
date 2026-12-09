@@ -18,7 +18,8 @@ import org.joml.Vector3i;
 public final class EterniaHarvestCrop extends HarvestCropInteraction {
     public static final BuilderCodec<EterniaHarvestCrop> CODEC=BuilderCodec.builder(EterniaHarvestCrop.class,EterniaHarvestCrop::new,HarvestCropInteraction.CODEC).build();
     public EterniaHarvestCrop(){}
-    @Override protected void interactWithBlock(World world,CommandBuffer<EntityStore> buffer,InteractionType type,InteractionContext context,ItemStack item,Vector3i position,CooldownHandler cooldown){
+    @Override protected void interactWithBlock(World world,CommandBuffer<EntityStore> buffer,InteractionType type,InteractionContext context,ItemStack item,com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid grid,Vector3i position,CooldownHandler cooldown){
+        if(!grid.isMainChunkGrid()){context.getState().state=com.hypixel.hytale.protocol.InteractionState.Failed;return;}
         if(requireNotBroken&&item!=null&&item.isBroken()){context.getState().state=InteractionState.Failed;return;}
         var player=buffer.getComponent(context.getEntity(),PlayerRef.getComponentType());
         var entity=buffer.getComponent(context.getEntity(),Player.getComponentType());

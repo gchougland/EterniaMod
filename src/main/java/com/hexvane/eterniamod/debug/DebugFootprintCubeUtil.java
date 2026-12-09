@@ -61,7 +61,7 @@ public final class DebugFootprintCubeUtil {
                     CUBE_FLAGS,
                     null,
                     opacity
-                )
+                , null)
             );
     }
 }

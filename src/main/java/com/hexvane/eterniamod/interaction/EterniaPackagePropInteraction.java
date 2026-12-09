@@ -37,9 +37,11 @@ public final class EterniaPackagePropInteraction extends SimpleBlockInteraction 
         @Nonnull InteractionType type,
         @Nonnull InteractionContext context,
         @Nullable ItemStack itemInHand,
+        @Nonnull com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid grid,
         @Nonnull Vector3i targetBlock,
         @Nonnull CooldownHandler cooldownHandler
     ) {
+        if(!grid.isMainChunkGrid()){context.getState().state=com.hypixel.hytale.protocol.InteractionState.Failed;return;}
         EterniaModPlugin plugin = EterniaModPlugin.get();
         if (plugin == null) {
             return;
@@ -57,6 +59,7 @@ public final class EterniaPackagePropInteraction extends SimpleBlockInteraction 
         @Nonnull InteractionContext context,
         @Nullable ItemStack itemInHand,
         @Nonnull World world,
+        @Nonnull com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid grid,
         @Nonnull Vector3i targetBlock
     ) {}
 }

@@ -603,7 +603,7 @@ public final class TownRoadNetwork {
     private static void line(PlayerRef player, double x, double y, double z, double ex, double ey, double ez, Vector3f color) {
         double len = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - z) * (ez - z));
         var matrix = DebugLineCylinderUtil.segmentMatrix(x, y, z, ex, ey, ez, .12, len);
-        if (matrix != null) player.getPacketHandler().write(new DisplayDebug(DebugShape.Cylinder, Matrix4dUtil.asFloatData(matrix), color, 60f, (byte) DebugUtils.FLAG_NO_WIREFRAME, null, .9f));
+        if (matrix != null) player.getPacketHandler().write(new DisplayDebug(DebugShape.Cylinder, Matrix4dUtil.asFloatData(matrix), color, 60f, (byte) DebugUtils.FLAG_NO_WIREFRAME, null, .9f, null));
     }
 
     // ---- building ------------------------------------------------------------------------------------------------------

@@ -13,7 +13,7 @@ import org.joml.Vector3i;
 public final class AdventurePlacementSection implements Component<ChunkStore> {
     static final BuilderCodec<AdventurePlacementSection> CODEC = BuilderCodec
         .builder(AdventurePlacementSection.class, AdventurePlacementSection::new)
-        .append(new KeyedCodec<>("Positions", Codec.BYTE_ARRAY),
+        .append(new KeyedCodec<>("Positions", BinaryCodec.INSTANCE),
             (section, bytes) -> section.positions = BitSet.valueOf(bytes), section -> section.positions.toByteArray())
         .add().build();
 

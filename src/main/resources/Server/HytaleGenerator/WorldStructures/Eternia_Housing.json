@@ -2,12 +2,12 @@
   "Type": "NoiseRange",
   "Biomes": [
     {
-      "Biome": "Plains1_Oak",
+      "Biome": "Drifting_Plains_Oak",
       "Min": -1,
       "Max": -0.625
     },
     {
-      "Biome": "Plains1_Hills",
+      "Biome": "Drifting_Plains_Hills",
       "Min": -0.625,
       "Max": -0.5
     },
@@ -17,7 +17,7 @@
       "Max": 0
     }
   ],
-  "DefaultBiome": "Plains1_Hills",
+  "DefaultBiome": "Drifting_Plains_Hills",
   "DefaultTransitionDistance": 32,
   "MaxBiomeEdgeDistance": 32,
   "Density": {
@@ -55,10 +55,7 @@
               },
               "Positions": {
                 "Type": "Offset",
-                "Skip": false,
-                "OffsetX": 0,
-                "OffsetY": 0,
-                "OffsetZ": 0,
+                "Skip": false,
                 "Offset": {
                   "X": 0,
                   "Y": 0,

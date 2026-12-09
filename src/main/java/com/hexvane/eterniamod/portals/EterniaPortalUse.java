@@ -30,7 +30,9 @@ public final class EterniaPortalUse extends SimpleBlockInteraction {
 
     @Override
     protected void interactWithBlock(@Nonnull World world, @Nonnull CommandBuffer<EntityStore> commands, @Nonnull InteractionType type, @Nonnull InteractionContext context,
-                                     @Nullable ItemStack itemInHand, @Nonnull Vector3i target, @Nonnull CooldownHandler cooldown) {
+                                     @Nullable ItemStack itemInHand, @Nonnull com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid grid, @Nonnull Vector3i target, @Nonnull CooldownHandler cooldown) {
+        // Portals stand in the world itself, never on a grid carried by an entity.
+        if(!grid.isMainChunkGrid()){context.getState().state=com.hypixel.hytale.protocol.InteractionState.Failed;return;}
         var ref = context.getEntity();
         var player = commands.getComponent(ref, PlayerRef.getComponentType());
         var component = commands.getComponent(ref, Player.getComponentType());
@@ -44,7 +46,7 @@ public final class EterniaPortalUse extends SimpleBlockInteraction {
     }
 
     @Override
-    protected void simulateInteractWithBlock(@Nonnull InteractionType type, @Nonnull InteractionContext context, @Nullable ItemStack itemInHand, @Nonnull World world, @Nonnull Vector3i target) {
+    protected void simulateInteractWithBlock(@Nonnull InteractionType type, @Nonnull InteractionContext context, @Nullable ItemStack itemInHand, @Nonnull World world, @Nonnull com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid grid, @Nonnull Vector3i target) {
         if (context.getServerState() == null) return;
         context.getState().state = context.getServerState().state;
     }

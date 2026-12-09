@@ -32,7 +32,7 @@ import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.chunk.BlockOperations;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
-import com.hypixel.hytale.server.npc.entities.NPCEntity;
+import com.hypixel.hytale.server.npc.components.NPCComponent;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
@@ -177,10 +177,10 @@ public final class StatsRuntime implements AutoCloseable {
 
     /** A creature fell: the player who landed the blow gets the kill; everyone close by shares a boss victory. */
     private final class CreatureDeaths extends DeathSystems.OnDeathSystem {
-        @Override public Query<EntityStore> getQuery() { return NPCEntity.getComponentType(); }
+        @Override public Query<EntityStore> getQuery() { return NPCComponent.getComponentType(); }
         @Override public void onComponentAdded(Ref<EntityStore> ref, DeathComponent death, Store<EntityStore> store, CommandBuffer<EntityStore> buffer) {
             if (closed) return;
-            var npc = store.getComponent(ref, NPCEntity.getComponentType()); if (npc == null || npc.getRoleName() == null) return;
+            var npc = store.getComponent(ref, NPCComponent.getComponentType()); if (npc == null || npc.getRoleName() == null) return;
             World world = store.getExternalData().getWorld(); String role = npc.getRoleName();
             var info = death.getDeathInfo(); var attacker = attacker(info);
             UUID killer = null;
@@ -222,7 +222,7 @@ public final class StatsRuntime implements AutoCloseable {
             var cause = death.getDeathCause() != null ? death.getDeathCause() : cause(info);
             String killer = null; var attacker = attacker(info);
             if (attacker != null && !attacker.equals(ref)) {
-                var npc = store.getComponent(attacker, NPCEntity.getComponentType());
+                var npc = store.getComponent(attacker, NPCComponent.getComponentType());
                 if (npc != null && npc.getRoleName() != null) killer = npc.getRoleName();
                 else if (store.getComponent(attacker, PlayerRef.getComponentType()) != null) killer = "player";
             }

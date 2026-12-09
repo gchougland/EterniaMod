@@ -314,7 +314,7 @@
                   "TransitionSmooth": 0.2,
                   "QueryBufferCapacity": 3,
                   "GraphGenerator": {
-                    "ImportName": "Plains1_Caves",
+                    "ImportName": "Drifting_Plains_Caves",
                     "ExportName": "",
                     "CacheCapacity": 50,
                     "PrintStats": false,
@@ -373,7 +373,7 @@
         "ContentLayer": "Priority0",
         "QueryBufferCapacity": 3,
         "GraphGenerator": {
-          "ImportName": "Plains1_Caves",
+          "ImportName": "Drifting_Plains_Caves",
           "CacheCapacity": 50,
           "PrintStats": false,
           "StatsPrintInterval": 50,
@@ -741,7 +741,7 @@
             {
               "Type": "Imported",
               "Skip": false,
-              "Name": "Plains1_Strata"
+              "Name": "Drifting_Plains_Strata"
             },
             {
               "Type": "Constant",
@@ -943,7 +943,7 @@
             "Assignments": {
               "Type": "Imported",
               "Skip": false,
-              "Name": "Plains1_Copper"
+              "Name": "Drifting_Plains_Copper"
             }
           },
           {
@@ -1056,7 +1056,7 @@
             "Assignments": {
               "Type": "Imported",
               "Skip": false,
-              "Name": "Plains1_Iron"
+              "Name": "Drifting_Plains_Iron"
             }
           }
         ]
@@ -1129,7 +1129,7 @@
             "Assignments": {
               "Type": "Imported",
               "Skip": false,
-              "Name": "Plains1_River_Boulders"
+              "Name": "Drifting_Plains_River_Boulders"
             }
           },
           {
@@ -1149,7 +1149,7 @@
                   "FieldFunction": {
                     "Type": "Imported",
                     "Skip": false,
-                    "Name": "Plains1_River_Trees"
+                    "Name": "Drifting_Plains_River_Trees"
                   },
                   "Delimiters": [
                     {
@@ -1197,7 +1197,7 @@
             "Assignments": {
               "Type": "Imported",
               "Skip": false,
-              "Name": "Plains1_Hills_Trees_Oak"
+              "Name": "Drifting_Plains_Hills_Trees_Oak"
             }
           },
           {
@@ -1226,7 +1226,7 @@
                       {
                         "Type": "Imported",
                         "Skip": false,
-                        "Name": "Plains1_River_Trees"
+                        "Name": "Drifting_Plains_River_Trees"
                       }
                     ]
                   },
@@ -1284,7 +1284,7 @@
             "Assignments": {
               "Type": "Imported",
               "Skip": false,
-              "Name": "Plains1_River_Trees"
+              "Name": "Drifting_Plains_River_Trees"
             }
           },
           {
@@ -1292,7 +1292,7 @@
             "Skip": false,
             "ContentLayer": "Priority0",
             "GraphGenerator": {
-              "ImportName": "Plains1_Caves",
+              "ImportName": "Drifting_Plains_Caves",
               "CacheCapacity": 50,
               "PrintStats": false,
               "StatsPrintInterval": 50,
@@ -1384,18 +1384,15 @@
                   "Distributor": {
                     "Type": "Union",
                     "Skip": false,
-                    "OffsetX": "OffsetX",
-                    "OffsetY": "OffsetY",
-                    "OffsetZ": "OffsetZ",
                     "Positions": [
                       {
                         "Type": "Imported",
-                        "Name": "Plains1_River_Trees",
+                        "Name": "Drifting_Plains_River_Trees",
                         "Skip": false
                       },
                       {
                         "Type": "Imported",
-                        "Name": "Plains1_River_Trees_Oak",
+                        "Name": "Drifting_Plains_River_Trees_Oak",
                         "Skip": false
                       }
                     ]
@@ -1418,7 +1415,7 @@
             "Assignments": {
               "Type": "Imported",
               "Skip": false,
-              "Name": "Plains1_Oak_Sticks"
+              "Name": "Drifting_Plains_Oak_Sticks"
             }
           },
           {
@@ -1528,7 +1525,7 @@
             "Assignments": {
               "Type": "Imported",
               "Skip": false,
-              "Name": "Plains1_River_Rubble"
+              "Name": "Drifting_Plains_River_Rubble"
             }
           },
           {
@@ -1638,7 +1635,7 @@
             "Assignments": {
               "Type": "Imported",
               "Skip": false,
-              "Name": "Plains1_Hills_Ferns"
+              "Name": "Drifting_Plains_Hills_Ferns"
             }
           },
           {
@@ -1748,7 +1745,7 @@
             "Assignments": {
               "Type": "Imported",
               "Skip": false,
-              "Name": "Plains1_River_Nettles"
+              "Name": "Drifting_Plains_River_Nettles"
             }
           },
           {
@@ -1858,7 +1855,7 @@
             "Assignments": {
               "Type": "Imported",
               "Skip": false,
-              "Name": "Plains1_River_Bushes"
+              "Name": "Drifting_Plains_River_Bushes"
             }
           },
           {
@@ -1914,7 +1911,7 @@
             "Assignments": {
               "Type": "Imported",
               "Skip": false,
-              "Name": "Plains1_River_Seaweed"
+              "Name": "Drifting_Plains_River_Seaweed"
             }
           },
           {
@@ -1946,7 +1943,7 @@
             "Assignments": {
               "Type": "Imported",
               "Skip": false,
-              "Name": "Plains1_Oak_Grasses"
+              "Name": "Drifting_Plains_Oak_Grasses"
             }
           },
           {
@@ -2055,7 +2052,7 @@
             "Assignments": {
               "Type": "Imported",
               "Skip": false,
-              "Name": "Plains1_River_Reeds"
+              "Name": "Drifting_Plains_River_Reeds"
             }
           },
           {
@@ -2088,7 +2085,7 @@
                           {
                             "Type": "Imported",
                             "Skip": false,
-                            "Name": "Plains1_River_Mud"
+                            "Name": "Drifting_Plains_River_Mud"
                           }
                         ]
                       }
@@ -2113,7 +2110,7 @@
             "Assignments": {
               "Type": "Imported",
               "Skip": false,
-              "Name": "Plains1_River_Duckweed"
+              "Name": "Drifting_Plains_River_Duckweed"
             }
           },
           {
@@ -2121,7 +2118,7 @@
             "Skip": false,
             "ContentLayer": "Priority1",
             "GraphGenerator": {
-              "ImportName": "Plains1_Caves",
+              "ImportName": "Drifting_Plains_Caves",
               "CacheCapacity": 50,
               "PrintStats": false,
               "StatsPrintInterval": 50,

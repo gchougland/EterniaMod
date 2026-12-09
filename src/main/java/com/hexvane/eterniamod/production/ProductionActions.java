@@ -201,7 +201,7 @@ final class ProductionActions {
     }
 
     private static void later(ProductionRuntime runtime, World world, PlayerRef player, Ref<EntityStore> ref, long millis, Runnable work) {
-        HaulFeedback.deliver(millis, (task, delay) -> HytaleServer.SCHEDULED_EXECUTOR.schedule(task, delay, TimeUnit.MILLISECONDS),
+        HaulFeedback.deliver(millis, (task, delay) -> com.hexvane.eterniamod.runtime.PluginTasks.schedule(task, delay, TimeUnit.MILLISECONDS),
             world, () -> runtime.running() && world.isAlive() && world.getWorldConfig().getUuid().equals(player.getWorldUuid()),
             () -> world.isInThread() && ref.isValid() && ref.equals(player.getReference()), work);
     }

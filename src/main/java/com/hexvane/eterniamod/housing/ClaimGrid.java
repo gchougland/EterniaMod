@@ -24,6 +24,6 @@ final class ClaimGrid {
     }
     private static void line(PlayerRef p,double x,double y,double z,double ex,double ey,double ez,Vector3f color,double thickness) {
         var matrix=DebugLineCylinderUtil.segmentMatrix(x,y,z,ex,ey,ez,thickness,Math.hypot(ex-x,ez-z));
-        if(matrix!=null)p.getPacketHandler().write(new DisplayDebug(DebugShape.Cylinder,Matrix4dUtil.asFloatData(matrix),color,3f,(byte)DebugUtils.FLAG_NO_WIREFRAME,null,1f));
+        if(matrix!=null)p.getPacketHandler().write(new DisplayDebug(DebugShape.Cylinder,Matrix4dUtil.asFloatData(matrix),color,3f,(byte)DebugUtils.FLAG_NO_WIREFRAME,null,1f, null));
     }
 }

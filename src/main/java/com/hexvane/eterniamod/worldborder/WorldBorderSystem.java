@@ -118,7 +118,7 @@ public final class WorldBorderSystem extends EntityTickingSystem<EntityStore> {
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
         if (com.hexvane.eterniamod.world.ChunkSectionBlockUtil.worldChunkIfInMemory(world, bx, bz) == null) return fallback;
         int top = com.hexvane.eterniamod.world.ChunkSectionBlockUtil.columnHeight(world, bx, bz);
-        return top < com.hypixel.hytale.math.util.ChunkUtil.MIN_Y ? fallback : top + 1;
+        return top < com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y ? fallback : top + 1;
     }
 
     private static void showField(Ref<EntityStore> ref, CommandBuffer<EntityStore> commandBuffer, WorldBorders.Border border, double x, double y, double z) {

@@ -13,7 +13,6 @@ import com.hypixel.hytale.server.core.command.system.basecommands.AbstractPlayer
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.modules.ui.CommandDefinition;
 import com.hypixel.hytale.server.core.modules.ui.UIHudWidget;
-import com.hypixel.hytale.server.core.modules.ui.UIModule;
 import com.hypixel.hytale.server.core.modules.ui.Ui;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.World;
@@ -90,7 +89,7 @@ final class ChatKeyProbe extends AbstractPlayerCommand {
     private static void registerTypes() {
         if (typesRegistered) return;
         typesRegistered = true;
-        UIModule.get().defineClass(TYPE)
+        com.hexvane.eterniamod.EterniaModPlugin.get().getUITypeRegistry().defineClass(TYPE)
             .prop("Presses", "Int32")
             .prop("Status", "FormattedMessage")
             .prop("ChatCommand", "ICommand")

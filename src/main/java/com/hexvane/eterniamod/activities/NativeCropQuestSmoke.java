@@ -66,7 +66,7 @@ public final class NativeCropQuestSmoke {
                 new com.hypixel.hytale.server.core.entity.UUIDComponent(UUID.randomUUID()));
             var actor = entities.addEntity(holder, com.hypixel.hytale.component.AddReason.SPAWN);
             try {
-                var event = new com.hypixel.hytale.server.core.event.events.ecs.PlaceBlockEvent(
+                var event = new com.hypixel.hytale.server.core.event.events.ecs.PlaceBlockEvent(world.getChunkStore(),
                     new com.hypixel.hytale.server.core.inventory.ItemStack(dirt.getId(), 1), pos,
                     com.hypixel.hytale.server.core.asset.type.blocktype.config.RotationTuple.NONE);
                 entities.invoke(actor, event);

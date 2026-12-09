@@ -35,6 +35,11 @@ public final class NativeSnapshotStore {
             Thread.ofPlatform().daemon().name("eternia-plot-verification").factory()));
     /** Top of every plot and snapshot, exclusive. Saved baselines carry this bound, so it is this mod's own rule;
      * Hytale 0.7.0 no longer has a fixed world height to read it from. A missing section is still refused cell by cell. */
+    /**
+     * Eternia's build band. Its worlds use column generators, whose sections span y 0 to 319; Update 8 can also make
+     * unbounded (cubic) worlds, which the snapshot code refuses. So Eternia never builds, scans or searches outside it.
+     */
+    public static final int MIN_Y=0;
     public static final int MAX_Y=320;
     public record Bounds(int minX,int minY,int minZ,int maxX,int maxY,int maxZ,long maskedColumns) {
         public Bounds(int minX,int minY,int minZ,int maxX,int maxY,int maxZ) {
@@ -173,7 +178,7 @@ public final class NativeSnapshotStore {
 
     private BlockSelection readSelection(World world,Bounds bounds,ColumnMask mask,Set<UUID> allowedInstances,boolean captureEntities,boolean rejectPlayers) {
         world.getEntityStore().getStore().assertThread();
-        if(world.getChunkStore().supportsCubicSections()||bounds.minY()<ChunkUtil.MIN_Y||bounds.maxY()>MAX_Y) throw new IllegalStateException("Cubic or out-of-band sections need a dedicated snapshot adapter");
+        if(world.getChunkStore().supportsCubicSections()||bounds.minY()<MIN_Y||bounds.maxY()>MAX_Y) throw new IllegalStateException("Cubic or out-of-band sections need a dedicated snapshot adapter");
         var occupants=captureEntities?entities(world,bounds,mask):List.<Ref<EntityStore>>of();
         var entityStore=world.getEntityStore().getStore();
         if(rejectPlayers)for(var occupant:occupants){

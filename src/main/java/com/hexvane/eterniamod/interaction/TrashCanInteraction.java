@@ -30,9 +30,9 @@ public final class TrashCanInteraction extends SimpleBlockInteraction {
     public TrashCanInteraction() { super("EterniaTrashCan"); }
 
     @Override protected void interactWithBlock(World world, CommandBuffer<EntityStore> commands, InteractionType type,
-        InteractionContext context, ItemStack held, Vector3i pos, CooldownHandler cooldown) {
+        InteractionContext context, ItemStack held, com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid grid, Vector3i pos, CooldownHandler cooldown) {
+        if(!grid.isMainChunkGrid()){context.getState().state=com.hypixel.hytale.protocol.InteractionState.Failed;return;}
         if (type != InteractionType.Use) return;
-        var grid = world.getChunkStore();
         var ref = context.getEntity();
         var player = commands.getComponent(ref, Player.getComponentType());
         var sectionRef = grid.getChunkSectionReferenceAtBlock(pos.x, pos.y, pos.z);
@@ -71,5 +71,5 @@ public final class TrashCanInteraction extends SimpleBlockInteraction {
     }
 
     @Override protected void simulateInteractWithBlock(InteractionType type, InteractionContext context,
-        ItemStack held, World world, Vector3i pos) {}
+        ItemStack held, World world, com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid grid, Vector3i pos) {}
 }

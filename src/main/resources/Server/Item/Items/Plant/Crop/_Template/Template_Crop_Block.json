@@ -216,7 +216,8 @@
     ],
     "Family": [
       "Crop"
-    ]
+    ],
+    "WaterBreakable": []
   },
   "ItemSoundSetId": "ISS_Items_Foliage",
   "InteractionConfig": {

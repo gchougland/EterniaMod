@@ -36,9 +36,9 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.util.NotificationUtil;
 import com.hypixel.hytale.server.npc.NPCPlugin;
-import com.hypixel.hytale.server.npc.entities.NPCEntity;
+import com.hypixel.hytale.server.npc.components.NPCComponent;
 import com.hypixel.hytale.server.npc.role.Role;
-import com.hypixel.hytale.server.worldgen.chunk.ChunkGenerator;
+import com.hypixel.hytale.builtin.worldgen.chunk.ChunkGenerator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +69,7 @@ final class PersonalMemorySystems {
     private static boolean wanted(String id,Map<String,MemoryService.Entry> recorded,PlayerMemories carried) {
         return MemoryService.collectable(id,recorded.keySet(),carried.getRecordedMemories().stream().map(Memory::getId).toList());
     }
-    private static String entryId(Role role,NPCEntity npc) {
+    private static String entryId(Role role,NPCComponent npc) {
         String override=role.getMemoriesNameOverride();
         return override!=null&&!override.isEmpty()?override:npc.getRoleName();
     }
@@ -115,7 +115,7 @@ final class PersonalMemorySystems {
             var player=chunk.getComponent(index,PlayerRef.getComponentType());
             var recorded=memories.recorded(player.getUuid());if(recorded==null)return;
             for(var npcRef:nearby) {
-                var npc=buffer.getComponent(npcRef,NPCEntity.getComponentType());if(npc==null)continue;
+                var npc=buffer.getComponent(npcRef,NPCComponent.getComponentType());if(npc==null)continue;
                 var role=npc.getRole();if(role==null||!role.isMemory()||role.getMemoriesUnlockedBy()!=Role.MemoriesUnlockMethod.Proximity)continue;
                 String id=entryId(role,npc);if(!wanted(id,recorded,carried))continue;
                 var memory=PersonalMemories.npcMemory(id,role.getNameTranslationKey(),locationKey(buffer.getExternalData().getWorld(),new Vector3d(position)),System.currentTimeMillis());
@@ -131,9 +131,9 @@ final class PersonalMemorySystems {
     static final class Kill extends DeathSystems.OnDeathSystem {
         private final PersonalMemories memories;private final double defaultRange;
         Kill(PersonalMemories memories,double defaultRange){this.memories=memories;this.defaultRange=defaultRange;}
-        @Override public Query<EntityStore> getQuery(){return Query.and(NPCEntity.getComponentType(),TransformComponent.getComponentType());}
+        @Override public Query<EntityStore> getQuery(){return Query.and(NPCComponent.getComponentType(),TransformComponent.getComponentType());}
         @Override public void onComponentAdded(@Nonnull Ref<EntityStore> ref,@Nonnull DeathComponent component,@Nonnull Store<EntityStore> store,@Nonnull CommandBuffer<EntityStore> buffer) {
-            var npc=store.getComponent(ref,NPCEntity.getComponentType());if(npc==null)return;
+            var npc=store.getComponent(ref,NPCComponent.getComponentType());if(npc==null)return;
             var role=npc.getRole();if(role==null||!role.isMemory()||role.getMemoriesUnlockedBy()!=Role.MemoriesUnlockMethod.Kill)return;
             var transform=store.getComponent(ref,TransformComponent.getComponentType());if(transform==null)return;
             double range=role.getMemoriesKillRange()>0?role.getMemoriesKillRange():defaultRange;

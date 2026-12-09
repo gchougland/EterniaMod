@@ -157,7 +157,7 @@ public final class HubPlotBoundaryWireframe {
                     (byte) LINE_FLAGS,
                     null,
                     DebugUtils.DEFAULT_OPACITY
-                )
+                , null)
             );
     }
 }

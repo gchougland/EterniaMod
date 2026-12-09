@@ -29,6 +29,8 @@ import org.joml.Vector3d;
 
 /** Summoned mounts use native horse controls and never become persistent livestock. */
 public final class MountRuntime {
+    /** The node on a mount's model where Update 8 seats the rider; vanilla horses and the Royal Palanquin both have it. */
+    static final String RIDER_NODE = "Mount-Attachment";
     private static ComponentType<EntityStore,Tag> type;
     private static final Set<UUID> pending=ConcurrentHashMap.newKeySet();
     private MountRuntime(){}
@@ -94,7 +96,7 @@ public final class MountRuntime {
                 var asset=ModelAsset.getAssetMap().getAsset(definition.assetId());int role=NPCPlugin.get().getIndex("Empty_Role");
                 if(asset==null||role<0)throw new Unavailable("This mount is not ready yet.");
                 var result=NPCPlugin.get().spawnEntity(store,role,position,pose.getRotation(),Model.createScaledModel(asset,1),
-                    (npc,holder,access)->{var mount=new NPCMountComponent();mount.setOriginalRoleIndex(role);mount.setOwnerPlayerRef(player);mount.setAnchor(0,1.6f,0);
+                    (npc,holder,access)->{var mount=new NPCMountComponent();mount.setOriginalRoleName("Empty_Role");mount.setOwnerPlayerRef(player);mount.setAnchorNodeName(RIDER_NODE);
                         holder.ensureComponent(Interactable.getComponentType());holder.putComponent(NPCMountComponent.getComponentType(),mount);holder.putComponent(type,new Tag(player));
                         holder.putComponent(EntityStore.REGISTRY.getNonSerializedComponentType(),NonSerialized.get());
                         holder.putComponent(Invulnerable.getComponentType(),Invulnerable.INSTANCE);},null);

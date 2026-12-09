@@ -97,7 +97,7 @@ public final class NativeShopTravel {
     }
     private static void awaitArrival(EterniaModPlugin plugin,PlayerRef buyer,MarketService.Listing listing,World target,CompletableFuture<Boolean> result,int remaining){
         if(result.isDone())return;if(remaining==0){result.complete(false);return;}
-        HytaleServer.SCHEDULED_EXECUTOR.schedule(()->{
+        com.hexvane.eterniamod.runtime.PluginTasks.schedule(()->{
             var ref=buyer.getReference();if(ref==null||!ref.isValid()){result.complete(false);return;}var store=ref.getStore();
             try{store.getExternalData().getWorld().execute(()->{
                 if(!ref.isValid()){result.complete(false);return;}

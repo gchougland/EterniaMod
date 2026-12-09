@@ -7,7 +7,7 @@ import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.tick.EntityTickingSystem;
 import com.hypixel.hytale.math.vector.Rotation3f;
 import com.hypixel.hytale.protocol.AnimationSlot;
-import com.hypixel.hytale.protocol.MountController;
+import com.hypixel.hytale.protocol.MovementControllerType;
 import com.hypixel.hytale.protocol.PlayerSkin;
 import com.hypixel.hytale.server.core.asset.type.model.config.Model;
 import com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset;
@@ -79,7 +79,10 @@ public final class LitterBearers {
     static void spawn(Store<EntityStore> store,Ref<EntityStore> litter,String asset){
         var pose=store.getComponent(litter,TransformComponent.getComponentType());if(pose==null)return;
         var at=pose.getPosition();float yaw=pose.getRotation().yaw();
+        int seat=0;
         for(var spot:LAYOUTS.getOrDefault(asset,List.of())){
+            // Since Update 8 every rider of an entity needs its own seat, or the second one is thrown off. Seat 0 stays the driver's.
+            seat++;
             var base=ModelAsset.getAssetMap().getAsset(spot.asset());if(base==null)continue;
             var offset=offset(spot.x(),spot.z(),yaw);
             var holder=EntityStore.REGISTRY.newHolder();
@@ -91,7 +94,7 @@ public final class LitterBearers {
             holder.addComponent(ModelComponent.getComponentType(),new ModelComponent(new Livery(Model.createUnitScaleModel(base),skin(spot.seed(),spot.tone()),new UUID(0x11773e5L,spot.seed()))));
             var animations=new ActiveAnimationComponent();animations.setPlayingAnimation(AnimationSlot.Movement,"Idle");
             holder.addComponent(ActiveAnimationComponent.getComponentType(),animations);
-            if(!FOLLOW)holder.addComponent(MountedComponent.getComponentType(),new MountedComponent(litter,new Vector3f((float)spot.x(),0,(float)spot.z()),MountController.Minecart));
+            if(!FOLLOW)holder.addComponent(MountedComponent.getComponentType(),MountedComponent.forEntity(litter,seat,null,new Vector3f((float)spot.x(),0,(float)spot.z()),MovementControllerType.Minecart));
             var ref=store.addEntity(holder,AddReason.SPAWN);
             // ModelSpawned gives every model a collider. Bearers must not block players or catch projectiles.
             if(ref!=null&&store.getComponent(ref,BoundingBox.getComponentType())!=null)store.removeComponent(ref,BoundingBox.getComponentType());

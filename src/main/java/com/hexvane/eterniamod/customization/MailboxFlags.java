@@ -67,7 +67,7 @@ public final class MailboxFlags implements AutoCloseable {
             @Override public void unread(UUID recipient, String letter) { tracker.unread(recipient, letter); }
             @Override public void read(UUID recipient, String letter) { tracker.read(recipient, letter); }
         });
-        task = HytaleServer.SCHEDULED_EXECUTOR.scheduleAtFixedRate(this::pass, PERIOD_SECONDS, PERIOD_SECONDS, TimeUnit.SECONDS);
+        task = com.hexvane.eterniamod.runtime.PluginTasks.scheduleAtFixedRate(this::pass, PERIOD_SECONDS, PERIOD_SECONDS, TimeUnit.SECONDS);
     }
 
     @Override

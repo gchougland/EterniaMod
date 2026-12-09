@@ -19,7 +19,7 @@ import com.hypixel.hytale.protocol.Color;
 import com.hypixel.hytale.protocol.CombatTextUpdate;
 import com.hypixel.hytale.protocol.UIComponentsUpdate;
 import com.hypixel.hytale.server.core.modules.entityui.asset.EntityUIComponent;
-import com.hypixel.hytale.protocol.MountController;
+import com.hypixel.hytale.protocol.MovementControllerType;
 import com.hypixel.hytale.server.core.asset.type.model.config.Model;
 import com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset;
 import com.hypixel.hytale.server.core.entity.entities.Player;
@@ -85,6 +85,7 @@ public final class NameplateRuntime {
             throw new UnsupportedOperationException("A nameplate must have a wearer");
         });
         plugin.getEntityStoreRegistry().registerSystem(new Tick());
+        plugin.getEntityStoreRegistry().registerSystem(new AnchorFilter());
         var ordinaryTargets = Query.and(UIComponentList.getComponentType(), Query.not(ownerType));
         plugin.getEntityStoreRegistry().registerSystem(new NameplateCombatStyles(ordinaryTargets));
         plugin.getEntityStoreRegistry().registerSystem(new NameplateCombatStyles.Spawn(ordinaryTargets));
@@ -104,15 +105,43 @@ public final class NameplateRuntime {
                                             EntityTrackerSystems.EntityViewer viewer) {
         for (var it = viewer.visible.iterator(); it.hasNext();) {
             var ref = it.next();
-            if (!ref.isValid()) continue;
-            var owner = components.getComponent(ref, ownerType);
-            if (owner == null) continue;
-            var mount = components.getComponent(ref, MountedComponent.getComponentType());
-            if (owner.wearer().equals(self) || !viewer.visible.contains(owner.wearer()) || mount == null
-                || !owner.wearer().equals(mount.getMountedToEntity())) {
+            if (ref.isValid() && anchorHidden(components, self, viewer, ref)) {
                 it.remove();
                 viewer.hiddenCount++;
             }
+        }
+    }
+
+    /**
+     * Whether a viewer must not see a nameplate anchor: it is their own, they cannot see its wearer, or it came loose.
+     * Since Update 8 the engine asks this before the tick's visible set is built, so "can see the wearer" means saw them
+     * last tick, and a plate follows its wearer in and out of view one tick later.
+     */
+    static boolean anchorHidden(ComponentAccessor<EntityStore> components, Ref<EntityStore> self,
+                                EntityTrackerSystems.EntityViewer viewer, Ref<EntityStore> anchor) {
+        var owner = components.getComponent(anchor, ownerType);
+        if (owner == null) return false;
+        var mount = components.getComponent(anchor, MountedComponent.getComponentType());
+        return owner.wearer().equals(self) || !viewer.visible.contains(owner.wearer()) || mount == null
+            || !owner.wearer().equals(mount.getMountedToEntity());
+    }
+
+    /** Hides anchors in the engine's own visibility scan. */
+    static final class AnchorFilter extends com.hypixel.hytale.server.core.modules.entity.tracker.EntityVisibilityFilter {
+        @Nonnull @Override public com.hypixel.hytale.component.query.Query<EntityStore> getQuery() { return ownerType; }
+
+        @Override
+        public boolean appliesTo(@Nonnull com.hypixel.hytale.component.ArchetypeChunk<EntityStore> viewerChunk, int viewerIndex,
+                                 @Nonnull com.hypixel.hytale.component.CommandBuffer<EntityStore> commands) {
+            return viewerChunk.getComponent(viewerIndex, EntityTrackerSystems.EntityViewer.getComponentType()) != null;
+        }
+
+        @Override
+        public boolean isHidden(@Nonnull com.hypixel.hytale.component.ArchetypeChunk<EntityStore> viewerChunk, int viewerIndex,
+                                @Nonnull Ref<EntityStore> target, @Nonnull com.hypixel.hytale.component.CommandBuffer<EntityStore> commands) {
+            var viewer = viewerChunk.getComponent(viewerIndex, EntityTrackerSystems.EntityViewer.getComponentType());
+            // The command buffer reads past the thread check, as the engine's own visibility filters do.
+            return viewer != null && anchorHidden(commands, viewerChunk.getReferenceTo(viewerIndex), viewer, target);
         }
     }
 
@@ -356,6 +385,15 @@ public final class NameplateRuntime {
         };
     }
 
+    /** Each line rides the player on its own seat: since Update 8 a second rider on a taken seat is thrown off. */
+    private static int seat(NameplateLines.Line line) {
+        return switch (line.style()) {
+            case NameplateLines.TITLE_STYLE -> 2;
+            case NameplateLines.GUILD_STYLE -> 3;
+            default -> 1;
+        };
+    }
+
     private static Anchor spawn(Ref<EntityStore> player, Store<EntityStore> store, ModelAsset asset, Vector3d at, NameplateLines.Line line) {
         {
             float height = height(line);
@@ -368,7 +406,7 @@ public final class NameplateRuntime {
             holder.addComponent(HeadRotation.getComponentType(), new HeadRotation(new Rotation3f()));
             holder.addComponent(ModelComponent.getComponentType(), new ModelComponent(Model.createScaledModel(asset, 1f)));
             holder.addComponent(UIComponentList.getComponentType(), new UIComponentList(new String[] {line.style()}));
-            holder.addComponent(MountedComponent.getComponentType(), new MountedComponent(player, new Vector3f(0, height, 0), MountController.Minecart));
+            holder.addComponent(MountedComponent.getComponentType(), MountedComponent.forEntity(player, seat(line), null, new Vector3f(0, height, 0), MovementControllerType.Minecart));
             var anchor = store.addEntity(holder, AddReason.SPAWN);
             return anchor == null ? null : new Anchor(line, anchor);
         }

@@ -66,5 +66,10 @@ public final class ClaimMapAssets {
 
         @Override
         protected CompletableFuture<byte[]> getBlob0() { return CompletableFuture.completedFuture(bytes); }
+
+        @Override
+        protected java.lang.foreign.MemorySegment readBlobPrefix(int length) {
+            return java.lang.foreign.MemorySegment.ofArray(java.util.Arrays.copyOf(bytes, Math.min(length, bytes.length)));
+        }
     }
 }

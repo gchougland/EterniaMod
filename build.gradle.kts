@@ -47,8 +47,11 @@ tasks.named<Jar>("jar") {
     exclude("**/*.ingame-edit")
 }
 
-val atlasVanilla = providers.gradleProperty("atlasAssets").orElse(providers.environmentVariable("APPDATA")
-    .map { "$it/Hytale/install/release/package/game/latest/Assets.zip" })
+// Update 8 is on the pre-release patchline until it ships; set back to "release" once it does (or pass -PgameChannel=release).
+val gameChannel = providers.gradleProperty("gameChannel").getOrElse("pre-release")
+val gameInstall: String? = providers.environmentVariable("APPDATA").map { "$it/Hytale/install/$gameChannel/package/game/latest" }.orNull
+
+val atlasVanilla = providers.gradleProperty("atlasAssets").orElse(providers.provider { gameInstall?.let { "$it/Assets.zip" } })
 val verifyCustomUiAtlas = tasks.register<Exec>("verifyCustomUiAtlas") {
     group = "verification"
     description = "Predicts the minimum GPU Custom UI atlas from vanilla and the release JAR."
@@ -122,9 +125,20 @@ hytale {
     //
     // addAssetsDependency = true
 
-    // Uncomment to develop against the pre-release version of the game.
-    //
-    // updateChannel = "pre-release"
+    // The game patchline this mod builds and runs against (gameChannel above).
+    updateChannel = gameChannel
+
+    // Update 8 no longer ships HytaleServer.aot.config, but hytale-mod 0.8.1 refuses to configure without one of its
+    // startup cache files beside the server. Point it at a local folder with an empty placeholder (Java skips an
+    // unusable cache with a logged error and starts normally) and keep the real server jar from the install.
+    val installedServer = gameInstall?.let { file("$it/Server") }
+    if (installedServer != null && !installedServer.resolve("HytaleServer.aot.config").exists() && !installedServer.resolve("HytaleServer.aot").exists()) {
+        val placeholder = layout.buildDirectory.dir("hytale-server").get().asFile
+        placeholder.mkdirs()
+        placeholder.resolve("HytaleServer.aot").takeIf { !it.exists() }?.writeBytes(ByteArray(0))
+        serverDir = placeholder
+        serverJar = installedServer.resolve("HytaleServer.jar")
+    }
 }
 
 java {

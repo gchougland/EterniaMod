@@ -304,7 +304,7 @@ public final class PlotTerraformer {
             low = Math.min(low, Math.min(natural, target[i]));
             high = Math.max(high, Math.max(natural, target[i]));
         }
-        var bounds = new NativeSnapshotStore.Bounds(grid.minX, Math.max(ChunkUtil.MIN_Y, low - 2), grid.minZ,
+        var bounds = new NativeSnapshotStore.Bounds(grid.minX, Math.max(com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y, low - 2), grid.minZ,
             grid.minX + grid.width, Math.min(NativeSnapshotStore.MAX_Y, high + GROWTH + 1), grid.minZ + grid.depth);
         var store = com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.snapshots(plugin);
         for (int attempt = 1; ; attempt++) {
@@ -384,7 +384,7 @@ public final class PlotTerraformer {
             for (int i : slice) {
                 int x = g.x(i), z = g.z(i);
                 if (!free(context, request, x, z)) continue;
-                int low = Math.max(ChunkUtil.MIN_Y + 1, Math.min(survey.height[i], target[i] == TerraformField.UNKNOWN ? survey.height[i] : target[i]) - 2);
+                int low = Math.max(com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y + 1, Math.min(survey.height[i], target[i] == TerraformField.UNKNOWN ? survey.height[i] : target[i]) - 2);
                 int high = Math.min(NativeSnapshotStore.MAX_Y - 1, Math.max(survey.top[i], Math.max(survey.height[i], target[i])) + GROWTH);
                 if (survey.height[i] == TerraformLevel.UNKNOWN) continue;
                 for (int y = low; y <= high; y++) {
@@ -422,7 +422,7 @@ public final class PlotTerraformer {
         int[][] faces = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
         while (!queue.isEmpty()) {
             var at = queue.poll();
-            if (seen.size() > FLOAT_LIMIT || at.y <= ChunkUtil.MIN_Y + 1 || at.y >= NativeSnapshotStore.MAX_Y - 1) return null;
+            if (seen.size() > FLOAT_LIMIT || at.y <= com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y + 1 || at.y >= NativeSnapshotStore.MAX_Y - 1) return null;
             String name = Column.id(ChunkSectionBlockUtil.blockId(world, at.x, at.y, at.z));
             if (!(TerraformBlocks.isGround(name) || TerraformBlocks.isGrowth(name)) || !free(context, request, at.x, at.z)) return null;
             for (int[] f : faces) {
@@ -444,7 +444,7 @@ public final class PlotTerraformer {
     }
 
     private static boolean inside(TerraformField.Grid g, Vector3i at) {
-        return at.x >= g.minX && at.x < g.minX + g.width && at.z >= g.minZ && at.z < g.minZ + g.depth && at.y > ChunkUtil.MIN_Y && at.y < NativeSnapshotStore.MAX_Y;
+        return at.x >= g.minX && at.x < g.minX + g.width && at.z >= g.minZ && at.z < g.minZ + g.depth && at.y > com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y && at.y < NativeSnapshotStore.MAX_Y;
     }
 
     /** Public land the shaping may clear: not a road, plaza or plot. World thread. */
@@ -588,7 +588,7 @@ public final class PlotTerraformer {
             int n = now.ground;
             // A natural hill can cover a cellar. Check the entire cut, including its new subsoil,
             // before queuing any edits to this column.
-            for (int y = Math.max(ChunkUtil.MIN_Y, t - 1); y < n; y++) {
+            for (int y = Math.max(com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y, t - 1); y < n; y++) {
                 int block = ChunkSectionBlockUtil.blockId(world, x, y, z);
                 if ((block != 0 && !Column.isNatural(block)) || Column.hasFluid(world, x, y, z)) return false;
             }
@@ -610,7 +610,7 @@ public final class PlotTerraformer {
                 else if (TerraformBlocks.isLeaves(name)) clearedLeaves.add(new Vector3i(x, y, z));
             }
             if (t > n) for (int y = n + 1; y < t; y++) sel.addBlockAtWorldPos(x, y, z, y >= t - 2 ? subBlock : fill, 0, FillerBlockUtil.NO_FILLER, 0);
-            else if (t < n && t - 1 > ChunkUtil.MIN_Y) sel.addBlockAtWorldPos(x, t - 1, z, subBlock, 0, FillerBlockUtil.NO_FILLER, 0);
+            else if (t < n && t - 1 > com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y) sel.addBlockAtWorldPos(x, t - 1, z, subBlock, 0, FillerBlockUtil.NO_FILLER, 0);
             sel.addBlockAtWorldPos(x, t, z, topBlock, 0, FillerBlockUtil.NO_FILLER, 0);
             return true;
         }
@@ -620,9 +620,9 @@ public final class PlotTerraformer {
     record Column(int ground, int top, int surface, int sub, boolean editable, boolean growth) {
         static Column read(World world, int x, int z) {
             int top = Math.min(ChunkSectionBlockUtil.columnHeight(world, x, z), NativeSnapshotStore.MAX_Y - 1);
-            if (top < ChunkUtil.MIN_Y) return new Column(TerraformLevel.UNKNOWN, top, 0, 0, false, false);
+            if (top < com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y) return new Column(TerraformLevel.UNKNOWN, top, 0, 0, false, false);
             int ground = TerraformLevel.UNKNOWN;
-            for (int y = top; y > Math.max(ChunkUtil.MIN_Y, top - GROUND_SEARCH); y--) {
+            for (int y = top; y > Math.max(com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y, top - GROUND_SEARCH); y--) {
                 if (isGround(ChunkSectionBlockUtil.blockId(world, x, y, z))) { ground = y; break; }
             }
             if (ground == TerraformLevel.UNKNOWN) return new Column(ground, top, 0, 0, false, false);
@@ -644,7 +644,7 @@ public final class PlotTerraformer {
         /** Highest full cube block (road paving under lamps and fences). */
         static int solidTop(World world, int x, int z) {
             int top = Math.min(ChunkSectionBlockUtil.columnHeight(world, x, z), NativeSnapshotStore.MAX_Y - 1);
-            for (int y = top; y > Math.max(ChunkUtil.MIN_Y, top - 16); y--) {
+            for (int y = top; y > Math.max(com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y, top - 16); y--) {
                 var type = ChunkSectionBlockUtil.blockType(world, x, y, z);
                 if (type != null && type.isCubeDrawType()) return y;
             }
@@ -652,7 +652,7 @@ public final class PlotTerraformer {
         }
 
         static boolean hasFluid(World world, int x, int y, int z) {
-            if (y < ChunkUtil.MIN_Y || y >= NativeSnapshotStore.MAX_Y) return false;
+            if (y < com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y || y >= NativeSnapshotStore.MAX_Y) return false;
             var section = ChunkSectionBlockUtil.sectionRefAt(world, x, y, z);
             if (section == null) return true;
             var fluids = world.getChunkStore().getStore().getComponent(section, FluidSection.getComponentType());

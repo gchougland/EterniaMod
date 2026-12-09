@@ -1,15 +1,13 @@
 package com.hexvane.eterniamod.runtime;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.PriorityQueue;
+import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
+import java.util.Arrays;
 
 /**
- * Which newly visible entities a player receives this tick, when more arrive than the budget allows. Players come
- * first, then the nearest. Hytale-free so it can be tested.
+ * Which newly visible entities a player receives each tick, when more arrive than the budget allows. Hytale-free so it
+ * can be tested.
  *
- * <p>Why: the 0.7 client crashes (an IndexOutOfRangeException in its transparent entity pass) when thousands of
+ * <p>Why: the client crashes (an IndexOutOfRangeException in its transparent entity pass, on 0.7) when thousands of
  * entities arrive at once, as when joining or teleporting into a busy area: the town square, or a home full of
  * decorations. Spreading arrivals over a few seconds avoids it whatever the area holds.
  */
@@ -19,23 +17,43 @@ public final class EntityArrival {
     /** New entities per tick in the first seconds after joining a world or teleporting, while the client settles. */
     public static final int SETTLING_BUDGET_PER_TICK = 10;
 
-    /** One entity the player does not have yet. */
-    public record Candidate<T>(T entity, double distanceSquared, boolean player) {}
-
     private EntityArrival() {}
 
-    /** The entities to hold back this tick: everything past the {@code budget} best candidates. */
-    public static <T> List<T> holdBack(List<Candidate<T>> candidates, int budget) {
-        if (candidates.size() <= budget) return List.of();
-        Comparator<Candidate<T>> better = Comparator.<Candidate<T>, Boolean>comparing(c -> !c.player()).thenComparingDouble(Candidate::distanceSquared);
-        // Keep the best `budget` in a heap whose head is the worst kept, so each candidate costs log(budget).
-        var kept = new PriorityQueue<Candidate<T>>(budget + 1, better.reversed());
-        var held = new ArrayList<T>(candidates.size() - budget);
-        for (var candidate : candidates) {
-            if (budget == 0) { held.add(candidate.entity()); continue; }
-            kept.add(candidate);
-            if (kept.size() > budget) held.add(kept.poll().entity());
+    /**
+     * One player's gate. Since Update 8 the engine asks about each entity in view in turn rather than handing over the
+     * whole set, so the gate cannot sort a tick's newcomers. Instead each tick admits newcomers no farther than the
+     * {@code budget}-th nearest of those it held back the tick before, up to the budget. Players skip the distance
+     * cutoff. So a crowded area still arrives nearest first, a tick behind, and nothing waits forever. One viewer's
+     * questions come from one thread at a time.
+     */
+    public static final class Gate {
+        private final DoubleArrayList held = new DoubleArrayList();
+        private double cutoff = Double.POSITIVE_INFINITY;
+        private int budget;
+        private int admitted;
+
+        /** Starts a tick: what was held back last tick sets how far this tick's newcomers may be. */
+        public void startTick(int budget) {
+            this.budget = budget;
+            admitted = 0;
+            if (held.size() > budget) {
+                double[] distances = held.toDoubleArray();
+                Arrays.sort(distances);
+                cutoff = distances[Math.max(0, budget - 1)];
+            } else {
+                cutoff = Double.POSITIVE_INFINITY;
+            }
+            held.clear();
         }
-        return held;
+
+        /** Whether an entity the player does not have yet may arrive this tick. */
+        public boolean admit(double distanceSquared, boolean player) {
+            if (admitted < budget && (player || distanceSquared <= cutoff)) {
+                admitted++;
+                return true;
+            }
+            held.add(distanceSquared);
+            return false;
+        }
     }
 }

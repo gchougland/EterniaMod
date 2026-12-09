@@ -66,7 +66,7 @@ public final class ChunkSectionBlockUtil {
      * {@code NonTicking} marker component, as chunk sections do; the old {@code ChunkFlag.TICKING} is gone.
      */
     public static boolean isTicking(@Nonnull World world, @Nonnull WorldChunk chunk) {
-        Ref<ChunkStore> ref = chunk.getReference();
+        Ref<ChunkStore> ref = world.getChunkStore().getChunkReference(chunk.getIndex());
         return ref != null
             && ref.isValid()
             && !world.getChunkStore().getStore().getArchetype(ref).contains(ChunkStore.REGISTRY.getNonTickingComponentType());
@@ -77,7 +77,7 @@ public final class ChunkSectionBlockUtil {
      * chunk loading does when a ticking column is asked for. World thread only, and not from a chunk store system.
      */
     public static void startTicking(@Nonnull World world, @Nonnull WorldChunk chunk) {
-        Ref<ChunkStore> ref = chunk.getReference();
+        Ref<ChunkStore> ref = world.getChunkStore().getChunkReference(chunk.getIndex());
         if (ref != null && ref.isValid()) {
             world.getChunkStore().getStore().tryRemoveComponent(ref, ChunkStore.REGISTRY.getNonTickingComponentType());
         }
@@ -163,7 +163,7 @@ public final class ChunkSectionBlockUtil {
 
     @Nullable
     public static BlockSection blockSectionAt(@Nonnull World world, int worldX, int worldY, int worldZ) {
-        if (worldY < ChunkUtil.MIN_Y) {
+        if (worldY < com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y) {
             return null;
         }
         Ref<ChunkStore> sectionRef = world.getChunkStore().getChunkSectionReferenceAtBlock(worldX, worldY, worldZ);
@@ -180,7 +180,7 @@ public final class ChunkSectionBlockUtil {
         int worldY,
         int worldZ
     ) {
-        if (worldY < ChunkUtil.MIN_Y) {
+        if (worldY < com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y) {
             return null;
         }
         Ref<ChunkStore> sectionRef = world.getChunkStore().getChunkSectionReferenceAtBlock(worldX, worldY, worldZ);
@@ -278,18 +278,18 @@ public final class ChunkSectionBlockUtil {
     }
 
     /**
-     * Highest non-transparent block Y in the column, or {@link ChunkUtil#MIN_Y}{@code - 1} if empty.
+     * Highest non-transparent block Y in the column, or {@link com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore#MIN_Y}{@code - 1} if empty.
      * Since Hytale 0.7.0 column heights live in the column's own heightmap component, not in {@link BlockChunk}.
      */
     public static int columnHeight(@Nonnull World world, int blockX, int blockZ) {
         if (loadBlockChunk(world, blockX, blockZ) == null) {
-            return ChunkUtil.MIN_Y - 1;
+            return com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y - 1;
         }
         HeightmapColumn heightmap =
             world.getChunkStore()
                 .getChunkComponent(ChunkUtil.indexChunkFromBlock(blockX, blockZ), HeightmapColumn.getComponentType());
         int height = heightmap != null ? heightmap.getHeight(blockX, blockZ) : HeightmapColumn.NO_HEIGHT;
-        return height != HeightmapColumn.NO_HEIGHT ? height : ChunkUtil.MIN_Y - 1;
+        return height != HeightmapColumn.NO_HEIGHT ? height : com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y - 1;
     }
 
     /** Environment index at the cell, or {@link Environment#UNKNOWN_ID} when its section is not in memory. */
@@ -474,7 +474,7 @@ public final class ChunkSectionBlockUtil {
 
     @Nullable
     public static Ref<ChunkStore> sectionRefAt(@Nonnull World world, int worldX, int worldY, int worldZ) {
-        if (worldY < ChunkUtil.MIN_Y) {
+        if (worldY < com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y) {
             return null;
         }
         Ref<ChunkStore> sectionRef = world.getChunkStore().getChunkSectionReferenceAtBlock(worldX, worldY, worldZ);

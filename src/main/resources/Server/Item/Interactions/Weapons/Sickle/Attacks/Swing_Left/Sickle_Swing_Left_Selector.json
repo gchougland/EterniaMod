@@ -23,7 +23,17 @@
           "Type": "ModifyInventory",
           "AdjustHeldItemDurability": -1
         },
-        "Failed": "Block_Break_Adventure"
+        "Failed": {
+          "Type": "BlockCondition",
+          "Matchers": [
+            {
+              "Block": {
+                "Tag": "Compatability=Scytheable"
+              }
+            }
+          ],
+          "Next": "Block_Break_Adventure"
+        }
       }
     ]
   },

@@ -79,7 +79,7 @@ public final class NativeRelocationCoordinator {
      */
     public static NativeSnapshotStore.Bounds bounds(HubPlotRecord plot){
         var f=plot.getFootprint();int ground=f.resolveVisualCenterY();
-        int minY=Math.max(ChunkUtil.MIN_Y,Math.min(ground-BELOW_GROUND,NativeSnapshotStore.MAX_Y-2)),maxY=Math.min(NativeSnapshotStore.MAX_Y,Math.max(ground+ABOVE_GROUND,minY+2));
+        int minY=Math.max(com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y,Math.min(ground-BELOW_GROUND,NativeSnapshotStore.MAX_Y-2)),maxY=Math.min(NativeSnapshotStore.MAX_Y,Math.max(ground+ABOVE_GROUND,minY+2));
         if(plot.getCells()!=null)return NativeSnapshotStore.Bounds.forCells(plot.getCells(),minY,maxY);
         return new NativeSnapshotStore.Bounds(f.getMinX(),minY,f.getMinZ(),f.getMaxX()+1,maxY,f.getMaxZ()+1);
     }
@@ -616,7 +616,7 @@ public final class NativeRelocationCoordinator {
             var personal=store.load(parseReference(manifest.getString("personal").getValue()));
             int dy=Math.subtractExact(groundY,oldPlot.getFootprint().resolveVisualCenterY());
             var inset=PlotSnapshotTransform.centeredInset(original.bounds().maxX()-original.bounds().minX(),original.bounds().maxZ()-original.bounds().minZ(),destination.width(),destination.depth());
-            var movedPersonal=PlotSnapshotTransform.translate(personal.document(),inset.x(),dy,inset.z(),0,ChunkUtil.MIN_Y,0,destination.width(),NativeSnapshotStore.MAX_Y,destination.depth());
+            var movedPersonal=PlotSnapshotTransform.translate(personal.document(),inset.x(),dy,inset.z(),0,com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y,0,destination.width(),NativeSnapshotStore.MAX_Y,destination.depth());
             var infra=plugin.getInfrastructure().world(world.getName()).orElseThrow();if(!infra.supportsHousing())throw new IllegalStateException("Use a world with housing enabled");
             UUID guild=scope==HousingRules.Scope.PUBLIC?null:services.guilds().membershipNow(actor).orElseThrow().guildId();
             if(owner.kind()==Owner.Kind.GUILD&&(scope!=HousingRules.Scope.GUILD_ROOT||!owner.id().equals(guild)))throw new IllegalStateException("Guild property owner cannot change");
@@ -995,7 +995,7 @@ public final class NativeRelocationCoordinator {
 
     private static NativeSnapshotStore.Bounds destinationBounds(NativeSnapshotStore.Bounds original, PlotCells destination, int dy) {
         int bottom = Math.addExact(original.minY(), dy), top = Math.addExact(original.maxY(), dy);
-        if (bottom < ChunkUtil.MIN_Y || top > NativeSnapshotStore.MAX_Y)
+        if (bottom < com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y || top > NativeSnapshotStore.MAX_Y)
             throw new IllegalStateException("This spot is too high or too low for your plot");
         return NativeSnapshotStore.Bounds.forCells(destination,bottom,top);
     }

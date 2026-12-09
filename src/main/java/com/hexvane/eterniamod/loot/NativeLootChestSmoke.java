@@ -49,7 +49,7 @@ public final class NativeLootChestSmoke {
         var loot=place(world,1,DROPLIST,false);
         if(!marked(world,1)||loot.getDroplist()!=null||!loot.getItemContainer().isEmpty())throw new IllegalStateException("A loot chest was still rolled into its shared container");
         var typeAtOrigin = BlockType.getAssetMap().getAsset(CHEST);
-        var hit = new DamageBlockEvent(null, new org.joml.Vector3i(1,2,1), typeAtOrigin, 0f, 1f);
+        var hit = new DamageBlockEvent(world.getChunkStore(), null, new org.joml.Vector3i(1,2,1), typeAtOrigin, 0f, 1f);
         world.getEntityStore().getStore().invoke(hit);
         if (!hit.isCancelled()) throw new AssertionError("A generated personal chest accepted damage");
         var plain=place(world,3,null,false);

@@ -19,7 +19,7 @@ import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.ChunkSection;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
-import com.hypixel.hytale.server.npc.entities.NPCEntity;
+import com.hypixel.hytale.server.npc.components.NPCComponent;
 import org.joml.Vector3i;
 import java.util.*;
 import java.util.concurrent.*;
@@ -149,10 +149,10 @@ public final class ActivityBootstrap implements AutoCloseable {
         }
     }
     private final class Kills extends DeathSystems.OnDeathSystem{
-        public Query<EntityStore> getQuery(){return NPCEntity.getComponentType();}
+        public Query<EntityStore> getQuery(){return NPCComponent.getComponentType();}
         public void onComponentAdded(Ref<EntityStore> ref,DeathComponent death,Store<EntityStore> store,CommandBuffer<EntityStore> buffer){
             World world=store.getExternalData().getWorld();if(!killsEnabled(world)||death.getDeathInfo()==null||!(death.getDeathInfo().getSource() instanceof Damage.EntitySource source)||!source.getRef().isValid())return;
-            var killer=store.getComponent(source.getRef(),PlayerRef.getComponentType());var npc=store.getComponent(ref,NPCEntity.getComponentType());var identity=store.getComponent(ref,UUIDComponent.getComponentType());
+            var killer=store.getComponent(source.getRef(),PlayerRef.getComponentType());var npc=store.getComponent(ref,NPCComponent.getComponentType());var identity=store.getComponent(ref,UUIDComponent.getComponentType());
             if(killer==null||npc==null||identity==null||!adventure(store,source.getRef()))return;Long xp=xp(world,SeasonService.ActivityKind.KILL,npc.getRoleName());if(xp==null)return;
             deaths.offer(new ActivitySourceService.Death(killer.getUuid(),world.getWorldConfig().getUuid(),identity.getUuid(),npc.getRoleName(),xp,java.time.Instant.now()));
         }

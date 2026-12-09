@@ -3,7 +3,7 @@ package com.hexvane.eterniamod.housing;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import static com.hexvane.eterniamod.housing.NativeHousingChecks.*;
-import static com.hypixel.hytale.math.util.ChunkUtil.MIN_Y;
+import static com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y;
 import static com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MAX_Y;
 
 class NativeHousingChecksTest {

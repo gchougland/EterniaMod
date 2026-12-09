@@ -141,7 +141,7 @@ public final class RandomTeleport {
             int x = cx * 32 + random.nextInt(32), z = cz * 32 + random.nextInt(32);
             if (area.distanceInside(x + 0.5, z + 0.5) < MARGIN) continue;
             int top = ChunkSectionBlockUtil.columnHeight(world, x, z);
-            if (top >= ChunkUtil.MIN_Y + 2 && top <= 300) out.add(new int[] {x, top, z});
+            if (top >= com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y + 2 && top <= 300) out.add(new int[] {x, top, z});
         }
         return out;
     }

@@ -124,13 +124,15 @@ public final class LocalPlayground {
         var created=createFlatWorld(name).join();var worlds=new TreeMap<>(m.worlds());worlds.put(name,created.getWorldConfig().getUuid());write(plugin,new Manifest(1,worlds,false));
         on(created,()->{created.getWorldConfig().setSpawnProvider(new com.hypixel.hytale.server.core.universe.world.spawn.GlobalSpawnProvider(new com.hypixel.hytale.math.vector.Transform(.5,1,.5)));created.getWorldConfig().markChanged();}).join();return created;
     }
-    /** A new world on the engine's default flat generator, as the engine's deprecated addWorld(name, "Flat", null) made it. */
+    /** A new world on the engine's default flat generator, kept to the classic height band like Eternia's other worlds. */
     public static CompletableFuture<World> createFlatWorld(String name){
         var universe=Universe.get();
         if(universe.getWorld(name)!=null||universe.isWorldLoadable(name))throw new IllegalArgumentException("World "+name+" already exists");
         Path path=universe.validateWorldPath(name);
         return universe.getWorldConfigProvider().load(path,name).thenCompose(config->{
-            config.setWorldGenProvider(new com.hypixel.hytale.server.core.universe.world.worldgen.provider.FlatWorldGenProvider());config.markChanged();
+            config.setWorldGenProvider(new com.hypixel.hytale.server.core.universe.world.worldgen.provider.FlatWorldGenProvider());
+            // Since 0.8 a flat world on the default storage has unbounded height, which housing snapshots refuse.
+            config.setChunkStorageProvider(new com.hypixel.hytale.server.core.universe.world.storage.provider.IndexedStorageChunkStorageProvider());config.markChanged();
             return universe.makeWorld(name,path,config);
         });
     }

@@ -193,8 +193,10 @@ final class PersonalMemoriesPage extends InteractiveCustomUIPage<MemoriesPage.Pa
                     if(isOpen(ref,store))rebuild();
                     return;
                 }
-                var remaining=new java.util.LinkedHashSet<Memory>();
-                carried.takeMemories(remaining);
+                // Memories from content that is no longer installed cannot be handed back, so they go with this save.
+                var taken=new com.hypixel.hytale.builtin.adventure.memories.memories.MemorySet();
+                carried.takeMemories(taken);
+                var remaining=taken.getMemories();
                 remaining.removeAll(submitted);
                 remaining.forEach(carried::recordMemory);
                 playerRef.getPacketHandler().writeNoCache(new UpdateMemoriesCount(carried.getRecordedMemories().size()));

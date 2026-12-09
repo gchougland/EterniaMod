@@ -46,7 +46,7 @@ public final class PropPlacementWireframeOverlay {
         double cx = (x0 + x1) * 0.5, cz = (z0 + z1) * 0.5;
         Matrix4d marker = new Matrix4d().identity().translate(cx, y0 + MARKER / 2, cz).scale(MARKER, MARKER, MARKER);
         player.getPacketHandler().write(new DisplayDebug(DebugShape.Cube, Matrix4dUtil.asFloatData(marker), DebugUtils.COLOR_YELLOW,
-            OUTLINE_DISPLAY_SECONDS, (byte) DebugUtils.FLAG_NO_WIREFRAME, null, 0.9f));
+            OUTLINE_DISPLAY_SECONDS, (byte) DebugUtils.FLAG_NO_WIREFRAME, null, 0.9f, null));
     }
 
     private static void line(PlayerRef player, double[] a, double[] b, org.joml.Vector3f color) {
@@ -54,6 +54,6 @@ public final class PropPlacementWireframeOverlay {
         Matrix4d matrix = DebugLineCylinderUtil.segmentMatrix(a[0], a[1], a[2], b[0], b[1], b[2], EDGE_THICKNESS, length);
         if (matrix == null) return;
         player.getPacketHandler().write(new DisplayDebug(DebugShape.Cylinder, Matrix4dUtil.asFloatData(matrix), color,
-            OUTLINE_DISPLAY_SECONDS, (byte) DebugUtils.FLAG_NO_WIREFRAME, null, 1f));
+            OUTLINE_DISPLAY_SECONDS, (byte) DebugUtils.FLAG_NO_WIREFRAME, null, 1f, null));
     }
 }

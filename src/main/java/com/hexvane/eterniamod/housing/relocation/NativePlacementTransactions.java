@@ -473,7 +473,7 @@ public final class NativePlacementTransactions {
                 for (int cz=Math.floorDiv(b.minZ(),ChunkUtil.SIZE); cz <= Math.floorDiv(b.maxZ()-1,ChunkUtil.SIZE); cz++) {
                     var chunk=ChunkSectionBlockUtil.worldChunkIfInMemory(world,cx * ChunkUtil.SIZE,cz * ChunkUtil.SIZE);
                     if(chunk==null)throw new IllegalStateException("Affected chunk unloaded before flush");
-                    saves.add(saver.saveChunkColumn(cx,cz,world.getChunkStore().getStore(),chunk.getReference(),null,null));
+                    saves.add(saver.saveChunkColumn(cx,cz,world.getChunkStore().getStore(),world.getChunkStore().getChunkReference(chunk.getIndex()),null,null));
                 }
             }
             return CompletableFuture.allOf(saves.toArray(CompletableFuture[]::new));

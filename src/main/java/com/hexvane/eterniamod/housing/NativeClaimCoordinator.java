@@ -817,7 +817,7 @@ public final class NativeClaimCoordinator {
     private static int groundY(World world,PlayerRef player,PlotCells cells) {
         var box=cells.bounds();int x=box.x()+box.width()/2,z=box.z()+box.depth()/2;
         int y=ChunkSectionBlockUtil.columnHeight(world,x,z);
-        if(y>=ChunkUtil.MIN_Y)return y+1;
+        if(y>=com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y)return y+1;
         var t=player.getTransform();
         return t==null?64:(int)Math.floor(t.getPosition().y);
     }
@@ -826,7 +826,7 @@ public final class NativeClaimCoordinator {
     /** Loads every chunk section under {@code box} so its ground can be read and restored. Call on the world thread. */
     public static CompletableFuture<Void> loadGroundFor(World world,PlotRect box) { return loadGround(world,box); }
     private static CompletableFuture<Void> loadGround(World world,PlotRect box) {
-        return loadSections(world,box,ChunkUtil.MIN_Y,com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MAX_Y);
+        return loadSections(world,box,com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y,com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MAX_Y);
     }
     /** Loads columns first, then just the sections intersecting the requested vertical interval. */
     public static CompletableFuture<Void> loadSections(World world,PlotRect box,int bottom,int topExclusive) {

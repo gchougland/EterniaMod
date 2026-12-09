@@ -24,7 +24,7 @@ import com.hypixel.hytale.server.core.universe.world.chunk.section.*;
 import com.hypixel.hytale.server.core.universe.world.storage.*;
 import com.hypixel.hytale.server.core.util.*;
 import com.hypixel.hytale.server.npc.NPCPlugin;
-import com.hypixel.hytale.server.npc.entities.NPCEntity;
+import com.hypixel.hytale.server.npc.components.NPCComponent;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.*;
@@ -44,7 +44,7 @@ public final class ManagedHubServices implements AutoCloseable {
         ManagedPortalTag.TYPE=plugin.getChunkStoreRegistry().registerComponent(ManagedPortalTag.class,"EterniaManagedPortal",ManagedPortalTag.CODEC);
         var result=new ManagedHubServices(plugin);active=result;
         plugin.getEntityStoreRegistry().registerSystem(new com.hypixel.hytale.component.system.RefSystem<EntityStore>() {
-            public com.hypixel.hytale.component.query.Query<EntityStore> getQuery(){return com.hypixel.hytale.component.query.Query.and(ManagedNpcTag.TYPE,NPCEntity.getComponentType());}
+            public com.hypixel.hytale.component.query.Query<EntityStore> getQuery(){return com.hypixel.hytale.component.query.Query.and(ManagedNpcTag.TYPE,NPCComponent.getComponentType());}
             public void onEntityAdded(Ref<EntityStore> ref,AddReason reason,Store<EntityStore> store,CommandBuffer<EntityStore> commands){
                 store.getExternalData().getWorld().execute(()->{if(result.closed||!ref.isValid())return;try{result.applyIdentity(store.getExternalData().getWorld(),ref);}catch(Exception failure){plugin.getLogger().atWarning().withCause(failure).log("Managed NPC identity could not refresh; reopen its setup menu");}});
             }
@@ -144,7 +144,7 @@ public final class ManagedHubServices implements AutoCloseable {
     private Entry applyIdentity(World world,Ref<EntityStore> ref) {
         var store=world.getEntityStore().getStore();store.assertThread();var uuid=store.getComponent(ref,UUIDComponent.getComponentType());if(uuid==null)return null;
         var entry=registry.find(uuid.getUuid()).orElse(null);if(entry==null||!entry.live()||entry.kind()!=Kind.NPC||!entry.world().equals(world.getName()))return null;
-        var tag=store.getComponent(ref,ManagedNpcTag.TYPE);var npc=store.getComponent(ref,NPCEntity.getComponentType());
+        var tag=store.getComponent(ref,ManagedNpcTag.TYPE);var npc=store.getComponent(ref,NPCComponent.getComponentType());
         if(tag==null||!tag.matches(entry)||npc==null||!entry.role().equals(npc.getRoleName()))throw new IllegalStateException("Managed NPC identity does not match its saved service");
         var identity=HubNpcIdentity.forRole(entry.role()).orElseThrow();var component=store.getComponent(ref,ModelComponent.getComponentType());
         if(tag.identityRevision()!=HubNpcIdentity.REVISION||component==null||!identity.model().equals(component.getModel().getModelAssetId())){
@@ -239,7 +239,8 @@ public final class ManagedHubServices implements AutoCloseable {
             var ref=ownedNpc(world,entry,false);
             if(entry.state()==State.REMOVING){
                 if(ref!=null)NativeDecorativeEntities.remove(world,ref);
-                else if(world.getChunkStore().getSaver() instanceof IChunkSaver.Cubic saver)saver.removeEntity(entry.id()).join();
+                // Not loaded, so no stored section row is known: the body goes now and the section drops its stale row on its next save.
+                else if(world.getChunkStore().getSaver() instanceof IChunkSaver.Cubic saver)saver.removeEntity(entry.id(),null).join();
                 flush(world,entry.pose());
             }
             else{
@@ -247,11 +248,11 @@ public final class ManagedHubServices implements AutoCloseable {
                     if(!near(position,entry.pose())){if(entry.source()==null||!near(position,entry.source()))throw new IllegalStateException("The managed NPC moved outside its saved setup locations. Inspect it before recovery.");NativeDecorativeEntities.remove(world,ref);flush(world,entry.source());ref=null;}
                 }
                 if(ref==null){
-                    if(entry.state()==State.MOVING){if(world.getChunkStore().getSaver() instanceof IChunkSaver.Cubic saver)saver.removeEntity(entry.id()).join();flush(world,entry.source());}
+                    if(entry.state()==State.MOVING){if(world.getChunkStore().getSaver() instanceof IChunkSaver.Cubic saver)saver.removeEntity(entry.id(),null).join();flush(world,entry.source());}
                     validatePlace(world,Kind.NPC,entry.pose(),entry.id());ref=spawnRecordedNpc(world,entry);
                 }
                 ownedNpc(world,entry,true);var store=world.getEntityStore().getStore();var rotation=new Rotation3f(0,entry.pose().yaw(),0);
-                store.getComponent(ref,TransformComponent.getComponentType()).setRotation(rotation);store.putComponent(ref,HeadRotation.getComponentType(),new HeadRotation(rotation));store.getComponent(ref,NPCEntity.getComponentType()).saveLeashInformation(position(entry.pose()),rotation);
+                store.getComponent(ref,TransformComponent.getComponentType()).setRotation(rotation);store.putComponent(ref,HeadRotation.getComponentType(),new HeadRotation(rotation));store.getComponent(ref,NPCComponent.getComponentType()).saveLeashInformation(position(entry.pose()),rotation);
                 refreshIdentity(world,ref);
             }
         }else{
@@ -308,7 +309,7 @@ public final class ManagedHubServices implements AutoCloseable {
                         var pose=entry.pose();
                         var store=world.getEntityStore().getStore();
                         var rotation=new Rotation3f(0,pose.yaw(),0);
-                        store.getComponent(ref,NPCEntity.getComponentType()).saveLeashInformation(position(pose),rotation);
+                        store.getComponent(ref,NPCComponent.getComponentType()).saveLeashInformation(position(pose),rotation);
                         service.refreshIdentity(world,ref);
                     }
                     service.ownedNpc(world,entry,true);
@@ -325,7 +326,7 @@ public final class ManagedHubServices implements AutoCloseable {
     private Ref<EntityStore> ownedNpc(World world,Entry entry,boolean required){
         loaded(world,entry.pose());if(entry.source()!=null)loaded(world,entry.source());var store=world.getEntityStore().getStore();var ref=world.getEntityStore().getRefFromUUID(entry.id());
         if(ref==null){if(required)throw new IllegalStateException("This NPC is not loaded at its saved location. Approach it and reopen setup.");return null;}
-        var tag=store.getComponent(ref,ManagedNpcTag.TYPE);var npc=store.getComponent(ref,NPCEntity.getComponentType());
+        var tag=store.getComponent(ref,ManagedNpcTag.TYPE);var npc=store.getComponent(ref,NPCComponent.getComponentType());
         if(tag==null||!tag.matches(entry)||npc==null||!entry.role().equals(npc.getRoleName())||store.getComponent(ref,Player.getComponentType())!=null)throw new IllegalStateException("Entity identity does not match this managed NPC. No entity was changed.");
         var position=store.getComponent(ref,TransformComponent.getComponentType()).getPosition();if(!near(position,entry.pose())&&(entry.source()==null||!near(position,entry.source())))throw new IllegalStateException("The managed NPC is outside its saved setup positions. Inspect it before changing this record.");
         return ref;
@@ -480,7 +481,7 @@ public final class ManagedHubServices implements AutoCloseable {
                 checkNpcPresentation(store,characterRef,identity);checkSavedNpc(world,character,true);
                 // A persisted old revision / old Prowl model must migrate on the same managed identity.
                 store.putComponent(characterRef,ManagedNpcTag.TYPE,new ManagedNpcTag(id,identity.role()));
-                store.getComponent(characterRef,NPCEntity.getComponentType()).setAppearance(characterRef,com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset.getAssetMap().getAsset("Eternia_Prowl"),store);
+                store.getComponent(characterRef,NPCComponent.getComponentType()).setAppearance(characterRef,com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset.getAssetMap().getAsset("Eternia_Prowl"),store);
                 service.refreshIdentity(world,characterRef);checkNpcPresentation(store,characterRef,identity);checkSavedNpc(world,character,true);
                 if(!ensureNpc(plugin,world,actor,identity,pose.x(),pose.y(),pose.z(),pose.yaw()).equals(id))throw new IllegalStateException("Managed NPC setup duplicated an existing role");
                 service.remove(world,actor,character);checkSavedNpc(world,character,false);
@@ -517,7 +518,7 @@ public final class ManagedHubServices implements AutoCloseable {
         var section=savedSection(world,entry.pose()).getComponent(EntitySection.getComponentType());
         var matches=section==null?List.<Holder<EntityStore>>of():section.getEntityHolders().stream().filter(holder->{var uuid=holder.getComponent(UUIDComponent.getComponentType());return uuid!=null&&uuid.getUuid().equals(entry.id());}).toList();
         if(matches.size()!=(expected?1:0))throw new IllegalStateException("Native NPC save/reload changed entity count");
-        if(expected){var holder=matches.getFirst();var tag=holder.getComponent(ManagedNpcTag.TYPE);var npc=holder.getComponent(NPCEntity.getComponentType());var transform=holder.getComponent(TransformComponent.getComponentType());
+        if(expected){var holder=matches.getFirst();var tag=holder.getComponent(ManagedNpcTag.TYPE);var npc=holder.getComponent(NPCComponent.getComponentType());var transform=holder.getComponent(TransformComponent.getComponentType());
             if(tag==null||!tag.matches(entry)||tag.identityRevision()!=HubNpcIdentity.REVISION||npc==null||!entry.role().equals(npc.getRoleName())||transform==null||!near(transform.getPosition(),entry.pose()))throw new IllegalStateException("Native NPC save/reload changed managed identity, role or position");
             var identity=HubNpcIdentity.forRole(entry.role()).orElseThrow();var interactions=holder.getComponent(com.hypixel.hytale.server.core.modules.interaction.Interactions.getComponentType());
             if(interactions==null||!identity.hint().equals(interactions.getInteractionHint()))throw new IllegalStateException("Native NPC save/reload lost its interaction hint");}

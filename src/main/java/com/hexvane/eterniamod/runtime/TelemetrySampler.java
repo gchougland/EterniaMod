@@ -17,7 +17,7 @@ public final class TelemetrySampler implements AutoCloseable {
     public TelemetrySampler(EterniaModPlugin plugin) { this.plugin = plugin; }
 
     public void start() {
-        task = HytaleServer.SCHEDULED_EXECUTOR.scheduleAtFixedRate(() -> work.execute(this::sample), 60, PERIOD_SECONDS, TimeUnit.SECONDS);
+        task = com.hexvane.eterniamod.runtime.PluginTasks.scheduleAtFixedRate(() -> work.execute(this::sample), 60, PERIOD_SECONDS, TimeUnit.SECONDS);
     }
 
     private void sample() {

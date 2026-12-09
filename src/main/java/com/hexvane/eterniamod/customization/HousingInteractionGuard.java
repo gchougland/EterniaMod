@@ -55,9 +55,11 @@ public final class HousingInteractionGuard {
         public static final BuilderCodec<PlaceFluid> CODEC=BuilderCodec.builder(PlaceFluid.class,PlaceFluid::new,PlaceFluidInteraction.CODEC).build();
         public PlaceFluid() {}
         @Override protected void interactWithBlock(World world,CommandBuffer<EntityStore> commands,InteractionType type,
-                InteractionContext context,ItemStack item,Vector3i target,CooldownHandler cooldown) {
-            if (blocked(world)||target!=null&&refusedByLand(world,context,commands,target.x,target.y,target.z)) { context.getState().state=InteractionState.Failed;return; }
-            super.interactWithBlock(world,commands,type,context,item,target,cooldown);
+                InteractionContext context,ItemStack item,com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid grid,Vector3i target,CooldownHandler cooldown) {
+            // Land rules use world positions; a grid carried by an entity is not land, so only the housing ban applies there.
+            boolean onLand=grid.isMainChunkGrid();
+            if (blocked(world)||onLand&&target!=null&&refusedByLand(world,context,commands,target.x,target.y,target.z)) { context.getState().state=InteractionState.Failed;return; }
+            super.interactWithBlock(world,commands,type,context,item,grid,target,cooldown);
         }
     }
     public static final class RefillContainer extends RefillContainerInteraction {

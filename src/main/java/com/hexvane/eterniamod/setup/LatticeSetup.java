@@ -121,7 +121,7 @@ public final class LatticeSetup {
 
     private static void line(PlayerRef player, double x, double y, double z, double ex, double ez, Vector3f color) {
         var matrix = DebugLineCylinderUtil.segmentMatrix(x, y, z, ex, y, ez, .04, Math.hypot(ex - x, ez - z));
-        if (matrix != null) player.getPacketHandler().write(new DisplayDebug(DebugShape.Cylinder, Matrix4dUtil.asFloatData(matrix), color, 20f, (byte) DebugUtils.FLAG_NO_WIREFRAME, null, .85f));
+        if (matrix != null) player.getPacketHandler().write(new DisplayDebug(DebugShape.Cylinder, Matrix4dUtil.asFloatData(matrix), color, 20f, (byte) DebugUtils.FLAG_NO_WIREFRAME, null, .85f, null));
     }
 
     private static int[] position(Ref<EntityStore> ref, Store<EntityStore> store) {

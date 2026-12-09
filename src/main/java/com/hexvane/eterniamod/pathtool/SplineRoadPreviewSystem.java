@@ -68,5 +68,5 @@ final class SplineRoadPreviewSystem extends EntityTickingSystem<EntityStore> {
     }
     private static void nodeLine(PlayerRef player,double x,double y,double z,double ex,double ey,double ez,Vector3f color){draw(player,x,y,z,ex,ey,ez,color,.45f,.045);}
     private static void line(PlayerRef player,double x,double y,double z,double ex,double ey,double ez,Vector3f color){draw(player,x,y,z,ex,ey,ez,color,1.1f,.024);}
-    private static void draw(PlayerRef player,double x,double y,double z,double ex,double ey,double ez,Vector3f color,float duration,double radius){double length=Math.sqrt((ex-x)*(ex-x)+(ey-y)*(ey-y)+(ez-z)*(ez-z));var matrix=DebugLineCylinderUtil.segmentMatrix(x,y,z,ex,ey,ez,radius,length);if(matrix!=null)player.getPacketHandler().write(new DisplayDebug(DebugShape.Cylinder,Matrix4dUtil.asFloatData(matrix),color,duration,(byte)DebugUtils.FLAG_NO_WIREFRAME,null,1f));}
+    private static void draw(PlayerRef player,double x,double y,double z,double ex,double ey,double ez,Vector3f color,float duration,double radius){double length=Math.sqrt((ex-x)*(ex-x)+(ey-y)*(ey-y)+(ez-z)*(ez-z));var matrix=DebugLineCylinderUtil.segmentMatrix(x,y,z,ex,ey,ez,radius,length);if(matrix!=null)player.getPacketHandler().write(new DisplayDebug(DebugShape.Cylinder,Matrix4dUtil.asFloatData(matrix),color,duration,(byte)DebugUtils.FLAG_NO_WIREFRAME,null,1f, null));}
 }

@@ -18,7 +18,7 @@ public final class NativeHousingChecks {
         return carveAir || blockId != 0 || filler != 0 || fluidId != 0;
     }
     public static String heightProblem(int y, int ceiling) {
-        if (y < com.hypixel.hytale.math.util.ChunkUtil.MIN_Y || y >= com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MAX_Y) return "outsideBuildHeight";
+        if (y < com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y || y >= com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MAX_Y) return "outsideBuildHeight";
         return y > ceiling ? "buildingTooHigh" : null;
     }
     /** Check every mutation, including carved air and multi-block companions, before consuming an item. */

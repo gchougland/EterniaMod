@@ -21,7 +21,7 @@ import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.npc.NPCPlugin;
-import com.hypixel.hytale.server.npc.entities.NPCEntity;
+import com.hypixel.hytale.server.npc.components.NPCComponent;
 import java.util.*;
 import org.joml.Vector3d;
 
@@ -111,7 +111,7 @@ public final class PlaygroundActivities {
     }
     public static void spawn(EterniaModPlugin plugin,World world,UUID actor){
         require(plugin,world,actor);register(plugin,world,actor);var store=world.getEntityStore().getStore();boolean[] alive={false};
-        store.forEachChunk(NPCEntity.getComponentType(),(chunk,commands)->{for(int i=0;i<chunk.size();i++)if(MOB.equals(chunk.getComponent(i,NPCEntity.getComponentType()).getRoleName())&&chunk.getComponent(i,DeathComponent.getComponentType())==null)alive[0]=true;});
+        store.forEachChunk(NPCComponent.getComponentType(),(chunk,commands)->{for(int i=0;i<chunk.size();i++)if(MOB.equals(chunk.getComponent(i,NPCComponent.getComponentType()).getRoleName())&&chunk.getComponent(i,DeathComponent.getComponentType())==null)alive[0]=true;});
         if(alive[0])throw new IllegalStateException("Defeat the existing training skeleton first");
         for(int x=59;x<=61;x++)for(int z=29;z<=31;z++)for(int y=1;y<=3;y++)if(ChunkSectionBlockUtil.blockId(world,x,y,z)!=BlockType.EMPTY_ID)throw new IllegalStateException("Clear the training area near (60, 1, 30) first");
         int role=NPCPlugin.get().getIndex(MOB);if(role<0)throw new IllegalStateException("Native training role is unavailable");

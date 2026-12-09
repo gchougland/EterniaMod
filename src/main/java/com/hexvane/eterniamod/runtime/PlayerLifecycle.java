@@ -107,7 +107,7 @@ public final class PlayerLifecycle implements AutoCloseable {
             plugin.getItemEscrow().forgetSession(player);
             com.hexvane.eterniamod.inventory.ui.NativeShopTravel.forget(id);
             latestSettle.remove(id);
-            EntityArrivalBudget.SETTLING.remove(id);
+            EntityArrivalBudget.forget(id);
         });
         plugin.getEventRegistry().registerGlobal(StartWorldEvent.class,event->{
             var world=event.getWorld();

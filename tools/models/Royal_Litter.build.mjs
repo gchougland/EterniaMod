@@ -60,6 +60,8 @@ function buildModel() {
   for (const [sx, sz, tag] of [[1, 1, 'FL'], [-1, 1, 'FR'], [1, -1, 'BL'], [-1, -1, 'BR']])
     cabin(`Post-${tag}`, [sx * 37 - 4, 63, sz * 37 - 4], [sx * 37 + 4, 188, sz * 37 + 4], 'wood', { key: 'Post', paired: 'sides' });
   cabin('Seat', [-18, 63, -20], [18, 94, 12], 'wood');
+  // Update 8 seats a rider on a named node of the mount's model. This is the old anchor (0, 1.6 blocks, 0).
+  r.bone('Mount-Attachment', { parent: 'Litter', at: [0, 102, 0] });
   cabin('Cushion', [-20, 93, -22], [20, 102, 14], 'cushion');
   cabin('Backrest', [-20, 101, -34], [20, 140, -21], 'cushion');
   // The back wall stops just above the backrest, below the rider's eye (about y 159), so the third person camera
