@@ -289,6 +289,7 @@ public final class ProductionStore {
         f.put("cycles", Long.toString(p.cycles)); f.put("vein", Integer.toString(p.veinLeft));
         f.put("workDay", Long.toString(p.workDay)); f.put("dailyPresses", Integer.toString(p.dailyPresses));
         f.put("harvest", Integer.toString(p.harvestLeft));
+        f.put("ranAt", Long.toString(p.ranAt));
         return f;
     }
 
@@ -330,6 +331,7 @@ public final class ProductionStore {
         p.workDay = number(row, "workDay", 0);
         p.dailyPresses = (int) Math.clamp(number(row, "dailyPresses", 0), 0, ProductionRules.DEFAULT.dailyEnergy());
         p.harvestLeft = (int) number(row, "harvest", 0);
+        p.ranAt = Math.max(0, number(row, "ranAt", 0));
         return s;
     }
 

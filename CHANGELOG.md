@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- Production stations keep filling while you are away, a little slower than when you are online, until they are full. When you come back, a notice tells you what they made.
+
 - Confirming a production hexagon purchase keeps your chosen hexagon and price while the map refreshes.
 
 - If you need more Crowns for a hexagon, the claim map shows the price and how many Crowns you or your guild have.

@@ -59,6 +59,8 @@ public final class StationProgress {
     }
     public double frenzySeconds;
     public boolean full;
+    /** When the station last ran (epoch milliseconds), so the time away can be caught up. 0 when unknown or packed. */
+    public long ranAt;
 
     int energyLeft(long now) {
         long debt = Math.clamp(energyFullAt - now, 0L, MAX_ENERGY * MINUTE);
@@ -91,7 +93,7 @@ public final class StationProgress {
         c.energyFullAt = energyFullAt; c.nextHandAt = nextHandAt;
         c.talents.addAll(talents); c.reshuffles = reshuffles; c.finds.addAll(finds); c.waitingFinds.addAll(waitingFinds);
         c.cycles = cycles; c.cycleSeconds = cycleSeconds; c.veinLeft = veinLeft; c.harvestLeft = harvestLeft; c.rush = rush;
-        c.frenzySeconds = frenzySeconds; c.full = full; c.workDay = workDay; c.dailyPresses = dailyPresses;
+        c.frenzySeconds = frenzySeconds; c.full = full; c.workDay = workDay; c.dailyPresses = dailyPresses; c.ranAt = ranAt;
         return c;
     }
 }

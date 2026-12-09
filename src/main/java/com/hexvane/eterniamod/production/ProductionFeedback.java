@@ -22,17 +22,36 @@ final class ProductionFeedback {
         ProductionActions.sound(owner, "SFX_Discovery_Z1_Short");
     }
 
+    /** Once when an owner comes back: what their stations made while they were away. */
+    static void away(String ownerKey, ProductionRuntime.Away away) {
+        PlayerRef owner = player(ownerKey);
+        if (owner == null) return;
+        String made = ProductionMath.format(away.made);
+        String title, text;
+        if (away.stations == 1) {
+            title = "Your " + away.station + " kept working while you were away";
+            text = "It made " + made + " " + away.unit + "." + (away.full > 0 ? " It is full, so come home to collect it." : "");
+        } else {
+            title = "Your stations kept working while you were away";
+            text = "They made " + made + " goods." + (away.full == away.stations ? " They are all full, so come home to collect."
+                : away.full > 0 ? " " + away.full + " of them are full." : "");
+        }
+        toast(owner, "eternia:production:away", title, text);
+    }
+
     static void lookKept(ProductionRuntime runtime, Station s, String reason) {
         PlayerRef owner = owner(s);
         if (owner != null) toast(owner, "eternia:production:look:" + s.row.id, "Your " + runtime.profession(s).station() + " could not be rebuilt yet",
             reason == null || reason.isBlank() ? "Move what stands on it, then upgrade once more." : reason);
     }
 
-    static PlayerRef owner(Station s) {
+    static PlayerRef owner(Station s) { return player(s.row.owner); }
+
+    private static PlayerRef player(String ownerKey) {
         Universe universe = Universe.get();
-        if (universe == null || !s.row.owner.startsWith("PLAYER:")) return null;
+        if (universe == null || ownerKey == null || !ownerKey.startsWith("PLAYER:")) return null;
         try {
-            PlayerRef player = universe.getPlayer(UUID.fromString(s.row.owner.substring(7)));
+            PlayerRef player = universe.getPlayer(UUID.fromString(ownerKey.substring(7)));
             return player == null || player.getWorldUuid() == null ? null : player;
         } catch (IllegalArgumentException bad) { return null; }
     }

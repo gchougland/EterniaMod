@@ -244,6 +244,8 @@ public final class ProductionRuntime implements AutoCloseable {
             s.row.placeOn(HousingAccess.owner(plot) == null ? "" : HousingAccess.owner(plot).key(), plot.getPlotId());
             s.row.world = world.getName();
             s.row.placed = true;
+            // Time spent packed away does not count: it starts running from now.
+            s.row.progress.ranAt = System.currentTimeMillis();
             runtime.updatePlotMembership(s);
             s.row.tierShown = 1;
             runtime.locations.remove(s);
@@ -266,6 +268,7 @@ public final class ProductionRuntime implements AutoCloseable {
             if (!world.getName().equals(s.row.world)) return;
             runtime.locations.remove(s);
             s.row.placed = false;
+            s.row.progress.ranAt = 0;
             runtime.updatePlotMembership(s);
             s.located = s.running = s.pulse = s.veinFlash = false;
             s.golden = 0;
@@ -293,12 +296,18 @@ public final class ProductionRuntime implements AutoCloseable {
                 World world = universe.getWorld(player.getWorldUuid());
                 if (world != null) busyWorlds.add(world.getName());
             }
+            long nowMillis = System.currentTimeMillis();
+            var away = new java.util.HashMap<String, Away>();
             for (Station s : stations.values()) {
-                Tick tick = null;
+                Tick tick = null, caught = null;
                 synchronized (s) {
                     if (!s.row.placed) continue;
                     boolean runs = runs(s, online, busyWorlds);
-                    s.running = runs;
+                    caught = track(s, runs, nowMillis, seconds);
+                    if (caught != null && caught.made() >= 1) {
+                        if (caught.becameFull()) s.toldFull = true;
+                        away.computeIfAbsent(s.row.owner, owner -> new Away()).add(this, s, caught);
+                    }
                     if (!runs && s.golden <= 0) continue;
                     if (s.golden > 0) s.golden = Math.max(0, s.golden - seconds);
                     if (runs) tick = ProductionMath.advance(rules, profession(s), s.row.progress, mods(s), seconds, random);
@@ -309,6 +318,7 @@ public final class ProductionRuntime implements AutoCloseable {
                 if (tick.becameFull()) ProductionFeedback.full(this, s);
                 if (!s.row.progress.full) s.toldFull = false;
             }
+            away.forEach((owner, summary) -> ProductionFeedback.away(owner, summary));
             golden(seconds, online);
             var moving = new java.util.HashSet<String>();
             for (String name : busyWorlds) {
@@ -339,6 +349,55 @@ public final class ProductionRuntime implements AutoCloseable {
             if (++steps % 120 == 0) flush();
         } catch (RuntimeException failure) {
             plugin.getLogger().atWarning().withCause(failure).log("Production step failed");
+        }
+    }
+
+    /**
+     * Records whether a placed station runs this step. One that starts running again first catches up the time since it
+     * last ran; one that stops remembers when, and is saved so a restart knows too. Returns the catch up, or null. Call
+     * with the station locked.
+     */
+    Tick track(Station s, boolean runs, long nowMillis, double stepSeconds) {
+        boolean was = s.running;
+        s.running = runs;
+        Tick caught = null;
+        if (runs) {
+            if (!was) caught = catchUp(s, nowMillis, stepSeconds);
+            s.row.progress.ranAt = nowMillis;
+        } else if (was) {
+            s.row.progress.ranAt = nowMillis;
+            s.dirty = true;
+        }
+        return caught;
+    }
+
+    /**
+     * Lets the time since the station last ran pass in one go, at the slower offline rate and only up to full. Call with
+     * the station locked, when it starts running again. The step that follows covers its own {@code stepSeconds}.
+     */
+    private Tick catchUp(Station s, long nowMillis, double stepSeconds) {
+        long ran = s.row.progress.ranAt;
+        if (ran <= 0 || nowMillis <= ran) return null;
+        double gone = (nowMillis - ran) / 1000.0 - stepSeconds;
+        if (gone < 1) return null;
+        Tick tick = ProductionMath.catchUp(rules, profession(s), s.row.progress, mods(s), gone);
+        if (tick.made() > 0) s.dirty = true;
+        return tick;
+    }
+
+    /** What one owner's stations made while they were away, for a single notice when they come back. */
+    static final class Away {
+        double made;
+        int stations, full;
+        String station = "", unit = "";
+
+        void add(ProductionRuntime runtime, Station s, Tick tick) {
+            made += tick.made();
+            stations++;
+            if (s.row.progress.full) full++;
+            var profession = runtime.profession(s);
+            station = profession.station();
+            unit = profession.unit();
         }
     }
 
@@ -614,6 +673,16 @@ public final class ProductionRuntime implements AutoCloseable {
         }, worker);
     }
 
+    /** At shutdown: stations still running remember now, so the downtime is caught up when their owner is next on. */
+    void markStopped(long nowMillis) {
+        for (Station s : stations.values()) synchronized (s) {
+            if (!s.row.placed || !s.running) continue;
+            s.row.progress.ranAt = nowMillis;
+            s.running = false;
+            s.dirty = true;
+        }
+    }
+
     private void flush() {
         for (Station s : stations.values()) if (s.dirty) persist(s);
         for (PlotState p : plots.values()) if (p.dirty) persist(p);
@@ -631,6 +700,7 @@ public final class ProductionRuntime implements AutoCloseable {
                 Station s = stations.computeIfAbsent(prop.getInstanceId(), id -> { var row = new StationRow(); row.id = id; row.progress.profession = profession; return new Station(row); });
                 if (!s.row.placed || !world.getName().equals(s.row.world) || !plot.getPlotId().equals(s.row.plot)) {
                     synchronized (s) {
+                        if (!s.row.placed) s.row.progress.ranAt = System.currentTimeMillis();
                         s.row.placed = true; s.row.world = world.getName();
                         s.row.placeOn(HousingAccess.owner(plot) == null ? "" : HousingAccess.owner(plot).key(), plot.getPlotId());
                         updatePlotMembership(s);
@@ -655,7 +725,7 @@ public final class ProductionRuntime implements AutoCloseable {
         menus.close();
         accessWorker.shutdownNow();
         mover.shutdown();
-        worker.execute(this::flush);
+        worker.execute(() -> { markStopped(System.currentTimeMillis()); flush(); });
         worker.shutdown();
         try {
             if (!worker.awaitTermination(30, TimeUnit.SECONDS)) plugin.getLogger().atSevere().log("Production saves still pending at shutdown");

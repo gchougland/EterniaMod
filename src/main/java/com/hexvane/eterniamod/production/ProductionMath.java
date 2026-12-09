@@ -235,6 +235,29 @@ public final class ProductionMath {
         return new Tick(done, made, vein, finds, s.full && !wasFull);
     }
 
+    /** Share of the ordinary rate a station keeps while nobody is there to run it, so being online still pays a little more. */
+    public static final double OFFLINE_RATE = 0.95;
+
+    /**
+     * Time that passed while the owner was away, worked out in one go when they come back instead of simulated step by
+     * step. The station fills at {@link #OFFLINE_RATE} of its ordinary rate and stops at the full mark: the overflow,
+     * Rush, frenzy, veins and rare finds only happen while someone is there. Rush and frenzy run out as usual.
+     */
+    public static Tick catchUp(ProductionRules r, Profession p, StationProgress s, Mods m, double seconds) {
+        if (!(seconds > 0)) return new Tick(0, 0, false, List.of(), false);
+        boolean wasFull = s.full;
+        double cap = cap(r, p, s, m), room = Math.max(0, cap - s.stockpile);
+        double made = Math.min(room, perMinute(r, p, s, m) / 60 * OFFLINE_RATE * seconds);
+        addStock(r, s, made);
+        double load = automaticLoad(r, p, s, m);
+        int cycles = load > 0 ? (int) Math.min(Integer.MAX_VALUE, Math.floor(made / load)) : 0;
+        s.cycles += cycles;
+        s.rush = Math.max(0, s.rush - seconds / Math.max(1, r.rushSeconds() + m.rushSeconds));
+        s.frenzySeconds = Math.max(0, s.frenzySeconds - seconds);
+        s.full = s.stockpile >= cap;
+        return new Tick(cycles, made, false, List.of(), s.full && !wasFull);
+    }
+
     /**
      * Working the station by hand: a share of a cycle straight to the purse, and Rush. A card with {@code handHarvest}
      * also brings Harvest Day a load nearer, never past the last load, so the big load itself still comes from work.
