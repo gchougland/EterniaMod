@@ -37,10 +37,10 @@ PEAK_RISE = 0.78             # share of the plains height above BOTTOM that the 
 SEA_START = 0.60             # raw sea noise where the shore begins (higher = less sea)
 SEA_RAMP = 0.12              # raw sea noise from the shore to the deepest water
 RANGE_START = 0.57           # raw range noise where foothills begin (higher = fewer mountains)
-RANGE_RAMP = 0.17
+RANGE_RAMP = 0.11
 PEAK_MIN = 0.03              # mountain biome begins where the rise passes this (about 4 blocks)
 SEA_SCALE = 0.0011           # seas and coasts: higher = smaller, more frequent
-RANGE_SCALE = 0.0012         # mountain ranges: higher = smaller, more frequent
+RANGE_SCALE = 0.0026         # mountain ranges: higher = smaller, more frequent
 RIVER_SCALE = 0.0010         # river courses
 RIVER_LINE = (0.978, 0.998)   # raw ridge value where a river's banks start and where its deepest water is
 RIVER_DEPTH = 11             # blocks a river cuts below the meadow at its middle
@@ -85,7 +85,7 @@ NOISES = {
         # Inside a range: long sharp ridges with valleys between, plus small crags.
         {'Type': 'SUM', 'Noise': [
             {'Type': 'CONSTANT', 'Value': 1},
-            wrap(simplex('Eternia-Housing-Ridges', 0.0022, 4, 0.5, Formula='INVERTED_RIDGED_FIX'), Formula='SQUARED'),
+            wrap(simplex('Eternia-Housing-Ridges', 0.004, 4, 0.5, Formula='INVERTED_RIDGED_FIX'), Formula='SQUARED'),
             simplex('Eternia-Housing-Crags', 0.009, 3, 0.5, Formula='INVERTED_RIDGED_FIX')],
          'Factors': [0.18, 0.67, 0.15]},
         wrap('Eternia_Housing_Sea_Field', Normalize=[SEA_START - 0.14, SEA_START - 0.03], Formula='INVERTED')]}],

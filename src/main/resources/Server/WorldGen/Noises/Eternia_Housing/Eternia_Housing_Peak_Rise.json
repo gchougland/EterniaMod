@@ -13,10 +13,10 @@
               "FractalMode": "OLDSCHOOL",
               "Octaves": 3,
               "Persistence": 0.45,
-              "Scale": 0.0012,
+              "Scale": 0.0026,
               "Normalize": [
                 0.57,
-                0.74
+                0.6799999999999999
               ]
             }
           ],
@@ -37,7 +37,7 @@
                   "Seed": "Eternia-Housing-Ridges",
                   "Octaves": 4,
                   "Persistence": 0.5,
-                  "Scale": 0.0022,
+                  "Scale": 0.004,
                   "Formula": "INVERTED_RIDGED_FIX"
                 }
               ],
