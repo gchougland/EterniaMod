@@ -1,0 +1,90 @@
+{
+  "Type": "Custom",
+  "SeedName": "Eternia_Housing_Shore",
+  "Zones": [
+    {
+      "Zone": "Eternia_Housing_Lands"
+    }
+  ],
+  "TerrainHeightThreshold": {
+    "Type": "Basic",
+    "Positions": [
+      40,
+      260
+    ],
+    "Values": [
+      1,
+      0
+    ]
+  },
+  "HeightmapNoise": "Eternia_Housing_Height",
+  "Layers": {
+    "Default": "Rock_Stone"
+  },
+  "Tint": {
+    "Default": {
+      "Values": [
+        {
+          "SeedIndex": 0,
+          "Color": "6fa23d",
+          "Weight": 45
+        },
+        {
+          "SeedIndex": 1,
+          "Color": "7bab42",
+          "Weight": 35
+        },
+        {
+          "SeedIndex": 2,
+          "Color": "5f9437",
+          "Weight": 20
+        }
+      ],
+      "Noise": {
+        "Type": "OLD_SIMPLEX",
+        "Seed": "Eternia-Housing-Grass-Tint",
+        "FractalMode": "OLDSCHOOL",
+        "Octaves": 3,
+        "Persistence": 0.5,
+        "Scale": 0.06
+      }
+    },
+    "Entries": []
+  },
+  "Environment": {
+    "Default": {
+      "Values": [
+        {
+          "SeedIndex": 0,
+          "Name": "Env_Eternia_Housing_Coast"
+        }
+      ]
+    },
+    "Entries": []
+  },
+  "Water": [
+    {
+      "SeedIndex": 0,
+      "Fluid": "Water_Source",
+      "Min": 0,
+      "Max": 114
+    }
+  ],
+  "MapColor": "#d9cc95",
+  "CustomBiomeGenerator": {
+    "Noise": {
+      "Type": "MIN",
+      "Noise": [
+        "Eternia_Housing_Sea_Depth"
+      ]
+    },
+    "Threshold": [
+      0.005,
+      0.2
+    ],
+    "BiomeMask": [
+      "Eternia_Housing_Plains"
+    ],
+    "Priority": 2
+  }
+}

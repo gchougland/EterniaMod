@@ -1,0 +1,34 @@
+{
+  "SeedName": "Eternia_Housing_Lands",
+  "Worlds": [
+    {
+      "World": "Eternia_Housing_Lands",
+      "Colors": [
+        {
+          "Color": "#5fa83a"
+        }
+      ]
+    }
+  ],
+  "BiomeGenerator": {
+    "GridGenerator": {
+      "Seed": "Eternia-Housing-Biomes",
+      "Scale": 0.004,
+      "Randomizer": {
+        "Generators": [
+          {
+            "SeedIndex": 0,
+            "Noise": {
+              "Type": "OLD_SIMPLEX",
+              "Seed": "Eternia-Housing-Grid-Warp",
+              "Octaves": 3,
+              "Persistence": 0.5,
+              "Scale": 0.005
+            },
+            "Amplitude": 75
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "Parent": "Zone1_Sunny",
+  "Tags": {
+    "Eternia": [
+      "Housing"
+    ]
+  },
+  "SunlightColors": [
+    {
+      "Hour": 5,
+      "Color": "#ffc58a"
+    },
+    {
+      "Hour": 8,
+      "Color": "#fff1d6"
+    },
+    {
+      "Hour": 12,
+      "Color": "#fffaf0"
+    },
+    {
+      "Hour": 16,
+      "Color": "#fff0d2"
+    },
+    {
+      "Hour": 19,
+      "Color": "#ffbe78"
+    }
+  ],
+  "FogColors": [
+    {
+      "Hour": 3,
+      "Color": "#0d1530"
+    },
+    {
+      "Hour": 5,
+      "Color": "#f2b98a"
+    },
+    {
+      "Hour": 8,
+      "Color": "#c9d8f2"
+    },
+    {
+      "Hour": 17,
+      "Color": "#d9d4c0"
+    },
+    {
+      "Hour": 19,
+      "Color": "#f0a878"
+    },
+    {
+      "Hour": 21,
+      "Color": "#0d1530"
+    }
+  ],
+  "FogDistance": [
+    -128,
+    1024
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "Type": "MIN",
+  "Noise": [
+    "Eternia_Housing_Sea_Field"
+  ],
+  "Normalize": [
+    0.6,
+    0.71
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "Type": "SUM",
+  "Noise": [
+    {
+      "Type": "SIMPLEX",
+      "Seed": "Eternia-Housing-Roll",
+      "Octaves": 2,
+      "Persistence": 0.4,
+      "Scale": 0.0035
+    },
+    {
+      "Type": "SIMPLEX",
+      "Seed": "Eternia-Housing-Roll-Detail",
+      "Octaves": 2,
+      "Persistence": 0.35,
+      "Scale": 0.012
+    }
+  ],
+  "Factors": [
+    0.8,
+    0.2
+  ],
+  "Normalize": [
+    0.25,
+    0.75
+  ]
+}

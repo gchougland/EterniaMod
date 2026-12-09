@@ -1,0 +1,19 @@
+{
+  "Type": "SUM",
+  "Noise": [
+    {
+      "Type": "MIN",
+      "Noise": [
+        "Eternia_Housing_Peak_Rise"
+      ],
+      "Formula": "INVERTED"
+    },
+    "Eternia_Housing_Sea_Depth",
+    "Eternia_Housing_Roll"
+  ],
+  "Factors": [
+    0.6204545454545455,
+    0.20909090909090908,
+    0.031818181818181815
+  ]
+}

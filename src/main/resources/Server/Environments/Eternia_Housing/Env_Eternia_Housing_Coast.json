@@ -1,0 +1,319 @@
+{
+  "Parent": "Env_Zone1_Shores",
+  "WaterTint": "#2a8fc9",
+  "Tags": {
+    "Zone1": [
+      "Shores"
+    ],
+    "Eternia": [
+      "Housing",
+      "Coast"
+    ]
+  },
+  "WeatherForecasts": {
+    "0": [
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 60
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 40
+      }
+    ],
+    "1": [
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 60
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 40
+      }
+    ],
+    "2": [
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 60
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 40
+      }
+    ],
+    "3": [
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 60
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 40
+      }
+    ],
+    "4": [
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 60
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 40
+      }
+    ],
+    "5": [
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 55
+      },
+      {
+        "WeatherId": "Eternia_Housing_Golden",
+        "Weight": 30
+      },
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 15
+      }
+    ],
+    "6": [
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 55
+      },
+      {
+        "WeatherId": "Eternia_Housing_Golden",
+        "Weight": 30
+      },
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 15
+      }
+    ],
+    "7": [
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 55
+      },
+      {
+        "WeatherId": "Eternia_Housing_Golden",
+        "Weight": 30
+      },
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 15
+      }
+    ],
+    "8": [
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 55
+      },
+      {
+        "WeatherId": "Eternia_Housing_Golden",
+        "Weight": 30
+      },
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 15
+      }
+    ],
+    "9": [
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 60
+      },
+      {
+        "WeatherId": "Eternia_Housing_Golden",
+        "Weight": 30
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 10
+      }
+    ],
+    "10": [
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 60
+      },
+      {
+        "WeatherId": "Eternia_Housing_Golden",
+        "Weight": 30
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 10
+      }
+    ],
+    "11": [
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 60
+      },
+      {
+        "WeatherId": "Eternia_Housing_Golden",
+        "Weight": 30
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 10
+      }
+    ],
+    "12": [
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 60
+      },
+      {
+        "WeatherId": "Eternia_Housing_Golden",
+        "Weight": 30
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 10
+      }
+    ],
+    "13": [
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 60
+      },
+      {
+        "WeatherId": "Eternia_Housing_Golden",
+        "Weight": 30
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 10
+      }
+    ],
+    "14": [
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 60
+      },
+      {
+        "WeatherId": "Eternia_Housing_Golden",
+        "Weight": 30
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 10
+      }
+    ],
+    "15": [
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 60
+      },
+      {
+        "WeatherId": "Eternia_Housing_Golden",
+        "Weight": 30
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 10
+      }
+    ],
+    "16": [
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 60
+      },
+      {
+        "WeatherId": "Eternia_Housing_Golden",
+        "Weight": 30
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 10
+      }
+    ],
+    "17": [
+      {
+        "WeatherId": "Eternia_Housing_Golden",
+        "Weight": 70
+      },
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 20
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 10
+      }
+    ],
+    "18": [
+      {
+        "WeatherId": "Eternia_Housing_Golden",
+        "Weight": 70
+      },
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 20
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 10
+      }
+    ],
+    "19": [
+      {
+        "WeatherId": "Eternia_Housing_Golden",
+        "Weight": 70
+      },
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 20
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 10
+      }
+    ],
+    "20": [
+      {
+        "WeatherId": "Eternia_Housing_Golden",
+        "Weight": 70
+      },
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 20
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 10
+      }
+    ],
+    "21": [
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 60
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 40
+      }
+    ],
+    "22": [
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 60
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 40
+      }
+    ],
+    "23": [
+      {
+        "WeatherId": "Eternia_Housing_Clear",
+        "Weight": 60
+      },
+      {
+        "WeatherId": "Eternia_Housing_Sea_Mist",
+        "Weight": 40
+      }
+    ]
+  }
+}

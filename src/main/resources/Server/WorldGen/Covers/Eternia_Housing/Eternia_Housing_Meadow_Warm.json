@@ -1,0 +1,67 @@
+{
+  "Biomes": [
+    {
+      "Biome": "Tile_Eternia_Housing_Plains",
+      "Blocks": [
+        {
+          "SeedIndex": 0,
+          "Block": "Plant_Flower_Common_Yellow2",
+          "Weight": 0.45
+        },
+        {
+          "SeedIndex": 1,
+          "Block": "Plant_Flower_Common_Red2",
+          "Weight": 0.35
+        },
+        {
+          "SeedIndex": 2,
+          "Block": "Plant_Flower_Common_White2",
+          "Weight": 0.2
+        }
+      ],
+      "Density": 0.34,
+      "Parent": "Match_Grass_Soils_And_Pathway_With_Full",
+      "NoiseMask": {
+        "Noise": {
+          "Type": "SUM",
+          "Noise": [
+            {
+              "Type": "OLD_SIMPLEX",
+              "Seed": "Eternia-Housing-Meadow-Warm",
+              "FractalMode": "OLDSCHOOL",
+              "Octaves": 2,
+              "Persistence": 0.4,
+              "Scale": 0.012
+            },
+            {
+              "Type": "OLD_SIMPLEX",
+              "Seed": "Eternia-Housing-Meadow-Warm-Edge",
+              "Octaves": 2,
+              "Persistence": 0.4,
+              "Scale": 0.09
+            }
+          ],
+          "Factors": [
+            0.85,
+            0.15
+          ]
+        },
+        "Threshold": [
+          0.58,
+          1
+        ]
+      },
+      "HeightThreshold": {
+        "Type": "Basic",
+        "Positions": [
+          114,
+          115
+        ],
+        "Values": [
+          0,
+          1
+        ]
+      }
+    }
+  ]
+}

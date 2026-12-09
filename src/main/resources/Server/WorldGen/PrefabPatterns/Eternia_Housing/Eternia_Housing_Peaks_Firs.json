@@ -1,0 +1,61 @@
+{
+  "GridGenerator": {
+    "Seed": "Eternia-Housing-Firs",
+    "Scale": 0.11,
+    "Density": 0.55,
+    "Jitter": 0.8
+  },
+  "ParentBlocks": "Match_Grass_Soils_And_Dirt_And_Pathway_With_Cold",
+  "HeightThreshold": {
+    "Type": "Basic",
+    "Positions": [
+      130,
+      136,
+      160,
+      172
+    ],
+    "Values": [
+      0,
+      1,
+      1,
+      0
+    ]
+  },
+  "NoiseMask": {
+    "Noise": {
+      "Type": "OLD_SIMPLEX",
+      "Seed": "Eternia-Housing-Fir-Groves",
+      "FractalMode": "OLDSCHOOL",
+      "Octaves": 3,
+      "Persistence": 0.5,
+      "Scale": 0.02
+    },
+    "Threshold": [
+      0.45,
+      1
+    ]
+  },
+  "Mask": "Replace_All_For_Leaves_And_Wood",
+  "Biomes": [
+    {
+      "Biome": "Custom_Eternia_Housing_Peaks",
+      "Prefabs": [
+        {
+          "SeedIndex": 0,
+          "Prefab": "Trees.Fir.Stage_1.*",
+          "Weight": 0.2
+        },
+        {
+          "SeedIndex": 1,
+          "Prefab": "Trees.Fir.Stage_2.*",
+          "Weight": 0.35
+        },
+        {
+          "SeedIndex": 2,
+          "Prefab": "Trees.Fir.Stage_3.*",
+          "Weight": 0.45
+        }
+      ]
+    }
+  ]
+}

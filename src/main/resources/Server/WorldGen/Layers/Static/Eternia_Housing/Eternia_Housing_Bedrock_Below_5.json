@@ -1,0 +1,46 @@
+{
+  "Type": "Static",
+  "DirectEntry": true,
+  "Entries": [
+    {
+      "SeedIndex": 0,
+      "Blocks": {
+        "DirectEntry": true,
+        "Entries": [
+          {
+            "SeedIndex": 0,
+            "Primitive": true,
+            "Block": "Rock_Bedrock"
+          }
+        ]
+      },
+      "Min": 0,
+      "Max": [
+        1,
+        5
+      ],
+      "MaxNoise": {
+        "Type": "OLD_SIMPLEX",
+        "Seed": "Global-Bedrock",
+        "FractalMode": "OLDSCHOOL",
+        "Octaves": 3,
+        "Persistence": 0.8,
+        "Scale": 1
+      }
+    }
+  ],
+  "Biomes": [
+    {
+      "Biome": "Tile_Eternia_Housing_Plains"
+    },
+    {
+      "Biome": "Custom_Eternia_Housing_Peaks"
+    },
+    {
+      "Biome": "Custom_Eternia_Housing_Shore"
+    },
+    {
+      "Biome": "Custom_Eternia_Housing_Sea"
+    }
+  ]
+}

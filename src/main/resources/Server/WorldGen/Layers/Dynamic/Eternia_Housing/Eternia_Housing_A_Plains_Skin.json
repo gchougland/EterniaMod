@@ -1,0 +1,46 @@
+{
+  "Type": "Dynamic",
+  "Biomes": [
+    {
+      "Biome": "Tile_Eternia_Housing_Plains"
+    }
+  ],
+  "Entries": [
+    {
+      "SeedIndex": 0,
+      "Blocks": {
+        "Entries": [
+          {
+            "SeedIndex": 0,
+            "Block": "Soil_Grass_Deep"
+          }
+        ]
+      },
+      "NoiseMask": {
+        "Noise": {
+          "Type": "OLD_SIMPLEX",
+          "Seed": "Eternia-Housing-Deep-Grass",
+          "FractalMode": "OLDSCHOOL",
+          "Octaves": 2,
+          "Persistence": 0.5,
+          "Scale": 0.03
+        },
+        "Threshold": [
+          0,
+          0.22
+        ]
+      }
+    },
+    {
+      "SeedIndex": 1,
+      "Blocks": {
+        "Entries": [
+          {
+            "SeedIndex": 0,
+            "Block": "Soil_Grass_Full"
+          }
+        ]
+      }
+    }
+  ]
+}

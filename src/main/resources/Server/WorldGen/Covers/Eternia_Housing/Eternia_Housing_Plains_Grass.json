@@ -1,0 +1,37 @@
+{
+  "Biomes": [
+    {
+      "Biome": "Tile_Eternia_Housing_Plains",
+      "Blocks": [
+        {
+          "SeedIndex": 0,
+          "Block": "Plant_Grass_Lush_Short",
+          "Weight": 0.5
+        },
+        {
+          "SeedIndex": 1,
+          "Block": "Plant_Grass_Sharp_Short",
+          "Weight": 0.3
+        },
+        {
+          "SeedIndex": 2,
+          "Block": "Plant_Grass_Sharp",
+          "Weight": 0.2
+        }
+      ],
+      "Density": 0.42,
+      "Parent": "Match_Grass_Soils_And_Pathway_With_Full",
+      "HeightThreshold": {
+        "Type": "Basic",
+        "Positions": [
+          114,
+          115
+        ],
+        "Values": [
+          0,
+          1
+        ]
+      }
+    }
+  ]
+}

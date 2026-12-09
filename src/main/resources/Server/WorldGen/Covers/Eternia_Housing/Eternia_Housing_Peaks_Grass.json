@@ -1,0 +1,32 @@
+{
+  "Biomes": [
+    {
+      "Biome": "Custom_Eternia_Housing_Peaks",
+      "Blocks": [
+        {
+          "SeedIndex": 0,
+          "Block": "Plant_Grass_Winter",
+          "Weight": 0.7
+        },
+        {
+          "SeedIndex": 1,
+          "Block": "Plant_Grass_Winter_Tall",
+          "Weight": 0.3
+        }
+      ],
+      "Density": 0.35,
+      "Parent": "Match_Soil_Grass_Cold",
+      "HeightThreshold": {
+        "Type": "Basic",
+        "Positions": [
+          196,
+          198
+        ],
+        "Values": [
+          1,
+          0
+        ]
+      }
+    }
+  ]
+}

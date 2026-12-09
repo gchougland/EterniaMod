@@ -458,8 +458,8 @@ public final class NativeClaimCoordinator {
             var owned = property.location().cells();
             if (owned.cells().stream().noneMatch(cell::adjacent)) return refusedExpansion(HexClaimRules.Reason.TOUCH);
             var lattice = owned.lattice();
-            int x = (int) Math.floor(lattice.centerX(cell)), z = (int) Math.floor(lattice.centerZ(cell));
-            onWorld(world, () -> loadSections(world, new PlotRect(x, z, 1, 1),
+            // The whole hex: the housing lands also sample just inside its corners.
+            onWorld(world, () -> loadSections(world, lattice.bounds(cell),
                 HousingBiomes.SAMPLE_Y, HousingBiomes.SAMPLE_Y + 1)).thenCompose(loading -> loading).join();
         }
         var charge = onWorld(world, () -> prepareExpansion(world, actor, property, cell, operation, maxCharge, requestedRole)).join();

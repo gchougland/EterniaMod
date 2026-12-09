@@ -1,0 +1,32 @@
+{
+  "Biomes": [
+    {
+      "Biome": "Custom_Eternia_Housing_Peaks",
+      "Blocks": [
+        {
+          "SeedIndex": 0,
+          "Block": "Rubble_Shale",
+          "Weight": 0.6
+        },
+        {
+          "SeedIndex": 1,
+          "Block": "Rubble_Stone",
+          "Weight": 0.4
+        }
+      ],
+      "Density": 0.06,
+      "Parent": "Match_Soil_Gravel",
+      "HeightThreshold": {
+        "Type": "Basic",
+        "Positions": [
+          202,
+          204
+        ],
+        "Values": [
+          1,
+          0
+        ]
+      }
+    }
+  ]
+}

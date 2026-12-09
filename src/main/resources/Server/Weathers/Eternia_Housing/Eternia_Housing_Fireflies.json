@@ -1,0 +1,13 @@
+{
+  "Parent": "Zone1_Sunny_Fireflies",
+  "Tags": {
+    "Eternia": [
+      "Housing"
+    ]
+  },
+  "Particle": {
+    "SystemId": "Fireflies_GS",
+    "OvergroundOnly": true,
+    "Color": "#e8d36a"
+  }
+}

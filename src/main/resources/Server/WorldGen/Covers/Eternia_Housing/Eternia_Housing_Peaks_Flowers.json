@@ -1,0 +1,62 @@
+{
+  "Biomes": [
+    {
+      "Biome": "Custom_Eternia_Housing_Peaks",
+      "Blocks": [
+        {
+          "SeedIndex": 0,
+          "Block": "Plant_Flower_Common_Violet",
+          "Weight": 0.5
+        },
+        {
+          "SeedIndex": 1,
+          "Block": "Plant_Flower_Common_White2",
+          "Weight": 0.5
+        }
+      ],
+      "Density": 0.08,
+      "Parent": "Match_Soil_Grass_Cold",
+      "NoiseMask": {
+        "Noise": {
+          "Type": "SUM",
+          "Noise": [
+            {
+              "Type": "OLD_SIMPLEX",
+              "Seed": "Eternia-Housing-Alpine-Flowers",
+              "FractalMode": "OLDSCHOOL",
+              "Octaves": 2,
+              "Persistence": 0.4,
+              "Scale": 0.03
+            },
+            {
+              "Type": "OLD_SIMPLEX",
+              "Seed": "Eternia-Housing-Alpine-Flowers-Edge",
+              "Octaves": 2,
+              "Persistence": 0.4,
+              "Scale": 0.09
+            }
+          ],
+          "Factors": [
+            0.85,
+            0.15
+          ]
+        },
+        "Threshold": [
+          0.6,
+          1
+        ]
+      },
+      "HeightThreshold": {
+        "Type": "Basic",
+        "Positions": [
+          168,
+          170
+        ],
+        "Values": [
+          1,
+          0
+        ]
+      }
+    }
+  ]
+}

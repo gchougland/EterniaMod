@@ -1,0 +1,79 @@
+{
+  "Type": "Static",
+  "DirectEntry": true,
+  "Entries": [
+    {
+      "SeedIndex": 0,
+      "Blocks": {
+        "Entries": [
+          {
+            "SeedIndex": 0,
+            "Block": "Rock_Stone",
+            "Repeat": [
+              30,
+              36
+            ],
+            "RepeatNoise": {
+              "Type": "OLD_SIMPLEX",
+              "Seed": "1",
+              "FractalMode": "OLDSCHOOL",
+              "Octaves": 2,
+              "Persistence": 0.7,
+              "Scale": 0.01
+            }
+          },
+          {
+            "SeedIndex": 1,
+            "Block": "Rock_Basalt",
+            "Repeat": [
+              4,
+              7
+            ],
+            "RepeatNoise": {
+              "Type": "OLD_SIMPLEX",
+              "Seed": "2",
+              "FractalMode": "OLDSCHOOL",
+              "Formula": "INVERTED",
+              "Octaves": 4,
+              "Persistence": 0.5,
+              "Scale": 0.004
+            }
+          },
+          {
+            "SeedIndex": 2,
+            "Block": "Rock_Stone",
+            "Repeat": [
+              20,
+              28
+            ],
+            "RepeatNoise": {
+              "Type": "OLD_SIMPLEX",
+              "Seed": "3",
+              "FractalMode": "OLDSCHOOL",
+              "Octaves": 2,
+              "Persistence": 0.7,
+              "Scale": 0.01
+            }
+          },
+          {
+            "SeedIndex": 3,
+            "Block": "Rock_Basalt"
+          }
+        ]
+      },
+      "Min": 0,
+      "Max": 114
+    }
+  ],
+  "Biomes": [
+    {
+      "Biome": "Tile_Eternia_Housing_Plains"
+    },
+    {
+      "Biome": "Custom_Eternia_Housing_Shore"
+    },
+    {
+      "Biome": "Custom_Eternia_Housing_Sea"
+    }
+  ]
+}

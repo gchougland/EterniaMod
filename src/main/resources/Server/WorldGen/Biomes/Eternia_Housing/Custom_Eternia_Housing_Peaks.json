@@ -1,0 +1,85 @@
+{
+  "Type": "Custom",
+  "SeedName": "Eternia_Housing_Peaks",
+  "Zones": [
+    {
+      "Zone": "Eternia_Housing_Lands"
+    }
+  ],
+  "TerrainHeightThreshold": {
+    "Type": "Basic",
+    "Positions": [
+      40,
+      260
+    ],
+    "Values": [
+      1,
+      0
+    ]
+  },
+  "HeightmapNoise": "Eternia_Housing_Height",
+  "Layers": {
+    "Default": "Rock_Stone"
+  },
+  "Tint": {
+    "Default": {
+      "Values": [
+        {
+          "SeedIndex": 0,
+          "Color": "6e9a4a",
+          "Weight": 50
+        },
+        {
+          "SeedIndex": 1,
+          "Color": "628f4d",
+          "Weight": 50
+        }
+      ],
+      "Noise": {
+        "Type": "OLD_SIMPLEX",
+        "Seed": "Eternia-Housing-Peaks-Tint",
+        "FractalMode": "OLDSCHOOL",
+        "Octaves": 3,
+        "Persistence": 0.5,
+        "Scale": 0.06
+      }
+    },
+    "Entries": []
+  },
+  "Environment": {
+    "Default": {
+      "Values": [
+        {
+          "SeedIndex": 0,
+          "Name": "Env_Eternia_Housing_Peaks"
+        }
+      ]
+    },
+    "Entries": []
+  },
+  "Water": [
+    {
+      "SeedIndex": 0,
+      "Fluid": "Water_Source",
+      "Min": 0,
+      "Max": 114
+    }
+  ],
+  "MapColor": "#8d8f86",
+  "CustomBiomeGenerator": {
+    "Noise": {
+      "Type": "MIN",
+      "Noise": [
+        "Eternia_Housing_Peak_Rise"
+      ]
+    },
+    "Threshold": [
+      0.03,
+      1
+    ],
+    "BiomeMask": [
+      "Eternia_Housing_Plains"
+    ],
+    "Priority": 4
+  }
+}

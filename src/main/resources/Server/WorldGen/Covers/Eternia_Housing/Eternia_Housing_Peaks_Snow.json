@@ -1,0 +1,52 @@
+{
+  "Biomes": [
+    {
+      "Biome": "Custom_Eternia_Housing_Peaks",
+      "Blocks": [
+        {
+          "SeedIndex": 0,
+          "Block": "Soil_Snow",
+          "Weight": 1,
+          "Offset": -1
+        }
+      ],
+      "Density": 1,
+      "Parent": "Match_Soil_Grass_Cold",
+      "HeightThreshold": {
+        "Type": "Basic",
+        "Positions": [
+          200,
+          206
+        ],
+        "Values": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "Biome": "Custom_Eternia_Housing_Peaks",
+      "Blocks": [
+        {
+          "SeedIndex": 0,
+          "Block": "Soil_Snow",
+          "Weight": 1,
+          "Offset": -1
+        }
+      ],
+      "Density": 1,
+      "Parent": "Match_Soil_Gravel",
+      "HeightThreshold": {
+        "Type": "Basic",
+        "Positions": [
+          204,
+          210
+        ],
+        "Values": [
+          0,
+          1
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "Type": "Dynamic",
+  "Biomes": [
+    {
+      "Biome": "Tile_Eternia_Housing_Plains"
+    },
+    {
+      "Biome": "Custom_Eternia_Housing_Shore"
+    }
+  ],
+  "Entries": [
+    {
+      "SeedIndex": 0,
+      "Blocks": {
+        "Entries": [
+          {
+            "SeedIndex": 0,
+            "Block": "Soil_Dirt",
+            "Repeat": [
+              3,
+              5
+            ],
+            "RepeatNoise": {
+              "Type": "OLD_SIMPLEX",
+              "Seed": "Eternia-Housing-Dirt",
+              "Octaves": 2,
+              "Persistence": 0.5,
+              "Scale": 0.05
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

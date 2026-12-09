@@ -18,7 +18,7 @@ public final class EterniaSetupCommand extends AbstractPlayerCommand {
     public EterniaSetupCommand() {
         super("setup","Set up this world's housing, roads, portals and Hub services in game");setPermissionGroups("hytale:WorldEditor");
         for(String name:new String[]{"world","arrival","firstjoin","newcomer","corner","road","portal","remove","list","show","confirm","lattice"})addSubCommand(new Action(name));
-        addSubCommand(new Spawns());
+        addSubCommand(new Spawns());addSubCommand(new Lands());
     }
     @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world) {
         try{InfrastructureSetup.open(EterniaModPlugin.get(),ref,store,player);}catch(RuntimeException failure){context.sendMessage(Message.raw(failure.getMessage()));}
@@ -30,6 +30,19 @@ public final class EterniaSetupCommand extends AbstractPlayerCommand {
             try {
                 SetupAccess.require(player.getUuid());
                 context.sendMessage(Message.raw(HubNaturalSpawns.configure(EterniaModPlugin.get().getInfrastructure().world(world.getName()).orElse(null),world,mode.get(context))));
+            }catch(RuntimeException failure){context.sendMessage(Message.raw(failure.getMessage()));}
+        }
+    }
+    private static final class Lands extends AbstractPlayerCommand {
+        private final RequiredArg<String> name=withRequiredArg("name","Name of the new world",ArgTypes.STRING);
+        Lands(){super("lands","Create a new housing world of rolling plains with mountains and seas");setPermissionGroups("hytale:WorldEditor");}
+        @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world) {
+            try {
+                SetupAccess.require(player.getUuid());String worldName=name.get(context);
+                context.sendMessage(Message.raw("Creating "+worldName+". This can take a moment."));
+                com.hexvane.eterniamod.housing.HousingLandsWorld.create(worldName).whenComplete((created,failure)->player.sendMessage(Message.raw(failure==null
+                    ?created.getName()+" is ready. Travel there, then run /e admin setup world housing to open it for homes."
+                    :"Could not create "+worldName+": "+java.util.Objects.requireNonNullElse(failure.getMessage(),"unknown error"))));
             }catch(RuntimeException failure){context.sendMessage(Message.raw(failure.getMessage()));}
         }
     }

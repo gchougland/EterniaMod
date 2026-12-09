@@ -1,0 +1,62 @@
+{
+  "Biomes": [
+    {
+      "Biome": "Tile_Eternia_Housing_Plains",
+      "Blocks": [
+        {
+          "SeedIndex": 0,
+          "Block": "Plant_Grass_Sharp_Wild",
+          "Weight": 0.7
+        },
+        {
+          "SeedIndex": 1,
+          "Block": "Plant_Grass_Sharp_Tall",
+          "Weight": 0.3
+        }
+      ],
+      "Density": 0.35,
+      "Parent": "Match_Grass_Soils_And_Pathway_With_Full",
+      "NoiseMask": {
+        "Noise": {
+          "Type": "SUM",
+          "Noise": [
+            {
+              "Type": "OLD_SIMPLEX",
+              "Seed": "Eternia-Housing-Tall-Grass",
+              "FractalMode": "OLDSCHOOL",
+              "Octaves": 2,
+              "Persistence": 0.4,
+              "Scale": 0.02
+            },
+            {
+              "Type": "OLD_SIMPLEX",
+              "Seed": "Eternia-Housing-Tall-Grass-Edge",
+              "Octaves": 2,
+              "Persistence": 0.4,
+              "Scale": 0.09
+            }
+          ],
+          "Factors": [
+            0.85,
+            0.15
+          ]
+        },
+        "Threshold": [
+          0.62,
+          1
+        ]
+      },
+      "HeightThreshold": {
+        "Type": "Basic",
+        "Positions": [
+          114,
+          115
+        ],
+        "Values": [
+          0,
+          1
+        ]
+      }
+    }
+  ]
+}

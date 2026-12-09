@@ -33,6 +33,14 @@ The [Hub prefab kit](../../src/main/resources/Server/Prefabs/EterniaMod/Hub/Kit)
 
 The town builder places these designs on 57 lots. Files in the kit's `Turned` folder already face their intended street. Paste those files without an additional turn when reproducing the town layout. A house can be reused on multiple lots, including its furnishings.
 
+## A housing world of meadows, mountains and seas
+
+`/e admin setup lands <name>` creates a new world on Eternia's housing lands generator. About 70% of it is wide, gently rolling meadow that stays within a few blocks of the same height, so hexagons need little leveling. The rest is snowy mountain ranges with fir groves on their lower slopes, sandy beaches, and seas. There are no caves, no structures, and no trees on the meadows.
+
+Hexagons can only be claimed on the meadows. A hex whose centre or any corner reaches a mountain, beach or sea is refused as wilderness. After the world is created, travel there and run `/e admin setup world housing` to open it for homes, then set its arrival and roads as usual. Existing homes stay where they are; players can move with the normal relocation flow.
+
+The world has its own skies: golden mornings and evenings, sea mist on the coast, and fireflies over the meadows at night. Its meadows, mountains and coasts use their own environments, so no wild creatures spawn there. The generator files are written by `tools/worldgen/housing_lands.py`; change the numbers there and run it again rather than editing the JSON.
+
 ## Commands for repeatable setup
 
 The menu is sufficient. These in-game commands are useful when you want descriptive area names:

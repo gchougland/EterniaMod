@@ -4,6 +4,8 @@
 
 - Eternia now runs on Hytale Update 8.
 
+- A new kind of housing world: wide rolling meadows full of wildflowers, with snowy mountains, sandy beaches and blue seas. Homes can only be built on the meadows, so most hexagons need little or no reshaping.
+
 - Guild land in adventure worlds starts with 7 free hexagons, so a guild can claim a full ring before spending any Coins. Each guild can still hold one patch of land per adventure world.
 
 - Founders get the new Founders Cape and Founders Crown to wear from their Wardrobe. Founders who already have the rank receive them the next time they log in.

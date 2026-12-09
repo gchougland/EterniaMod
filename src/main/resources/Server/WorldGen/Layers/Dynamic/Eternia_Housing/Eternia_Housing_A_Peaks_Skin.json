@@ -1,0 +1,87 @@
+{
+  "Type": "Dynamic",
+  "Biomes": [
+    {
+      "Biome": "Custom_Eternia_Housing_Peaks"
+    }
+  ],
+  "Entries": [
+    {
+      "SeedIndex": 0,
+      "Blocks": {
+        "Entries": [
+          {
+            "SeedIndex": 0,
+            "Block": "Rock_Shale"
+          }
+        ]
+      },
+      "NoiseMask": {
+        "Noise": {
+          "Type": "MIN",
+          "Noise": [
+            "Eternia_Housing_Height"
+          ],
+          "Gradient": {
+            "Mode": "MAGNITUDE",
+            "Distance": 2.0,
+            "Normalize": 0.018
+          }
+        },
+        "Threshold": [
+          0.55,
+          1
+        ]
+      }
+    },
+    {
+      "SeedIndex": 1,
+      "Blocks": {
+        "Entries": [
+          {
+            "SeedIndex": 0,
+            "Block": "Soil_Gravel"
+          },
+          {
+            "SeedIndex": 1,
+            "Block": "Rock_Stone",
+            "Repeat": 2
+          }
+        ]
+      },
+      "NoiseMask": {
+        "Noise": {
+          "Type": "MIN",
+          "Noise": [
+            "Eternia_Housing_Height"
+          ],
+          "Gradient": {
+            "Mode": "MAGNITUDE",
+            "Distance": 2.0,
+            "Normalize": 0.018
+          }
+        },
+        "Threshold": [
+          0.38,
+          0.55
+        ]
+      }
+    },
+    {
+      "SeedIndex": 2,
+      "Blocks": {
+        "Entries": [
+          {
+            "SeedIndex": 0,
+            "Block": "Soil_Grass_Cold"
+          },
+          {
+            "SeedIndex": 1,
+            "Block": "Soil_Dirt_Cold",
+            "Repeat": 3
+          }
+        ]
+      }
+    }
+  ]
+}

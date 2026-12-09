@@ -1,0 +1,78 @@
+{
+  "Type": "SUM",
+  "Noise": [
+    {
+      "Type": "MULTIPLY",
+      "Noise": [
+        {
+          "Type": "MIN",
+          "Noise": [
+            {
+              "Type": "OLD_SIMPLEX",
+              "Seed": "Eternia-Housing-Ranges",
+              "FractalMode": "OLDSCHOOL",
+              "Octaves": 3,
+              "Persistence": 0.45,
+              "Scale": 0.0007,
+              "Normalize": [
+                0.555,
+                0.7250000000000001
+              ]
+            }
+          ],
+          "Formula": "SQUARED"
+        },
+        {
+          "Type": "SUM",
+          "Noise": [
+            {
+              "Type": "CONSTANT",
+              "Value": 1
+            },
+            {
+              "Type": "MIN",
+              "Noise": [
+                {
+                  "Type": "SIMPLEX",
+                  "Seed": "Eternia-Housing-Ridges",
+                  "Octaves": 4,
+                  "Persistence": 0.5,
+                  "Scale": 0.0022,
+                  "Formula": "INVERTED_RIDGED_FIX"
+                }
+              ],
+              "Formula": "SQUARED"
+            },
+            {
+              "Type": "SIMPLEX",
+              "Seed": "Eternia-Housing-Crags",
+              "Octaves": 3,
+              "Persistence": 0.5,
+              "Scale": 0.009,
+              "Formula": "INVERTED_RIDGED_FIX"
+            }
+          ],
+          "Factors": [
+            0.18,
+            0.67,
+            0.15
+          ]
+        },
+        {
+          "Type": "MIN",
+          "Noise": [
+            "Eternia_Housing_Sea_Field"
+          ],
+          "Normalize": [
+            0.45999999999999996,
+            0.57
+          ],
+          "Formula": "INVERTED"
+        }
+      ]
+    }
+  ],
+  "Factors": [
+    0.78
+  ]
+}
