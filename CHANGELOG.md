@@ -52,7 +52,7 @@
 
 - Three new houses are available. Nightshade Manor costs 500 Crowns. Kweebec House and The Anchor's Slumber cost 1,000 Crowns each.
 
-## [1.2.5] - Unreleased
+## [1.2.5] - 12/8/2026
 
 ### Crown Store, ranks and collections
 
@@ -195,6 +195,7 @@
 ### Around Eternia
 
 - Craft a metal Trash Can at the workbench. Its lid opens with a sound and stays open while someone is using it. Each player has a separate tray. Closing yours destroys the items you left inside.
+- Your purchased ranks are checked when you sign in.
 - Bunny, Mouse, and Squirrel are free starter pets. Choose **Pets** in your Collection to summon one.
 - Use `/mount` to ride your equipped Collection mount in the Hub or a housing world. Regular mounts still work in adventure worlds.
 - You are safe from damage in the Hub and housing worlds. Beds in housing worlds are decorative. You cannot sleep in them or set your respawn point there.
