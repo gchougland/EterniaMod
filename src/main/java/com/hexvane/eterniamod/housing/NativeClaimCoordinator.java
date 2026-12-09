@@ -434,8 +434,8 @@ public final class NativeClaimCoordinator {
     private HexCommitResult claimSuccess(HousingService.HexOutcome out) {
         String shape=shapeName(out.cells());
         var line=out.charged()>0
-            ?HexPlotText.plots("claim.paid","Your {shape} is ready! {coins} paid. Next, place your free house: stand on your plot, press O, open Home, then Houses, and press Place.","shape",shape,"coins",HexPlotSettings.current().priceText(out.charged()))
-            :HexPlotText.plots("claim.done","Your {shape} is ready! Next, place your free house: stand on your plot, press O, open Home, then Houses, and press Place.","shape",shape);
+            ?HexPlotText.plots("claim.paid","Your {shape} is ready! {coins} paid. Next, place your free house: stand on your plot, press J, open Home, then Houses, and press Place.","shape",shape,"coins",HexPlotSettings.current().priceText(out.charged()))
+            :HexPlotText.plots("claim.done","Your {shape} is ready! Next, place your free house: stand on your plot, press J, open Home, then Houses, and press Place.","shape",shape);
         return HexCommitResult.success(line,out.slot().propertyId().toString(),out.result());
     }
 

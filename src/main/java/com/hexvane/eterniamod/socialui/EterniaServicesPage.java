@@ -950,7 +950,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 Row.info("Stand on your production hexagon. Open Home, choose Production stations, then choose Place on the Crop Plot to pick it up. Aim at the ground so the whole preview fits inside the hexagon. Use the control marked Place it to set it down."),
                 Row.info("Your personal plot is yours. Talk to Torren Ironbough about claiming a separate estate for your guild."),
                 Row.info("Select a Season Pass and earn progress through normal play. Old seasons never expire."),
-                Row.info("Press O any time to open your Journal: guild, quests, seasons and your collection. Read mail at the mailbox on your plot.")),
+                Row.info("Press J any time to open your Journal: guild, quests, seasons and your collection. Read mail at the mailbox on your plot.")),
                 noFields(), buttons("Starter toolkit", "intro_toolkit", "", "", "", ""), null);
             case HOUSING -> {
                 if (request.desk == Desk.JOURNAL) yield homeView(input, request.hexWorld);
@@ -963,7 +963,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                     rows.add(Row.info(size + " in " + com.hexvane.eterniamod.runtime.WorldDisplayNames.name(location.worldId()) + (location.guildId()==null?"":" · Guild neighbourhood")));
                 });
                 rows.add(Row.info("Move credits available: " + services.ownership().available(Owner.player(actor), HousingService.MOVE_CREDIT)));
-                rows.add(Row.info("Press O any time to reopen your Journal. Choose Home, then Houses to place your starter house."));
+                rows.add(Row.info("Press J any time to reopen your Journal. Choose Home, then Houses to place your starter house."));
                 rows.add(Row.info("For your first station, open Home and choose Add a hexagon. Pick a green hexagon beside your plot, choose Add production hexagon, then Yes, add it. Your first production hexagon is free."));
                 rows.add(Row.info("Choose a Crop Plot for crops, a Mine Shaft for ore, a Fishing Pond for fish, or a Lumber Yard for wood."));
                 rows.add(Row.info("Stand on your production hexagon. Open Home, then Production stations. Choose Place on your station, aim inside the hexagon, and use Place it to set it down."));

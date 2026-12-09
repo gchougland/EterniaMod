@@ -21,6 +21,7 @@ import javax.annotation.Nullable;
 
 public final class SocialUiBootstrap {
     private static volatile Registration active;
+    static final String JOURNAL_KEY = "Eternia_Journal";
     private SocialUiBootstrap() {}
     public static boolean isOpen(EterniaServices services){Registration value=active;return value!=null&&!value.closed&&value.services==services;}
     public static <T> java.util.concurrent.CompletableFuture<T> supply(EterniaServices services,java.util.function.Supplier<T> work){
@@ -31,7 +32,11 @@ public final class SocialUiBootstrap {
     public static Registration register(EterniaModPlugin plugin, EterniaServices services, SocialUiActions actions) {
         Registration registration = new Registration(services, actions);
         active = registration;
-        registration.journalKey = new JournalKey();
+        // Server/InputActions/Eternia_Journal.json: J by default, rebindable in Controls.
+        plugin.registerInputAction(com.hypixel.hytale.server.core.event.events.player.PlayerInputActionEvent.Started.class, JOURNAL_KEY, event -> {
+            var player = event.getPlayerRefComponent(); var ref = player.getReference();
+            if (ref != null && ref.isValid()) toggleJournal(ref, ref.getStore(), player);
+        });
         plugin.getEventRegistry().registerGlobal(com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent.class,
             event -> registration.locations.remove(event.getPlayerRef().getUuid()));
         OpenCustomUIInteraction.registerCustomPageSupplier(plugin, ServicesPageSupplier.class, "EterniaServices", new ServicesPageSupplier());
@@ -118,7 +123,7 @@ public final class SocialUiBootstrap {
         if (registration != null && !registration.closed) registration.openNpc(ref, store, player, section);
     }
 
-    /** The game mode key: opens the Journal, or closes it when it is already open. */
+    /** The Journal key: opens the Journal, or closes it when it is already open. */
     static void toggleJournal(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
         Player component = store.getComponent(ref, Player.getComponentType());
         com.hexvane.eterniamod.customization.CustomizationBootstrap.finishBrush(player);
@@ -129,7 +134,7 @@ public final class SocialUiBootstrap {
         openJournal(ref, store, player);
     }
 
-    /** The Journal: personal sections that work anywhere, opened by the game mode key. */
+    /** The Journal: personal sections that work anywhere, opened by the Journal key. */
     public static void openJournal(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
         Registration registration = active;
         if (registration == null || registration.closed) return;
@@ -154,7 +159,6 @@ public final class SocialUiBootstrap {
             Thread thread = new Thread(task, "Eternia-services-menu"); thread.setDaemon(true); return thread;
         });
         volatile boolean closed;
-        JournalKey journalKey;
         Registration(EterniaServices services, SocialUiActions actions) { this.services = services; this.actions = actions; }
         public void open(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, EterniaServicesPage.Section section) {
             if (closed || !ref.isValid()) return;
@@ -219,7 +223,7 @@ public final class SocialUiBootstrap {
             if(closed||!ref.isValid())return;Player component=store.getComponent(ref,Player.getComponentType());
             if(component!=null)component.getPageManager().openCustomPage(ref,store,new GuildBoardPage(player,this));
         }
-        @Override public void close() { closed = true; if (active == this) active = null; if (journalKey != null) journalKey.close(); executor.shutdownNow(); }
+        @Override public void close() { closed = true; if (active == this) active = null; executor.shutdownNow(); }
     }
 
     public static final class ServicesPageSupplier implements OpenCustomUIInteraction.CustomPageSupplier {

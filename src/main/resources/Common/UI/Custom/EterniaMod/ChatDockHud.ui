@@ -18,8 +18,8 @@ Group #ChatHud {
 Group #KeyHints {
   Anchor: (Left: 48, Bottom: 222, Width: 300, Height: 20);
   LayoutMode: Left;
-  @Key { @Name = "O"; }
+  @Key { @Name = "J"; }
   @KeyUse { Text: "Journal"; }
-  @Key { @Name = "Alt"; }
+  @Key { @Name = "T"; }
   @KeyUse { Text: "Chat"; }
 }

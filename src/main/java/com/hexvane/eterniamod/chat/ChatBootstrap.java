@@ -11,6 +11,8 @@ import com.hypixel.hytale.server.core.universe.PlayerRef;
 public final class ChatBootstrap {
     private static volatile ChatService service;
     private static volatile ChatDock dock;
+    /** Server/InputActions/Eternia_Chat.json */
+    static final String CHAT_KEY = "Eternia_Chat";
 
     private ChatBootstrap() {}
 
@@ -37,6 +39,8 @@ public final class ChatBootstrap {
             var open = dock;
             if (open != null) open.onDisconnect(event.getPlayerRef().getUuid());
         });
+        plugin.registerInputAction(com.hypixel.hytale.server.core.event.events.player.PlayerInputActionEvent.Started.class,
+            CHAT_KEY, event -> { var open = dock; if (open != null) open.onChatKey(event.getPlayerRefComponent()); });
         plugin.getLogger().atInfo().log("Eternia chat channels ready (default %s, nearby %d blocks)",
             settings.defaultChannel().id(), settings.nearbyBlocks());
     }

@@ -67,7 +67,7 @@ public final class ClaimMapRoutes {
             return;
         }
         if (!ClaimMapPage.open(plugin,ref,store,player,ClaimMapLogic.Mode.CLAIM,scope,null))
-            player.sendMessage(com.hypixel.hytale.server.core.Message.raw("The Claim Map is unavailable. Press O, open Home, then My plots to try again."));
+            player.sendMessage(com.hypixel.hytale.server.core.Message.raw("The Claim Map is unavailable. Press J, open Home, then My plots to try again."));
     }
 
     /** Restore the selected packing operation, including when the owner has several packed plots. */

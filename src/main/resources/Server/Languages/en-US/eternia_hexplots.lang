@@ -189,8 +189,8 @@ shape.diamond=Hall plot
 shape.flower=Keep plot
 
 # Plots engine (claim and expansion commits, placement). {shape} is a plot shape name, {coins} and {cells} numbers.
-plots.claim.done=Your {shape} is ready! Next, place your free house: stand on your plot, press O, open Home, then Houses, and press Place.
-plots.claim.paid=Your {shape} is ready! {coins} paid. Next, place your free house: stand on your plot, press O, open Home, then Houses, and press Place.
+plots.claim.done=Your {shape} is ready! Next, place your free house: stand on your plot, press J, open Home, then Houses, and press Place.
+plots.claim.paid=Your {shape} is ready! {coins} paid. Next, place your free house: stand on your plot, press J, open Home, then Houses, and press Place.
 plots.claim.retry=The land here is still loading. Try again in a moment.
 plots.expand.done=Your plot grew to {cells} hexagons.
 plots.expand.personalBalance=This hexagon costs {cost} Crowns. You have {balance}.

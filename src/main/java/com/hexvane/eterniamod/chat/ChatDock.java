@@ -5,7 +5,6 @@ import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.logger.HytaleLogger;
 import com.hypixel.hytale.protocol.Packet;
 import com.hypixel.hytale.protocol.packets.interface_.ServerMessage;
-import com.hypixel.hytale.protocol.packets.player.ClientMovement;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.io.adapter.PacketAdapters;
@@ -31,7 +30,7 @@ import java.util.function.BiConsumer;
  * arrive through {@link #deliver}, and anything else the server prints is caught on its way out and kept as a
  * system line. Lines show in the dock page while it is open, and pop up in a small HUD for a few seconds when it
  * is closed. Nothing is sent to the game's chat box.
- * <p>TEMPORARY OPENER: the walk key opens and closes the dock until the game's chat key can be taken over.
+ * <p>The Eternia chat key (T by default, rebindable in Controls) opens the dock.
  */
 public final class ChatDock implements AutoCloseable {
     static final int HISTORY = 60;
@@ -41,11 +40,9 @@ public final class ChatDock implements AutoCloseable {
 
     private final HytaleLogger logger;
     private final Map<UUID, State> states = new ConcurrentHashMap<>();
-    private final Set<UUID> walking = ConcurrentHashMap.newKeySet();
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(
         Thread.ofPlatform().daemon(true).name("eternia-chat-dock").factory());
     private final PacketFilter outbound;
-    private final PacketFilter inbound;
 
     /** One player's lines and open page. The deque is guarded by itself; the page is only touched on the world thread. */
     static final class State {
@@ -62,7 +59,6 @@ public final class ChatDock implements AutoCloseable {
     ChatDock(HytaleLogger logger) {
         this.logger = logger;
         outbound = PacketAdapters.registerOutbound((PlayerPacketFilter) this::capture);
-        inbound = PacketAdapters.registerInbound((PlayerPacketFilter) this::walkKey);
         active = this;
     }
 
@@ -98,14 +94,11 @@ public final class ChatDock implements AutoCloseable {
         return false;
     }
 
-    /** Network thread. The walk key going down toggles the dock. Movement packets always pass. */
-    private boolean walkKey(PlayerRef player, Packet packet) {
-        if (!(packet instanceof ClientMovement movement) || movement.movementStates == null) return false;
-        UUID id = player.getUuid();
-        if (!movement.movementStates.walking) walking.remove(id);
-        else if (walking.add(id)) onWorld(player, (ref, store) -> toggle(ref, store, player));
-        return false;
-    }
+    /**
+     * World thread. The chat key only opens the dock: it never closes it, so typing its letter in the dock is safe.
+     * Nothing happens while another page is open.
+     */
+    void onChatKey(PlayerRef player) { open(player); }
 
     // ---- lines ----
 
@@ -275,12 +268,11 @@ public final class ChatDock implements AutoCloseable {
         });
     }
 
-    void onDisconnect(UUID player) { states.remove(player); walking.remove(player); }
+    void onDisconnect(UUID player) { states.remove(player); }
 
     @Override public void close() {
         if (active == this) active = null;
         PacketAdapters.deregisterOutbound(outbound);
-        PacketAdapters.deregisterInbound(inbound);
         timer.shutdownNow();
     }
 
