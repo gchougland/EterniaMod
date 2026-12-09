@@ -3,7 +3,8 @@
   "Ranks": {
     "founder": [
       { "slot": "badge", "content": "", "kind": "UNLOCK", "note": "Founders Badge" },
-      { "slot": "cosmetic1", "content": "", "kind": "UNLOCK", "note": "Cosmetic, to be decided" },
+      { "slot": "cosmetic1", "content": "eternia:wearable/founders_cape", "kind": "UNLOCK", "note": "Founders Cape" },
+      { "slot": "cosmetic2", "content": "eternia:wearable/founders_crown", "kind": "UNLOCK", "note": "Founders Crown" },
       { "slot": "title_prefix", "content": "eternia:title/founding", "kind": "UNLOCK", "note": "Prefix: Founding" },
       { "slot": "title_suffix", "content": "eternia:title/member", "kind": "UNLOCK", "note": "Suffix: Member" },
       { "slot": "pet", "content": "eternia:pet/corn_buddy_crowned", "kind": "QUANTITY", "note": "Pet: Corn King" },

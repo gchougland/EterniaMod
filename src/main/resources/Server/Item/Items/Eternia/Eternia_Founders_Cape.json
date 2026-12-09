@@ -1,0 +1,11 @@
+{
+  "TranslationProperties": {
+    "Name": "eternia_services.items.founders_cape"
+  },
+  "Model": "Items/Cosmetics/Eternia/Founders_Cape.blockymodel",
+  "Texture": "Items/Cosmetics/Eternia/Founders_Cape.png",
+  "Icon": "Icons/Items/Eternia_Founders_Cape.png",
+  "PlayerAnimationsId": "Block",
+  "Quality": "Common",
+  "MaxStack": 1
+}

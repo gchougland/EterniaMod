@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- Founders get the new Founders Cape and Founders Crown to wear from their Wardrobe. Founders who already have the rank receive them the next time they log in.
+
 - Production stations keep filling while you are away, a little slower than when you are online, until they are full. When you come back, a notice tells you what they made.
 
 - Confirming a production hexagon purchase keeps your chosen hexagon and price while the map refreshes.

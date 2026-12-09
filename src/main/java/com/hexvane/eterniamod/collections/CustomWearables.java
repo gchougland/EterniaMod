@@ -24,7 +24,9 @@ public final class CustomWearables {
         "Eternia_Eclipse_Doublet",part("Eclipse_Doublet","undertop","overtop"),
         "Eternia_Eclipse_Court_Trousers",part("Eclipse_Court_Trousers","pants","overpants"),
         "Eternia_Dawnfire_Diadem",part("Dawnfire_Diadem","head_accessory"),
-        "Eternia_Starweaver_Hat",part("Starweaver_Hat","head_accessory"));
+        "Eternia_Starweaver_Hat",part("Starweaver_Hat","head_accessory"),
+        "Eternia_Founders_Crown",part("Founders_Crown","head_accessory"),
+        "Eternia_Founders_Cape",part("Founders_Cape","cape"));
     public static com.hypixel.hytale.protocol.Model preview(List<String> assets){
         if(assets.isEmpty() || !assets.stream().allMatch(CustomWearables::custom))return null;
         var asset=com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset.getAssetMap().getAsset("Player");

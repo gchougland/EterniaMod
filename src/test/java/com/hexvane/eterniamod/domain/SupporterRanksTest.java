@@ -211,6 +211,8 @@ class SupporterRanksTest {
         var own = w.s().ownership();
         assertTrue(own.owns(me, "eternia:title/founding"));
         assertTrue(own.owns(me, "eternia:title/member"));
+        assertTrue(own.owns(me, "eternia:wearable/founders_cape"));
+        assertTrue(own.owns(me, "eternia:wearable/founders_crown"));
         assertEquals(1, own.available(me, RankRewards.PLOT));
         assertEquals(2, own.available(me, RankRewards.HOUSE_HEX));
         assertEquals(2, own.available(me, RankRewards.PRODUCTION_HEX));
@@ -218,6 +220,7 @@ class SupporterRanksTest {
         assertEquals(1, own.available(me, RankRewards.PLOT), "logging in again gives nothing twice");
         w.s().commerce().reverse(founder.id(), "refund-3", "refund");
         assertFalse(own.owns(me, "eternia:title/founding"), "a refund takes the reward items back");
+        assertFalse(own.owns(me, "eternia:wearable/founders_crown"));
         assertEquals(0, own.available(me, RankRewards.HOUSE_HEX), "and the unused vouchers");
         w.buy("3", "pay-3-again");
         assertTrue(own.owns(me, "eternia:title/founding"), "buying again gives them again");

@@ -31,6 +31,17 @@ class CustomWearablesTest {
         }
     }
 
+    @Test void founderCapeAndCrownAttachTogetherAndHideTheirSlots(){
+        var packet=CustomWearables.attach(new Model(),CustomWearables.selected(java.util.List.of("Eternia_Founders_Cape","Eternia_Founders_Crown")));
+        assertEquals(2,packet.attachments.length);
+        for(var attachment:packet.attachments){
+            assertNotNull(getClass().getResource("/Common/"+attachment.model),attachment.model);
+            assertNotNull(getClass().getResource("/Common/"+attachment.texture),attachment.texture);
+        }
+        assertEquals(java.util.List.of("cape"),CustomWearables.covered("Eternia_Founders_Cape"));
+        assertEquals(java.util.List.of("head_accessory"),CustomWearables.covered("Eternia_Founders_Crown"));
+    }
+
     @Test void earnedCourtPiecesEquipTogetherAndSwitchHats(@org.junit.jupiter.api.io.TempDir java.nio.file.Path data){
         var services=new com.hexvane.eterniamod.domain.EterniaServices(new com.hexvane.eterniamod.persistence.InMemoryStore());
         com.hexvane.eterniamod.runtime.GameplayContent.load(services,data);

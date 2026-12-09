@@ -1,0 +1,11 @@
+{
+  "TranslationProperties": {
+    "Name": "eternia_services.items.founders_crown"
+  },
+  "Model": "Items/Cosmetics/Eternia/Founders_Crown.blockymodel",
+  "Texture": "Items/Cosmetics/Eternia/Founders_Crown.png",
+  "Icon": "Icons/Items/Eternia_Founders_Crown.png",
+  "PlayerAnimationsId": "Block",
+  "Quality": "Common",
+  "MaxStack": 1
+}
