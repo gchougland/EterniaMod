@@ -112,7 +112,7 @@ public final class WildLandCommand extends AbstractCommandCollection {
             if (plugin == null) return;
             com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(plugin.getServices(), () -> WildLand.reloadSettings(plugin)).whenComplete((s, failure) -> world.execute(() ->
                 player.sendMessage(Message.raw(failure != null ? "WildLand.json could not be read: " + failure.getMessage()
-                    : "Land settings read. Player land: up to " + s.player().maxCells() + " hexagons. Guild land: up to " + s.guild().maxCells() + ". Gap: " + s.bufferRings() + "."))));
+                    : "Land settings read. Player land: up to " + s.player().maxCells() + " hexagons, " + s.player().freeCells() + " free. Guild land: up to " + s.guild().maxCells() + ", " + s.guild().freeCells() + " free. Gap: " + s.bufferRings() + "."))));
         }
     }
 

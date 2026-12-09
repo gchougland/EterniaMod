@@ -138,22 +138,43 @@ class WildLandServiceTest {
         var guild = services.guilds().create(leader, "Builders", "create-1");
         services.guilds().acceptInvite(member, services.guilds().invite(leader, member));
         Owner estate = Owner.guild(guild.id());
-        assertTrue(add(estate, leader, HexCoord.ORIGIN).ok(), "a guild's first hexagon is free too");
-        assertEquals(Reason.GUILD_COINS, add(estate, leader, HexCoord.ORIGIN.neighbor(0)).reason());
+        assertEquals(0, add(estate, leader, HexCoord.ORIGIN).coins(), "a guild's first hexagon is free");
+        for (int side = 0; side < 6; side++)
+            assertEquals(0, add(estate, leader, HexCoord.ORIGIN.neighbor(side)).coins(), "and so is the ring around it");
+        assertEquals(7, services.wildLand().claimOf(estate, WORLD).orElseThrow().cells().size());
+        HexCoord eighth = HexCoord.ORIGIN.neighbor(0).neighbor(0);
+        assertEquals(Reason.GUILD_COINS, add(estate, leader, eighth).reason(), "the eighth costs Coins");
         // Members fill the guild's purse from their own Coins.
         services.economy().credit(Owner.player(member), 5000, "member-start");
         assertEquals(5000, services.wildLand().giveGuildCoins(member, 5000, "gift-1"));
         assertEquals(5000, services.wildLand().giveGuildCoins(member, 5000, "gift-1"), "a retried gift is not paid twice");
         assertEquals(0, coins(member));
-        var refused = assertThrows(DomainException.class, () -> add(estate, member, HexCoord.ORIGIN.neighbor(0)));
+        var refused = assertThrows(DomainException.class, () -> add(estate, member, eighth));
         assertEquals(DomainException.Code.FORBIDDEN, refused.code(), "a plain member may not spend the guild's Coins");
-        var second = add(estate, leader, HexCoord.ORIGIN.neighbor(0));
-        assertTrue(second.ok());
-        assertEquals(500, second.coins(), "guild land has its own prices");
+        var paid = add(estate, leader, eighth);
+        assertTrue(paid.ok());
+        assertEquals(500, paid.coins(), "guild land has its own prices");
         assertEquals(4500, services.economy().balance(estate).available());
         // A member's own land may sit right beside their guild's.
         services.economy().credit(Owner.player(member), 1000, "member-coins");
-        assertTrue(add(Owner.player(member), member, HexCoord.ORIGIN.neighbor(3)).ok());
+        assertTrue(add(Owner.player(member), member, HexCoord.ORIGIN.neighbor(3).neighbor(3)).ok());
+    }
+
+    @Test void guildsStartWithMoreFreeHexagonsThanPlayers() {
+        assertEquals(1, SETTINGS.player().freeCells());
+        assertEquals(7, SETTINGS.guild().freeCells());
+        for (int owned = 0; owned < 7; owned++) assertEquals(0, SETTINGS.guild().price(owned), "guild hexagon " + (owned + 1));
+        assertEquals(500, SETTINGS.guild().price(7));
+        assertEquals(600, SETTINGS.guild().price(8));
+        assertEquals(250, SETTINGS.player().price(1), "players still pay from their second");
+        var older = WildLandSettings.parse(new StringReader("""
+            {"Guild":{"MaxCells":40,"ExtraCoins":500,"StepCoins":100}}"""));
+        assertEquals(7, older.guild().freeCells(), "a settings file from before free hexagons gives guilds seven");
+        var tuned = WildLandSettings.parse(new StringReader("""
+            {"Guild":{"MaxCells":5,"FreeCells":9,"Prices":[100]}}"""));
+        assertEquals(5, tuned.guild().freeCells(), "never more free hexagons than the most a guild may hold");
+        assertEquals(1, WildLandSettings.parse(new StringReader("""
+            {"Player":{"FreeCells":0}}""")).player().freeCells(), "the first is always free");
     }
 
     @Test void friendsAndGuildRolesDecideWhoMayBuild() {

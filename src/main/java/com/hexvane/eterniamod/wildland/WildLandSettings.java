@@ -20,7 +20,7 @@ import java.util.TreeSet;
 
 /**
  * Land claims in adventure worlds ({@code WildLand.json}): the hexagon size, Coin prices, the most hexagons a player or
- * a guild may claim, and the gap kept free around other people's land. The server copies the shipped file into its
+ * a guild may claim and how many of those are free, and the gap kept free around other people's land. The server copies the shipped file into its
  * data folder on first start; the copy there is the one to edit, and {@code /e admin land reload} reads it again.
  */
 public record WildLandSettings(Set<String> worlds, int cellWidth, int bodyDepth, int bufferRings, double refundShare, Tier player, Tier guild) {
@@ -30,23 +30,25 @@ public record WildLandSettings(Set<String> worlds, int cellWidth, int bodyDepth,
     /**
      * Prices and limit for one kind of owner.
      *
-     * @param prices optional price list for the 2nd, 3rd ... hexagon (the first is always free); past its end the last
+     * @param freeCells how many hexagons cost nothing (at least the first)
+     * @param prices optional price list for the first, second ... hexagon after the free ones; past its end the last
      *               price plus {@code stepCoins} per hexagon. Empty uses extra and step. {@code firstCoins} is ignored and
      *               only kept so older files still read.
      */
-    public record Tier(int maxCells, long firstCoins, long extraCoins, long stepCoins, List<Long> prices) {
+    public record Tier(int maxCells, int freeCells, long firstCoins, long extraCoins, long stepCoins, List<Long> prices) {
         public Tier {
             maxCells = Math.max(1, Math.min(PlotCells.MAX_CELLS, maxCells));
+            freeCells = Math.max(1, Math.min(maxCells, freeCells));
             firstCoins = Math.max(0, firstCoins);
             extraCoins = Math.max(0, extraCoins);
             stepCoins = Math.max(0, stepCoins);
             prices = prices == null ? List.of() : prices.stream().map(p -> Math.max(0L, p)).toList();
         }
 
-        /** What the next hexagon costs an owner who holds {@code owned} hexagons now. The first is always free. */
+        /** What the next hexagon costs an owner who holds {@code owned} hexagons now. The first {@code freeCells} are free. */
         public long price(int owned) {
-            int n = Math.max(0, owned);
-            if (n == 0) return 0;
+            int n = Math.max(0, owned) - (freeCells - 1);
+            if (n <= 0) return 0;
             if (!prices.isEmpty()) {
                 if (n - 1 < prices.size()) return prices.get(n - 1);
                 return Math.addExact(prices.getLast(), Math.multiplyExact(stepCoins, (long) (n - prices.size())));
@@ -56,7 +58,7 @@ public record WildLandSettings(Set<String> worlds, int cellWidth, int bodyDepth,
     }
 
     public static final WildLandSettings DEFAULTS = new WildLandSettings(Set.of(), 32, 20, 1, 0.5,
-        new Tier(16, 0, 250, 100, List.of()), new Tier(40, 0, 500, 100, List.of()));
+        new Tier(16, 1, 0, 250, 100, List.of()), new Tier(40, 7, 0, 500, 100, List.of()));
 
     private static volatile WildLandSettings current = DEFAULTS;
 
@@ -131,7 +133,7 @@ public record WildLandSettings(Set<String> worlds, int cellWidth, int bodyDepth,
         if (json == null) return d;
         List<Long> prices = new ArrayList<>();
         if (json.get("Prices") instanceof JsonArray list) for (JsonElement e : list) if (e.isJsonPrimitive()) prices.add(e.getAsLong());
-        return new Tier(integer(json, "MaxCells", d.maxCells()), number(json, "FirstCoins", d.firstCoins()),
+        return new Tier(integer(json, "MaxCells", d.maxCells()), integer(json, "FreeCells", d.freeCells()), number(json, "FirstCoins", d.firstCoins()),
             number(json, "ExtraCoins", d.extraCoins()), number(json, "StepCoins", d.stepCoins()), prices);
     }
 

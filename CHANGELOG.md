@@ -2,6 +2,8 @@
 
 ## [1.2.6] - Unreleased
 
+- Guild land in adventure worlds starts with 7 free hexagons, so a guild can claim a full ring before spending any Coins. Each guild can still hold one patch of land per adventure world.
+
 - Founders get the new Founders Cape and Founders Crown to wear from their Wardrobe. Founders who already have the rank receive them the next time they log in.
 
 - Production stations keep filling while you are away, a little slower than when you are online, until they are full. When you come back, a notice tells you what they made.
