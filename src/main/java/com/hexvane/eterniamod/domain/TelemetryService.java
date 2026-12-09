@@ -77,10 +77,20 @@ public final class TelemetryService extends DomainSupport {
                     info.put(UUID.fromString(a.key()), new TelemetryReports.PlayerInfo(a.value("name"), seen, seconds));
                 } catch (RuntimeException unreadable) { /* one odd row never stops a report */ }
             }
+            // Each order takes the category of the item revision it bought, or the item's latest one if that is missing.
+            var categories = new HashMap<String, String>(); var latest = new HashMap<String, Long>();
+            for (var i : tx.scan("premium_item")) {
+                String key = i.key(); int colon = key.lastIndexOf(':');
+                if (colon <= 0) continue;
+                String item = key.substring(0, colon); categories.put(key, PremiumService.categoryLabel(i.value("category")));
+                try { long rev = Long.parseLong(key.substring(colon + 1)); if (rev > latest.getOrDefault(item, -1L)) { latest.put(item, rev); categories.put(item, PremiumService.categoryLabel(i.value("category"))); } }
+                catch (NumberFormatException odd) {}
+            }
             var orders = new ArrayList<TelemetryReports.Order>();
             for (var o : tx.scan("premium_order")) {
                 if (!o.value("state").equals("DELIVERED") || o.value("at").isEmpty()) continue;
-                try { orders.add(new TelemetryReports.Order(UUID.fromString(o.value("player")), o.value("item"), o.value("name"), Long.parseLong(o.value("price")), Instant.parse(o.value("at")))); }
+                String category = categories.getOrDefault(o.value("item") + ":" + o.value("revision"), categories.getOrDefault(o.value("item"), ""));
+                try { orders.add(new TelemetryReports.Order(UUID.fromString(o.value("player")), o.value("item"), o.value("name"), category, Long.parseLong(o.value("price")), Instant.parse(o.value("at")))); }
                 catch (RuntimeException unreadable) {}
             }
             var tebex = new ArrayList<TelemetryReports.TebexLine>();

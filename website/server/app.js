@@ -54,7 +54,7 @@ export function createApp(cfg,repo){
  app.use('/vendor/three',assetGate,express.static(path.join(root,'node_modules/three'),{dotfiles:'deny'}));
  app.get('/admin',requireAdmin,(req,res)=>res.sendFile(path.join(root,'web/admin/index.html')));
  // Analytics CSVs for the business side. The game builds them; the website only checks the request and hands over the file.
- const REPORTS=['daily','weekly','monthly','players','shop_items','tebex_purchases'],DAY=/^\d{4}-\d{2}-\d{2}$/;
+ const REPORTS=['daily','weekly','monthly','players','shop_items','category_spending','tebex_purchases'],DAY=/^\d{4}-\d{2}-\d{2}$/;
  app.get('/api/admin/analytics/:report',requireAdmin,route(async(req,res)=>{
   const report=String(req.params.report).replace(/\.csv$/,''),from=String(req.query.from||''),to=String(req.query.to||'');
   if(!REPORTS.includes(report))throw new HttpError(404,'Unknown report');

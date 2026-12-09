@@ -90,10 +90,50 @@ class TelemetryReportsTest {
         assertEquals("2.00", a[6]); assertEquals("2", a[7]); assertEquals("200", a[8]); assertEquals("1", a[9]); assertEquals("tbx-1", a[10]);
         assertTrue(rows(players).stream().filter(x -> x[0].equals(B.toString())).allMatch(x -> x[x.length - 2].equals("0") && x[x.length - 1].isEmpty()), "an undated purchase is not counted in a date range");
         var items = rows(reports.report("shop_items"));
-        assertArrayEquals(new String[] {"eternia:prop/lamp", "Lamp", "2026-11-02", "3", "2", "300", "2", "3"}, items.get(1));
+        assertArrayEquals(new String[] {"eternia:prop/lamp", "Lamp", "Other", "2026-11-02", "3", "2", "300", "2", "3"}, items.get(1));
         var tebex = rows(reports.report("tebex_purchases"));
         assertEquals("", tebex.get(1)[0], "purchases from before dates were recorded come first, without a date");
         assertEquals("tbx-1", tebex.get(2)[1]);
+    }
+
+    @Test void categorySpendingRanksBuyersWithoutNamingThem() {
+        var orders = List.of(new TelemetryReports.Order(A, "eternia:prop/lamp", "Lamp", "Furniture", 100, Instant.parse("2026-11-02T10:00:00Z")),
+            new TelemetryReports.Order(A, "eternia:pet/fox", "Fox", "Pets", 500, Instant.parse("2026-11-03T10:00:00Z")),
+            new TelemetryReports.Order(A, "eternia:prop/rug", "Rug", "Furniture", 50, Instant.parse("2026-11-04T10:00:00Z")),
+            new TelemetryReports.Order(B, "eternia:prop/lamp", "Lamp", "Furniture", 100, Instant.parse("2026-11-03T10:00:00Z")),
+            new TelemetryReports.Order(C, "eternia:pet/fox", "Fox", "Pets", 500, Instant.parse("2026-12-20T10:00:00Z")));
+        var base = input();
+        var data = new TelemetryReports.Input(base.players(), base.days(), base.info(), orders, base.tebex());
+        var reports = new TelemetryReports(data, LocalDate.parse("2026-11-01"), LocalDate.parse("2026-11-30"));
+        String csv = reports.report("category_spending");
+        assertFalse(csv.contains(A.toString()) || csv.contains("Aria") || csv.contains("Bram"), "no ids or names");
+        var r = rows(csv);
+        assertArrayEquals(new String[] {"buyer_rank", "buyer_crowns", "category", "orders", "crowns"}, r.get(0));
+        assertArrayEquals(new String[] {"1", "650", "Furniture", "2", "150"}, r.get(1));
+        assertArrayEquals(new String[] {"1", "650", "Pets", "1", "500"}, r.get(2));
+        assertArrayEquals(new String[] {"2", "100", "Furniture", "1", "100"}, r.get(3));
+        assertEquals(4, r.size(), "a purchase outside the dates is left out");
+        assertEquals("Furniture", rows(reports.report("shop_items")).stream().filter(x -> x[0].equals("eternia:prop/lamp")).findFirst().orElseThrow()[2]);
+    }
+
+    @Test void reportsReadEachOrdersCategoryFromTheItemItBought() {
+        var store = new InMemoryStore();
+        store.transaction(tx -> {
+            tx.save("premium_item", "eternia:prop/lamp:1", 0, Map.of("category", "Furniture"));
+            tx.save("premium_item", "eternia:prop/lamp:2", 0, Map.of("category", "Lights"));
+            tx.save("premium_item", "eternia:pass/one:1", 0, Map.of("category", "Season passes"));
+            tx.save("premium_order", "o1", 0, Map.of("player", A.toString(), "item", "eternia:prop/lamp", "revision", "1", "name", "Lamp", "price", "100", "state", "DELIVERED", "at", "2026-11-02T10:00:00Z"));
+            tx.save("premium_order", "o2", 0, Map.of("player", A.toString(), "item", "eternia:prop/lamp", "name", "Lamp", "price", "100", "state", "DELIVERED", "at", "2026-11-02T11:00:00Z"));
+            tx.save("premium_order", "o3", 0, Map.of("player", B.toString(), "item", "eternia:pass/one", "revision", "1", "name", "Pass", "price", "900", "state", "DELIVERED", "at", "2026-11-02T12:00:00Z"));
+            tx.save("premium_order", "o4", 0, Map.of("player", B.toString(), "item", "eternia:gone", "revision", "1", "name", "Gone", "price", "5", "state", "DELIVERED", "at", "2026-11-02T13:00:00Z"));
+            return null;
+        });
+        var t = new TelemetryService(store, Clock.systemUTC(), UUID::randomUUID);
+        var orders = t.reportInput(LocalDate.parse("2026-11-01"), LocalDate.parse("2026-11-03")).orders().stream()
+            .collect(java.util.stream.Collectors.toMap(TelemetryReports.Order::crowns, TelemetryReports.Order::category, (x, y) -> x + "|" + y));
+        assertEquals("Furniture|Lights", orders.get(100L), "the bought revision first, else the latest");
+        assertEquals("Season Passes", orders.get(900L));
+        assertEquals("Other", orders.get(5L));
     }
 
     @Test void rangesAreChecked() {

@@ -5,7 +5,8 @@ const REPORTS=[
  ['weekly','Weekly','The same by week, plus how many of each week\'s new players came back the next week and the week after.'],
  ['monthly','Monthly','The same by month, with retention into the next two months.'],
  ['players','Players','One row per player active or buying in the range: first and last seen, days played, playtime, Crowns spent and Tebex transactions.'],
- ['shop_items','Shop items','One row per Crown Store item sold in the range: orders, unique buyers, Crowns, and sales in its first 7 and 30 days.'],
+ ['shop_items','Shop items','One row per Crown Store item sold in the range: its category, orders, unique buyers, Crowns, and sales in its first 7 and 30 days.'],
+ ['category_spending','Spending by category','Crowns each buyer spent in each category, with no names. Buyers are ranked by total Crowns spent, so you can look at the top spenders.'],
  ['tebex_purchases','Tebex purchases','Every delivered Tebex purchase with its transaction ID, package and player, to match against the Tebex export.']];
 const from=document.querySelector('#from'),to=document.querySelector('#to');
 const iso=d=>d.toISOString().slice(0,10);

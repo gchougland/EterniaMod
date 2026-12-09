@@ -32,3 +32,13 @@ test('the bridge asks the game for analytics with its token and explains failure
   await assert.rejects(createBridge({}).getAnalytics('daily','2026-11-01','2026-11-02'),e=>e.status===503);
  }finally{await new Promise(r=>game.close(r));}
 });
+
+test('category totals keep only the top share of spenders, at least one buyer',async()=>{const {categoryTotals}=await import('../web/admin/analytics-charts.js');
+ const rows=[];for(let rank=1;rank<=20;rank++)rows.push({buyer_rank:String(rank),buyer_crowns:String(1000-rank),category:rank===1?'Pets':'Furniture',orders:'1',crowns:String(1000-rank)});
+ rows.push({buyer_rank:'1',buyer_crowns:'999',category:'Furniture',orders:'2',crowns:'50'});
+ const all=categoryTotals(rows,1);assert.equal(all.buyers,20);assert.equal(all.list[0].category,'Furniture');
+ const top10=categoryTotals(rows,0.10);assert.equal(top10.buyers,2);assert.deepEqual(top10.list.map(c=>[c.category,c.crowns,c.orders]),[['Pets',999,1],['Furniture',1048,3]].sort((a,b)=>b[1]-a[1]));
+ const top5=categoryTotals(rows,0.05);assert.equal(top5.buyers,1);assert.equal(top5.crowns,1049);
+ assert.equal(categoryTotals(rows.slice(0,3),0.05).buyers,1,'a small group still shows its top buyer');
+ assert.deepEqual(categoryTotals([],0.1),{buyers:0,crowns:0,list:[]});
+});

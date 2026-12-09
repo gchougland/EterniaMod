@@ -32,7 +32,7 @@ export async function drawAll(root,from,to,current=()=>true){
  root.replaceChildren(note('Building graphs…'));
  // The first report reads the game data; the game keeps it for 30 seconds, so the other three are quick and do not queue on the bridge.
  const daily=await fetchReport('daily',from,to);
- const [weekly,players,items]=await Promise.all(['weekly','players','shop_items'].map(id=>fetchReport(id,from,to)));
+ const [weekly,players,items,spending]=await Promise.all(['weekly','players','shop_items','category_spending'].map(id=>fetchReport(id,from,to)));
  if(!current())return;
  root.replaceChildren();
  const active=players.filter(p=>num(p.active_days_in_range)>0);
@@ -57,7 +57,30 @@ export async function drawAll(root,from,to,current=()=>true){
   {name:'Came back',color:BLUE,values:weeks.map(w=>num(w.retention_next_pct))}],v=>v.toFixed(1)+'%',v=>v+'%',100));
  card(root,'Crowns spent in the Crown Store','Crowns spent each day.',c=>bars(c,days.map(short),[{name:'Crowns',color:BLUE,values:daily.map(d=>num(d.crowns_spent))}]));
  const top=[...items].sort((a,b)=>num(b.crowns)-num(a.crowns)).slice(0,10);
- card(root,'Best selling items','The ten items that earned the most Crowns in these dates.',c=>hbars(c,top.map(i=>i.name||i.item_id),top.map(i=>num(i.crowns)),top.map(i=>fmt(num(i.orders))+' orders, '+fmt(num(i.unique_buyers))+' buyers')));
+ card(root,'Best selling items','The ten items that earned the most Crowns in these dates.',c=>hbars(c,top.map(i=>i.name||i.item_id),top.map(i=>num(i.crowns)),top.map(i=>(i.category?i.category+', ':'')+fmt(num(i.orders))+' orders, '+fmt(num(i.unique_buyers))+' buyers')));
+ card(root,'Crowns by category','Where Crowns go, for all buyers or only the biggest spenders. Buyers are never named.',c=>categories(c,spending));
+}
+
+// Buyers ranked by Crowns spent; the top share keeps everyone ranked within it (at least one buyer).
+export const GROUPS=[['all','All buyers',1],['top10','Top 10% of spenders',0.10],['top5','Top 5% of spenders',0.05]];
+export function categoryTotals(rows,share){
+ const buyers=new Set(rows.map(r=>r.buyer_rank)).size;if(!buyers)return {buyers:0,crowns:0,list:[]};
+ const keep=Math.max(1,Math.ceil(buyers*share)),totals=new Map();let crowns=0;
+ for(const r of rows){if(num(r.buyer_rank)>keep)continue;const t=totals.get(r.category)||{category:r.category,crowns:0,orders:0};
+  t.crowns+=num(r.crowns);t.orders+=num(r.orders);totals.set(r.category,t);crowns+=num(r.crowns);}
+ return {buyers:keep,crowns,list:[...totals.values()].sort((a,b)=>b.crowns-a.crowns||a.category.localeCompare(b.category))};
+}
+
+function categories(plot,rows){
+ if(!rows.length){plot.append(note('No Crown Store sales in these dates yet.'));return;}
+ const bar=el('div','viz-filter');bar.setAttribute('role','group');bar.setAttribute('aria-label','Which buyers');
+ const body=el('div');plot.append(bar,body);
+ const show=id=>{const [,label,share]=GROUPS.find(g=>g[0]===id);
+  for(const b of bar.children)b.setAttribute('aria-pressed',String(b.dataset.group===id));
+  const g=categoryTotals(rows,share);body.replaceChildren(el('p','muted',label+': '+fmt(g.buyers)+(g.buyers===1?' buyer, ':' buyers, ')+fmt(g.crowns)+' Crowns.'));
+  hbars(body,g.list.map(c=>c.category),g.list.map(c=>c.crowns),g.list.map(c=>(g.crowns?(100*c.crowns/g.crowns).toFixed(1):'0')+'% of their Crowns, '+fmt(c.orders)+' orders'));};
+ for(const [id,label] of GROUPS){const b=el('button','',label);b.type='button';b.dataset.group=id;b.onclick=()=>show(id);bar.append(b);}
+ show('all');
 }
 
 function note(text){return el('p','muted',text);}

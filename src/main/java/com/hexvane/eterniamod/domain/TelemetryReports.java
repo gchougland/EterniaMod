@@ -11,11 +11,16 @@ import java.util.function.Function;
  * next two periods.
  */
 public final class TelemetryReports {
-    public static final List<String> NAMES = List.of("daily", "weekly", "monthly", "players", "shop_items", "tebex_purchases");
+    public static final List<String> NAMES = List.of("daily", "weekly", "monthly", "players", "shop_items", "category_spending", "tebex_purchases");
     public static final int MAX_DAYS = 400;
 
     public record PlayerInfo(String name, Instant lastSeen, long playSeconds) {}
-    public record Order(UUID player, String itemId, String itemName, long crowns, Instant at) {}
+    /** {@code category} is the Crown Store category the item had when it was bought; blank reads as Other. */
+    public record Order(UUID player, String itemId, String itemName, String category, long crowns, Instant at) {
+        public Order { category = category == null || category.isBlank() ? OTHER : category.strip(); }
+        public Order(UUID player, String itemId, String itemName, long crowns, Instant at) { this(player, itemId, itemName, "", crowns, at); }
+    }
+    public static final String OTHER = "Other";
     public record TebexLine(String transaction, String packageId, UUID player, long quantity, Instant at, String state) {}
     public record Input(List<TelemetryService.PlayerDays> players, List<TelemetryService.Day> days, Map<UUID, PlayerInfo> info,
                         List<Order> orders, List<TebexLine> tebex) {}
@@ -40,6 +45,7 @@ public final class TelemetryReports {
             case "monthly" -> periods(d -> d.withDayOfMonth(1), d -> d.plusMonths(1), true);
             case "players" -> players();
             case "shop_items" -> shopItems();
+            case "category_spending" -> categorySpending();
             case "tebex_purchases" -> tebexPurchases();
             default -> throw new IllegalArgumentException("Unknown report.");
         };
@@ -118,7 +124,7 @@ public final class TelemetryReports {
 
     private String shopItems() {
         var csv = new Csv();
-        csv.row(List.of("item_id", "name", "first_sale", "orders", "unique_buyers", "crowns", "orders_first_7_days", "orders_first_30_days"));
+        csv.row(List.of("item_id", "name", "category", "first_sale", "orders", "unique_buyers", "crowns", "orders_first_7_days", "orders_first_30_days"));
         var all = new TreeMap<String, List<Order>>();
         for (var o : in.orders()) all.computeIfAbsent(o.itemId(), k -> new ArrayList<>()).add(o);
         for (var entry : all.entrySet()) {
@@ -128,8 +134,30 @@ public final class TelemetryReports {
             if (inRange.isEmpty()) continue;
             long week = orders.stream().filter(o -> !day(o.at()).isAfter(first.plusDays(6))).count();
             long month = orders.stream().filter(o -> !day(o.at()).isAfter(first.plusDays(29))).count();
-            csv.row(List.of(entry.getKey(), orders.getLast().itemName(), first, inRange.size(), inRange.stream().map(Order::player).distinct().count(),
+            csv.row(List.of(entry.getKey(), orders.getLast().itemName(), orders.getLast().category(), first, inRange.size(), inRange.stream().map(Order::player).distinct().count(),
                 inRange.stream().mapToLong(Order::crowns).sum(), week, month));
+        }
+        return csv.text();
+    }
+
+    /**
+     * Crowns each buyer spent per category, without names or ids. Buyers are ranked by Crowns spent in the range, 1 being
+     * the biggest spender, so the top 5% or 10% can be picked out. Ties go to the lower id, which is never shown.
+     */
+    private String categorySpending() {
+        var csv = new Csv();
+        csv.row(List.of("buyer_rank", "buyer_crowns", "category", "orders", "crowns"));
+        var mine = byPlayer(in.orders().stream().filter(o -> within(day(o.at()), from, to)).toList(), Order::player);
+        var ranked = mine.entrySet().stream()
+            .map(e -> Map.entry(e.getKey(), e.getValue().stream().mapToLong(Order::crowns).sum()))
+            .sorted(Map.Entry.<UUID, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey())).toList();
+        int rank = 0;
+        for (var buyer : ranked) {
+            rank++;
+            var byCategory = new TreeMap<String, List<Order>>();
+            for (var o : mine.get(buyer.getKey())) byCategory.computeIfAbsent(o.category(), k -> new ArrayList<>()).add(o);
+            for (var c : byCategory.entrySet())
+                csv.row(List.of(rank, buyer.getValue(), c.getKey(), c.getValue().size(), c.getValue().stream().mapToLong(Order::crowns).sum()));
         }
         return csv.text();
     }
