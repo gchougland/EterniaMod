@@ -19,6 +19,36 @@ class DatabaseWorkloadTest {
             }));}
         });
     }
+    @Test void paidRankLookupReadsOnlyTheOwnersIndexedGrantsIncludingPreexistingPurchases() {
+        var db = new InMemoryStore();
+        var before = new EterniaServices(db);
+        var buyer = Owner.player(UUID.randomUUID());
+        var other = Owner.player(UUID.randomUUID());
+        before.ownership().grant(new OwnershipService.GrantRequest("founder",buyer,SupporterRanks.content("founder"),
+            OwnershipService.Kind.UNLOCK,1,null));
+        before.ownership().grant(new OwnershipService.GrantRequest("expired",buyer,SupporterRanks.content("eternal"),
+            OwnershipService.Kind.UNLOCK,1,Instant.EPOCH));
+        before.ownership().grant(new OwnershipService.GrantRequest("other",other,SupporterRanks.step("none","cosmic"),
+            OwnershipService.Kind.UNLOCK,1,null));
+        db.transaction(tx -> tx.clear("owner_rank_grants")); // existing server before the index was installed
+        var calls = new ArrayList<String>();
+        var live = recordingServices(db,calls);
+        calls.clear();
+        assertEquals(List.of("founder"),live.ranks().paid(buyer.id()));
+        assertEquals(List.of("find owner_rank_grants","batch grant"),calls);
+        calls.clear();
+        assertTrue(live.ranks().paid(UUID.randomUUID()).isEmpty());
+        assertEquals(List.of("find owner_rank_grants"),calls);
+        live.ownership().revokeSource("founder");
+        assertTrue(live.ranks().paid(buyer.id()).isEmpty());
+        assertThrows(IllegalStateException.class, () -> live.batch(() -> {
+            live.ownership().grant(new OwnershipService.GrantRequest("trial",buyer,SupporterRanks.content("eternal"),
+                OwnershipService.Kind.UNLOCK,1,null));
+            assertEquals(List.of("eternal"),live.ranks().paid(buyer.id()));
+            throw new IllegalStateException("rollback");
+        }));
+        assertTrue(new EterniaServices(db).ranks().paid(buyer.id()).isEmpty());
+    }
     @Test void returningPlayersCheckStarterFurnitureWithTwoBulkReads() {
         var calls = new ArrayList<String>();
         var services = recordingServices(new InMemoryStore(), calls);

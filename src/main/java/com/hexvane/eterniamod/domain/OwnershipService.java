@@ -18,6 +18,7 @@ public final class OwnershipService extends DomainSupport {
     public record Reservation(String id,Owner owner,String contentId,long quantity,String state) {}
     public Optional<Reservation> findReservation(String id) { return store.transaction(tx->tx.find("quantity_reservation",id).map(OwnershipService::reservation)); }
     private final java.util.function.Function<String,List<TransactionalStore.Row>> groupedGrants;
+    private static final String RANK_GRANTS = "owner_rank_grants";
     OwnershipService(com.hexvane.eterniamod.persistence.BatchedStore s,Clock c,Supplier<UUID> i) {
         super(s,c,i);
         groupedGrants=s.groupCommittedRows("grant",row -> {
@@ -25,6 +26,18 @@ public final class OwnershipService extends DomainSupport {
             if (content.startsWith("eternia:prop/")) return owner + "/" + content;
             if (GuildBenefitService.WAYGATE.equals(content)) return owner;
             return content.startsWith("eternia:path/") && owner.startsWith(Owner.Kind.GUILD.name()+":") ? "paths:"+owner : null;
+        });
+        s.transaction(tx -> {
+            if (tx.find(RANK_GRANTS, "~initialized").isEmpty()) {
+                var byOwner = new HashMap<String,StringJoiner>();
+                for (var row : tx.scan("grant")) {
+                    if (rankContent(row.value("content")))
+                        byOwner.computeIfAbsent(row.value("owner"), ignored -> new StringJoiner("\n")).add(row.key());
+                }
+                byOwner.forEach((owner, keys) -> tx.save(RANK_GRANTS, owner, 0, fields("keys", keys)));
+                tx.save(RANK_GRANTS, "~initialized", 0, fields("version", 1));
+            }
+            return null;
         });
     }
     public boolean ownsWaygateNow(Owner owner){return groupedGrants.apply(owner.key()).stream().anyMatch(this::usable);}
@@ -72,7 +85,15 @@ public final class OwnershipService extends DomainSupport {
     private Grant recordGrant(TransactionalStore.Transaction tx,GrantRequest r) {
         var data=fields("owner",r.owner.key(),"content",r.contentId,"kind",r.kind,"quantity",r.quantity,"until",r.validUntil);
         boolean fresh=receipt(tx,"grant_receipt",r.receipt,data);String id=key(r.receipt);
-        if(fresh)tx.save("grant",id,0,fields("owner",r.owner.key(),"content",r.contentId,"kind",r.kind,"quantity",r.quantity,"available",r.quantity,"until",r.validUntil,"revoked",false,"receipt",r.receipt));
+        if(fresh) {
+            tx.save("grant",id,0,fields("owner",r.owner.key(),"content",r.contentId,"kind",r.kind,"quantity",r.quantity,"available",r.quantity,"until",r.validUntil,"revoked",false,"receipt",r.receipt));
+            if (rankContent(r.contentId)) {
+                var index = tx.find(RANK_GRANTS, r.owner.key());
+                var keys = index.map(row -> new LinkedHashSet<>(row.value("keys").lines().toList())).orElseGet(LinkedHashSet::new);
+                if (keys.add(id)) tx.save(RANK_GRANTS, r.owner.key(), index.map(TransactionalStore.Row::revision).orElse(0L),
+                    fields("keys", String.join("\n", keys)));
+            }
+        }
         return grant(row(tx,"grant",id));
     }
     public boolean owns(Owner owner,String contentId) { return store.transaction(tx->ownsIn(tx,owner,contentId)); }
@@ -93,9 +114,17 @@ public final class OwnershipService extends DomainSupport {
         return active(row) && (!row.value("kind").equals(Kind.QUANTITY.name()) || row.number("available") > 0
             || DecorationUnlock.applies(row.value("content")));
     }
-    /** Content ids starting with {@code prefix} that the owner holds an active (unrevoked, unexpired) grant of, from one scan. */
-    Set<String> activeContentIn(TransactionalStore.Transaction tx,Owner owner,String prefix) {
-        var out=new TreeSet<String>();for(var r:tx.scan("grant"))if(r.value("owner").equals(owner.key())&&r.value("content").startsWith(prefix)&&active(r))out.add(r.value("content"));return out;
+    private static boolean rankContent(String content) {
+        return content.startsWith(SupporterRanks.RANK_PREFIX) || content.startsWith(SupporterRanks.STEP_PREFIX);
+    }
+    Set<String> activeRankContentIn(TransactionalStore.Transaction tx, Owner owner) {
+        var index = tx.find(RANK_GRANTS, owner.key());
+        if (index.isEmpty()) return Set.of();
+        var result = new HashSet<String>();
+        for (var row : tx.findAll("grant", index.get().value("keys").lines().toList()).values())
+            if (owner.key().equals(row.value("owner")) && rankContent(row.value("content")) && active(row))
+                result.add(row.value("content"));
+        return result;
     }
     public long available(Owner owner,String contentId) { return store.transaction(tx->availableIn(tx,owner,contentId)); }
     long availableIn(TransactionalStore.Transaction tx,Owner owner,String contentId) {

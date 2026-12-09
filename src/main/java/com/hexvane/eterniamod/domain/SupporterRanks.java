@@ -39,7 +39,7 @@ public final class SupporterRanks {
 
     /** The supporter ranks a player holds through purchases, lowest first. */
     public static List<String> held(OwnershipService ownership, TransactionalStore.Transaction tx, UUID player) {
-        return held(ownership.activeContentIn(tx, Owner.player(player), "eternia:rank"));
+        return held(ownership.activeRankContentIn(tx, Owner.player(player)));
     }
 
     /** Paid ranks plus supporter ranks given by hand with {@code /e rank give}. Used for perks such as the XP bonus. */
