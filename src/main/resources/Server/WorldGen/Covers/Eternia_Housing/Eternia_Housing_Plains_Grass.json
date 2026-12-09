@@ -32,6 +32,62 @@
           1
         ]
       }
+    },
+    {
+      "Biome": "Custom_Eternia_Housing_Shore",
+      "Blocks": [
+        {
+          "SeedIndex": 0,
+          "Block": "Plant_Grass_Lush_Short",
+          "Weight": 0.5
+        },
+        {
+          "SeedIndex": 1,
+          "Block": "Plant_Grass_Sharp_Short",
+          "Weight": 0.5
+        }
+      ],
+      "Density": 0.3,
+      "Parent": "Match_Grass_Soils_And_Pathway_With_Full",
+      "HeightThreshold": {
+        "Type": "Basic",
+        "Positions": [
+          114,
+          115
+        ],
+        "Values": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "Biome": "Custom_Eternia_Housing_River",
+      "Blocks": [
+        {
+          "SeedIndex": 0,
+          "Block": "Plant_Grass_Lush_Short",
+          "Weight": 0.5
+        },
+        {
+          "SeedIndex": 1,
+          "Block": "Plant_Grass_Sharp_Short",
+          "Weight": 0.5
+        }
+      ],
+      "Density": 0.3,
+      "Parent": "Match_Grass_Soils_And_Pathway_With_Full",
+      "HeightThreshold": {
+        "Type": "Basic",
+        "Positions": [
+          114,
+          115
+        ],
+        "Values": [
+          0,
+          1
+        ]
+      }
     }
   ]
 }

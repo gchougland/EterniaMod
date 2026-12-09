@@ -12,6 +12,74 @@
         "Entries": [
           {
             "SeedIndex": 0,
+            "Block": "Soil_Grass_Full"
+          }
+        ]
+      },
+      "NoiseMask": {
+        "Noise": {
+          "Type": "SUM",
+          "Noise": [
+            "Eternia_Housing_Sea_Depth",
+            {
+              "Type": "OLD_SIMPLEX",
+              "Seed": "Eternia-Housing-Fray-Eternia_Housing_Sea_Depth",
+              "Octaves": 2,
+              "Persistence": 0.5,
+              "Scale": 0.08
+            }
+          ],
+          "Factors": [
+            1,
+            0.15
+          ]
+        },
+        "Threshold": [
+          0.075,
+          0.20500000000000002
+        ]
+      }
+    },
+    {
+      "SeedIndex": 1,
+      "Blocks": {
+        "Entries": [
+          {
+            "SeedIndex": 0,
+            "Block": "Soil_Grass_Deep"
+          }
+        ]
+      },
+      "NoiseMask": {
+        "Noise": {
+          "Type": "SUM",
+          "Noise": [
+            "Eternia_Housing_Sea_Depth",
+            {
+              "Type": "OLD_SIMPLEX",
+              "Seed": "Eternia-Housing-Fray-Eternia_Housing_Sea_Depth",
+              "Octaves": 2,
+              "Persistence": 0.5,
+              "Scale": 0.08
+            }
+          ],
+          "Factors": [
+            1,
+            0.15
+          ]
+        },
+        "Threshold": [
+          0.20500000000000002,
+          0.245
+        ]
+      }
+    },
+    {
+      "SeedIndex": 2,
+      "Blocks": {
+        "Entries": [
+          {
+            "SeedIndex": 0,
             "Block": "Soil_Gravel_Sand_White"
           }
         ]
@@ -32,7 +100,7 @@
       }
     },
     {
-      "SeedIndex": 1,
+      "SeedIndex": 3,
       "Blocks": {
         "Entries": [
           {

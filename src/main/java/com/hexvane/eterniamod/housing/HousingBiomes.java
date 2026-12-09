@@ -18,7 +18,8 @@ import java.util.Set;
  *
  * <p>The river world (World Gen V2 structure {@code Eternia_Housing}) takes the biome at each hex centre and keeps both
  * river environments wild. The housing lands (World Gen V1 config {@code Eternia_Housing_Lands}) allow only their plains:
- * the centre and a point just inside each corner must all be plains, so no hex reaches into mountains, beach or sea.
+ * the centre, a point just inside each corner and a grid across the hex must all be plains, so no hex reaches into
+ * mountains, beach, sea or a river.
  */
 public final class HousingBiomes {
     // Both generators give every height of a column its environment (the river world's Base framework sits here,
@@ -27,17 +28,19 @@ public final class HousingBiomes {
     static final String LANDS_CONFIG = "Eternia_Housing_Lands";
     // Corner samples sit this share of the way from the centre, a couple of blocks inside the hex.
     static final double CORNER_REACH = 0.9;
+    // Grid spacing inside a hex: well under the narrowest river band, so a river cannot slip between samples.
+    static final int GRID_STEP = 6;
 
     enum Kind {
         RIVER(Set.of("Env_Zone1_Plains", "Env_Zone1_Caves_Plains"), false),
         LANDS(Set.of("Env_Eternia_Housing_Plains"), true);
 
         final Set<String> claimable;
-        final boolean corners;
+        final boolean whole;
 
-        Kind(Set<String> claimable, boolean corners) {
+        Kind(Set<String> claimable, boolean whole) {
             this.claimable = claimable;
-            this.corners = corners;
+            this.whole = whole;
         }
     }
 
@@ -54,17 +57,24 @@ public final class HousingBiomes {
         return kind(world) != null;
     }
 
-    /** Block columns sampled for one hex: its centre, then (when {@code corners}) a point just inside each corner. */
-    static List<int[]> samplePoints(HexLattice lattice, HexCoord cell, boolean corners) {
+    /**
+     * Block columns sampled for one hex: its centre, then (when {@code whole}) a point just inside each corner and a
+     * grid across the hex.
+     */
+    static List<int[]> samplePoints(HexLattice lattice, HexCoord cell, boolean whole) {
         double cx = lattice.centerX(cell), cz = lattice.centerZ(cell);
-        var points = new ArrayList<int[]>(corners ? 7 : 1);
+        var points = new ArrayList<int[]>();
         points.add(new int[] {(int) Math.floor(cx), (int) Math.floor(cz)});
-        if (corners) {
+        if (whole) {
             for (double[] corner : lattice.corners(cell)) {
                 points.add(new int[] {
                     (int) Math.floor(cx + (corner[0] - cx) * CORNER_REACH),
                     (int) Math.floor(cz + (corner[1] - cz) * CORNER_REACH)});
             }
+            var bounds = lattice.bounds(cell);
+            for (int z = bounds.z() + GRID_STEP / 2; z < bounds.z() + bounds.depth(); z += GRID_STEP)
+                for (int x = bounds.x() + GRID_STEP / 2; x < bounds.x() + bounds.width(); x += GRID_STEP)
+                    if (lattice.contains(cell, x, z)) points.add(new int[] {x, z});
         }
         return points;
     }
@@ -74,7 +84,7 @@ public final class HousingBiomes {
         if (kind == null) return null;
         boolean loading = false;
         for (HexCoord cell : cells) {
-            for (int[] point : samplePoints(lattice, cell, kind.corners)) {
+            for (int[] point : samplePoints(lattice, cell, kind.whole)) {
                 int id = ChunkSectionBlockUtil.environmentId(world, point[0], SAMPLE_Y, point[1]);
                 var environment = id == Environment.UNKNOWN_ID ? null : Environment.getAssetMap().getAsset(id);
                 if (environment == null) {

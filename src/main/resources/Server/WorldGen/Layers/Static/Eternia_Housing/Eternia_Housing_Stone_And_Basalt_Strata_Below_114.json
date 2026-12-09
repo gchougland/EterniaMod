@@ -74,6 +74,9 @@
     },
     {
       "Biome": "Custom_Eternia_Housing_Sea"
+    },
+    {
+      "Biome": "Custom_Eternia_Housing_River"
     }
   ]
 }

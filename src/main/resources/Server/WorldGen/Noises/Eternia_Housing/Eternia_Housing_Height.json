@@ -8,12 +8,20 @@
       ],
       "Formula": "INVERTED"
     },
-    "Eternia_Housing_Sea_Depth",
-    "Eternia_Housing_Roll"
+    {
+      "Type": "MIN",
+      "Noise": [
+        "Eternia_Housing_Sea_Depth"
+      ],
+      "Formula": "SQUARED"
+    },
+    "Eternia_Housing_Roll",
+    "Eternia_Housing_River"
   ],
   "Factors": [
     0.6204545454545455,
     0.20909090909090908,
-    0.031818181818181815
+    0.031818181818181815,
+    0.05
   ]
 }

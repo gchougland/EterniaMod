@@ -1,6 +1,6 @@
 """Builds the Eternia housing lands: a World Gen V1 (Server/WorldGen) world for housing.
 
-Rolling plains for hexagon claims, with mountain ranges and seas. No caves, no structures, no trees on the plains.
+Rolling plains for hexagon claims, crossed by rivers, with mountain ranges and seas. No caves, no structures, no trees on the plains.
 
 Every biome shares one height formula (Eternia_Housing_Height on one straight curve), so borders never step. The
 biomes only decide the ground, plants, environment and map colour. Hexagons may be claimed only where the
@@ -18,9 +18,12 @@ ASSETS = os.environ.get('HYTALE_ASSETS',
 
 WORLD = 'Eternia_Housing_Lands'
 ZONE = 'Eternia_Housing_Lands'
-PLAINS, PEAKS, SHORE, SEA = 'Eternia_Housing_Plains', 'Eternia_Housing_Peaks', 'Eternia_Housing_Shore', 'Eternia_Housing_Sea'
-T_PLAINS, C_PEAKS, C_SHORE, C_SEA = 'Tile_' + PLAINS, 'Custom_' + PEAKS, 'Custom_' + SHORE, 'Custom_' + SEA
-ENV_PLAINS, ENV_PEAKS, ENV_COAST = 'Env_Eternia_Housing_Plains', 'Env_Eternia_Housing_Peaks', 'Env_Eternia_Housing_Coast'
+PLAINS, PEAKS, SHORE, SEA, RIVER = ('Eternia_Housing_Plains', 'Eternia_Housing_Peaks', 'Eternia_Housing_Shore',
+                                   'Eternia_Housing_Sea', 'Eternia_Housing_River')
+T_PLAINS, C_PEAKS, C_SHORE, C_SEA, C_RIVER = ('Tile_' + PLAINS, 'Custom_' + PEAKS, 'Custom_' + SHORE, 'Custom_' + SEA,
+                                             'Custom_' + RIVER)
+ENV_PLAINS, ENV_PEAKS, ENV_COAST, ENV_RIVER = ('Env_Eternia_Housing_Plains', 'Env_Eternia_Housing_Peaks',
+                                              'Env_Eternia_Housing_Coast', 'Env_Eternia_Housing_River')
 MASK_COLOR = '#5fa83a'
 
 # ---- The landform. Ground height h = TOP - SPAN * n, where n is Eternia_Housing_Height.
@@ -32,14 +35,22 @@ ROLL_BLOCKS = 7              # plains rise and fall this much in total, over a f
 SEA_FLOOR = 74               # deepest sea floor
 PEAK_RISE = 0.78             # share of the plains height above BOTTOM that the highest peaks add
 SEA_START = 0.60             # raw sea noise where the shore begins (higher = less sea)
-SEA_RAMP = 0.11              # raw sea noise from the shore to the deepest water
-RANGE_START = 0.555          # raw range noise where foothills begin (higher = fewer mountains)
+SEA_RAMP = 0.12              # raw sea noise from the shore to the deepest water
+RANGE_START = 0.57           # raw range noise where foothills begin (higher = fewer mountains)
 RANGE_RAMP = 0.17
 PEAK_MIN = 0.03              # mountain biome begins where the rise passes this (about 4 blocks)
+SEA_SCALE = 0.0011           # seas and coasts: higher = smaller, more frequent
+RANGE_SCALE = 0.0012         # mountain ranges: higher = smaller, more frequent
+RIVER_SCALE = 0.0010         # river courses
+RIVER_LINE = (0.978, 0.998)   # raw ridge value where a river's banks start and where its deepest water is
+RIVER_DEPTH = 11             # blocks a river cuts below the meadow at its middle
+SHORE_END = 0.32             # sea depth where the beach gives way to the sea biome (squared depth: gentle beaches)
+RIVER_BANK = 0.2             # river value where the river biome (and its no-claim band) begins
 
 C = ROLL_BLOCKS / SPAN
 A = (TOP - PLAINS_HEIGHT) / SPAN - C / 2
 B = (TOP - SEA_FLOOR) / SPAN - A - C / 2
+D = RIVER_DEPTH / SPAN
 
 
 def simplex(seed, scale, octaves=2, persistence=0.4, **kw):
@@ -62,14 +73,14 @@ NOISES = {
         simplex('Eternia-Housing-Roll-Detail', 0.012, 2, 0.35)], 'Factors': [0.8, 0.2], 'Normalize': [0.25, 0.75]},
     # Raw sea field: very slow, so seas are a kilometre or more across.
     'Eternia_Housing_Sea_Field': {'Type': 'OLD_SIMPLEX', 'Seed': 'Eternia-Housing-Sea', 'FractalMode': 'OLDSCHOOL',
-                                  'Octaves': 3, 'Persistence': 0.45, 'Scale': 0.0006},
+                                  'Octaves': 3, 'Persistence': 0.45, 'Scale': SEA_SCALE},
     # 0 on land, rising through the shore to 1 over the deepest water.
     'Eternia_Housing_Sea_Depth': wrap('Eternia_Housing_Sea_Field', Normalize=[SEA_START, SEA_START + SEA_RAMP]),
     # Mountain rise 0..PEAK_RISE: slow ranges, squared so foothills start gently, with ridge lines inside,
     # and faded out before the coast so mountains never meet the sea.
     'Eternia_Housing_Peak_Rise': {'Type': 'SUM', 'Noise': [{'Type': 'MULTIPLY', 'Noise': [
         wrap({'Type': 'OLD_SIMPLEX', 'Seed': 'Eternia-Housing-Ranges', 'FractalMode': 'OLDSCHOOL', 'Octaves': 3,
-              'Persistence': 0.45, 'Scale': 0.0007, 'Normalize': [RANGE_START, RANGE_START + RANGE_RAMP]},
+              'Persistence': 0.45, 'Scale': RANGE_SCALE, 'Normalize': [RANGE_START, RANGE_START + RANGE_RAMP]},
              Formula='SQUARED'),
         # Inside a range: long sharp ridges with valleys between, plus small crags.
         {'Type': 'SUM', 'Noise': [
@@ -79,11 +90,17 @@ NOISES = {
          'Factors': [0.18, 0.67, 0.15]},
         wrap('Eternia_Housing_Sea_Field', Normalize=[SEA_START - 0.14, SEA_START - 0.03], Formula='INVERTED')]}],
         'Factors': [PEAK_RISE]},
-    # The one height field every biome uses. High n is low ground.
+    # Rivers: 0 away from a river, 1 along its middle. They wind through the meadows and fade out at the mountains.
+    'Eternia_Housing_River': {'Type': 'MULTIPLY', 'Noise': [
+        wrap({'Type': 'OLD_SIMPLEX', 'Seed': 'Eternia-Housing-Rivers', 'FractalMode': 'OLDSCHOOL', 'Octaves': 3,
+              'Persistence': 0.5, 'Scale': RIVER_SCALE, 'Formula': 'INVERTED_RIDGED'}, Normalize=list(RIVER_LINE)),
+        wrap('Eternia_Housing_Peak_Rise', Normalize=[0, 0.04], Formula='INVERTED')]},
+    # The one height field every biome uses. High n is low ground. Sea depth is squared so beaches slope gently.
     'Eternia_Housing_Height': {'Type': 'SUM', 'Noise': [
         wrap('Eternia_Housing_Peak_Rise', Formula='INVERTED'),
-        'Eternia_Housing_Sea_Depth',
-        'Eternia_Housing_Roll'], 'Factors': [A, B, C]},
+        wrap('Eternia_Housing_Sea_Depth', Formula='SQUARED'),
+        'Eternia_Housing_Roll',
+        'Eternia_Housing_River'], 'Factors': [A, B, C, D]},
 }
 
 CURVE = {'Type': 'Basic', 'Positions': [BOTTOM, TOP], 'Values': [1, 0]}
@@ -122,11 +139,14 @@ BIOMES = {
                    {'Noise': wrap('Eternia_Housing_Peak_Rise'), 'Threshold': [PEAK_MIN, 1],
                     'BiomeMask': [PLAINS], 'Priority': 4}),
     C_SHORE: biome('Custom', SHORE, ENV_COAST, '#d9cc95', GRASS_TINT,
-                   {'Noise': wrap('Eternia_Housing_Sea_Depth'), 'Threshold': [0.005, 0.2],
+                   {'Noise': wrap('Eternia_Housing_Sea_Depth'), 'Threshold': [0.005, SHORE_END],
                     'BiomeMask': [PLAINS], 'Priority': 2}),
     C_SEA: biome('Custom', SEA, ENV_COAST, '#2f7fc4', GRASS_TINT,
-                 {'Noise': wrap('Eternia_Housing_Sea_Depth'), 'Threshold': [0.2, 1],
+                 {'Noise': wrap('Eternia_Housing_Sea_Depth'), 'Threshold': [SHORE_END, 1],
                   'BiomeMask': [PLAINS], 'Priority': 3}),
+    C_RIVER: biome('Custom', RIVER, ENV_RIVER, '#4a9ad4', GRASS_TINT,
+                   {'Noise': wrap('Eternia_Housing_River'), 'Threshold': [RIVER_BANK, 1],
+                    'BiomeMask': [PLAINS], 'Priority': 1}),
 }
 
 ZONES = {ZONE: {
@@ -161,6 +181,13 @@ def slope(lo, hi):
                                                                'Normalize': 0.018}), 'Threshold': [lo, hi]}
 
 
+def fray(named, lo, hi, jitter=0.15):
+    """A threshold on a named noise with a little fine noise mixed in, so the edge breaks up instead of a hard line."""
+    return {'Noise': {'Type': 'SUM', 'Noise': [named, {'Type': 'OLD_SIMPLEX', 'Seed': 'Eternia-Housing-Fray-' + named,
+            'Octaves': 2, 'Persistence': 0.5, 'Scale': 0.08}], 'Factors': [1, jitter]},
+            'Threshold': [lo + jitter / 2, hi + jitter / 2]}
+
+
 def members(*keys):
     return [{'Biome': k} for k in keys]
 
@@ -176,24 +203,32 @@ LAYERS = {
         {'SeedIndex': 1, 'Blocks': entries({'Block': 'Soil_Gravel'}, {'Block': 'Rock_Stone', 'Repeat': 2}),
          'NoiseMask': slope(0.38, 0.55)},
         {'SeedIndex': 2, 'Blocks': entries({'Block': 'Soil_Grass_Cold'}, {'Block': 'Soil_Dirt_Cold', 'Repeat': 3})}]},
+    # The beach's inland edge frays: grass in tongues and islands, then sandy grass, then sand.
     'Dynamic/Eternia_Housing/Eternia_Housing_A_Shore_Skin': {'Type': 'Dynamic', 'Biomes': members(C_SHORE), 'Entries': [
-        {'SeedIndex': 0, 'Blocks': entries({'Block': 'Soil_Gravel_Sand_White'}),
+        {'SeedIndex': 0, 'Blocks': entries({'Block': 'Soil_Grass_Full'}), 'NoiseMask': fray('Eternia_Housing_Sea_Depth', 0, 0.13)},
+        {'SeedIndex': 1, 'Blocks': entries({'Block': 'Soil_Grass_Deep'}), 'NoiseMask': fray('Eternia_Housing_Sea_Depth', 0.13, 0.17)},
+        {'SeedIndex': 2, 'Blocks': entries({'Block': 'Soil_Gravel_Sand_White'}),
          'NoiseMask': mask('Eternia-Housing-Shell-Sand', 0.06, 0.62, 1)},
-        {'SeedIndex': 1, 'Blocks': entries({'Block': 'Soil_Sand', 'Repeat': 4})}]},
+        {'SeedIndex': 3, 'Blocks': entries({'Block': 'Soil_Sand', 'Repeat': 4})}]},
+    # River banks are meadow; the bed under the water is sand and gravel.
+    'Dynamic/Eternia_Housing/Eternia_Housing_A_River_Skin': {'Type': 'Dynamic', 'Biomes': members(C_RIVER), 'Entries': [
+        {'SeedIndex': 0, 'Blocks': entries({'Block': 'Soil_Gravel', 'Repeat': 2}), 'NoiseMask': fray('Eternia_Housing_River', 0.7, 1, 0.3)},
+        {'SeedIndex': 1, 'Blocks': entries({'Block': 'Soil_Sand', 'Repeat': 3}), 'NoiseMask': fray('Eternia_Housing_River', 0.5, 1)},
+        {'SeedIndex': 2, 'Blocks': entries({'Block': 'Soil_Grass_Full'})}]},
     'Dynamic/Eternia_Housing/Eternia_Housing_A_Sea_Skin': {'Type': 'Dynamic', 'Biomes': members(C_SEA), 'Entries': [
         {'SeedIndex': 0, 'Blocks': entries({'Block': 'Soil_Gravel', 'Repeat': 2}),
          'NoiseMask': mask('Eternia-Housing-Sea-Gravel', 0.04, 0, 0.3)},
         {'SeedIndex': 1, 'Blocks': entries({'Block': 'Soil_Sand', 'Repeat': 3})}]},
-    'Dynamic/Eternia_Housing/Eternia_Housing_B_Plains_Soil': {'Type': 'Dynamic', 'Biomes': members(T_PLAINS, C_SHORE), 'Entries': [
+    'Dynamic/Eternia_Housing/Eternia_Housing_B_Plains_Soil': {'Type': 'Dynamic', 'Biomes': members(T_PLAINS, C_SHORE, C_RIVER), 'Entries': [
         {'SeedIndex': 0, 'Blocks': entries({'Block': 'Soil_Dirt', 'Repeat': [3, 5], 'RepeatNoise': {
             'Type': 'OLD_SIMPLEX', 'Seed': 'Eternia-Housing-Dirt', 'Octaves': 2, 'Persistence': 0.5, 'Scale': 0.05}})}]},
 }
 
 # Vanilla strata and bedrock, copied under our biomes. Peaks get the banded basalt and shale of the snow mountains.
 VANILLA_LAYERS = {
-    'Static/Shared/Rock/Stone_And_Basalt_Strata_Below_114.json': [T_PLAINS, C_SHORE, C_SEA],
+    'Static/Shared/Rock/Stone_And_Basalt_Strata_Below_114.json': [T_PLAINS, C_SHORE, C_SEA, C_RIVER],
     'Static/Shared/Rock/Basalt_And_Stone_Strata_Below_255.json': [C_PEAKS],
-    'Static/Shared/Rock/Bedrock_Below_5.json': [T_PLAINS, C_PEAKS, C_SHORE, C_SEA],
+    'Static/Shared/Rock/Bedrock_Below_5.json': [T_PLAINS, C_PEAKS, C_SHORE, C_SEA, C_RIVER],
 }
 
 ABOVE_SEA = {'Type': 'Basic', 'Positions': [SEA_LEVEL, SEA_LEVEL + 1], 'Values': [0, 1]}
@@ -227,7 +262,12 @@ SNOW_LINE = 204
 COVERS = {
     'Eternia_Housing/Eternia_Housing_Plains_Grass': {'Biomes': [
         cover(T_PLAINS, [{'Block': 'Plant_Grass_Lush_Short', 'Weight': 0.5}, {'Block': 'Plant_Grass_Sharp_Short', 'Weight': 0.3},
-                         {'Block': 'Plant_Grass_Sharp', 'Weight': 0.2}], 0.42, GRASS_MASK)]},
+                         {'Block': 'Plant_Grass_Sharp', 'Weight': 0.2}], 0.42, GRASS_MASK)]
+        + [cover(k, [{'Block': 'Plant_Grass_Lush_Short', 'Weight': 0.5}, {'Block': 'Plant_Grass_Sharp_Short', 'Weight': 0.5}],
+                 0.3, GRASS_MASK) for k in (C_SHORE, C_RIVER)]},
+    'Eternia_Housing/Eternia_Housing_River_Reeds': {'Biomes': [
+        cover(C_RIVER, [{'Block': 'Plant_Reeds_Wet', 'Weight': 0.6}, {'Block': 'Plant_Grass_Sharp_Tall', 'Weight': 0.4}],
+              0.4, GRASS_MASK, mask('Eternia-Housing-Reeds', 0.05, 0.4, 1), BETWEEN(SEA_LEVEL, SEA_LEVEL + 4))]},
     'Eternia_Housing/Eternia_Housing_Plains_Tall_Grass': {'Biomes': [
         cover(T_PLAINS, [{'Block': 'Plant_Grass_Sharp_Wild', 'Weight': 0.7}, {'Block': 'Plant_Grass_Sharp_Tall', 'Weight': 0.3}],
               0.35, GRASS_MASK, drift('Eternia-Housing-Tall-Grass', 0.62, 1, 0.02))]},
@@ -244,7 +284,9 @@ COVERS = {
               0.12, 'Match_Soil_Sand', mask('Eternia-Housing-Dune-Grass', 0.05, 0.55, 1), BETWEEN(SEA_LEVEL + 2, 140))]},
     'Eternia_Housing/Eternia_Housing_Sea_Weed': {'Biomes': [
         cover(C_SEA, [{'Block': 'Plant_Seaweed_Grass', 'Weight': 0.7}, {'Block': 'Plant_Seaweed_Grass_Tall', 'Weight': 0.3}],
-              0.18, 'Match_Soil_Sand', mask('Eternia-Housing-Seaweed', 0.03, 0.5, 1), BELOW(SEA_LEVEL - 3))]},
+              0.18, 'Match_Soil_Sand', mask('Eternia-Housing-Seaweed', 0.03, 0.5, 1), BELOW(SEA_LEVEL - 3)),
+        cover(C_RIVER, [{'Block': 'Plant_Seaweed_Grass', 'Weight': 1}], 0.12, 'Match_Soil_Sand',
+              mask('Eternia-Housing-River-Weed', 0.05, 0.45, 1), BELOW(SEA_LEVEL - 1))]},
     'Eternia_Housing/Eternia_Housing_Peaks_Grass': {'Biomes': [
         cover(C_PEAKS, [{'Block': 'Plant_Grass_Winter', 'Weight': 0.7}, {'Block': 'Plant_Grass_Winter_Tall', 'Weight': 0.3}],
               0.35, 'Match_Soil_Grass_Cold', None, BELOW(SNOW_LINE - 6))]},
@@ -312,6 +354,8 @@ ENVIRONMENTS = {
     ENV_PEAKS: {'Parent': 'Env_Zone1_Mountains', 'Tags': {'Zone1': ['Mountains'], 'Eternia': ['Housing', 'Peaks']},
                 'WeatherForecasts': forecast(night=[(CLEAR, 80), (MIST, 20)], morning=[(MIST, 40), (GOLD, 40), (CLEAR, 20)],
                                              day=[(CLEAR, 70), (GOLD, 30)], evening=[(GOLD, 75), (CLEAR, 25)])},
+    ENV_RIVER: {'Parent': 'Env_Zone1_Plains', 'WaterTint': '#3a9fd0', 'Tags': {'Zone1': ['Plains'], 'Eternia': ['Housing', 'River']},
+                'WeatherForecasts': PLAINS_SKY},
     ENV_COAST: {'Parent': 'Env_Zone1_Shores', 'WaterTint': '#2a8fc9', 'Tags': {'Zone1': ['Shores'], 'Eternia': ['Housing', 'Coast']},
                 'WeatherForecasts': COAST_SKY},
 }

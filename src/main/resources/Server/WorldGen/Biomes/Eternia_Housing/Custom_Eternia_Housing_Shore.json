@@ -80,7 +80,7 @@
     },
     "Threshold": [
       0.005,
-      0.2
+      0.32
     ],
     "BiomeMask": [
       "Eternia_Housing_Plains"

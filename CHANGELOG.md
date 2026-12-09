@@ -4,7 +4,7 @@
 
 - Eternia now runs on Hytale Update 8.
 
-- A new kind of housing world: wide rolling meadows full of wildflowers, with snowy mountains, sandy beaches and blue seas. Homes can only be built on the meadows, so most hexagons need little or no reshaping.
+- A new kind of housing world: rolling meadows full of wildflowers, crossed by winding rivers, with snowy mountains, gentle sandy beaches and blue seas. Homes can only be built on the meadows, so most hexagons need little or no reshaping.
 
 - Guild land in adventure worlds starts with 7 free hexagons, so a guild can claim a full ring before spending any Coins. Each guild can still hold one patch of land per adventure world.
 
