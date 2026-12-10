@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.2.7] - Unreleased
+
+- A rank bought while the server was restarting for Update 8 now shows up, with its title, the next time you log in.
+
 ## [1.2.6] - 12/10/2026
 
 - Eternia now runs on Hytale Update 8.

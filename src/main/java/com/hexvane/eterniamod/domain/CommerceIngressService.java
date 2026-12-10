@@ -80,6 +80,53 @@ public final class CommerceIngressService extends DomainSupport {
             (tx.find("tebex_reversal",r.value("transaction")).isPresent()||tx.find("tebex_console",r.key()).isPresent()&&tx.find("commerce_product",r.value("package")+":"+r.value("revision"))
                 .map(product->CommerceService.canDeliverTo(tx,Owner.parse(r.value("recipient")),CommerceService.product(product))).orElse(false))).limit(limit).toList();
     }
+    /** What happened to one Tebex transaction, step by step, for staff. Reads only; scans, so run it on a storage worker. */
+    public List<String> trace(String transaction){
+        text(transaction,"transaction",160);
+        return store.transaction(tx->{
+            var out=new ArrayList<String>();var recipients=new LinkedHashSet<String>();
+            var verified=tx.scan("tebex_verified").stream().filter(r->r.value("transaction").equals(transaction)).toList();
+            var console=tx.scan("tebex_console").stream().filter(r->r.value("transaction").equals(transaction)).toList();
+            if(verified.isEmpty())out.add("Payment notice: none. Tebex's signed webhook for this transaction never arrived.");
+            for(var v:verified){
+                recipients.add(v.value("recipient"));
+                out.add("Payment notice: package "+v.value("package")+" for "+v.value("recipient")+".");
+                var c=tx.find("tebex_console",v.key());
+                out.add(c.isEmpty()?"Delivery command: not run yet. Tebex has not run eternia-tebex for this package, so nothing was granted."
+                    :"Delivery command: run for "+c.get().value("recipient")+".");
+                tx.find("tebex_review",v.key()).ifPresent(r->out.add("Held for review: "+r.value("reason")+"."));
+                tx.find("tebex_done",v.key()).ifPresent(r->out.add("Processed: "+r.value("state")+"."));
+            }
+            for(var c:console)if(verified.stream().noneMatch(v->v.key().equals(c.key()))){
+                recipients.add(c.value("recipient"));
+                out.add("Delivery command: run for package "+c.value("package")+" and "+c.value("recipient")+", but the payment notice is missing.");
+            }
+            tx.find("tebex_reversal",transaction).ifPresent(r->out.add("Reversed: "+r.value("reason")+"."));
+            for(var purchase:tx.scan("commerce_purchase")){
+                if(!purchase.value("provider").equals("tebex")||!purchase.value("transaction").equals(transaction))continue;
+                recipients.add(purchase.value("recipient"));
+                out.add("Purchase: "+purchase.value("state")+(purchase.value("reason").isEmpty()?"":" ("+purchase.value("reason")+")")+" for "+purchase.value("recipient")+".");
+                for(String receipt:purchase.value("grants").split("\n")){
+                    if(receipt.isEmpty())continue;
+                    var grant=tx.find("grant",key(receipt));
+                    if(grant.isEmpty()){out.add("  Grant "+receipt+": missing.");continue;}
+                    var g=grant.get();
+                    boolean indexed=tx.find("owner_rank_grants",g.value("owner")).map(r->r.value("keys").lines().anyMatch(g.key()::equals)).orElse(false);
+                    out.add("  Grant "+g.value("content")+" to "+g.value("owner")+(g.value("revoked").equals("true")?", revoked":", active")
+                        +(g.value("until").isEmpty()?"":", until "+g.value("until"))
+                        +(g.value("content").startsWith(SupporterRanks.RANK_PREFIX)||g.value("content").startsWith(SupporterRanks.STEP_PREFIX)?(indexed?", in the rank index":", missing from the rank index"):"")+".");
+                }
+            }
+            for(String recipient:recipients){
+                Owner owner;try{owner=Owner.parse(recipient);}catch(RuntimeException bad){continue;}
+                if(owner.kind()!=Owner.Kind.PLAYER)continue;
+                String id=owner.id().toString();
+                out.add(recipient+": "+(tx.find("account",id).isEmpty()?"has never joined.":"has an account.")
+                    +" Ranks recorded: "+tx.find(RankService.NAMESPACE,id).map(r->String.join(", ",r.fields().keySet())).filter(t->!t.isEmpty()).orElse("none")+".");
+            }
+            return List.copyOf(out);
+        });
+    }
     public boolean hasPending(){return store.transaction(tx->!candidates(tx,1).isEmpty()||!controls(tx,1).isEmpty());}
     public record Review(String transaction,String packageId,String reason){}
     public List<Review> reviews(){return store.transaction(tx->tx.scan("tebex_review").stream().map(r->new Review(r.value("transaction"),r.value("package"),r.value("reason"))).toList());}

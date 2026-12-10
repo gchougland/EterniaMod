@@ -19,6 +19,7 @@ public final class OwnershipService extends DomainSupport {
     public Optional<Reservation> findReservation(String id) { return store.transaction(tx->tx.find("quantity_reservation",id).map(OwnershipService::reservation)); }
     private final java.util.function.Function<String,List<TransactionalStore.Row>> groupedGrants;
     private static final String RANK_GRANTS = "owner_rank_grants";
+    private static final long RANK_INDEX_VERSION = 2;
     OwnershipService(com.hexvane.eterniamod.persistence.BatchedStore s,Clock c,Supplier<UUID> i) {
         super(s,c,i);
         groupedGrants=s.groupCommittedRows("grant",row -> {
@@ -28,14 +29,21 @@ public final class OwnershipService extends DomainSupport {
             return content.startsWith("eternia:path/") && owner.startsWith(Owner.Kind.GUILD.name()+":") ? "paths:"+owner : null;
         });
         s.transaction(tx -> {
-            if (tx.find(RANK_GRANTS, "~initialized").isEmpty()) {
-                var byOwner = new HashMap<String,StringJoiner>();
+            // Rebuilt in full whenever the version rises. Version 1 was first built by a release that the live server
+            // then rolled back from; the older build it ran meanwhile recorded rank purchases without indexing them.
+            var marker = tx.find(RANK_GRANTS, "~initialized");
+            if (marker.map(row -> row.number("version")).orElse(0L) < RANK_INDEX_VERSION) {
+                var byOwner = new HashMap<String,LinkedHashSet<String>>();
                 for (var row : tx.scan("grant")) {
                     if (rankContent(row.value("content")))
-                        byOwner.computeIfAbsent(row.value("owner"), ignored -> new StringJoiner("\n")).add(row.key());
+                        byOwner.computeIfAbsent(row.value("owner"), ignored -> new LinkedHashSet<>()).add(row.key());
                 }
-                byOwner.forEach((owner, keys) -> tx.save(RANK_GRANTS, owner, 0, fields("keys", keys)));
-                tx.save(RANK_GRANTS, "~initialized", 0, fields("version", 1));
+                byOwner.forEach((owner, keys) -> {
+                    var index = tx.find(RANK_GRANTS, owner);
+                    index.ifPresent(row -> row.value("keys").lines().filter(k -> !k.isEmpty()).forEach(keys::add));
+                    tx.save(RANK_GRANTS, owner, index.map(TransactionalStore.Row::revision).orElse(0L), fields("keys", String.join("\n", keys)));
+                });
+                tx.save(RANK_GRANTS, "~initialized", marker.map(TransactionalStore.Row::revision).orElse(0L), fields("version", RANK_INDEX_VERSION));
             }
             return null;
         });

@@ -98,6 +98,43 @@ class SupporterRanksTest {
         }
     }
 
+    @Test void aPurchaseTheRankIndexMissedComesBackAfterTheIndexIsRebuilt() {
+        var w = world();
+        var owner = Owner.player(w.player());
+        w.buy("3", "pay-founder");
+        assertTrue(w.ranks().contains("founder"));
+        // An older build recorded the purchase without indexing it, after version 1 of the index was built.
+        w.raw().transaction(tx -> {
+            tx.save("owner_rank_grants", owner.key(), tx.find("owner_rank_grants", owner.key()).orElseThrow().revision(), Map.of("keys", ""));
+            tx.save("owner_rank_grants", "~initialized", tx.find("owner_rank_grants", "~initialized").orElseThrow().revision(), Map.of("version", "1"));
+            return null;
+        });
+        w.s().ranks().syncPaid(w.player());
+        assertFalse(w.ranks().contains("founder"), "the missed purchase makes the login sync take the rank");
+        assertFalse(w.s().ownership().owns(owner, SupporterRanks.titleId("founder")));
+
+        var restarted = new EterniaServices(w.raw(), java.time.Clock.systemUTC(), UUID::randomUUID, RankRewards.load());
+        assertTrue(restarted.ranks().syncPaid(w.player()));
+        assertTrue(restarted.ranks().ranks(w.player()).contains("founder"));
+        assertTrue(restarted.ownership().owns(owner, SupporterRanks.titleId("founder")));
+    }
+
+    @Test void staffCanTraceATebexPurchaseStepByStep() {
+        var w = world();
+        var s = w.s();
+        var owner = Owner.player(w.player());
+        assertTrue(s.commerceIngress().trace("tbx-1").get(0).startsWith("Payment notice: none."));
+        s.commerceIngress().stageVerifiedLine(new CommerceService.VerifiedPurchase("tebex","tbx-1","3","3",1,owner,1,"",null,null));
+        s.commerceIngress().reconcile(10);
+        assertTrue(s.commerceIngress().trace("tbx-1").stream().anyMatch(line -> line.startsWith("Delivery command: not run yet.")));
+        s.commerceIngress().expectConsole("tbx-1","3",w.player(),1,1);
+        assertEquals(1, s.commerceIngress().reconcile(10));
+        var trace = s.commerceIngress().trace("tbx-1");
+        assertTrue(trace.contains("Purchase: DELIVERED for " + owner.key() + "."), trace.toString());
+        assertTrue(trace.contains("  Grant eternia:rank/founder to " + owner.key() + ", active, in the rank index."), trace.toString());
+        assertTrue(trace.contains(owner.key() + ": has an account. Ranks recorded: founder."), trace.toString());
+    }
+
     @Test void aDeliveredPurchaseGivesTheRankAndItsTitleAtOnce() {
         var w = world();
         assertEquals("DELIVERED", w.buy("1", "pay-1").state());

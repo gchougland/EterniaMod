@@ -19,7 +19,7 @@ public final class EterniaAdminCommand extends AbstractCommandCollection {
     public EterniaAdminCommand(){
         super("admin","Eternia administration");setPermissionGroups("hytale:WorldEditor");
         addSubCommand(new CurrencyGrantCommand(CurrencyGrantService.Currency.CROWNS));addSubCommand(new CurrencyGrantCommand(CurrencyGrantService.Currency.COINS));
-        addSubCommand(new Status());addSubCommand(new Reload());addSubCommand(new Inspect());addSubCommand(new Recover());addSubCommand(new Grant());addSubCommand(new EterniaSetupCommand());addSubCommand(new RoadTool());addSubCommand(new WipePlots());addSubCommand(new HubBuildCommand("hytale:WorldEditor"));addSubCommand(new TownCommand());addSubCommand(new TerraformCommand());
+        addSubCommand(new Status());addSubCommand(new Purchase());addSubCommand(new Reload());addSubCommand(new Inspect());addSubCommand(new Recover());addSubCommand(new Grant());addSubCommand(new EterniaSetupCommand());addSubCommand(new RoadTool());addSubCommand(new WipePlots());addSubCommand(new HubBuildCommand("hytale:WorldEditor"));addSubCommand(new TownCommand());addSubCommand(new TerraformCommand());
         com.hexvane.eterniamod.moderation.ModerationCommands.addTo(this);
         addSubCommand(new com.hexvane.eterniamod.stats.StatsAdminCommand());
         addSubCommand(new com.hexvane.eterniamod.production.StationAdminCommand());
@@ -64,6 +64,21 @@ public final class EterniaAdminCommand extends AbstractCommandCollection {
         protected void executeSync(CommandContext context){var p=EterniaModPlugin.get();
             context.sendMessage(Message.raw("Eternia · "+(p.getRuntimeConfig().local()?"local":"production")+" · "+p.getInfrastructure().worlds().size()+" configured worlds · "+p.getBuildingCatalog().asMap().size()+" houses · "+p.getPropCatalog().asMap().size()+" props"));
             for(var op:p.getServices().journal().unfinished())context.sendMessage(Message.raw(op.id()+" · "+op.kind()+" · "+op.state()+" · "+op.owner().key()));
+        }
+    }
+    /** Shows what happened to one Tebex transaction. Storage work runs on the content grant worker, never the calling thread. */
+    private static final class Purchase extends AbstractAsyncCommand {
+        final RequiredArg<String> transaction=withRequiredArg("transaction","Tebex transaction ID, such as tbx-...",ArgTypes.STRING);
+        Purchase(){super("purchase","Show what happened to a Tebex purchase");}
+        @Override protected CompletableFuture<Void> executeAsync(CommandContext context){
+            var services=EterniaModPlugin.get().getServices();String id=transaction.get(context).trim();
+            try{
+                CompletableFuture.supplyAsync(()->services.commerceIngress().trace(id),AdminContentGrants.WORKER.get()).whenComplete((lines,error)->{
+                    if(error==null){context.sendMessage(Message.raw("Tebex "+id+":"));lines.forEach(line->context.sendMessage(Message.raw(line)));}
+                    else context.sendMessage(Message.raw("Could not read that purchase: "+(error instanceof CompletionException&&error.getCause()!=null?error.getCause():error).getMessage()));
+                });
+            }catch(RejectedExecutionException busy){context.sendMessage(Message.raw("Storage is busy. Try again in a moment."));}
+            return CompletableFuture.completedFuture(null);
         }
     }
     private static final class Reload extends CommandBase {
