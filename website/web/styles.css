@@ -185,10 +185,5 @@ a.pass-banner:hover .banner-cta{background:linear-gradient(#f0d394,#cbae6d)}
 @media (max-width:900px){.rank-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.rank-grid{grid-template-columns:1fr}}
 
-.player-tools{margin:24px 0}
-.player-tools a{display:block;color:inherit;text-decoration:none}
-.player-tools a:is(:hover,:focus-visible){border-color:var(--et-accent)}
-.player-tools h2{margin:0;color:var(--et-primary)}
-.player-tools p{margin-bottom:0}
 .realm-rules{max-width:70ch;padding-left:1.6em}
 .realm-rules li{padding:.4em 0 .4em .35em}

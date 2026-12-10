@@ -1,4 +1,3 @@
-import {mountPlayersOnline} from './players-online.js';
 import {api,el,link,identityBar,notice} from './api.js';
 import {treasury} from './treasury.js?v=2';
 import {seasons} from './seasons.js';
@@ -12,22 +11,9 @@ const state=publicPage?null:await session;
 view.replaceChildren();
 function heading(kicker,title,description){view.append(el('div',kicker,'eyebrow'),el('h1',title));if(description)view.append(el('p',description,'muted'));}
 function card(title,text){const c=el('article',undefined,'card');c.append(el('h3',title),el('p',text));return c;}
-if(path==='/'){
- if(['#discover','#chapters'].includes(location.hash)){
-  location.replace('/about'+location.hash);
- }else{
-  document.title='Player home | Eternia';
-  view.innerHTML=`<h1>Player home</h1>
-   <p class="realm-online"><span class="online-dot" aria-hidden="true"></span><span data-online-text></span></p>
-   <div class="grid player-tools">
-    <a class="card" href="/owned"><h2>Your collection</h2><p>Browse your houses, pets, outfits and titles.</p></a>
-    <a class="card" href="/seasons"><h2>Season passes</h2><p>Check your progress and explore the rewards.</p></a>
-   </div>
-   <div class="actions"><a class="button" href="/account">Your account</a><a class="button" href="/store">Visit the store</a></div>`;
-  mountPlayersOnline(view.querySelector('.realm-online'));
- }
-}else if(path==='/about'){
- document.title='About Eternia';
+if(path==='/about'){
+ location.replace('/'+location.hash);
+}else if(path==='/'){
  const {landing}=await import('./landing.js');
  landing(view);
  if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
