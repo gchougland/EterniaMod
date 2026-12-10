@@ -9,7 +9,7 @@ await fs.mkdir(out,{recursive:true});
 try {
  for(const width of [1440,390]){
   const page=await browser.newPage({viewport:{width,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(base+"/about");await page.locator('.guild-story').waitFor();
+  await page.goto(base);await page.locator('.guild-story').waitFor();
   const scrub=async progress=>{await page.locator('.guild-story').evaluate((el,p)=>{const r=el.getBoundingClientRect();scrollTo(0,scrollY+r.top+(r.height-innerHeight)*p);},progress);};
   await scrub(.05);await page.locator('.guild-story[data-ready=true]').waitFor();
   for(const [progress,min,max]of [[.05,1,4],[.5,22,25],[1,46,47]]){
@@ -23,7 +23,7 @@ try {
   assert.deepEqual(errors,[]);await page.close();
  }
  const reduced=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});const requests=[];reduced.on('request',r=>requests.push(r.url()));
- await reduced.goto(base+"/about");await reduced.locator('.guild-story').scrollIntoViewIfNeeded();await reduced.waitForFunction(()=>document.querySelector('.build-poster').complete);
+ await reduced.goto(base);await reduced.locator('.guild-story').scrollIntoViewIfNeeded();await reduced.waitForFunction(()=>document.querySelector('.build-poster').complete);
  assert.equal(await reduced.locator('.guild-sticky').evaluate(el=>getComputedStyle(el).position),'relative');
  assert.equal(await reduced.locator('canvas').isVisible(),false);
  assert.equal(requests.filter(u=>/guild-build\/\d+\.webp/.test(u)&&!u.endsWith('/47.webp')).length,0);
