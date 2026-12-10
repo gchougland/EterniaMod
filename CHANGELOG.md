@@ -3,68 +3,52 @@
 ## [1.2.6] - 12/10/2026
 
 - Eternia now runs on Hytale Update 8.
-
 - Press T to open the chat and J to open your Journal. You can change both keys in Controls.
 
-- The website home page shows the Eternia welcome page again. Realm rules are linked at the bottom of every page.
+### Housing worlds and land
 
 - A new kind of housing world: rolling meadows full of wildflowers, crossed by winding rivers, with snowy mountains, gentle sandy beaches and blue seas. Homes can only be built on the meadows, so most hexagons need little or no reshaping.
-
-- Guild land in adventure worlds starts with 7 free hexagons, so a guild can claim a full ring before spending any Coins. Each guild can still hold one patch of land per adventure world.
-
-- Founders get the new Founders Cape and Founders Crown to wear from their Wardrobe. Founders who already have the rank receive them the next time they log in.
-
-- Production stations keep filling while you are away, a little slower than when you are online, until they are full. When you come back, a notice tells you what they made.
-
-- Confirming a production hexagon purchase keeps your chosen hexagon and price while the map refreshes.
-
-- If you need more Crowns for a hexagon, the claim map shows the price and how many Crowns you or your guild have.
-
-- Grass paint reaches dirt beneath wildflowers and ferns and keeps the plants in place.
-
-- Flower beds and herb planters use the ground beneath them. Trees and bookshelves have updated pictures in Collection.
-
-- Newly placed glowing potion lamps stay in place when switched on or off.
-
-- The Anchor’s Slumber no longer places a grass border. Open ground around houses can be painted where the house has left the land untouched.
-
-- Use Smooth terrain in Materials to soften bumps and fill dips on your plot.
-
-- Use /e land friends to let a friend claim an adjacent adventure hexagon.
-
-- Adventure worlds remember your health separately from the Hub and housing worlds.
-
-- Log cabins have four new free finishes for bricks, planks, beams and roofs.
-
-- The Eternia banner logo faces the right way on both sides.
-
-- Hang the Eternia banner flat against a wall.
-
-- Aim the packaging wand at the wall axes themselves to pack them up.
-
-- Use the Cut Stone palette to paint your ground or preview a masonry finish on your log cabin.
-
-- House placement problems appear in red inside the placement menu.
-
-- Filter Materials by ground paint, house palettes, or brushes and tools.
-
-- The town crier sends a clickable Discord invitation in chat.
-
-- Searching Decorations also finds individual pieces inside furniture and tree sets.
-
-- House palettes show the block they apply.
-
-- The mailbox, market stall and other shortcut decorations show their block icons in Collection.
-
-- Pinned quests and their page number sit above the weapon ability controls.
-
 - Use /home to return to your plot in any world that allows housing.
-
+- Guild land in adventure worlds starts with 7 free hexagons, so a guild can claim a full ring before spending any Coins. Each guild can still hold one patch of land per adventure world.
+- Use /e land friends to let a friend claim an adjacent adventure hexagon.
+- If you need more Crowns for a hexagon, the claim map shows the price and how many Crowns you or your guild have.
 - The Decline button on the claim map now matches the other purchase controls.
 
-### Crown Store
+### Housing and decorating
+
+- Use Smooth terrain in Materials to soften bumps and fill dips on your plot.
+- Use the Cut Stone palette to paint your ground or preview a masonry finish on your log cabin.
+- Log cabins have four new free finishes for bricks, planks, beams and roofs.
+- Filter Materials by ground paint, house palettes, or brushes and tools.
+- House palettes show the block they apply.
+- Grass paint reaches dirt beneath wildflowers and ferns and keeps the plants in place.
+- The Anchor’s Slumber no longer places a grass border. Open ground around houses can be painted where the house has left the land untouched.
+- House placement problems appear in red inside the placement menu.
+- Searching Decorations also finds individual pieces inside furniture and tree sets.
+- Flower beds and herb planters use the ground beneath them.
+- Newly placed glowing potion lamps stay in place when switched on or off.
+- Hang the Eternia banner flat against a wall.
+- The Eternia banner logo faces the right way on both sides.
+- Aim the packaging wand at the wall axes themselves to pack them up.
+
+### Production stations
+
+- Production stations keep filling while you are away, a little slower than when you are online, until they are full. When you come back, a notice tells you what they made.
+- Confirming a production hexagon purchase keeps your chosen hexagon and price while the map refreshes.
+
+### Crown Store, ranks and collections
 
 - Three new houses are available. Nightshade Manor costs 500 Crowns. Kweebec House and The Anchor's Slumber cost 1,000 Crowns each.
+- Founders get the new Founders Cape and Founders Crown to wear from their Wardrobe. Founders who already have the rank receive them the next time they log in.
+- Trees and bookshelves have updated pictures in Collection.
+- The mailbox, market stall and other shortcut decorations show their block icons in Collection.
+
+### Around Eternia
+
+- Adventure worlds remember your health separately from the Hub and housing worlds.
+- Pinned quests and their page number sit above the weapon ability controls.
+- The town crier sends a clickable Discord invitation in chat.
+- The website home page shows the Eternia welcome page again. Realm rules are linked at the bottom of every page.
 
 ## [1.2.5] - 12/8/2026
 
