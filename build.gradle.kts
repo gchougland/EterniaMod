@@ -47,8 +47,8 @@ tasks.named<Jar>("jar") {
     exclude("**/*.ingame-edit")
 }
 
-// Update 8 is on the pre-release patchline until it ships; set back to "release" once it does (or pass -PgameChannel=release).
-val gameChannel = providers.gradleProperty("gameChannel").getOrElse("pre-release")
+// The game patchline to build and run against; pass -PgameChannel=pre-release to test against a pre-release.
+val gameChannel = providers.gradleProperty("gameChannel").getOrElse("release")
 val gameInstall: String? = providers.environmentVariable("APPDATA").map { "$it/Hytale/install/$gameChannel/package/game/latest" }.orNull
 
 val atlasVanilla = providers.gradleProperty("atlasAssets").orElse(providers.provider { gameInstall?.let { "$it/Assets.zip" } })
