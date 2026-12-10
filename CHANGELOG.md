@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.2.6] - Unreleased
+## [1.2.6] - 12/10/2026
 
 - Eternia now runs on Hytale Update 8.
 
