@@ -3,6 +3,7 @@
 ## [1.2.7] - Unreleased
 
 - A rank bought while the server was restarting for Update 8 now shows up, with its title, the next time you log in.
+- Packing a house or a plot with decorations works again. Since Update 8 it stopped with an error and left everything in place.
 
 ## [1.2.6] - 12/10/2026
 

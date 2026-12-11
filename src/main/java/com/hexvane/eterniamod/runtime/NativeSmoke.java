@@ -987,7 +987,7 @@ public final class NativeSmoke {
         plugin.getServices().housing().updateBuildingPresent(property,true);NativePlacementTransactions.complete(plugin,placed.operation());
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_SMOKE_STAGE: house committed");
         var customization=com.hexvane.eterniamod.customization.CustomizationBootstrap.service();
-        var palette=customization.palette(world,property,actor,customization.catalog().palettes().getFirst());
+        var palette=customization.palette(world,property,actor,customization.catalog().palettes().stream().filter(p->p.id().equals("cut_stone")).findFirst().orElseThrow());
         customization.confirm(world,palette);
         var customized=plugin.getServices().provenance().find(placed.instanceId()).orElseThrow();
         if(!"cut_stone".equals(customized.nativeData().get("palette"))||!customized.owner().equals(owner)||!customized.sourceReference().equals("unlock:eternia:house/log_cabin"))throw new IllegalStateException("Palette did not retain original house custody and source");

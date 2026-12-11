@@ -90,6 +90,7 @@ public final class NativeDecorativeEntities {
         holder.tryRemoveComponent(DynamicLight.getComponentType()); // recomputed from the item asset
         holder.tryRemoveComponent(SnapshotBuffer.getComponentType()); // latency history is rebuilt by SnapshotSystems.Add
         holder.tryRemoveComponent(EntityTrackerSystems.Visible.getComponentType()); // per-client visibility, rebuilt by tracker
+        holder.tryRemoveComponent(EntityTrackerSystems.VisibilitySlot.getComponentType()); // visibility grid slot (Update 8), re-added for every networked entity
         holder.tryRemoveComponent(Dirty.getComponentType()); // save bookkeeping rebuilt by native EnsureUUID
         NativeSnapshotStore.assertLossless(holder,EntityStore.REGISTRY);
         validateDocument(EntityStore.REGISTRY.serialize(holder),true);
