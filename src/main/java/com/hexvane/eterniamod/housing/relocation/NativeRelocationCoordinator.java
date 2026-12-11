@@ -861,6 +861,7 @@ public final class NativeRelocationCoordinator {
             HexRelocation.requireInside(edits, mask, bounds.minX(), bounds.minZ());
             var store = snapshots();
             loadPlotSections(world, destination.bounds(), bounds);
+            clearOfPlayers(world, bounds, mask);
             var read = com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, () -> {
                 var ground = store.readGround(world, bounds, mask, true);
                 excludeProtected(world, bounds, edits);
@@ -871,6 +872,18 @@ public final class NativeRelocationCoordinator {
             throw new UncheckedIOException(failure);
         }
     }
+
+    /** Worker. Moves players off the land and waits for the moves to land, a few rounds at most; the read still refuses anyone left. */
+    private static void clearOfPlayers(World world, NativeSnapshotStore.Bounds bounds, ColumnMask mask) {
+        for (int round = 0; round < CLEAR_ROUNDS; round++) {
+            int moved = com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, () -> StepAside.movePlayers(world, bounds, mask));
+            if (moved == 0) return;
+            try { Thread.sleep(CLEAR_WAIT_MS); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); return; }
+        }
+    }
+
+    private static final int CLEAR_ROUNDS = 6, CLEAR_WAIT_MS = 250;
 
     public static final class GroundChanged extends IllegalStateException {
         final NativeSnapshotStore.GroundCapture ground;
