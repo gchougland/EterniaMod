@@ -65,6 +65,12 @@ public final class HexMapOverlayService implements AutoCloseable {
     public static final int MAX_TILES_PER_PLAYER_PER_TICK = 12;
     public static final long MAX_TICK_BUDGET_NS = 6_000_000L;
     public static final int MAX_SORTED_CANDIDATES = 96;
+    /**
+     * A painted tile is sent once more this long after it was painted, then every {@link #RESEND_MS}. The engine can
+     * send its plain copy of a tile after ours without the cached image changing (a reload served from its cache), and
+     * nothing tells us when it does; resending heals that within seconds.
+     */
+    public static final long CONFIRM_MS = 3_000L, RESEND_MS = 30_000L;
     private static final int MAX_STREET_TILES = 4096;
 
     private final EterniaModPlugin plugin;
@@ -383,7 +389,10 @@ public final class HexMapOverlayService implements AutoCloseable {
     }
 
     /** {@code image} is null when the tile has nothing to draw (the plain tile is on the client). */
-    private record CachedTile(int baseIdentity, long stamp, int viewerKey, MapImage image) {}
+    private record CachedTile(MapImage base, long stamp, int viewerKey, MapImage image, long sentAt, boolean confirmed) {
+        /** When this painted tile should be sent again, or {@link Long#MAX_VALUE} for a tile with nothing drawn. */
+        long resendAt() { return image == null ? Long.MAX_VALUE : sentAt + (confirmed ? RESEND_MS : CONFIRM_MS); }
+    }
 
     private void updatePlayer(World world, WorldState state, PlayerRef playerRef) {
         Ref<EntityStore> ref = playerRef.getReference();
@@ -426,17 +435,23 @@ public final class HexMapOverlayService implements AutoCloseable {
         long[] queue = nearest(loaded, state.candidates, ChunkUtil.chunkCoordinate((int) Math.floor(position.x)), ChunkUtil.chunkCoordinate((int) Math.floor(position.z)));
         // Resume after the last inspected tile so a stationary viewer eventually sees every claim.
         int inspected = 0;
+        long now = System.currentTimeMillis();
         while (inspected < Math.min(queue.length, MAX_SORTED_CANDIDATES) && send.size() < MAX_TILES_PER_PLAYER_PER_TICK) {
             long index = queue[Math.floorMod(ps.candidateOffset + inspected++, queue.length)];
             int cx = ChunkUtil.xOfChunkIndex(index), cz = ChunkUtil.zOfChunkIndex(index);
             MapImage base = maps.getImageIfInMemory(cx, cz);
             if (base == null || !HexMapPixels.hasPixelData(base)) continue;
-            int baseIdentity = System.identityHashCode(base);
             long stamp = state.stamps.stamp(cx, cz);
             CachedTile cached = ps.tiles.get(index);
-            if (cached != null && cached.baseIdentity == baseIdentity && cached.stamp == stamp && cached.viewerKey == viewerKey) continue;
+            if (cached != null && cached.base == base && cached.stamp == stamp && cached.viewerKey == viewerKey) {
+                if (now < cached.resendAt()) continue;
+                ps.tiles.put(index, new CachedTile(base, stamp, viewerKey, cached.image, now, true));
+                send.add(new MapChunk(cx, cz, cached.image));
+                count(0, 1, 0);
+                continue;
+            }
             MapImage painted = paintTile(state, base, cx, cz, stamp, viewer);
-            ps.tiles.put(index, new CachedTile(baseIdentity, stamp, viewerKey, painted));
+            ps.tiles.put(index, new CachedTile(base, stamp, viewerKey, painted, now, false));
             if (painted != null) {
                 ps.painted.add(index);
                 send.add(new MapChunk(cx, cz, painted));
