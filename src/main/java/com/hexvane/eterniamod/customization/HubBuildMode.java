@@ -88,7 +88,8 @@ public final class HubBuildMode {
     public static boolean canEdit(EterniaModPlugin plugin, UUID player, World world, int x, int z, boolean breaking) {
         if (!enabled(plugin, player, world)) return false;
         var cell = new PlotRect(x, z, 1, 1);
-        if (plugin.getInfrastructure().structureRoads(world.getName()).stream().anyMatch(r -> r.contains(x, z))
+        // Admins may reshape finished roads by hand; roads still being written stay locked for everyone.
+        if (!SetupAccess.allowed(player) && plugin.getInfrastructure().structureRoads(world.getName()).stream().anyMatch(r -> r.contains(x, z))
                 || com.hexvane.eterniamod.setup.paving.RoadPaving.protectedColumn(world.getName(), x, z)
                 || com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingColumn(world.getName(), x, z)
                 || ManagedHubServices.intersectsManaged(world.getName(), cell)) return false;

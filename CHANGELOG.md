@@ -6,6 +6,7 @@
 - Packing a house or a plot with decorations works again. Since Update 8 it stopped with an error and left everything in place.
 - Plot outlines on the world map are drawn all the way round again, instead of only on some patches.
 - Setting down a packed home while standing on the land now moves you to the edge, instead of asking you to step off and try again.
+- Admins with building turned on can now edit town roads by hand.
 
 ## [1.2.6] - 12/10/2026
 
