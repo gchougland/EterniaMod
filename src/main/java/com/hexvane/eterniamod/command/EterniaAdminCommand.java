@@ -19,7 +19,7 @@ public final class EterniaAdminCommand extends AbstractCommandCollection {
     public EterniaAdminCommand(){
         super("admin","Eternia administration");setPermissionGroups("hytale:WorldEditor");
         addSubCommand(new CurrencyGrantCommand(CurrencyGrantService.Currency.CROWNS));addSubCommand(new CurrencyGrantCommand(CurrencyGrantService.Currency.COINS));
-        addSubCommand(new Status());addSubCommand(new Purchase());addSubCommand(new Reload());addSubCommand(new Inspect());addSubCommand(new Recover());addSubCommand(new Grant());addSubCommand(new EterniaSetupCommand());addSubCommand(new RoadTool());addSubCommand(new WipePlots());addSubCommand(new HubBuildCommand("hytale:WorldEditor"));addSubCommand(new TownCommand());addSubCommand(new TerraformCommand());
+        addSubCommand(new Status());addSubCommand(new Purchase());addSubCommand(new Reload());addSubCommand(new Inspect());addSubCommand(new Recover());addSubCommand(new Grant());addSubCommand(new EterniaSetupCommand());addSubCommand(new RoadTool());addSubCommand(new MapTrace());addSubCommand(new WipePlots());addSubCommand(new HubBuildCommand("hytale:WorldEditor"));addSubCommand(new TownCommand());addSubCommand(new TerraformCommand());
         com.hexvane.eterniamod.moderation.ModerationCommands.addTo(this);
         addSubCommand(new com.hexvane.eterniamod.stats.StatsAdminCommand());
         addSubCommand(new com.hexvane.eterniamod.production.StationAdminCommand());
@@ -41,6 +41,14 @@ public final class EterniaAdminCommand extends AbstractCommandCollection {
     private static final class Catalog extends AbstractPlayerCommand {
         Catalog(){super("catalog","Choose which houses and decorations are free at the start and which are sold for Crowns");setPermissionGroups("hytale:WorldEditor");}
         @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world){CatalogManagerPage.open(ref,store,player);}
+    }
+    /** Writes what the plot map overlay does for this player to the server log for a few minutes. */
+    private static final class MapTrace extends AbstractPlayerCommand {
+        MapTrace(){super("maptrace","Log what the plot outlines on your map are doing, for 3 minutes");setPermissionGroups("hytale:WorldEditor");}
+        @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world){
+            boolean on=com.hexvane.eterniamod.hexmap.HexMapOverlayService.toggleTrace(player.getUuid());
+            context.sendMessage(Message.raw(on?"Map trace is on for 3 minutes. Open your map, wait for the outlines to go wrong, then send the server log lines that start with Map trace.":"Map trace is off."));
+        }
     }
     private static final class RoadTool extends AbstractPlayerCommand {
         RoadTool(){super("roadtool","Get the held spline Road Designer");setPermissionGroups("hytale:WorldEditor");}
