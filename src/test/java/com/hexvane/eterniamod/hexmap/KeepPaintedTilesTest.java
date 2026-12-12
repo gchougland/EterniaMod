@@ -31,19 +31,26 @@ class KeepPaintedTilesTest {
     }
 
     @Test
-    void aNewlyRenderedTileGoesThroughAndIsRepaintedNextPass() {
-        MapImage base = tile(0x336633FF), painted = tile(0xFFFFFFFF), rerendered = tile(0x446644FF);
+    void aRedrawnTileKeepsTheOutlinedCopyAndIsRepaintedLater() {
+        MapImage base = tile(0x336633FF), painted = tile(0xFFFFFFFF), redrawn = tile(0x446644FF);
         long index = ChunkUtil.indexChunk(2, 3);
         var ps = new HexMapOverlayService.PlayerState("w");
         ps.show(index, base, painted);
-        MapChunk[] chunks = {new MapChunk(2, 3, rerendered)};
+        MapChunk[] chunks = {new MapChunk(2, 3, redrawn)};
         ps.intercept(chunks);
-        assertSame(rerendered, chunks[0].image);
+        assertSame(painted, chunks[0].image);
         assertArrayEquals(new long[] {index}, ps.takeDirty());
-        // Forgotten until repainted: a later copy of the old image is not swapped.
-        MapChunk[] again = {new MapChunk(2, 3, base)};
+        // Until it is repainted, every copy the engine sends keeps the outline.
+        MapChunk[] again = {new MapChunk(2, 3, redrawn)};
         ps.intercept(again);
-        assertSame(base, again[0].image);
+        assertSame(painted, again[0].image);
+        // Repainted on the new ground: that copy is what is kept from now on.
+        MapImage repainted = tile(0xEEEEEEFF);
+        ps.show(index, redrawn, repainted);
+        MapChunk[] later = {new MapChunk(2, 3, redrawn)};
+        ps.intercept(later);
+        assertSame(repainted, later[0].image);
+        assertEquals(0, ps.takeDirty().length);
     }
 
     @Test

@@ -62,7 +62,7 @@ import java.util.logging.Logger;
 public final class HexMapOverlayService implements AutoCloseable {
     private static final Logger LOG = Logger.getLogger(HexMapOverlayService.class.getName());
     public static final long TICK_MS = 750L;
-    public static final int MAX_TILES_PER_PLAYER_PER_TICK = 12;
+    public static final int MAX_TILES_PER_PLAYER_PER_TICK = 24;
     public static final long MAX_TICK_BUDGET_NS = 6_000_000L;
     public static final int MAX_SORTED_CANDIDATES = 96;
     /**
@@ -397,6 +397,8 @@ public final class HexMapOverlayService implements AutoCloseable {
             .whenComplete((ok, failure) -> { if (failure != null) { LOG.log(Level.FINE, "Map label names did not load", failure); world.execute(() -> state.askedNames.removeAll(ids)); } });
     }
 
+    private synchronized double takeWorstPassMs() { double ms = worstPassNanos / 1e6; worstPassNanos = 0; return ms; }
+
     private synchronized void record(long start) { worstPassNanos = Math.max(worstPassNanos, System.nanoTime() - start); }
 
     /** Map tiles under any plot, and under street cells (capped), as chunk indices. */
@@ -469,16 +471,20 @@ public final class HexMapOverlayService implements AutoCloseable {
                     Shown s = shown.get(index);
                     if (s == null) { if (chunk.image == null) trace.unloads.incrementAndGet(); else trace.plainUnknown.incrementAndGet(); continue; }
                     if (chunk.image == s.painted) continue;
-                    MapChunk swap = chunk.image != null && chunk.image == s.base ? new MapChunk(chunk.chunkX, chunk.chunkZ, s.painted) : null;
-                    long grows = swap == null ? 0 : swap.computeSize() - chunk.computeSize();
-                    if (swap != null && size + grows <= com.hypixel.hytale.server.core.universe.world.WorldMapTracker.MAX_FRAME) {
+                    if (chunk.image == null) { shown.remove(index); dirty.remove(index); trace.unloads.incrementAndGet(); continue; }
+                    // A redrawn tile keeps showing our outlined copy (its ground a moment old) until it is repainted.
+                    boolean redrawn = chunk.image != s.base;
+                    MapChunk swap = new MapChunk(chunk.chunkX, chunk.chunkZ, s.painted);
+                    long grows = swap.computeSize() - chunk.computeSize();
+                    if (size + grows <= com.hypixel.hytale.server.core.universe.world.WorldMapTracker.MAX_FRAME) {
                         chunks[i] = swap;
                         size += grows;
-                        trace.swapped.incrementAndGet();
+                        if (redrawn) { dirty.add(index); trace.rerendered.incrementAndGet(); }
+                        else trace.swapped.incrementAndGet();
                     } else {
                         shown.remove(index);
-                        if (chunk.image != null) { dirty.add(index); if (swap != null) trace.tooBig.incrementAndGet(); else trace.rerendered.incrementAndGet(); }
-                        else trace.unloads.incrementAndGet();
+                        dirty.add(index);
+                        trace.tooBig.incrementAndGet();
                     }
                 }
             }
@@ -512,11 +518,14 @@ public final class HexMapOverlayService implements AutoCloseable {
         UUID id = playerRef.getUuid();
         PlayerState ps = players.compute(id, (k, old) -> old == null || !old.world.equals(world.getName()) ? new PlayerState(world.getName()) : old);
 
-        LongSet loaded = MapTilesOnClient.of(playerRef, state.candidates, ps.painted, ps.tiles.keySet());
+        LongSet tracked = MapTilesOnClient.tracked(playerRef, state.candidates, ps.painted, ps.tiles.keySet());
+        var tracker = playerRef.getWorldMapTracker();
+        LongSet loaded = tracker == null ? tracked : MapTilesOnClient.withoutPending(new LongOpenHashSet(tracked), tracker::isImageRequested);
         // Tiles the client dropped: forget them, the engine sends the plain tile again when it reloads one.
         ps.tiles.keySet().removeIf(index -> !loaded.contains(index));
         ps.painted.removeIf(index -> !loaded.contains(index));
-        ps.forgetShownExcept(loaded);
+        // A tile being redrawn is still on the client with our copy: keep it so the redraw is swapped too.
+        ps.forgetShownExcept(tracked);
 
         HexLandView.Viewer viewer = HexViewers.viewer(id);
         int viewerKey = Objects.hash(viewer.player(), viewer.guild(), state.labelVersion);
@@ -544,15 +553,7 @@ public final class HexMapOverlayService implements AutoCloseable {
             ps.candidateOffset = 0;
             ps.lastViewerKey = viewerKey;
         }
-        // Tiles the engine just replaced with a new plain image: repaint those first.
         long now = System.currentTimeMillis();
-        for (long index : ps.takeDirty()) {
-            if (!loaded.contains(index) || !state.candidates.contains(index)) continue;
-            if (send.size() >= MAX_TILES_PER_PLAYER_PER_TICK) { ps.redo(index); continue; }
-            ps.tiles.remove(index);
-            ps.trace.dirtyRepaints++;
-            sendTile(state, ps, maps, index, viewerKey, viewer, now, send);
-        }
         long[] queue = nearest(loaded, state.candidates, ChunkUtil.chunkCoordinate((int) Math.floor(position.x)), ChunkUtil.chunkCoordinate((int) Math.floor(position.z)));
         // Resume after the last inspected tile so a stationary viewer eventually sees every claim.
         int inspected = 0;
@@ -561,6 +562,13 @@ public final class HexMapOverlayService implements AutoCloseable {
             sendTile(state, ps, maps, index, viewerKey, viewer, now, send);
         }
         ps.candidateOffset = queue.length == 0 ? 0 : (ps.candidateOffset + inspected) % queue.length;
+        // Tiles the engine redrew still show our older outlined copy: bring their ground up to date with what is left.
+        for (long index : ps.takeDirty()) {
+            if (!tracked.contains(index) || !state.candidates.contains(index)) continue;
+            if (!loaded.contains(index) || send.size() >= MAX_TILES_PER_PLAYER_PER_TICK) { ps.redo(index); continue; }
+            ps.trace.dirtyRepaints++;
+            sendTile(state, ps, maps, index, viewerKey, viewer, now, send);
+        }
         if (!send.isEmpty()) playerRef.getPacketHandler().writeNoCache(new UpdateWorldMap(send.toArray(MapChunk[]::new), null, null));
         if (traced(id)) {
             Trace t = ps.trace;
@@ -573,13 +581,13 @@ public final class HexMapOverlayService implements AutoCloseable {
                 int shown;
                 synchronized (ps.shown) { shown = ps.shown.size(); }
                 plugin.getLogger().atInfo().log(
-                    "Map trace %s in %s (%s, area %s, scale %s): passes %d, view changes %d, candidates %d, on client %d, queue %d, inspected %d, shown %d | ours: painted %d, resent %d, plain for gone plots %d, plain for empty tiles %d, no image %d, repainted after engine %d | engine: clears %d, swapped %d, new renders %d, too big %d, unloads %d, plain on tiles we never painted %d",
+                    "Map trace %s in %s (%s, area %s, scale %s): passes %d, view changes %d, candidates %d, on client %d, queue %d, inspected %d, shown %d | ours: painted %d, resent %d, plain for gone plots %d, plain for empty tiles %d, no image %d, repainted after engine %d | engine: clears %d, swapped %d, new renders %d, too big %d, unloads %d, plain on tiles we never painted %d | slowest pass %.1f ms",
                     playerRef.getUsername(), world.getName(), generator == null ? "none" : generator.getClass().getSimpleName(),
                     settings.getWorldMapArea() != null, settings.getImageScale(),
                     t.passes, state.viewChanges, t.lastCandidates, t.lastLoaded, t.lastQueue, t.inspected, shown,
                     t.painted, t.resent, t.restoredStale, t.restoredEmpty, t.noImage, t.dirtyRepaints,
                     t.clears.getAndSet(0), t.swapped.getAndSet(0), t.rerendered.getAndSet(0), t.tooBig.getAndSet(0),
-                    t.unloads.getAndSet(0), t.plainUnknown.getAndSet(0));
+                    t.unloads.getAndSet(0), t.plainUnknown.getAndSet(0), takeWorstPassMs());
                 t.passes = 0; t.inspected = 0; t.painted = 0; t.resent = 0; t.restoredStale = 0; t.restoredEmpty = 0; t.noImage = 0; t.dirtyRepaints = 0;
                 state.viewChanges = 0;
             }

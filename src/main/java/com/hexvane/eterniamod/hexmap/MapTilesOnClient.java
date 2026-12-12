@@ -23,13 +23,21 @@ final class MapTilesOnClient {
     /** The chunk indices among {@code sets} whose tiles are on the player's client (empty when unknown). Any thread. */
     @Nonnull
     static LongSet of(@Nonnull PlayerRef player, @Nonnull LongSet... sets) {
+        WorldMapTracker tracker = player.getWorldMapTracker();
+        LongSet tracked = tracked(player, sets);
+        return tracker == null ? tracked : withoutPending(tracked, tracker::isImageRequested);
+    }
+
+    /** Like {@link #of}, but also the tiles the tracker is still waiting to send (a redraw in progress). Any thread. */
+    @Nonnull
+    static LongSet tracked(@Nonnull PlayerRef player, @Nonnull LongSet... sets) {
         LongSet tracked = new LongOpenHashSet();
         WorldMapTracker tracker = player.getWorldMapTracker();
         if (tracker == null) return tracked;
         LongSet candidates = new LongOpenHashSet();
         for (LongSet set : sets) candidates.addAll(set);
         if (!candidates.isEmpty()) tracker.addTrackedCandidates(candidates, tracked);
-        return withoutPending(tracked, tracker::isImageRequested);
+        return tracked;
     }
 
     /** Removes the tiles the tracker is still waiting to send; returns {@code tracked}. */
