@@ -77,6 +77,7 @@ public final class HexMapOverlayService implements AutoCloseable {
     private final Map<String, WorldState> worlds = new ConcurrentHashMap<>();
     private final Map<UUID, PlayerState> players = new ConcurrentHashMap<>();
     private final Runnable stopListening;
+    private volatile com.hypixel.hytale.server.core.io.adapter.PacketFilter mapFilter;
     private volatile ScheduledFuture<?> task;
     private volatile boolean closed;
 
@@ -93,6 +94,8 @@ public final class HexMapOverlayService implements AutoCloseable {
     }
 
     public void start() {
+        mapFilter = com.hypixel.hytale.server.core.io.adapter.PacketAdapters.registerOutbound(
+            (com.hypixel.hytale.server.core.io.adapter.PlayerPacketFilter) this::keepPainted);
         task = com.hexvane.eterniamod.runtime.PluginTasks.scheduleAtFixedRate(this::schedule, TICK_MS, TICK_MS, TimeUnit.MILLISECONDS);
     }
 
@@ -101,6 +104,8 @@ public final class HexMapOverlayService implements AutoCloseable {
         closed = true;
         ScheduledFuture<?> running = task;
         if (running != null) running.cancel(false);
+        var filter = mapFilter;
+        if (filter != null) { mapFilter = null; com.hypixel.hytale.server.core.io.adapter.PacketAdapters.deregisterOutbound(filter); }
         stopListening.run();
         worlds.clear();
         players.clear();
@@ -109,6 +114,18 @@ public final class HexMapOverlayService implements AutoCloseable {
     public synchronized Stats stats() { return new Stats(tilesPainted, tilesSent, tilesRestored, worstPassNanos); }
 
     public void forgetPlayer(UUID player) { players.remove(player); }
+
+    /**
+     * Runs on whatever thread sends a map update (the engine's map thread for its own tiles). When the engine sends a
+     * tile this player sees painted, its plain copy would replace ours on the client: the same cached image is swapped
+     * for our painted one here, and a newly rendered image is let through and marked for a repaint on the next pass.
+     */
+    private boolean keepPainted(PlayerRef viewer, com.hypixel.hytale.protocol.Packet packet) {
+        if (!(packet instanceof UpdateWorldMap update) || update.chunks == null || viewer == null) return false;
+        PlayerState ps = players.get(viewer.getUuid());
+        if (ps != null) ps.intercept(update.chunks);
+        return false;
+    }
 
     private void schedule() {
         if (closed) return;
@@ -378,15 +395,62 @@ public final class HexMapOverlayService implements AutoCloseable {
 
     // ---- per player -------------------------------------------------------------------------------------------
 
-    private static final class PlayerState {
+    static final class PlayerState {
         final String world;
         int candidateOffset;
         int lastViewerKey;
         final Long2ObjectOpenHashMap<CachedTile> tiles = new Long2ObjectOpenHashMap<>();
         final LongOpenHashSet painted = new LongOpenHashSet();
+        /** What the client was last sent for each painted tile: guarded by itself, read by {@link #intercept}. */
+        private final Long2ObjectOpenHashMap<Shown> shown = new Long2ObjectOpenHashMap<>();
+        /** Tiles the engine replaced with a new plain image since the last pass; guarded by {@link #shown}. */
+        private final LongOpenHashSet dirty = new LongOpenHashSet();
 
         PlayerState(String world) { this.world = world; }
+
+        void show(long index, MapImage base, MapImage painted) {
+            synchronized (shown) { shown.put(index, new Shown(base, painted)); dirty.remove(index); }
+        }
+
+        void hide(long index) {
+            synchronized (shown) { shown.remove(index); dirty.remove(index); }
+        }
+
+        void redo(long index) {
+            synchronized (shown) { dirty.add(index); }
+        }
+
+        long[] takeDirty() {
+            synchronized (shown) { long[] out = dirty.toLongArray(); dirty.clear(); return out; }
+        }
+
+        void intercept(MapChunk[] chunks) {
+            synchronized (shown) {
+                if (shown.isEmpty()) return;
+                // The engine fills each packet up to its frame limit; a painted tile may be a little larger.
+                long size = com.hypixel.hytale.server.core.universe.world.WorldMapTracker.EMPTY_UPDATE_WORLD_MAP_SIZE;
+                for (MapChunk chunk : chunks) if (chunk != null) size += chunk.computeSize();
+                for (int i = 0; i < chunks.length; i++) {
+                    MapChunk chunk = chunks[i];
+                    if (chunk == null) continue;
+                    long index = ChunkUtil.indexChunk(chunk.chunkX, chunk.chunkZ);
+                    Shown s = shown.get(index);
+                    if (s == null || chunk.image == s.painted) continue;
+                    MapChunk swap = chunk.image != null && chunk.image == s.base ? new MapChunk(chunk.chunkX, chunk.chunkZ, s.painted) : null;
+                    long grows = swap == null ? 0 : swap.computeSize() - chunk.computeSize();
+                    if (swap != null && size + grows <= com.hypixel.hytale.server.core.universe.world.WorldMapTracker.MAX_FRAME) {
+                        chunks[i] = swap;
+                        size += grows;
+                    } else {
+                        shown.remove(index);
+                        if (chunk.image != null) dirty.add(index);
+                    }
+                }
+            }
+        }
     }
+
+    private record Shown(MapImage base, MapImage painted) {}
 
     /** {@code image} is null when the tile has nothing to draw (the plain tile is on the client). */
     private record CachedTile(MapImage base, long stamp, int viewerKey, MapImage image, long sentAt, boolean confirmed) {
@@ -422,6 +486,7 @@ public final class HexMapOverlayService implements AutoCloseable {
             if (base != null && HexMapPixels.hasPixelData(base)) {
                 ps.painted.remove(index);
                 ps.tiles.remove(index);
+                ps.hide(index);
                 send.add(new MapChunk(ChunkUtil.xOfChunkIndex(index), ChunkUtil.zOfChunkIndex(index), HexMapPixels.cloneImage(base)));
                 count(0, 0, 1);
             }
@@ -432,37 +497,55 @@ public final class HexMapOverlayService implements AutoCloseable {
             ps.candidateOffset = 0;
             ps.lastViewerKey = viewerKey;
         }
+        // Tiles the engine just replaced with a new plain image: repaint those first.
+        long now = System.currentTimeMillis();
+        for (long index : ps.takeDirty()) {
+            if (!loaded.contains(index) || !state.candidates.contains(index)) continue;
+            if (send.size() >= MAX_TILES_PER_PLAYER_PER_TICK) { ps.redo(index); continue; }
+            ps.tiles.remove(index);
+            sendTile(state, ps, maps, index, viewerKey, viewer, now, send);
+        }
         long[] queue = nearest(loaded, state.candidates, ChunkUtil.chunkCoordinate((int) Math.floor(position.x)), ChunkUtil.chunkCoordinate((int) Math.floor(position.z)));
         // Resume after the last inspected tile so a stationary viewer eventually sees every claim.
         int inspected = 0;
-        long now = System.currentTimeMillis();
         while (inspected < Math.min(queue.length, MAX_SORTED_CANDIDATES) && send.size() < MAX_TILES_PER_PLAYER_PER_TICK) {
             long index = queue[Math.floorMod(ps.candidateOffset + inspected++, queue.length)];
-            int cx = ChunkUtil.xOfChunkIndex(index), cz = ChunkUtil.zOfChunkIndex(index);
-            MapImage base = maps.getImageIfInMemory(cx, cz);
-            if (base == null || !HexMapPixels.hasPixelData(base)) continue;
-            long stamp = state.stamps.stamp(cx, cz);
-            CachedTile cached = ps.tiles.get(index);
-            if (cached != null && cached.base == base && cached.stamp == stamp && cached.viewerKey == viewerKey) {
-                if (now < cached.resendAt()) continue;
-                ps.tiles.put(index, new CachedTile(base, stamp, viewerKey, cached.image, now, true));
-                send.add(new MapChunk(cx, cz, cached.image));
-                count(0, 1, 0);
-                continue;
-            }
-            MapImage painted = paintTile(state, base, cx, cz, stamp, viewer);
-            ps.tiles.put(index, new CachedTile(base, stamp, viewerKey, painted, now, false));
-            if (painted != null) {
-                ps.painted.add(index);
-                send.add(new MapChunk(cx, cz, painted));
-                count(1, 1, 0);
-            } else if (ps.painted.remove(index)) {
+            sendTile(state, ps, maps, index, viewerKey, viewer, now, send);
+        }
+        ps.candidateOffset = queue.length == 0 ? 0 : (ps.candidateOffset + inspected) % queue.length;
+        if (!send.isEmpty()) playerRef.getPacketHandler().writeNoCache(new UpdateWorldMap(send.toArray(MapChunk[]::new), null, null));
+    }
+
+    /** Paints (or resends) one tile for one player when it is due; adds what to send to {@code send}. */
+    private void sendTile(WorldState state, PlayerState ps, WorldMapManager maps, long index, int viewerKey,
+                          HexLandView.Viewer viewer, long now, List<MapChunk> send) {
+        int cx = ChunkUtil.xOfChunkIndex(index), cz = ChunkUtil.zOfChunkIndex(index);
+        MapImage base = maps.getImageIfInMemory(cx, cz);
+        if (base == null || !HexMapPixels.hasPixelData(base)) return;
+        long stamp = state.stamps.stamp(cx, cz);
+        CachedTile cached = ps.tiles.get(index);
+        if (cached != null && cached.base == base && cached.stamp == stamp && cached.viewerKey == viewerKey) {
+            if (now < cached.resendAt()) return;
+            ps.tiles.put(index, new CachedTile(base, stamp, viewerKey, cached.image, now, true));
+            ps.show(index, base, cached.image);
+            send.add(new MapChunk(cx, cz, cached.image));
+            count(0, 1, 0);
+            return;
+        }
+        MapImage painted = paintTile(state, base, cx, cz, stamp, viewer);
+        ps.tiles.put(index, new CachedTile(base, stamp, viewerKey, painted, now, false));
+        if (painted != null) {
+            ps.painted.add(index);
+            ps.show(index, base, painted);
+            send.add(new MapChunk(cx, cz, painted));
+            count(1, 1, 0);
+        } else {
+            ps.hide(index);
+            if (ps.painted.remove(index)) {
                 send.add(new MapChunk(cx, cz, HexMapPixels.cloneImage(base)));
                 count(0, 0, 1);
             }
         }
-        ps.candidateOffset = queue.length == 0 ? 0 : (ps.candidateOffset + inspected) % queue.length;
-        if (!send.isEmpty()) playerRef.getPacketHandler().writeNoCache(new UpdateWorldMap(send.toArray(MapChunk[]::new), null, null));
     }
 
     private synchronized void count(long painted, long sent, long restored) {
@@ -544,6 +627,7 @@ public final class HexMapOverlayService implements AutoCloseable {
                 send.add(new MapChunk(ChunkUtil.xOfChunkIndex(index), ChunkUtil.zOfChunkIndex(index), HexMapPixels.cloneImage(base)));
                 remaining.remove();
                 ps.tiles.remove(index);
+                ps.hide(index);
             }
         }
         if (!send.isEmpty()) playerRef.getPacketHandler().writeNoCache(new UpdateWorldMap(send.toArray(MapChunk[]::new), null, null));
