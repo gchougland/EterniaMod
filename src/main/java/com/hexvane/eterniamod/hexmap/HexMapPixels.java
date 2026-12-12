@@ -2,8 +2,6 @@ package com.hexvane.eterniamod.hexmap;
 
 import com.hypixel.hytale.protocol.packets.worldmap.MapImage;
 import com.hypixel.hytale.server.core.universe.world.chunk.palette.BitFieldArr;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import javax.annotation.Nullable;
 
 /**
@@ -44,13 +42,20 @@ public final class HexMapPixels {
 
     /** Packs {@code 0xRRGGBBAA} pixels into a palette tile with the smallest index width the client accepts. */
     public static MapImage pack(int width, int height, int[] pixels) {
-        Map<Integer, Integer> index = new LinkedHashMap<>();
-        for (int pixel : pixels) index.putIfAbsent(pixel, index.size());
-        int[] palette = new int[index.size()];
-        index.forEach((color, i) -> palette[i] = color);
+        var index = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap();
+        index.defaultReturnValue(-1);
+        int[] slots = new int[pixels.length];
+        int[] colors = new int[Math.min(pixels.length, 1 << 16)];
+        int count = 0;
+        for (int i = 0; i < pixels.length; i++) {
+            int slot = index.get(pixels[i]);
+            if (slot < 0) { slot = count; colors[count++] = pixels[i]; index.put(pixels[i], slot); }
+            slots[i] = slot;
+        }
+        int[] palette = java.util.Arrays.copyOf(colors, count);
         int bits = bitsFor(palette.length);
         BitFieldArr indices = new BitFieldArr(bits, width * height);
-        for (int i = 0; i < pixels.length; i++) indices.set(i, index.get(pixels[i]));
+        for (int i = 0; i < pixels.length; i++) indices.set(i, slots[i]);
         return new MapImage(width, height, palette, (byte) bits, indices.get());
     }
 

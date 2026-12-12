@@ -66,11 +66,18 @@ public final class HexMapPainter {
         // Keys for the tile plus a margin of t pixels, so borders at the tile edge match the next tile.
         int w = width + 2 * t, h = height + 2 * t;
         int[] around = new int[w * h];
+        // Several pixels share one block column at map scales above 1: ask the land once per column.
+        int lastRowZ = Integer.MIN_VALUE;
         for (int pz = -t; pz < height + t; pz++) {
             int z = minZ + (int) Math.floor((pz + .5) * stepZ);
+            int row = (pz + t) * w;
+            if (z == lastRowZ) { System.arraycopy(around, row - w, around, row, w); continue; }
+            lastRowZ = z;
+            int lastX = Integer.MIN_VALUE, lastKey = NONE;
             for (int px = -t; px < width + t; px++) {
                 int x = minX + (int) Math.floor((px + .5) * stepX);
-                around[(pz + t) * w + px + t] = land.keyAt(x, z);
+                if (x != lastX) { lastX = x; lastKey = land.keyAt(x, z); }
+                around[row + px + t] = lastKey;
             }
         }
         int[] keys = new int[width * height];
@@ -107,6 +114,35 @@ public final class HexMapPainter {
 
     /** Colours a tile for one viewer. {@code base} is {@code 0xRRGGBBAA} pixels; a new array is returned. */
     public static int[] paint(int[] base, Geometry geometry, Styler styler) {
+        int[] out = base.clone();
+        int stone = HexLandView.suggestedColor(HexLandView.CellState.STREET);
+        // One style per plot key, not per pixel.
+        var styles = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<Style>();
+        Style missing = new Style(0, 0);
+        int lastKey = Integer.MIN_VALUE;
+        Style last = null;
+        for (int i = 0; i < out.length; i++) {
+            byte kind = geometry.kinds()[i];
+            if (kind != KIND_BORDER && kind != KIND_FILL) {
+                if (kind == KIND_SHADOW) out[i] = mix(base[i], 0x101418, SHADOW);
+                else if (kind == KIND_STREET) out[i] = mix(base[i], stone, STREET_TINT);
+                continue;
+            }
+            int key = geometry.keys()[i];
+            if (key != lastKey) {
+                lastKey = key;
+                last = styles.get(key);
+                if (last == null) { Style found = styler.style(key); last = found == null ? missing : found; styles.put(key, last); }
+            }
+            if (last == missing) continue;
+            if (kind == KIND_BORDER) out[i] = withAlpha(last.rgb(), base[i]);
+            else out[i] = mix(base[i], last.rgb(), last.fill());
+        }
+        return out;
+    }
+
+    /** The per pixel original, kept for the tests to compare against. */
+    static int[] paintSlow(int[] base, Geometry geometry, Styler styler) {
         int[] out = base.clone();
         int stone = HexLandView.suggestedColor(HexLandView.CellState.STREET);
         for (int i = 0; i < out.length; i++) {

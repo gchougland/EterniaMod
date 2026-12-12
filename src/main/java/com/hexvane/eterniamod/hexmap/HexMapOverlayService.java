@@ -64,7 +64,6 @@ public final class HexMapOverlayService implements AutoCloseable {
     public static final long TICK_MS = 750L;
     public static final int MAX_TILES_PER_PLAYER_PER_TICK = 24;
     public static final long MAX_TICK_BUDGET_NS = 6_000_000L;
-    public static final int MAX_SORTED_CANDIDATES = 96;
     /**
      * A painted tile is sent once more this long after it was painted, then every {@link #RESEND_MS}. The engine can
      * send its plain copy of a tile after ours without the cached image changing (a reload served from its cache), and
@@ -376,7 +375,7 @@ public final class HexMapOverlayService implements AutoCloseable {
         for (int i = 0; i < count; i++) {
             if (System.nanoTime() - start > MAX_TICK_BUDGET_NS) { state.cursor = first + i; record(start); return; }
             try {
-                updatePlayer(world, state, refs.get((first + i) % count));
+                updatePlayer(world, state, refs.get((first + i) % count), start + MAX_TICK_BUDGET_NS);
             } catch (RuntimeException failure) {
                 LOG.log(Level.FINE, "Hex map overlay skipped a player", failure);
             }
@@ -423,8 +422,6 @@ public final class HexMapOverlayService implements AutoCloseable {
 
     static final class PlayerState {
         final String world;
-        int candidateOffset;
-        int lastViewerKey;
         final Long2ObjectOpenHashMap<CachedTile> tiles = new Long2ObjectOpenHashMap<>();
         final LongOpenHashSet painted = new LongOpenHashSet();
         /** What the client was last sent for each painted tile: guarded by itself, read by {@link #intercept}. */
@@ -509,7 +506,7 @@ public final class HexMapOverlayService implements AutoCloseable {
         long resendAt() { return image == null ? Long.MAX_VALUE : sentAt + (confirmed ? RESEND_MS : CONFIRM_MS); }
     }
 
-    private void updatePlayer(World world, WorldState state, PlayerRef playerRef) {
+    private void updatePlayer(World world, WorldState state, PlayerRef playerRef, long deadline) {
         Ref<EntityStore> ref = playerRef.getReference();
         if (ref == null || !ref.isValid()) return;
         Store<EntityStore> store = ref.getStore();
@@ -549,23 +546,22 @@ public final class HexMapOverlayService implements AutoCloseable {
         }
 
         var position = playerRef.getTransform().getPosition();
-        if (viewerKey != ps.lastViewerKey) {
-            ps.candidateOffset = 0;
-            ps.lastViewerKey = viewerKey;
-        }
         long now = System.currentTimeMillis();
         long[] queue = nearest(loaded, state.candidates, ChunkUtil.chunkCoordinate((int) Math.floor(position.x)), ChunkUtil.chunkCoordinate((int) Math.floor(position.z)));
-        // Resume after the last inspected tile so a stationary viewer eventually sees every claim.
+        // Nearest first, every pass: tiles already up to date cost a lookup and are skipped. A tile the engine redrew
+        // still shows our outlined copy, so it waits for the repaints below.
         int inspected = 0;
-        while (inspected < Math.min(queue.length, MAX_SORTED_CANDIDATES) && send.size() < MAX_TILES_PER_PLAYER_PER_TICK) {
-            long index = queue[Math.floorMod(ps.candidateOffset + inspected++, queue.length)];
+        long[] dirty = ps.takeDirty();
+        LongOpenHashSet redrawn = new LongOpenHashSet(dirty);
+        while (inspected < queue.length && send.size() < MAX_TILES_PER_PLAYER_PER_TICK && System.nanoTime() < deadline) {
+            long index = queue[inspected++];
+            if (redrawn.contains(index) && outlined(ps, state, index, viewerKey)) continue;
             sendTile(state, ps, maps, index, viewerKey, viewer, now, send);
         }
-        ps.candidateOffset = queue.length == 0 ? 0 : (ps.candidateOffset + inspected) % queue.length;
         // Tiles the engine redrew still show our older outlined copy: bring their ground up to date with what is left.
-        for (long index : ps.takeDirty()) {
+        for (long index : dirty) {
             if (!tracked.contains(index) || !state.candidates.contains(index)) continue;
-            if (!loaded.contains(index) || send.size() >= MAX_TILES_PER_PLAYER_PER_TICK) { ps.redo(index); continue; }
+            if (!loaded.contains(index) || send.size() >= MAX_TILES_PER_PLAYER_PER_TICK || System.nanoTime() >= deadline) { ps.redo(index); continue; }
             ps.trace.dirtyRepaints++;
             sendTile(state, ps, maps, index, viewerKey, viewer, now, send);
         }
@@ -592,6 +588,13 @@ public final class HexMapOverlayService implements AutoCloseable {
                 state.viewChanges = 0;
             }
         }
+    }
+
+    /** The client shows our outline on this tile for the current land and viewer (its ground may be older). */
+    private static boolean outlined(PlayerState ps, WorldState state, long index, int viewerKey) {
+        CachedTile cached = ps.tiles.get(index);
+        return cached != null && cached.image != null && cached.viewerKey == viewerKey
+            && cached.stamp == state.stamps.stamp(ChunkUtil.xOfChunkIndex(index), ChunkUtil.zOfChunkIndex(index));
     }
 
     /** Paints (or resends) one tile for one player when it is due; adds what to send to {@code send}. */
