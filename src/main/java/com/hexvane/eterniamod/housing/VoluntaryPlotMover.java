@@ -45,7 +45,7 @@ public final class VoluntaryPlotMover implements AutoCloseable {
             if(failure!=null){
                 pending.remove(propertyId);
                 actor.sendMessage(Message.raw(failure.getCause() instanceof IllegalStateException reason
-                    ?reason.getMessage():"Your plot could not be prepared for packing. Try again in a moment."));
+                    ?PlayerReasons.plain(reason.getMessage()):"Your plot could not be prepared for packing. Try again in a moment."));
                 return;
             }
             var plot=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(propertyId);
@@ -115,7 +115,7 @@ public final class VoluntaryPlotMover implements AutoCloseable {
                             com.hexvane.eterniamod.claimmap.ClaimMapRoutes.restore(plugin,ref,store,actor,owner.kind()==Owner.Kind.GUILD,packed);});}
                     } else actor.sendMessage(Message.raw("Your plot is packed with everything on it. Set it down again from Home in your Journal."));
                 },world);
-        }catch(RuntimeException failure){pending.remove(propertyId);actor.sendMessage(Message.raw(failure.getMessage()==null?"The plot could not be moved.":failure.getMessage()));}
+        }catch(RuntimeException failure){pending.remove(propertyId);actor.sendMessage(Message.raw(failure.getMessage()==null?"The plot could not be moved.":PlayerReasons.plain(failure.getMessage())));}
     }
     /**
      * Moves a player standing on the plot onto the nearest road beside it, in the same world. Falls back to the hub

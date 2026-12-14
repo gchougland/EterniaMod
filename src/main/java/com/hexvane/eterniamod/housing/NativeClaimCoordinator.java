@@ -286,7 +286,7 @@ public final class NativeClaimCoordinator {
                             var cause = failure instanceof CompletionException ? failure.getCause() : failure;
                             if (cause instanceof IllegalStateException && cause.getMessage() != null)
                                 return HexCommitResult.failed(HexPlotText.plots("claim.restoreFailed",
-                                    "Your home could not be set down here: {reason}", "reason", cause.getMessage()), null);
+                                    "Your home could not be set down here: {reason}", "reason", PlayerReasons.plain(cause.getMessage())), null);
                             return HexCommitResult.failed(HexPlotText.plots("claim.packedReadFailed",
                                 "Your packed plot could not be loaded. It is still packed."), null);
                         }
@@ -310,7 +310,7 @@ public final class NativeClaimCoordinator {
                             var reason = failure instanceof CompletionException ? failure.getCause() : failure;
                             if (reason instanceof IllegalStateException && reason.getMessage()!=null)
                                 return HexCommitResult.failed(HexPlotText.plots("claim.restoreFailed",
-                                    "Your home could not be set down here: {reason}","reason",reason.getMessage()),account.slot().propertyId().toString());
+                                    "Your home could not be set down here: {reason}","reason",PlayerReasons.plain(reason.getMessage())),account.slot().propertyId().toString());
                             return unfinishedClaim(account.slot().propertyId());
                         }
                     }, NativeClaimCoordinator::keepsShapedLand);
@@ -717,7 +717,7 @@ public final class NativeClaimCoordinator {
             try{op=com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.pickup(plugin,world,plot,actor,item.id());}
             catch(Exception failure){
                 plugin.getLogger().atWarning().withCause(failure).log("Selling %s of plot %s: could not pack %s (%s)",cell,plotId,item.id(),item.contentId());
-                return HexCommitResult.failed(HexPlotText.plots("sell.packFailed","{name} on this hexagon could not be packed: {reason}","name",com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.name(plugin,item),"reason",String.valueOf(failure.getMessage())),plotId.toString());
+                return HexCommitResult.failed(HexPlotText.plots("sell.packFailed","{name} on this hexagon could not be packed: {reason}","name",com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.name(plugin,item),"reason",PlayerReasons.plain(failure)),plotId.toString());
             }
             try{manager.removeProp(plot,item.id());manager.saveIfDirty();com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.complete(plugin,op);packed++;}
             catch(RuntimeException failure){com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.lock(plugin,op);throw failure;}

@@ -73,7 +73,9 @@ public final class PropWork {
 
     static String message(Throwable error) {
         while (error instanceof CompletionException && error.getCause() != null) error = error.getCause();
-        return error.getMessage() == null ? "The decoration change did not finish." : error.getMessage();
+        if (error.getMessage() == null) return "The decoration change did not finish.";
+        String plain = com.hexvane.eterniamod.housing.PlayerReasons.plain(error.getMessage());
+        return plain.equals(com.hexvane.eterniamod.housing.PlayerReasons.GENERAL) ? "The decoration change did not finish. Nothing was lost, so try again in a moment." : plain;
     }
 
     private static <T> CompletableFuture<T> busy() {

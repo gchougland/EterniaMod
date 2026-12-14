@@ -22,10 +22,23 @@ public final class HexPlotText {
             params = Map.copyOf(params);
         }
 
+        /** A translated line; plain English when the server has no line for this key, so a player never sees the key. */
         public Message message() {
+            if (!known(key)) return Message.raw(english());
             Message message = Message.translation(key);
             params.forEach(message::param);
             return message;
+        }
+
+        private static boolean known(String key) {
+            try {
+                I18nModule i18n = I18nModule.get();
+                if (i18n == null) return true;
+                String text = i18n.getMessage("en-US", key);
+                return text != null && !text.isBlank() && !text.equals(key);
+            } catch (RuntimeException | LinkageError ignored) {
+                return true;
+            }
         }
 
         /** English, from the loaded language files when the server has them, else the fallback. */
