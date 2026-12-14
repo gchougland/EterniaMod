@@ -10,6 +10,7 @@
 - Animals and other peaceful creatures can no longer be hurt by other players on your claim or your plot.
 - Setting down a packed home now explains in plain words why it could not go somewhere, instead of showing a code.
 - The packaging wand no longer gets stuck when two decorations ended up in the same spot.
+- The claim map no longer shows wild land as green, so the hexagons it offers are ones you can really claim.
 
 ## [1.2.6] - 12/10/2026
 
