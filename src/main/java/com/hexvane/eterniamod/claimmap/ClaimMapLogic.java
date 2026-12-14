@@ -75,11 +75,22 @@ public final class ClaimMapLogic {
                             Function<UUID, String> names, ClaimMapGeometry shown, HexCoord selected, int option,
                             boolean confirming, boolean working, Message result, boolean resultOk,
                             String picture, boolean loading, HexPlotSettings settings, boolean localTesting,
-                            Function<Set<HexCoord>, HexClaimRules.Result> packedRule, Set<HexCoord> packedSpots, long knownPrice, Set<HexCoord> customLayout) {
-        /** Packed mode: the move engine's check when wired, else the map's own same shape, same turn check. */
+                            Function<Set<HexCoord>, HexClaimRules.Result> packedRule, Set<HexCoord> packedSpots, long knownPrice, Set<HexCoord> customLayout,
+                            java.util.function.Predicate<HexCoord> wild) {
+        /** Packed mode: the move engine's check when wired, else the map's own same shape, same turn check.
+         * {@code wild}: hexagons on land where homes may not go (mountains, beach, sea, rivers); none when null. */
         public Situation {
             customLayout = customLayout == null ? null : Set.copyOf(customLayout);
             packedSpots = packedSpots == null ? Set.of() : Set.copyOf(packedSpots);
+            wild = wild == null ? cell -> false : wild;
+        }
+        public Situation(Mode mode, HousingRules.Scope scope, UUID plotId, Account account, HexLandView view,
+                         Function<UUID, String> names, ClaimMapGeometry shown, HexCoord selected, int option,
+                         boolean confirming, boolean working, Message result, boolean resultOk,
+                         String picture, boolean loading, HexPlotSettings settings, boolean localTesting,
+                         Function<Set<HexCoord>, HexClaimRules.Result> packedRule, Set<HexCoord> packedSpots, long knownPrice, Set<HexCoord> customLayout) {
+            this(mode, scope, plotId, account, view, names, shown, selected, option, confirming, working, result, resultOk,
+                picture, loading, settings, localTesting, packedRule, packedSpots, knownPrice, customLayout, null);
         }
         /** Without a price worked out by the page (tests): the plain settings price. */
         public Situation(Mode mode, HousingRules.Scope scope, UUID plotId, Account account, HexLandView view,
@@ -173,6 +184,12 @@ public final class ClaimMapLogic {
 
     /** The state of a cell as this page paints it: in expand mode only the plot's growth cells are green. */
     public static CellState state(Situation s, HexLandView.Viewer viewer, Set<HexCoord> growth, HexCoord cell) {
+        CellState state = paintedState(s, viewer, growth, cell);
+        // Wild land is never green: homes may not go there, whatever the road or the plot next to it says.
+        return state == CellState.FRONTAGE_FREE && s.mode() != Mode.SELL && s.wild().test(cell) ? CellState.FREE : state;
+    }
+
+    private static CellState paintedState(Situation s, HexLandView.Viewer viewer, Set<HexCoord> growth, HexCoord cell) {
         CellState state = s.view().cell(cell, viewer, null).state();
         if (s.mode() == Mode.PACKED && !s.packedSpots().isEmpty()) {
             // Green only where the packed home fits as it is (the move engine's list of destinations).
@@ -253,6 +270,7 @@ public final class ClaimMapLogic {
     }
 
     static HexClaimRules.Result claimCheck(Situation s, Set<HexCoord> cells) {
+        if (cells.stream().anyMatch(s.wild())) return HexClaimRules.Result.of(Reason.WILDERNESS);
         HexLandView view = s.view();
         Account a = s.account();
         UUID guild = a == null ? null : a.guild();

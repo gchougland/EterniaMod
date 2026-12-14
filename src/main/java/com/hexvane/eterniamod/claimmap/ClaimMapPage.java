@@ -98,6 +98,8 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private Runnable stopListening;
     private Set<HexCoord> customLayout;
     private Set<HexCoord> packedSpots = Set.of();
+    private com.hexvane.eterniamod.hexplots.HexLattice wildLattice;
+    private java.util.function.Predicate<HexCoord> wild;
     /** The kind the player picked for the hexagon they are adding; null takes the suggested one. */
     private Role addRole;
     private static final int PACKED_RADIUS = 7, PACKED_LIMIT = 60;
@@ -625,7 +627,17 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         boolean loading = shown == null || painting && wanted != shown && !wanted.equals(shown);
         return new ClaimMapLogic.Situation(mode, scope, plotId, account, view, HexLand.names(), shown, selected, option,
             confirming, working, result, resultOk, picture, loading, HexPlotSettings.current(), plugin.getRuntimeConfig().local(),
-            packedRule(view), packedSpots, knownPrice(), customLayout);
+            packedRule(view), packedSpots, knownPrice(), customLayout, wild(view));
+    }
+
+    /** Hexagons homes may not go on, remembered for this page: the land under a hexagon never changes biome. */
+    private java.util.function.Predicate<HexCoord> wild(HexLandView view) {
+        if (wildLattice == null || !wildLattice.equals(view.lattice())) {
+            wildLattice = view.lattice();
+            var allowed = com.hexvane.eterniamod.housing.HousingBiomes.preview(world, view.lattice());
+            wild = cell -> !allowed.test(cell);
+        }
+        return wild;
     }
 
     private void loadSalePrices() {

@@ -6,6 +6,7 @@ import com.hexvane.eterniamod.hexplots.HexLattice;
 import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
 import com.hypixel.hytale.builtin.hytalegenerator.plugin.HandleProvider;
 import com.hypixel.hytale.builtin.worldgen.HytaleAssetsWorldGenProvider;
+import com.hypixel.hytale.builtin.worldgen.chunk.ChunkGenerator;
 import com.hypixel.hytale.server.core.asset.type.environment.config.Environment;
 import com.hypixel.hytale.server.core.universe.world.World;
 import java.util.ArrayList;
@@ -19,7 +20,8 @@ import java.util.Set;
  * <p>The river world (World Gen V2 structure {@code Eternia_Housing}) takes the biome at each hex centre and keeps both
  * river environments wild. The housing lands (World Gen V1 config {@code Eternia_Housing_Lands}) allow only their plains:
  * the centre, a point just inside each corner and a grid across the hex must all be plains, so no hex reaches into
- * mountains, beach, sea or a river.
+ * mountains, beach, sea or a river. The lands ask their generator, so land that is not loaded yet answers the same as
+ * loaded land; the river world reads the loaded chunks.
  */
 public final class HousingBiomes {
     // Both generators give every height of a column its environment (the river world's Base framework sits here,
@@ -83,9 +85,13 @@ public final class HousingBiomes {
         Kind kind = kind(world);
         if (kind == null) return null;
         boolean loading = false;
+        var generator = kind == Kind.LANDS ? world.getChunkStore().getGenerator() : null;
+        int seed = (int) world.getWorldConfig().getSeed();
         for (HexCoord cell : cells) {
             for (int[] point : samplePoints(lattice, cell, kind.whole)) {
-                int id = ChunkSectionBlockUtil.environmentId(world, point[0], SAMPLE_Y, point[1]);
+                int id = generator instanceof ChunkGenerator lands
+                    ? generated(lands, seed, point[0], point[1])
+                    : ChunkSectionBlockUtil.environmentId(world, point[0], SAMPLE_Y, point[1]);
                 var environment = id == Environment.UNKNOWN_ID ? null : Environment.getAssetMap().getAsset(id);
                 if (environment == null) {
                     loading = true;
@@ -97,7 +103,15 @@ public final class HousingBiomes {
         return loading ? HexClaimRules.Reason.BIOME_LOADING : null;
     }
 
-    /** Used for one destination search on the world thread. Distant land is checked when the claim loads it. */
+    /**
+     * The environment the lands generator gives a column, exactly as it writes it into a new chunk. Answers for land
+     * nobody has loaded yet, so the claim map and the claim agree before the ground loads. Thread safe.
+     */
+    static int generated(ChunkGenerator generator, int seed, int x, int z) {
+        return generator.getZoneBiomeResultAt(seed, x, z).getBiome().getEnvironmentContainer().getEnvironmentAt(seed, x, z);
+    }
+
+    /** Remembers each hexagon's answer. In the lands every hexagon is known; in the river world unloaded land counts as allowed and is checked when the claim loads it. */
     public static java.util.function.Predicate<HexCoord> preview(World world, HexLattice lattice) {
         if (!applies(world)) return ignored -> true;
         var eligibility = new java.util.HashMap<HexCoord, Boolean>();

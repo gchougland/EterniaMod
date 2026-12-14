@@ -203,6 +203,17 @@ class ClaimMapTest {
         assertNull(ClaimMapLogic.panel(restore).status());
     }
 
+    @Test void wildLandBesideTheRoadIsNeverGreenAndSaysWhy() {
+        var w = ClaimMapScenes.street();
+        var s = ClaimMapScenes.situation(w, Mode.CLAIM, HousingRules.Scope.PUBLIC, null, Account.newcomer(UUID.randomUUID()), w.frontage(), 0);
+        var wild = new ClaimMapLogic.Situation(s.mode(), s.scope(), s.plotId(), s.account(), s.view(), s.names(), s.shown(), s.selected(), s.option(),
+            s.confirming(), s.working(), s.result(), s.resultOk(), s.picture(), s.loading(), s.settings(), s.localTesting(), s.packedRule(),
+            s.packedSpots(), s.knownPrice(), s.customLayout(), w.frontage()::equals);
+        assertEquals(CellState.FREE, ClaimMapLogic.state(wild, ClaimMapLogic.viewer(wild), Set.of(), w.frontage()));
+        assertEquals(HexClaimRules.Reason.WILDERNESS, ClaimMapLogic.options(wild).getFirst().result().reason());
+        assertFalse(ClaimMapLogic.panel(wild).claimEnabled());
+    }
+
     @Test void frontageCellsAreGreenAndClaimableWithOneClick() {
         var w = ClaimMapScenes.street();
         var s = ClaimMapScenes.situation(w, Mode.CLAIM, HousingRules.Scope.PUBLIC, null, Account.newcomer(UUID.randomUUID()), w.frontage(), 0);
