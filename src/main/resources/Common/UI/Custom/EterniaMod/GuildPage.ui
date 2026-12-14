@@ -229,7 +229,7 @@ $T.@JournalNavigation #Navigation {}
                   Label #TCrowns { Anchor: (Height: 30); Style: (FontSize: 26, TextColor: #d8b66b, RenderBold: true, VerticalAlignment: Center); }
                 }
               }
-              Label #TCrownsNote { Anchor: (Height: 70, Bottom: 12); Style: (FontSize: 15, TextColor: #b5c3b8, Wrap: true, VerticalAlignment: Top); }
+              Label #TCrownsNote { Anchor: (Height: 70, Bottom: 12); Style: (FontSize: 15, TextColor: #b5c3b8, Wrap: true, VerticalAlignment: Start); }
               Label { Anchor: (Height: 24, Bottom: 6); Text: "Give your own Crowns"; Style: @FieldLabel; }
               Group #TCrownGifts { LayoutMode: LeftWrap; Anchor: (Height: 96); }
             }
@@ -241,14 +241,14 @@ $T.@JournalNavigation #Navigation {}
                   Label #TCoins { Anchor: (Height: 30); Style: (FontSize: 26, TextColor: #f0e8d5, RenderBold: true, VerticalAlignment: Center); }
                 }
               }
-              Label #TCoinsNote { Anchor: (Height: 70, Bottom: 12); Style: (FontSize: 15, TextColor: #b5c3b8, Wrap: true, VerticalAlignment: Top); }
+              Label #TCoinsNote { Anchor: (Height: 70, Bottom: 12); Style: (FontSize: 15, TextColor: #b5c3b8, Wrap: true, VerticalAlignment: Start); }
               Label { Anchor: (Height: 24, Bottom: 6); Text: "Give your own Coins"; Style: @FieldLabel; }
               Group #TCoinGifts { LayoutMode: LeftWrap; Anchor: (Height: 96); }
             }
           }
           $T.@CodexPanel { FlexWeight: 1; Padding: (Full: 22);
             Label { Anchor: (Height: 32, Bottom: 8); Text: "Recent Crowns"; Style: @PanelTitle; }
-            Label #THistory { FlexWeight: 1; Style: (FontSize: 15, TextColor: #f0e8d5, Wrap: true, VerticalAlignment: Top); }
+            Label #THistory { FlexWeight: 1; Style: (FontSize: 15, TextColor: #f0e8d5, Wrap: true, VerticalAlignment: Start); }
           }
           Label #TreasuryStatus { Anchor: (Height: 30, Top: 8); Style: (...$T.@MutedStyle, FontSize: 14, VerticalAlignment: Center); }
         }
@@ -264,7 +264,7 @@ $T.@JournalNavigation #Navigation {}
                 }
               }
               Label #LEstate { Anchor: (Height: 30, Bottom: 8); Style: (FontSize: 18, TextColor: #f0e8d5, RenderBold: true, VerticalAlignment: Center); }
-              Label #LEstateNote { Anchor: (Height: 80, Bottom: 12); Style: (FontSize: 15, TextColor: #b5c3b8, Wrap: true, VerticalAlignment: Top); }
+              Label #LEstateNote { Anchor: (Height: 80, Bottom: 12); Style: (FontSize: 15, TextColor: #b5c3b8, Wrap: true, VerticalAlignment: Start); }
               Group { FlexWeight: 1; }
               $T.@TextButton #LEstateMap { Anchor: (Height: 52, Bottom: 10); }
               $T.@SecondaryTextButton #LEstateTools { Anchor: (Height: 46); }
@@ -278,7 +278,7 @@ $T.@JournalNavigation #Navigation {}
                 }
               }
               Label #LWild { Anchor: (Height: 30, Bottom: 8); Style: (FontSize: 18, TextColor: #f0e8d5, RenderBold: true, VerticalAlignment: Center); }
-              Label #LWildNote { Anchor: (Height: 80, Bottom: 12); Style: (FontSize: 15, TextColor: #b5c3b8, Wrap: true, VerticalAlignment: Top); }
+              Label #LWildNote { Anchor: (Height: 80, Bottom: 12); Style: (FontSize: 15, TextColor: #b5c3b8, Wrap: true, VerticalAlignment: Start); }
               Group { FlexWeight: 1; }
               $T.@TextButton #LWildMap { Anchor: (Height: 52); }
             }

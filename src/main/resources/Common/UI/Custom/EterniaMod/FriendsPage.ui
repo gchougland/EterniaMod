@@ -103,6 +103,19 @@ $T.@JournalNavigation #Navigation {}
         }
       }
 
+      Group #OnlinePane { FlexWeight: 1; LayoutMode: Top;
+        $T.@CodexPanel { FlexWeight: 1; Padding: (Full: 22);
+          Label { Anchor: (Height: 32, Bottom: 4); Text: "Online now"; Style: @PanelTitle; }
+          Label { Anchor: (Height: 26, Bottom: 10); Text: "Everyone playing right now, by world. Add anyone as a friend."; Style: (...$T.@MutedStyle, FontSize: 14, VerticalAlignment: Center); }
+          Group #OnlineList { FlexWeight: 1; LayoutMode: Top; }
+          Group { LayoutMode: Left; Anchor: (Height: 44, Top: 8);
+            Label #OnlineStatus { FlexWeight: 1; Style: (...$T.@DefaultLabelStyle, FontSize: 14, VerticalAlignment: Center, Wrap: true); }
+            $T.@SecondaryTextButton #OnlinePrev { Anchor: (Width: 120, Height: 40, Right: 8); }
+            $T.@SecondaryTextButton #OnlineNext { Anchor: (Width: 120, Height: 40); }
+          }
+        }
+      }
+
       Group #RequestsPane { FlexWeight: 1; LayoutMode: Left;
         $T.@CodexPanel { FlexWeight: 1; Anchor: (Right: 24); Padding: (Full: 22);
           Label { Anchor: (Height: 32, Bottom: 10); Text: "Asking to be your friend"; Style: @PanelTitle; }

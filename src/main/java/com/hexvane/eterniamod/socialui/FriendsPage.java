@@ -27,7 +27,8 @@ import javax.annotation.Nonnull;
  */
 public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPage.Data> {
     private static final int ROWS = 10;
-    private enum Tab { FRIENDS, REQUESTS, BLOCKED }
+    private enum Tab { FRIENDS, ONLINE, REQUESTS, BLOCKED }
+    private static final int ONLINE_ROWS = 7;
     private static final String[] WORLD_COLOURS = {"#85c5b3", "#e8743b", "#7fb6e0", "#c98ad6", "#9fd08a", "#e3a83a"};
 
     private final SocialUiBootstrap.Registration registration;
@@ -68,15 +69,18 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
         ui.set("#FriendsTitle.TextSpans", Message.raw("Friends"));
         ui.set("#FriendsKicker.TextSpans", Message.raw(online + " of " + snapshot.friends.size() + " online"));
         sideTab(ui, events, 0, "Friends (" + snapshot.friends.size() + ")", "members", Tab.FRIENDS);
-        sideTab(ui, events, 1, snapshot.incoming.isEmpty() ? "Requests" : "Requests (" + snapshot.incoming.size() + " new)", "mail", Tab.REQUESTS);
-        sideTab(ui, events, 2, "Blocked (" + snapshot.blocked.size() + ")", "charter", Tab.BLOCKED);
+        sideTab(ui, events, 1, "Online now (" + snapshot.everyone.size() + ")", "worlds", Tab.ONLINE);
+        sideTab(ui, events, 2, snapshot.incoming.isEmpty() ? "Requests" : "Requests (" + snapshot.incoming.size() + " new)", "mail", Tab.REQUESTS);
+        sideTab(ui, events, 3, "Blocked (" + snapshot.blocked.size() + ")", "charter", Tab.BLOCKED);
         chip(ui, events, "#AlertSwitch", snapshot.alerts ? "On" : "Off", "alerts", snapshot.alerts);
         ui.set("#FriendsPane.Visible", tab == Tab.FRIENDS);
+        ui.set("#OnlinePane.Visible", tab == Tab.ONLINE);
         ui.set("#RequestsPane.Visible", tab == Tab.REQUESTS);
         ui.set("#BlockedPane.Visible", tab == Tab.BLOCKED);
         ui.set("#AddName.Value", addName);
         switch (tab) {
             case FRIENDS -> drawFriends(ui, events);
+            case ONLINE -> drawOnline(ui, events);
             case REQUESTS -> drawRequests(ui, events);
             case BLOCKED -> drawBlocked(ui, events);
         }
@@ -175,6 +179,46 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
             button(ui, events, row + " #QNo", "Cancel request", "cancel:" + r.id, true);
         }
         ui.set("#RequestsStatus.TextSpans", Message.raw(busy ? "Saving…" : !status.isEmpty() ? status : snapshot.outgoing.isEmpty() ? "You have no requests waiting." : ""));
+    }
+
+    /** Everyone on the server, grouped by world, each with a way to become friends. */
+    private void drawOnline(UICommandBuilder ui, UIEventBuilder events) {
+        var list = snapshot.everyone;
+        int pages = Math.max(1, (list.size() + ONLINE_ROWS - 1) / ONLINE_ROWS); page = Math.min(page, pages - 1);
+        var friendIds = new HashSet<UUID>(); snapshot.friends.forEach(p -> friendIds.add(p.id));
+        var asked = new HashSet<UUID>(); snapshot.outgoing.forEach(p -> asked.add(p.id));
+        var asking = new HashSet<UUID>(); snapshot.incoming.forEach(p -> asking.add(p.id));
+        int index = 0; String lastWorld = null;
+        for (var p : list.subList(page * ONLINE_ROWS, Math.min(list.size(), (page + 1) * ONLINE_ROWS))) {
+            if (!p.world.equals(lastWorld)) {
+                lastWorld = p.world;
+                ui.append("#OnlineList", "EterniaMod/FriendWorldHeader.ui");
+                ui.set("#OnlineList[" + index++ + "] #WHName.TextSpans", Message.raw(fit(p.world, 40)));
+            }
+            String row = "#OnlineList[" + index++ + "]";
+            ui.append("#OnlineList", "EterniaMod/FriendRequest.ui");
+            ui.set(row + " #QInitial.TextSpans", Message.raw(initial(p.name)));
+            ui.set(row + " #QName.TextSpans", Message.raw(fit(p.name, 24)));
+            String line = p.guild == null ? "No guild" : fit(p.guild.name(), 28);
+            ui.set(row + " #QNo.Visible", false);
+            if (friendIds.contains(p.id)) {
+                ui.set(row + " #QLine.TextSpans", Message.raw(line + "  ·  Your friend"));
+                ui.set(row + " #QYes.Visible", false);
+            } else if (asked.contains(p.id)) {
+                ui.set(row + " #QLine.TextSpans", Message.raw(line + "  ·  Request sent"));
+                ui.set(row + " #QYes.Visible", false);
+            } else if (asking.contains(p.id)) {
+                ui.set(row + " #QLine.TextSpans", Message.raw(line + "  ·  Wants to be your friend"));
+                button(ui, events, row + " #QYes", "Accept", "accept:" + p.id, true);
+            } else {
+                ui.set(row + " #QLine.TextSpans", Message.raw(line));
+                button(ui, events, row + " #QYes", "Add friend", "addid:" + p.id, true);
+            }
+        }
+        ui.set("#OnlineStatus.TextSpans", Message.raw(busy ? "Loading…" : !status.isEmpty() ? status
+            : list.isEmpty() && loaded ? "Nobody else is online right now." : pages > 1 ? "Page " + (page + 1) + " of " + pages : ""));
+        button(ui, events, "#OnlinePrev", "Earlier", "prev", pages > 1); ui.set("#OnlinePrev.Disabled", busy || page == 0);
+        button(ui, events, "#OnlineNext", "More", "next", pages > 1); ui.set("#OnlineNext.Disabled", busy || page + 1 >= pages);
     }
 
     private void request(UICommandBuilder ui, String row, String list, Person r) {
@@ -276,7 +320,8 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
         UUID other = selected;
         switch (verb) {
             // Every list is already in the snapshot, so changing tab only redraws.
-            case "tab" -> { tab = Tab.valueOf(arg); status = ""; redraw(); }
+            case "tab" -> { tab = Tab.valueOf(arg); status = ""; page = 0; if (tab == Tab.ONLINE) refresh(""); else redraw(); }
+            case "addid" -> addOnline(UUID.fromString(arg));
             case "nav" -> { try { SocialUiBootstrap.openJournalTab(ref, store, playerRef, arg); } catch (IllegalArgumentException unknown) { } }
             case "close" -> close();
 
@@ -332,6 +377,18 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
         }, nowFriends -> { addName = ""; if (nowFriends) status = "You are now friends with " + who + "."; }, "Request sent to " + who + ".");
     }
 
+    private void addOnline(UUID id) {
+        var person = snapshot.everyone.stream().filter(p -> p.id.equals(id)).findFirst().orElse(null);
+        if (person == null) return;
+        String me = playerRef.getUsername(), who = person.name;
+        act(() -> {
+            boolean nowFriends = services.friends().request(actor, id);
+            FriendNotices.refreshFriends(id);
+            FriendNotices.tell(id, nowFriends ? me + " is now your friend." : me + " wants to be your friend. Open Friends in your Journal.");
+            return nowFriends;
+        }, nowFriends -> { if (nowFriends) status = "You are now friends with " + who + "."; }, "Request sent to " + who + ".");
+    }
+
     private Person current() { return snapshot.friends.stream().filter(p -> p.id.equals(selected)).findFirst().orElse(null); }
 
     // ------------------------------------------------------------------------------------------------ loading
@@ -381,6 +438,9 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
         var outgoing = friends.outgoingNow(actor);
         var blocked = friends.blockedNow(actor);
         var ids = new ArrayList<UUID>();
+        var blockedSet = new HashSet<>(blocked);
+        var others = online.keySet().stream().filter(id -> !id.equals(actor) && !blockedSet.contains(id) && !friends.blockedNow(id).contains(actor)).toList();
+        ids.addAll(others);
         mine.forEach(f -> ids.add(f.id())); incoming.forEach(r -> ids.add(r.from())); outgoing.forEach(r -> ids.add(r.to())); ids.addAll(blocked);
         record Stored(Map<UUID, AccountService.Account> accounts, Optional<GuildService.Standing> standing) {}
         var stored = services.batch(() -> new Stored(services.accounts().findAll(ids), services.guilds().standing(actor)));
@@ -401,8 +461,10 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
         var in = incoming.stream().map(r -> new Person(r.from(), nameOf.apply(r.from()), null, null, guildOf.apply(r.from()), r.at(), Set.of(), Set.of(), false)).toList();
         var out = outgoing.stream().map(r -> new Person(r.to(), nameOf.apply(r.to()), null, null, guildOf.apply(r.to()), r.at(), Set.of(), Set.of(), false)).toList();
         var bl = blocked.stream().map(id -> new Person(id, nameOf.apply(id), null, null, null, Instant.now(), Set.of(), Set.of(), false)).toList();
+        var everyone = others.stream().map(id -> new Person(id, nameOf.apply(id), online.get(id), null, guildOf.apply(id), null, Set.of(), Set.of(), false))
+            .sorted(Comparator.comparing((Person p) -> p.world == null ? "" : p.world).thenComparing(p -> p.name.toLowerCase(Locale.ROOT))).toList();
         var standing = stored.standing();
-        return new Snapshot(List.copyOf(people), in, out, bl, friends.alertsNow(actor),
+        return new Snapshot(List.copyOf(people), everyone, in, out, bl, friends.alertsNow(actor),
             standing.map(GuildService.Standing::guildId).orElse(null), standing.map(s -> s.capabilities().contains("member.invite")).orElse(false));
     }
 
@@ -410,8 +472,8 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
                           Set<FriendService.Share> theyMay, Set<FriendService.Share> iMay, boolean hasPlot) {
         boolean online() { return world != null; }
     }
-    private record Snapshot(List<Person> friends, List<Person> incoming, List<Person> outgoing, List<Person> blocked, boolean alerts, UUID myGuild, boolean canInvite) {
-        static final Snapshot EMPTY = new Snapshot(List.of(), List.of(), List.of(), List.of(), true, null, false);
+    private record Snapshot(List<Person> friends, List<Person> everyone, List<Person> incoming, List<Person> outgoing, List<Person> blocked, boolean alerts, UUID myGuild, boolean canInvite) {
+        static final Snapshot EMPTY = new Snapshot(List.of(), List.of(), List.of(), List.of(), List.of(), true, null, false);
     }
 
     public static final class Data {

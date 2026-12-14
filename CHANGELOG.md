@@ -11,6 +11,11 @@
 - Setting down a packed home now explains in plain words why it could not go somewhere, instead of showing a code.
 - The packaging wand no longer gets stuck when two decorations ended up in the same spot.
 - The claim map no longer shows wild land as green, so the hexagons it offers are ones you can really claim.
+- Every guild screen now keeps the Journal tabs and the same guild sidebar, including the notice board and roles.
+- The guild screen has a Treasury page to see and give Crowns and Coins, and a Guild land page to open the hexagon maps.
+- In an adventure world, the Journal's Home tab has Land in this world to claim land for yourself or your guild without typing a command.
+- The Journal's Home tab and Collection only offer placing, decorating and painting while you are in a housing world.
+- Friends has an Online now list of everyone playing, by world, with an Add friend button.
 
 ## [1.2.6] - 12/10/2026
 
