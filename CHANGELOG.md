@@ -7,6 +7,9 @@
 - Plot outlines on the world map are drawn all the way round again, instead of only on some patches.
 - Setting down a packed home while standing on the land now moves you to the edge, instead of asking you to step off and try again.
 - Admins with building turned on can now edit town roads by hand.
+- Animals and other peaceful creatures can no longer be hurt by other players on your claim or your plot.
+- Setting down a packed home now explains in plain words why it could not go somewhere, instead of showing a code.
+- The packaging wand no longer gets stuck when two decorations ended up in the same spot.
 
 ## [1.2.6] - 12/10/2026
 
