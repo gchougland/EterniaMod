@@ -95,7 +95,9 @@ public final class PropBoundsUtil {
             Vector3i origin = new Vector3i(prop.getAnchorX(), prop.getAnchorY(), prop.getAnchorZ());
             Box box = toPaddedBox(origin, prop.resolveRotationYaw(), buffer);
             double entryDistance = rayEntryDistance(start, end, box);
-            if (entryDistance >= 0.0 && entryDistance < closestDistance) {
+            // Props are listed in placement order. On a tie (two records in one spot) the newest wins: it is the one
+            // standing there, and the older one would otherwise be packed first and refused as blocked by it.
+            if (entryDistance >= 0.0 && entryDistance <= closestDistance) {
                 closestDistance = entryDistance;
                 closest = new PropLookupUtil.PropMatch(prop);
             }
