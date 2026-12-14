@@ -61,7 +61,7 @@ public final class WildProtection {
             && WildLandSettings.current().coversWorld(world.getName());
     }
 
-    private static boolean staff(Player player, UUID id) {
+    static boolean staff(Player player, UUID id) {
         return player != null && player.getGameMode() == GameMode.Creative && com.hexvane.eterniamod.setup.SetupAccess.allowed(id);
     }
 

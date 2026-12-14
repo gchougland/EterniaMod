@@ -159,6 +159,7 @@ public final class EterniaModPlugin extends JavaPlugin {
         boundaryFog = com.hexvane.eterniamod.boundary.BoundaryBootstrap.register(this,
             (world,x,z) -> infrastructure.protectedColumn(world.getName(),x,z));
         com.hexvane.eterniamod.housing.HousingProtection.register(this);
+        com.hexvane.eterniamod.wildland.ClaimedAnimals.register(this);
         // Land in adventure worlds: plain block claims on hexagons, bought with Coins.
         com.hexvane.eterniamod.wildland.WildLand.start(this, dataDirectory);
         lifecycle = new com.hexvane.eterniamod.runtime.PlayerLifecycle(this);
