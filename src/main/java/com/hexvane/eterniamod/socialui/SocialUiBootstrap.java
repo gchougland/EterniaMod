@@ -212,6 +212,11 @@ public final class SocialUiBootstrap {
             if(closed||!ref.isValid())return;Player component=store.getComponent(ref,Player.getComponentType());
             if(component!=null)component.getPageManager().openCustomPage(ref,store,new GuildPage(player,this));
         }
+        /** The guild screen opened at one sidebar route ({@link GuildPage#nav}). */
+        void openGuildAt(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,String route){
+            if(closed||!ref.isValid())return;Player component=store.getComponent(ref,Player.getComponentType());
+            if(component!=null)component.getPageManager().openCustomPage(ref,store,new GuildPage(player,this).at(route));
+        }
         /** The guild's role editor, which still lives on the Journal's guild desk. */
         void openGuildRoles(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
             if(closed||!ref.isValid())return;Player component=store.getComponent(ref,Player.getComponentType());

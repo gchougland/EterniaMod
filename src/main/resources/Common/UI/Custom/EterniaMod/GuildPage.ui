@@ -218,6 +218,73 @@ $T.@JournalNavigation #Navigation {}
             }
           }
         }
+
+        Group #TreasuryPane { FlexWeight: 1; LayoutMode: Top;
+          Group { LayoutMode: Left; Anchor: (Height: 330, Bottom: 18);
+            $T.@CodexPanel { FlexWeight: 1; Anchor: (Right: 18); Padding: (Full: 22); LayoutMode: Top;
+              Group { LayoutMode: Left; Anchor: (Height: 56, Bottom: 12);
+                Group { Anchor: (Width: 52, Height: 52, Right: 14); Background: $T.@IconTilePrimarySurface; Padding: (Full: 8); Group { Background: "Icons/crown.png"; } }
+                Group { FlexWeight: 1; LayoutMode: Middle;
+                  Label { Anchor: (Height: 26); Text: "Guild Crowns"; Style: @PanelTitle; }
+                  Label #TCrowns { Anchor: (Height: 30); Style: (FontSize: 26, TextColor: #d8b66b, RenderBold: true, VerticalAlignment: Center); }
+                }
+              }
+              Label #TCrownsNote { Anchor: (Height: 70, Bottom: 12); Style: (FontSize: 15, TextColor: #b5c3b8, Wrap: true, VerticalAlignment: Top); }
+              Label { Anchor: (Height: 24, Bottom: 6); Text: "Give your own Crowns"; Style: @FieldLabel; }
+              Group #TCrownGifts { LayoutMode: LeftWrap; Anchor: (Height: 96); }
+            }
+            $T.@CodexPanel { FlexWeight: 1; Padding: (Full: 22); LayoutMode: Top;
+              Group { LayoutMode: Left; Anchor: (Height: 56, Bottom: 12);
+                Group { Anchor: (Width: 52, Height: 52, Right: 14); Background: $T.@IconTilePrimarySurface; Padding: (Full: 8); Group { Background: "Icons/storage.png"; } }
+                Group { FlexWeight: 1; LayoutMode: Middle;
+                  Label { Anchor: (Height: 26); Text: "Guild Coins"; Style: @PanelTitle; }
+                  Label #TCoins { Anchor: (Height: 30); Style: (FontSize: 26, TextColor: #f0e8d5, RenderBold: true, VerticalAlignment: Center); }
+                }
+              }
+              Label #TCoinsNote { Anchor: (Height: 70, Bottom: 12); Style: (FontSize: 15, TextColor: #b5c3b8, Wrap: true, VerticalAlignment: Top); }
+              Label { Anchor: (Height: 24, Bottom: 6); Text: "Give your own Coins"; Style: @FieldLabel; }
+              Group #TCoinGifts { LayoutMode: LeftWrap; Anchor: (Height: 96); }
+            }
+          }
+          $T.@CodexPanel { FlexWeight: 1; Padding: (Full: 22);
+            Label { Anchor: (Height: 32, Bottom: 8); Text: "Recent Crowns"; Style: @PanelTitle; }
+            Label #THistory { FlexWeight: 1; Style: (FontSize: 15, TextColor: #f0e8d5, Wrap: true, VerticalAlignment: Top); }
+          }
+          Label #TreasuryStatus { Anchor: (Height: 30, Top: 8); Style: (...$T.@MutedStyle, FontSize: 14, VerticalAlignment: Center); }
+        }
+
+        Group #LandPane { FlexWeight: 1; LayoutMode: Top;
+          Group { FlexWeight: 1; LayoutMode: Left;
+            $T.@CodexPanel { FlexWeight: 1; Anchor: (Right: 18); Padding: (Full: 26); LayoutMode: Top;
+              Group { LayoutMode: Left; Anchor: (Height: 64, Bottom: 16);
+                Group { Anchor: (Width: 60, Height: 60, Right: 16); Background: $T.@IconTilePrimarySurface; Padding: (Full: 8); Group { Background: "Icons/housing.png"; } }
+                Group { FlexWeight: 1; LayoutMode: Middle;
+                  Label { Anchor: (Height: 30); Text: "Guild estate"; Style: @PanelTitle; }
+                  Label { Anchor: (Height: 22); Text: "In housing worlds"; Style: (...$T.@MutedStyle, FontSize: 14, VerticalAlignment: Center); }
+                }
+              }
+              Label #LEstate { Anchor: (Height: 30, Bottom: 8); Style: (FontSize: 18, TextColor: #f0e8d5, RenderBold: true, VerticalAlignment: Center); }
+              Label #LEstateNote { Anchor: (Height: 80, Bottom: 12); Style: (FontSize: 15, TextColor: #b5c3b8, Wrap: true, VerticalAlignment: Top); }
+              Group { FlexWeight: 1; }
+              $T.@TextButton #LEstateMap { Anchor: (Height: 52, Bottom: 10); }
+              $T.@SecondaryTextButton #LEstateTools { Anchor: (Height: 46); }
+            }
+            $T.@CodexPanel { FlexWeight: 1; Padding: (Full: 26); LayoutMode: Top;
+              Group { LayoutMode: Left; Anchor: (Height: 64, Bottom: 16);
+                Group { Anchor: (Width: 60, Height: 60, Right: 16); Background: $T.@IconTilePrimarySurface; Padding: (Full: 8); Group { Background: "Icons/worlds.png"; } }
+                Group { FlexWeight: 1; LayoutMode: Middle;
+                  Label { Anchor: (Height: 30); Text: "Guild land"; Style: @PanelTitle; }
+                  Label { Anchor: (Height: 22); Text: "In adventure worlds"; Style: (...$T.@MutedStyle, FontSize: 14, VerticalAlignment: Center); }
+                }
+              }
+              Label #LWild { Anchor: (Height: 30, Bottom: 8); Style: (FontSize: 18, TextColor: #f0e8d5, RenderBold: true, VerticalAlignment: Center); }
+              Label #LWildNote { Anchor: (Height: 80, Bottom: 12); Style: (FontSize: 15, TextColor: #b5c3b8, Wrap: true, VerticalAlignment: Top); }
+              Group { FlexWeight: 1; }
+              $T.@TextButton #LWildMap { Anchor: (Height: 52); }
+            }
+          }
+          Label #LandStatus { Anchor: (Height: 30, Top: 8); Style: (...$T.@MutedStyle, FontSize: 14, VerticalAlignment: Center); }
+        }
       }
     }
     }

@@ -321,7 +321,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
 
     private String layout(){if(section==Section.HOUSING&&desk==Desk.JOURNAL)return "ServicesCollection";return switch(section){case GREETER,HOUSING,WORLDS,COMING_SOON->"ServicesOverview";case GUILD->"ServicesRoster";case MAIL->"ServicesMail";case SEASON->"ServicesSeason";case COLLECTION->"ServicesCollection";default->"ServicesDirectory";};}
     private List<Tab> tabs(){return switch(section){
-        case GUILD->view.title.equals("Find your guild")||view.title.equals("Loading")?List.of():List.of(new Tab("Members","back","members",mode.isEmpty()||mode.equals("member")),new Tab("Roles","guild_roles","title",mode.startsWith("role")),new Tab("Notice board","guild_board","board",false),new Tab("Guild estate","external:GUILD_HOUSING","charter",false));
+        case GUILD->view.title.equals("Find your guild")||view.title.equals("Loading")?List.of():GuildPage.nav(0).stream().map(item->new Tab(item[0],
+            switch(item[2]){case "roles"->"guild_roles";case "board"->"guild_board";default->"guildpage:"+item[2];},item[1],item[2].equals("roles")&&mode.startsWith("role"))).toList();
         case MAIL->List.of(new Tab("Inbox","back","mail",!mode.equals("compose")),new Tab("Write a letter","mail_compose","quests",mode.equals("compose")),new Tab("Deliveries","external:ITEM_DESK","parcel",false));
         case SEASON->focus.isEmpty()?List.of():List.of(new Tab("Rewards","season_rewards","season",!mode.equals("quests")),new Tab("Quests","season_quests","quests",mode.equals("quests")),new Tab("All passes",desk==Desk.GATEHOUSE?"desk_home":"back","back",false));
         case COLLECTION->{
@@ -739,6 +740,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if(route.startsWith("guild_assign_select:")){two=route.substring(20);pending=new Pending("guild_assign",input(),"Assign the selected role to "+view.title+"? Your current guild permissions are checked when you confirm.");generation++;rebuild();return;}
         if (route.equals("guild_roles")) { mode = "roles"; page = 0; refresh(ref, store, ""); return; }
         if (route.equals("guild_board")) { registration.openBoard(ref,store,playerRef);return; }
+        if (route.startsWith("guildpage:")) { registration.openGuildAt(ref,store,playerRef,route.substring(10));return; }
         if (route.startsWith("member_select:")) { one = route.substring(14);mode="member";focus=one;page=0;refresh(ref,store,"");return; }
         if (route.startsWith("role_select:")) { mode = "role_edit"; focus = route.substring(12); draftCapabilities = null; page = 0; refresh(ref, store, ""); return; }
         if (route.equals("new_role")) { mode = "role_edit"; focus = ""; one = "role_"+UUID.randomUUID().toString().replace("-",""); two = "Custom role"; three = "50"; draftCapabilities = new HashSet<>(); page = 0; refresh(ref, store, ""); return; }
@@ -1384,8 +1386,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         }
         if (input.mode.equals("roles")) {
             List<Row> rows = services.guilds().roles(actor).stream().map(role -> new Row(role.name() + " • " + role.capabilities().size() + " permissions • rank " + role.rank(), edit ? "Edit / copy" : "View", "role_select:" + role.id())).toList();
-            return new View(guildName + " / Roles", "Built-in roles are templates. Custom roles grant only explicitly selected capabilities; permissions are checked again when actions are used.", rows, noFields(),
-                buttons("New role", edit ? "new_role" : "", "Members", "back", "Guild house", "external:GUILD_HOUSING"), null);
+            return new View(guildName + " / Roles", "Each role decides what its members may do. Copy a built in role to make your own.", rows, noFields(),
+                buttons("New role", edit ? "new_role" : "", "Members", "guildpage:tab:MEMBERS", "Guild land", "guildpage:tab:LAND"), null);
         }
         if (input.mode.equals("role_edit")) {
             GuildService.Role role = input.focus.isEmpty() ? null : services.guilds().roles(actor).stream().filter(r -> r.id().equals(input.focus)).findFirst().orElseThrow(() -> new IllegalArgumentException("Role no longer exists."));

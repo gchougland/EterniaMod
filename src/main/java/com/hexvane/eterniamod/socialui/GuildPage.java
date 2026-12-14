@@ -32,7 +32,7 @@ import javax.annotation.Nonnull;
 public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Data> {
     private static final int ROWS = 6, MEMBERS = 8, ONLINE_SHOWN = 8;
     private enum View { BROWSE, DESIGN, GUILD }
-    private enum Tab { OVERVIEW, MEMBERS }
+    private enum Tab { OVERVIEW, MEMBERS, TREASURY, LAND }
     private enum Filter { ALL("All"), OPEN("Open to join"), ONLINE("Most online"), ESTATE("Has an estate"); final String label; Filter(String l){label=l;} }
     private enum MemberFilter { ALL, ONLINE, REQUESTS }
     private enum Layer { FIELD("Background"), PATTERN("Pattern"), PATTERN_COLOR("Pattern colour"), EMBLEM("Emblem"), EMBLEM_COLOR("Emblem colour"); final String label; Layer(String l){label=l;} }
@@ -56,6 +56,25 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
     private GuildService.JoinRule rule = GuildService.JoinRule.OPEN;
     private GuildBanner banner = GuildBanner.random(new Random());
     private long generation;
+
+    private String start = "";
+
+    /** Opens on one part of the guild screen once it has loaded: a sidebar route from {@link #nav}. */
+    GuildPage at(String route) { start = route == null ? "" : route; return this; }
+
+    /** The guild sidebar every guild screen shows, in order: label, icon, route. */
+    static List<String[]> nav(int requests) {
+        var out = new ArrayList<String[]>();
+        out.add(new String[] {"Overview", "guild", "tab:OVERVIEW"});
+        out.add(new String[] {requests > 0 ? "Members (" + requests + " asking)" : "Members", "members", "tab:MEMBERS"});
+        out.add(new String[] {"Notice board", "board", "board"});
+        out.add(new String[] {"Treasury", "crown", "tab:TREASURY"});
+        out.add(new String[] {"Guild land", "charter", "tab:LAND"});
+        out.add(new String[] {"Roles", "title", "roles"});
+        out.add(new String[] {"Settings", "palette", "settings"});
+        out.add(new String[] {"All guilds", "worlds", "browse"});
+        return out;
+    }
 
     GuildPage(PlayerRef player, SocialUiBootstrap.Registration registration) {
         super(player, CustomPageLifetime.CanDismissOrCloseThroughInteraction, Data.CODEC);
@@ -243,23 +262,69 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
         ui.set("#SName.TextSpans", Message.raw(fit(p.name(), 22)));
         ui.set("#SRole.TextSpans", Message.raw("You are " + article(snapshot.myRoleName) + " " + snapshot.myRoleName));
         int t = 0;
-        t = sideTab(ui, events, t, "Overview", "guild", "tab:OVERVIEW", tab == Tab.OVERVIEW);
-        int requests = mine.requests.size();
-        t = sideTab(ui, events, t, requests > 0 ? "Members (" + requests + " asking)" : "Members", "members", "tab:MEMBERS", tab == Tab.MEMBERS);
-        t = sideTab(ui, events, t, "Notice board", "board", "board", false);
-        t = sideTab(ui, events, t, "Treasury", "crown", "treasury", false);
-        t = sideTab(ui, events, t, "Estate", "charter", "estate", false);
-        t = sideTab(ui, events, t, "Roles", "title", "roles", false);
-        if (snapshot.caps.contains("role.edit")) t = sideTab(ui, events, t, "Settings", "palette", "settings", false);
-        sideTab(ui, events, t, "All guilds", "worlds", "browse", false);
+        for (String[] item : nav(mine.requests.size()))
+            t = sideTab(ui, events, t, item[0], item[1], item[2], item[2].equals("tab:" + tab.name()));
         boolean leader = "leader".equals(snapshot.myRole);
         button(ui, events, "#Leave", confirm.equals("leave") ? "Press again to leave" : "Leave guild", "leave", true);
         ui.set("#Leave.Disabled", busy || leader);
         if (leader) ui.set("#Leave.TooltipText", "Make someone else the leader before you leave.");
         ui.set("#OverviewPane.Visible", tab == Tab.OVERVIEW);
         ui.set("#MembersPane.Visible", tab == Tab.MEMBERS);
-        if (tab == Tab.OVERVIEW) drawOverview(ui, events, mine); else drawMembers(ui, events, mine, canInvite);
+        ui.set("#TreasuryPane.Visible", tab == Tab.TREASURY);
+        ui.set("#LandPane.Visible", tab == Tab.LAND);
+        switch (tab) {
+            case OVERVIEW -> drawOverview(ui, events, mine);
+            case MEMBERS -> drawMembers(ui, events, mine, canInvite);
+            case TREASURY -> drawTreasury(ui, events, mine);
+            case LAND -> drawLand(ui, events, mine);
+        }
     }
+
+    private static final long[] CROWN_GIFTS = {100, 500, 1000, 2500}, COIN_GIFTS = {100, 500, 1000, 5000};
+
+    private void drawTreasury(UICommandBuilder ui, UIEventBuilder events, Mine mine) {
+        var t = mine.treasury;
+        ui.set("#TCrowns.TextSpans", Message.raw(String.format(Locale.ROOT, "%,d", t.guildCrowns())));
+        ui.set("#TCoins.TextSpans", Message.raw(String.format(Locale.ROOT, "%,d", t.guildCoins())));
+        ui.set("#TCrownsNote.TextSpans", Message.raw("You have " + crowns(t.myCrowns()) + ". " + (t.maySpendCrowns()
+            ? "Your role may spend guild Crowns on more guild plots and hexagons."
+            : "Guild Crowns pay for more guild plots and hexagons.") + " A gift stays with the guild, even if you leave."));
+        ui.set("#TCoinsNote.TextSpans", Message.raw("You have " + coins(t.myCoins()) + ". Guild Coins pay for guild land in adventure worlds. A gift stays with the guild, even if you leave."));
+        for (long amount : CROWN_GIFTS) if (amount <= t.myCrowns()) {
+            String route = "givecrowns:" + amount;
+            chip(ui, events, "#TCrownGifts", confirm.equals(route) ? "Press again" : "Give " + String.format(Locale.ROOT, "%,d", amount), route, false);
+        }
+        for (long amount : COIN_GIFTS) if (amount <= t.myCoins()) {
+            String route = "givecoins:" + amount;
+            chip(ui, events, "#TCoinGifts", confirm.equals(route) ? "Press again" : "Give " + String.format(Locale.ROOT, "%,d", amount), route, false);
+        }
+        if (t.myCrowns() < CROWN_GIFTS[0]) ui.set("#TCrownsNote.TextSpans", Message.raw("You have " + crowns(t.myCrowns()) + ". Crowns from the Crown Store can be given to the guild for more guild plots and hexagons."));
+        if (t.myCoins() < COIN_GIFTS[0]) ui.set("#TCoinsNote.TextSpans", Message.raw("You have " + coins(t.myCoins()) + ". Earn at least 100 Coins to give some to the guild for guild land."));
+        ui.set("#THistory.TextSpans", Message.raw(t.history().isEmpty() ? "No Crowns have been given or spent yet." : String.join("\n", t.history())));
+        ui.set("#TreasuryStatus.TextSpans", Message.raw(busy ? "Loading…" : status));
+    }
+
+    private void drawLand(UICommandBuilder ui, UIEventBuilder events, Mine mine) {
+        var plugin = EterniaModPlugin.get();
+        var ref = playerRef.getReference();
+        boolean hexWorld = ref != null && ref.isValid() && com.hexvane.eterniamod.claimmap.ClaimMapRoutes.inHexWorld(ref.getStore());
+        boolean adventure = plugin != null && ref != null && ref.isValid() && com.hexvane.eterniamod.wildland.WildProtection.covered(plugin, ref.getStore().getExternalData().getWorld());
+        ui.set("#LEstate.TextSpans", Message.raw(mine.estate ? "Your guild has an estate." : "Your guild has no estate yet."));
+        ui.set("#LEstateNote.TextSpans", Message.raw(hexWorld
+            ? "Choose hexagons for the guild estate on the map, or furnish it, place the Waygate and plan roads."
+            : "Go to a housing world to choose guild hexagons. Your Journal's Home tab takes you there."));
+        button(ui, events, "#LEstateMap", "Open hexagon map", "landmap", hexWorld);
+        button(ui, events, "#LEstateTools", "Estate tools", "estate", hexWorld);
+        ui.set("#LWild.TextSpans", Message.raw(coins(mine.treasury.guildCoins()) + " for guild land"));
+        ui.set("#LWildNote.TextSpans", Message.raw(adventure
+            ? "Claim hexagons for the guild in this world. Guild land keeps your builds and chests safe."
+            : "Go to an adventure world to claim guild land there."));
+        button(ui, events, "#LWildMap", "Open land map", "wildmap", adventure);
+        ui.set("#LandStatus.TextSpans", Message.raw(busy ? "Loading…" : status));
+    }
+
+    private static String crowns(long amount) { return String.format(Locale.ROOT, "%,d", amount) + (amount == 1 ? " Crown" : " Crowns"); }
+    private static String coins(long amount) { return String.format(Locale.ROOT, "%,d", amount) + (amount == 1 ? " Coin" : " Coins"); }
 
     private int sideTab(UICommandBuilder ui, UIEventBuilder events, int i, String label, String icon, String route, boolean on) {
         String row = "#Tabs[" + i + "]";
@@ -475,6 +540,7 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
             case "create" -> { view = View.DESIGN; settings = false; status = ""; receipt = "guild-create:" + UUID.randomUUID(); redraw(); }
             case "settings" -> {
                 var mine = snapshot.mine; if (mine == null) return;
+                if (!snapshot.caps.contains("role.edit")) { status = "Only members whose role may edit roles can change the guild's settings."; redraw(); return; }
                 view = View.DESIGN; settings = true; status = "";
                 tag = mine.profile.tag(); motto = mine.profile.motto(); rule = mine.profile.join(); banner = mine.profile.banner(); redraw();
             }
@@ -527,23 +593,25 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
                 else act(() -> { services.guilds().transferLeadership(actor, UUID.fromString(arg)); return null; }, v -> {}, "Leadership handed over.");
             }
             case "board" -> registration.openBoard(ref, store, playerRef);
+            case "givecrowns", "givecoins" -> {
+                if (!wasConfirm.equals(route)) { confirm = route; status = "Press again to give. Gifts cannot be taken back."; redraw(); return; }
+                long amount = Long.parseLong(arg);
+                String gift = "ui:" + UUID.randomUUID();
+                if (verb.equals("givecrowns")) act(() -> services.guildCrowns().give(actor, amount, gift), v -> {}, "You gave " + crowns(amount) + " to the guild.");
+                else act(() -> services.wildLand().giveGuildCoins(actor, amount, gift), v -> {}, "You gave " + coins(amount) + " to the guild.");
+            }
+            case "landmap" -> { var plugin = EterniaModPlugin.get(); if (plugin != null) com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin, ref, store, playerRef, true); }
+            case "wildmap" -> {
+                var plugin = EterniaModPlugin.get(); if (plugin == null) return;
+                if (!com.hexvane.eterniamod.wildland.WildMapPage.open(plugin, ref, store, playerRef, true)) { status = "Guild land can only be claimed in adventure worlds."; redraw(); }
+            }
             case "estate" -> {
                 var result = registration.actions.perform(SocialUiActions.Action.GUILD_HOUSING, ref, store, playerRef);
                 if (!result.opened()) { status = result.message(); redraw(); }
             }
-            case "treasury" -> openTreasury(ref, store);
             case "roles" -> registration.openGuildRoles(ref, store, playerRef);
             default -> { }
         }
-    }
-
-    private void openTreasury(Ref<EntityStore> ref, Store<EntityStore> store) {
-        var plugin = EterniaModPlugin.get(); if (plugin == null) return;
-        ChoicePage.open(ref, store, playerRef, "Guild Treasury", "Give your own Coins or Crowns to your guild. Gifts stay with the guild.",
-            List.of(new ChoicePage.Choice("See and give the guild's Crowns, spent on more guild plots and hexagons", "Guild Crowns",
-                    (r, s) -> com.hexvane.eterniamod.runtime.GuildCrownsMenu.open(plugin, r, s, playerRef)),
-                new ChoicePage.Choice("See and give the guild's Coins, spent on guild land in adventure worlds", "Guild Coins",
-                    (r, s) -> com.hexvane.eterniamod.wildland.GuildCoinsMenu.open(plugin, r, s, playerRef))));
     }
 
     // ------------------------------------------------------------------------------------------------ loading
@@ -580,6 +648,15 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
             snapshot = result; loaded = true; status = notice;
             if (first && snapshot.mine != null) view = View.GUILD;
             if (view == View.GUILD && snapshot.mine == null) view = View.BROWSE;
+            if (first && snapshot.mine != null && !start.isEmpty()) {
+                String route = start; start = "";
+                if (route.startsWith("tab:")) { view = View.GUILD; tab = Tab.valueOf(route.substring(4)); }
+                else if (route.equals("browse")) view = View.BROWSE;
+                else if (route.equals("settings") && snapshot.caps.contains("role.edit")) {
+                    var m = snapshot.mine.profile;
+                    view = View.DESIGN; settings = true; tag = m.tag(); motto = m.motto(); rule = m.join(); banner = m.banner();
+                }
+            }
             redraw();
         }));
     }
@@ -655,7 +732,24 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
             var authors = services.accounts().findAll(posts.stream().map(GuildCommunicationService.Post::author).toList());
             for (var post : posts) notices.add(new Notice(post.title(), Optional.ofNullable(authors.get(post.author())).map(AccountService.Account::displayName).orElse("a member"), post.pinned()));
         }
-        var mine = new Mine(profile, List.copyOf(members), roles, List.copyOf(asking), crowns, estate, List.copyOf(notices));
+        var history = new ArrayList<String>();
+        var crownLog = services.guildCrowns().history(guildId);
+        var givers = services.accounts().findAll(crownLog.stream().map(GuildCrownService.Entry::member).filter(java.util.Objects::nonNull).limit(6).toList());
+        for (var entry : crownLog) {
+            if (history.size() == 6) break;
+            String who = entry.member() == null ? "" : Optional.ofNullable(givers.get(entry.member())).map(AccountService.Account::displayName).orElse("A member");
+            history.add(switch (entry.reason()) {
+                case "gift" -> who + " gave " + crowns(entry.delta());
+                case "purchase" -> who + " bought " + crowns(entry.delta()) + " for the guild";
+                case "spend" -> who + " spent " + crowns(-entry.delta());
+                case "reversed" -> "A store refund took back " + crowns(-entry.delta());
+                default -> crowns(entry.delta()) + " came back from a sold hexagon";
+            });
+        }
+        var treasury = new Treasury(crowns, services.premium().balance(actor).available(),
+            myRole != null && myRole.capabilities().contains(GuildCrownService.SPEND),
+            services.economy().balance(Owner.guild(guildId)).available(), services.economy().balance(Owner.player(actor)).available(), List.copyOf(history));
+        var mine = new Mine(profile, List.copyOf(members), roles, List.copyOf(asking), crowns, estate, List.copyOf(notices), treasury);
         var toInvite = new LinkedHashMap<UUID, String>();
         if (myRole != null && myRole.capabilities().contains("member.invite")) {
             var friends = services.friends().friends(actor);
@@ -683,7 +777,8 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
     private record Entry(GuildService.Profile profile, int members, boolean estate, List<Person> online, String leaderName) {}
     private record Request(UUID player, String name, Instant at) {}
     private record Notice(String title, String authorName, boolean pinned) {}
-    private record Mine(GuildService.Profile profile, List<Person> members, List<GuildService.Role> roles, List<Request> requests, long crowns, boolean estate, List<Notice> notices) {
+    private record Treasury(long guildCrowns, long myCrowns, boolean maySpendCrowns, long guildCoins, long myCoins, List<String> history) {}
+    private record Mine(GuildService.Profile profile, List<Person> members, List<GuildService.Role> roles, List<Request> requests, long crowns, boolean estate, List<Notice> notices, Treasury treasury) {
         List<Person> online() { return members.stream().filter(Person::online).toList(); }
     }
     private record Snapshot(List<Entry> guilds, Map<UUID, String> invites, Set<UUID> requested, Mine mine, String myRole, String myRoleName, Set<String> caps, Map<UUID, String> friendsToInvite) {

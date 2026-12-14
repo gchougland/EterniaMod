@@ -2,22 +2,33 @@ $T = "Theme/Citadel.ui";
 $C = "../Common.ui";
 $T.@CodexScreen {
   $T.@CodexTopBar {
-    $T.@CodexEmblem { Group { Anchor: (Width: 44, Height: 44); Background: "Icons/board.png"; } }
-    Group { FlexWeight: 1; LayoutMode: Middle;
-      Label #BoardTitle { Anchor: (Height: 34); Style: $T.@CodexTitleStyle; Text: "Guild notice board"; }
-      Label { Anchor: (Height: 22); Text: "Notices and plans for your guild"; Style: $T.@CodexKickerStyle; }
+    Group { Anchor: (Width: 200, Height: 104); LayoutMode: Middle;
+      Group { Anchor: (Width: 180, Height: 40, Left: 0); Background: "Theme/Surfaces/EterniaWordmark.png"; }
     }
-    Group { Anchor: (Width: 54, Height: 104); Padding: (Top: 30); LayoutMode: Top; $T.@HomeButton #MenuHome { TooltipText: "Open your Journal"; } }
+    Group { FlexWeight: 1; }
+    Group { Anchor: (Width: 54, Height: 104); Padding: (Top: 30, Right: 10); LayoutMode: Top; $T.@HomeButton #MenuHome { TooltipText: "Open your Journal"; } }
+    $T.@CodexClose #Close {}
   }
-  $T.@CodexBody {
-    $T.@CodexPanel { Anchor: (Width: 380, Right: 24); Padding: (Full: 20);
+$T.@JournalNavigation #Navigation {}
+  $T.@CodexBody { LayoutMode: Top;
+    Group { LayoutMode: Left; Anchor: (Height: 56, Bottom: 14);
+      Group { Anchor: (Width: 48, Height: 48, Top: 4, Right: 14); Background: $T.@IconTilePrimarySurface; Padding: (Full: 6); Group { Background: "Icons/board.png"; } }
+      Group { FlexWeight: 1; LayoutMode: Middle;
+        Label #BoardTitle { Anchor: (Height: 32); Style: $T.@CodexTitleStyle; Text: "Notice board"; }
+        Label { Anchor: (Height: 20); Text: "Notices and plans for your guild"; Style: $T.@CodexKickerStyle; }
+      }
+    }
+    Group { FlexWeight: 1; LayoutMode: Left;
+    $T.@CodexPanel { Anchor: (Width: 280, Right: 24); Padding: (Full: 18);
+      Group #Tabs { LayoutMode: Top; }
+    }
+    $T.@CodexPanel { Anchor: (Width: 360, Right: 24); Padding: (Full: 20);
       Label #Status { Anchor: (Height: 52, Bottom: 10); Style: (...$T.@MutedStyle); }
       Group #PostList { LayoutMode: TopScrolling; FlexWeight: 1; Anchor: (Bottom: 10); ScrollbarStyle: $C.@DefaultScrollbarStyle; }
       Group #PageControls { LayoutMode: Left; Anchor: (Height: 44, Bottom: 8);
         $T.@SecondaryTextButton #Previous { FlexWeight: 1; Anchor: (Right: 6); }
         $T.@SecondaryTextButton #Next { FlexWeight: 1; }
       }
-      $T.@SecondaryTextButton #Back { Anchor: (Height: 44); }
     }
     $T.@CodexPanel { FlexWeight: 1;
       Group #Reader { FlexWeight: 1; LayoutMode: Top; Anchor: (Bottom: 12);
@@ -51,6 +62,7 @@ $T.@CodexScreen {
         $T.@SecondaryTextButton #Pin { FlexWeight: 1; Anchor: (Right: 8); }
         $T.@SecondaryTextButton #Remove { FlexWeight: 1; }
       }
+    }
     }
   }
   $T.@CodexFooter { $T.@KeyHint { @Key = "Esc"; @Hint = "Close"; } }

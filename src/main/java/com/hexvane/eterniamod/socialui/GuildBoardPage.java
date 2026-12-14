@@ -41,7 +41,13 @@ public final class GuildBoardPage extends EterniaInteractiveCustomUIPage<GuildBo
     }
     @Override public void build(@Nonnull Ref<EntityStore> ref,@Nonnull UICommandBuilder ui,@Nonnull UIEventBuilder events,@Nonnull Store<EntityStore> store){
         ui.append("EterniaMod/GuildBoardPage.ui");bindHome(events);routes.clear();
-        ui.set("#BoardTitle.TextSpans",Message.raw(snapshot.guildName+" / Notice board"));
+        SocialUiBootstrap.journalTabs(ui,"GUILD",busy,(tab,route)->bind(events,tab,route));bind(events,"#Close","close");
+        int side=0;
+        for(String[] item:GuildPage.nav(0)){
+            String row=com.hexvane.eterniamod.ui.JournalChrome.sideTab(ui,side++,item[0],item[1],item[2].equals("board"),busy);
+            if(!item[2].equals("board"))bind(events,row,"guild:"+item[2]);
+        }
+        ui.set("#BoardTitle.TextSpans",Message.raw(snapshot.guildName+" notice board"));
         ui.set("#Status.TextSpans",Message.raw(busy?"Working…":status));
         int start=Math.min(page*PAGE_SIZE,snapshot.posts.size());
         for(int i=start;i<Math.min(start+PAGE_SIZE,snapshot.posts.size());i++){
@@ -53,7 +59,6 @@ public final class GuildBoardPage extends EterniaInteractiveCustomUIPage<GuildBo
         ui.set("#PageControls.Visible", pending == null && snapshot.posts.size() > PAGE_SIZE);
         button(ui,events,"#Previous","Earlier","previous",page>0);
         button(ui,events,"#Next","More","next",(page+1)*PAGE_SIZE<snapshot.posts.size());
-        button(ui,events,"#Back","Guild menu","back",true);
         var post=current();boolean confirming=pending!=null;
         ui.set("#Editor.Visible",editing&&!confirming);ui.set("#Reader.Visible",!editing||confirming);
         ui.set("#DraftTitle.Value",title);ui.set("#DraftBody.Value",body);
@@ -86,7 +91,9 @@ public final class GuildBoardPage extends EterniaInteractiveCustomUIPage<GuildBo
     @Override public void handleDataEvent(@Nonnull Ref<EntityStore> ref,@Nonnull Store<EntityStore> store,@Nonnull Data data){
         if(isDismissed()||registration.closed||busy)return;String route=routes.get(data.action);if(route==null)return;
         if(editing&&pending==null){if(data.title!=null)title=shorten(data.title,80);if(data.body!=null)body=shorten(data.body,2000);}
-        if(route.equals("back")){registration.open(ref,store,playerRef,EterniaServicesPage.Section.GUILD);return;}
+        if(route.equals("close")){close();return;}
+        if(route.startsWith("nav:")){try{SocialUiBootstrap.openJournalTab(ref,store,playerRef,route.substring(4));}catch(IllegalArgumentException unknown){}return;}
+        if(route.startsWith("guild:")){String to=route.substring(6);if(to.equals("roles"))registration.openGuildRoles(ref,store,playerRef);else registration.openGuildAt(ref,store,playerRef,to);return;}
         if(route.equals("refresh")){refresh(ref,store);return;}
         if(route.equals("previous")||route.equals("next")){page=Math.max(0,page+(route.equals("next")?1:-1));generation++;rebuild();return;}
         if(route.startsWith("select:")){selected=UUID.fromString(route.substring(7));editing=false;pending=null;generation++;rebuild();return;}
