@@ -341,7 +341,9 @@ public final class TitleArt {
         Graphics2D lg = gfx(layers);
         lg.drawImage(tint(base, Color.decode(field)), 0, 0, null);
         if (!pattern.equals("plain")) lg.drawImage(tint(ImageIO.read(dir.resolve("Pattern_" + pattern + "@2x.png").toFile()), Color.decode(patternColour)), 0, 0, null);
-        lg.drawImage(tint(ImageIO.read(dir.resolve("Emblem_" + emblem + "@2x.png").toFile()), Color.decode(emblemColour)), 0, 0, null);
+        // the guild screens inset the emblem by 3/16 of the width and 1/4 of the height on each side
+        int ex = Math.round(w * 3f / 16f), ey = Math.round(h / 4f);
+        lg.drawImage(tint(ImageIO.read(dir.resolve("Emblem_" + emblem + "@2x.png").toFile()), Color.decode(emblemColour)), ex, ey, w - 2 * ex, h - 2 * ey, null);
         lg.drawImage(ImageIO.read(dir.resolve("Shade@2x.png").toFile()), 0, 0, null);
         lg.drawImage(ImageIO.read(dir.resolve("Trim@2x.png").toFile()), 0, 0, null);
         lg.dispose();
