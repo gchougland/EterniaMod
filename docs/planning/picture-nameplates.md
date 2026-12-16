@@ -3,6 +3,11 @@
 Replace the damage number nameplates with the game's own nameplate for the name, plus pictures above it for titles
 and the guild sigil. Evidence for every number here is in `HytaleMCP/projects/NameplateBench/RESULTS.md`.
 
+
+> **Layout chosen with Prowl (2026-12-16).** Top: the fancy rank badge only (Founder, Mod, Streamer and so on).
+> Middle: the name with the guild sigil. Bottom: the chosen prefix and suffix joined into one plain line, both in the
+> same colour, no picture. See `nameplates/ranked-example.png`.
+
 ## What Gibson decided
 
 - The name uses the game's own nameplate, in a colour. The damage number lines go away completely.
