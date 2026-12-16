@@ -27,6 +27,7 @@ public final class TitleArt {
         else if (args.length > 2 && args[2].equals("prowl")) example(Path.of(args[1]),
             new Design("basic", "", "Dragonslayer", "#ff7a45", ""), new Design("basic", "", "of the Hearth", "#f2a65a", ""),
             "Prowl", new Color(0xff7a45), sigil("#9e2b2b", "chevron", "#efe4c8", "swords", "#d8b66b"), "Red Chevron");
+        else if (args.length > 2 && args[2].equals("ranked")) ranked(Path.of(args[1]));
         else sheet(Path.of(args[1]));
     }
 
@@ -530,6 +531,47 @@ public final class TitleArt {
         g.drawImage(s, (W - s.getWidth()) / 2, baseline + 22, null);
         g.dispose();
         ImageIO.write(img, "png", out.toFile());
+    }
+
+    /**
+     * Prowl's layout: the fancy rank badge on top, the name with its guild sigil in the middle, and the player's chosen
+     * prefix and suffix joined as one plain line underneath, both in one colour. Three ranks side by side.
+     */
+    static void ranked(Path out) throws Exception {
+        Design[] ranks = {DESIGNS.get(7), DESIGNS.get(9), DESIGNS.get(11)};
+        String[] names = {"Prowl", "Prowl", "Prowl"};
+        String[] titles = {"Dragonslayer of the Hearth", "Goblin Bane of the Wolf Pack", "Windwalker of the Kweebec Grove"};
+        Color[] titleColours = {new Color(0xff7a45), new Color(0xe88ad4), new Color(0x8fd3ff)};
+        BufferedImage sigil = sigil("#9e2b2b", "chevron", "#efe4c8", "swords", "#d8b66b");
+        int cap = (int) Math.ceil(titleCap());
+        BufferedImage[] badges = new BufferedImage[3];
+        int bw = 0, bh = 0;
+        for (int i = 0; i < 3; i++) { badges[i] = title(ranks[i]); bw = Math.max(bw, badges[i].getWidth()); bh = Math.max(bh, badges[i].getHeight()); }
+        int cell = Math.max(760, bw + 120), H = 50 + bh + 22 + cap + 30 + cap + 60;
+        BufferedImage img = new BufferedImage(cell * 3, H, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = gfx(img);
+        for (int i = 0; i < 3; i++) {
+            int x = i * cell, cx = x + cell / 2;
+            backdrop(g, x + 6, 0, cell - 12, H, true);
+            g.drawImage(badges[i], cx - badges[i].getWidth() / 2, 50 + (bh - badges[i].getHeight()), null);
+            int baseline = 50 + bh + 22 + cap;
+            nameLine(g, names[i], new Color(255, 255, 255, 240), cx, baseline, 1.0, sigil);
+            plainLine(g, titles[i], titleColours[i], cx, baseline + 30 + (int) (cap * 0.78), 0.78);
+        }
+        g.dispose();
+        ImageIO.write(img, "png", out.toFile());
+    }
+
+    /** Plain game text in one colour with a soft shadow, capitals {@code k} times the title's height. */
+    static void plainLine(Graphics2D g, String text, Color colour, int cx, int baseline, double k) {
+        double cap = titleCap() * k;
+        double perPt = sans.deriveFont(Font.BOLD, 100f).createGlyphVector(g.getFontRenderContext(), "H").getVisualBounds().getHeight() / 100.0;
+        g.setFont(sans.deriveFont(Font.BOLD, (float) (cap / perPt)));
+        int w = g.getFontMetrics().stringWidth(text);
+        g.setColor(new Color(0, 0, 0, 110));
+        g.drawString(text, cx - w / 2 + 2, baseline + 2);
+        g.setColor(colour);
+        g.drawString(text, cx - w / 2, baseline);
     }
 
     static void backdrop(Graphics2D g, int x, int y, int w, int h, boolean night) {
