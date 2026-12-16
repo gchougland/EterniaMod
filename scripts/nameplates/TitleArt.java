@@ -22,7 +22,9 @@ public final class TitleArt {
         root = Path.of(args[0]);
         cinzel = Font.createFont(Font.TRUETYPE_FONT, root.resolve("website/web/fonts/Cinzel.ttf").toFile());
         sans = Font.createFont(Font.TRUETYPE_FONT, root.resolve("website/web/fonts/SourceSans3.ttf").toFile());
-        if (args.length > 2 && args[2].equals("founder")) founder(Path.of(args[1])); else sheet(Path.of(args[1]));
+        if (args.length > 2 && args[2].equals("founder")) founder(Path.of(args[1]), false);
+        else if (args.length > 2 && args[2].equals("full")) founder(Path.of(args[1]), true);
+        else sheet(Path.of(args[1]));
     }
 
     // ---- designs ------------------------------------------------------------------------------------------------
@@ -490,8 +492,17 @@ public final class TitleArt {
     }
 
     /** The Founder title alone, at full size, over its name with a guild sigil. */
-    static void founder(Path out) throws Exception {
+    static void founder(Path out, boolean withSuffix) throws Exception {
         BufferedImage p = title(DESIGNS.get(7));
+        if (withSuffix) {
+            BufferedImage s = title(DESIGNS.get(1));
+            BufferedImage both = new BufferedImage(Math.max(p.getWidth(), s.getWidth()), p.getHeight() + 8 + s.getHeight(), BufferedImage.TYPE_INT_ARGB);
+            Graphics2D bg = gfx(both);
+            bg.drawImage(p, (both.getWidth() - p.getWidth()) / 2, 0, null);
+            bg.drawImage(s, (both.getWidth() - s.getWidth()) / 2, p.getHeight() + 8, null);
+            bg.dispose();
+            p = both;
+        }
         BufferedImage sigil = sigil("#26375f", "per_bend", "#d8b66b", "wolf", "#f4f1ea");
         int W = Math.max(900, p.getWidth() + 200), H = p.getHeight() + 220;
         BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
