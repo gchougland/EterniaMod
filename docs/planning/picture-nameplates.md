@@ -12,7 +12,9 @@ and the guild sigil. Evidence for every number here is in `HytaleMCP/projects/Na
   goes up, with Founder and Eternal special. Titles sold in the shop get their own custom designs later, so the
   design system must allow a one-off design per title.
 - **A prefix and a suffix are stacked**, one picture each.
-- **The guild shows its own banner sigil**, with no guild name text.
+- **The guild shows its own banner sigil to the left of the name**, about as tall as the letters, with no guild
+  name text.
+- The title's letters are the same height as the name's.
 - Nobody sees their own plates.
 - Asset pop-ups are never shown to players.
 - Gibson saw no icons in the test. The diamonds beside the title were about 0.04 blocks across, too small to see.
@@ -71,7 +73,7 @@ and the guild sigil. Evidence for every number here is in `HytaleMCP/projects/Na
   `particle_check`.
 
 ### Stacking
-- From the top down: the guild sigil, then the prefix title, then the suffix title, then the name.
+- From the top down: the prefix title, then the suffix title, then the name with the guild sigil beside it.
 - A missing row closes up, so a player with no guild and one title shows only two rows.
 - Rows can't sit side by side, because an offset turns with the player, not with the camera.
 
@@ -83,7 +85,12 @@ and the guild sigil. Evidence for every number here is in `HytaleMCP/projects/Na
   - Ship 79 white masks with the mod (1 field, 25 patterns, 53 emblems), shaped as a small shield.
   - Attach each guild's three layers as three particles, tinted through `ModelParticle`'s colour.
   - A new or changed guild then needs no new picture and causes no freeze.
+- **Beside the name.** A particle has no sideways offset that follows the camera, so each mask is drawn at the left
+  edge of a picture that is clear elsewhere and twice as wide as the gap it needs. The picture faces the camera, so the
+  sigil always shows left of the name. Names differ in width, so the masks ship in a few gap widths (about 6), picked
+  by the name's length. That is 79 x 6 small masks, kept low resolution because the sigil is only text height.
 - **To prove first:**
+  - the game nameplate's letter height and width per character, to size titles and pick the gap;
   - that a particle takes the attachment's tint (the spawner must set no colour);
   - that three particles in one spot draw in the right order.
 - **Fallback if the layers fight:** draw each guild's sigil as one picture. New ones would be added in a batch at

@@ -22,7 +22,7 @@ public final class TitleArt {
         root = Path.of(args[0]);
         cinzel = Font.createFont(Font.TRUETYPE_FONT, root.resolve("website/web/fonts/Cinzel.ttf").toFile());
         sans = Font.createFont(Font.TRUETYPE_FONT, root.resolve("website/web/fonts/SourceSans3.ttf").toFile());
-        sheet(Path.of(args[1]));
+        if (args.length > 2 && args[2].equals("founder")) founder(Path.of(args[1])); else sheet(Path.of(args[1]));
     }
 
     // ---- designs ------------------------------------------------------------------------------------------------
@@ -88,7 +88,12 @@ public final class TitleArt {
             }
             case "founder" -> {
                 glow(g, text, new Color(255, 200, 60), 22);
-                for (int s = -1; s <= 1; s += 2) laurel(g, side(b, s, 10), b.getCenterY() + 6, s, new Color(255, 214, 90), new Color(170, 110, 20));
+                for (int s = -1; s <= 1; s += 2) {
+                    Graphics2D lg = (Graphics2D) g.create();
+                    if (s < 0) { lg.translate(b.getCenterX() * 2, 0); lg.scale(-1, 1); }
+                    laurel(lg, side(b, 1, 10), b.getCenterY() + 6, 1, new Color(255, 214, 90), new Color(170, 110, 20));
+                    lg.dispose();
+                }
                 crown(g, cx, b.getMinY() - 50, 1.0);
                 metal(g, text, b, new Color(255, 250, 210), new Color(255, 205, 70), new Color(160, 95, 10));
             }
@@ -388,8 +393,8 @@ public final class TitleArt {
     static void sheet(Path out) throws Exception {
         List<BufferedImage> pics = new ArrayList<>();
         for (Design d : DESIGNS) pics.add(title(d));
-        int rowH = 150, labelW = 300, colW = 760, smallW = 300;
-        int W = labelW + colW * 2 + smallW + 40, H = 120 + rowH * DESIGNS.size() + 380;
+        int rowH = 176, labelW = 300, colW = 760, smallW = 300;
+        int W = labelW + colW * 2 + smallW + 40, H = 120 + rowH * DESIGNS.size() + 340;
         BufferedImage sheet = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = gfx(sheet);
         g.setColor(new Color(22, 24, 30));
@@ -399,7 +404,7 @@ public final class TitleArt {
         g.drawString("Eternia title plates: concept", 30, 58);
         g.setFont(sans.deriveFont(Font.PLAIN, 22f));
         g.setColor(new Color(170, 170, 180));
-        g.drawString("Clear backgrounds. Night and day backdrops, then roughly how big it looks from about 8 blocks away. White text under each is the game's own nameplate.", 30, 96);
+        g.drawString("Clear backgrounds. Night and day backdrops, then roughly how big it looks from about 8 blocks away. The name under each is the game's own nameplate, at the same letter height as the title.", 30, 96);
         for (int i = 0; i < DESIGNS.size(); i++) {
             Design d = DESIGNS.get(i);
             int y = 120 + i * rowH;
@@ -424,47 +429,78 @@ public final class TitleArt {
         g.drawString("Full stack", 30, y + 50);
         g.setFont(sans.deriveFont(Font.PLAIN, 17f));
         g.setColor(new Color(160, 160, 170));
-        wrap(g, "Guild sigil (the guild's own banner), prefix, suffix, then the name. Sigils use the guild screen's banner parts, tinted.", 30, y + 80, labelW - 40);
+        wrap(g, "Prefix, suffix, then the name with the guild's own banner sigil to its left. Sigils use the guild screen's banner parts, tinted.", 30, y + 80, labelW - 40);
         Design founder = DESIGNS.get(7), basic2 = DESIGNS.get(1), basic1 = DESIGNS.get(0);
-        stack(g, labelW, y, colW - 20, 340, true, sigil("#26375f", "per_bend", "#d8b66b", "wolf", "#f4f1ea"), title(founder), title(basic2), "Hexvane");
-        stack(g, labelW + colW, y, colW - 20, 340, false, sigil("#9e2b2b", "chevron", "#efe4c8", "swords", "#d8b66b"), null, title(basic1), "Prowl");
+        stack(g, labelW, y, colW - 20, 300, true, sigil("#26375f", "per_bend", "#d8b66b", "wolf", "#f4f1ea"), title(founder), title(basic2), "Hexvane");
+        stack(g, labelW + colW, y, colW - 20, 300, false, sigil("#9e2b2b", "chevron", "#efe4c8", "swords", "#d8b66b"), null, title(basic1), "Prowl");
         g.dispose();
         ImageIO.write(sheet, "png", out.toFile());
     }
 
-    static void stack(Graphics2D g, int x, int y, int w, int h, boolean night, BufferedImage sigil, BufferedImage prefix, BufferedImage suffix, String name) {
-        backdrop(g, x, y, w, h, night);
-        int cx = x + w / 2, cur = y + h - 40;
-        Font nf = sans.deriveFont(Font.BOLD, 34f);
+    /** Height of a capital letter in the title font, at full picture size. */
+    static double titleCap() {
+        BufferedImage tmp = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = gfx(tmp);
+        double h = cinzel.deriveFont(Font.BOLD, 54f).createGlyphVector(g.getFontRenderContext(), "H").getVisualBounds().getHeight();
+        g.dispose();
+        return h;
+    }
+
+    /** The game's name, its capitals as tall as the title's at scale k, with the guild sigil to its left. Returns its height. */
+    static int nameLine(Graphics2D g, String name, Color colour, int cx, int baseline, double k, BufferedImage sigil) {
+        double cap = titleCap() * k;
+        double perPt = sans.deriveFont(Font.BOLD, 100f).createGlyphVector(g.getFontRenderContext(), "H").getVisualBounds().getHeight() / 100.0;
+        Font nf = sans.deriveFont(Font.BOLD, (float) (cap / perPt));
         g.setFont(nf);
         int nw = g.getFontMetrics().stringWidth(name);
-        g.setColor(new Color(0, 0, 0, 120));
-        g.drawString(name, cx - nw / 2 + 2, cur + 2);
-        g.setColor(prefix != null ? new Color(0xffd447) : new Color(0xff7a45));
-        g.drawString(name, cx - nw / 2, cur);
-        cur -= 44;
+        g.setColor(new Color(0, 0, 0, 110));
+        g.drawString(name, cx - nw / 2 + Math.max(1, (int) (2 * k)), baseline + Math.max(1, (int) (2 * k)));
+        g.setColor(colour);
+        g.drawString(name, cx - nw / 2, baseline);
+        if (sigil != null) {
+            int sh = (int) Math.round(cap * 1.7), sw = sigil.getWidth() * sh / sigil.getHeight();
+            int gap = (int) Math.round(cap * 0.45);
+            g.drawImage(sigil, cx - nw / 2 - gap - sw, (int) Math.round(baseline - cap / 2 - sh / 2.0), sw, sh, null);
+        }
+        return (int) Math.ceil(cap);
+    }
+
+    static void stack(Graphics2D g, int x, int y, int w, int h, boolean night, BufferedImage sigil, BufferedImage prefix, BufferedImage suffix, String name) {
+        backdrop(g, x, y, w, h, night);
+        double k = 0.62;
+        int cx = x + w / 2, cur = y + h - 50;
+        int cap = nameLine(g, name, prefix != null ? new Color(0xffd447) : new Color(0xff7a45), cx, cur, k, sigil);
+        cur -= cap + 14;
         for (BufferedImage p : new BufferedImage[] {suffix, prefix}) {
             if (p == null) continue;
-            int pw = (int) (p.getWidth() * 0.62), ph = (int) (p.getHeight() * 0.62);
+            int pw = (int) (p.getWidth() * k), ph = (int) (p.getHeight() * k);
             g.drawImage(p, cx - pw / 2, cur - ph, pw, ph, null);
             cur -= ph + 4;
         }
-        int sh = 118, sw = sigil.getWidth() * sh / sigil.getHeight();
-        g.drawImage(sigil, cx - sw / 2, cur - sh - 4, sw, sh, null);
     }
 
     static void place(Graphics2D g, BufferedImage p, int cx, int y, int h, double k, boolean name) {
         int pw = (int) (p.getWidth() * k), ph = (int) (p.getHeight() * k);
-        int nameH = (int) (34 * k / 0.62);
-        int top = y + (h - ph - nameH) / 2;
+        int cap = (int) Math.ceil(titleCap() * k), gap = (int) Math.max(4, 14 * k);
+        int top = y + (h - ph - gap - cap) / 2;
         g.drawImage(p, cx - pw / 2, top, pw, ph, null);
-        if (name) {
-            Font nf = sans.deriveFont(Font.BOLD, (float) (30 * k / 0.62));
-            g.setFont(nf);
-            int nw = g.getFontMetrics().stringWidth("Hexvane");
-            g.setColor(new Color(255, 255, 255, 235));
-            g.drawString("Hexvane", cx - nw / 2, top + ph + nameH - 4);
-        }
+        if (name) nameLine(g, "Hexvane", new Color(255, 255, 255, 235), cx, top + ph + gap + cap, k, null);
+    }
+
+    /** The Founder title alone, at full size, over its name with a guild sigil. */
+    static void founder(Path out) throws Exception {
+        BufferedImage p = title(DESIGNS.get(7));
+        BufferedImage sigil = sigil("#26375f", "per_bend", "#d8b66b", "wolf", "#f4f1ea");
+        int W = Math.max(900, p.getWidth() + 200), H = p.getHeight() + 220;
+        BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = gfx(img);
+        backdrop(g, 0, 0, W, H, true);
+        int top = 50;
+        g.drawImage(p, (W - p.getWidth()) / 2, top, null);
+        int cap = (int) Math.ceil(titleCap());
+        nameLine(g, "Hexvane", new Color(0xffd447), W / 2, top + p.getHeight() + 22 + cap, 1.0, sigil);
+        g.dispose();
+        ImageIO.write(img, "png", out.toFile());
     }
 
     static void backdrop(Graphics2D g, int x, int y, int w, int h, boolean night) {
