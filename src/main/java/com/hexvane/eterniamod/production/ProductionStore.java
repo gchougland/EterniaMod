@@ -336,6 +336,7 @@ public final class ProductionStore {
         f.put("seasonPeak", Integer.toString(p.seasonPeak)); f.put("upgradeEndsAt", Long.toString(p.upgradeEndsAt));
         f.put("queued", Integer.toString(p.queuedLevels));
         f.put("onlineDay", Long.toString(p.onlineDay)); f.put("onlineMs", Long.toString(p.onlineMsToday));
+        f.put("awayLife", Double.toString(p.awayLifetime)); f.put("awayLevel", Integer.toString(p.awayLevel));
         return f;
     }
 
@@ -382,6 +383,7 @@ public final class ProductionStore {
         p.seasonPeak = (int) number(row, "seasonPeak", 0); p.upgradeEndsAt = Math.max(0, number(row, "upgradeEndsAt", 0));
         p.queuedLevels = (int) Math.clamp(number(row, "queued", 0), 0, 1);
         p.onlineDay = number(row, "onlineDay", 0); p.onlineMsToday = Math.max(0, number(row, "onlineMs", 0));
+        p.awayLifetime = real(row, "awayLife"); p.awayLevel = (int) number(row, "awayLevel", 0);
         return s;
     }
 

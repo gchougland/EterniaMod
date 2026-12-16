@@ -80,6 +80,7 @@ class ProductionMathTest {
     }
 
     @Test void handWorkIsTwentyPressesADayAndUpgradesChangeItsPaceAndYield() {
+        assertEquals(20, R.dailyEnergy(), "players are told 20 presses a day");
         var s = new StationProgress();
         long day = 20_000;
         for (int press = 0; press < R.dailyEnergy(); press++) assertTrue(s.recordWork(R, day));

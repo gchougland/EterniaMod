@@ -76,6 +76,9 @@ public final class StationProgress {
     /** Day number and milliseconds of the online bonus already used that day. */
     public long onlineDay;
     public long onlineMsToday;
+    /** Lifetime goods and level when the owner last left, for the welcome back summary. */
+    public double awayLifetime;
+    public int awayLevel;
     /** Goods made at the station beyond the average while someone watched it. Held in memory until the next bank. */
     public double live;
 
@@ -113,6 +116,7 @@ public final class StationProgress {
         c.frenzySeconds = frenzySeconds; c.full = full; c.workDay = workDay; c.dailyPresses = dailyPresses; c.ranAt = ranAt;
         c.bankedAt = bankedAt; c.bucket = bucket; c.seasonPeak = seasonPeak; c.upgradeEndsAt = upgradeEndsAt;
         c.queuedLevels = queuedLevels; c.onlineDay = onlineDay; c.onlineMsToday = onlineMsToday; c.live = live;
+        c.awayLifetime = awayLifetime; c.awayLevel = awayLevel;
         return c;
     }
 }

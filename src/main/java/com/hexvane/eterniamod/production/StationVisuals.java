@@ -151,8 +151,8 @@ final class StationVisuals {
 
     /** Any thread: is a player close enough to see this station? Kept from the last refresh. */
     boolean playersNear(Station s) {
-        var world = com.hypixel.hytale.server.core.universe.Universe.get().getWorld(s.row.world);
-        return world != null && visible.getOrDefault(world,Map.of()).containsKey(s);
+        for (var seen : visible.values()) if (seen.containsKey(s)) return true;
+        return false;
     }
 
     boolean hasVisible(World world) {

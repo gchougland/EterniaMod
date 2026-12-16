@@ -49,7 +49,7 @@ public final class PlotProduction {
         orders.clear();
         orders.add(new Order("collect", Math.max(50, Math.ceil(perMinute * 20))));
         orders.add(new Order("golden", 2));
-        orders.add(new Order(day % 2 == 0 ? "levels" : "hand", day % 2 == 0 ? 10 : ProductionRules.DEFAULT.dailyEnergy()));
+        orders.add(new Order(day % 2 == 0 ? "levels" : "hand", day % 2 == 0 ? 5 : ProductionRules.DEFAULT.dailyEnergy()));
     }
 
     /** Adds progress to every unfinished order of {@code kind}. Returns the number newly completed. */

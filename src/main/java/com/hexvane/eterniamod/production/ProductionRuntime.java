@@ -109,6 +109,8 @@ public final class ProductionRuntime implements AutoCloseable {
         volatile boolean busy;
         /** When this station was last saved while its owner was online. */
         long onlineSavedAt;
+        /** A build finished: the owning world should check the station's look. */
+        volatile boolean tierCheck;
 
         Station(StationRow row) { this.row = row; }
 
@@ -229,6 +231,8 @@ public final class ProductionRuntime implements AutoCloseable {
         if (s.row.placed && p.ranAt > 0 && now > p.ranAt)
             ProductionMath.catchUp(rules, profession(s), p, mods(s), (now - p.ranAt) / 1000.0);
         IdleMath.migrate(p, now);
+        p.awayLifetime = p.lifetime;
+        p.awayLevel = p.level;
         mirror(s);
         // Nobody had a recorded visit before Idle-Tale Lite: count the conversion as one, so stations keep earning.
         if (!s.row.owner.isEmpty()) {
@@ -267,6 +271,7 @@ public final class ProductionRuntime implements AutoCloseable {
     IdleMath.Banked bank(Station s, long[] spies, long now) {
         var banked = IdleMath.bank(idle, rules, s.row.progress, visit(s, s.running), spies, rates(s), now);
         mirror(s);
+        if (banked.levelsFinished() > 0) { s.dirty = true; s.tierCheck = true; }
         return banked;
     }
 
@@ -395,44 +400,7 @@ public final class ProductionRuntime implements AutoCloseable {
                 if (world != null) busyWorlds.add(world.getName());
             }
             long nowMillis = System.currentTimeMillis();
-            boolean bankAll = steps % 4 == 0;
-            var away = new java.util.HashMap<String, Away>();
-            for (Station s : stations.values()) {
-                if (!s.row.placed) continue;
-                boolean runs = runs(s, online, busyWorlds);
-                boolean changed = runs != s.running;
-                long[] spies = bankAll || changed ? spyEnds(s) : null;
-                Tick tick = null;
-                double cameBack = 0;
-                synchronized (s) {
-                    if (!s.row.placed) continue;
-                    if (changed) {
-                        // The time since the last bank is paid at the old state: online until they left, away until they came.
-                        var banked = bank(s, spies, nowMillis);
-                        if (runs) cameBack = banked.made();
-                        s.running = runs;
-                        s.dirty = true;
-                        s.onlineSavedAt = nowMillis;
-                    } else if (bankAll) {
-                        bank(s, spies, nowMillis);
-                        if (runs && nowMillis - s.onlineSavedAt >= ONLINE_SAVE_MILLIS) { s.dirty = true; s.onlineSavedAt = nowMillis; }
-                    }
-                    if (s.golden > 0) s.golden = Math.max(0, s.golden - seconds);
-                    if (runs && visuals.playersNear(s)) tick = live(s, seconds);
-                    else if (runs) idle(s, seconds);
-                }
-                if (runs) touch(s.row.owner, nowMillis);
-                if (cameBack >= 1) {
-                    away.computeIfAbsent(s.row.owner, owner -> new Away()).add(this, s, cameBack);
-                    s.toldFull = s.row.progress.full;
-                }
-                if (tick != null) {
-                    if (tick.cycles() > 0) s.pulse = true;
-                    if (tick.veinStruck()) s.veinFlash = true;
-                }
-                if (runs && s.row.progress.full && !s.toldFull) ProductionFeedback.full(this, s);
-                if (!s.row.progress.full) s.toldFull = false;
-            }
+            var away = advance(online, busyWorlds, nowMillis, seconds, steps % 4 == 0);
             away.forEach((owner, summary) -> ProductionFeedback.away(owner, summary));
             golden(seconds, online);
             var moving = new java.util.HashSet<String>();
@@ -465,6 +433,63 @@ public final class ProductionRuntime implements AutoCloseable {
         } catch (RuntimeException failure) {
             plugin.getLogger().atWarning().withCause(failure).log("Production step failed");
         }
+    }
+
+    /**
+     * One step for every placed station: bank those whose owner came or went (and all of them when {@code bankAll}),
+     * play out loads where someone watches, and record visits. Returns what each returning owner's stations made.
+     */
+    java.util.Map<String, Away> advance(Set<UUID> online, Set<String> busyWorlds, long nowMillis, double seconds, boolean bankAll) {
+        var away = new java.util.HashMap<String, Away>();
+        var visited = new HashSet<String>();
+        for (Station s : stations.values()) {
+            if (!s.row.placed) continue;
+            boolean runs = runs(s, online, busyWorlds);
+            boolean changed = runs != s.running;
+            long[] spies = bankAll || changed ? spyEnds(s) : null;
+            Tick tick = null;
+            double cameBack = 0;
+            int levelsBack = 0;
+            synchronized (s) {
+                if (!s.row.placed) continue;
+                if (changed) {
+                    // The time since the last bank is paid at the old state: online until they left, away until they came.
+                    bank(s, spies, nowMillis);
+                    var p = s.row.progress;
+                    if (runs) {
+                        cameBack = p.lifetime - p.awayLifetime;
+                        levelsBack = p.level - p.awayLevel;
+                    } else {
+                        p.awayLifetime = p.lifetime;
+                        p.awayLevel = p.level;
+                    }
+                    s.running = runs;
+                    s.dirty = true;
+                    s.onlineSavedAt = nowMillis;
+                } else if (bankAll) {
+                    bank(s, spies, nowMillis);
+                    if (runs && nowMillis - s.onlineSavedAt >= ONLINE_SAVE_MILLIS) { s.dirty = true; s.onlineSavedAt = nowMillis; }
+                }
+                if (s.golden > 0) s.golden = Math.max(0, s.golden - seconds);
+                if (runs && visuals.playersNear(s)) tick = live(s, seconds);
+                else if (runs) idle(s, seconds);
+            }
+            if (runs) visited.add(s.row.owner);
+            if (s.tierCheck) { s.tierCheck = false; refreshTier(s); }
+            if (cameBack >= 1 || levelsBack > 0) {
+                away.computeIfAbsent(s.row.owner, owner -> new Away()).add(this, s, Math.max(0, cameBack), levelsBack);
+                s.toldFull = s.row.progress.full;
+            }
+            if (tick != null) {
+                if (tick.cycles() > 0) s.pulse = true;
+                if (tick.veinStruck()) s.veinFlash = true;
+            }
+            if (runs && s.row.progress.full && !s.toldFull) ProductionFeedback.full(this, s);
+            if (!s.row.progress.full) s.toldFull = false;
+        }
+        // Visits are recorded after every station has banked, so none of an owner's stations is paid against this one.
+        for (String owner : visited) touch(owner, nowMillis);
+        return away;
     }
 
     /**
@@ -505,8 +530,11 @@ public final class ProductionRuntime implements AutoCloseable {
         int stations, full;
         String station = "", unit = "";
 
-        void add(ProductionRuntime runtime, Station s, double goods) {
+        int levels;
+
+        void add(ProductionRuntime runtime, Station s, double goods, int levelsFinished) {
             made += goods;
+            levels += levelsFinished;
             stations++;
             if (s.row.progress.full) full++;
             var profession = runtime.profession(s);
@@ -607,6 +635,19 @@ public final class ProductionRuntime implements AutoCloseable {
     /** Hand presses left today. */
     public int energyLeft(Station s) {
         synchronized (s) { return Math.max(0, rules.dailyEnergy() - s.progress().pressesOn(today())); }
+    }
+
+    /** A build finished in the background: the station's own world checks whether its look should change. */
+    private void refreshTier(Station s) {
+        if (plugin == null) return;
+        String location = s.row.world;
+        World world = location == null ? null : Universe.get().getWorld(location);
+        if (world == null || !world.isAlive()) return;
+        world.execute(() -> {
+            if (!running() || !s.row.placed || !location.equals(s.row.world)) return;
+            if (!s.located) visuals.locate(world, s);
+            visuals.showTier(world, s, null);
+        });
     }
 
     /** Apply a changed station tier from its owning world, completing after the saved replacement. */

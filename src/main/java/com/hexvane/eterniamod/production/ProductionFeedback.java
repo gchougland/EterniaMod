@@ -30,13 +30,17 @@ final class ProductionFeedback {
         String title, text;
         if (away.stations == 1) {
             title = "Your " + away.station + " kept working while you were away";
-            text = "It made " + made + " " + away.unit + "." + (away.full > 0 ? " It is full, so come home to collect it." : "");
+            text = "It made " + made + " " + away.unit + "." + levels(away) + (away.full > 0 ? " Its bonus bucket is full, so come home to collect it." : "");
         } else {
             title = "Your stations kept working while you were away";
-            text = "They made " + made + " goods." + (away.full == away.stations ? " They are all full, so come home to collect."
+            text = "They made " + made + " goods." + levels(away) + (away.full == away.stations ? " Their bonus buckets are all full, so come home to collect."
                 : away.full > 0 ? " " + away.full + " of them are full." : "");
         }
         toast(owner, "eternia:production:away", title, text);
+    }
+
+    private static String levels(ProductionRuntime.Away away) {
+        return away.levels <= 0 ? "" : away.levels == 1 ? " One new level finished building." : " " + away.levels + " new levels finished building.";
     }
 
     static void lookKept(ProductionRuntime runtime, Station s, String reason) {
