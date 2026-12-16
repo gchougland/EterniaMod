@@ -461,13 +461,15 @@ public final class TitleArt {
         Font nf = sans.deriveFont(Font.BOLD, (float) (cap / perPt));
         g.setFont(nf);
         int nw = g.getFontMetrics().stringWidth(name);
+        int sh = (int) Math.round(cap * 1.7), sw = sigil == null ? 0 : sigil.getWidth() * sh / sigil.getHeight();
+        int gap = (int) Math.round(cap * 0.45);
+        // The sigil and the name are centred together as one piece, so the row sits in the middle.
+        if (sigil != null) cx += (gap + sw) / 2;
         g.setColor(new Color(0, 0, 0, 110));
         g.drawString(name, cx - nw / 2 + Math.max(1, (int) (2 * k)), baseline + Math.max(1, (int) (2 * k)));
         g.setColor(colour);
         g.drawString(name, cx - nw / 2, baseline);
         if (sigil != null) {
-            int sh = (int) Math.round(cap * 1.7), sw = sigil.getWidth() * sh / sigil.getHeight();
-            int gap = (int) Math.round(cap * 0.45);
             g.drawImage(sigil, cx - nw / 2 - gap - sw, (int) Math.round(baseline - cap / 2 - sh / 2.0), sw, sh, null);
         }
         return (int) Math.ceil(cap);
