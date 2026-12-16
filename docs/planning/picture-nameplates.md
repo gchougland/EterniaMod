@@ -13,7 +13,7 @@ and the guild sigil. Evidence for every number here is in `HytaleMCP/projects/Na
   design system must allow a one-off design per title.
 - **The prefix sits above the name and the suffix below it**, one picture each.
 - **The guild shows its own banner sigil to the left of the name**, about as tall as the letters.
-- **The guild name is written last, under the suffix**, in plain game text.
+- No guild name text: the sigil stands for the guild.
 - The title's letters are the same height as the name's.
 - Nobody sees their own plates.
 - Asset pop-ups are never shown to players.
@@ -73,14 +73,8 @@ and the guild sigil. Evidence for every number here is in `HytaleMCP/projects/Na
   `particle_check`.
 
 ### Stacking
-- From the top down: the prefix title, then the name with the guild sigil beside it, then the suffix title, then the
-  guild name. Up and down offsets do not turn with the player, so rows under the name are safe.
-- **The guild name line.** Guild names are made by players, so they can't be pictures made at build time. Instead an
-  invisible anchor entity rides the player, lower down, and shows the guild name on its own game nameplate. Today's
-  system already mounts anchors on players, so that part is proven. The game draws every nameplate at one size, so the
-  guild name is as tall as the player name; its colour is a soft parchment. A guild rename only changes that text: no
-  new picture and no freeze.
-- To prove: how far below the player's own nameplate the anchor's nameplate lands, so the suffix fits between them.
+- From the top down: the prefix title, then the name with the guild sigil beside it, then the suffix title. Up and
+  down offsets do not turn with the player, so a row under the name is safe.
 - A missing row closes up, so a player with no guild and one title shows only two rows.
 - Rows can't sit side by side, because an offset turns with the player, not with the camera.
 
