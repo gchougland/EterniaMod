@@ -128,10 +128,13 @@ public final class IdleMath {
             t = next;
             levels += finishBuilds(ir, s, t);
         }
-        if (s.live > 0) {
-            pay(r, s, s.live, bucketCap(ir, rates, s.level));
-            made += s.live;
+        if (s.live > 0) pay(r, s, s.live, bucketCap(ir, rates, s.level));
+        else if (s.live < 0) {
+            // Unlucky watched loads: the average was paid in advance, so take back the difference.
+            s.purse = Math.max(0, s.purse + s.live);
+            s.lifetime = Math.max(0, s.lifetime + s.live);
         }
+        made += s.live;
         s.live = 0;
         s.bankedAt = Math.max(s.bankedAt, now);
         s.seasonPeak = Math.max(s.seasonPeak, s.level);

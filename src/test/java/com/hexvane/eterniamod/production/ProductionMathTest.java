@@ -79,38 +79,26 @@ class ProductionMathTest {
         assertEquals("hand:20.0:8.0;levels:10.0:10.0;", fields.get("orders"));
     }
 
-    @Test void handWorkRechargesOfflineAndUpgradesChangeItsPaceAndYield() {
-        long start = 1_000_000L;
-        var row = new ProductionStore.StationRow();
-        row.id = java.util.UUID.randomUUID();
-        var s = row.progress;
-        for (int press = 0; press < 60; press++) {
-            long now = start + press * 1_000L;
-            assertEquals(1, s.spendEnergy(now));
-            assertEquals(0, s.spendEnergy(now + 999));
-        }
-        assertEquals(0, s.energyLeft(start + 59_999));
-        var reload = ProductionStore.station(new com.hexvane.eterniamod.persistence.TransactionalStore.Row(
-            ProductionStore.STATIONS, row.id.toString(), 1, ProductionStore.fields(row))).progress;
-        assertEquals(1, reload.energyLeft(start + 60_000));
-        assertEquals(479, reload.energyLeft(start + 8 * 3_600_000 - 1));
-        assertEquals(480, reload.energyLeft(start + 8 * 3_600_000));
-        assertEquals(0.125, reload.spendEnergy(start + 60_000));
+    @Test void handWorkIsTwentyPressesADayAndUpgradesChangeItsPaceAndYield() {
+        var s = new StationProgress();
+        long day = 20_000;
+        for (int press = 0; press < R.dailyEnergy(); press++) assertTrue(s.recordWork(R, day));
+        assertFalse(s.recordWork(R, day), "the 21st press of the day is refused");
+        assertTrue(s.recordWork(R, day + 1), "a new day brings 20 fresh presses");
+        assertEquals(1500, s.handInterval(), "a press takes a second and a half, so 20 take about 30 seconds");
         var upgraded = new StationProgress();
         upgraded.purse = 1e12;
         for (int rank = 0; rank < 10; rank++) {
             for (int tool = StationProgress.HAND_YIELD; tool <= StationProgress.HAND_EFFICIENCY; tool++)
                 assertTrue(ProductionMath.buyTool(R, upgraded, tool));
         }
-        long now = start;
-        int strokes = 0;
-        while (upgraded.spendEnergy(now) > 0) {
-            now += upgraded.handInterval();
-            assertTrue(++strokes <= 100);
-        }
-        assertTrue(strokes > 60);
-        assertTrue(now - start >= 29_000 && now - start <= 32_000);
+        assertTrue(upgraded.handInterval() < s.handInterval());
         assertTrue(ProductionMath.handWork(R, upgraded, new Mods()) > ProductionMath.handWork(R, s, new Mods()));
+        assertTrue(IdleMath.pressBonus(IdleRules.DEFAULT, upgraded, 0) == 0);
+        upgraded.workDay = day;
+        upgraded.dailyPresses = 20;
+        double grip = IdleMath.pressBonus(IdleRules.DEFAULT, upgraded, day);
+        assertTrue(grip > 0.20 && grip <= 0.30, "Firm Grip raises each press from 1% towards 1.5%");
     }
 
     @Test void toolsKeepImprovingPastTenAndRestoreTheirRanksAndBalance() {
@@ -534,8 +522,10 @@ class ProductionMathTest {
         var s = new StationProgress();
         var m = new Mods();
         double cap = ProductionMath.cap(R, MINER, s, m);
-        var tick = ProductionMath.advance(R, MINER, s, m, 60 * 60 * 5, new Random(1));
-        assertTrue(tick.becameFull());
+        var rng = new Random(1);
+        boolean becameFull = false;
+        for (int i = 0; i < 16 * 6; i++) becameFull |= ProductionMath.advance(R, MINER, s, m, 600, rng).becameFull();
+        assertTrue(becameFull);
         assertTrue(s.stockpile > cap);
         double previous = s.stockpile;
         var later = ProductionMath.advance(R, MINER, s, m, 600, new Random(1));

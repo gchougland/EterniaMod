@@ -86,7 +86,7 @@ public final class StationProgress {
 
     long handInterval() {
         int rank = tools[HAND_SPEED];
-        return Math.round(1000 * (1 - 0.8 * rank / (rank + 3.0)));
+        return Math.round(1500 * (1 - 0.8 * rank / (rank + 3.0)));
     }
 
     /** Returns the paid share of a stroke; a nearly empty station can spend its last point. */

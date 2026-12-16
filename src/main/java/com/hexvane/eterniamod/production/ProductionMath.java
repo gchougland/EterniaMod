@@ -181,14 +181,16 @@ public final class ProductionMath {
         return loads * perCycle(r, s, m);
     }
 
+    /** The bonus bucket's size: {@link IdleRules#bucketHours} of the station's average output. */
     public static double cap(ProductionRules r, Profession p, StationProgress s, Mods m) {
-        return Math.ceil(perMinute(r, p, s, m) * r.stockpileMinutes() * m.cap);
+        return Math.ceil(IdleMath.perHour(r, p, s, m) * IdleRules.DEFAULT.bucketHours());
     }
 
-    /** Seconds until the stockpile is full at the ordinary rate, or 0 when it already is. */
+    /** Seconds until the bucket is full at the average rate, or 0 when it already is. */
     public static double secondsToFull(ProductionRules r, Profession p, StationProgress s, Mods m) {
-        double left = cap(r, p, s, m) - s.stockpile;
-        return left <= 0 ? 0 : left / perMinute(r, p, s, m) * 60 / speed(r, s);
+        double left = cap(r, p, s, m) - s.bucket;
+        double perHour = IdleMath.perHour(r, p, s, m);
+        return left <= 0 || perHour <= 0 ? 0 : left / perHour * 3600;
     }
 
     /** How much faster than normal the station runs right now (Rush from hand work). */

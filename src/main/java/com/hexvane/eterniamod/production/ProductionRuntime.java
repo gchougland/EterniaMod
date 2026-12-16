@@ -42,6 +42,7 @@ public final class ProductionRuntime implements AutoCloseable {
 
     final EterniaModPlugin plugin;
     final ProductionRules rules = ProductionRules.DEFAULT;
+    final IdleRules idle = IdleRules.DEFAULT;
     final Professions professions;
     final StationVisuals visuals;
     private final ProductionStore store;
@@ -49,6 +50,11 @@ public final class ProductionRuntime implements AutoCloseable {
     private final PlotStations plotStations = new PlotStations();
     private final Map<UUID, Station> stations = new ConcurrentHashMap<>();
     private final Map<UUID, PlotState> plots = new ConcurrentHashMap<>();
+    /** Each owner's last visit and Vacation, by owner key. Lock the row to read or change it. */
+    private final Map<String, ProductionStore.OwnerRow> owners = new ConcurrentHashMap<>();
+    private final Set<ProductionStore.OwnerRow> queuedOwners = ConcurrentHashMap.newKeySet();
+    /** Online stations are saved this often, so a crash loses little of their online bonus. */
+    static final long ONLINE_SAVE_MILLIS = 10 * 60_000L;
     private final Random random = new Random();
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(
         Thread.ofPlatform().daemon(true).name("eternia-production").factory());
@@ -101,6 +107,8 @@ public final class ProductionRuntime implements AutoCloseable {
         volatile boolean pulse, veinFlash;
         volatile boolean running;
         volatile boolean busy;
+        /** When this station was last saved while its owner was online. */
+        long onlineSavedAt;
 
         Station(StationRow row) { this.row = row; }
 
@@ -130,8 +138,11 @@ public final class ProductionRuntime implements AutoCloseable {
         this.store = store;
         if (season != null && !season.isBlank()) ProductionStore.startSeason(plugin.getServices(), Integer.parseInt(season.trim()));
         this.visuals = new StationVisuals(this);
+        for (var owner : store.owners()) owners.put(owner.key, owner);
+        long loadedAt = System.currentTimeMillis();
         for (StationRow row : store.stations()) {
             Station station = new Station(row);
+            if (migrate(station, loadedAt)) station.dirty = true;
             stations.put(row.id, station);
             if (row.placed) plotStations.assign(station, row.plot);
         }
@@ -201,9 +212,92 @@ public final class ProductionRuntime implements AutoCloseable {
         });
     }
 
+    /** Permanent multipliers only. The day's presses are added by {@link IdleMath#bank}. */
     public Mods mods(Station s) {
-        return Professions.mods(rules, profession(s), s.row.progress,
-            1 + s.row.progress.pressesOn(today()) / 100.0);
+        return Professions.mods(rules, profession(s), s.row.progress, 1);
+    }
+
+    // ---- Idle-Tale Lite banking ----
+
+    /**
+     * A station saved before Idle-Tale Lite: the time it was last left running is caught up the old way first (to its
+     * old full mark), then its stockpile becomes the bonus bucket. Returns true when it changed.
+     */
+    private boolean migrate(Station s, long now) {
+        var p = s.row.progress;
+        if (p.bankedAt > 0 || professions.get(p.profession) == null) return false;
+        if (s.row.placed && p.ranAt > 0 && now > p.ranAt)
+            ProductionMath.catchUp(rules, profession(s), p, mods(s), (now - p.ranAt) / 1000.0);
+        IdleMath.migrate(p, now);
+        mirror(s);
+        // Nobody had a recorded visit before Idle-Tale Lite: count the conversion as one, so stations keep earning.
+        if (!s.row.owner.isEmpty()) {
+            var o = owner(s.row.owner);
+            synchronized (o) { if (o.lastVisitAt < now) o.lastVisitAt = now; }
+            if (plugin != null) save(o);
+        }
+        return true;
+    }
+
+    ProductionStore.OwnerRow owner(String key) {
+        return owners.computeIfAbsent(key, k -> { var o = new ProductionStore.OwnerRow(); o.key = k; return o; });
+    }
+
+    private IdleMath.Visit visit(Station s, boolean online) {
+        var o = owner(s.row.owner);
+        synchronized (o) { return new IdleMath.Visit(o.lastVisitAt, o.vacationUntil, online); }
+    }
+
+    private long[] spyEnds(Station s) {
+        if (s.row.plot == null) return new long[0];
+        PlotState plot = plot(s.row.plot);
+        synchronized (plot) { return plot.row.plot.spyBoosts.stream().mapToLong(Long::longValue).toArray(); }
+    }
+
+    public IdleMath.Rates rates(Station s) { return IdleMath.rates(rules, profession(s), s.row.progress, mods(s)); }
+
+    /** Goods an hour at the station's current level, its quirk's average included. */
+    public double perHour(Station s) { return IdleMath.perHour(rules, profession(s), s.row.progress, mods(s)); }
+
+    /**
+     * Brings a station up to now in memory. Only what a later bank could not work out again is worth saving: the
+     * online bonus and the live bonus, so this does not mark it dirty. Call with the station locked; {@code spies}
+     * read beforehand, since the plot lock comes first.
+     */
+    IdleMath.Banked bank(Station s, long[] spies, long now) {
+        var banked = IdleMath.bank(idle, rules, s.row.progress, visit(s, s.running), spies, rates(s), now);
+        mirror(s);
+        return banked;
+    }
+
+    /** Brings a station up to now before a player changes it. Takes and releases its locks. */
+    void bankNow(Station s) {
+        long[] spies = spyEnds(s);
+        synchronized (s) { if (s.row.placed) bank(s, spies, System.currentTimeMillis()); }
+    }
+
+    /** Keeps the old fields screens and visuals read in step: the stockpile is the bucket, full is a full bucket. */
+    private void mirror(Station s) {
+        var p = s.row.progress;
+        p.stockpile = p.bucket;
+        p.full = p.bucket > 0 && p.bucket >= ProductionMath.cap(rules, profession(s), p, mods(s)) * 0.999;
+    }
+
+    private void touch(String ownerKey, long now) {
+        var o = owner(ownerKey);
+        synchronized (o) {
+            if (now - o.lastVisitAt < 60_000) return;
+            o.lastVisitAt = now;
+        }
+        save(o);
+    }
+
+    void save(ProductionStore.OwnerRow o) {
+        if (queuedOwners.add(o)) worker.execute(() -> {
+            queuedOwners.remove(o);
+            try { store.save(o); }
+            catch (RuntimeException failure) { plugin.getLogger().atWarning().withCause(failure).log("Production owner %s was not saved", o.key); }
+        });
     }
 
     public static long today() { return Math.floorDiv(System.currentTimeMillis(), 86_400_000L); }
@@ -244,8 +338,10 @@ public final class ProductionRuntime implements AutoCloseable {
             s.row.placeOn(HousingAccess.owner(plot) == null ? "" : HousingAccess.owner(plot).key(), plot.getPlotId());
             s.row.world = world.getName();
             s.row.placed = true;
-            // Time spent packed away does not count: it starts running from now.
+            // Time spent packed away does not count: it starts earning from now.
             s.row.progress.ranAt = System.currentTimeMillis();
+            if (s.row.progress.bankedAt > 0) s.row.progress.bankedAt = s.row.progress.ranAt;
+            else IdleMath.migrate(s.row.progress, s.row.progress.ranAt);
             runtime.updatePlotMembership(s);
             s.row.tierShown = 1;
             runtime.locations.remove(s);
@@ -264,8 +360,10 @@ public final class ProductionRuntime implements AutoCloseable {
         ProductionRuntime runtime = active;
         Station s = runtime == null || instanceId == null ? null : runtime.stations.get(instanceId);
         if (s == null) return;
+        long[] spies = runtime.spyEnds(s);
         synchronized (s) {
             if (!world.getName().equals(s.row.world)) return;
+            if (s.row.placed) runtime.bank(s, spies, System.currentTimeMillis());
             runtime.locations.remove(s);
             s.row.placed = false;
             s.row.progress.ranAt = 0;
@@ -297,25 +395,42 @@ public final class ProductionRuntime implements AutoCloseable {
                 if (world != null) busyWorlds.add(world.getName());
             }
             long nowMillis = System.currentTimeMillis();
+            boolean bankAll = steps % 4 == 0;
             var away = new java.util.HashMap<String, Away>();
             for (Station s : stations.values()) {
-                Tick tick = null, caught = null;
+                if (!s.row.placed) continue;
+                boolean runs = runs(s, online, busyWorlds);
+                boolean changed = runs != s.running;
+                long[] spies = bankAll || changed ? spyEnds(s) : null;
+                Tick tick = null;
+                double cameBack = 0;
                 synchronized (s) {
                     if (!s.row.placed) continue;
-                    boolean runs = runs(s, online, busyWorlds);
-                    caught = track(s, runs, nowMillis, seconds);
-                    if (caught != null && caught.made() >= 1) {
-                        if (caught.becameFull()) s.toldFull = true;
-                        away.computeIfAbsent(s.row.owner, owner -> new Away()).add(this, s, caught);
+                    if (changed) {
+                        // The time since the last bank is paid at the old state: online until they left, away until they came.
+                        var banked = bank(s, spies, nowMillis);
+                        if (runs) cameBack = banked.made();
+                        s.running = runs;
+                        s.dirty = true;
+                        s.onlineSavedAt = nowMillis;
+                    } else if (bankAll) {
+                        bank(s, spies, nowMillis);
+                        if (runs && nowMillis - s.onlineSavedAt >= ONLINE_SAVE_MILLIS) { s.dirty = true; s.onlineSavedAt = nowMillis; }
                     }
-                    if (!runs && s.golden <= 0) continue;
                     if (s.golden > 0) s.golden = Math.max(0, s.golden - seconds);
-                    if (runs) tick = ProductionMath.advance(rules, profession(s), s.row.progress, mods(s), seconds, random);
+                    if (runs && visuals.playersNear(s)) tick = live(s, seconds);
+                    else if (runs) idle(s, seconds);
                 }
-                if (tick == null) continue;
-                if (tick.cycles() > 0) { s.dirty = true; s.pulse = true; }
-                if (tick.veinStruck()) s.veinFlash = true;
-                if (tick.becameFull()) ProductionFeedback.full(this, s);
+                if (runs) touch(s.row.owner, nowMillis);
+                if (cameBack >= 1) {
+                    away.computeIfAbsent(s.row.owner, owner -> new Away()).add(this, s, cameBack);
+                    s.toldFull = s.row.progress.full;
+                }
+                if (tick != null) {
+                    if (tick.cycles() > 0) s.pulse = true;
+                    if (tick.veinStruck()) s.veinFlash = true;
+                }
+                if (runs && s.row.progress.full && !s.toldFull) ProductionFeedback.full(this, s);
                 if (!s.row.progress.full) s.toldFull = false;
             }
             away.forEach((owner, summary) -> ProductionFeedback.away(owner, summary));
@@ -353,36 +468,35 @@ public final class ProductionRuntime implements AutoCloseable {
     }
 
     /**
-     * Records whether a placed station runs this step. One that starts running again first catches up the time since it
-     * last ran; one that stops remembers when, and is saved so a restart knows too. Returns the catch up, or null. Call
-     * with the station locked.
+     * Someone is near the station: its loads play out for real, with their veins, harvests and big catches, Rush and
+     * frenzy. How far that differs from the average the bank already pays is the live bonus. Call with it locked.
      */
-    Tick track(Station s, boolean runs, long nowMillis, double stepSeconds) {
-        boolean was = s.running;
-        s.running = runs;
-        Tick caught = null;
-        if (runs) {
-            if (!was) caught = catchUp(s, nowMillis, stepSeconds);
-            s.row.progress.ranAt = nowMillis;
-        } else if (was) {
-            s.row.progress.ranAt = nowMillis;
-            s.dirty = true;
-        }
-        return caught;
+    private Tick live(Station s, double seconds) {
+        var p = s.row.progress;
+        double stock = p.stockpile;
+        double[] ores = p.oreValue.clone();
+        boolean full = p.full;
+        Tick tick = ProductionMath.advance(rules, profession(s), p, mods(s), seconds, random);
+        p.stockpile = stock;
+        System.arraycopy(ores, 0, p.oreValue, 0, ores.length);
+        p.full = full;
+        p.live += tick.made() - perHour(s) * seconds / 3600;
+        if (!tick.finds().isEmpty()) s.dirty = true;
+        return tick;
     }
 
-    /**
-     * Lets the time since the station last ran pass in one go, at the slower offline rate and only up to full. Call with
-     * the station locked, when it starts running again. The step that follows covers its own {@code stepSeconds}.
-     */
-    private Tick catchUp(Station s, long nowMillis, double stepSeconds) {
-        long ran = s.row.progress.ranAt;
-        if (ran <= 0 || nowMillis <= ran) return null;
-        double gone = (nowMillis - ran) / 1000.0 - stepSeconds;
-        if (gone < 1) return null;
-        Tick tick = ProductionMath.catchUp(rules, profession(s), s.row.progress, mods(s), gone);
-        if (tick.made() > 0) s.dirty = true;
-        return tick;
+    /** The owner is online but nobody is near: rare finds still turn up, and Rush and frenzy run out. Call with it locked. */
+    private void idle(Station s, double seconds) {
+        var p = s.row.progress;
+        Profession prof = profession(s);
+        p.rush = Math.max(0, p.rush - seconds / Math.max(1, rules.rushSeconds() + mods(s).rushSeconds));
+        p.frenzySeconds = Math.max(0, p.frenzySeconds - seconds);
+        if (prof.finds().isEmpty()) return;
+        double perHour = rules.findsPerHour() * (prof.bigCatch() ? 2 : 1) * mods(s).luck;
+        if (random.nextDouble() < perHour * seconds / 3600) {
+            p.waitingFinds.add(prof.finds().get(random.nextInt(prof.finds().size())).id());
+            s.dirty = true;
+        }
     }
 
     /** What one owner's stations made while they were away, for a single notice when they come back. */
@@ -391,8 +505,8 @@ public final class ProductionRuntime implements AutoCloseable {
         int stations, full;
         String station = "", unit = "";
 
-        void add(ProductionRuntime runtime, Station s, Tick tick) {
-            made += tick.made();
+        void add(ProductionRuntime runtime, Station s, double goods) {
+            made += goods;
             stations++;
             if (s.row.progress.full) full++;
             var profession = runtime.profession(s);
@@ -439,24 +553,26 @@ public final class ProductionRuntime implements AutoCloseable {
     public Collected collect(Station s) { return collect(s, -1); }
 
     Collected collect(Station s, int ore) {
+        bankNow(s);
         PlotState plot = plot(s.row.plot);
         boolean first;
         int streak, completed;
         Haul haul;
         synchronized (plot) {
             synchronized (s) {
-                if (s.row.progress.stockpile < 1 && s.row.progress.waitingFinds.isEmpty()) return null;
+                if (s.row.progress.bucket < 1 && s.row.progress.waitingFinds.isEmpty()) return null;
                 if (ore != -1 && (!"miner".equals(s.row.progress.profession) || ore < 0 ||
                     ore >= s.row.progress.oreValue.length || s.row.progress.oreValue[ore] < 1)) return null;
                 first = plot.row.plot.lastCollectDay != today();
                 if (first) plot.row.plot.countCollect(today());
                 streak = plot.row.plot.streak;
-                haul = ProductionMath.collect(rules, profession(s), s.row.progress, mods(s), streak, first, ore);
+                haul = IdleMath.collect(idle, rules, s.row.progress, mods(s), rates(s), streak, first, ore, random.nextDouble());
+                mirror(s);
                 s.toldFull = false;
                 s.dirty = true;
             }
             deal(plot, s);
-            completed = plot.row.plot.progress("collect", haul.amount());
+            completed = plot.row.plot.progress("collect", haul.base() + haul.amount());
             plot.dirty = true;
         }
         save(s);
@@ -464,16 +580,21 @@ public final class ProductionRuntime implements AutoCloseable {
         return new Collected(haul, streak, completed);
     }
 
-    /** Hand work pays from the station energy reserve, independently of its daily output boost. */
+    /**
+     * One hand press: up to 20 a day per station. It pays a share of a load, adds Rush, and raises the station's
+     * output for the rest of the day, so the time before it is banked first. Returns the goods, 0 when refused.
+     */
     public double work(Station s) {
+        bankNow(s);
         PlotState plot = plot(s.row.plot);
         double goods;
         synchronized (plot) {
             synchronized (s) {
-                double stroke = s.progress().spendEnergy(System.currentTimeMillis());
-                if (stroke == 0) return 0;
-                s.progress().recordWork(rules, today());
-                goods = ProductionMath.handWork(rules, s.progress(), mods(s), stroke);
+                long now = System.currentTimeMillis();
+                var p = s.progress();
+                if (now < p.nextHandAt || !p.recordWork(rules, today())) return 0;
+                p.nextHandAt = now + p.handInterval();
+                goods = ProductionMath.handWork(rules, p, mods(s));
                 s.dirty = true;
             }
             deal(plot, s);
@@ -483,8 +604,9 @@ public final class ProductionRuntime implements AutoCloseable {
         return goods;
     }
 
+    /** Hand presses left today. */
     public int energyLeft(Station s) {
-        synchronized (s) { return s.progress().energyLeft(System.currentTimeMillis()); }
+        synchronized (s) { return Math.max(0, rules.dailyEnergy() - s.progress().pressesOn(today())); }
     }
 
     /** Apply a changed station tier from its owning world, completing after the saved replacement. */
@@ -508,16 +630,21 @@ public final class ProductionRuntime implements AutoCloseable {
         }, destination).thenCompose(result -> result);
     }
 
-    /** Buys levels. Returns {levels bought, milestones crossed}. */
+    /**
+     * Pays for levels: one starts building at once, one more can wait behind it. Returns {levels paid for, milestones
+     * crossed}; milestones are crossed when a build finishes, so the second is always 0 here.
+     */
     public int[] upgrade(Station s, int count) {
+        bankNow(s);
         PlotState plot = plot(s.row.plot);
         int bought, crossed;
         synchronized (plot) {
             synchronized (s) {
-                int before = ProductionMath.milestonesPassed(rules, s.row.progress.level);
-                bought = ProductionMath.buyLevels(rules, s.row.progress, count);
+                bought = 0;
+                long now = System.currentTimeMillis();
+                while (bought < count && IdleMath.buyLevel(idle, rules, s.row.progress, now)) bought++;
                 if (bought == 0) return new int[] {0, 0};
-                crossed = ProductionMath.milestonesPassed(rules, s.row.progress.level) - before;
+                crossed = 0;
                 s.dirty = true;
             }
             deal(plot, s);
@@ -525,10 +652,21 @@ public final class ProductionRuntime implements AutoCloseable {
             plot.dirty = true;
         }
         save(s);
+        save(plot);
         return new int[] {bought, crossed};
     }
 
+    /** Hands back the waiting level's price. */
+    public boolean cancelQueued(Station s) {
+        bankNow(s);
+        boolean ok;
+        synchronized (s) { ok = IdleMath.cancelQueued(rules, s.row.progress); if (ok) s.dirty = true; }
+        if (ok) save(s);
+        return ok;
+    }
+
     boolean upgradeOre(Station s, int index) {
+        bankNow(s);
         synchronized (s) {
             if (!ProductionMath.upgradeOre(rules, s.progress(), index)) return false;
             s.dirty = true;
@@ -538,6 +676,7 @@ public final class ProductionRuntime implements AutoCloseable {
     }
 
     public boolean tool(Station s, int tool) {
+        bankNow(s);
         boolean ok;
         synchronized (s) { ok = ProductionMath.buyTool(rules, s.row.progress, tool); if (ok) s.dirty = true; }
         if (ok) save(s);
@@ -546,6 +685,7 @@ public final class ProductionRuntime implements AutoCloseable {
 
     /** Keeps one of the cards dealt for the oldest milestone still owed. */
     public boolean pick(Station s, String cardId) {
+        bankNow(s);
         synchronized (s) {
             if (ProductionMath.talentPicksOwed(rules, s.row.progress) <= 0) return false;
             int milestone = s.row.progress.talents.size() + 1;
@@ -564,6 +704,7 @@ public final class ProductionRuntime implements AutoCloseable {
 
     /** Hands every card back for a fee, so they can be chosen again. */
     public boolean reshuffle(Station s) {
+        bankNow(s);
         synchronized (s) {
             double cost = reshuffleCost(s);
             if (s.row.progress.talents.isEmpty() || cost > s.row.progress.purse) return false;
@@ -577,8 +718,13 @@ public final class ProductionRuntime implements AutoCloseable {
     }
 
     public boolean rebuild(Station s) {
+        bankNow(s);
         boolean ok;
-        synchronized (s) { ok = ProductionMath.rebuild(rules, s.row.progress); if (ok) s.dirty = true; }
+        synchronized (s) {
+            // A level being built would finish on the rebuilt station, so Renown waits for it.
+            ok = s.row.progress.upgradeEndsAt == 0 && ProductionMath.rebuild(rules, s.row.progress);
+            if (ok) { s.dirty = true; mirror(s); }
+        }
         if (ok) save(s);
         return ok;
     }
@@ -592,7 +738,7 @@ public final class ProductionRuntime implements AutoCloseable {
         synchronized (s) {
             int roll = random.nextInt(3);
             if (roll == 0) {
-                ProductionMath.addStock(rules, s.row.progress, ProductionMath.perMinute(rules, p, s.row.progress, mods(s)) * rules.windfallMinutes());
+                s.row.progress.live += perHour(s) / 60 * rules.windfallMinutes();
                 kind = "windfall";
             } else if (roll == 1 || p.finds().isEmpty()) {
                 s.row.progress.frenzySeconds = rules.frenzySeconds();
@@ -675,11 +821,16 @@ public final class ProductionRuntime implements AutoCloseable {
 
     /** At shutdown: stations still running remember now, so the downtime is caught up when their owner is next on. */
     void markStopped(long nowMillis) {
-        for (Station s : stations.values()) synchronized (s) {
-            if (!s.row.placed || !s.running) continue;
-            s.row.progress.ranAt = nowMillis;
-            s.running = false;
-            s.dirty = true;
+        for (Station s : stations.values()) {
+            if (!s.row.placed) continue;
+            long[] spies = spyEnds(s);
+            synchronized (s) {
+                if (!s.row.placed) continue;
+                bank(s, spies, nowMillis);
+                s.row.progress.ranAt = nowMillis;
+                s.running = false;
+                s.dirty = true;
+            }
         }
     }
 
@@ -700,7 +851,11 @@ public final class ProductionRuntime implements AutoCloseable {
                 Station s = stations.computeIfAbsent(prop.getInstanceId(), id -> { var row = new StationRow(); row.id = id; row.progress.profession = profession; return new Station(row); });
                 if (!s.row.placed || !world.getName().equals(s.row.world) || !plot.getPlotId().equals(s.row.plot)) {
                     synchronized (s) {
-                        if (!s.row.placed) s.row.progress.ranAt = System.currentTimeMillis();
+                        if (!s.row.placed) {
+                            s.row.progress.ranAt = System.currentTimeMillis();
+                            if (s.row.progress.bankedAt > 0) s.row.progress.bankedAt = s.row.progress.ranAt;
+                            else IdleMath.migrate(s.row.progress, s.row.progress.ranAt);
+                        }
                         s.row.placed = true; s.row.world = world.getName();
                         s.row.placeOn(HousingAccess.owner(plot) == null ? "" : HousingAccess.owner(plot).key(), plot.getPlotId());
                         updatePlotMembership(s);
