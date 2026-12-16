@@ -24,6 +24,9 @@ public final class TitleArt {
         sans = Font.createFont(Font.TRUETYPE_FONT, root.resolve("website/web/fonts/SourceSans3.ttf").toFile());
         if (args.length > 2 && args[2].equals("founder")) founder(Path.of(args[1]), false);
         else if (args.length > 2 && args[2].equals("full")) founder(Path.of(args[1]), true);
+        else if (args.length > 2 && args[2].equals("prowl")) example(Path.of(args[1]),
+            new Design("basic", "", "Dragonslayer", "#ff7a45", ""), new Design("basic", "", "of the Hearth", "#f2a65a", ""),
+            "Prowl", new Color(0xff7a45), sigil("#9e2b2b", "chevron", "#efe4c8", "swords", "#d8b66b"), "Red Chevron");
         else sheet(Path.of(args[1]));
     }
 
@@ -509,6 +512,25 @@ public final class TitleArt {
         int below = baseline;
         if (s != null) { g.drawImage(s, (W - s.getWidth()) / 2, baseline + 22, null); below = baseline + 22 + s.getHeight(); }
         nameLine(g, "Silver Vanguard", new Color(0xe8dcc0), W / 2, below + 22 + cap, 1.0, null);
+        g.dispose();
+        ImageIO.write(img, "png", out.toFile());
+    }
+
+    /** One full nameplate: prefix, the name with its guild sigil, suffix, then the guild name. */
+    static void example(Path out, Design prefix, Design suffix, String name, Color nameColour, BufferedImage sigil, String guild) throws Exception {
+        BufferedImage p = title(prefix), s = title(suffix);
+        int cap = (int) Math.ceil(titleCap());
+        int W = Math.max(900, Math.max(p.getWidth(), s.getWidth()) + 200);
+        int H = 50 + p.getHeight() + 22 + cap + 22 + s.getHeight() + 22 + cap + 60;
+        BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = gfx(img);
+        backdrop(g, 0, 0, W, H, true);
+        int top = 50;
+        g.drawImage(p, (W - p.getWidth()) / 2, top, null);
+        int baseline = top + p.getHeight() + 22 + cap;
+        nameLine(g, name, nameColour, W / 2, baseline, 1.0, sigil);
+        g.drawImage(s, (W - s.getWidth()) / 2, baseline + 22, null);
+        nameLine(g, guild, new Color(0xe8dcc0), W / 2, baseline + 22 + s.getHeight() + 22 + cap, 1.0, null);
         g.dispose();
         ImageIO.write(img, "png", out.toFile());
     }
