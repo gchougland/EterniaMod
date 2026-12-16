@@ -180,8 +180,8 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             String status = station.golden > 0 ? "Golden moment! Touch the station before it fades."
                 : s.frenzySeconds > 0 ? "Frenzy: seven times the output for " + (int) Math.ceil(s.frenzySeconds) + " seconds."
                 : s.veinLeft > 0 && !p.harvest() ? ProductionMath.quirkStatus(r, p, s, mods)
-                : s.full ? "Your cart is ready. Extra loads keep their full sale value."
-                : !station.running ? "Resting while its owner is away."
+                : s.full ? "Your bucket is full. Collect it for a bonus."
+                : !station.running ? "Earning while its owner is away."
                 : ProductionMath.quirkStatus(r, p, s, mods);
             c.set("#Status.TextSpans", Message.raw(status));
             int nextAt = ProductionMath.nextMilestone(r, s.level), from = ProductionMath.previousMilestone(r, s.level);
@@ -194,10 +194,10 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                 c.set("#MilestoneRight.TextSpans", Message.raw(""));
                 c.setObject("#MilestoneFill.Anchor", UiAnchors.size(BAR, 16));
             }
-            c.set("#StockState.TextSpans", Message.raw(s.full ? "Full" : station.running ? "Full in " + ProductionMath.duration(ProductionMath.secondsToFull(r, p, s, mods)) : "Resting"));
+            c.set("#StockState.TextSpans", Message.raw(s.full ? "Full" : "Full in " + ProductionMath.duration(ProductionMath.secondsToFull(r, p, s, mods))));
             c.setObject("#StockFill.Anchor", UiAnchors.size((int) Math.round(BAR * fill), 24));
-            c.set("#StockText.TextSpans", Message.raw(ProductionMath.format(s.stockpile) + " stored. Full cart at " + ProductionMath.format(cap)
-                + ". Bonus up to " + Math.round(ProductionMath.maxCartBonus(r, s) * 100) + "%."));
+            c.set("#StockText.TextSpans", Message.raw(ProductionMath.format(s.bucket) + " waiting for a bonus. Full bucket at " + ProductionMath.format(cap)
+                + ". Bonus up to " + Math.round(IdleMath.cartTop(runtime.idle, s) * 100) + "%."));
             stat(c, 0, good, s.bestHaul > 0 ? ProductionMath.format(s.bestHaul) : "None yet", "Best haul");
             stat(c, 1, "Deco_Lantern", s.finds.size() + " of " + p.finds().size(), "Rare finds");
             stat(c, 2, "Ingredient_Bar_Gold", streak > 0 ? "Day " + streak : "No streak",
@@ -206,7 +206,10 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             int max = ProductionMath.affordableLevels(r, s.level, s.purse);
             var after = s.copy();
             after.level++;
-            c.set("#UpgradeTitle.TextSpans", Message.raw("Level " + s.level + " to " + (s.level + 1)));
+            c.set("#UpgradeTitle.TextSpans", Message.raw(s.upgradeEndsAt > 0
+                ? "Building level " + (s.level + 1) + ", ready in " + ProductionMath.duration(Math.max(0, s.upgradeEndsAt - System.currentTimeMillis()) / 1000.0)
+                    + (s.queuedLevels > 0 ? ". One more waiting" : "")
+                : "Level " + s.level + " to " + (s.level + 1) + ", builds in " + ProductionMath.duration(IdleMath.buildMillis(runtime.idle, s.level) / 1000.0)));
             c.set("#UpgradeGain.TextSpans", Message.raw("+" + ProductionMath.format(Math.max(1, ProductionMath.perMinute(r, p, after, mods) - perMinute)) + " " + p.unit() + " each minute"));
             c.set("#Buy1.Text", "1 level");
             c.set("#Cost1.TextSpans", Message.raw(ProductionMath.format(one) + " " + p.unit()));
@@ -267,8 +270,9 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                     .icon(switch (order.kind) { case "collect" -> p.good(ProductionMath.tier(r, s.level)).item(); case "golden" -> "Ingredient_Bar_Gold"; case "levels" -> p.upgradeItem(ProductionMath.tier(r, s.level)); default -> "Tool_Pickaxe_Copper"; }));
                 if (estate.orders.isEmpty()) rows.add(Row.plain("No orders today", "New orders come tomorrow."));
                 else if (open == 0) rows.add(Row.plain("All done for today", "Come back tomorrow for new orders."));
-                rows.add(Row.plain("Daily work boost", "+" + s.pressesOn(ProductionRuntime.today()) + "% output until midnight UTC. Daily maximum +"
-                    + r.dailyEnergy() + "%. " + runtime.energyLeft(station) + " energy. Streak: day " + estate.streak + ".").icon("Tool_Pickaxe_Copper"));
+                rows.add(Row.plain("Daily work boost", "+" + Math.round(IdleMath.pressBonus(runtime.idle, s, ProductionRuntime.today()) * 100)
+                    + "% output until midnight UTC. " + runtime.energyLeft(station) + " of " + r.dailyEnergy() + " presses left today. Streak: day "
+                    + estate.streak + ".").icon("Tool_Pickaxe_Copper"));
             }
         } else if (tab.equals("Estate")) {
             title = "Renown";
@@ -304,8 +308,8 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
     }
 
     private static String handEnergyNote(StationProgress station) {
-        return "Upgrades cost Silver Coins. Energy: " + station.energyLeft(System.currentTimeMillis())
-            + " / " + StationProgress.MAX_ENERGY + ". Recovers 1 per minute.";
+        return "Upgrades cost Silver Coins. Presses left today: "
+            + Math.max(0, ProductionRules.DEFAULT.dailyEnergy() - station.pressesOn(ProductionRuntime.today())) + " of " + ProductionRules.DEFAULT.dailyEnergy() + ".";
     }
 
     private void updateOreButtons(UICommandBuilder ui) {

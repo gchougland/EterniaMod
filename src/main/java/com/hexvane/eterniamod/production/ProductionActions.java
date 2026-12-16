@@ -74,7 +74,7 @@ final class ProductionActions {
         Profession p = runtime.profession(s);
         double goods = runtime.work(s);
         if (goods <= 0) {
-            if (runtime.energyLeft(s) == 0) ProductionHud.banner(player, "OUT OF ENERGY", "Recovers 1 energy each minute", 2);
+            if (runtime.energyLeft(s) == 0) ProductionHud.banner(player, "NO PRESSES LEFT", "20 a day. More tomorrow", 2);
             else {
                 long readyAt;
                 synchronized (s) { readyAt = s.progress().nextHandAt; }
@@ -172,7 +172,7 @@ final class ProductionActions {
 
     private static String notes(Haul haul, int streak, int completed) {
         var parts = new java.util.ArrayList<String>();
-        if (haul.fullCart() >= 0.005) parts.add("Full Cart +" + Math.round(haul.fullCart() * 100) + "%");
+        if (haul.fullCart() >= 0.005) parts.add("Cart bonus +" + Math.round(haul.fullCart() * 100) + "%");
         if (haul.streak() > 0) parts.add("Day " + streak + " streak +" + Math.round(haul.streak() * 100) + "%");
         if (haul.doubled()) parts.add("First collect doubled");
         if (completed > 0) parts.add("Order complete");

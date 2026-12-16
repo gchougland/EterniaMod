@@ -149,7 +149,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
                 var mods = runtime.mods(station);
                 int tier = ProductionMath.tier(r, s.level);
                 double perMinute = ProductionMath.perMinute(r, p, s, mods), cap = ProductionMath.cap(r, p, s, mods);
-                double fill = cap <= 0 ? 0 : Math.clamp(s.stockpile / cap, 0, 1);
+                double fill = cap <= 0 ? 0 : Math.clamp(s.bucket / cap, 0, 1);
                 if (i == 0) headItem = p.good(tier).item();
                 finds += s.finds.size();
                 findsTotal += p.finds().size();
@@ -160,18 +160,19 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
                 c.set(row + " #SjSub.TextSpans", Message.raw("Level " + s.level + "  ·  " + p.doing() + " " + p.good(tier).name()
                     + (s.renown > 0 ? "  ·  " + s.renown + " Renown" : "")));
                 c.setObject(row + " #SjFill.Anchor", UiAnchors.size((int) Math.round(BAR * fill), 18));
-                c.set(row + " #SjStock.TextSpans", Message.raw(ProductionMath.format(s.stockpile) + " stored. Full cart at " + ProductionMath.format(cap)
-                    + (s.full ? "" : station.running ? "  ·  Full in " + ProductionMath.duration(ProductionMath.secondsToFull(r, p, s, mods)) : "")));
+                c.set(row + " #SjStock.TextSpans", Message.raw(ProductionMath.format(s.bucket) + " waiting for a bonus. Full bucket at " + ProductionMath.format(cap)
+                    + (s.full ? "" : "  ·  Full in " + ProductionMath.duration(ProductionMath.secondsToFull(r, p, s, mods)))));
                 int owed = ProductionMath.talentPicksOwed(r, s);
-                int afford = ProductionMath.affordableLevels(r, s.level, s.purse);
+                int afford = IdleMath.canQueue(s) && s.purse >= ProductionMath.levelCost(r, IdleMath.nextToBuy(s)) ? 1 : 0;
                 String status = station.golden > 0 ? "Golden moment! Go and touch it before it fades."
-                    : s.full ? "Collect your full cart for a bonus."
+                    : s.full ? "Collect your full bucket for a bonus."
                     : owed > 0 ? "Visit your station to choose a talent card."
                     : s.frenzySeconds > 0 ? "Frenzy: seven times the output."
                     : s.veinLeft > 0 && !p.harvest() ? "Vein struck: " + s.veinLeft + " rich loads to come."
                     : p.harvest() && ProductionMath.harvestIn(r, s, mods) <= 1 ? ProductionMath.quirkStatus(r, p, s, mods)
-                    : afford > 0 ? "You can afford " + afford + (afford == 1 ? " level." : " levels.")
-                    : !station.running ? "Resting." : "Working.";
+                    : s.upgradeEndsAt > 0 ? "Building level " + (s.level + 1) + "."
+                    : afford > 0 ? "You can afford the next level."
+                    : !station.running ? "Earning while you are away." : "Working.";
                 c.set(row + " #SjStatus.TextSpans", Message.raw(status).color(station.golden > 0 || s.full || owed > 0 ? "#d8b66b" : "#85c5b3"));
             }
         }
@@ -180,7 +181,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         c.set("#PjCount.TextSpans", Message.raw(full > 0 ? full + (full == 1 ? " station is full" : " stations are full") : ""));
         c.set("#PjHint.TextSpans", Message.raw(stations.isEmpty()
             ? "Claim a production hexagon on the Claim Map. Stand on it, open Home, then choose Production stations to place one."
-            : "Stations work while you are online anywhere in Eternia. Visit a station to collect."));
+            : "Stations keep earning for three days after your last visit. Visit a station to collect."));
 
         var plot = stations.isEmpty() ? null : runtime.plot(stations.getFirst().row.plot);
         int streak = 0, energy = stations.stream().mapToInt(runtime::energyLeft).sum();
