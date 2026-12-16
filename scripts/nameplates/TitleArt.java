@@ -118,7 +118,8 @@ public final class TitleArt {
             default -> throw new IllegalArgumentException(d.id());
         }
         g.dispose();
-        return crop(img, 6);
+        // Trimmed evenly left and right, so the word stays in the middle and a badge icon is not counted.
+        return crop(img, 6, (int) cx);
     }
 
     // ---- parts --------------------------------------------------------------------------------------------------
@@ -395,6 +396,17 @@ public final class TitleArt {
         return img.getSubimage(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
     }
 
+    /** Like {@link #crop(BufferedImage, int)}, but as far either side of {@code centre}, so it stays the middle. */
+    static BufferedImage crop(BufferedImage img, int pad, int centre) {
+        int x0 = img.getWidth(), y0 = img.getHeight(), x1 = -1, y1 = -1;
+        for (int y = 0; y < img.getHeight(); y++) for (int x = 0; x < img.getWidth(); x++) if ((img.getRGB(x, y) >>> 24) > 8) {
+            x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+        }
+        int half = Math.min(Math.min(centre, img.getWidth() - 1 - centre), Math.max(centre - x0, x1 - centre) + pad);
+        y0 = Math.max(0, y0 - pad); y1 = Math.min(img.getHeight() - 1, y1 + pad);
+        return img.getSubimage(centre - half, y0, 2 * half + 1, y1 - y0 + 1);
+    }
+
     // ---- sheet --------------------------------------------------------------------------------------------------
 
     /** Pixels per block on the sheet's "in game size" column: the basic title is 1.4 blocks wide there. */
@@ -463,8 +475,7 @@ public final class TitleArt {
         int nw = g.getFontMetrics().stringWidth(name);
         int sh = (int) Math.round(cap * 1.7), sw = sigil == null ? 0 : sigil.getWidth() * sh / sigil.getHeight();
         int gap = (int) Math.round(cap * 0.45);
-        // The sigil and the name are centred together as one piece, so the row sits in the middle.
-        if (sigil != null) cx += (gap + sw) / 2;
+        // The name alone is centred; the sigil hangs to its left.
         g.setColor(new Color(0, 0, 0, 110));
         g.drawString(name, cx - nw / 2 + Math.max(1, (int) (2 * k)), baseline + Math.max(1, (int) (2 * k)));
         g.setColor(colour);
