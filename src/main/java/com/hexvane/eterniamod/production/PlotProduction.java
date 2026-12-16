@@ -13,6 +13,12 @@ public final class PlotProduction {
     public int goldenCaught;
     /** Hexagon roles in {@link PlotRoles#text()} form, empty until the plot is first looked at. */
     public String roles = "";
+    /** End times (epoch ms) of this plot's spy boosts. Ended ones are dropped when the plot is next banked. */
+    public final List<Long> spyBoosts = new ArrayList<>();
+    /** Players this plot has spied on, with the day of the last visit, for the once a week rule. */
+    public final java.util.Map<java.util.UUID, Long> spied = new java.util.HashMap<>();
+    public long spiesDay;
+    public int spiesToday;
 
     /** One of today's jobs. {@code kind} is collect, golden, levels or hand. */
     public static final class Order {
