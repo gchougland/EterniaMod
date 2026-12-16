@@ -433,7 +433,7 @@ public final class TitleArt {
         g.drawString("Full stack", 30, y + 50);
         g.setFont(sans.deriveFont(Font.PLAIN, 17f));
         g.setColor(new Color(160, 160, 170));
-        wrap(g, "Prefix, suffix, then the name with the guild's own banner sigil to its left. Sigils use the guild screen's banner parts, tinted.", 30, y + 80, labelW - 40);
+        wrap(g, "The prefix above the name, the suffix below it, and the guild's own banner sigil left of the name. Sigils use the guild screen's banner parts, tinted.", 30, y + 80, labelW - 40);
         Design founder = DESIGNS.get(7), basic2 = DESIGNS.get(1), basic1 = DESIGNS.get(0);
         stack(g, labelW, y, colW - 20, 300, true, sigil("#26375f", "per_bend", "#d8b66b", "wolf", "#f4f1ea"), title(founder), title(basic2), "Hexvane");
         stack(g, labelW + colW, y, colW - 20, 300, false, sigil("#9e2b2b", "chevron", "#efe4c8", "swords", "#d8b66b"), null, title(basic1), "Prowl");
@@ -469,18 +469,17 @@ public final class TitleArt {
         return (int) Math.ceil(cap);
     }
 
+    /** Prefix above the name, suffix below it, the guild sigil left of the name. */
     static void stack(Graphics2D g, int x, int y, int w, int h, boolean night, BufferedImage sigil, BufferedImage prefix, BufferedImage suffix, String name) {
         backdrop(g, x, y, w, h, night);
         double k = 0.62;
-        int cx = x + w / 2, cur = y + h - 50;
-        int cap = nameLine(g, name, prefix != null ? new Color(0xffd447) : new Color(0xff7a45), cx, cur, k, sigil);
-        cur -= cap + 14;
-        for (BufferedImage p : new BufferedImage[] {suffix, prefix}) {
-            if (p == null) continue;
-            int pw = (int) (p.getWidth() * k), ph = (int) (p.getHeight() * k);
-            g.drawImage(p, cx - pw / 2, cur - ph, pw, ph, null);
-            cur -= ph + 4;
-        }
+        int cx = x + w / 2, cap = (int) Math.ceil(titleCap() * k), gap = 14;
+        int ph = prefix == null ? 0 : (int) (prefix.getHeight() * k) + gap, sh = suffix == null ? 0 : (int) (suffix.getHeight() * k) + gap;
+        int top = y + (h - ph - cap - sh) / 2;
+        if (prefix != null) g.drawImage(prefix, cx - (int) (prefix.getWidth() * k) / 2, top, (int) (prefix.getWidth() * k), (int) (prefix.getHeight() * k), null);
+        int baseline = top + ph + cap;
+        nameLine(g, name, prefix != null ? new Color(0xffd447) : new Color(0xff7a45), cx, baseline, k, sigil);
+        if (suffix != null) g.drawImage(suffix, cx - (int) (suffix.getWidth() * k) / 2, baseline + gap, (int) (suffix.getWidth() * k), (int) (suffix.getHeight() * k), null);
     }
 
     static void place(Graphics2D g, BufferedImage p, int cx, int y, int h, double k, boolean name) {
@@ -494,24 +493,19 @@ public final class TitleArt {
     /** The Founder title alone, at full size, over its name with a guild sigil. */
     static void founder(Path out, boolean withSuffix) throws Exception {
         BufferedImage p = title(DESIGNS.get(7));
-        if (withSuffix) {
-            BufferedImage s = title(DESIGNS.get(1));
-            BufferedImage both = new BufferedImage(Math.max(p.getWidth(), s.getWidth()), p.getHeight() + 8 + s.getHeight(), BufferedImage.TYPE_INT_ARGB);
-            Graphics2D bg = gfx(both);
-            bg.drawImage(p, (both.getWidth() - p.getWidth()) / 2, 0, null);
-            bg.drawImage(s, (both.getWidth() - s.getWidth()) / 2, p.getHeight() + 8, null);
-            bg.dispose();
-            p = both;
-        }
+        BufferedImage s = withSuffix ? title(DESIGNS.get(1)) : null;
         BufferedImage sigil = sigil("#26375f", "per_bend", "#d8b66b", "wolf", "#f4f1ea");
-        int W = Math.max(900, p.getWidth() + 200), H = p.getHeight() + 220;
+        int cap = (int) Math.ceil(titleCap());
+        int W = Math.max(900, Math.max(p.getWidth(), s == null ? 0 : s.getWidth()) + 200);
+        int H = 50 + p.getHeight() + 22 + cap + (s == null ? 0 : 22 + s.getHeight()) + 60;
         BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = gfx(img);
         backdrop(g, 0, 0, W, H, true);
         int top = 50;
         g.drawImage(p, (W - p.getWidth()) / 2, top, null);
-        int cap = (int) Math.ceil(titleCap());
-        nameLine(g, "Hexvane", new Color(0xffd447), W / 2, top + p.getHeight() + 22 + cap, 1.0, sigil);
+        int baseline = top + p.getHeight() + 22 + cap;
+        nameLine(g, "Hexvane", new Color(0xffd447), W / 2, baseline, 1.0, sigil);
+        if (s != null) g.drawImage(s, (W - s.getWidth()) / 2, baseline + 22, null);
         g.dispose();
         ImageIO.write(img, "png", out.toFile());
     }

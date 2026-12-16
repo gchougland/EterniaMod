@@ -11,7 +11,7 @@ and the guild sigil. Evidence for every number here is in `HytaleMCP/projects/Na
 - **Titles come in several designs.** Most free titles share one basic design. Rank titles get cooler as the rank
   goes up, with Founder and Eternal special. Titles sold in the shop get their own custom designs later, so the
   design system must allow a one-off design per title.
-- **A prefix and a suffix are stacked**, one picture each.
+- **The prefix sits above the name and the suffix below it**, one picture each.
 - **The guild shows its own banner sigil to the left of the name**, about as tall as the letters, with no guild
   name text.
 - The title's letters are the same height as the name's.
@@ -73,7 +73,8 @@ and the guild sigil. Evidence for every number here is in `HytaleMCP/projects/Na
   `particle_check`.
 
 ### Stacking
-- From the top down: the prefix title, then the suffix title, then the name with the guild sigil beside it.
+- From the top down: the prefix title, then the name with the guild sigil beside it, then the suffix title under the
+  name. Up and down offsets do not turn with the player, so a row under the name is safe.
 - A missing row closes up, so a player with no guild and one title shows only two rows.
 - Rows can't sit side by side, because an offset turns with the player, not with the camera.
 
