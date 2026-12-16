@@ -62,6 +62,23 @@ public final class StationProgress {
     /** When the station last ran (epoch milliseconds), so the time away can be caught up. 0 when unknown or packed. */
     public long ranAt;
 
+    // ---- Idle-Tale Lite (see IdleMath) ----
+    /** When the purse, score and bucket were last brought up to date (epoch ms). 0 until the first bank. */
+    public long bankedAt;
+    /** Goods waiting for a collect bonus, at most {@link IdleRules#bucketHours} of production. Already in the purse. */
+    public double bucket;
+    /** Highest level reached this season, for the season goal. */
+    public int seasonPeak;
+    /** When the level being built finishes (epoch ms), 0 for none. */
+    public long upgradeEndsAt;
+    /** Levels paid for and waiting behind the one being built: 0 or 1. */
+    public int queuedLevels;
+    /** Day number and milliseconds of the online bonus already used that day. */
+    public long onlineDay;
+    public long onlineMsToday;
+    /** Goods made at the station beyond the average while someone watched it. Held in memory until the next bank. */
+    public double live;
+
     int energyLeft(long now) {
         long debt = Math.clamp(energyFullAt - now, 0L, MAX_ENERGY * MINUTE);
         return MAX_ENERGY - (int) Math.ceilDiv(debt, MINUTE);
@@ -94,6 +111,8 @@ public final class StationProgress {
         c.talents.addAll(talents); c.reshuffles = reshuffles; c.finds.addAll(finds); c.waitingFinds.addAll(waitingFinds);
         c.cycles = cycles; c.cycleSeconds = cycleSeconds; c.veinLeft = veinLeft; c.harvestLeft = harvestLeft; c.rush = rush;
         c.frenzySeconds = frenzySeconds; c.full = full; c.workDay = workDay; c.dailyPresses = dailyPresses; c.ranAt = ranAt;
+        c.bankedAt = bankedAt; c.bucket = bucket; c.seasonPeak = seasonPeak; c.upgradeEndsAt = upgradeEndsAt;
+        c.queuedLevels = queuedLevels; c.onlineDay = onlineDay; c.onlineMsToday = onlineMsToday; c.live = live;
         return c;
     }
 }

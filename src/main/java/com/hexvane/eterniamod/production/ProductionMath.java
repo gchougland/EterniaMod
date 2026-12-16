@@ -141,7 +141,7 @@ public final class ProductionMath {
 
     static int orePrice(int index) { return index + 1; }
 
-    private static double oreWeight(StationProgress s, int index) {
+    static double oreWeight(StationProgress s, int index) {
         return orePrice(index) * (1 + 0.25 * s.oreRanks[index]);
     }
 
