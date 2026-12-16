@@ -436,7 +436,7 @@ public final class TitleArt {
         g.drawString("Full stack", 30, y + 50);
         g.setFont(sans.deriveFont(Font.PLAIN, 17f));
         g.setColor(new Color(160, 160, 170));
-        wrap(g, "The prefix above the name, the suffix below it, the guild's banner sigil left of the name, and the guild name last. Sigils use the guild screen's banner parts, tinted.", 30, y + 80, labelW - 40);
+        wrap(g, "The prefix above the name, the suffix below it, the guild's banner sigil left of the name. Sigils use the guild screen's banner parts, tinted.", 30, y + 80, labelW - 40);
         Design founder = DESIGNS.get(7), basic2 = DESIGNS.get(1), basic1 = DESIGNS.get(0);
         stack(g, labelW, y, colW - 20, 300, true, sigil("#26375f", "per_bend", "#d8b66b", "wolf", "#f4f1ea"), title(founder), title(basic2), "Hexvane", "Silver Vanguard");
         stack(g, labelW + colW, y, colW - 20, 300, false, sigil("#9e2b2b", "chevron", "#efe4c8", "swords", "#d8b66b"), null, title(basic1), "Prowl", "Red Chevron");
@@ -478,12 +478,11 @@ public final class TitleArt {
         double k = 0.62;
         int cx = x + w / 2, cap = (int) Math.ceil(titleCap() * k), gap = 14;
         int ph = prefix == null ? 0 : (int) (prefix.getHeight() * k) + gap, sh = suffix == null ? 0 : (int) (suffix.getHeight() * k) + gap;
-        int top = y + (h - ph - cap - sh - gap - cap) / 2;
+        int top = y + (h - ph - cap - sh) / 2;
         if (prefix != null) g.drawImage(prefix, cx - (int) (prefix.getWidth() * k) / 2, top, (int) (prefix.getWidth() * k), (int) (prefix.getHeight() * k), null);
         int baseline = top + ph + cap;
         nameLine(g, name, prefix != null ? new Color(0xffd447) : new Color(0xff7a45), cx, baseline, k, sigil);
         if (suffix != null) g.drawImage(suffix, cx - (int) (suffix.getWidth() * k) / 2, baseline + gap, (int) (suffix.getWidth() * k), (int) (suffix.getHeight() * k), null);
-        nameLine(g, guild, new Color(0xe8dcc0), cx, baseline + sh + gap + cap, k, null);
     }
 
     static void place(Graphics2D g, BufferedImage p, int cx, int y, int h, double k, boolean name) {
@@ -501,7 +500,7 @@ public final class TitleArt {
         BufferedImage sigil = sigil("#26375f", "per_bend", "#d8b66b", "wolf", "#f4f1ea");
         int cap = (int) Math.ceil(titleCap());
         int W = Math.max(900, Math.max(p.getWidth(), s == null ? 0 : s.getWidth()) + 200);
-        int H = 50 + p.getHeight() + 22 + cap + (s == null ? 0 : 22 + s.getHeight()) + 22 + cap + 60;
+        int H = 50 + p.getHeight() + 22 + cap + (s == null ? 0 : 22 + s.getHeight()) + 60;
         BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = gfx(img);
         backdrop(g, 0, 0, W, H, true);
@@ -511,7 +510,6 @@ public final class TitleArt {
         nameLine(g, "Hexvane", new Color(0xffd447), W / 2, baseline, 1.0, sigil);
         int below = baseline;
         if (s != null) { g.drawImage(s, (W - s.getWidth()) / 2, baseline + 22, null); below = baseline + 22 + s.getHeight(); }
-        nameLine(g, "Silver Vanguard", new Color(0xe8dcc0), W / 2, below + 22 + cap, 1.0, null);
         g.dispose();
         ImageIO.write(img, "png", out.toFile());
     }
@@ -521,7 +519,7 @@ public final class TitleArt {
         BufferedImage p = title(prefix), s = title(suffix);
         int cap = (int) Math.ceil(titleCap());
         int W = Math.max(900, Math.max(p.getWidth(), s.getWidth()) + 200);
-        int H = 50 + p.getHeight() + 22 + cap + 22 + s.getHeight() + 22 + cap + 60;
+        int H = 50 + p.getHeight() + 22 + cap + 22 + s.getHeight() + 60;
         BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = gfx(img);
         backdrop(g, 0, 0, W, H, true);
@@ -530,7 +528,6 @@ public final class TitleArt {
         int baseline = top + p.getHeight() + 22 + cap;
         nameLine(g, name, nameColour, W / 2, baseline, 1.0, sigil);
         g.drawImage(s, (W - s.getWidth()) / 2, baseline + 22, null);
-        nameLine(g, guild, new Color(0xe8dcc0), W / 2, baseline + 22 + s.getHeight() + 22 + cap, 1.0, null);
         g.dispose();
         ImageIO.write(img, "png", out.toFile());
     }
