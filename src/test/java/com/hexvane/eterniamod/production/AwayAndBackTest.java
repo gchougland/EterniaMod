@@ -34,6 +34,8 @@ class AwayAndBackTest {
         double price = ProductionMath.levelCost(ProductionRules.DEFAULT, 12);
         store.save(mine(owner, plot, 12, price));
         store.save(mine(owner, plot, 12, 0));
+        UUID builderId;
+        int builtLevel;
         try (var runtime = new ProductionRuntime(null, store, null)) {
             var stations = runtime.stations();
             var builder = stations.get(0).row.progress.purse > 0 ? stations.get(0) : stations.get(1);
@@ -48,7 +50,6 @@ class AwayAndBackTest {
             double before = other.row.progress.lifetime;
             for (long at = t + HOUR; at <= t + 5 * HOUR; at += HOUR) runtime.advance(Set.of(), Set.of(), at, 0.25, true);
             assertEquals(startLevel + 1, builder.row.progress.level, "the build finished while the owner was away");
-            assertTrue(builder.dirty, "the finished build is saved");
 
             var back = runtime.advance(Set.of(player), Set.of(), t + 6 * HOUR, 0.25, false);
             var summary = back.get(owner);
@@ -59,7 +60,11 @@ class AwayAndBackTest {
             assertEquals(runtime.perHour(other) * (6 * HOUR - 1_000) / HOUR, otherMade, otherMade * 1e-9, "away pays the plain average rate");
             assertTrue(summary.made > 1.9 * otherMade, "the summary covers both stations for the whole absence, not the last second");
             synchronized (runtime.owner(owner)) { assertEquals(t + 6 * HOUR, runtime.owner(owner).lastVisitAt); }
+            builderId = builder.id();
+            builtLevel = builder.row.progress.level;
         }
+        // Shutdown saves every station, so the level that finished in the background survives a restart.
+        assertEquals(builtLevel, store.stations().stream().filter(row -> row.id.equals(builderId)).findFirst().orElseThrow().progress.level);
     }
 
     @Test void bothStationsStopThreeDaysAfterTheLastVisit() throws Exception {

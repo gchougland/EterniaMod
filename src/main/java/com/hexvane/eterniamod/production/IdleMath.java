@@ -82,6 +82,29 @@ public final class IdleMath {
         return s.pressesOn(day) * (ir.pressBonus() + ir.firmGripBonus() * grip / (grip + 5.0));
     }
 
+    /** How much the day's presses, the online bonus and spy boosts multiply the base rate. Used by banking and screens alike. */
+    static double boost(IdleRules ir, StationProgress s, long day, boolean online, int spies) {
+        return (1 + pressBonus(ir, s, day)) * (1 + (online ? ir.onlineBonus() : 0) + spies * ir.spyBonus());
+    }
+
+    /**
+     * The rate right now and what makes it up. {@code base} already holds the level, tools, talents, album and Renown;
+     * the other parts are fractions added on top. {@code onlineLeft} is the online bonus time left today.
+     */
+    public record Rate(double base, double perHour, boolean earning, boolean online, long onlineLeft, int spies, double spyBonus, double presses) {}
+
+    public static Rate rate(IdleRules ir, StationProgress s, Visit v, long[] spyEnds, Rates rates, long now) {
+        long day = day(now);
+        boolean earning = now < stopsAt(ir, v);
+        long used = s.onlineDay == day ? s.onlineMsToday : 0;
+        long left = Math.max(0, Math.round(ir.onlineHoursDaily() * HOUR) - used);
+        boolean online = earning && v.online() && left > 0;
+        int spies = 0;
+        for (long end : spyEnds) if (end > now) spies++;
+        double base = rates.perHour(s.level);
+        return new Rate(base, earning ? base * boost(ir, s, day, online, spies) : 0, earning, online, left, spies, spies * ir.spyBonus(), pressBonus(ir, s, day));
+    }
+
     public static double bucketCap(IdleRules ir, Rates rates, int level) { return rates.perHour(level) * ir.bucketHours(); }
 
     // ---- banking ----
@@ -119,7 +142,7 @@ public final class IdleMath {
                 int spies = 0;
                 for (long end : spyEnds) if (end > t) spies++;
                 double base = rates.perHour(s.level);
-                double boost = (1 + pressBonus(ir, s, day)) * (1 + (onlineBonus ? ir.onlineBonus() : 0) + spies * ir.spyBonus());
+                double boost = boost(ir, s, day, onlineBonus, spies);
                 double goods = base * boost * span / HOUR;
                 pay(r, s, goods, bucketCap(ir, rates, s.level));
                 made += goods;

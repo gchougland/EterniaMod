@@ -275,6 +275,20 @@ public final class ProductionRuntime implements AutoCloseable {
         return banked;
     }
 
+    /** What a screen shows: the station brought up to now in a copy, and its rate this moment. Nothing is changed or saved. */
+    record View(StationProgress progress, IdleMath.Rate rate, long stopsAt, double cap) {}
+
+    View view(Station s) {
+        long[] spies = spyEnds(s);
+        long now = System.currentTimeMillis();
+        synchronized (s) {
+            var v = visit(s, s.running);
+            var rates = rates(s);
+            var p = IdleMath.at(idle, rules, s.row.progress, v, spies, rates, now);
+            return new View(p, IdleMath.rate(idle, p, v, spies, rates, now), IdleMath.stopsAt(idle, v), IdleMath.bucketCap(idle, rates, p.level));
+        }
+    }
+
     /** Brings a station up to now before a player changes it. Takes and releases its locks. */
     void bankNow(Station s) {
         long[] spies = spyEnds(s);
