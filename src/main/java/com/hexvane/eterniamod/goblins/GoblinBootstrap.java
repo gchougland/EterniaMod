@@ -58,6 +58,17 @@ public final class GoblinBootstrap {
             var world=event.getWorld();var host=TempleCopies.host(world);if(host==null)return;
             TempleEntry.keyTo(world.getWorldConfig(),world.getName());ledgers.ensure(host);
         });
+        // Nobody uses vanilla's generator any more, so the ongoing breaches it used to start are started here, once,
+        // when an adventure world opens. The id is saved with the server's events, so later starts need nothing.
+        // The Hub and housing worlds never run them (DisabledWorldEvents and their empty event lists).
+        plugin.getEventRegistry().registerGlobal(com.hypixel.hytale.server.core.universe.world.events.StartWorldEvent.class,event->{
+            var infrastructure=plugin.getInfrastructure();var name=event.getWorld().getName();
+            if(infrastructure!=null&&infrastructure.world(name).map(w->w.role().equals("adventure")).orElse(false)
+                &&com.hypixel.hytale.builtin.adventure.worldevents.GlobalWorldEventManager.startEvent(ONGOING_BREACHES))
+                plugin.getLogger().atInfo().log("Started the ongoing goblin breaches with adventure world %s",name);
+        });
         return ledgers;
     }
+    /** Vanilla's Goblin_Breach_Perpetual_Event, as Default.json lists it. */
+    static final java.util.UUID ONGOING_BREACHES=java.util.UUID.fromString("60fb3b60-0403-4475-8478-b71d817aca83");
 }
