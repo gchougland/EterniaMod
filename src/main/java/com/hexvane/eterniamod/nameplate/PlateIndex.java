@@ -64,11 +64,12 @@ public record PlateIndex(double nameCap, Map<String, Size> badges, Size sigil, d
             buckets, patterns, emblems);
     }
 
-    /** The bucket drawn for the half width nearest this one, or -1 when there are no sigil pictures. */
+    /**
+     * The narrowest bucket at least this wide, so the sigil never lands on the first letter; the widest for longer
+     * names. -1 when there are no sigil pictures.
+     */
     public int bucket(double halfWidth) {
-        int best = -1;
-        for (int i = 0; i < buckets.size(); i++)
-            if (best < 0 || Math.abs(buckets.get(i) - halfWidth) < Math.abs(buckets.get(best) - halfWidth)) best = i;
-        return best;
+        for (int i = 0; i < buckets.size(); i++) if (buckets.get(i) >= halfWidth) return i;
+        return buckets.size() - 1;
     }
 }

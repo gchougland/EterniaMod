@@ -30,7 +30,7 @@ public final class PlateArt {
     /** Gap between the sigil and the name's first letter, in capital heights. */
     static final double SIGIL_GAP = 0.45;
     /** Half the name's width, in blocks, that each bucket is drawn for. */
-    static final double[] BUCKETS = {0.20, 0.32, 0.44, 0.56, 0.70};
+    static final double[] BUCKETS = {0.12, 0.22, 0.36, 0.56, 0.90};
     /** Badges are drawn large, then shrunk to this share, which keeps them sharp up close without wasting space. */
     static final double BADGE_SHRINK = 0.6;
 
@@ -130,6 +130,7 @@ public final class PlateArt {
             {
               "ParticleRotationInfluence": "Billboard",
               "ParticleRotateWithSpawner": false,
+              "TrailSpawnerPositionMultiplier": 0,
               "LightInfluence": 0,
               "MaxConcurrentParticles": 1,
               "ParticleLifeSpan": { "Min": 30, "Max": 30 },

@@ -1,6 +1,7 @@
 {
   "ParticleRotationInfluence": "Billboard",
   "ParticleRotateWithSpawner": false,
+  "TrailSpawnerPositionMultiplier": 0,
   "LightInfluence": 0,
   "MaxConcurrentParticles": 1,
   "ParticleLifeSpan": { "Min": 30, "Max": 30 },

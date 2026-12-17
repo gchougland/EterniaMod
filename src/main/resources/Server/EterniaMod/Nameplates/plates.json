@@ -14,7 +14,7 @@
     "eternal": { "Width": 1.2927, "Height": 0.2791 }
   },
   "Sigil": { "Height": 0.1479, "Width": 0.1162, "Gap": 0.0392 },
-  "Buckets": [0.20, 0.32, 0.44, 0.56, 0.70],
+  "Buckets": [0.12, 0.22, 0.36, 0.56, 0.90],
   "Patterns": ["barry", "base", "bendy", "bordure", "chequy", "chevron", "chief", "cross", "fess", "flanks", "gyronny", "lozenge", "pale", "paly", "per_bend", "per_bend_sinister", "per_chevron", "per_fess", "per_pale", "per_saltire", "pile", "quarterly", "roundel", "saltire", "stripes"],
   "Emblems": ["anchor", "anvil", "axe", "bell", "bird", "book", "bow", "castle", "chalice", "clover", "compass", "cross", "crown", "drop", "eye", "feather", "fish", "flame", "fleur", "gear", "gem", "hammer", "hammers", "heart", "hourglass", "key", "lantern", "leaf", "lightning", "moon", "mountains", "mushroom", "oak", "owl", "paw", "pickaxe", "pine", "potion", "rose", "shield", "skull", "snowflake", "spear", "stag", "star", "stars", "sun", "sword", "swords", "tower", "wave", "wheat", "wolf"]
 }
