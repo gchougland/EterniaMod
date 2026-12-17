@@ -321,6 +321,9 @@ final class NativeHexSmoke {
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_RESTORE_BUSY_GROUND_PASS");
         }
         var prepared = plugin.getRelocation().prepareRestore(packedOperation, world, move.cells(), 0);
+        // A second set down of the same packed home, started before the first finishes (the map closed and reopened).
+        var twice = "restore-twice".equals(System.getenv("ETERNIA_NATIVE_CASE"))
+            ? plugin.getRelocation().prepareRestore(packedOperation, world, move.cells(), 0) : null;
         if ("restore-changed-custody".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
             var services = plugin.getServices();
             var shelf = services.provenance().find(move.shelf()).orElseThrow();
@@ -434,6 +437,19 @@ final class NativeHexSmoke {
             return;
         }
         finish.run();
+        if (twice != null) {
+            String second;
+            try {
+                plugin.getRelocation().commitPrepared(world, twice, ready -> plugin.getRelocation().applyRestoreCells(world,MIRA,
+                    Owner.player(MIRA),packedOperation,move.cells(),0,HousingRules.Scope.PUBLIC,ready,null)).run();
+                second = "accepted";
+            } catch (RuntimeException failure) {
+                var cause = failure instanceof java.util.concurrent.CompletionException && failure.getCause() != null ? failure.getCause() : failure;
+                second = cause.getClass().getSimpleName() + ": " + cause.getMessage();
+            }
+            if (second.equals("accepted")) throw new AssertionError("The same packed home was set down twice");
+            plugin.getLogger().atInfo().log("ETERNIA_RESTORE_TWICE_PASS: the second attempt stopped (%s) and the first home stands", second);
+        }
         NativeClaimCoordinator.loadGroundFor(world, move.cells().bounds()).join();
         PropWork.world(world, () -> { move.verify().run(); return null; });
         if (changeGround && attempts.get() < 3) throw new IllegalStateException("Both destination edits must trigger revalidation");

@@ -254,6 +254,19 @@ public final class NativeClaimCoordinator {
     }
     private CompletableFuture<HexCommitResult> claimCells(PlayerRef player,World world,PlotCells cells,HexClaimRules.Kind kind,UUID packedOperation,long maxCrowns) {
         Objects.requireNonNull(player);Objects.requireNonNull(world);Objects.requireNonNull(cells);Objects.requireNonNull(kind);
+        UUID actor=player.getUuid();
+        // One claim or set down per player, and per packed home, at a time. A second click from a reopened map would
+        // otherwise race the first and report a failure while the first one sets the home down.
+        if(!claimsInFlight.tryStart(actor,packedOperation))
+            return CompletableFuture.completedFuture(HexCommitResult.failed(HexPlotText.plots("claim.stillWorking",
+                "Your land is still being set up. It will be ready in a moment."),null));
+        return claimCellsOnce(player,world,cells,kind,packedOperation,maxCrowns)
+            .whenComplete((done,failure)->claimsInFlight.finish(actor,packedOperation));
+    }
+
+    private final ClaimsInFlight claimsInFlight=new ClaimsInFlight();
+
+    private CompletableFuture<HexCommitResult> claimCellsOnce(PlayerRef player,World world,PlotCells cells,HexClaimRules.Kind kind,UUID packedOperation,long maxCrowns) {
         UUID operation=UUID.randomUUID();UUID actor=player.getUuid();
         // The land is shaped before the claim commits, so the terrain baseline the claim saves is the shaped ground.
         // A claim that does not go through puts the land back as it was before the shaping.

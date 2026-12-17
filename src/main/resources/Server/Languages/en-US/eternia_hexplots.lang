@@ -20,6 +20,7 @@ reason.wilderness=This hexagon is wild land. Homes can only go on the open meado
 reason.biomeLoading=This land is still loading. Try again in a moment.
 plots.claim.packedReadFailed=Your packed plot could not be loaded. It is still packed.
 plots.claim.restoreFailed=Your home could not be set down here: {reason}
+plots.claim.stillWorking=Your land is still being set up. It will be ready in a moment.
 plots.claim.restored=Your home is back! It stands on its new hexagons.
 reason.sizeOne=Choose one hexagon for your plot.
 reason.size=Choose {count} hexagons that touch each other.
