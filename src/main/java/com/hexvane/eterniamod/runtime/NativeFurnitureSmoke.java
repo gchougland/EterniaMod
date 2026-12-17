@@ -59,6 +59,7 @@ final class NativeFurnitureSmoke {
             plugin.getLogger().atInfo().log("ETERNIA_YARD_TREES_PASS");
             return;
         }
+        bedAgainstWall(plugin,world,plot,preview);
         // A newly added set is available without grants, including when another copy is standing.
         var chair=plugin.getPropCatalog().get("ancient_chair");
         if(plugin.getServices().ownership().available(owner,"eternia:prop/ancient_chair")!=0) throw new AssertionError("Fixture already owns this chair");
@@ -110,6 +111,32 @@ final class NativeFurnitureSmoke {
         }
         if (tested!=20) throw new AssertionError("Expected 20 starter furniture pieces, got "+tested);
         plugin.getLogger().atInfo().log("ETERNIA_STARTER_FURNITURE_PASS: 20 pieces placed and packed in all four orientations");
+    }
+
+    /** A bed whose head cell is free but whose foot would sit inside a wall is refused, in every orientation. */
+    private static void bedAgainstWall(EterniaModPlugin plugin, World world, com.hexvane.eterniamod.hub.HubPlotRecord plot, Vector3i preview) throws Exception {
+        var bed=plugin.getPropCatalog().get("village_bed");
+        var buffer=Objects.requireNonNull(PrefabResolveUtil.resolvePrefabBuffer(bed.getPrefabPath()),bed.getPrefabPath());
+        for(Rotation yaw:Rotation.values()) {
+            var origin=bed.resolvePrefabAnchorWorld(preview,yaw);
+            var fp=PlotFootprintUtil.computePropFootprint(origin,yaw,buffer);
+            // The bed's other half: the footprint cell furthest from the anchor on the floor.
+            Vector3i foot=null;
+            for(int x=fp.getMinX();x<=fp.getMaxX();x++) for(int z=fp.getMinZ();z<=fp.getMaxZ();z++)
+                if((x!=origin.x||z!=origin.z)&&(foot==null||Math.abs(x-origin.x)+Math.abs(z-origin.z)>Math.abs(foot.x-origin.x)+Math.abs(foot.z-origin.z)))
+                    foot=new Vector3i(x,origin.y,z);
+            if(foot==null) throw new AssertionError("Bed footprint is one cell at "+yaw+": "+fp);
+            var wall=foot;
+            String clear=PropWork.world(world,()->PropPlacementValidator.geometry(world,plot,preview,yaw,bed));
+            if(clear!=null) throw new AssertionError("Bed refused on open floor at "+yaw+": "+clear);
+            String walled=PropWork.world(world,()->{
+                if(!ChunkSectionBlockUtil.setBlockByKey(world,wall.x,wall.y,wall.z,"Rock_Stone",0)) throw new AssertionError("Could not build the wall");
+                try { return PropPlacementValidator.geometry(world,plot,preview,yaw,bed); }
+                finally { ChunkSectionBlockUtil.setBlockEmpty(world,wall.x,wall.y,wall.z,0); }
+            });
+            if(!"blocked".equals(walled)) throw new AssertionError("Bed foot inside a wall was allowed at "+yaw+": "+walled);
+        }
+        plugin.getLogger().atInfo().log("ETERNIA_BED_WALL_PASS");
     }
 
     static void catalog() throws Exception {

@@ -94,11 +94,11 @@ public final class PropPrefabOps {
             if (block == null) {
                 return false;
             }
-            if (!WorldBlockSnapshotUtil.isEmptyBlock(world, wx, wy, wz)) {
-                Store<ChunkStore> store = world.getChunkStore().getStore();
-                if (!BlockOperations.testPlaceBlock(store, section, wx, wy, wz, block, cell.blockRotation())) {
-                    return false;
-                }
+            // Test every cell the block covers, not just its main one: a bed's foot or a wardrobe's top can reach
+            // into a wall even when the cell it is anchored in is empty.
+            Store<ChunkStore> store = world.getChunkStore().getStore();
+            if (!BlockOperations.testPlaceBlock(store, world.getChunkStore(), section, wx, wy, wz, block, cell.blockRotation())) {
+                return false;
             }
         }
         return true;

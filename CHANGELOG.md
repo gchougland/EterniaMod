@@ -17,6 +17,7 @@
 - The Journal's Home tab and Collection only offer placing, decorating and painting while you are in a housing world.
 - Friends has an Online now list of everyone playing, by world, with an Add friend button.
 - Goblin breaches no longer appear in housing worlds or the Hub. They stay in adventure worlds.
+- Beds and other decorations bigger than one block can no longer be placed partly inside a wall.
 
 ## [1.2.6] - 12/10/2026
 

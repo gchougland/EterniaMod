@@ -27,6 +27,7 @@ public final class PlotFootprintUtil {
     @Nonnull
     private static HubPlotFootprint computeFootprint(@Nonnull Vector3i origin, @Nonnull Rotation yaw, @Nonnull IPrefabBuffer buffer, boolean entities) {
         var shape = geometry(yaw, buffer);
+        // A decoration's footprint is every cell its blocks fill, so the far half of a bed counts against walls and edges.
         var bounds = entities ? shape.decoration() : shape.blocks();
         return new HubPlotFootprint(origin.x + bounds.getMinX(), origin.y + bounds.getMinY(), origin.z + bounds.getMinZ(),
             origin.x + bounds.getMaxX(), origin.y + bounds.getMaxY(), origin.z + bounds.getMaxZ());
@@ -52,18 +53,30 @@ public final class PlotFootprintUtil {
         final int[] b = {
             Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE
         };
+        final int[] f = {
+            Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE
+        };
         final int[] e = {
             Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE
         };
         buffer.forEach(
             IPrefabBuffer.iterateAllColumns(),
             (x, y, z, blockId, holder, supportValue, blockRotation, filler, t, fluidId, fluidLevel) -> {
-                if (filler != 0 || blockId == 0) {
+                if (blockId == 0) {
                     return;
                 }
                 int wx = x;
                 int wy = y;
                 int wz = z;
+                f[0] = Math.min(f[0], wx);
+                f[1] = Math.min(f[1], wy);
+                f[2] = Math.min(f[2], wz);
+                f[3] = Math.max(f[3], wx);
+                f[4] = Math.max(f[4], wy);
+                f[5] = Math.max(f[5], wz);
+                if (filler != 0) {
+                    return;
+                }
                 b[0] = Math.min(b[0], wx);
                 b[1] = Math.min(b[1], wy);
                 b[2] = Math.min(b[2], wz);
@@ -97,7 +110,7 @@ public final class PlotFootprintUtil {
         );
         boolean hasBlocks = b[0] != Integer.MAX_VALUE;
         var blocks = hasBlocks ? bounds(b) : new HubPlotFootprint(0, 0, 0, 0, 0, 0);
-        var decoration = !hasBlocks && e[0] != Integer.MAX_VALUE ? bounds(e) : blocks;
+        var decoration = hasBlocks ? bounds(f) : e[0] != Integer.MAX_VALUE ? bounds(e) : blocks;
         return new Geometry(blocks, decoration, hasBlocks || hasEntities[0]);
     }
 
