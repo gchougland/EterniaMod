@@ -189,7 +189,7 @@ public final class NameplateRuntime {
         GuildBanner banner = plugin.getServices().guilds().cachedBanner(id);
         var plate = look == null
             ? NameplatePlan.of(player.getUsername(), null, "", null, "", TitleColors.get(), banner, PlateIndex.get())
-            : NameplatePlan.of(player.getUsername(), look.prefixId(), look.prefix(), look.suffixId(), look.suffix(), TitleColors.get(), banner, PlateIndex.get());
+            : NameplatePlan.of(player.getUsername(), look.rank(), look.prefixId(), look.prefix(), look.suffixId(), look.suffix(), TitleColors.get(), banner, PlateIndex.get());
         var key = new Wearer(world, id);
         var shown = SHOWN.get(key);
         if (shown != null && !shown.wearer().equals(ref)) { despawn(store, shown.anchors()); shown = null; }
@@ -320,7 +320,7 @@ public final class NameplateRuntime {
                 TitleColors.get(), new GuildBanner("crimson", "chevron", "cream", "swords", "gold"), PlateIndex.get());
         } else {
             var look = plugin.getCollectionRuntime() == null ? null : plugin.getCollectionRuntime().look(player.getUuid());
-            plate = NameplatePlan.of(player.getUsername(), look == null ? null : look.prefixId(), look == null ? "" : look.prefix(),
+            plate = NameplatePlan.of(player.getUsername(), look == null ? null : look.rank(), look == null ? null : look.prefixId(), look == null ? "" : look.prefix(),
                 look == null ? null : look.suffixId(), look == null ? "" : look.suffix(), TitleColors.get(),
                 plugin.getServices().guilds().cachedBanner(player.getUuid()), PlateIndex.get());
         }

@@ -9,7 +9,7 @@ import javax.annotation.Nullable;
 /**
  * What a player's nameplate shows, top to bottom (Prowl's layout, 2026-12-16):
  * <ol>
- *   <li>the rank badge, a picture, when the player wears a rank title (Founder, Mod, Streamer and so on);</li>
+ *   <li>the rank badge, a picture of the highest rank the player holds, whatever title they wear;</li>
  *   <li>the name in the game's own nameplate text, with the guild's banner sigil hanging to its left;</li>
  *   <li>the other worn titles as one plain line in the title's colour, also the game's own nameplate text.</li>
  * </ol>
@@ -28,15 +28,35 @@ public final class NameplatePlan {
 
     private NameplatePlan() {}
 
+    /** Staff first (Admin, Mod, Builder), then Streamer, then the supporter rank the website shows (Eternal highest). */
+    private static final List<String> BADGE_ORDER = List.of("admin", "mod", "builder", "streamer", "eternal", "founder", "cosmic", "celestial", "starborn", "wanderer");
+
+    /** The rank whose badge a player shows: the highest of their stored ranks and staff ranks, or null for none. */
+    public static @Nullable String topRank(java.util.Set<String> held, java.util.Set<com.hexvane.eterniamod.ranks.Rank> staff) {
+        for (String id : BADGE_ORDER)
+            if (held.contains(id) || staff.stream().anyMatch(rank -> rank.id().equals(id))) return id;
+        return null;
+    }
+
     public static Plate of(String name, @Nullable String prefixId, @Nullable String prefix, @Nullable String suffixId, @Nullable String suffix,
                            TitleColors colours, @Nullable GuildBanner banner, PlateIndex index) {
-        String rank = prefixId != null && prefixId.startsWith(RANK_TITLE) ? prefixId.substring(RANK_TITLE.length()) : null;
-        String badge = rank != null && index.badges().containsKey(rank) ? rank : null;
-        // A rank title worn as a prefix shows as the badge, so it leaves the plain line.
-        String shownPrefix = badge != null ? "" : clean(prefix);
+        return of(name, null, prefixId, prefix, suffixId, suffix, colours, banner, index);
+    }
+
+    /**
+     * {@code rank} is the highest rank held; its badge always shows. A rank title worn as the prefix leaves the plain
+     * line (the badge says it), and stands in for the badge when no rank is known.
+     */
+    public static Plate of(String name, @Nullable String rank, @Nullable String prefixId, @Nullable String prefix, @Nullable String suffixId,
+                           @Nullable String suffix, TitleColors colours, @Nullable GuildBanner banner, PlateIndex index) {
+        boolean rankWorn = prefixId != null && prefixId.startsWith(RANK_TITLE);
+        String chosen = rank != null && index.badges().containsKey(rank) ? rank
+            : rankWorn ? prefixId.substring(RANK_TITLE.length()) : null;
+        String badge = chosen != null && index.badges().containsKey(chosen) ? chosen : null;
+        boolean dropPrefix = rankWorn && (badge != null || blankToNull(prefix) == null);
+        String shownPrefix = dropPrefix ? "" : clean(prefix);
         String line = (shownPrefix + " " + clean(suffix)).strip();
-        String colour = badge != null ? colours.of(blankToNull(suffix) == null ? null : suffixId) : colours.forWorn(
-            blankToNull(prefix) == null ? null : prefixId, blankToNull(suffix) == null ? null : suffixId);
+        String colour = colours.forWorn(shownPrefix.isEmpty() ? null : prefixId, blankToNull(suffix) == null ? null : suffixId);
         var sigil = banner != null && ("plain".equals(banner.pattern()) || index.patterns().contains(banner.pattern())) && index.emblems().contains(banner.emblem())
             && !index.buckets().isEmpty() ? banner : null;
         return new Plate(clean(name), badge, line, colour == null ? PLAIN : colour, sigil);

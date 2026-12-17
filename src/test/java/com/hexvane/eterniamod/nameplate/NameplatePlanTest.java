@@ -51,6 +51,32 @@ class NameplatePlanTest {
         assertEquals(List.of(NameplateRuntime.Kind.NAME), NameplateRuntime.kinds(plate));
     }
 
+    @Test void theHighestRankShowsWhateverTitleIsWorn() {
+        var plate = NameplatePlan.of("Prowl", "founder", "eternia:title/wayfarer", "Wayfarer", "eternia:title/dragonslayer", "the Dragonslayer", COLOURS, null, index);
+        assertEquals("founder", plate.badge());
+        assertEquals("Wayfarer the Dragonslayer", plate.titleLine());
+        assertEquals("#9ec9ff", plate.titleColour());
+    }
+
+    @Test void aWornLowerRankTitleLeavesTheLineAndTheHighestRankShows() {
+        var plate = NameplatePlan.of("Prowl", "eternal", "eternia:title/rank_founder", "Founder", null, "", COLOURS, null, index);
+        assertEquals("eternal", plate.badge());
+        assertEquals("", plate.titleLine());
+    }
+
+    @Test void staffComeFirstThenStreamerThenTheTopSupporterRank() {
+        assertEquals("mod", NameplatePlan.topRank(java.util.Set.of("eternal", "streamer"), java.util.Set.of(com.hexvane.eterniamod.ranks.Rank.MOD)));
+        assertEquals("streamer", NameplatePlan.topRank(java.util.Set.of("founder", "streamer"), java.util.Set.of()));
+        assertEquals("eternal", NameplatePlan.topRank(java.util.Set.of("founder", "eternal", "wanderer"), java.util.Set.of()));
+        assertEquals("founder", NameplatePlan.topRank(java.util.Set.of("founder", "cosmic"), java.util.Set.of()));
+        assertNull(NameplatePlan.topRank(java.util.Set.of(), java.util.Set.of()));
+    }
+
+    @Test void everyRankHasAPlaceInTheBadgeOrder() {
+        for (var rank : com.hexvane.eterniamod.ranks.Rank.values())
+            assertEquals(rank.id(), NameplatePlan.topRank(java.util.Set.of(rank.id()), java.util.Set.of()), rank.name());
+    }
+
     @Test void textIsCleaned() {
         var plate = NameplatePlan.of("Hex\nvane", null, "  Alpha   Tester ", null, null, COLOURS, null, index);
         assertEquals("Hex vane", plate.name());

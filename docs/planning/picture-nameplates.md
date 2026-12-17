@@ -14,9 +14,10 @@ and the guild sigil. Evidence for every number here is in `HytaleMCP/projects/Na
   who can't see the wearer). The name anchor has the name as its game nameplate and the pictures as particles on its
   own model (`Model` built with extra `ModelParticle`s, the way the Founder crown rode before). The title anchor has the
   title line as its game nameplate, in the title's colour. No per viewer packets, no runtime pictures.
-- **Badge.** A rank title (`rank_*`) worn as the prefix shows as its badge above the name and leaves the plain line.
-  Other prefixes and the suffix share the line, in the prefix's colour (else the suffix's). A player who wears a
-  non rank prefix shows no badge: only one prefix slot exists today.
+- **Badge.** The highest rank held always shows (Gibson, 2026-12-16): staff (Admin, Mod, Builder), then Streamer,
+  then Eternal, Founder, Elder, Steward, Settler, Wanderer. Read on the worker with the title snapshot
+  (`player_rank` rows in `CollectionService.renderState`, staff from permission groups). A worn rank title leaves the
+  plain line. Other prefixes and the suffix share the line, in the prefix's colour (else the suffix's).
 - **Plain line.** The game's own nameplate text, so no pictures for the 600+ title pairs.
 - **Sigil.** Five layers (outline, field, pattern, emblem, shading) tinted per guild through `ModelParticle` colour,
   each in 5 widths ("buckets") picked from the name's estimated width. 405 small pictures, about 3 million pixels in

@@ -113,7 +113,8 @@ public final class CollectionService extends DomainSupport {
                 }}
         return !grant.value("revoked").equals("true")&&future(grant.value("until"),clock.instant())&&!invalidProperty;
     }
-    public record RenderState(List<Definition> definitions,Map<UUID,Selection> selections,List<Pet> pets,boolean needsRepair) {}
+    /** {@code ranks} holds each actor's stored rank ids (supporter and special ranks; staff ranks live in permission groups). */
+    public record RenderState(List<Definition> definitions,Map<UUID,Selection> selections,List<Pet> pets,boolean needsRepair,Map<UUID,Set<String>> ranks) {}
     /** Read-only renderer projection. Invalid or expired entitlements are omitted, never granted by the cache. */
     public RenderState renderState(Set<UUID> actors){return store.transaction(tx->{
         var selected=new HashMap<UUID,Selection>();boolean repair=false;
@@ -123,7 +124,9 @@ public final class CollectionService extends DomainSupport {
             repair|=data.entrySet().removeIf(e->!e.getValue().isEmpty()&&!canEquip(tx,Owner.player(actor),e.getValue()));selected.put(actor,selection(data));}
         var pets=new ArrayList<Pet>();for(var row:tx.scan("pet"))if(!row.value("assignment").equals("UNASSIGNED")){
             var grant=tx.find("grant",row.value("source")).orElse(null);if(grant!=null&&validPet(tx,row,grant))pets.add(pet(row));else repair=true;}
-        return new RenderState(tx.scan("collection_definition").stream().map(CollectionService::definition).toList(),Map.copyOf(selected),List.copyOf(pets),repair);
+        var rankRows=tx.findAll(RankService.NAMESPACE,actors.stream().map(UUID::toString).toList());var ranks=new HashMap<UUID,Set<String>>();
+        for(var actor:actors){var row=rankRows.get(actor.toString());ranks.put(actor,row==null?Set.of():Set.copyOf(row.fields().keySet()));}
+        return new RenderState(tx.scan("collection_definition").stream().map(CollectionService::definition).toList(),Map.copyOf(selected),List.copyOf(pets),repair,Map.copyOf(ranks));
     });}
     private void requireActiveGrant(TransactionalStore.Row grant){require(!grant.value("revoked").equals("true")&&future(grant.value("until"),clock.instant()),FORBIDDEN,"Pet entitlement is not active");}
     private static void authorizeOwner(TransactionalStore.Transaction tx,UUID actor,Owner owner){if(owner.kind()==Owner.Kind.PLAYER)require(owner.id().equals(actor),FORBIDDEN,"Property or pet belongs to another player");else if(owner.kind()==Owner.Kind.GUILD)GuildService.requireCapability(tx,actor,owner.id(),"housing.prop.place");else throw new DomainException(FORBIDDEN,"Server-owned pet cannot be managed");}
