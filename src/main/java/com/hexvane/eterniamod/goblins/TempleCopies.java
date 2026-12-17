@@ -49,4 +49,8 @@ public final class TempleCopies {
         return me;
     }
 
+    /** Who may follow a portal's owner through it: the owner and their party. */
+    static boolean mayFollow(UUID owner,UUID me,@Nullable PartyService.Party ownersParty) {
+        return owner.equals(me)||ownersParty!=null&&ownersParty.members().contains(me);
+    }
 }

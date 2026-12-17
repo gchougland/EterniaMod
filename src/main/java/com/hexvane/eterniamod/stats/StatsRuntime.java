@@ -200,10 +200,14 @@ public final class StatsRuntime implements AutoCloseable {
             var credited = new LinkedHashSet<UUID>(); if (killer != null) credited.add(killer);
             var at = store.getComponent(ref, TransformComponent.getComponentType());
             double range = bosses.creditRange();
-            if (at != null && range > 0) for (var nearby : world.getPlayerRefs()) {
+            // A dungeon copy holds one party, so everyone in it fought; in a shared world, those close by did.
+            var instance = com.hypixel.hytale.builtin.instances.config.InstanceWorldConfig.get(world.getWorldConfig());
+            boolean copy = instance != null && instance.getReturnPoint() != null;
+            if ((at != null && range > 0) || copy) for (var nearby : world.getPlayerRefs()) {
                 var nearbyRef = nearby.getReference(); if (nearbyRef == null || !nearbyRef.isValid() || nearbyRef.getStore() != store) continue;
                 var position = store.getComponent(nearbyRef, TransformComponent.getComponentType());
-                if (position != null && position.getPosition().distanceSquared(at.getPosition()) <= range * range && counts(store, nearbyRef)) credited.add(nearby.getUuid());
+                boolean close = copy || position != null && at != null && position.getPosition().distanceSquared(at.getPosition()) <= range * range;
+                if (close && counts(store, nearbyRef)) credited.add(nearby.getUuid());
             }
             if (credited.isEmpty()) return;
             Instant now = Instant.now();

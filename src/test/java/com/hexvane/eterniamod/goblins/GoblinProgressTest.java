@@ -81,4 +81,13 @@ class GoblinProgressTest {
         }
         assertTrue(Files.readString(root.resolve(files.get(3))).contains("\"EterniaTempleEntry\""));
     }
+
+    @Test void onlyTheOwnersPartyFollowsThroughAPortal() {
+        UUID owner=UUID.randomUUID(),friend=UUID.randomUUID(),stranger=UUID.randomUUID();
+        var party=new com.hexvane.eterniamod.domain.PartyService.Party(UUID.randomUUID(),owner,List.of(owner,friend));
+        assertTrue(TempleCopies.mayFollow(owner,owner,null));
+        assertTrue(TempleCopies.mayFollow(owner,friend,party));
+        assertFalse(TempleCopies.mayFollow(owner,stranger,party));
+        assertFalse(TempleCopies.mayFollow(owner,friend,null),"no party, only the owner");
+    }
 }

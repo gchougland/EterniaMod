@@ -24,6 +24,11 @@ public final class NativeGoblinTempleSmoke {
     private NativeGoblinTempleSmoke(){}
 
     public static void run(EterniaModPlugin plugin) throws Exception {
+        int portals=0;
+        for(var interaction:com.hypixel.hytale.server.core.modules.interaction.interaction.config.Interaction.getAssetMap().getAssetMap().values())
+            if(interaction instanceof com.hypixel.hytale.builtin.portals.interactions.EnterPortalInteraction){
+                check(interaction instanceof OwnedPortalEntry,"portal "+interaction.getId()+" still lets strangers in");portals++;}
+        plugin.getLogger().atInfo().log("Owned portal entries: %d",portals);
         var services=plugin.getServices();var ledgers=Objects.requireNonNull(GoblinCampaign.ledgers(),"goblin ledgers");
         UUID hostA=UUID.randomUUID(),partner=UUID.randomUUID(),hostB=UUID.randomUUID();
         for(UUID id:List.of(hostA,partner,hostB))services.accounts().recordAuthenticatedLogin(id,"temple-"+id.toString().substring(0,8));
@@ -64,7 +69,7 @@ public final class NativeGoblinTempleSmoke {
         check(levels.stream().allMatch(l->l>=1),"the host's generator was not restored: "+levels);
         check(other.stream().allMatch(l->l==0),"the other party's generator was restored: "+other);
         Universe.get().removeWorld(name);Universe.get().removeWorld(b.getName());
-        plugin.getLogger().atInfo().log("ETERNIA_GOBLIN_TEMPLES_PASS generators found %d",levels.size());
+        plugin.getLogger().atInfo().log("ETERNIA_GOBLIN_TEMPLES_PASS generators found %d, owned portals %d",levels.size(),portals);
     }
 
     private static World open(World hub,UUID host) {

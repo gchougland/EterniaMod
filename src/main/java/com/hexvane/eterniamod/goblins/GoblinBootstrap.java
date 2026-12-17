@@ -43,7 +43,10 @@ public final class GoblinBootstrap {
         plugin.getCodecRegistry(Interaction.CODEC)
             .register("EterniaGoblinFlagCondition",GoblinFlagCondition.class,GoblinFlagCondition.CODEC)
             .register("EterniaSetGoblinFlag",SetGoblinFlag.class,SetGoblinFlag.CODEC)
-            .register(TempleEntry.TYPE,TempleEntry.class,TempleEntry.CODEC);
+            .register(TempleEntry.TYPE,TempleEntry.class,TempleEntry.CODEC)
+            // Vanilla's id, so every portal device in every asset uses the owned entry.
+            .register("Portal",OwnedPortalEntry.class,OwnedPortalEntry.CODEC);
+        plugin.getEventRegistry().registerGlobal(com.hypixel.hytale.server.core.universe.world.events.RemoveWorldEvent.class,event->OwnedPortalEntry.forget(event.getWorld()));
         NPCPlugin.get().registerCoreComponentType(GoblinFlagSensor.TYPE,GoblinFlagSensor.Builder::new);
         plugin.getEventRegistry().registerGlobal(PlayerReadyEvent.class,event->{
             var ref=event.getPlayerRef();if(ref==null||!ref.isValid())return;

@@ -43,7 +43,7 @@ public final class GoblinCampaign {
     }
 
     /** The player's party, read from memory. */
-    @Nullable static com.hexvane.eterniamod.domain.PartyService.Party partyNow(UUID player) {
+    @Nullable public static com.hexvane.eterniamod.domain.PartyService.Party partyNow(UUID player) {
         var owner=services;return owner==null?null:owner.parties().findAllNow(List.of(player)).get(player);
     }
 
