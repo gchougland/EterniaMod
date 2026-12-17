@@ -8,6 +8,27 @@ and the guild sigil. Evidence for every number here is in `HytaleMCP/projects/Na
 > Middle: the name with the guild sigil. Bottom: the chosen prefix and suffix joined into one plain line, both in the
 > same colour, no picture. See `nameplates/ranked-example.png`.
 
+## Built (2026-12-16, branch `claude/nameplates`, not yet seen in the client)
+
+- **Carrier.** Each player has two invisible anchors riding on them, as before (hidden from the wearer and from anyone
+  who can't see the wearer). The name anchor has the name as its game nameplate and the pictures as particles on its
+  own model (`Model` built with extra `ModelParticle`s, the way the Founder crown rode before). The title anchor has the
+  title line as its game nameplate, in the title's colour. No per viewer packets, no runtime pictures.
+- **Badge.** A rank title (`rank_*`) worn as the prefix shows as its badge above the name and leaves the plain line.
+  Other prefixes and the suffix share the line, in the prefix's colour (else the suffix's). A player who wears a
+  non rank prefix shows no badge: only one prefix slot exists today.
+- **Plain line.** The game's own nameplate text, so no pictures for the 600+ title pairs.
+- **Sigil.** Five layers (outline, field, pattern, emblem, shading) tinted per guild through `ModelParticle` colour,
+  each in 5 widths ("buckets") picked from the name's estimated width. 405 small pictures, about 3 million pixels in
+  the effect atlas. Layer order is forced with a small `CameraOffset` per layer.
+- **Pictures.** `scripts/nameplates/PlateArt.java` writes the badges, the sigil layers, their effects and
+  `Server/EterniaMod/Nameplates/plates.json`. `NameplatePlanTest` fails when a rank or banner choice has no picture.
+- **Preview.** `/e admin nameplate` stands a copy of you three blocks ahead wearing your plate for a minute;
+  `/e admin nameplate sample` shows a full plate (Founder badge, sigil, title line).
+- **Still to prove in the client:** the heights (`NAME_ANCHOR`, `LINE_GAP`, `TEXT_LIFT` in `NameplateRuntime`), the
+  name's letter size and width (`NAME_CAP` in `PlateArt`, the advance table in `NameplatePlan`), that the sigil takes
+  the tint and draws its layers in order, and that the effect atlas accepts the sigil pictures.
+
 ## What Gibson decided
 
 - The name uses the game's own nameplate, in a colour. The damage number lines go away completely.

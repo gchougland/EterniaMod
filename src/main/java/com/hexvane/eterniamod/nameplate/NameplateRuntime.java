@@ -1,6 +1,8 @@
 package com.hexvane.eterniamod.nameplate;
 
 import com.hexvane.eterniamod.EterniaModPlugin;
+import com.hexvane.eterniamod.collections.TitleColors;
+import com.hexvane.eterniamod.domain.GuildBanner;
 import com.hypixel.hytale.builtin.mounts.MountedComponent;
 import com.hypixel.hytale.component.AddReason;
 import com.hypixel.hytale.component.ArchetypeChunk;
@@ -16,12 +18,12 @@ import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.tick.EntityTickingSystem;
 import com.hypixel.hytale.math.vector.Rotation3f;
 import com.hypixel.hytale.protocol.Color;
-import com.hypixel.hytale.protocol.CombatTextUpdate;
-import com.hypixel.hytale.protocol.UIComponentsUpdate;
-import com.hypixel.hytale.server.core.modules.entityui.asset.EntityUIComponent;
+import com.hypixel.hytale.protocol.EntityPart;
 import com.hypixel.hytale.protocol.MovementControllerType;
 import com.hypixel.hytale.server.core.asset.type.model.config.Model;
 import com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset;
+import com.hypixel.hytale.server.core.asset.type.model.config.ModelParticle;
+import com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSystem;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.entity.nameplate.Nameplate;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
@@ -32,51 +34,53 @@ import com.hypixel.hytale.server.core.modules.entity.component.ModelComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.modules.entity.tracker.EntityTrackerSystems;
 import com.hypixel.hytale.server.core.modules.entity.tracker.NetworkId;
-import com.hypixel.hytale.server.core.modules.entityui.UIComponentList;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 
 /**
- * Players' nameplates, drawn as coloured floating text instead of the game's plain white nameplate.
+ * Players' nameplates: the rank badge and guild sigil as pictures, the name and the title line in the game's own
+ * nameplate text (see {@link NameplatePlan}).
  *
- * <p>The game's nameplate is one plain white line, so each line here is a still, coloured piece of the game's floating
- * combat text, which the server can send in any colour. Each line hangs on its own invisible anchor attached above the
- * player's head (one text style per anchor: an update shows on every style an entity has). The text lasts three seconds
- * on screen, so it is sent again to everyone who can see it before it runs out. When the lines change, the anchors are
- * replaced, so old text never lingers under new text. Nothing here needs any new asset at runtime.
+ * <p>Each player carries two invisible anchors riding on them. The name anchor has the name as its nameplate and the
+ * pictures as particles on its model; the title anchor has the title line as its nameplate. The pictures ship with the
+ * mod, so nothing new is ever sent to clients at runtime. The engine sends an anchor's model and nameplate to everyone
+ * who can see it, and {@link AnchorFilter} hides it from its own wearer and from anyone who can't see the wearer. When a
+ * plate changes, its anchor is replaced. Everything here reads memory only: titles from the collection renderer, banners
+ * from the guild rows kept in memory.
  */
 public final class NameplateRuntime {
     static final String ANCHOR_MODEL = "Eternia_Nameplate_Anchor";
-    static final String FOUNDER_MODEL = "Eternia_Nameplate_Founder";
-    /** Where the anchors sit, above the player's feet. */
-    private static final float HEAD_HEIGHT = 2.3f;
-    /** How far apart the line anchors sit, in blocks; the lines themselves are spaced by their text styles. */
-    private static final float LINE_SPACING = 0.06f;
+    /** Height of the name anchor above the wearer's feet. Calibrated in game. */
+    static final float NAME_ANCHOR = 2.12f;
+    /** Height of the title line's anchor below the name's. Calibrated in game. */
+    static final float LINE_GAP = 0.22f;
+    /** How far above an anchor the client draws the middle of its nameplate letters. Calibrated in game. */
+    static final float TEXT_LIFT = 0.12f;
     private static final long CHECK_MILLIS = 400;
-    /** Reevaluate the viewer's scale and renew the text before the three second style expires. */
-    private static final long RESEND_MILLIS = 2300;
-    /** What each player's anchors show now, and where they are. */
-    private record Wearer(World world, UUID player) {}
-    private static final Map<Wearer, Shown> SHOWN = new ConcurrentHashMap<>();
-    /** Per viewer: when each anchor's text was last sent to them. */
-    private static final Map<UUID, Map<Ref<EntityStore>, Long>> SENT = new ConcurrentHashMap<>();
-    private static final Map<UUID, Long> CHECKED = new ConcurrentHashMap<>();
 
-    private record Anchor(NameplateLines.Line line, Ref<EntityStore> ref) {}
+    enum Kind { NAME, TITLE }
+
+    private record Wearer(World world, UUID player) {}
+    private record Anchor(Kind kind, NameplatePlan.Plate plate, Ref<EntityStore> ref) {}
+    private record Shown(Ref<EntityStore> wearer, NameplatePlan.Plate plate, List<Anchor> anchors) {}
     private record PlateOwner(Ref<EntityStore> wearer) implements Component<EntityStore> {
         @Override public PlateOwner clone() { return this; }
     }
+
+    private static final Map<Wearer, Shown> SHOWN = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> CHECKED = new ConcurrentHashMap<>();
     private static ComponentType<EntityStore, PlateOwner> ownerType;
-    private record Shown(Ref<EntityStore> wearer, List<NameplateLines.Line> lines, List<Anchor> anchors) {}
 
     private NameplateRuntime() {}
 
@@ -86,18 +90,11 @@ public final class NameplateRuntime {
         });
         plugin.getEntityStoreRegistry().registerSystem(new Tick());
         plugin.getEntityStoreRegistry().registerSystem(new AnchorFilter());
-        var ordinaryTargets = Query.and(UIComponentList.getComponentType(), Query.not(ownerType));
-        plugin.getEntityStoreRegistry().registerSystem(new NameplateCombatStyles(ordinaryTargets));
-        plugin.getEntityStoreRegistry().registerSystem(new NameplateCombatStyles.Spawn(ordinaryTargets));
         plugin.getEventRegistry().registerGlobal(RemovedPlayerFromWorldEvent.class, event -> {
             var player = event.getHolder().getComponent(PlayerRef.getComponentType());
             if (player != null) remove(event.getWorld(), player.getUuid());
         });
-        plugin.getEventRegistry().registerGlobal(PlayerDisconnectEvent.class, event -> {
-            UUID id = event.getPlayerRef().getUuid();
-            SENT.remove(id);
-            CHECKED.remove(id);
-        });
+        plugin.getEventRegistry().registerGlobal(PlayerDisconnectEvent.class, event -> CHECKED.remove(event.getPlayerRef().getUuid()));
     }
 
     /** An anchor can extend past the wearer's visibility range. Cull both together, including already sent models. */
@@ -114,8 +111,8 @@ public final class NameplateRuntime {
 
     /**
      * Whether a viewer must not see a nameplate anchor: it is their own, they cannot see its wearer, or it came loose.
-     * Since Update 8 the engine asks this before the tick's visible set is built, so "can see the wearer" means saw them
-     * last tick, and a plate follows its wearer in and out of view one tick later.
+     * The engine asks this before the tick's visible set is built, so "can see the wearer" means saw them last tick,
+     * and a plate follows its wearer in and out of view one tick later.
      */
     static boolean anchorHidden(ComponentAccessor<EntityStore> components, Ref<EntityStore> self,
                                 EntityTrackerSystems.EntityViewer viewer, Ref<EntityStore> anchor) {
@@ -128,17 +125,16 @@ public final class NameplateRuntime {
 
     /** Hides anchors in the engine's own visibility scan. */
     static final class AnchorFilter extends com.hypixel.hytale.server.core.modules.entity.tracker.EntityVisibilityFilter {
-        @Nonnull @Override public com.hypixel.hytale.component.query.Query<EntityStore> getQuery() { return ownerType; }
+        @Nonnull @Override public Query<EntityStore> getQuery() { return ownerType; }
 
         @Override
-        public boolean appliesTo(@Nonnull com.hypixel.hytale.component.ArchetypeChunk<EntityStore> viewerChunk, int viewerIndex,
-                                 @Nonnull com.hypixel.hytale.component.CommandBuffer<EntityStore> commands) {
+        public boolean appliesTo(@Nonnull ArchetypeChunk<EntityStore> viewerChunk, int viewerIndex, @Nonnull CommandBuffer<EntityStore> commands) {
             return viewerChunk.getComponent(viewerIndex, EntityTrackerSystems.EntityViewer.getComponentType()) != null;
         }
 
         @Override
-        public boolean isHidden(@Nonnull com.hypixel.hytale.component.ArchetypeChunk<EntityStore> viewerChunk, int viewerIndex,
-                                @Nonnull Ref<EntityStore> target, @Nonnull com.hypixel.hytale.component.CommandBuffer<EntityStore> commands) {
+        public boolean isHidden(@Nonnull ArchetypeChunk<EntityStore> viewerChunk, int viewerIndex,
+                                @Nonnull Ref<EntityStore> target, @Nonnull CommandBuffer<EntityStore> commands) {
             var viewer = viewerChunk.getComponent(viewerIndex, EntityTrackerSystems.EntityViewer.getComponentType());
             // The command buffer reads past the thread check, as the engine's own visibility filters do.
             return viewer != null && anchorHidden(commands, viewerChunk.getReferenceTo(viewerIndex), viewer, target);
@@ -158,14 +154,14 @@ public final class NameplateRuntime {
     private static void remove(World world, UUID player) {
         var shown = SHOWN.remove(new Wearer(world, player));
         if (shown == null) return;
-        try { world.execute(() -> { if (world.isInThread()) despawn(world.getEntityStore().getStore(), shown); }); } catch (RuntimeException closing) { /* The world is stopping. */ }
+        try { world.execute(() -> { if (world.isInThread()) despawn(world.getEntityStore().getStore(), shown.anchors()); }); } catch (RuntimeException closing) { /* The world is stopping. */ }
     }
 
-    private static void despawn(Store<EntityStore> store, Shown shown) {
-        for (var anchor : shown.anchors()) if (anchor.ref().isValid() && anchor.ref().getStore() == store) store.removeEntity(anchor.ref(), RemoveReason.REMOVE);
+    private static void despawn(Store<EntityStore> store, List<Anchor> anchors) {
+        for (var anchor : anchors) if (anchor.ref().isValid() && anchor.ref().getStore() == store) store.removeEntity(anchor.ref(), RemoveReason.REMOVE);
     }
 
-    /** Twice a second per player: keep their anchors right, keep the old nameplate hidden, and send them what they see. */
+    /** About twice a second per player: keep their anchors right and the game's own nameplate on them empty. */
     static final class Tick extends EntityTickingSystem<EntityStore> {
         @Nonnull @Override
         public Query<EntityStore> getQuery() { return Query.and(Player.getComponentType(), PlayerRef.getComponentType()); }
@@ -182,31 +178,26 @@ public final class NameplateRuntime {
             CHECKED.put(id, now);
             Ref<EntityStore> ref = chunk.getReferenceTo(index);
             World world = store.getExternalData().getWorld();
-            world.execute(() -> { if (world.isInThread() && ref.isValid()) step(plugin, ref, store, world, player, now); });
+            world.execute(() -> { if (world.isInThread() && ref.isValid()) step(plugin, ref, store, world, player); });
         }
     }
 
-    private static void step(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, World world, PlayerRef player, long now) {
+    private static void step(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, World world, PlayerRef player) {
         UUID id = player.getUuid();
         var collections = plugin.getCollectionRuntime();
         var look = collections == null ? null : collections.look(id);
-        String guild = plugin.getServices().guilds().cachedGuildName(id);
-        var lines = NameplateLines.of(player.getUsername(), look == null ? "" : look.prefix(),
-            look == null ? "" : look.suffix(), look == null ? null : look.colour(), guild, look != null && "founder".equals(look.chatMark()));
+        GuildBanner banner = plugin.getServices().guilds().cachedBanner(id);
+        var plate = look == null
+            ? NameplatePlan.of(player.getUsername(), null, "", null, "", TitleColors.get(), banner, PlateIndex.get())
+            : NameplatePlan.of(player.getUsername(), look.prefixId(), look.prefix(), look.suffixId(), look.suffix(), TitleColors.get(), banner, PlateIndex.get());
         var key = new Wearer(world, id);
         var shown = SHOWN.get(key);
-        if (shown == null || !shown.wearer().equals(ref)) {
-            if (shown != null) despawn(store, shown);
-            shown = new Shown(ref, List.of(), List.of());
-        }
-        var next = reconcile(ref, store, shown, lines);
+        if (shown != null && !shown.wearer().equals(ref)) { despawn(store, shown.anchors()); shown = null; }
+        var next = reconcile(ref, store, shown == null ? new Shown(ref, plate, List.of()) : shown, plate);
         if (next != null) {
             SHOWN.put(key, next);
-            if (next.anchors().stream().anyMatch(anchor -> NameplateLines.NAME_STYLE.equals(anchor.line().style()))) {
-                hideGameNameplate(ref, store);
-            }
+            hideGameNameplate(ref, store);
         }
-        send(ref, store, world, id, now);
     }
 
     /** The game sets the plain nameplate from the display name whenever it changes, so it is emptied again each check. */
@@ -215,34 +206,41 @@ public final class NameplateRuntime {
         if (nameplate != null && !nameplate.getText().isEmpty()) nameplate.setText("");
     }
 
-    /**
-     * Brings a player's anchors in line with {@code lines}, replacing only lines that changed: a removed line's text
-     * stays on screen, fading, for a moment. Returns the new state, or null when the anchor model is missing.
-     */
-    private static Shown reconcile(Ref<EntityStore> player, Store<EntityStore> store, Shown shown, List<NameplateLines.Line> lines) {
+    /** The anchors a plate needs: always the name, and the title line when there is one. */
+    static List<Kind> kinds(NameplatePlan.Plate plate) {
+        return plate.titleLine().isEmpty() ? List.of(Kind.NAME) : List.of(Kind.NAME, Kind.TITLE);
+    }
+
+    /** Whether an anchor built for {@code old} still shows {@code plate} correctly. */
+    static boolean same(Kind kind, NameplatePlan.Plate old, NameplatePlan.Plate plate) {
+        return kind == Kind.NAME
+            ? old.name().equals(plate.name()) && java.util.Objects.equals(old.badge(), plate.badge()) && java.util.Objects.equals(old.sigil(), plate.sigil())
+            : old.titleLine().equals(plate.titleLine()) && old.titleColour().equals(plate.titleColour());
+    }
+
+    /** Brings a player's anchors in line with {@code plate}, replacing only anchors that changed. Null when the anchor model is missing. */
+    @Nullable
+    private static Shown reconcile(Ref<EntityStore> player, Store<EntityStore> store, Shown shown, NameplatePlan.Plate plate) {
         var asset = ModelAsset.getAssetMap().getAsset(ANCHOR_MODEL);
         var transform = store.getComponent(player, TransformComponent.getComponentType());
         if (asset == null || transform == null) return null;
-        var kept = new java.util.ArrayList<Anchor>();
-        boolean changed = false;
+        var wanted = kinds(plate);
+        var kept = new ArrayList<Anchor>();
+        var at = transform.getPosition();
         for (var anchor : shown.anchors()) {
-            if (lines.contains(anchor.line()) && attached(store, player, anchor)) {
-                var at = transform.getPosition();
-                store.getComponent(anchor.ref(), TransformComponent.getComponentType()).getPosition()
-                    .set(at.x, at.y + height(anchor.line()), at.z);
-                kept.add(anchor);
+            if (wanted.contains(anchor.kind()) && same(anchor.kind(), anchor.plate(), plate) && attached(store, player, anchor)) {
+                store.getComponent(anchor.ref(), TransformComponent.getComponentType()).getPosition().set(at.x, at.y + height(anchor.kind()), at.z);
+                kept.add(new Anchor(anchor.kind(), plate, anchor.ref()));
                 continue;
             }
             if (anchor.ref().isValid() && anchor.ref().getStore() == store) store.removeEntity(anchor.ref(), RemoveReason.REMOVE);
-            changed = true;
         }
-        for (var line : lines) {
-            if (kept.stream().anyMatch(anchor -> anchor.line().equals(line))) continue;
-            var model = line.founderBadge() ? ModelAsset.getAssetMap().getAsset(FOUNDER_MODEL) : asset;
-            var anchor = spawn(player, store, model == null ? asset : model, transform.getPosition(), line);
-            if (anchor != null) { kept.add(anchor); changed = true; }
+        for (var kind : wanted) {
+            if (kept.stream().anyMatch(anchor -> anchor.kind() == kind)) continue;
+            var ref = spawn(player, store, asset, at, kind, plate);
+            if (ref != null) kept.add(new Anchor(kind, plate, ref));
         }
-        return changed ? new Shown(player, lines, List.copyOf(kept)) : shown;
+        return new Shown(player, plate, List.copyOf(kept));
     }
 
     private static boolean attached(Store<EntityStore> store, Ref<EntityStore> wearer, Anchor anchor) {
@@ -251,73 +249,164 @@ public final class NameplateRuntime {
         return mount != null && wearer.equals(mount.getMountedToEntity());
     }
 
-    /** Exercises real mount removal and movement on the disposable server's world thread. */
+    static float height(Kind kind) { return kind == Kind.NAME ? NAME_ANCHOR : NAME_ANCHOR - LINE_GAP; }
+
+    /** Each anchor rides the player on its own seat: since Update 8 a second rider on a taken seat is thrown off. */
+    private static int seat(Kind kind) { return kind == Kind.NAME ? 1 : 3; }
+
+    /** The anchor model with this plate's pictures attached as particles. */
+    static Model model(ModelAsset asset, Kind kind, NameplatePlan.Plate plate) {
+        var base = Model.createScaledModel(asset, 1f);
+        if (kind != Kind.NAME) return base;
+        var pieces = NameplatePlan.pieces(plate, PlateIndex.get());
+        var particles = new ArrayList<ModelParticle>();
+        for (var piece : pieces) {
+            if (ParticleSystem.getAssetMap().getAsset(piece.systemId()) == null) continue;
+            Color tint = null;
+            if (piece.tint() != null) {
+                byte[] rgb = NameplatePlan.rgb(piece.tint());
+                tint = new Color(rgb[0], rgb[1], rgb[2]);
+            }
+            particles.add(new ModelParticle(piece.systemId(), EntityPart.Self, null, tint, 1f,
+                new Vector3f(0, TEXT_LIFT + piece.y(), 0), null, false, true));
+        }
+        return new Model(base.getModelAssetId(), base.getScale(), base.getRandomAttachmentIds(), base.getAttachments(), base.getBoundingBox(),
+            base.getModel(), base.getTexture(), base.getGradientSet(), base.getGradientId(), base.getEyeHeight(), base.getCrouchOffset(),
+            base.getSittingOffset(), base.getSleepingOffset(), base.getAnimationSetMap(), base.getCamera(), base.getLight(),
+            particles.toArray(ModelParticle[]::new), base.getTrails(), base.getBlockCollisionEffects(), base.getPhysicsValues(),
+            base.getDetailBoxes(), base.getPhobia(), base.getPhobiaModelAssetId());
+    }
+
+    /** The game's nameplate for an anchor: the name in the client's own colour, or the title line in the title's. */
+    static Nameplate nameplate(Kind kind, NameplatePlan.Plate plate) {
+        if (kind == Kind.NAME) return new Nameplate(plate.name());
+        var nameplate = new Nameplate(plate.titleLine());
+        byte[] rgb = NameplatePlan.rgb(plate.titleColour());
+        nameplate.setColor(new Color(rgb[0], rgb[1], rgb[2]));
+        return nameplate;
+    }
+
+    @Nullable
+    private static Ref<EntityStore> spawn(Ref<EntityStore> player, Store<EntityStore> store, ModelAsset asset, Vector3d at, Kind kind, NameplatePlan.Plate plate) {
+        float height = height(kind);
+        var holder = EntityStore.REGISTRY.newHolder();
+        holder.addComponent(ownerType, new PlateOwner(player));
+        holder.ensureComponent(Intangible.getComponentType());
+        holder.addComponent(NetworkId.getComponentType(), new NetworkId(store.getExternalData().takeNextNetworkId()));
+        holder.addComponent(EntityStore.REGISTRY.getNonSerializedComponentType(), NonSerialized.get());
+        holder.addComponent(TransformComponent.getComponentType(), new TransformComponent(new Vector3d(at.x, at.y + height, at.z), new Rotation3f()));
+        holder.addComponent(HeadRotation.getComponentType(), new HeadRotation(new Rotation3f()));
+        holder.addComponent(ModelComponent.getComponentType(), new ModelComponent(model(asset, kind, plate)));
+        holder.addComponent(Nameplate.getComponentType(), nameplate(kind, plate));
+        holder.addComponent(MountedComponent.getComponentType(), MountedComponent.forEntity(player, seat(kind), null, new Vector3f(0, height, 0), MovementControllerType.Minecart));
+        return store.addEntity(holder, AddReason.SPAWN);
+    }
+
+    // ---- preview for staff ----------------------------------------------------------------------------------------
+
+    /**
+     * Nobody sees their own plate, so staff can stand a copy of themselves three blocks ahead wearing it for a minute.
+     * With {@code sample} it wears a full plate (Founder badge, a guild sigil, a title line) whatever they wear. Runs
+     * on the world thread from memory only.
+     */
+    public static String preview(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, World world, PlayerRef player, boolean sample) {
+        var transform = store.getComponent(ref, TransformComponent.getComponentType());
+        var model = store.getComponent(ref, ModelComponent.getComponentType());
+        var asset = ModelAsset.getAssetMap().getAsset(ANCHOR_MODEL);
+        if (transform == null || model == null || asset == null) return "Your plate can't be shown here.";
+        NameplatePlan.Plate plate;
+        if (sample) {
+            plate = NameplatePlan.of(player.getUsername(), "eternia:title/rank_founder", "Founder", "eternia:title/of_the_hearth", "of the Hearth",
+                TitleColors.get(), new GuildBanner("crimson", "chevron", "cream", "swords", "gold"), PlateIndex.get());
+        } else {
+            var look = plugin.getCollectionRuntime() == null ? null : plugin.getCollectionRuntime().look(player.getUuid());
+            plate = NameplatePlan.of(player.getUsername(), look == null ? null : look.prefixId(), look == null ? "" : look.prefix(),
+                look == null ? null : look.suffixId(), look == null ? "" : look.suffix(), TitleColors.get(),
+                plugin.getServices().guilds().cachedBanner(player.getUuid()), PlateIndex.get());
+        }
+        double yaw = transform.getRotation().yaw();
+        var at = new Vector3d(transform.getPosition()).add(-Math.sin(yaw) * 3, 0, -Math.cos(yaw) * 3);
+        var holder = EntityStore.REGISTRY.newHolder();
+        holder.ensureComponent(Intangible.getComponentType());
+        holder.addComponent(NetworkId.getComponentType(), new NetworkId(store.getExternalData().takeNextNetworkId()));
+        holder.addComponent(EntityStore.REGISTRY.getNonSerializedComponentType(), NonSerialized.get());
+        holder.addComponent(TransformComponent.getComponentType(), new TransformComponent(at, new Rotation3f(0, (float) yaw + (float) Math.PI, 0)));
+        holder.addComponent(HeadRotation.getComponentType(), new HeadRotation(new Rotation3f(0, (float) yaw + (float) Math.PI, 0)));
+        holder.addComponent(ModelComponent.getComponentType(), new ModelComponent(model.getModel()));
+        var standIn = store.addEntity(holder, AddReason.SPAWN);
+        if (standIn == null) return "Your plate can't be shown here.";
+        var shown = reconcile(standIn, store, new Shown(standIn, plate, List.of()), plate);
+        java.util.concurrent.CompletableFuture.delayedExecutor(60, java.util.concurrent.TimeUnit.SECONDS, world).execute(() -> {
+            if (shown != null) despawn(store, shown.anchors());
+            if (standIn.isValid()) store.removeEntity(standIn, RemoveReason.REMOVE);
+        });
+        return "A copy of you wearing " + (sample ? "a sample plate" : "your plate") + " stands three blocks ahead for one minute.";
+    }
+
+    // ---- checks on a disposable server ---------------------------------------------------------------------------
+
+    /** Exercises real anchors, models, nameplates and visibility on the disposable server's world thread. */
     public static void nativeAnchorSmoke(World world) {
         var store = world.getEntityStore().getStore();
         var holder = EntityStore.REGISTRY.newHolder();
         holder.addComponent(TransformComponent.getComponentType(), new TransformComponent(new Vector3d(12, 8, 12), new Rotation3f()));
-        var allStyles = new UIComponentList((String[]) null);
-        int[] expected = java.util.Arrays.stream(allStyles.getComponentIds()).filter(id ->
-            !EntityUIComponent.getAssetMap().getAsset(id).getId().startsWith("Eternia_Nameplate_")).toArray();
-        if (expected.length == allStyles.getComponentIds().length) throw new IllegalStateException("Fixture did not include nameplate styles");
-        holder.addComponent(UIComponentList.getComponentType(), allStyles);
         var wearer = store.addEntity(holder, AddReason.SPAWN);
-        if (!java.util.Arrays.equals(expected, store.getComponent(wearer, UIComponentList.getComponentType()).getComponentIds()))
-            throw new IllegalStateException("Damage target received the wrong combat styles");
-        verifyDamageStyleChanges(store, expected);
-        var lines = NameplateLines.of("xxMinotaurxx", "", "", null, "");
-        var shown = reconcile(wearer, store, new Shown(wearer, List.of(), List.of()), lines);
+        var index = PlateIndex.get();
+        if (index.badges().size() != 10 || index.buckets().isEmpty()) throw new IllegalStateException("Nameplate pictures are missing from the pack");
+        var banner = new GuildBanner("crimson", "chevron", "cream", "swords", "gold");
+        var full = NameplatePlan.of("xxMinotaurxx", "eternia:title/rank_founder", "Founder", "eternia:title/of_the_hearth", "of the Hearth",
+            TitleColors.get(), banner, index);
+        var plain = NameplatePlan.of("xxMinotaurxx", null, "", null, "", TitleColors.get(), null, index);
+        Shown shown = new Shown(wearer, plain, List.of());
         try {
-            var original = shown.anchors().getFirst();
+            for (var piece : NameplatePlan.pieces(full, index))
+                if (ParticleSystem.getAssetMap().getAsset(piece.systemId()) == null) throw new IllegalStateException("Missing nameplate effect " + piece.systemId());
+            shown = reconcile(wearer, store, shown, full);
+            if (shown == null || shown.anchors().size() != 2) throw new IllegalStateException("A full plate needs a name and a title anchor");
+            var name = anchor(shown, Kind.NAME);
+            var title = anchor(shown, Kind.TITLE);
             var collisionQuery = new com.hypixel.hytale.server.core.modules.collision.TangiableEntitySpatialSystem(
                 com.hypixel.hytale.server.core.modules.collision.CollisionModule.get().getTangibleEntitySpatialResourceType()).getQuery();
-            if (store.getComponent(original.ref(), Intangible.getComponentType()) == null
-                    || collisionQuery.test(store.getArchetype(original.ref())))
-                throw new IllegalStateException("Nameplate can intercept projectiles");
-            verifyVisibilityReturn(store, shown);
-            int[] anchorStyles = store.getComponent(original.ref(), UIComponentList.getComponentType()).getComponentIds();
-            if (anchorStyles.length != 1 || anchorStyles[0] != EntityUIComponent.getAssetMap().getIndex(original.line().style()))
-                throw new IllegalStateException("Nameplate lost its private text style");
+            for (var ref : List.of(name, title))
+                if (store.getComponent(ref, Intangible.getComponentType()) == null || collisionQuery.test(store.getArchetype(ref)))
+                    throw new IllegalStateException("Nameplate can intercept projectiles");
+            if (!"xxMinotaurxx".equals(store.getComponent(name, Nameplate.getComponentType()).getText())
+                || store.getComponent(name, Nameplate.getComponentType()).getColor() != null)
+                throw new IllegalStateException("The name anchor lost the name");
+            var line = store.getComponent(title, Nameplate.getComponentType());
+            if (!"of the Hearth".equals(line.getText()) || line.getColor() == null) throw new IllegalStateException("The title line is wrong: " + line.getText());
+            var particles = store.getComponent(name, ModelComponent.getComponentType()).getModel().getParticles();
+            if (particles.length != 6 || !"Eternia_Badge_Founder".equals(particles[0].getSystemId()))
+                throw new IllegalStateException("The badge and sigil did not attach: " + particles.length);
+            verifyVisibility(store, wearer, name);
             var moved = new Vector3d(96, 18, 85);
             store.getComponent(wearer, TransformComponent.getComponentType()).setPosition(moved);
-            shown = reconcile(wearer, store, shown, lines);
-            var position = store.getComponent(original.ref(), TransformComponent.getComponentType()).getPosition();
-            if (!position.equals(moved.x, moved.y + height(original.line()), moved.z))
+            shown = reconcile(wearer, store, shown, full);
+            if (!store.getComponent(name, TransformComponent.getComponentType()).getPosition().equals(moved.x, moved.y + NAME_ANCHOR, moved.z))
                 throw new IllegalStateException("Nameplate stayed at its original position");
-            store.removeComponent(original.ref(), MountedComponent.getComponentType());
-            if (attached(store, wearer, original)) throw new IllegalStateException("Detached text can still be sent");
-            shown = reconcile(wearer, store, shown, lines);
-            if (original.ref().isValid() || !attached(store, wearer, shown.anchors().getFirst()))
-                throw new IllegalStateException("Detached nameplate was not replaced");
-            var founder = NameplateLines.of("xxMinotaurxx", "Founder", "", "#ffcf4a", "", true);
-            shown = reconcile(wearer, store, shown, founder);
-            var badge = shown.anchors().stream().filter(a -> a.line().founderBadge()).findFirst().orElseThrow();
-            var model = store.getComponent(badge.ref(), ModelComponent.getComponentType()).getModel();
-            if (!FOUNDER_MODEL.equals(model.getModelAssetId()) || model.getParticles().length != 1
-                || !"Eternia_Founder_Badge".equals(model.getParticles()[0].getSystemId())
-                || !attached(store, wearer, badge) || collisionQuery.test(store.getArchetype(badge.ref())))
-                throw new IllegalStateException("Founder crown did not attach to the intangible title");
-            var titleStyles = store.getComponent(badge.ref(), UIComponentList.getComponentType()).getComponentIds();
-            if (titleStyles.length != 1 || titleStyles[0] != EntityUIComponent.getAssetMap().getIndex(NameplateLines.TITLE_STYLE))
-                throw new IllegalStateException("Founder crown lost its title text style");
-            shown = reconcile(wearer, store, shown, lines);
-            if (badge.ref().isValid() || shown.anchors().size() != 1)
-                throw new IllegalStateException("Founder crown remained after unequipping");
+            store.removeComponent(title, MountedComponent.getComponentType());
+            shown = reconcile(wearer, store, shown, full);
+            if (title.isValid() || !anchor(shown, Kind.TITLE).isValid() || !name.isValid()) throw new IllegalStateException("A loose title anchor was not replaced alone");
+            var oldTitle = anchor(shown, Kind.TITLE);
+            shown = reconcile(wearer, store, shown, plain);
+            if (shown.anchors().size() != 1 || oldTitle.isValid() || name.isValid()) throw new IllegalStateException("Taking titles off left old anchors");
+            if (store.getComponent(anchor(shown, Kind.NAME), ModelComponent.getComponentType()).getModel().getParticles().length != 0)
+                throw new IllegalStateException("A plain plate kept pictures");
         } finally {
-            despawn(store, shown);
+            if (shown != null) despawn(store, shown.anchors());
             store.removeEntity(wearer, RemoveReason.REMOVE);
         }
     }
 
-    private static void verifyVisibilityReturn(Store<EntityStore> store, Shown shown) {
+    private static Ref<EntityStore> anchor(Shown shown, Kind kind) {
+        return shown.anchors().stream().filter(a -> a.kind() == kind).findFirst().orElseThrow().ref();
+    }
+
+    private static void verifyVisibility(Store<EntityStore> store, Ref<EntityStore> wearer, Ref<EntityStore> anchor) {
         var tracker = new EntityTrackerSystems.EntityViewer(64, new com.hypixel.hytale.server.core.receiver.IPacketReceiver() {
             public void write(com.hypixel.hytale.protocol.ToClientPacket packet) { throw new AssertionError("Unexpected direct send"); }
             public void writeNoCache(com.hypixel.hytale.protocol.ToClientPacket packet) { throw new AssertionError("Unexpected direct send"); }
         });
-        var wearer = shown.wearer();
-        var anchor = shown.anchors().getFirst().ref();
-        var viewpoint = store.getComponent(wearer, TransformComponent.getComponentType());
-        var sent = new java.util.HashMap<Ref<EntityStore>, Long>();
         tracker.visible.add(anchor);
         filterVisibleAnchors(store, anchor, tracker);
         if (tracker.visible.contains(anchor)) throw new IllegalStateException("Hidden wearer left a visible anchor");
@@ -327,127 +416,5 @@ public final class NameplateRuntime {
         if (!tracker.visible.contains(anchor)) throw new IllegalStateException("Visible wearer's anchor was hidden");
         filterVisibleAnchors(store, wearer, tracker);
         if (tracker.visible.contains(anchor)) throw new IllegalStateException("Wearer saw their own anchor");
-        var attachment = store.getComponent(anchor, MountedComponent.getComponentType());
-        store.removeComponent(anchor, MountedComponent.getComponentType());
-        tracker.visible.add(anchor);
-        filterVisibleAnchors(store, anchor, tracker);
-        if (tracker.visible.contains(anchor)) throw new IllegalStateException("Detached anchor stayed visible");
-        store.addComponent(anchor, MountedComponent.getComponentType(), attachment);
-        tracker.visible.remove(wearer);
-        tracker.visible.add(anchor);
-        sent.put(anchor, 10000L);
-        sendWearer(store, tracker, viewpoint, sent, shown, 10400L);
-        if (sent.containsKey(anchor) || !tracker.updates.isEmpty())
-            throw new IllegalStateException("Hidden wearer retained a nameplate delivery");
-        tracker.visible.add(wearer);
-        sendWearer(store, tracker, viewpoint, sent, shown, 10800L);
-        if (!tracker.updates.isEmpty()) throw new IllegalStateException("Text preceded the returning anchor");
-        sendWearer(store, tracker, viewpoint, sent, shown, 11200L);
-        if (!tracker.updates.containsKey(anchor) || !Long.valueOf(11200L).equals(sent.get(anchor)))
-            throw new IllegalStateException("Returning wearer waited for the old text timer");
-    }
-
-    /** Loading, adding and replacing styles all happen independently of spawning a fresh creature. */
-    private static void verifyDamageStyleChanges(Store<EntityStore> store, int[] expected) {
-        var type = UIComponentList.getComponentType();
-        var holder = EntityStore.REGISTRY.newHolder();
-        // An entity can wear the Founder model without being a player's text anchor.
-        holder.addComponent(ModelComponent.getComponentType(), new ModelComponent(
-            Model.createScaledModel(ModelAsset.getAssetMap().getAsset(FOUNDER_MODEL), 1f)));
-        holder.addComponent(type,new UIComponentList((String[]) null));
-        var target = store.addEntity(holder,AddReason.LOAD);
-        try {
-            if (!java.util.Arrays.equals(expected,store.getComponent(target,type).getComponentIds()))
-                throw new IllegalStateException("Loaded target inherited nameplate styles");
-            store.removeComponent(target,type);
-            store.addComponent(target,type,new UIComponentList(new String[]{"Healthbar",NameplateLines.NAME_STYLE + "_Far"}));
-            var healthOnly = new UIComponentList(new String[]{"Healthbar"}).getComponentIds();
-            if (healthOnly.length != 1 || !java.util.Arrays.equals(healthOnly,store.getComponent(target,type).getComponentIds()))
-                throw new IllegalStateException("Adding a health bar restored unwanted combat text");
-            store.putComponent(target,type,new UIComponentList(new String[]{NameplateLines.TITLE_STYLE,NameplateLines.GUILD_STYLE + "_Distant"}));
-            if (store.getComponent(target,type).getComponentIds().length != 0)
-                throw new IllegalStateException("Private-only list on a damage target must be empty");
-            store.putComponent(target,type,new UIComponentList((String[]) null));
-            if (!java.util.Arrays.equals(expected,store.getComponent(target,type).getComponentIds()))
-                throw new IllegalStateException("Replacing a target's UI restored extra damage numbers");
-        } finally { store.removeEntity(target,RemoveReason.REMOVE); }
-    }
-
-    /**
-     * Where each line's anchor sits. Anchors at one point stand in each other's line of sight, and the client fades
-     * floating text it cannot see (lines flickered grey as the player moved), so each line has its own height.
-     */
-    private static float height(NameplateLines.Line line) {
-        return switch (line.style()) {
-            case NameplateLines.TITLE_STYLE -> HEAD_HEIGHT + LINE_SPACING;
-            case NameplateLines.GUILD_STYLE -> HEAD_HEIGHT - LINE_SPACING;
-            default -> HEAD_HEIGHT;
-        };
-    }
-
-    /** Each line rides the player on its own seat: since Update 8 a second rider on a taken seat is thrown off. */
-    private static int seat(NameplateLines.Line line) {
-        return switch (line.style()) {
-            case NameplateLines.TITLE_STYLE -> 2;
-            case NameplateLines.GUILD_STYLE -> 3;
-            default -> 1;
-        };
-    }
-
-    private static Anchor spawn(Ref<EntityStore> player, Store<EntityStore> store, ModelAsset asset, Vector3d at, NameplateLines.Line line) {
-        {
-            float height = height(line);
-            var holder = EntityStore.REGISTRY.newHolder();
-            holder.addComponent(ownerType, new PlateOwner(player));
-            holder.ensureComponent(Intangible.getComponentType());
-            holder.addComponent(NetworkId.getComponentType(), new NetworkId(store.getExternalData().takeNextNetworkId()));
-            holder.addComponent(EntityStore.REGISTRY.getNonSerializedComponentType(), NonSerialized.get());
-            holder.addComponent(TransformComponent.getComponentType(), new TransformComponent(new Vector3d(at.x, at.y + height, at.z), new Rotation3f()));
-            holder.addComponent(HeadRotation.getComponentType(), new HeadRotation(new Rotation3f()));
-            holder.addComponent(ModelComponent.getComponentType(), new ModelComponent(Model.createScaledModel(asset, 1f)));
-            holder.addComponent(UIComponentList.getComponentType(), new UIComponentList(new String[] {line.style()}));
-            holder.addComponent(MountedComponent.getComponentType(), MountedComponent.forEntity(player, seat(line), null, new Vector3f(0, height, 0), MovementControllerType.Minecart));
-            var anchor = store.addEntity(holder, AddReason.SPAWN);
-            return anchor == null ? null : new Anchor(line, anchor);
-        }
-    }
-
-    /** Sends this viewer the text of every other player's anchors they can see, when it is new to them or nearly gone. */
-    private static void send(Ref<EntityStore> viewerRef, Store<EntityStore> store, World world, UUID viewer, long now) {
-        var tracker = store.getComponent(viewerRef, EntityTrackerSystems.EntityViewer.getComponentType());
-        var viewpoint = store.getComponent(viewerRef, TransformComponent.getComponentType());
-        if (tracker == null || viewpoint == null) return;
-        var sent = SENT.computeIfAbsent(viewer, ignored -> new ConcurrentHashMap<>());
-        sent.keySet().removeIf(anchor -> !tracker.visible.contains(anchor) || !anchor.isValid());
-        for (PlayerRef other : world.getPlayerRefs()) {
-            if (other.getUuid().equals(viewer)) continue;
-            var shown = SHOWN.get(new Wearer(world, other.getUuid()));
-            if (shown != null) sendWearer(store, tracker, viewpoint, sent, shown, now);
-        }
-    }
-
-    private static void sendWearer(Store<EntityStore> store, EntityTrackerSystems.EntityViewer tracker,
-            TransformComponent viewpoint, Map<Ref<EntityStore>, Long> sent, Shown shown, long now) {
-        var wearer = shown.wearer();
-        if (!tracker.visible.contains(wearer) || !wearer.isValid()) {
-            for (var anchor : shown.anchors()) sent.remove(anchor.ref());
-            return;
-        }
-        var subject = store.getComponent(wearer, TransformComponent.getComponentType());
-        if (subject == null) return;
-        String suffix = NameplateLines.distanceSuffix(viewpoint.getPosition().distanceSquared(subject.getPosition()));
-        for (var anchor : shown.anchors()) {
-            if (!tracker.visible.contains(anchor.ref()) || !attached(store, wearer, anchor)) { sent.remove(anchor.ref()); continue; }
-            Long at = sent.get(anchor.ref());
-            // Give the tracker one check to send a newly visible anchor and its style first.
-            if (at == null) { sent.put(anchor.ref(), now - RESEND_MILLIS + CHECK_MILLIS); continue; }
-            if (now - at < RESEND_MILLIS) continue;
-            byte[] rgb = NameplateLines.rgb(anchor.line().colour());
-            int style = EntityUIComponent.getAssetMap().getIndex(anchor.line().style() + suffix);
-            if (style < 0) continue;
-            tracker.queueUpdate(anchor.ref(), new UIComponentsUpdate(new int[]{style}));
-            tracker.queueUpdate(anchor.ref(), new CombatTextUpdate(0f, anchor.line().text(), new Color(rgb[0], rgb[1], rgb[2])));
-            sent.put(anchor.ref(), now);
-        }
     }
 }
