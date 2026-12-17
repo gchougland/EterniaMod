@@ -66,7 +66,9 @@ public final class EterniaRuntime implements AutoCloseable {
         grant(owner,"eternia:service/mailbox",OwnershipService.Kind.UNLOCK);
         // Free starter houses and decorations, chosen in the admin starter and shop menu. A newly added one reaches
         // existing players the next time they join.
-        var starterItems = services.starters().free().stream().map(content -> starterGrant(owner, content,
+        // Stations still being polished are never handed out, even where an older starter list marks them free.
+        var starterItems = services.starters().free().stream()
+            .filter(content -> !com.hexvane.eterniamod.production.Professions.comingSoonProp(content)).map(content -> starterGrant(owner, content,
             content.startsWith("eternia:house/") ? OwnershipService.Kind.UNLOCK : OwnershipService.Kind.QUANTITY)).toList();
         services.ownership().grantAll(starterItems);
         // Every player starts with a mailbox for their plot: mail is read and sent only there.

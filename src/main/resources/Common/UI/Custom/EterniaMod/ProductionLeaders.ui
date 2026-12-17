@@ -26,10 +26,10 @@ $T.@CodexScreen {
         Label #LbSeason { Text: ""; Style: $T.@CodexKickerStyle; }
       }
       Group { Anchor: (Height: 64, Top: 10, Bottom: 14); LayoutMode: Left;
-        @Chip { @ChipIcon { ItemIcon #LbIcon0 { Anchor: (Width: 40, Height: 40); } } $T.@TextButton #LbOn0 { FlexWeight: 1; Anchor: (Height: 46); Text: "Miner"; } $T.@SecondaryTextButton #LbOff0 { FlexWeight: 1; Anchor: (Height: 46); Text: "Miner"; } }
-        @Chip { @ChipIcon { ItemIcon #LbIcon1 { Anchor: (Width: 40, Height: 40); } } $T.@TextButton #LbOn1 { FlexWeight: 1; Anchor: (Height: 46); Text: "Farmer"; } $T.@SecondaryTextButton #LbOff1 { FlexWeight: 1; Anchor: (Height: 46); Text: "Farmer"; } }
-        @Chip { @ChipIcon { ItemIcon #LbIcon2 { Anchor: (Width: 40, Height: 40); } } $T.@TextButton #LbOn2 { FlexWeight: 1; Anchor: (Height: 46); Text: "Fisher"; } $T.@SecondaryTextButton #LbOff2 { FlexWeight: 1; Anchor: (Height: 46); Text: "Fisher"; } }
-        @Chip { Anchor: (Right: 0); @ChipIcon { ItemIcon #LbIcon3 { Anchor: (Width: 40, Height: 40); } } $T.@TextButton #LbOn3 { FlexWeight: 1; Anchor: (Height: 46); Text: "Lumberjack"; } $T.@SecondaryTextButton #LbOff3 { FlexWeight: 1; Anchor: (Height: 46); Text: "Lumberjack"; } }
+        @Chip #LbChip0 { @ChipIcon { ItemIcon #LbIcon0 { Anchor: (Width: 40, Height: 40); } } $T.@TextButton #LbOn0 { FlexWeight: 1; Anchor: (Height: 46); Text: "Miner"; } $T.@SecondaryTextButton #LbOff0 { FlexWeight: 1; Anchor: (Height: 46); Text: "Miner"; } }
+        @Chip #LbChip1 { @ChipIcon { ItemIcon #LbIcon1 { Anchor: (Width: 40, Height: 40); } } $T.@TextButton #LbOn1 { FlexWeight: 1; Anchor: (Height: 46); Text: "Farmer"; } $T.@SecondaryTextButton #LbOff1 { FlexWeight: 1; Anchor: (Height: 46); Text: "Farmer"; } }
+        @Chip #LbChip2 { @ChipIcon { ItemIcon #LbIcon2 { Anchor: (Width: 40, Height: 40); } } $T.@TextButton #LbOn2 { FlexWeight: 1; Anchor: (Height: 46); Text: "Fisher"; } $T.@SecondaryTextButton #LbOff2 { FlexWeight: 1; Anchor: (Height: 46); Text: "Fisher"; } }
+        @Chip #LbChip3 { Anchor: (Right: 0); @ChipIcon { ItemIcon #LbIcon3 { Anchor: (Width: 40, Height: 40); } } $T.@TextButton #LbOn3 { FlexWeight: 1; Anchor: (Height: 46); Text: "Lumberjack"; } $T.@SecondaryTextButton #LbOff3 { FlexWeight: 1; Anchor: (Height: 46); Text: "Lumberjack"; } }
       }
       Label #LbEmpty { Anchor: (Height: 60); Text: "No scores yet this season. Be the first!"; Style: (FontSize: 16, TextColor: $T.@Muted, HorizontalAlignment: Center, VerticalAlignment: Center); }
       Group #LbRows { Anchor: (Height: 480); LayoutMode: Top; }

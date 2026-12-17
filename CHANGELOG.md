@@ -2,6 +2,7 @@
 
 ## [1.2.7] - Unreleased
 
+- The Fishing Pond and the Lumber Yard are taking a short break while we polish them. New players no longer receive them, and their leaderboards are hidden until they return.
 - A rank bought while the server was restarting for Update 8 now shows up, with its title, the next time you log in.
 - Packing a house or a plot with decorations works again. Since Update 8 it stopped with an error and left everything in place.
 - Plot outlines on the world map are drawn all the way round again, instead of only on some patches.

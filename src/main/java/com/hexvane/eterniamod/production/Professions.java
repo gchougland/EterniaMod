@@ -23,9 +23,28 @@ public final class Professions {
 
     Professions(List<Profession> professions) { for (Profession p : professions) byId.put(p.id(), p); }
 
+    /**
+     * Stations still being polished: loaded so anything already saved keeps working, but not given out, offered,
+     * placed or ranked. Remove an id here to open that station to players.
+     */
+    public static final java.util.Set<String> COMING_SOON = java.util.Set.of("fisher", "lumberjack");
+
+    /** Whether players can get, place and see this profession's station. */
+    public static boolean offered(String professionId) { return professionId != null && !COMING_SOON.contains(professionId); }
+
+    /** Whether a prop or content id ("station_miner", "eternia:prop/station_miner") is a station players cannot have yet. */
+    public static boolean comingSoonProp(String id) {
+        if (id == null) return false;
+        String prop = id.startsWith("eternia:prop/") ? id.substring("eternia:prop/".length()) : id;
+        return prop.startsWith("station_") && !offered(prop.substring("station_".length()));
+    }
+
     public Profession get(String id) { return byId.get(id); }
 
     public List<Profession> all() { return List.copyOf(byId.values()); }
+
+    /** The professions players can have, in the order they are offered. */
+    public List<Profession> offered() { return byId.values().stream().filter(p -> offered(p.id())).toList(); }
 
     /** How many cards of {@code path} the station holds. */
     public static int held(Profession p, StationProgress s, String path) {

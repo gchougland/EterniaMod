@@ -92,7 +92,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         }
         if (stations.isEmpty()) {
             int index = 0;
-            for (Profession p : runtime.professions.all()) {
+            for (Profession p : runtime.professions.offered()) {
                 c.append("#PjStations", "EterniaMod/ProductionRow.ui");
                 plain(c, "#PjStations", index++, p.good(1).item(), p.station(), p.quirk());
             }

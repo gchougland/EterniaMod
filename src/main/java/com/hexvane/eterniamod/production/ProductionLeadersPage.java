@@ -59,6 +59,9 @@ final class ProductionLeadersPage extends EterniaInteractiveCustomUIPage<Product
         e.addEventBinding(CustomUIEventBindingType.Activating, "#LbBack", new EventData().append("Action", "Back"), false);
         for (int i = 0; i < LABELS.length; i++) {
             e.addEventBinding(CustomUIEventBindingType.Activating, "#LbOff" + i, new EventData().append("Action", "Board:" + i), false);
+            boolean shown = Professions.offered(ProductionStore.RANKED_PROFESSIONS.get(i));
+            c.set("#LbChip" + i + ".Visible", shown);
+            if (!shown) continue;
             var profession = runtime.professions.get(ProductionStore.RANKED_PROFESSIONS.get(i));
             if (profession != null) c.set("#LbIcon" + i + ".ItemId", profession.good(0).item());
         }
@@ -107,8 +110,11 @@ final class ProductionLeadersPage extends EterniaInteractiveCustomUIPage<Product
                 return;
             }
             if (action.startsWith("Board:")) {
-                try { board = Math.clamp(Integer.parseInt(action.substring(6)), 0, LABELS.length - 1); }
+                int picked;
+                try { picked = Math.clamp(Integer.parseInt(action.substring(6)), 0, LABELS.length - 1); }
                 catch (NumberFormatException bad) { return; }
+                if (!Professions.offered(ProductionStore.RANKED_PROFESSIONS.get(picked))) return;
+                board = picked;
                 var update = new UICommandBuilder();
                 rows(update);
                 sendUpdate(update, null, false);

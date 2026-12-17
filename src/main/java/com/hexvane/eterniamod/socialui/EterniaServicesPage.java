@@ -481,6 +481,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         for (var def : plugin.getPropCatalog().asMap().values()) {
             if(VanillaFurniture.includes(def.getId())) continue;
             if (com.hexvane.eterniamod.placement.HexPlacement.isGenerator(def) != modules) continue;
+            if (com.hexvane.eterniamod.production.Professions.comingSoonProp(def.getId())) continue;
             String content = "eternia:prop/" + def.getId();
             var entry = stock.get(content);
             if (entry == null) continue;
@@ -998,7 +999,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 rows.add(Row.info("Move credits available: " + services.ownership().available(Owner.player(actor), HousingService.MOVE_CREDIT)));
                 rows.add(Row.info("Press J any time to reopen your Journal. Choose Home, then Houses to place your starter house."));
                 rows.add(Row.info("For your first station, open Home and choose Add a hexagon. Pick a green hexagon beside your plot, choose Add production hexagon, then Yes, add it. Your first production hexagon is free."));
-                rows.add(Row.info("Choose a Crop Plot for crops, a Mine Shaft for ore, a Fishing Pond for fish, or a Lumber Yard for wood."));
+                rows.add(Row.info("Choose a Crop Plot for crops or a Mine Shaft for ore."));
                 rows.add(Row.info("Stand on your production hexagon. Open Home, then Production stations. Choose Place on your station, aim inside the hexagon, and use Place it to set it down."));
                 rows.add(Row.info("Your stations work while you are online in any world. Collect a full cart for its biggest bonus. If you leave it longer, the extra loads still sell for their regular value."));
                 rows.add(Row.info("Work a station by hand to earn extra goods. Each use adds 1% to its output until midnight UTC, up to "

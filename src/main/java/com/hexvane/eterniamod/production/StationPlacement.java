@@ -39,6 +39,7 @@ public final class StationPlacement {
     public static String check(EterniaModPlugin plugin, World world, HubPlotRecord plot, PropDefinition def, HubPlotFootprint footprint) {
         String profession = ProductionRuntime.professionOf(def.getId());
         if (profession == null) return "prefabMissing";
+        if (!Professions.offered(profession)) return "stationComingSoon";
         int same = 0;
         for (HubPlotProp prop : plot.getProps()) if (profession.equals(ProductionRuntime.professionOf(prop.getPropId()))) same++;
         int limit = sameAllowed(plot);

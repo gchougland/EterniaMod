@@ -17,6 +17,8 @@ import java.util.UUID;
 public final class ProductionStore {
     static final String STATIONS = "production_station", PLOTS = "production_plot", OWNERS = "production_owner";
     public static final List<String> RANKED_PROFESSIONS = List.of("miner", "farmer", "fisher", "lumberjack");
+    /** The ranked professions players can see: boards and champion titles skip stations that are coming soon. */
+    public static final List<String> SHOWN_PROFESSIONS = RANKED_PROFESSIONS.stream().filter(Professions::offered).toList();
     private final TransactionalStore store;
 
     public ProductionStore(TransactionalStore store) { this.store = store; }
@@ -127,7 +129,7 @@ public final class ProductionStore {
                                     List<TransactionalStore.Row> stations) {
         var prizes = new ArrayList<OwnershipService.GrantRequest>();
         Map<String, List<UUID>> guilds = null;
-        for (var profession : RANKED_PROFESSIONS) {
+        for (var profession : SHOWN_PROFESSIONS) {
             var totals = scores(stations, profession);
             double best = totals.values().stream().mapToDouble(Double::doubleValue).max().orElse(0);
             var recipients = new java.util.HashSet<UUID>();

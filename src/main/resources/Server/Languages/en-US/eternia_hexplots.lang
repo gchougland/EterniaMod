@@ -221,6 +221,7 @@ plots.place.roomNone=This hexagon is full. Add a hexagon to your plot to place m
 plots.place.findNone=No spot fits this house right now. Turn it, or grow your plot from My Plots.
 plots.place.stationAlready=This plot allows {count} of this station type. Pack one to place another.
 plots.place.stationNeedsProduction=Stations go on production hexagons. This is a house hexagon. Look for the pickaxe on your Claim Map.
+plots.place.stationComingSoon=This station is not ready yet. It is coming soon.
 plots.place.houseOnProduction=Your house goes on your house hexagons. This spot reaches a production hexagon.
 plots.expand.roleProductionFull=Your plot already has all its production hexagons.
 plots.expand.roleHouseFull=Your plot already has all its house hexagons.
