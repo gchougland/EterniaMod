@@ -489,7 +489,7 @@ class ProductionMathTest {
         assertEquals(2, ProductionMath.tier(R, 10));
         assertEquals(8, ProductionMath.tier(R, 200));
         assertEquals(25, ProductionMath.nextMilestone(R, 10));
-        assertEquals(0, ProductionMath.nextMilestone(R, 200));
+        assertEquals(250, ProductionMath.nextMilestone(R, 200)); // milestones carry on every 50 levels
     }
 
     @Test
