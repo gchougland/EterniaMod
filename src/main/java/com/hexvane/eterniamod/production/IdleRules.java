@@ -13,6 +13,7 @@ package com.hexvane.eterniamod.production;
  * @param vacationCoins    what a Vacation costs, in Coins earned in game
  * @param vacationCooldownDays days from buying one Vacation until the next can be bought
  * @param spyWeekDays      days before the same player can be spied on again
+ * @param goalLevel        the level any one station must reach this season for the season title
  * @param spyHours         how long one spy boost lasts
  * @param spiesDaily       spy boosts a player can earn a day
  * @param pressBonus       extra output for the rest of the day from each hand press
@@ -43,7 +44,8 @@ public record IdleRules(
     double buildMaxSeconds,
     long vacationCoins,
     double vacationCooldownDays,
-    double spyWeekDays) {
+    double spyWeekDays,
+    int goalLevel) {
 
     public static final IdleRules DEFAULT = new IdleRules(
         3, 7, 12,
@@ -53,5 +55,6 @@ public record IdleRules(
         0.05, 0.20, 4,
         // About a minute at level 2, reaching the 8 hour ceiling near level 180. The season simulation tunes this.
         60, 1.035, 8 * 3600,
-        5_000, 30, 7);
+        5_000, 30, 7,
+        100);
 }

@@ -39,6 +39,14 @@ final class ProductionFeedback {
         toast(owner, "eternia:production:away", title, text);
     }
 
+    /** A station reached the season goal: the title is theirs. */
+    static void seasonGoal(UUID player, int level) {
+        PlayerRef owner = player("PLAYER:" + player);
+        if (owner == null) return;
+        toast(owner, "eternia:production:goal", "Season goal reached!", "A station reached level " + level + ". You earned the Tireless title.");
+        ProductionActions.sound(owner, "SFX_Discovery_Z1_Medium");
+    }
+
     /** Players who spied on this owner's stations since they were last told. */
     static void spied(PlayerRef owner, java.util.List<String> visitors) {
         String who = visitors.size() == 1 ? visitors.get(0)

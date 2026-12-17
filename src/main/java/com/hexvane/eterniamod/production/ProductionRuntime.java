@@ -60,6 +60,9 @@ public final class ProductionRuntime implements AutoCloseable {
         Thread.ofPlatform().daemon(true).name("eternia-production").factory());
     private long lastStep = System.nanoTime();
     private int steps;
+    /** The production season now running, read once at load. */
+    final long season;
+    private volatile Map<String, List<Standing>> standings = Map.of();
     /** Moves the stations' moving parts many times a second, apart from the slower step that does the sums. */
     private final ScheduledExecutorService mover = Executors.newSingleThreadScheduledExecutor(
         Thread.ofPlatform().daemon(true).name("eternia-production-motion").factory());
@@ -149,6 +152,8 @@ public final class ProductionRuntime implements AutoCloseable {
             if (row.placed) plotStations.assign(station, row.plot);
         }
         for (PlotRow row : store.plots()) plots.put(row.id, new PlotState(row));
+        this.season = store.season();
+        rankStations();
     }
 
     private void start() {
@@ -365,6 +370,88 @@ public final class ProductionRuntime implements AutoCloseable {
             }
             return null;
         }, worker);
+    }
+
+    // ---- leaderboards and the season goal ----
+
+    /** One line of a profession's board: an owner's best station and what it earned this season. */
+    record Standing(String owner, String name, String station, String item, int level, int renown, double goods) {}
+
+    /** Every profession's board, best first, as of the last ranking. Memory only, safe on any thread. */
+    Map<String, List<Standing>> standings() { return standings; }
+
+    /** Ranks every owner by their best station on each profession's board. Worker (and load); memory only. */
+    void rankStations() {
+        var best = new java.util.HashMap<String, Map<String, Standing>>();
+        for (Station s : stations.values()) {
+            String owner = s.row.owner;
+            if (!owner.startsWith("PLAYER:") && !owner.startsWith("GUILD:")) continue;
+            StationProgress p;
+            if (s.row.placed && professions.get(s.row.progress.profession) != null) p = view(s).progress();
+            else synchronized (s) { p = s.row.progress.copy(); }
+            if (!ProductionStore.RANKED_PROFESSIONS.contains(p.profession) || !(p.lifetime > 0)) continue;
+            Profession profession = profession(s);
+            var standing = new Standing(owner, ownerName(owner), profession.station(),
+                profession.good(ProductionMath.tier(rules, p.level)).item(), p.level, p.renown, p.lifetime);
+            best.computeIfAbsent(p.profession, k -> new java.util.HashMap<>()).merge(owner, standing, (a, b) -> b.goods() > a.goods() ? b : a);
+        }
+        var out = new java.util.HashMap<String, List<Standing>>();
+        for (String profession : ProductionStore.RANKED_PROFESSIONS)
+            out.put(profession, best.getOrDefault(profession, Map.of()).values().stream()
+                .sorted(java.util.Comparator.comparingDouble(Standing::goods).reversed().thenComparing(Standing::name)).toList());
+        standings = Map.copyOf(out);
+    }
+
+    /** The highest level any of this player's stations reached this season. Memory only. */
+    int seasonBest(UUID player) {
+        String key = Owner.player(player).key();
+        int best = 0;
+        for (Station s : stations.values()) {
+            if (!key.equals(s.row.owner)) continue;
+            synchronized (s) { best = Math.max(best, Math.max(s.row.progress.seasonPeak, s.row.progress.level)); }
+        }
+        return best;
+    }
+
+    /** Players whose station reached the season goal and who have not been given the title this season. Memory only. */
+    List<UUID> goalReached() {
+        var out = new ArrayList<UUID>();
+        var checked = new HashSet<String>();
+        for (Station s : stations.values()) {
+            String key = s.row.owner;
+            if (!key.startsWith("PLAYER:") || !checked.add(key)) continue;
+            var o = owners.get(key);
+            if (o != null) synchronized (o) { if (o.goalSeason == season) continue; }
+            UUID player;
+            try { player = UUID.fromString(key.substring(7)); } catch (IllegalArgumentException bad) { continue; }
+            if (seasonBest(player) >= idle.goalLevel()) out.add(player);
+        }
+        return out;
+    }
+
+    /** Records that {@code player} has the season title, so it is not given again this season. */
+    void goalGiven(UUID player) {
+        var o = owner(Owner.player(player).key());
+        synchronized (o) { o.goalSeason = season; }
+        if (plugin != null) save(o);
+    }
+
+    static final String GOAL_TITLE = "eternia:title/tireless";
+
+    /** Worker: gives the season title to everyone who reached the goal. The grant is idempotent per season and player. */
+    private void seasonGoals(Set<UUID> online) {
+        for (UUID player : goalReached()) {
+            try {
+                plugin.getServices().ownership().grant(new com.hexvane.eterniamod.domain.OwnershipService.GrantRequest(
+                    "production-goal:" + season + ":" + player, Owner.player(player), GOAL_TITLE,
+                    com.hexvane.eterniamod.domain.OwnershipService.Kind.UNLOCK, 1, null));
+            } catch (RuntimeException failure) {
+                plugin.getLogger().atWarning().withCause(failure).log("Season title for %s was not given yet", player);
+                continue;
+            }
+            goalGiven(player);
+            if (online.contains(player)) ProductionFeedback.seasonGoal(player, idle.goalLevel());
+        }
     }
 
     // ---- spying ----
@@ -613,6 +700,10 @@ public final class ProductionRuntime implements AutoCloseable {
             motionWorlds = Set.copyOf(moving);
             if (steps % 4 == 0) {
                 menus.tick();
+            }
+            if (steps % 40 == 0) {
+                rankStations();
+                seasonGoals(online);
             }
             if (++steps % 120 == 0) flush();
         } catch (RuntimeException failure) {

@@ -21,6 +21,11 @@ public final class ProductionStore {
 
     public ProductionStore(TransactionalStore store) { this.store = store; }
 
+    /** The production season now running: 1 until the first season change. */
+    long season() {
+        return store.transaction(tx -> tx.find("production_season", "current").map(row -> row.number("season")).orElse(1L));
+    }
+
     /** Called at startup, before the simulation loads its rows. Existing databases begin in season one. */
     static void startSeason(EterniaServices services, int requested) {
         services.batch(() -> {
@@ -87,15 +92,20 @@ public final class ProductionStore {
         return scores;
     }
 
+    /**
+     * One profession's season standings: each player or guild is scored by their best station, its earnings this
+     * season (the season start clears every station's lifetime). The boards and the champion titles both use this.
+     */
     private static Map<PlotScore, Double> scores(List<TransactionalStore.Row> stations, String profession) {
-        var totals = new java.util.HashMap<PlotScore, Double>();
+        var best = new java.util.HashMap<PlotScore, Double>();
         for (var row : stations) {
             if (!profession.equals(row.value("profession"))) continue;
-            pastScores(row).forEach((plot, goods) -> addScore(totals, plot, goods));
-            addScore(totals, scoringPlot(row.value("owner"), row.value("plot"), row.key()),
-                real(row, "lifetime") - real(row, "scoreAtPlacement"));
+            double goods = real(row, "lifetime");
+            String owner = row.value("owner");
+            if (Double.isFinite(goods) && goods > 0 && (owner.startsWith("PLAYER:") || owner.startsWith("GUILD:")))
+                best.merge(new PlotScore(owner, ""), goods, Math::max);
         }
-        return totals;
+        return best;
     }
 
     private static List<OwnershipService.GrantRequest> seasonPrizes(TransactionalStore.Transaction tx, long season,
@@ -210,6 +220,8 @@ public final class ProductionStore {
         public long lastVisitAt, vacationUntil, vacationCooldownUntil;
         /** The owner's name as last seen online, for screens other players open. Empty until they are seen. */
         public String name = "";
+        /** The season in which this owner reached the season goal, or 0. */
+        public long goalSeason;
         /** Players who spied on this owner and have not been told about yet, oldest first. */
         public final List<String> visitors = new ArrayList<>();
         long revision;
@@ -221,12 +233,14 @@ public final class ProductionStore {
             for (var row : tx.scan(OWNERS)) {
                 try { out.add(owner(row)); } catch (RuntimeException broken) { /* one unreadable row must not stop the rest */ }
             }
-            var unnamed = out.stream().filter(o -> o.name.isBlank() && o.key.startsWith("PLAYER:")).map(o -> o.key.substring(7)).toList();
-            if (!unnamed.isEmpty()) {
-                var names = tx.findAll("account", unnamed);
+            // Owners not seen online on this build (and every guild) are named from their accounts, in this one read.
+            for (String kind : List.of("PLAYER:", "GUILD:")) {
+                var unnamed = out.stream().filter(o -> o.name.isBlank() && o.key.startsWith(kind)).map(o -> o.key.substring(kind.length())).toList();
+                if (unnamed.isEmpty()) continue;
+                var names = tx.findAll(kind.equals("PLAYER:") ? "account" : "guild", unnamed);
                 for (var o : out) {
-                    var account = o.key.startsWith("PLAYER:") ? names.get(o.key.substring(7)) : null;
-                    if (o.name.isBlank() && account != null) o.name = account.value("name");
+                    var named = o.key.startsWith(kind) ? names.get(o.key.substring(kind.length())) : null;
+                    if (o.name.isBlank() && named != null) o.name = named.value("name");
                 }
             }
             return out;
@@ -247,6 +261,7 @@ public final class ProductionStore {
         f.put("vacationUntil", Long.toString(o.vacationUntil));
         f.put("vacationCooldownUntil", Long.toString(o.vacationCooldownUntil));
         f.put("name", o.name);
+        f.put("goalSeason", Long.toString(o.goalSeason));
         f.put("visitors", String.join("\n", o.visitors));
         return f;
     }
@@ -259,6 +274,7 @@ public final class ProductionStore {
         o.vacationUntil = Math.max(0, number(row, "vacationUntil", 0));
         o.vacationCooldownUntil = Math.max(0, number(row, "vacationCooldownUntil", 0));
         o.name = row.value("name");
+        o.goalSeason = Math.max(0, number(row, "goalSeason", 0));
         for (String visitor : row.value("visitors").split("\n")) if (!visitor.isBlank()) o.visitors.add(visitor);
         return o;
     }

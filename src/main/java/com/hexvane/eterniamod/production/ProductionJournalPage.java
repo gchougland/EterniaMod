@@ -120,6 +120,28 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
     }
 
     private int shownOrders;
+    /** Width of the season goal bar's track, inside the left panel. */
+    static final int GOAL_BAR = 340;
+
+    /** The season goal: the closest station's level against the goal, or the title once it is earned. Memory only. */
+    private void goal(UICommandBuilder c, List<Station> stations) {
+        int goal = runtime.idle.goalLevel(), best = runtime.seasonBest(playerRef.getUuid());
+        Station closest = null;
+        int closestLevel = -1;
+        for (Station s : stations) {
+            int level;
+            synchronized (s) { level = Math.max(s.row.progress.seasonPeak, s.row.progress.level); }
+            if (level > closestLevel) { closestLevel = level; closest = s; }
+        }
+        boolean done = best >= goal;
+        c.set("#PjGoalItem.ItemId", "Ingredient_Bar_Gold");
+        c.set("#PjGoalText.TextSpans", Message.raw(done ? "Goal reached! You earned the Tireless title."
+            : "Get any station to level " + goal + " this season to earn the Tireless title."));
+        c.set("#PjGoalWho.TextSpans", Message.raw(closest == null ? "Place a station to begin"
+            : done ? runtime.profession(closest).station() + " made it" : runtime.profession(closest).station() + " is closest"));
+        c.set("#PjGoalLevel.TextSpans", Message.raw(Math.min(best, goal) + " / " + goal));
+        c.setObject("#PjGoalFill.Anchor", UiAnchors.size((int) Math.round(GOAL_BAR * Math.clamp(best / (double) goal, 0, 1)), 10));
+    }
 
     private static int orderCount(ProductionRuntime.PlotState estate) { synchronized (estate) { return estate.plot().orders.size(); } }
 
@@ -182,6 +204,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
             }
         }
         c.set("#PjHeadItem.ItemId", headItem);
+        goal(c, stations);
         c.set("#PjKicker.TextSpans", Message.raw(stations.isEmpty() ? "No stations yet" : stations.size() == 1 ? "1 station at work" : stations.size() + " stations at work"));
         c.set("#PjCount.TextSpans", Message.raw(full > 0 ? full + (full == 1 ? " station is full" : " stations are full") : ""));
         c.set("#PjHint.TextSpans", Message.raw(stations.isEmpty()
@@ -242,7 +265,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
             }
             if (action.equals("records")) { com.hexvane.eterniamod.socialui.SocialUiBootstrap.openJournalTab(ref, store, playerRef,"RECORDS"); return; }
             if (action.equals("leaders")) {
-                com.hexvane.eterniamod.stats.LeaderboardPage.open(ref, store, playerRef, true, (r,s) -> open(r,s,playerRef));
+                ProductionLeadersPage.open(runtime, ref, store, playerRef);
                 return;
             }
         });

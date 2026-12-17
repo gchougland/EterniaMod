@@ -1,0 +1,42 @@
+$T = "Theme/Citadel.ui";
+
+// Leaderboards: one board per profession, each player's best station, scored by what it earned this season.
+// The tabs across the top are the Journal's, filled by ProductionLeadersPage; rows come from ProductionLeaderRow.ui.
+
+@Chip = Group { FlexWeight: 1; Anchor: (Height: 64, Right: 8); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 10, Vertical: 8); LayoutMode: Left; };
+@ChipIcon = Group { Anchor: (Width: 48, Height: 48, Right: 10); Background: $T.@IconTileSurface; Padding: (Full: 4); };
+
+$T.@CodexScreen {
+  $T.@CodexTopBar {
+    Group { Anchor: (Width: 200, Height: 104); LayoutMode: Middle;
+      Group { Anchor: (Width: 180, Height: 40, Left: 0); Background: "Theme/Surfaces/EterniaWordmark.png"; }
+    }
+    Group { FlexWeight: 1; }
+    Group #CurrencyWallet { Anchor: (Width: 220, Height: 64, Top: 20, Right: 12); LayoutMode: Left; }
+    Group { Anchor: (Width: 54, Height: 104); Padding: (Top: 30, Right: 10); LayoutMode: Top; $T.@HomeButton #MenuHome { TooltipText: "Open your Journal"; } }
+    $T.@CodexClose #Close {}
+  }
+  $T.@JournalNavigation #Navigation {}
+  $T.@CodexBody {
+    Group { FlexWeight: 1; }
+    $T.@CodexPanel { Anchor: (Width: 1100);
+      Group { Anchor: (Height: 50); LayoutMode: Left;
+        $T.@SecondaryTextButton #LbBack { Anchor: (Width: 130, Height: 44, Right: 16); Text: "Back"; }
+        Label { FlexWeight: 1; Text: "Leaderboards"; Style: (...$T.@CodexTitleStyle, FontSize: 30); }
+        Label #LbSeason { Text: ""; Style: $T.@CodexKickerStyle; }
+      }
+      Group { Anchor: (Height: 64, Top: 10, Bottom: 14); LayoutMode: Left;
+        @Chip { @ChipIcon { ItemIcon #LbIcon0 { Anchor: (Width: 40, Height: 40); } } $T.@TextButton #LbOn0 { FlexWeight: 1; Anchor: (Height: 46); Text: "Miner"; } $T.@SecondaryTextButton #LbOff0 { FlexWeight: 1; Anchor: (Height: 46); Text: "Miner"; } }
+        @Chip { @ChipIcon { ItemIcon #LbIcon1 { Anchor: (Width: 40, Height: 40); } } $T.@TextButton #LbOn1 { FlexWeight: 1; Anchor: (Height: 46); Text: "Farmer"; } $T.@SecondaryTextButton #LbOff1 { FlexWeight: 1; Anchor: (Height: 46); Text: "Farmer"; } }
+        @Chip { @ChipIcon { ItemIcon #LbIcon2 { Anchor: (Width: 40, Height: 40); } } $T.@TextButton #LbOn2 { FlexWeight: 1; Anchor: (Height: 46); Text: "Fisher"; } $T.@SecondaryTextButton #LbOff2 { FlexWeight: 1; Anchor: (Height: 46); Text: "Fisher"; } }
+        @Chip { Anchor: (Right: 0); @ChipIcon { ItemIcon #LbIcon3 { Anchor: (Width: 40, Height: 40); } } $T.@TextButton #LbOn3 { FlexWeight: 1; Anchor: (Height: 46); Text: "Lumberjack"; } $T.@SecondaryTextButton #LbOff3 { FlexWeight: 1; Anchor: (Height: 46); Text: "Lumberjack"; } }
+      }
+      Group #LbRows { Anchor: (Height: 480); LayoutMode: Top; }
+      Label #LbEmpty { Anchor: (Height: 40); Text: "No scores yet. Be the first!"; Style: (FontSize: 16, TextColor: $T.@Muted, HorizontalAlignment: Center, VerticalAlignment: Center); }
+      Group { FlexWeight: 1; }
+      Label #LbNote { Anchor: (Height: 24); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: Center, VerticalAlignment: Center); }
+    }
+    Group { FlexWeight: 1; }
+  }
+  $T.@CodexFooter { $T.@KeyHint { @Key = "Esc"; @Hint = "Close"; } }
+}

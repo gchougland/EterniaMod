@@ -239,8 +239,8 @@ class ProductionMathTest {
             return null;
         });
         var boards = new ProductionStore(database).leaderboards();
-        assertEquals(java.util.List.of("1.  a     20", "1.  b (guild)     20", "3.  c     9"), boards.get("miner"));
-        assertEquals(java.util.List.of("1.  Sunny Field (a)     100"), boards.get("farmer"));
+        assertEquals(java.util.List.of("1.  b (guild)     20", "1.  a     20", "3.  c     9"), boards.get("miner"));
+        assertEquals(java.util.List.of("1.  a     100"), boards.get("farmer"), "players are ranked, not plots");
         assertEquals(java.util.List.of("1.  c     62"), boards.get("fisher"));
         assertEquals(java.util.List.of("1.  b (guild)     48"), boards.get("lumberjack"));
     }
@@ -401,7 +401,7 @@ class ProductionMathTest {
     }
 
     @Test
-    void scoresStayWhereTheyWereEarnedAcrossMovingPackingAndRestart() {
+    void eachOwnerIsScoredByTheirBestStationAcrossMovingPackingAndRestart() {
         var database = new com.hexvane.eterniamod.persistence.InMemoryStore();
         var scores = new ProductionStore(database);
         var first = java.util.UUID.randomUUID();
@@ -429,7 +429,8 @@ class ProductionMathTest {
         other.placeOn(owner, first);
         other.progress.lifetime = 7;
         scores.save(other);
-        assertEquals(java.util.List.of("1.  North (Builders (guild))     40", "2.  South (Builders (guild))     12"), scores.leaderboards().get("miner"));
+        // The moved station earned 45 this season wherever it stood, and beats the guild's other station (7).
+        assertEquals(java.util.List.of("1.  Builders (guild)     45"), scores.leaderboards().get("miner"));
     }
 
     @Test
