@@ -357,6 +357,115 @@ public final class ProductionRuntime implements AutoCloseable {
         }, worker);
     }
 
+    // ---- spying ----
+
+    /** What spying on {@code target} would give {@code spy} now, or why it cannot happen. Memory only. */
+    record SpyQuote(String targetName, int left, int boosts, double bonus, String refusal) {}
+
+    SpyQuote spyQuote(UUID spy, Station target) {
+        long now = System.currentTimeMillis(), today = IdleMath.day(now);
+        String name = ownerName(target.row.owner);
+        var home = homePlots(spy);
+        int used = 0, boosts = 0;
+        Long lastSpied = null;
+        for (PlotState plot : home) synchronized (plot) {
+            var p = plot.row.plot;
+            if (p.spiesDay == today) used = Math.max(used, p.spiesToday);
+            boosts = Math.max(boosts, (int) p.spyBoosts.stream().filter(end -> end > now).count());
+            Long day = p.spied.get(targetPlayer(target));
+            if (day != null && (lastSpied == null || day > lastSpied)) lastSpied = day;
+        }
+        int left = Math.max(0, idle.spiesDaily() - used);
+        String refusal = null;
+        if (targetPlayer(target) == null || targetPlayer(target).equals(spy)) refusal = "Only stations of other players can be spied on.";
+        else if (home.isEmpty()) refusal = "Place a station of your own first.";
+        else if (left == 0) refusal = "You have spied " + idle.spiesDaily() + " times today. More tomorrow.";
+        else if (lastSpied != null && today - lastSpied < Math.round(idle.spyWeekDays()))
+            refusal = "You spied on " + name + " this week. Try again in " + plural(Math.round(idle.spyWeekDays()) - (today - lastSpied), "day") + ".";
+        return new SpyQuote(name, left, boosts, boosts * idle.spyBonus(), refusal);
+    }
+
+    /**
+     * {@code spy} spies on the owner of {@code target}: every plot holding the spy's own stations gains a boost for
+     * {@link IdleRules#spyHours()}, and the owner is told the next time they are online. Memory first, saved by the
+     * worker. Returns null when it worked, or the reason it did not.
+     */
+    String spy(UUID spy, String spyName, Station target) {
+        var quote = spyQuote(spy, target);
+        if (quote.refusal() != null) return quote.refusal();
+        long now = System.currentTimeMillis(), today = IdleMath.day(now);
+        UUID targetPlayer = targetPlayer(target);
+        String spyKey = Owner.player(spy).key();
+        // The spy's stations earn at the old rate until now, then at the new one.
+        for (Station s : stations.values()) {
+            if (!s.row.placed || !spyKey.equals(s.row.owner)) continue;
+            long[] spies = spyEnds(s);
+            synchronized (s) { bank(s, spies, now); }
+        }
+        for (PlotState plot : homePlots(spy)) {
+            synchronized (plot) {
+                var p = plot.row.plot;
+                p.spyBoosts.removeIf(end -> end <= now);
+                p.spyBoosts.add(now + Math.round(idle.spyHours() * IdleMath.HOUR));
+                if (p.spiesDay != today) { p.spiesDay = today; p.spiesToday = 0; }
+                p.spiesToday++;
+                p.spied.put(targetPlayer, today);
+                p.spied.values().removeIf(day -> today - day >= Math.round(idle.spyWeekDays()));
+                plot.dirty = true;
+            }
+        }
+        var owner = owner(target.row.owner);
+        synchronized (owner) {
+            owner.visitors.remove(spyName);
+            owner.visitors.add(spyName);
+            while (owner.visitors.size() > 20) owner.visitors.remove(0);
+        }
+        if (plugin != null) save(owner);
+        return null;
+    }
+
+    /** Spies the owner has not been told about yet, emptied once read. For the notice when they are online. */
+    List<String> takeVisitors(UUID player) {
+        var owner = owners.get(Owner.player(player).key());
+        if (owner == null) return List.of();
+        List<String> names;
+        synchronized (owner) {
+            if (owner.visitors.isEmpty()) return List.of();
+            names = List.copyOf(owner.visitors);
+            owner.visitors.clear();
+        }
+        if (plugin != null) save(owner);
+        return names;
+    }
+
+    /** Remembers an owner's name while they are online, so other players' screens never ask storage for it. */
+    void seen(UUID player, String name) {
+        var owner = owners.get(Owner.player(player).key());
+        if (owner == null || name == null || name.isBlank()) return;
+        boolean changed;
+        synchronized (owner) { changed = !name.equals(owner.name); if (changed) owner.name = name; }
+        if (changed && plugin != null) save(owner);
+    }
+
+    String ownerName(String ownerKey) {
+        var owner = owners.get(ownerKey);
+        if (owner == null) return "Another player";
+        synchronized (owner) { return owner.name.isBlank() ? "Another player" : owner.name; }
+    }
+
+    private List<PlotState> homePlots(UUID player) {
+        String key = Owner.player(player).key();
+        return stations.values().stream().filter(s -> s.row.placed && key.equals(s.row.owner) && s.row.plot != null)
+            .map(s -> s.row.plot).distinct().sorted().map(this::plot).toList();
+    }
+
+    private static UUID targetPlayer(Station s) {
+        if (!s.row.owner.startsWith("PLAYER:")) return null;
+        try { return UUID.fromString(s.row.owner.substring(7)); } catch (IllegalArgumentException bad) { return null; }
+    }
+
+    private static String plural(long n, String word) { return n + " " + word + (n == 1 ? "" : "s"); }
+
     void save(ProductionStore.OwnerRow o) {
         if (queuedOwners.add(o)) worker.execute(() -> {
             queuedOwners.remove(o);
@@ -462,6 +571,12 @@ public final class ProductionRuntime implements AutoCloseable {
             long nowMillis = System.currentTimeMillis();
             var away = advance(online, busyWorlds, nowMillis, seconds, steps % 4 == 0);
             away.forEach((owner, summary) -> ProductionFeedback.away(owner, summary));
+            for (PlayerRef player : universe.getPlayers()) {
+                if (player.getWorldUuid() == null) continue;
+                seen(player.getUuid(), player.getUsername());
+                var visitors = takeVisitors(player.getUuid());
+                if (!visitors.isEmpty()) ProductionFeedback.spied(player, visitors);
+            }
             golden(seconds, online);
             var moving = new java.util.HashSet<String>();
             for (String name : busyWorlds) {

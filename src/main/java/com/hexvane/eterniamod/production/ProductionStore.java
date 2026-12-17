@@ -208,6 +208,10 @@ public final class ProductionStore {
     public static final class OwnerRow {
         public String key = "";
         public long lastVisitAt, vacationUntil, vacationCooldownUntil;
+        /** The owner's name as last seen online, for screens other players open. Empty until they are seen. */
+        public String name = "";
+        /** Players who spied on this owner and have not been told about yet, oldest first. */
+        public final List<String> visitors = new ArrayList<>();
         long revision;
     }
 
@@ -233,6 +237,8 @@ public final class ProductionStore {
         f.put("lastVisitAt", Long.toString(o.lastVisitAt));
         f.put("vacationUntil", Long.toString(o.vacationUntil));
         f.put("vacationCooldownUntil", Long.toString(o.vacationCooldownUntil));
+        f.put("name", o.name);
+        f.put("visitors", String.join("\n", o.visitors));
         return f;
     }
 
@@ -243,6 +249,8 @@ public final class ProductionStore {
         o.lastVisitAt = Math.max(0, number(row, "lastVisitAt", 0));
         o.vacationUntil = Math.max(0, number(row, "vacationUntil", 0));
         o.vacationCooldownUntil = Math.max(0, number(row, "vacationCooldownUntil", 0));
+        o.name = row.value("name");
+        for (String visitor : row.value("visitors").split("\n")) if (!visitor.isBlank()) o.visitors.add(visitor);
         return o;
     }
 

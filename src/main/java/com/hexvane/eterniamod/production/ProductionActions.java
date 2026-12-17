@@ -60,7 +60,12 @@ final class ProductionActions {
             }
             case "WORK" -> { if (manages) work(runtime, ref, store, player, s); else notOwner(player); }
             case "COLLECT" -> { if (manages) collect(runtime, world, ref, store, player, s); else notOwner(player); }
-            default -> ProductionStationPage.open(runtime, ref, store, player, s, manages);
+            default -> {
+                // Someone else's station that this player has no part in: the spy screen, which can still show the station.
+                if (!manages && ProductionSpyPage.spyable(s, player) && !runtime.canUse(world, s, player.getUuid(), GuildService.COLLECT_STATIONS))
+                    ProductionSpyPage.open(runtime, ref, store, player, s);
+                else ProductionStationPage.open(runtime, ref, store, player, s, manages);
+            }
         }
     }
 

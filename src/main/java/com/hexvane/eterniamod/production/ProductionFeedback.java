@@ -39,6 +39,15 @@ final class ProductionFeedback {
         toast(owner, "eternia:production:away", title, text);
     }
 
+    /** Players who spied on this owner's stations since they were last told. */
+    static void spied(PlayerRef owner, java.util.List<String> visitors) {
+        String who = visitors.size() == 1 ? visitors.get(0)
+            : visitors.size() == 2 ? visitors.get(0) + " and " + visitors.get(1)
+            : visitors.get(visitors.size() - 1) + " and " + (visitors.size() - 1) + " others";
+        toast(owner, "eternia:production:spied", who + " spied on your stations",
+            "Spy on theirs to boost your own.");
+    }
+
     private static String levels(ProductionRuntime.Away away) {
         return away.levels <= 0 ? "" : away.levels == 1 ? " One new level finished building." : " " + away.levels + " new levels finished building.";
     }

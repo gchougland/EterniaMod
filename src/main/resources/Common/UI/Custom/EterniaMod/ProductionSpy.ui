@@ -1,0 +1,43 @@
+$T = "Theme/Citadel.ui";
+
+// Opening a station on another player's plot: look at it, then spy for a 24 hour boost on your own stations.
+// Values are set by ProductionSpyPage.
+
+@Small = LabelStyle(FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center);
+@Value = LabelStyle(FontName: "Secondary", FontSize: 24, TextColor: $T.@Text, RenderBold: true, VerticalAlignment: Center);
+@Stat = Group { FlexWeight: 1; Anchor: (Height: 80); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 14, Vertical: 8); LayoutMode: Left; };
+@StatIcon = Group { Anchor: (Width: 56, Height: 56, Right: 12, Top: 4); Background: $T.@IconTileSurface; Padding: (Full: 6); };
+
+Group { Anchor: (Full: 0); LayoutMode: Middle; Background: "Theme/Surfaces/JournalVignette.png";
+  Group { Anchor: (Width: 920, Height: 500); Background: $T.@JournalPanelSurface; Padding: (Full: 32); LayoutMode: Top;
+    Group { Anchor: (Height: 80, Bottom: 18); LayoutMode: Left;
+      Group { Anchor: (Width: 80, Height: 80, Right: 18); Background: $T.@IconTilePrimarySurface; Padding: (Full: 8); ItemIcon #SpyHead { Anchor: (Width: 64, Height: 64); } }
+      Group { FlexWeight: 1; LayoutMode: Top;
+        Label #SpyKicker { Anchor: (Height: 22); Text: ""; Style: $T.@CodexKickerStyle; }
+        Label #SpyTitle { Anchor: (Height: 50); Text: ""; Style: (...$T.@CodexTitleStyle, FontSize: 32); }
+      }
+    }
+    Group { Anchor: (Height: 80, Bottom: 18); LayoutMode: Left;
+      @Stat { Anchor: (Right: 10); @StatIcon { ItemIcon #SpyStatItem0 { Anchor: (Width: 44, Height: 44); } } Group { FlexWeight: 1; LayoutMode: Top; Label #SpyStatValue0 { Anchor: (Height: 32); Text: ""; Style: @Value; } Label #SpyStatLabel0 { Anchor: (Height: 20); Text: ""; Style: @Small; } } }
+      @Stat { Anchor: (Right: 10); @StatIcon { ItemIcon #SpyStatItem1 { Anchor: (Width: 44, Height: 44); } } Group { FlexWeight: 1; LayoutMode: Top; Label #SpyStatValue1 { Anchor: (Height: 32); Text: ""; Style: @Value; } Label #SpyStatLabel1 { Anchor: (Height: 20); Text: ""; Style: @Small; } } }
+      @Stat { @StatIcon { ItemIcon #SpyStatItem2 { Anchor: (Width: 44, Height: 44); } } Group { FlexWeight: 1; LayoutMode: Top; Label #SpyStatValue2 { Anchor: (Height: 32); Text: ""; Style: @Value; } Label #SpyStatLabel2 { Anchor: (Height: 20); Text: ""; Style: @Small; } } }
+    }
+    Group { Anchor: (Height: 150, Bottom: 14); Background: $T.@JournalInsetSurface; Padding: (Full: 18); LayoutMode: Left;
+      Group { Anchor: (Width: 96, Height: 96, Right: 18, Top: 8); Background: $T.@IconTilePrimarySurface; Padding: (Full: 10); ItemIcon #SpyItem { Anchor: (Width: 76, Height: 76); } }
+      Group { FlexWeight: 1; LayoutMode: Top;
+        Label #SpyOffer { Anchor: (Height: 36); Text: ""; Style: (FontName: "Secondary", FontSize: 24, TextColor: $T.@Primary, RenderBold: true, VerticalAlignment: Center); }
+        Label #SpyRules { Anchor: (Height: 24); Text: ""; Style: (FontSize: 15, TextColor: $T.@Text, VerticalAlignment: Center); }
+        Label #SpyTold { Anchor: (Height: 24); Text: ""; Style: @Small; }
+        Label #SpyLeft { Anchor: (Height: 24); Text: ""; Style: (FontSize: 14, TextColor: $T.@Accent, RenderBold: true, VerticalAlignment: Center); }
+      }
+    }
+    Label #SpyStatus { Anchor: (Height: 26); Text: ""; Style: (FontSize: 15, TextColor: $T.@Primary, VerticalAlignment: Center); }
+    Group { FlexWeight: 1; }
+    Group { Anchor: (Height: 52); LayoutMode: Left;
+      $T.@SecondaryTextButton #SpyView { Anchor: (Width: 200, Height: 50); Text: "View station"; }
+      Group { FlexWeight: 1; }
+      $T.@SecondaryTextButton #SpyLeave { Anchor: (Width: 160, Height: 50, Right: 10); Text: "Close"; }
+      $T.@TextButton #SpyNow { Anchor: (Width: 220, Height: 50); Text: "Spy"; }
+    }
+  }
+}
