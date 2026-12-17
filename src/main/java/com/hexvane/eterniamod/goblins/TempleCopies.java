@@ -3,7 +3,11 @@ package com.hexvane.eterniamod.goblins;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hexvane.eterniamod.domain.PartyService;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.UUID;
 import java.util.function.Predicate;
 import javax.annotation.Nullable;
@@ -25,6 +29,15 @@ public final class TempleCopies {
         try{return UUID.fromString(worldName.substring(PREFIX.length()));}catch(IllegalArgumentException notOurs){return null;}
     }
     @Nullable public static UUID host(@Nullable World world){return world==null?null:host(world.getName());}
+    /** Copies asked for but not open yet. A party member stepping in meanwhile joins the same one. */
+    private static final Map<UUID,CompletableFuture<World>> OPENING=new ConcurrentHashMap<>();
+
+    @Nullable static CompletableFuture<World> opening(UUID host){var f=OPENING.get(host);return f==null||f.isDone()?null:f;}
+    static void opening(UUID host,CompletableFuture<World> spawning){OPENING.put(host,spawning);spawning.whenComplete((w,e)->OPENING.remove(host,spawning));}
+    static boolean busy(UUID host){return of(host)!=null||opening(host)!=null;}
+    /** Copies open or opening, for the cap. */
+    static int count(){var hosts=new HashSet<UUID>();open().forEach(w->hosts.add(host(w)));OPENING.forEach((h,f)->{if(!f.isDone())hosts.add(h);});return hosts.size();}
+
     public static List<World> open(){return Universe.get().getWorlds().values().stream().filter(w->host(w)!=null).toList();}
     @Nullable public static World of(UUID host){return Universe.get().getWorld(worldName(host));}
     /** The leader's open temple, else any member's, else the player's own. */

@@ -29,6 +29,7 @@ public final class GoblinCampaign {
 
     /** Whether this world's host's steps are in memory, so a restore or a condition can be trusted. */
     public static boolean ready(World world){UUID host=TempleCopies.host(world);var active=ledgers;return host==null||active!=null&&active.known(host);}
+    // known() also starts loading a host that is not in memory, so a reader that has to wait asks again shortly.
 
     /**
      * A step was made in a temple copy. The host, the player who made it and every member of their parties get it if

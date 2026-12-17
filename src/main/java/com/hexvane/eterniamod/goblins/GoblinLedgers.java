@@ -15,6 +15,10 @@ import javax.annotation.Nullable;
  */
 public final class GoblinLedgers {
     private static final int CREDIT_ATTEMPTS=3;
+    static final com.hexvane.eterniamod.runtime.WorkerPools.Key<java.util.concurrent.ThreadPoolExecutor> CREDITS=new com.hexvane.eterniamod.runtime.WorkerPools.Key<>(
+        "Goblin progress",com.hexvane.eterniamod.runtime.WorkerPools.Phase.STORAGE,
+        ()->new java.util.concurrent.ThreadPoolExecutor(1,1,0,java.util.concurrent.TimeUnit.SECONDS,new java.util.concurrent.ArrayBlockingQueue<>(256),
+            Thread.ofPlatform().daemon().name("Eternia-goblin-progress-",0).factory()));
     private final EterniaServices services;
     private final HytaleLogger logger;
     private final Map<UUID,CompletableFuture<Map<String,Integer>>> loaded=new ConcurrentHashMap<>();
@@ -35,15 +39,29 @@ public final class GoblinLedgers {
 
     public boolean known(UUID player){return now(player)!=null;}
 
-    /** A step for each of these players for whom it is the next one. Retries a failed commit, then logs it. */
-    public CompletableFuture<Map<UUID,Map<String,Integer>>> credit(Collection<UUID> players,String key,int level){return credit(List.copyOf(new LinkedHashSet<>(players)),key,level,1);}
-    private CompletableFuture<Map<UUID,Map<String,Integer>>> credit(List<UUID> players,String key,int level,int attempt) {
-        return SocialUiBootstrap.supply(services,()->services.goblins().credit(players,key,level)).handle((result,failure)->{
-            if(failure==null){result.forEach(this::remember);return CompletableFuture.completedFuture(result);}
-            if(attempt<CREDIT_ATTEMPTS)return credit(players,key,level,attempt+1);
-            logger.atWarning().withCause(failure).log("Goblin step %s %d could not be saved for %s",key,level,players);
-            return CompletableFuture.<Map<UUID,Map<String,Integer>>>failedFuture(failure);
-        }).thenCompose(f->f);
+    /**
+     * A step for each of these players for whom it is the next one. Credits commit one at a time, in the order they
+     * were made, on a storage worker that finishes its queue at shutdown, so console level 2 never lands before 1.
+     */
+    public CompletableFuture<Map<UUID,Map<String,Integer>>> credit(Collection<UUID> players,String key,int level) {
+        var recipients=List.copyOf(new LinkedHashSet<>(players));
+        try {
+            return CompletableFuture.supplyAsync(()->commit(recipients,key,level),CREDITS.get()).whenComplete((result,failure)->{
+                if(failure!=null)logger.atWarning().withCause(failure).log("Goblin step %s %d could not be saved for %s",key,level,recipients);
+                else result.forEach(this::remember);
+            });
+        } catch(java.util.concurrent.RejectedExecutionException closing) {
+            logger.atWarning().log("Goblin step %s %d for %s was not saved: %s",key,level,recipients,closing.getMessage());
+            return CompletableFuture.failedFuture(closing);
+        }
+    }
+    private Map<UUID,Map<String,Integer>> commit(List<UUID> players,String key,int level) {
+        RuntimeException last=null;
+        for(int attempt=1;attempt<=CREDIT_ATTEMPTS;attempt++) {
+            try{return services.goblins().credit(players,key,level);}
+            catch(RuntimeException failure){last=failure;}
+        }
+        throw last;
     }
 
     /** Replaces what is in memory with a committed ledger. */

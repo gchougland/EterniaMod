@@ -21,7 +21,8 @@ public final class GoblinFlagSensor extends SensorBase {
         super(builder);flag=builder.getFlag(support);level=builder.getLevel(support);comparator=builder.getComparator(support);
     }
     @Override public boolean matches(Ref<EntityStore> ref,ExecutionSupport support,double dt,Store<EntityStore> store) {
-        return super.matches(ref,support,dt,store)&&IntValidator.compare(GoblinCampaign.level(store.getExternalData().getWorld(),flag),comparator,level);
+        var world=store.getExternalData().getWorld();
+        return super.matches(ref,support,dt,store)&&GoblinCampaign.ready(world)&&IntValidator.compare(GoblinCampaign.level(world,flag),comparator,level);
     }
     @Override public InfoProvider getSensorInfo(){return null;}
 

@@ -23,7 +23,10 @@ public final class GoblinFlagCondition extends SimpleInstantInteraction {
 
     @Override protected void firstRun(InteractionType type,InteractionContext context,CooldownHandler cooldownHandler) {
         var buffer=context.getCommandBuffer();
-        int value=buffer==null?0:GoblinCampaign.level(buffer.getExternalData().getWorld(),key);
+        var world=buffer==null?null:buffer.getExternalData().getWorld();
+        // While a temple's host is still loading nothing is known yet: do nothing rather than guess.
+        if(world==null||!GoblinCampaign.ready(world)){context.getState().state=InteractionState.Failed;return;}
+        int value=GoblinCampaign.level(world,key);
         boolean passes=exact?value==level:value>=level;
         context.getState().state=passes?InteractionState.Finished:InteractionState.Failed;
     }

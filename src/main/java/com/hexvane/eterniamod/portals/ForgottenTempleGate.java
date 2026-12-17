@@ -23,6 +23,7 @@ public final class ForgottenTempleGate extends DelayedSystem<EntityStore> {
         var world = store.getExternalData().getWorld();
         var config = InstanceWorldConfig.get(world.getWorldConfig());
         if (config == null || !"Forgotten_Temple_Goblins".equals(config.getInstanceName())) return;
+        if (!com.hexvane.eterniamod.goblins.GoblinCampaign.ready(world)) return;
         if (com.hexvane.eterniamod.goblins.GoblinCampaign.level(world, com.hexvane.eterniamod.goblins.GoblinProgress.POWER) < 1) return;
         var manager = store.getResource(TriggerVolumesPlugin.get().getManagerResourceType());
         var gate = manager.getVolume(GATE_VOLUME);
