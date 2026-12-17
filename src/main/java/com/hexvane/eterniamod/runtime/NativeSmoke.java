@@ -196,6 +196,10 @@ public final class NativeSmoke {
                     var rules = configs.getAsset(id).getWorldConfig();
                     if (rules.isRootInteractionAllowed(bed) != id.equals("Default") || !rules.isRootInteractionAllowed(door))
                         throw new IllegalStateException("Unexpected bed or door interaction policy in " + id);
+                    var events = configs.getAsset(id).getPluginConfig().get(com.hypixel.hytale.builtin.adventure.worldevents.WorldEventsConfig.class);
+                    int count = events == null ? 0 : events.events().length + events.globalEvents().length;
+                    if ((count == 0) == id.equals("Default"))
+                        throw new IllegalStateException("Goblin breaches must stay out of housing worlds: " + id + " lists " + count + " world events");
                 }
                 plugin.getLogger().atInfo().log("ETERNIA_HOUSING_BEDS_PASS");
                 return;

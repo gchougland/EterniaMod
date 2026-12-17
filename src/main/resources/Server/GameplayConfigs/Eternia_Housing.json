@@ -5,5 +5,8 @@
     "AllowBlockBreaking": false,
     "AllowBlockGathering": false,
     "AllowBlockPlacement": false
+  },
+  "Plugin": {
+    "WorldEvents": {}
   }
 }

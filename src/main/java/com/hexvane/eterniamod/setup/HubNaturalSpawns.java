@@ -43,7 +43,7 @@ public final class HubNaturalSpawns {
             default -> throw new IllegalArgumentException("Choose on, off or status.");
         }
         return "Natural enemy and animal spawning in the Hub is "+(config.isSpawningNPC()?"on.":"off.")
-            +" World events, including goblin breaches, are "+(eventsEnabled(config)?"on.":"off.")
+            +" Goblin breaches never appear in the Hub or in housing worlds."
             +" Hub characters and summoned companions remain available.";
     }
 

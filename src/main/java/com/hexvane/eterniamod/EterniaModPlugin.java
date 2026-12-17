@@ -189,7 +189,7 @@ public final class EterniaModPlugin extends JavaPlugin {
         lootChests = com.hexvane.eterniamod.loot.LootChests.register(this);
         stats = com.hexvane.eterniamod.stats.StatsRuntime.register(this);
         getEntityStoreRegistry().registerSystem(new com.hexvane.eterniamod.runtime.GuildWaygateEntrySystem(this));
-        getEntityStoreRegistry().registerSystem(new com.hexvane.eterniamod.setup.DisabledWorldEvents());
+        getEntityStoreRegistry().registerSystem(new com.hexvane.eterniamod.setup.DisabledWorldEvents(name->infrastructure!=null&&infrastructure.isHubOrHousing(name)));
         memories = com.hexvane.eterniamod.memories.MemoryBootstrap.register(this);
         com.hexvane.eterniamod.portals.PortalBootstrap.register(this);
         com.hexvane.eterniamod.moderation.ModerationBootstrap.register(this);

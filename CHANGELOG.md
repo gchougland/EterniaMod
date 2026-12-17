@@ -16,6 +16,7 @@
 - In an adventure world, the Journal's Home tab has Land in this world to claim land for yourself or your guild without typing a command.
 - The Journal's Home tab and Collection only offer placing, decorating and painting while you are in a housing world.
 - Friends has an Online now list of everyone playing, by world, with an Add friend button.
+- Goblin breaches no longer appear in housing worlds or the Hub. They stay in adventure worlds.
 
 ## [1.2.6] - 12/10/2026
 

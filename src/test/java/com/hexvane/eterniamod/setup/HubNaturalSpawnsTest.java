@@ -74,7 +74,7 @@ class HubNaturalSpawnsTest {
                 check(!loaded.isSpawnMarkersEnabled(),"Keep independently disabled markers disabled");
             }
             var config=new WorldConfig();config.consumeHasChanged();
-            check(HubNaturalSpawns.configure(plan("hub",false),config,"status").contains("breaches, are on."),"Report default world event setting");
+            check(HubNaturalSpawns.configure(plan("hub",false),config,"status").contains("never appear in the Hub"),"Say breaches stay out of the Hub");
             check(config.getPluginConfig().get(WorldEventsWorldConfig.class)==null&&!config.consumeHasChanged(),"Status must not create plugin configuration");
             check(HubNaturalSpawns.eventsEnabled(config),"Worlds that never set the switch keep their events");
             rejects(null,config,"off");
