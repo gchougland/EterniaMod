@@ -153,6 +153,7 @@ public final class ProductionRuntime implements AutoCloseable {
         }
         for (PlotRow row : store.plots()) plots.put(row.id, new PlotState(row));
         this.season = store.season();
+        nameOwners(true);
         rankStations();
     }
 
@@ -386,14 +387,8 @@ public final class ProductionRuntime implements AutoCloseable {
         for (Station s : stations.values()) {
             String owner = s.row.owner;
             if (!owner.startsWith("PLAYER:") && !owner.startsWith("GUILD:")) continue;
-            StationProgress p;
-            if (s.row.placed && professions.get(s.row.progress.profession) != null) p = view(s).progress();
-            else synchronized (s) { p = s.row.progress.copy(); }
-            if (!ProductionStore.RANKED_PROFESSIONS.contains(p.profession) || !(p.lifetime > 0)) continue;
-            Profession profession = profession(s);
-            var standing = new Standing(owner, ownerName(owner), profession.station(),
-                profession.good(ProductionMath.tier(rules, p.level)).item(), p.level, p.renown, p.lifetime);
-            best.computeIfAbsent(p.profession, k -> new java.util.HashMap<>()).merge(owner, standing, (a, b) -> b.goods() > a.goods() ? b : a);
+            try { rank(best, s, owner); }
+            catch (RuntimeException broken) { if (plugin != null) plugin.getLogger().atWarning().withCause(broken).log("Station %s was left off the boards", s.row.id); }
         }
         var out = new java.util.HashMap<String, List<Standing>>();
         for (String profession : ProductionStore.RANKED_PROFESSIONS)
@@ -402,13 +397,47 @@ public final class ProductionRuntime implements AutoCloseable {
         standings = Map.copyOf(out);
     }
 
+    private void rank(Map<String, Map<String, Standing>> best, Station s, String owner) {
+        StationProgress p;
+        if (s.row.placed && professions.get(s.row.progress.profession) != null) p = view(s).progress();
+        else synchronized (s) { p = s.row.progress.copy(); }
+        if (!ProductionStore.RANKED_PROFESSIONS.contains(p.profession) || !(p.lifetime > 0)) return;
+        Profession profession = profession(s);
+        var standing = new Standing(owner, ownerName(owner), profession.station(),
+            profession.good(ProductionMath.tier(rules, p.level)).item(), p.level, p.renown, p.lifetime);
+        best.computeIfAbsent(p.profession, k -> new java.util.HashMap<>()).merge(owner, standing, (a, b) -> b.goods() > a.goods() ? b : a);
+    }
+
+    /**
+     * Names owners from their accounts and guilds in one short read: every unnamed owner, and with {@code guilds}
+     * every guild too, so a renamed guild catches up. Worker or load only, never a world thread.
+     */
+    void nameOwners(boolean guilds) {
+        var keys = new ArrayList<String>();
+        for (Station s : stations.values()) if (!s.row.owner.isEmpty()) owner(s.row.owner);
+        for (var o : owners.values()) synchronized (o) {
+            if (o.name.isBlank() || (guilds && o.key.startsWith("GUILD:"))) keys.add(o.key);
+        }
+        if (keys.isEmpty()) return;
+        var names = store.names(keys);
+        names.forEach((key, name) -> {
+            var o = owners.get(key);
+            if (o == null || name.isBlank()) return;
+            boolean changed;
+            synchronized (o) { changed = !name.equals(o.name); if (changed) o.name = name; }
+            if (changed && plugin != null) save(o);
+        });
+    }
+
     /** The highest level any of this player's stations reached this season. Memory only. */
     int seasonBest(UUID player) {
         String key = Owner.player(player).key();
         int best = 0;
         for (Station s : stations.values()) {
             if (!key.equals(s.row.owner)) continue;
-            synchronized (s) { best = Math.max(best, Math.max(s.row.progress.seasonPeak, s.row.progress.level)); }
+            // peakLevel survives a Renown rebuild and is cleared with the season, so it covers stations rebuilt before
+            // seasonPeak existed.
+            synchronized (s) { var p = s.row.progress; best = Math.max(best, Math.max(Math.max(p.seasonPeak, p.peakLevel), p.level)); }
         }
         return best;
     }
@@ -438,20 +467,37 @@ public final class ProductionRuntime implements AutoCloseable {
 
     static final String GOAL_TITLE = "eternia:title/tireless";
 
-    /** Worker: gives the season title to everyone who reached the goal. The grant is idempotent per season and player. */
+    /** Worker: gives the season title to everyone who reached the goal, and tells those online. */
     private void seasonGoals(Set<UUID> online) {
+        for (UUID player : giveSeasonTitles(plugin.getServices().ownership(),
+                (player, failure) -> plugin.getLogger().atWarning().withCause(failure).log("Season title for %s was not given yet", player)))
+            if (online.contains(player)) ProductionFeedback.seasonGoal(player, idle.goalLevel());
+    }
+
+    /**
+     * Grants the season title to everyone who reached the goal and returns them. The receipt names the season and the
+     * player, so a retry never grants twice; a refusal that cannot change is recorded as done, anything else is tried
+     * again on the next pass. Worker only: this calls storage.
+     */
+    List<UUID> giveSeasonTitles(com.hexvane.eterniamod.domain.OwnershipService ownership, java.util.function.BiConsumer<UUID, RuntimeException> failed) {
+        var given = new ArrayList<UUID>();
         for (UUID player : goalReached()) {
             try {
-                plugin.getServices().ownership().grant(new com.hexvane.eterniamod.domain.OwnershipService.GrantRequest(
+                ownership.grant(new com.hexvane.eterniamod.domain.OwnershipService.GrantRequest(
                     "production-goal:" + season + ":" + player, Owner.player(player), GOAL_TITLE,
                     com.hexvane.eterniamod.domain.OwnershipService.Kind.UNLOCK, 1, null));
+            } catch (com.hexvane.eterniamod.domain.DomainException refused) {
+                failed.accept(player, refused);
+                goalGiven(player);
+                continue;
             } catch (RuntimeException failure) {
-                plugin.getLogger().atWarning().withCause(failure).log("Season title for %s was not given yet", player);
+                failed.accept(player, failure);
                 continue;
             }
             goalGiven(player);
-            if (online.contains(player)) ProductionFeedback.seasonGoal(player, idle.goalLevel());
+            given.add(player);
         }
+        return given;
     }
 
     // ---- spying ----
@@ -702,8 +748,14 @@ public final class ProductionRuntime implements AutoCloseable {
                 menus.tick();
             }
             if (steps % 40 == 0) {
-                rankStations();
-                seasonGoals(online);
+                try {
+                    if (steps % 2400 == 0) nameOwners(true);
+                    else nameOwners(false);
+                    rankStations();
+                    seasonGoals(online);
+                } catch (RuntimeException failure) {
+                    plugin.getLogger().atWarning().withCause(failure).log("Production boards were not refreshed");
+                }
             }
             if (++steps % 120 == 0) flush();
         } catch (RuntimeException failure) {

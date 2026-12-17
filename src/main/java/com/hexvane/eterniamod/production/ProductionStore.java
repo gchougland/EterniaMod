@@ -21,6 +21,21 @@ public final class ProductionStore {
 
     public ProductionStore(TransactionalStore store) { this.store = store; }
 
+    /** Display names for owner keys (PLAYER: or GUILD:), from accounts and guilds in one read. Missing ones are left out. */
+    Map<String, String> names(java.util.Collection<String> keys) {
+        return store.transaction(tx -> {
+            var out = new java.util.HashMap<String, String>();
+            for (String kind : List.of("PLAYER:", "GUILD:")) {
+                var ids = keys.stream().filter(k -> k.startsWith(kind)).map(k -> k.substring(kind.length())).distinct().toList();
+                if (ids.isEmpty()) continue;
+                tx.findAll(kind.equals("PLAYER:") ? "account" : "guild", ids).forEach((id, row) -> {
+                    if (!row.value("name").isBlank()) out.put(kind + id, row.value("name"));
+                });
+            }
+            return out;
+        });
+    }
+
     /** The production season now running: 1 until the first season change. */
     long season() {
         return store.transaction(tx -> tx.find("production_season", "current").map(row -> row.number("season")).orElse(1L));

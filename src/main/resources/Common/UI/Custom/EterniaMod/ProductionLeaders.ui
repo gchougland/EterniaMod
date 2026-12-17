@@ -31,8 +31,8 @@ $T.@CodexScreen {
         @Chip { @ChipIcon { ItemIcon #LbIcon2 { Anchor: (Width: 40, Height: 40); } } $T.@TextButton #LbOn2 { FlexWeight: 1; Anchor: (Height: 46); Text: "Fisher"; } $T.@SecondaryTextButton #LbOff2 { FlexWeight: 1; Anchor: (Height: 46); Text: "Fisher"; } }
         @Chip { Anchor: (Right: 0); @ChipIcon { ItemIcon #LbIcon3 { Anchor: (Width: 40, Height: 40); } } $T.@TextButton #LbOn3 { FlexWeight: 1; Anchor: (Height: 46); Text: "Lumberjack"; } $T.@SecondaryTextButton #LbOff3 { FlexWeight: 1; Anchor: (Height: 46); Text: "Lumberjack"; } }
       }
+      Label #LbEmpty { Anchor: (Height: 60); Text: "No scores yet this season. Be the first!"; Style: (FontSize: 16, TextColor: $T.@Muted, HorizontalAlignment: Center, VerticalAlignment: Center); }
       Group #LbRows { Anchor: (Height: 480); LayoutMode: Top; }
-      Label #LbEmpty { Anchor: (Height: 40); Text: "No scores yet. Be the first!"; Style: (FontSize: 16, TextColor: $T.@Muted, HorizontalAlignment: Center, VerticalAlignment: Center); }
       Group { FlexWeight: 1; }
       Label #LbNote { Anchor: (Height: 24); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: Center, VerticalAlignment: Center); }
     }

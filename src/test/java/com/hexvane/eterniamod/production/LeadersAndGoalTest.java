@@ -66,12 +66,54 @@ class LeadersAndGoalTest {
         assertTrue(BoardLines.lines(List.of(), "PLAYER:x").isEmpty());
     }
 
+    @Test void boardsSurviveStationsPastTheLastGoodAndNameOwnersOnFirstBoot() throws Exception {
+        UUID a = UUID.randomUUID();
+        var memory = new InMemoryStore();
+        memory.transaction(tx -> {
+            tx.save("account", a.toString(), 0, java.util.Map.of("name", "Ostra"));
+            tx.save("guild", "g1", 0, java.util.Map.of("name", "Builders"));
+            return null;
+        });
+        var store = new ProductionStore(memory);
+        store.save(station(Owner.player(a).key(), "miner", 250, 5));
+        store.save(station("GUILD:g1", "miner", 30, 9));
+        // No owner rows saved yet, as on the first boot of this build.
+        try (var runtime = new ProductionRuntime(null, store, null)) {
+            var miners = runtime.standings().get("miner");
+            assertEquals(List.of("Builders", "Ostra"), miners.stream().map(ProductionRuntime.Standing::name).toList());
+            assertEquals(250, miners.get(1).level());
+        }
+    }
+
+    @Test void theTitleIsGrantedOnceAndAgainNextSeason() throws Exception {
+        UUID player = UUID.randomUUID();
+        var memory = new InMemoryStore();
+        var services = new com.hexvane.eterniamod.domain.EterniaServices(memory);
+        var store = new ProductionStore(services.store());
+        store.save(station(Owner.player(player).key(), "miner", 100, 10));
+        List<RuntimeException> failures = new ArrayList<>();
+        try (var runtime = new ProductionRuntime(null, store, null)) {
+            assertEquals(List.of(player), runtime.giveSeasonTitles(services.ownership(), (who, failure) -> failures.add(failure)));
+            assertTrue(services.ownership().owns(Owner.player(player), ProductionRuntime.GOAL_TITLE));
+            assertTrue(runtime.giveSeasonTitles(services.ownership(), (who, failure) -> failures.add(failure)).isEmpty(), "once a season");
+        }
+        // Next season the same player reaches it again: already owned, given again without a failure.
+        memory.transaction(tx -> tx.save("production_season", "current", 0, java.util.Map.of("season", "2")));
+        try (var runtime = new ProductionRuntime(null, store, null)) {
+            assertEquals(2, runtime.season);
+            assertEquals(List.of(player), runtime.giveSeasonTitles(services.ownership(), (who, failure) -> failures.add(failure)));
+            assertTrue(runtime.giveSeasonTitles(services.ownership(), (who, failure) -> failures.add(failure)).isEmpty());
+        }
+        assertEquals(List.of(), failures);
+        assertTrue(services.ownership().owns(Owner.player(player), ProductionRuntime.GOAL_TITLE));
+    }
+
     @Test void theSeasonGoalIsGivenOncePerSeason() throws Exception {
         UUID close = UUID.randomUUID(), reached = UUID.randomUUID();
         var store = new ProductionStore(new InMemoryStore());
         store.save(station(Owner.player(close).key(), "miner", 99, 10));
         var rebuilt = station(Owner.player(reached).key(), "farmer", 3, 10);
-        rebuilt.progress.seasonPeak = 104; // rebuilt for Renown after passing the goal
+        rebuilt.progress.peakLevel = 104; // rebuilt for Renown after passing the goal, before seasonPeak was kept
         store.save(rebuilt);
         try (var runtime = new ProductionRuntime(null, store, null)) {
             assertEquals(List.of(reached), runtime.goalReached(), "the season's highest level counts, not today's");
