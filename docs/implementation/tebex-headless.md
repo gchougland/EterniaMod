@@ -10,18 +10,25 @@ Founder buyers can sign in with Hytale on the website before their first server 
 
 These IDs and prices were read from Eternia's live public Headless catalog. The website always reads current prices from Tebex rather than hardcoding this table.
 
-| Package | Package ID | Crowns delivered | Observed USD price |
+Beta Crown packs, matching the team price chart (December 17, 2026). Bonus Crowns are included in the delivered total.
+
+| Crowns | Bonus | Crowns delivered | USD price |
 | --- | --- | --- | --- |
-| Pouch of Crowns | 7704919 | 500 | $5 |
-| Satchel of Crowns | 7704922 | 1,100 | $10 |
-| Chest of Crowns | 7704924 | 2,300 | $20 |
-| Royal Treasury | 7704925 | 6,000 | $50 |
+| 500 | 0% | 500 | $5 |
+| 1,500 | 5% (75) | 1,575 | $15 |
+| 2,500 | 7.5% (188) | 2,688 | $25 |
+| 5,000 | 10% (500) | 5,500 | $50 |
+| 10,000 | 12.5% (1,250) | 11,250 | $100 |
+
+`website/config/tebex-crowns.json` holds each pack's Tebex package ID, revision, delivered `crowns` and optional `bonus` (shown on the card as "Includes N bonus Crowns"). The 500 pack is the original Pouch of Crowns package 7704919. The alpha packs 7704922 (1,100), 7704924 (2,300) and 7704925 (6,000) are retired: keep their `Products/` files on the game server so any old receipt still delivers, but disable them in Tebex.
 
 Website mappings live in `website/config/tebex-crowns.json`. Once published, a game product revision is immutable. To change a Crown amount, create a new revision and update the website mapping and server mapping together. Preserve old product definitions for existing receipts. Name and price come from the provider; the configured Crown total must match the game's active permanent currency benefit before checkout can begin.
 
 ## 1. Prepare the website on Railway
 
 To release a new Founder perk, fill the existing empty slot in the bundled `Server/EterniaMod/Ranks/rewards.json`, or add a new slot with a unique, permanent ID. Keep the IDs of previously delivered slots. After the updated game build starts, login checks the player's paid rank and issues each missing reward once. Spending or placing an existing reward does not make its slot eligible again.
+
+To sell Crown packs to every signed in player, set `TEBEX_PUBLIC_CROWN_SALES=true` on the website service. It needs `TEBEX_PRIVATE_KEY` and a connected game bridge, and it opens only Crown packs: ranks follow their own switch below. Each pack also needs its `Products/` file on the game server, or the website refuses that pack with "Delivery for this package is not ready yet."
 
 For public rank sales, set `TEBEX_PUBLIC_RANK_SALES=true` on the website service. During alpha this switch opens only the Founder package. Other ranks, upgrades, subscriptions and Crowns stay closed even when older checkout switches are enabled. The game bridge must report beta reset support and the matching product revision before the website will start or resume a public rank checkout. The Crown checkout switches can stay at their current values. Stage the updated game jar for the planned restart and verify the public rank cards after both services are updated.
 

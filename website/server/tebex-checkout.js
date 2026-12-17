@@ -35,6 +35,9 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
  const connected=()=>Boolean(headless.configured&&!cfg.fixtures&&cfg.clientId&&cfg.clientSecret&&cfg.bridgeUrl&&cfg.bridgeToken);
  const enabled=()=>!cfg.founderOnly&&cfg.tebexCheckoutEnabled&&connected();
  const publicRanks=()=>cfg.publicRankSales&&Boolean(cfg.tebexPrivateKey)&&connected();
+ // Public Crown sales open the Crown packs to every signed in player, separately from the older admin only switches.
+ const publicCrowns=()=>Boolean(cfg.publicCrownSales&&cfg.tebexPrivateKey)&&connected();
+ const crownsOpen=req=>publicCrowns()||enabled()&&(!cfg.tebexAdminOnly||Boolean(req.session.user?.admin));
  let listing,expires=0,inflight;
  async function catalog(){
   if(!headless.configured)return [];
@@ -47,7 +50,7 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
   const offers=(await Promise.all(packages.map(async p=>{const listing=live.find(l=>l.id===p.id&&l.type==='single'&&!l.requiresOptions);if(!listing)return null;
    const offer={...p,name:listing.name,price:listing.price,currency:listing.currency};const window=await sale(p);if(window)offer.sale=window;return offer;})))
    .filter(p=>p&&Number.isFinite(p.price)&&p.price>=0&&/^[A-Z]{3}$/.test(p.currency));
-  res.set('Cache-Control','no-store').json({offers,checkoutEnabled:enabled()&&(!cfg.tebexAdminOnly||Boolean(req.session.user?.admin)),configured:headless.configured});
+  res.set('Cache-Control','no-store').json({offers,checkoutEnabled:crownsOpen(req),configured:headless.configured});
  }));
  app.get('/api/store/ranks',route(async(req,res)=>{
   const [live,account,deliveryStatus]=await Promise.all([
@@ -69,7 +72,7 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
   try{const result=await bridge.getCrownProducts();gameOffers=result.products||[];bridgeReady=result.source==='game';}catch{}
   let rankOffers=[];try{const result=await bridge.getRankProducts();rankOffers=result.source==='game'?result.products||[]:[];}catch{}
   const rankOf=id=>ranks.find(r=>r.id===id);
-  res.set('Cache-Control','no-store').json({configured:headless.configured,checkoutEnabled:enabled(),adminOnly:Boolean(cfg.tebexAdminOnly),bridgeReady,
+  res.set('Cache-Control','no-store').json({configured:headless.configured,checkoutEnabled:enabled(),publicCrownSales:publicCrowns(),adminOnly:Boolean(cfg.tebexAdminOnly),bridgeReady,
    signInReady:Boolean(cfg.clientId&&cfg.clientSecret),packages:live.map(p=>({...p,crowns:packages.find(m=>m.id===p.id)?.crowns||null,
     rank:rankOf(p.id)?{rank:rankOf(p.id).rank,from:rankOf(p.id).from}:null,
     deliveryMapped:rankOf(p.id)?rankOffers.some(o=>o.id===p.id&&o.revision===rankOf(p.id).revision&&o.rank===rankOf(p.id).rank&&o.from===rankOf(p.id).from)
@@ -78,10 +81,11 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
  function rankMatches(p,m){return p.id===m.id&&p.revision===m.revision&&p.rank===m.rank&&p.from===m.from;}
  async function guard(req,id){
   const mapping=ranks.find(r=>r.id===id);
-  if(cfg.founderOnly&&mapping?.rank!=='founder')throw new HttpError(503,'This package is coming soon.');
-  const publicRank=publicRanks()&&Boolean(mapping);
-  if((!publicRank&&!enabled())||req.session.user.fixture)throw new HttpError(503,'Crown purchases are not open yet.');
-  if(!publicRank&&cfg.tebexAdminOnly&&!req.session.user.admin)throw new HttpError(403,'Crown purchases are not open yet.');
+  const publicCrown=!mapping&&packages.some(p=>p.id===id)&&publicCrowns();
+  if(cfg.founderOnly&&mapping?.rank!=='founder'&&!publicCrown)throw new HttpError(503,'This package is coming soon.');
+  const publicRank=publicRanks()&&Boolean(mapping),open=publicRank||publicCrown;
+  if((!open&&!enabled())||req.session.user.fixture)throw new HttpError(503,'Crown purchases are not open yet.');
+  if(!open&&cfg.tebexAdminOnly&&!req.session.user.admin)throw new HttpError(403,'Crown purchases are not open yet.');
   if(!UUID.test(req.session.user.uuid)||!req.session.user.name)throw new HttpError(401,'Sign in with Hytale again.');
   if(busy.has(req.sessionID)||busy.size>=32)throw new HttpError(429,'Your checkout is being prepared. Please wait.');
  }

@@ -262,3 +262,24 @@ test('provider diagnostics bound error bodies and text while hiding non JSON res
  await assert.rejects(client.get(pending.ident));
  assert.equal(JSON.parse(warnings.mock.calls.at(-1).arguments[1]).detail.length,500);
 });
+
+test('public Crown sales let any signed in player buy a pack while ranks stay Founder only',async t=>{
+ const {state,request}=await harness(t,{founderOnly:true,publicCrownSales:true,tebexPrivateKey:'private',tebexCheckoutEnabled:false,tebexAdminOnly:true});
+ state.user={...user,admin:false};
+ const store=await (await request('/api/store')).json();
+ assert.equal(store.checkoutEnabled,true);
+ const response=await request('/api/store/checkout',{packageId:mapping.id});
+ assert.equal(response.status,200);assert.equal((await response.json()).status,'ready');
+});
+test('without the public Crown switch a player cannot buy Crowns during the Founder only period',async t=>{
+ const {state,request}=await harness(t,{founderOnly:true,tebexPrivateKey:'private',tebexCheckoutEnabled:true,tebexAdminOnly:false});
+ state.user={...user,admin:false};
+ assert.equal((await (await request('/api/store')).json()).checkoutEnabled,false);
+ assert.equal((await request('/api/store/checkout',{packageId:mapping.id})).status,503);
+});
+test('public Crown sales stay closed without the private Tebex key',async t=>{
+ const {state,request}=await harness(t,{founderOnly:true,publicCrownSales:true,tebexCheckoutEnabled:false});
+ state.user={...user,admin:false};
+ assert.equal((await (await request('/api/store')).json()).checkoutEnabled,false);
+ assert.equal((await request('/api/store/checkout',{packageId:mapping.id})).status,503);
+});

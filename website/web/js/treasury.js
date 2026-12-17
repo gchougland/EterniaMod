@@ -101,7 +101,7 @@ export async function treasury(view,state){
   // Seasonal packages sell only while their season runs; the server refuses them outside it too.
   const tag=saleBadge(pack.sale),closed=pack.sale&&!pack.sale.purchasable;
   if(tag){const badge=el('span',tag.text,'sale-badge '+tag.tone);badge.title=tag.title;card.append(badge);}
-  card.append(icon,el('h2',pack.name),el('div',new Intl.NumberFormat().format(pack.crowns),'number'),el('div','Crowns','eyebrow'),el('p','Spend on your next favorite in Eternia.'));
+  card.append(icon,el('h2',pack.name),el('div',new Intl.NumberFormat().format(pack.crowns),'number'),el('div','Crowns','eyebrow'),el('p',pack.bonus?'Includes '+new Intl.NumberFormat().format(pack.bonus)+' bonus Crowns.':'Spend on your next favorite in Eternia.',pack.bonus?'crown-bonus':undefined));
   if(closed)card.append(el('p',closedReason(pack.sale.season,pack.sale),'sale-note'));
   card.append(el('strong',money(pack.price,pack.currency),'crown-price'));
   if(closed){const shut=el('button',pack.sale.state==='upcoming'?'Coming soon':pack.sale.state==='ended'?'No longer sold':'Not on sale','primary');shut.disabled=true;card.append(shut);}

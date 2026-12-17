@@ -23,7 +23,7 @@ export function config(env = process.env) {
  const tebexPublicToken=env.TEBEX_PUBLIC_TOKEN||'';
  if(tebexPublicToken&&!/^[a-zA-Z0-9-]{10,160}$/.test(tebexPublicToken))throw new Error('Invalid TEBEX_PUBLIC_TOKEN format');
  const tebexPackages=JSON.parse(fs.readFileSync(path.join(root,'config/tebex-crowns.json'),'utf8'));
- if(!Array.isArray(tebexPackages)||tebexPackages.some(p=>!/^\d+$/.test(p.id)||!Number.isSafeInteger(p.crowns)||p.crowns<=0||!Number.isSafeInteger(p.revision)||p.revision<1||p.season!==undefined&&!/^eternia:[a-z0-9][a-z0-9_-]{0,95}$/.test(p.season))||new Set(tebexPackages.map(p=>p.id)).size!==tebexPackages.length)throw new Error('Invalid Crown package configuration');
+ if(!Array.isArray(tebexPackages)||tebexPackages.some(p=>!/^\d+$/.test(p.id)||!Number.isSafeInteger(p.crowns)||p.crowns<=0||!Number.isSafeInteger(p.revision)||p.revision<1||p.bonus!==undefined&&(!Number.isSafeInteger(p.bonus)||p.bonus<0||p.bonus>=p.crowns)||p.season!==undefined&&!/^eternia:[a-z0-9][a-z0-9_-]{0,95}$/.test(p.season))||new Set(tebexPackages.map(p=>p.id)).size!==tebexPackages.length)throw new Error('Invalid Crown package configuration');
  // Rank packages: one per full price rank (from "none") and one per pay the difference upgrade (from the rank below).
  const tebexRanks=JSON.parse(fs.readFileSync(path.join(root,'config/tebex-ranks.json'),'utf8'));
  if(!validRankPackages(tebexRanks)||tebexRanks.some(r=>tebexPackages.some(p=>p.id===r.id)))throw new Error('Invalid rank package configuration');
@@ -33,7 +33,7 @@ export function config(env = process.env) {
  issuer,clientId:env.HYTALE_OIDC_CLIENT_ID || '',clientSecret:env.HYTALE_OIDC_CLIENT_SECRET || '',
  redirectUri,
  admins:new Set((env.ADMIN_HYTALE_UUIDS || '').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean)),adminNames:new Set((env.ADMIN_HYTALE_USERNAMES || '').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean)),bridgeUrl,bridgeToken:env.GAME_BRIDGE_TOKEN || '',
- tebexPublicToken,tebexPrivateKey:env.TEBEX_PRIVATE_KEY||'',founderOnly:true,publicRankSales:env.TEBEX_PUBLIC_RANK_SALES==='true',tebexCheckoutEnabled:env.TEBEX_CHECKOUT_ENABLED==='true',tebexAdminOnly:env.TEBEX_CHECKOUT_ADMIN_ONLY!=='false',tebexPackages,tebexRanks,
+ tebexPublicToken,tebexPrivateKey:env.TEBEX_PRIVATE_KEY||'',founderOnly:true,publicRankSales:env.TEBEX_PUBLIC_RANK_SALES==='true',publicCrownSales:env.TEBEX_PUBLIC_CROWN_SALES==='true',tebexCheckoutEnabled:env.TEBEX_CHECKOUT_ENABLED==='true',tebexAdminOnly:env.TEBEX_CHECKOUT_ADMIN_ONLY!=='false',tebexPackages,tebexRanks,
  fixturePlayersOnline:Number.isSafeInteger(Number(env.FIXTURE_PLAYERS_ONLINE))&&env.FIXTURE_PLAYERS_ONLINE!==''?Number(env.FIXTURE_PLAYERS_ONLINE):42};
 }
 
