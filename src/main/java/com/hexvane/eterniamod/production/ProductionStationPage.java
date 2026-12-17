@@ -233,7 +233,9 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         int nextAt = ProductionMath.nextMilestone(r, s.level), prev = ProductionMath.previousMilestone(r, s.level);
         c.set("#NextGoodItem.ItemId", p.good(Math.min(tier + 1, p.goods().size())).item());
         if (nextAt > 0) {
-            c.set("#MilestoneText.TextSpans", Message.raw("Level " + nextAt + ": " + (tier < p.goods().size() ? p.good(tier + 1).name() + " unlocks and output doubles" : "output doubles")));
+            String next = tier < p.goods().size() ? p.good(tier + 1).name() + " unlocks and output doubles"
+                : tier >= Math.max(r.tiers(), p.goods().size()) ? ProductionMath.goodName(r, p, tier + 1) + " and output doubles" : "output doubles";
+            c.set("#MilestoneText.TextSpans", Message.raw("Level " + nextAt + ": " + next));
             c.setObject("#MilestoneFill.Anchor", UiAnchors.size((int) Math.round(BAR * Math.clamp((s.level - prev) / (double) (nextAt - prev), 0, 1)), 12));
         } else {
             c.set("#MilestoneText.TextSpans", Message.raw("Every milestone reached"));
@@ -475,7 +477,8 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         int tier;
         synchronized (station) { tier = ProductionMath.tier(runtime.rules, station.row.progress.level); }
         ProductionActions.sound(playerRef, "SFX_Discovery_Z1_Medium");
-        ProductionHud.banner(playerRef, p.station().toUpperCase() + " REACHED TIER " + tier, tier <= p.goods().size() ? p.good(tier).name() + " unlocked. Output doubled" : "Output doubled", 5);
+        ProductionHud.banner(playerRef, p.station().toUpperCase() + " REACHED TIER " + tier, tier <= p.goods().size() ? p.good(tier).name() + " unlocked. Output doubled"
+            : tier > Math.max(runtime.rules.tiers(), p.goods().size()) ? ProductionMath.goodName(runtime.rules, p, tier) + ". Output doubled" : "Output doubled", 5);
     }
 
     @Override

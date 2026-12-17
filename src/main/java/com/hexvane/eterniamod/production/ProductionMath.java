@@ -37,24 +37,50 @@ public final class ProductionMath {
 
     // ---- levels and tiers ----
 
+    /** Past the last listed milestone (200), another comes every this many levels, each doubling output again. */
+    public static final int EXTRA_MILESTONE_EVERY = 50;
+
+    /** Milestones reached past the last listed one. Each makes the top good one grade better: "Adamantite +2". */
+    public static int extraMilestones(ProductionRules r, int level) {
+        int[] listed = r.milestones();
+        int last = listed[listed.length - 1];
+        return level < last ? 0 : (level - last) / EXTRA_MILESTONE_EVERY;
+    }
+
     public static int milestonesPassed(ProductionRules r, int level) {
         int n = 0;
         for (int m : r.milestones()) if (level >= m) n++;
-        return n;
+        return n + extraMilestones(r, level);
     }
 
+    /**
+     * The station's tier: one more for each milestone, with no top. Goods, looks and prices of goods stop at the last
+     * listed tier ({@link ProductionRules#tiers}); past it only output and grades grow.
+     */
     public static int tier(ProductionRules r, int level) { return 1 + milestonesPassed(r, level); }
 
-    /** The next milestone level above {@code level}, or 0 past the last one. */
+    /** The tier that picks goods and looks: never past the last listed tier. */
+    public static int goodsTier(ProductionRules r, int level) { return Math.min(tier(r, level), r.tiers()); }
+
+    /** The next milestone level above {@code level}. There is always one. */
     public static int nextMilestone(ProductionRules r, int level) {
         for (int m : r.milestones()) if (level < m) return m;
-        return 0;
+        int[] listed = r.milestones();
+        return listed[listed.length - 1] + (extraMilestones(r, level) + 1) * EXTRA_MILESTONE_EVERY;
     }
 
     public static int previousMilestone(ProductionRules r, int level) {
         int at = 1;
         for (int m : r.milestones()) if (level >= m) at = m;
-        return at;
+        int extra = extraMilestones(r, level);
+        return extra > 0 ? at + extra * EXTRA_MILESTONE_EVERY : at;
+    }
+
+    /** A good's name with its grade past level 200: "Adamantite", then "Adamantite +1" at 250 and so on. */
+    public static String goodName(ProductionRules r, Profession p, int tier) {
+        String name = p.good(tier).name();
+        int grade = tier - Math.max(r.tiers(), p.goods().size());
+        return grade > 0 ? name + " +" + grade : name;
     }
 
     /** Goods to go from {@code level} to the next. */
@@ -108,7 +134,8 @@ public final class ProductionMath {
 
     /** Talent choices owed: one per milestone ever reached, less the cards already held. */
     public static int talentPicksOwed(ProductionRules r, StationProgress s) {
-        return Math.max(0, milestonesPassed(r, s.peakLevel) - s.talents.size());
+        // Cards are dealt at the listed milestones only; those past level 200 deal none.
+        return Math.max(0, Math.min(milestonesPassed(r, s.peakLevel), r.milestones().length) - s.talents.size());
     }
 
     public static double toolCost(ProductionRules r, int rank) { return r.toolCostBase() * Math.pow(r.toolCostGrowth(), rank); }
@@ -128,7 +155,7 @@ public final class ProductionMath {
     /** Sale value of a load. Farms grow the current crop; mines split the load across unlocked ores. */
     public static double perCycle(ProductionRules r, StationProgress s, Mods m) {
         double base = s.level * Math.pow(2, milestonesPassed(r, s.level)) * m.output;
-        if (!"miner".equals(s.profession)) return base * tier(r, s.level);
+        if (!"miner".equals(s.profession)) return base * goodsTier(r, s.level);
         int ores = openOres(r, s);
         double total = 0;
         for (int i = 0; i < ores; i++) total += oreWeight(s, i);

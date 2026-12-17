@@ -278,7 +278,7 @@ public final class IdleMath {
         s.lifetime += amount;
         s.bestHaul = Math.max(s.bestHaul, amount);
         return new Haul(amount, base, fill, cart, streak, doubled, finds,
-            ProductionMath.pieces(base + amount, ProductionMath.tier(r, s.level)), record);
+            ProductionMath.pieces(base + amount, ProductionMath.goodsTier(r, s.level)), record);
     }
 
     // ---- old rows ----

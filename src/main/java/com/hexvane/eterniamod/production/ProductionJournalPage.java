@@ -184,7 +184,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
                 c.set(row + " #SjItem.ItemId", p.good(tier).item());
                 c.set(row + " #SjName.TextSpans", Message.raw(p.station()));
                 c.set(row + " #SjRate.TextSpans", Message.raw(ProductionMath.format(perMinute) + " " + p.unit() + " each minute"));
-                c.set(row + " #SjSub.TextSpans", Message.raw("Level " + s.level + "  ·  " + p.doing() + " " + p.good(tier).name()
+                c.set(row + " #SjSub.TextSpans", Message.raw("Level " + s.level + "  ·  " + p.doing() + " " + ProductionMath.goodName(r, p, tier)
                     + (s.renown > 0 ? "  ·  " + s.renown + " Renown" : "")));
                 c.setObject(row + " #SjFill.Anchor", UiAnchors.size((int) Math.round(BAR * fill), 18));
                 c.set(row + " #SjStock.TextSpans", Message.raw(ProductionMath.format(s.bucket) + " waiting for a bonus. Full bucket at " + ProductionMath.format(cap)
