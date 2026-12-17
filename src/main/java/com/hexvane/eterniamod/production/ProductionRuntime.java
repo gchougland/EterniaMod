@@ -74,6 +74,7 @@ public final class ProductionRuntime implements AutoCloseable {
     private final ScheduledExecutorService accessWorker = Executors.newSingleThreadScheduledExecutor(
         Thread.ofPlatform().daemon(true).name("eternia-station-access").factory());
     private final Set<Station> queuedStations = ConcurrentHashMap.newKeySet();
+    private final Object spyLock = new Object();
     private final Set<PlotState> queuedPlots = ConcurrentHashMap.newKeySet();
 
     boolean running() {
@@ -534,6 +535,12 @@ public final class ProductionRuntime implements AutoCloseable {
      * worker. Returns null when it worked, or the reason it did not.
      */
     String spy(UUID spy, String spyName, Station target) {
+        // Checking the limits and spending a spy is one step, so two visits landing together count once. Only spying
+        // takes this lock, and nothing holds a station, plot or owner lock while waiting for it.
+        synchronized (spyLock) { return spyOnce(spy, spyName, target); }
+    }
+
+    private String spyOnce(UUID spy, String spyName, Station target) {
         var quote = spyQuote(spy, target);
         if (quote.refusal() != null) return quote.refusal();
         long now = System.currentTimeMillis(), today = IdleMath.day(now);
