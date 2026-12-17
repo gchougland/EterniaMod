@@ -19,6 +19,7 @@
 - Goblin breaches no longer appear in housing worlds or the Hub. They stay in adventure worlds.
 - Beds and other decorations bigger than one block can no longer be placed partly inside a wall.
 - Grass and flowers no longer poke up through the floor inside a house you place.
+- Crowns can now be bought on the website in five packs, with bonus Crowns on the larger ones.
 - Closing and reopening the claim map while your home is being set down no longer shows an error saying it could not be set down.
 
 ## [1.2.6] - 12/10/2026

@@ -191,7 +191,7 @@ test('catalog uses provider prices, admin shows IDs, default and local modes can
  const catalog=await (await request('/api/store')).json();assert.equal(catalog.checkoutEnabled,false);assert.equal(catalog.offers[0].price,5);assert.equal(catalog.offers[0].crowns,500);
  const admin=await (await request('/api/admin/commerce')).json();assert.equal(admin.packages[0].id,mapping.id);assert.equal(admin.packages[0].deliveryMapped,true);
  assert.equal((await request('/api/store/checkout',{packageId:mapping.id})).status,503);assert.equal(state.creates,0);
- const cfg=config({LOCAL_FIXTURES:'true'});assert.equal(cfg.tebexCheckoutEnabled,false);assert.deepEqual(cfg.tebexPackages.map(p=>p.crowns),[500,1100,2300,6000]);
+ const cfg=config({LOCAL_FIXTURES:'true'});assert.equal(cfg.tebexCheckoutEnabled,false);assert.deepEqual(cfg.tebexPackages.map(p=>p.crowns),[500,1575,2688,5500,11250]);assert.deepEqual(cfg.tebexPackages.map(p=>p.bonus??0),[0,75,188,500,1250]);
  assert.equal(cfg.tebexAdminOnly,true);
 });
 test('provider testing can be restricted to current administrators',async t=>{

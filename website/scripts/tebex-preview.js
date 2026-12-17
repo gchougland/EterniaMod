@@ -15,7 +15,7 @@ try{
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
  const page=await browser.newPage({viewport:{width:1440,height:1050}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- const offers=cfg.tebexPackages.map((p,i)=>({...p,price:[5,10,20,50][i],currency:'USD'}));
+ const offers=cfg.tebexPackages.map((p,i)=>({...p,price:[5,15,25,50,100][i],currency:'USD'}));
  const account={uuid:'11111111-1111-4111-8111-111111111111',name:'Local Explorer',admin:true};
  await page.route('**/api/me',r=>r.fulfill({json:{user:account,csrf:'preview',fixtures:false,authConfigured:true}}));
  await page.route('**/api/account',r=>r.fulfill({json:{crowns:{available:1100,owed:0}}}));
