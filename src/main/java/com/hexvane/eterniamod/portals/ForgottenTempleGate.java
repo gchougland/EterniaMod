@@ -1,7 +1,6 @@
 package com.hexvane.eterniamod.portals;
 
 import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
-import com.hypixel.hytale.builtin.gameflags.GameFlagsResource;
 import com.hypixel.hytale.builtin.instances.config.InstanceWorldConfig;
 import com.hypixel.hytale.builtin.triggervolumes.TriggerVolumesPlugin;
 import com.hypixel.hytale.builtin.triggervolumes.effect.SignalTag;
@@ -12,7 +11,7 @@ import com.hypixel.hytale.component.system.DelayedSystem;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.List;
 
-/** Reconcile the saved campaign flag with the gate after a missed repair signal or instance reload. */
+/** Reconcile the temple host's power step with the gate after a missed repair signal or instance reload. */
 public final class ForgottenTempleGate extends DelayedSystem<EntityStore> {
     // The vanilla gate volume places its fence one block below its origin.
     private static final String GATE_VOLUME = "50b2f1ad-bc5f-408a-9f38-12c5caee08b3";
@@ -24,7 +23,7 @@ public final class ForgottenTempleGate extends DelayedSystem<EntityStore> {
         var world = store.getExternalData().getWorld();
         var config = InstanceWorldConfig.get(world.getWorldConfig());
         if (config == null || !"Forgotten_Temple_Goblins".equals(config.getInstanceName())) return;
-        if (GameFlagsResource.get().getLevel("goblin_lab_power") < 1) return;
+        if (com.hexvane.eterniamod.goblins.GoblinCampaign.level(world, com.hexvane.eterniamod.goblins.GoblinProgress.POWER) < 1) return;
         var manager = store.getResource(TriggerVolumesPlugin.get().getManagerResourceType());
         var gate = manager.getVolume(GATE_VOLUME);
         if (gate == null || !gate.isEnabled()) return;
