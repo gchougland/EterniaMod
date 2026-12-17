@@ -260,8 +260,14 @@ public final class NativeClaimCoordinator {
         if(!claimsInFlight.tryStart(actor,packedOperation))
             return CompletableFuture.completedFuture(HexCommitResult.failed(HexPlotText.plots("claim.stillWorking",
                 "Your land is still being set up. It will be ready in a moment."),null));
-        return claimCellsOnce(player,world,cells,kind,packedOperation,maxCrowns)
-            .whenComplete((done,failure)->claimsInFlight.finish(actor,packedOperation));
+        try {
+            return claimCellsOnce(player,world,cells,kind,packedOperation,maxCrowns)
+                .whenComplete((done,failure)->claimsInFlight.finish(actor,packedOperation));
+        } catch (RuntimeException | Error failure) {
+            // A claim that never started must not leave the player marked as busy until a restart.
+            claimsInFlight.finish(actor,packedOperation);
+            throw failure;
+        }
     }
 
     private final ClaimsInFlight claimsInFlight=new ClaimsInFlight();

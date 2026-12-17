@@ -270,7 +270,8 @@ public final class NativeSmoke {
                 || "restore-save-failure".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "restore-changed-custody".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "restore-busy-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"))
-                || "restore-twice".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                || "restore-twice".equals(System.getenv("ETERNIA_NATIVE_CASE"))
+                || "restore-two-homes".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 NativeHexSmoke.run(plugin);
                 return;
             }

@@ -228,6 +228,10 @@ final class NativeHexSmoke {
             plugin.getLogger().atInfo().log("ETERNIA_AUTOMATIC_PACK_PASS");
             return;
         }
+        if ("restore-two-homes".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            restoreBesideOwnHome(plugin, world, move);
+            return;
+        }
         if ("pack-world".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
             var services = plugin.getServices();
             var owner = Owner.player(MIRA);
@@ -909,5 +913,72 @@ final class NativeHexSmoke {
         for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) for (int y = 1; y <= 8; y++)
             if (ChunkSectionBlockUtil.blockId(world, anchor.x + x, anchor.y + y - 1, anchor.z + z) != 0) count++;
         return count;
+    }
+
+    /**
+     * Rapid's account: a second home of the same owner, a manor with two production hexagons, both packed by the
+     * administrator command, the small home set down again, then the manor offered beside it. Every spot the map offers
+     * must pass the claim's own check and set down.
+     */
+    private static void restoreBesideOwnHome(EterniaModPlugin plugin, World world, ReturnMove move) throws Exception {
+        var services = plugin.getServices();
+        var owner = Owner.player(MIRA);
+        var lattice = HexFixtures.lattice();
+        var manorCells = PropWork.world(world, () -> HexFixtures.cells(plugin, world, move.plot()));
+        var runtime = com.hexvane.eterniamod.production.ProductionRuntime.get();
+        var cells = manorCells.cells();
+        var state = runtime.plot(move.plot());
+        synchronized (state) { state.plot().roles = manorCells.text() + "|" + cells.get(0) + "|" + cells.get(1) + ";" + cells.get(2); }
+        // The second home: one hexagon on the road, two hexagons east of the manor.
+        var smallCell = PropWork.world(world, () -> {
+            var view = com.hexvane.eterniamod.hexplots.HexLand.view(plugin, world).orElseThrow();
+            for (int d = 2; d <= 4; d++)
+                for (HexCoord c : HexCoord.disk(cells.getFirst(), d))
+                    if (cells.stream().allMatch(m -> m.distance(c) >= 2) && view.isFrontage(c) && view.isFree(c)) return c;
+            throw new AssertionError("No free road hexagon near the manor");
+        });
+        plugin.getLogger().atInfo().log("ETERNIA_TWO_HOMES manor %s, second home %s", manorCells.text(), smallCell);
+        NativeClaimCoordinator.loadGroundFor(world, lattice.bounds(HexCoord.disk(smallCell, 4))).join();
+        var small = PropWork.world(world, () -> HexFixtures.claim(plugin, world, MIRA, List.of(smallCell), HousingRules.Scope.PUBLIC, 0));
+        var commands = com.hypixel.hytale.server.core.command.system.CommandManager.get();
+        commands.handleCommand(com.hypixel.hytale.server.core.console.ConsoleSender.INSTANCE, "e admin packplots " + WORLD + " confirm").join();
+        var manorSlot = services.housing().slot(move.plot()).orElseThrow();
+        var smallSlot = services.housing().slot(small).orElseThrow();
+        if (manorSlot.state() != HousingService.State.PACKED || smallSlot.state() != HousingService.State.PACKED)
+            throw new AssertionError("Both homes should be packed");
+        var relocation = plugin.getRelocation();
+        var smallCells = PlotCells.of(lattice, List.of(smallCell));
+        var smallPrepared = relocation.prepareRestore(smallSlot.operationId(), world, smallCells, 0);
+        relocation.commitPrepared(world, smallPrepared, ready -> {
+            var reserve = relocation.applyRestoreCells(world, MIRA, owner, smallSlot.operationId(), smallCells, 0, HousingRules.Scope.PUBLIC, ready, null);
+            return () -> { reserve.get().run(); return null; };
+        });
+        int x = (int) lattice.centerX(smallCell), z = (int) lattice.centerZ(smallCell);
+        var offered = PropWork.world(world, () -> relocation.restoreDestinations(world, owner, MIRA, HousingRules.Scope.PUBLIC, x, z, 3, 40));
+        if (offered.isEmpty()) throw new AssertionError("The map offered no spot for the manor");
+        var refused = new ArrayList<String>();
+        for (var spot : offered) {
+            var verdict = PropWork.world(world, () -> com.hexvane.eterniamod.housing.HexClaimCheck.validate(plugin, world, MIRA, spot.cells(), HousingRules.Scope.PUBLIC, false));
+            if (!verdict.valid()) refused.add(spot.text() + " -> " + verdict.reason() + ": " + verdict.message());
+        }
+        plugin.getLogger().atInfo().log("ETERNIA_TWO_HOMES offered=%d refusedByClaim=%d %s", offered.size(), refused.size(), refused);
+        var beside = offered.stream().filter(spot -> spot.cells().stream().anyMatch(c -> c.neighbors().contains(smallCell))).findFirst().orElse(offered.getFirst());
+        NativeClaimCoordinator.loadGroundFor(world, beside.bounds()).join();
+        String outcome;
+        try {
+            var prepared = relocation.prepareRestore(manorSlot.operationId(), world, beside, 0);
+            relocation.commitPrepared(world, prepared, ready -> {
+                var reserve = relocation.applyRestoreCells(world, MIRA, owner, manorSlot.operationId(), beside, 0, HousingRules.Scope.PUBLIC, ready, null);
+                return () -> { reserve.get().run(); return null; };
+            });
+            outcome = "set down";
+        } catch (RuntimeException failure) {
+            var cause = failure instanceof java.util.concurrent.CompletionException && failure.getCause() != null ? failure.getCause() : failure;
+            outcome = cause.getClass().getSimpleName() + ": " + cause.getMessage();
+            plugin.getLogger().atWarning().withCause(failure).log("ETERNIA_TWO_HOMES manor failed");
+        }
+        plugin.getLogger().atInfo().log("ETERNIA_TWO_HOMES manor beside the small home at %s: %s", beside.text(), outcome);
+        if (!refused.isEmpty() || !outcome.equals("set down")) throw new AssertionError("Manor could not be set down beside the second home");
+        plugin.getLogger().atInfo().log("ETERNIA_TWO_HOMES_PASS");
     }
 }
