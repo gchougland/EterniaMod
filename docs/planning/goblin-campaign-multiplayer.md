@@ -166,3 +166,29 @@ joining a host who is ahead, a party breaking up mid run, a slow database, and a
 3. **Guilds** hold no goblin progress. The "join members' dungeons" permission stays a later option.
 4. **Temple cap:** 8 open temples at once for launch.
 5. **Prelude breaches:** everyone keeps meeting them to start. The personal prelude director stays a later option.
+
+## Build status (2026-12-17)
+
+Steps 1 to 6 of the build order are built. Step 7 (guild permission, prelude director) stays a later option.
+
+- **Ledger:** `goblins/GoblinProgress`, `domain/GoblinLedgerService` (namespace `goblin_ledger`), in memory through
+  `GoblinLedgers`; credits commit in order on a storage worker that drains at shutdown. Admin:
+  `/e admin goblins show|set|reset <player>` and `/e admin goblins clearserver` for the old shared steps.
+- **Lab:** the page ids `AugmentUpgrade` and `GoblinLabConsole` are registered again with `TempleUpgradePage` and
+  `TempleConsolePage`; the bench tier listener and vanilla's restore system are replaced (`TempleRestoreSystem`).
+  The generator, the temple resync and `Template_Goblin_Scientist` are asset overrides using
+  `EterniaGoblinFlagCondition`, `EterniaSetGoblinFlag` and the `EterniaGameFlag` sensor. The generator no longer starts
+  the server wide "first breach" event. Checks wait while a host's progress is still loading.
+- **Temples:** `Forgotten_Temple_Portal_Enter` runs `EterniaTempleEntry`. Copies are named `eternia-temple-<host>`,
+  keyed by that name, at most 8 open or opening; party members share the leader's (or any member's) open copy.
+- **Breaches:** the perpetual event starts with the first adventure world. Adventure worlds cannot hold housing, so
+  breaches never land on claims.
+- **Key portals:** vanilla's `Portal` interaction id is registered again with `OwnedPortalEntry`: the first player
+  through owns it, only their party follows, and their own console level adds the breach time.
+- **Boss credit:** everyone in an instance with a return point gets the kill; elsewhere the 64 block range stays.
+
+Verified: unit tests; native case `goblin-temples` (two copies with their own keys, party credit, no shared flags,
+reopened copy restores its host's generator, every portal asset owned); default native smoke; three headless players
+on a local server (a party sharing one temple, a player alone in another). Not yet seen in the client: the repair and
+console screens inside a copy, a real breach portal with a key, the scientist's lines, and a Gobliterator kill.
+
