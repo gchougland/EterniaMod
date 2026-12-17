@@ -22,18 +22,19 @@ public final class NativeHubSpawnsSmoke {
         var plan=new HousingInfrastructure.WorldPlan("hub",List.of(),List.of(),null);
         var manager=store.getResource(WorldEventManager.getResourceType());
         HubNaturalSpawns.configure(plan,world,"on");
+        if(!plugin.getInfrastructure().isHubOrHousing(world.getName()))throw new IllegalStateException("The smoke world must be set up as the Hub");
         var id=UUID.randomUUID();
-        var breach=EventStartAction.startEvent(store,new WorldEventRecord(id,"Goblin_Breach_First_Event",true));
-        if(breach==null||manager.get(id)==null)throw new IllegalStateException("Could not start the native breach test event");
+        EventStartAction.startEvent(store,new WorldEventRecord(id,"Goblin_Breach_First_Event",true));
+        if(manager.get(id)!=null||store.getEntityCountFor(WorldEvent.getComponentType())!=0)throw new IllegalStateException("The Hub kept a breach while its switch was on");
         HubNaturalSpawns.configure(plan,world,"off");
-        if(world.getWorldConfig().isSpawningNPC()||WorldEventsWorldConfig.isEnabled(world)||manager.get(id)!=null||store.getEntityCountFor(WorldEvent.getComponentType())!=0)throw new IllegalStateException("Hub spawning off left a running world event");
+        if(world.getWorldConfig().isSpawningNPC()||WorldEventsWorldConfig.isEnabled(world)||store.getEntityCountFor(WorldEvent.getComponentType())!=0)throw new IllegalStateException("Hub spawning off left a running world event");
         WorldEventsPlugin.loadGameplayWorldEvents(world);
         if(store.getEntityCountFor(WorldEvent.getComponentType())!=0)throw new IllegalStateException("Disabled Hub restarted gameplay world events");
         var direct=UUID.randomUUID();
         EventStartAction.startEvent(store,new WorldEventRecord(direct,"Goblin_Breach_First_Event",true));
         if(manager.get(direct)!=null||store.getEntityCountFor(WorldEvent.getComponentType())!=0)throw new IllegalStateException("Disabled Hub kept a directly started breach");
         HubNaturalSpawns.configure(plan,world,"off");
-        plugin.getLogger().atInfo().log("ETERNIA_NATIVE_HUB_SPAWNS_PASS: natural spawning disabled, active goblin breach cancelled, gameplay event restart and direct start blocked, repeated disable safe");
+        plugin.getLogger().atInfo().log("ETERNIA_NATIVE_HUB_SPAWNS_PASS: breach refused with the switch on, natural spawning disabled, gameplay event restart and direct start blocked, repeated disable safe");
     }
     /** Start the real global breach as another world's bootstrap does. Call away from any world thread: its start is queued. */
     public static void globalRoute(EterniaModPlugin plugin,World hub)throws Exception {

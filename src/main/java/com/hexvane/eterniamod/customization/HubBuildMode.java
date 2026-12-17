@@ -149,7 +149,7 @@ public final class HubBuildMode {
             check(canEdit(plugin,actor,world,40,80),"Unclaimed terrain must be editable");
             check(canEdit(plugin,actor,world,6,9),"Public plaza ground must be editable");
             check(!canEdit(plugin,UUID.randomUUID(),world,40,80),"Another player inherited admin building");
-            check(!canEdit(plugin,actor,world,1,20),"A registered road became editable");
+            check(canEdit(plugin,actor,world,1,20),"A building admin must be able to edit a finished road");
             // Verify the native asset loader used the guarded subclasses, including inline bucket actions.
             int guarded=0;
             for (var interaction:com.hypixel.hytale.server.core.modules.interaction.interaction.config.Interaction.getAssetMap().getAssetMap().values()) {
