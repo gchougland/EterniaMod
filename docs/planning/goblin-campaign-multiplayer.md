@@ -55,11 +55,16 @@ per player check in front of it. The goblin campaign uses the same idea.
 - To keep the server healthy: a cap on open temple copies (start with 8). Past the cap, the portal says the temple is
   busy and to try again shortly.
 
-**Credit for repairs.** When a repair is made in a copy, every party member standing in that copy **for whom it is the
-next step** gets it in their own ledger, whoever paid the materials. A party at the same point in the story moves
-forward together. A guest who is behind gains nothing they skipped, so no ledger ever holds a step without the ones
-before it, and their own temple still waits with the steps they have not done. A player who already had the step loses
-nothing.
+**Credit for repairs.** When a repair is made in a copy, **every member of the host's party** gets it in their own
+ledger **if it is their next step**, whoever paid the materials and wherever they are: in the temple, elsewhere in the
+world, or offline. A party at the same point in the story moves forward together. A member who is behind gains
+nothing they skipped, so no ledger ever holds a step without the ones before it, and their own temple still waits with
+the steps they have not done. A player who already had the step loses nothing.
+
+- Party membership is read at the moment of the repair. Offline members' ledgers are written on the worker like
+  anyone else's.
+- Joining a party only to be carried gains one step per repair at most, and only the step you were already on. That is
+  the same as being invited to help, so no extra guard.
 
 ### 3. The goblin lab and its workbench
 
@@ -69,8 +74,7 @@ nothing.
 - The generator's first repair sends its message and title **only to the players in that copy**, not the whole server.
 - **Crafting at the lab workbench follows the lab you stand in.** The game decides what the bench can make from the
   repaired blocks around it, so a guest in a host's finished lab can craft what that lab unlocks. That is vanilla's
-  own rule, it needs no new hook, and the guest still had to be invited by the host. Making it follow the guest's own
-  ledger instead would need a crafting hook we have not found yet. (Open question 2.)
+  own rule, it needs no new hook, and the guest still had to be invited by the host.
 - The breach console's longer portal time follows the ledger of the player who opens the breach portal.
 
 ### 4. Goblin breaches in the open world
@@ -146,7 +150,7 @@ Each is a short spike on a test server.
 
 1. **Stop breaches in housing and the Hub.** Small, safe, fixes a live bug. Ships on its own.
 2. Personal ledger, admin command, beta reset of the server flags.
-3. Lab blocks read the host's ledger; repair credit for party members present.
+3. Lab blocks read the host's ledger; repair credit for the whole party.
 4. Temple copy per party, with the cap.
 5. Start the ongoing breaches in adventure worlds; remove breaches on claims.
 6. Portal ownership for breach portals and The Deepworks; boss credit by copy.
@@ -155,13 +159,10 @@ Each is a short spike on a test server.
 Each step is tested with two and three test players on a real server: two parties in separate temples at once, a guest
 joining a host who is ahead, a party breaking up mid run, a slow database, and a restart in the middle of a repair.
 
-## Open questions for Gibson
+## Decisions (Gibson, 2026-12-16)
 
-1. **Repair credit.** Party members present get the step if it is their next one (recommended), or only the player
-   who paid?
-2. **Crafting in a friend's lab.** The lab you stand in decides (recommended, vanilla's rule), or only your own
-   unlocks (needs a hook we have not found)?
-3. **Guilds.** Is the optional "join members' dungeons" permission wanted, or is the party enough?
-4. **Temple cap.** Is 8 open temples at once enough for launch?
-5. **Prelude breaches.** Everyone keeps meeting them (recommended to start), or only players who have not found the
-   temple?
+1. **Repair credit** goes to every member of the party for whom it is the next step, not only those in the temple.
+2. **Crafting in a friend's lab:** the lab you stand in decides, as vanilla does.
+3. **Guilds** hold no goblin progress. The "join members' dungeons" permission stays a later option.
+4. **Temple cap:** 8 open temples at once for launch.
+5. **Prelude breaches:** everyone keeps meeting them to start. The personal prelude director stays a later option.
