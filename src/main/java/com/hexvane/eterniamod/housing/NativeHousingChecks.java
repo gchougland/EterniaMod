@@ -17,6 +17,10 @@ public final class NativeHousingChecks {
     public static boolean writesCell(boolean carveAir, int blockId, int filler, int fluidId) {
         return carveAir || blockId != 0 || filler != 0 || fluidId != 0;
     }
+    /** Loose growth a house clears from inside its walls: grass blades, flowers, sticks and rubble. Never leaves or pots. */
+    public static boolean clearedUnderHouse(String blockId) {
+        return com.hexvane.eterniamod.hexplots.terraform.TerraformBlocks.isGroundCover(blockId);
+    }
     public static String heightProblem(int y, int ceiling) {
         if (y < com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y || y >= com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MAX_Y) return "outsideBuildHeight";
         return y > ceiling ? "buildingTooHigh" : null;

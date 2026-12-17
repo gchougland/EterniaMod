@@ -224,6 +224,8 @@ public final class NativePlacementTransactions {
         var before=nativeStore.save(operation+"-before.json",bounds,cells,terrain.get());
         BlockSelection desired=SelectionPrefabSerializer.deserialize(before.document());
         var blockHolders = new ArrayList<com.hypixel.hytale.component.Holder<ChunkStore>>();
+        var prefabCells = new java.util.HashSet<Long>();
+        var prefabColumns = new java.util.HashSet<Long>();
         buffer.forEach(IPrefabBuffer.iterateAllColumns(),(x,y,z,b,h,s,r,f,t,fluid,level)->{
             if(!NativeHousingChecks.writesCell(carve,b,f,fluid))return;
             var block=BlockType.getAssetMap().getAsset(b);
@@ -232,7 +234,10 @@ public final class NativePlacementTransactions {
             if(holder!=null)blockHolders.add(holder);
             desired.addBlockAtLocalPos(x-min[0],y-min[1],z-min[2],b,r,f,s,holder);
             desired.addFluidAtLocalPos(x-min[0],y-min[1],z-min[2],Math.max(0,fluid),(byte)level);
+            if(b!=0||f!=0){prefabCells.add(cellKey(x-min[0],y-min[1],z-min[2]));prefabColumns.add(cellKey(x-min[0],0,z-min[2]));}
         },null,null,new PrefabBufferCall(new FastRandom(),PrefabRotation.fromRotation(yaw)));
+        // House prefabs leave their rooms unwritten, so grass blades and flowers on the ground would poke up inside.
+        if(house)clearGrowthInside(desired,prefabCells,prefabColumns);
         if (!blockHolders.isEmpty()) world(world, () -> {
             for (var holder : blockHolders) NativeSnapshotStore.assertLossless(holder,ChunkStore.REGISTRY);
             return null;
@@ -317,6 +322,18 @@ public final class NativePlacementTransactions {
                 throw failure;
             }
             lock(plugin,operation);plugin.getLogger().atWarning().withCause(failure).log("Placement %s did not finish",operation);throw new IllegalStateException("Placing did not finish. Nothing was lost. Try again in a moment.",failure);}
+    }
+    private static long cellKey(int x,int y,int z){return ((long)(x&0x1FFFFF)<<42)|((long)(y&0x1FFFFF)<<21)|(z&0x1FFFFF);}
+    /** Clears plants standing in the house's columns where the house itself places nothing. */
+    private static void clearGrowthInside(BlockSelection desired,Set<Long> prefabCells,Set<Long> prefabColumns){
+        var cleared=new ArrayList<int[]>();
+        desired.forEachBlock((x,y,z,block)->{
+            if(prefabCells.contains(cellKey(x,y,z))||!prefabColumns.contains(cellKey(x,0,z)))return;
+            var type=BlockType.getAssetMap().getAsset(block.blockId());
+            if(type!=null&&type.getBlockEntity()==null&&NativeHousingChecks.clearedUnderHouse(type.getId()))cleared.add(new int[]{x,y,z});
+        });
+        // BlockSelection iteration holds its read lock: write after it ends.
+        for(var cell:cleared)desired.addBlockAtLocalPos(cell[0],cell[1],cell[2],0,0,0,0);
     }
     /** The house standing on the plot: the most recently placed house record. */
     public static UUID house(EterniaModPlugin plugin,HubPlotRecord plot){

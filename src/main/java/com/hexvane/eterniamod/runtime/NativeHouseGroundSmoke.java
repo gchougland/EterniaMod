@@ -27,6 +27,10 @@ final class NativeHouseGroundSmoke {
             plugin.getRuntime().welcome(member, "HouseMember" + i);
             services.guilds().acceptInvite(member, services.guilds().invite(actor, member));
         }
+        if ("house-grass".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            grassInside(plugin, world, actor);
+            return;
+        }
         if ("starter-guild-hall".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
             verify(plugin, world, actor, Owner.guild(guild.id()), "starter_guild_hall", 72,32,1,new PlotRect(48,8,48,48));
             plugin.getLogger().atInfo().log("ETERNIA_STARTER_GUILD_HALL_PASS");
@@ -35,6 +39,75 @@ final class NativeHouseGroundSmoke {
         verify(plugin, world, actor, Owner.player(actor), "stone_cottage", 20, 20, 1, new PlotRect(8,8,24,24));
         verify(plugin, world, actor, Owner.guild(guild.id()), "founders_hall", 72, 32, 2, new PlotRect(48,8,48,48));
     }
+
+    /**
+     * The Lightwood Cabin leaves many room cells unwritten. Grass blades standing there must go when it is placed,
+     * blades beside the house must stay, and picking the house up must bring the blades back.
+     */
+    private static void grassInside(EterniaModPlugin plugin, World world, UUID actor) throws Exception {
+        var service = plugin.getServices();
+        String id = "lightwood_cabin";
+        var rect = new PlotRect(8,8,24,24);
+        int x = 20, z = 20, grassY = 2;
+        UUID property = plugin.getClaims().submitRectangle(world,actor,rect,0,HousingRules.Scope.PUBLIC,false,UUID.randomUUID())
+            .get(60,java.util.concurrent.TimeUnit.SECONDS);
+        var plot = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property));
+        service.ownership().grant(new OwnershipService.GrantRequest("floor:"+id,Owner.player(actor),"eternia:house/"+id,OwnershipService.Kind.UNLOCK,1,null));
+        var buffer = PrefabResolveUtil.resolvePrefabBuffer(plugin.getBuildingCatalog().get(id).getPrefabPath());
+        var houseColumns = new HashSet<Long>();
+        var written = new HashSet<Long>();
+        buffer.forEach(com.hypixel.hytale.server.core.prefab.selection.buffer.impl.IPrefabBuffer.iterateAllColumns(),
+            (bx,by,bz,b,h,s,r,f,t,fluid,level) -> {
+                if (b==0 && f==0) return;
+                houseColumns.add(key(x+bx,0,z+bz));
+                written.add(key(x+bx,1+by,z+bz));
+            }, null, null, new com.hypixel.hytale.server.core.prefab.selection.buffer.PrefabBufferCall(
+                new com.hypixel.hytale.math.util.FastRandom(), com.hypixel.hytale.server.core.prefab.PrefabRotation.fromRotation(Rotation.None)));
+        var inside = new ArrayList<int[]>();
+        var outside = new ArrayList<int[]>();
+        PropWork.world(world, () -> {
+            for (int gx = rect.x(); gx < rect.x()+rect.width(); gx++) for (int gz = rect.z(); gz < rect.z()+rect.depth(); gz++) {
+                if (!ChunkSectionBlockUtil.setBlockByKey(world,gx,grassY,gz,"Plant_Grass_Lush_Short",0))
+                    throw new AssertionError("Could not plant grass at "+gx+","+gz);
+                if (houseColumns.contains(key(gx,0,gz))) { if (!written.contains(key(gx,grassY,gz))) inside.add(new int[]{gx,gz}); }
+                else outside.add(new int[]{gx,gz});
+            }
+            return null;
+        });
+        if (inside.isEmpty() || outside.isEmpty()) throw new AssertionError("House grass test has nothing to check");
+        var placed = NativePlacementTransactions.place(plugin,world,plot,actor,id,new Vector3i(x,1,z),Rotation.None,buffer,true);
+        PropWork.world(world, () -> {
+            for (var c : inside) {
+                var type = ChunkSectionBlockUtil.blockType(world,c[0],grassY,c[1]);
+                if (type != null && type.getId().startsWith("Plant_"))
+                    throw new AssertionError("Grass left inside the house at "+c[0]+","+grassY+","+c[1]);
+            }
+            for (var c : outside) {
+                var type = ChunkSectionBlockUtil.blockType(world,c[0],grassY,c[1]);
+                if (type == null || !type.getId().startsWith("Plant_Grass"))
+                    throw new AssertionError("Grass beside the house was removed at "+c[0]+","+grassY+","+c[1]);
+            }
+            plot.setBuilding(new HubPlotBuilding(id,x,1,z,Rotation.None,List.of()));
+            var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+            manager.updatePlot(plot);manager.saveIfDirty();
+            return null;
+        });
+        service.housing().updateBuildingPresent(plot.getPlotId(),true);
+        NativePlacementTransactions.complete(plugin,placed.operation());
+        var pickup=NativePlacementTransactions.pickup(plugin,world,plot,actor,plot.getPlotId());
+        PropWork.world(world, () -> {
+            plot.setBuilding(null);
+            var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+            manager.updatePlot(plot);manager.saveIfDirty();
+            NativePlacementTransactions.snapshots(plugin).verifyExact(world,placed.before(),placed.before().bounds().origin(),Set.of(),true);
+            return null;
+        });
+        service.housing().updateBuildingPresent(plot.getPlotId(),false);
+        NativePlacementTransactions.complete(plugin,pickup);
+        plugin.getLogger().atInfo().log("ETERNIA_HOUSE_GRASS_PASS: "+inside.size()+" blades cleared inside, "+outside.size()+" kept outside, grass back after pickup");
+    }
+
+    private static long key(int x, int y, int z) { return ((long)(x & 0x1FFFFF) << 42) | ((long)(y & 0x1FFFFF) << 21) | (z & 0x1FFFFF); }
 
     private static void verify(EterniaModPlugin plugin, World world, UUID actor, Owner owner, String id,
                                int x, int z, int floor, PlotRect rect) throws Exception {
