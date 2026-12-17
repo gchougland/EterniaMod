@@ -63,13 +63,24 @@ public record ProductionRules(
         0.5, 0.05, 2, 60, 20,
         300, 900, 30, 10, 7, 30,
         3, 0.20, 600,
-        // Hours of plain work each tier takes, from its first level to the next milestone. Tools, talents, the
-        // Estate, veins and hand work all speed this up, more and more as a station grows, so the real hours are
-        // lower: about 60 hours of play to reach the last tier, a month at two hours a day.
-        new double[] {0.4, 2.1, 7.2, 15, 28, 90, 154}, 4,
+        // Hours of plain work each tier takes, from its first level to the next milestone. Stations earn around the
+        // clock, and tools, talents, veins and hand work multiply the plain rate many times over, so the real time is far
+        // shorter. Set with SeasonSimulationTest for an 8 week season: a player who visits every weekday reaches level
+        // 100 in week 4, a daily player in week 3, a player every other day in week 5. The first tiers stay short so a new
+        // station levels up within its first visit.
+        new double[] {0.4, 21, 500, 1800, 3360, 10800, 18480}, 4,
         // Harvest Day (the Farmer's quirk): every 20th load is worth 5 loads, about a fifth more on average. Plain veins
         // give the Miner about a third more, but vary; the Farmer's cards shorten and enrich Harvest Day to close it.
         20, 5);
 
     public int tiers() { return milestones.length + 1; }
+
+    /** The same rules with other level prices: hours of plain work per tier, and how much longer a tier's last level takes. */
+    public ProductionRules withTierHours(double[] hours, double spread) {
+        return new ProductionRules(levelCostBase, levelCostGrowth, milestones, stockpileMinutes, startingToolRanks, toolCostBase,
+            toolCostGrowth, paceStep, haulStep, storesStep, fortuneStep, veinChance, veinCycles, veinBoost, findsPerHour, findBonus,
+            renownLevel, renownBonus, fullCartBonus, streakStep, streakDays, handShare, rushStep, rushBoost, rushSeconds, dailyEnergy,
+            goldenMinSeconds, goldenMaxSeconds, goldenWindowSeconds, windfallMinutes, frenzyBoost, frenzySeconds, setSize, pairBonus,
+            reshuffleCostCycles, hours, spread, harvestEvery, harvestWorth);
+    }
 }

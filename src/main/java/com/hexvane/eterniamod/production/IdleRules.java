@@ -53,7 +53,8 @@ public record IdleRules(
         0.02, 24, 3,
         0.01, 0.005,
         0.05, 0.20, 4,
-        // About a minute at level 2, reaching the 8 hour ceiling near level 180. The season simulation tunes this.
+        // About a minute at level 2, reaching the 8 hour ceiling near level 180, which daily players reach late in an
+        // 8 week season. Checked with SeasonSimulationTest, which also pins the goal level near mid season.
         60, 1.035, 8 * 3600,
         5_000, 30, 7,
         100);
