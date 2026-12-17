@@ -76,6 +76,26 @@ class SpyingTest {
         }
     }
 
+    @Test void ownerNamesAndWaitingSpiesSurviveAReload() {
+        var memory = new InMemoryStore();
+        var store = new ProductionStore(memory);
+        UUID seen = UUID.randomUUID(), unseen = UUID.randomUUID();
+        var o = new ProductionStore.OwnerRow();
+        o.key = Owner.player(seen).key();
+        o.name = "Brimble";
+        o.visitors.addAll(List.of("Prowl", "Hexvane"));
+        store.save(o);
+        var other = new ProductionStore.OwnerRow();
+        other.key = Owner.player(unseen).key();
+        store.save(other);
+        memory.transaction(tx -> tx.save("account", unseen.toString(), 0, java.util.Map.of("name", "Mossy")));
+        var loaded = store.owners().stream().collect(java.util.stream.Collectors.toMap(r -> r.key, r -> r));
+        assertEquals("Brimble", loaded.get(o.key).name);
+        assertEquals(List.of("Prowl", "Hexvane"), loaded.get(o.key).visitors);
+        assertEquals("Mossy", loaded.get(other.key).name, "an owner not yet seen online is named from their account");
+        assertTrue(loaded.get(other.key).visitors.isEmpty());
+    }
+
     @Test void noSpyingOnYourselfOrWithoutAStation() throws Exception {
         UUID spy = UUID.randomUUID(), target = UUID.randomUUID(), stranger = UUID.randomUUID();
         var store = new ProductionStore(new InMemoryStore());

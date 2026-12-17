@@ -221,13 +221,22 @@ public final class ProductionStore {
             for (var row : tx.scan(OWNERS)) {
                 try { out.add(owner(row)); } catch (RuntimeException broken) { /* one unreadable row must not stop the rest */ }
             }
+            var unnamed = out.stream().filter(o -> o.name.isBlank() && o.key.startsWith("PLAYER:")).map(o -> o.key.substring(7)).toList();
+            if (!unnamed.isEmpty()) {
+                var names = tx.findAll("account", unnamed);
+                for (var o : out) {
+                    var account = o.key.startsWith("PLAYER:") ? names.get(o.key.substring(7)) : null;
+                    if (o.name.isBlank() && account != null) o.name = account.value("name");
+                }
+            }
             return out;
         });
     }
 
     void save(OwnerRow o) {
         String key = o.key;
-        var snapshot = fields(o);
+        Map<String, String> snapshot;
+        synchronized (o) { snapshot = fields(o); }
         o.revision = store.transaction(tx -> tx.save(OWNERS, key,
             tx.find(OWNERS, key).map(TransactionalStore.Row::revision).orElse(0L), snapshot)).revision();
     }

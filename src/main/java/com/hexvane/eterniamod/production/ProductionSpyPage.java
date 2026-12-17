@@ -60,7 +60,7 @@ final class ProductionSpyPage extends EterniaInteractiveCustomUIPage<ProductionS
         c.set("#SpyKicker.TextSpans", Message.raw("Visiting " + owner + "'s plot"));
         c.set("#SpyTitle.TextSpans", Message.raw(owner + "'s " + p.station()));
         stat(c, 0, p.upgradeItem(tier), "Level " + s.level, p.name());
-        stat(c, 1, good, ProductionMath.format(view.rate().perHour()), "Silver Coins an hour");
+        stat(c, 1, good, ProductionMath.format(view.rate().perHour()), p.unit() + " an hour");
         stat(c, 2, "Ingredient_Bar_Gold", ProductionMath.format(s.lifetime), "Earned this season");
         c.set("#SpyItem.ItemId", "Deco_Lantern");
         c.set("#SpyOffer.TextSpans", Message.raw("Spy for +" + bonus + "% on all your stations"));

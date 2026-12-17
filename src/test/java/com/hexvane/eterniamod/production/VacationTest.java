@@ -3,11 +3,13 @@ package com.hexvane.eterniamod.production;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.hexvane.eterniamod.domain.DomainException;
 import com.hexvane.eterniamod.domain.Owner;
 import com.hexvane.eterniamod.persistence.InMemoryStore;
+import com.hexvane.eterniamod.persistence.TransactionalStore;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -49,6 +51,31 @@ class VacationTest {
         // It survives a restart.
         try (var runtime = new ProductionRuntime(null, store, null)) {
             assertTrue(runtime.vacationQuote(player).activeUntil() > System.currentTimeMillis() + 6 * DAY);
+        }
+    }
+
+    @Test void aRetryAfterAFailedSavePaysWithTheSameReceipt() throws Exception {
+        UUID player = UUID.randomUUID();
+        var memory = new InMemoryStore();
+        var failNext = new java.util.concurrent.atomic.AtomicBoolean();
+        TransactionalStore flaky = new TransactionalStore() {
+            @Override public <T> T transaction(java.util.function.Function<Transaction, T> work) {
+                if (failNext.getAndSet(false)) throw new IllegalStateException("storage down");
+                return memory.transaction(work);
+            }
+        };
+        var store = new ProductionStore(flaky);
+        store.save(mine(Owner.player(player).key()));
+        List<String> receipts = new ArrayList<>();
+        try (var runtime = new ProductionRuntime(null, store, null)) {
+            var first = runtime.startVacation(player, receipt -> { receipts.add(receipt); failNext.set(true); return true; });
+            assertThrows(java.util.concurrent.ExecutionException.class, () -> first.get(5, TimeUnit.SECONDS), "the owner save fails");
+            assertEquals(0, runtime.vacationQuote(player).activeUntil(), "nothing starts when it is not saved");
+            // The ledger already holds the receipt, so the retry's payment is a no op (false) and the vacation starts.
+            assertNull(runtime.startVacation(player, receipt -> { receipts.add(receipt); return false; }).get(5, TimeUnit.SECONDS));
+            assertEquals(2, receipts.size());
+            assertEquals(receipts.get(0), receipts.get(1), "both tries name the same payment");
+            assertTrue(runtime.vacationQuote(player).activeUntil() > System.currentTimeMillis());
         }
     }
 

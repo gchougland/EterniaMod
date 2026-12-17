@@ -338,21 +338,31 @@ public final class ProductionRuntime implements AutoCloseable {
         return CompletableFuture.supplyAsync(() -> {
             long now = System.currentTimeMillis();
             var o = owner(key);
+            long oldUntil, oldCooldown;
             synchronized (o) {
                 if (o.vacationUntil > now) return "You are already on vacation.";
                 if (o.vacationCooldownUntil > now) return "Your next vacation can start in " + ProductionMath.duration((o.vacationCooldownUntil - now) / 1000.0) + ".";
+                oldUntil = o.vacationUntil;
+                oldCooldown = o.vacationCooldownUntil;
             }
+            // The receipt names the last vacation, which only changes once this one is saved: a retry after a failed
+            // save or a crash pays with the same receipt, so the Coins are taken once however often it is tried.
             try {
-                pay.test("production-vacation:" + key + ":" + IdleMath.day(now));
+                pay.test("production-vacation:" + key + ":" + oldCooldown);
             } catch (com.hexvane.eterniamod.domain.DomainException refused) {
                 return refused.code() == com.hexvane.eterniamod.domain.DomainException.Code.INSUFFICIENT_BALANCE
-                    ? "A vacation costs " + ProductionMath.format(idle.vacationCoins()) + " Coins." : refused.getMessage();
+                    ? "A vacation costs " + ProductionMath.format(idle.vacationCoins()) + " Coins." : "The vacation could not be bought. Try again soon.";
             }
             synchronized (o) {
                 o.vacationUntil = now + Math.round(idle.vacationDays() * IdleMath.DAY);
                 o.vacationCooldownUntil = now + Math.round(idle.vacationCooldownDays() * IdleMath.DAY);
             }
-            store.save(o);
+            try {
+                store.save(o);
+            } catch (RuntimeException failure) {
+                synchronized (o) { o.vacationUntil = oldUntil; o.vacationCooldownUntil = oldCooldown; }
+                throw failure;
+            }
             return null;
         }, worker);
     }
