@@ -5,8 +5,9 @@ import java.util.List;
 
 /**
  * Plays one station through a season with the real Idle-Tale math, for tuning. A player visits on a fixed pattern,
- * collects, presses 20 times, spies on 3 players, keeps the build queue full and spends what is left on tools.
- * Golden moments, Rush, rare finds and Renown are left out: they only add to what is shown here.
+ * collects, presses 20 times, spies, keeps the build queue full and spends what is left on tools and ore ranks.
+ * Golden moments, Rush and rare finds are left out: they only add to what is shown here. Renown is left out too: a
+ * rebuild starts again from level 1, so it trades season level for output.
  */
 final class SeasonSimulation {
     static final long HOUR = 3_600_000L, DAY = 24 * HOUR;
@@ -112,7 +113,15 @@ final class SeasonSimulation {
                 double cost = ProductionMath.stationToolCost(r, s.tools[tool]);
                 if (cost < best) { best = cost; cheapest = tool; }
             }
-            if (cheapest >= 0 && best <= s.purse && best < nextLevel) bought = ProductionMath.buyTool(r, s, cheapest);
+            // A mine's ore ranks raise each ore's worth: bought by the same rule.
+            int ore = -1;
+            if ("miner".equals(s.profession))
+                for (int i = 0; i < ProductionMath.openOres(r, s); i++) {
+                    double cost = Math.ceil(ProductionMath.toolCost(r, s.oreRanks[i]));
+                    if (cost < best) { best = cost; ore = i; }
+                }
+            if (best > s.purse || best >= nextLevel) break;
+            bought = ore >= 0 ? ProductionMath.upgradeOre(r, s, ore) : cheapest >= 0 && ProductionMath.buyTool(r, s, cheapest);
         }
     }
 

@@ -1,15 +1,21 @@
 package com.hexvane.eterniamod.production;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
-/** Prints the season tables used to tune {@link IdleRules}. Run it alone: gradlew test --tests '*SeasonSimulationTest*' -i */
+/**
+ * Keeps the season goal near mid season, and prints the tables used to tune level prices and build times. The printing
+ * runs only when the SIM environment variable is 1: {@code SIM=1 gradlew test --tests '*SeasonSimulationTest*'}, then
+ * read the output in build/test-results. Edit {@link #GRID} to try other curves: "scale:growth" then optional tier hours.
+ */
 class SeasonSimulationTest {
-    @Test void tuningGrid() {
-        var miner = Profession.load(getClass().getClassLoader(), "Miner");
-        var base = new double[] {0.4, 2.1, 7.2, 15, 28, 90, 154};
+    static final String[] GRID = {"1:1.035", "1:1.035:0.4:7.4:100:900:5000:15000:25000", "1:1.035:0.4:7.4:100:1000:8000:25000:40000"};
+
+    @Test @EnabledIfEnvironmentVariable(named = "SIM", matches = "1") void tuningGrid() {
+        var base = ProductionRules.DEFAULT.tierHours();
         var players = new SeasonSimulation.Player[] {SeasonSimulation.Player.daily(), SeasonSimulation.Player.weekdays(), SeasonSimulation.Player.casual()};
         var b = new StringBuilder("scale growth | week to 100 (daily weekdays casual) | level at week 8 | daily score week 8\n");
-        for (String spec : System.getProperty("sim.grid", "120:1.035:0.4:21:500").split(",")) {
+        for (String spec : GRID) {
             // scale:growth, then optional hours for the first tiers in turn: those tiers are set, the rest scaled.
             var part = spec.split(":");
             double scale = Double.parseDouble(part[0]), growth = Double.parseDouble(part[1]);
@@ -21,16 +27,20 @@ class SeasonSimulationTest {
             var ir = new IdleRules(d.stopDays(), d.vacationDays(), d.bucketHours(), d.onlineBonus(), d.onlineHoursDaily(), d.spyBonus(),
                 d.spyHours(), d.spiesDaily(), d.pressBonus(), d.firmGripBonus(), d.cartBase(), d.cartTop(), d.cartHalfRank(),
                 d.buildFirstSeconds(), growth, d.buildMaxSeconds(), d.vacationCoins(), d.vacationCooldownDays(), d.spyWeekDays(), d.goalLevel());
-            b.append(String.format("%-28s |", spec));
-            var levels = new StringBuilder();
-            String score = "";
-            for (var who : players) {
-                var weeks = SeasonSimulation.run(ir, r, miner, who, 8);
-                b.append(String.format(" %3d", SeasonSimulation.weekReaching(weeks, 100)));
-                levels.append(String.format(" %4d", weeks.get(7).level()));
-                if (score.isEmpty()) score = ProductionMath.format(weeks.get(7).score());
+            b.append(spec).append('\n');
+            for (String id : new String[] {"Miner", "Farmer", "Fisher"}) {
+                var p = Profession.load(getClass().getClassLoader(), id);
+                b.append(String.format("  %-8s |", id));
+                var levels = new StringBuilder();
+                String score = "";
+                for (var who : players) {
+                    var weeks = SeasonSimulation.run(ir, r, p, who, 8);
+                    b.append(String.format(" %3d", SeasonSimulation.weekReaching(weeks, 100)));
+                    levels.append(String.format(" %4d", weeks.get(7).level()));
+                    if (score.isEmpty()) score = ProductionMath.format(weeks.get(7).score());
+                }
+                b.append("        |").append(levels).append("      | ").append(score).append('\n');
             }
-            b.append("        |").append(levels).append("      | ").append(score).append('\n');
         }
         System.out.println(b);
     }
@@ -50,7 +60,7 @@ class SeasonSimulationTest {
         }
     }
 
-    @Test void printSeasonTables() {
+    @Test @EnabledIfEnvironmentVariable(named = "SIM", matches = "1") void printSeasonTables() {
         var loader = getClass().getClassLoader();
         for (String id : new String[] {"Miner", "Farmer", "Fisher", "Lumberjack"}) {
             var p = Profession.load(loader, id);

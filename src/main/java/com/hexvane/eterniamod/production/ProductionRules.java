@@ -64,11 +64,11 @@ public record ProductionRules(
         300, 900, 30, 10, 7, 30,
         3, 0.20, 600,
         // Hours of plain work each tier takes, from its first level to the next milestone. Stations earn around the
-        // clock, and tools, talents, veins and hand work multiply the plain rate many times over, so the real time is far
-        // shorter. Set with SeasonSimulationTest for an 8 week season: a player who visits every weekday reaches level
-        // 100 in week 4, a daily player in week 3, a player every other day in week 5. The first tiers stay short so a new
-        // station levels up within its first visit.
-        new double[] {0.4, 21, 500, 1800, 3360, 10800, 18480}, 4,
+        // clock, and tools, talents, ores, veins and hand work multiply the plain rate many times over, so the real time
+        // is far shorter. Set with SeasonSimulationTest for an 8 week season: a player who visits every weekday reaches
+        // level 100 in week 3 to 5 depending on the station, a daily player in week 2 or 3, a player every other day in
+        // week 5 or 6. The early tiers rise gradually so a new station levels up within its first visit.
+        new double[] {0.4, 7.4, 100, 1000, 6500, 20000, 33000}, 4,
         // Harvest Day (the Farmer's quirk): every 20th load is worth 5 loads, about a fifth more on average. Plain veins
         // give the Miner about a third more, but vary; the Farmer's cards shorten and enrich Harvest Day to close it.
         20, 5);
