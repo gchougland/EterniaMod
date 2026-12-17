@@ -29,6 +29,8 @@ public final class NativeGoblinTempleSmoke {
             if(interaction instanceof com.hypixel.hytale.builtin.portals.interactions.EnterPortalInteraction){
                 check(interaction instanceof OwnedPortalEntry,"portal "+interaction.getId()+" still lets strangers in");portals++;}
         plugin.getLogger().atInfo().log("Owned portal entries: %d",portals);
+        check(com.hypixel.hytale.server.core.modules.interaction.interaction.config.server.OpenCustomUIInteraction.PAGE_CODEC.getClassFor("AugmentUpgrade")==TempleUpgradePage.Supplier.class,"the lab repair page is still vanilla's");
+        check(com.hypixel.hytale.builtin.adventure.worldevents.condition.location.EventLocation.Config.TYPE_CODEC.getClassFor("WildernessLocation")==ClaimFreeLocation.Config.class,"breach sites still ignore claims");
         var services=plugin.getServices();var ledgers=Objects.requireNonNull(GoblinCampaign.ledgers(),"goblin ledgers");
         UUID hostA=UUID.randomUUID(),partner=UUID.randomUUID(),hostB=UUID.randomUUID();
         for(UUID id:List.of(hostA,partner,hostB))services.accounts().recordAuthenticatedLogin(id,"temple-"+id.toString().substring(0,8));
@@ -68,7 +70,9 @@ public final class NativeGoblinTempleSmoke {
         plugin.getLogger().atInfo().log("Temple generators: host %s, other %s",levels,other);
         check(levels.stream().allMatch(l->l>=1),"the host's generator was not restored: "+levels);
         check(other.stream().allMatch(l->l==0),"the other party's generator was restored: "+other);
-        Universe.get().removeWorld(name);Universe.get().removeWorld(b.getName());
+        // Nobody is inside either temple, so both close by themselves and free their places.
+        for(int i=0;i<240&&TempleCopies.count()>0;i++)Thread.sleep(250);
+        check(TempleCopies.count()==0,"empty temples stayed open: "+TempleCopies.count());
         plugin.getLogger().atInfo().log("ETERNIA_GOBLIN_TEMPLES_PASS generators found %d, owned portals %d",levels.size(),portals);
     }
 

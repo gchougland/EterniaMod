@@ -47,6 +47,9 @@ public final class GoblinBootstrap {
             // Vanilla's id, so every portal device in every asset uses the owned entry.
             .register("Portal",OwnedPortalEntry.class,OwnedPortalEntry.CODEC);
         plugin.getEventRegistry().registerGlobal(com.hypixel.hytale.server.core.universe.world.events.RemoveWorldEvent.class,event->OwnedPortalEntry.forget(event.getWorld()));
+        // Vanilla's id, so breaches and every other event using it keep off players' land.
+        plugin.getCodecRegistry(com.hypixel.hytale.builtin.adventure.worldevents.condition.location.EventLocation.Config.TYPE_CODEC)
+            .register(com.hypixel.hytale.builtin.adventure.wilderness.component.WildernessLocation.ID,ClaimFreeLocation.Config.class,ClaimFreeLocation.Config.CODEC);
         NPCPlugin.get().registerCoreComponentType(GoblinFlagSensor.TYPE,GoblinFlagSensor.Builder::new);
         plugin.getEventRegistry().registerGlobal(PlayerReadyEvent.class,event->{
             var ref=event.getPlayerRef();if(ref==null||!ref.isValid())return;

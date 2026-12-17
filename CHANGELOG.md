@@ -19,9 +19,8 @@
 - Goblin breaches no longer appear in housing worlds or the Hub. They stay in adventure worlds.
 - Each party now explores its own Forgotten Temple. Your goblin lab progress is your own, so nobody misses a repair because someone else got there first.
 - A lab repair counts for everyone in your party who needs it next, even friends who are somewhere else.
-- The bigger goblin breaches keep arriving in adventure worlds.
 - A portal opened with a key only lets in the party of the first player through it.
-- Your own breach console upgrades now give your portals their extra time.
+- Goblin breaches no longer appear on or right next to anyone's land.
 - Everyone inside a dungeon gets credit when its boss falls.
 
 ## [1.2.6] - 12/10/2026

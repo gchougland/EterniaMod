@@ -19,7 +19,8 @@
     "Hytale:AugmentBlocks": "*",
     "Hytale:GoblinLab": "*",
     "Hytale:Instances": "*",
-    "Hytale:Portals": "*"
+    "Hytale:Portals": "*",
+    "Hytale:Wilderness": "*"
   },
   "DisabledByDefault": false,
   "IncludesAssetPack": true,

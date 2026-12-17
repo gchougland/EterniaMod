@@ -39,16 +39,18 @@ public final class OwnedPortalEntry extends EnterPortalInteraction {
     @Override protected void interactWithBlock(World world,CommandBuffer<EntityStore> commandBuffer,InteractionType type,InteractionContext context,ItemStack itemInHand,ChunkGrid chunkGrid,Vector3i targetBlock,CooldownHandler cooldownHandler) {
         var device=deviceAt(world,targetBlock);var destination=device==null?null:device.getDestinationWorld();
         var uuid=commandBuffer.getComponent(context.getEntity(),UUIDComponent.getComponentType());
-        if(destination!=null&&uuid!=null) {
-            UUID me=uuid.getUuid();UUID owner=OWNERS.putIfAbsent(destination.getWorldConfig().getUuid(),me);
-            if(owner==null)destination.execute(()->addOwnersTime(destination,me));
-            else if(!TempleCopies.mayFollow(owner,me,GoblinCampaign.partyNow(owner))) {
-                var player=commandBuffer.getComponent(context.getEntity(),PlayerRef.getComponentType());
-                if(player!=null)player.sendMessage(Message.raw("This portal belongs to another group. Join their party to follow them in."));
-                context.getState().state=InteractionState.Failed;return;
-            }
+        UUID me=uuid==null?null:uuid.getUuid();
+        UUID owner=destination==null?null:OWNERS.get(destination.getWorldConfig().getUuid());
+        if(owner!=null&&!TempleCopies.mayFollow(owner,me,GoblinCampaign.partyNow(owner))) {
+            var player=commandBuffer.getComponent(context.getEntity(),PlayerRef.getComponentType());
+            if(player!=null)player.sendMessage(Message.raw("This portal belongs to another group. Join their party to follow them in."));
+            context.getState().state=InteractionState.Failed;return;
         }
         super.interactWithBlock(world,commandBuffer,type,context,itemInHand,chunkGrid,targetBlock,cooldownHandler);
+        // Only a player who really went through becomes the owner, not one refused by vanilla's own checks.
+        if(owner==null&&destination!=null&&me!=null&&context.getState().state!=InteractionState.Failed
+            &&OWNERS.putIfAbsent(destination.getWorldConfig().getUuid(),me)==null)
+            destination.execute(()->addOwnersTime(destination,me));
     }
 
     static void forget(World world){OWNERS.remove(world.getWorldConfig().getUuid());}

@@ -181,14 +181,19 @@ Steps 1 to 6 of the build order are built. Step 7 (guild permission, prelude dir
   the server wide "first breach" event. Checks wait while a host's progress is still loading.
 - **Temples:** `Forgotten_Temple_Portal_Enter` runs `EterniaTempleEntry`. Copies are named `eternia-temple-<host>`,
   keyed by that name, at most 8 open or opening; party members share the leader's (or any member's) open copy.
-- **Breaches:** the perpetual event starts with the first adventure world. Adventure worlds cannot hold housing, so
-  breaches never land on claims.
+- **Breaches:** the perpetual event starts with the first adventure world. Vanilla's `WildernessLocation` site search
+  is registered again as `ClaimFreeLocation`, which drops any site within 24 blocks of land in `WildLandIndex`.
 - **Key portals:** vanilla's `Portal` interaction id is registered again with `OwnedPortalEntry`: the first player
-  through owns it, only their party follows, and their own console level adds the breach time.
+  through owns it (normally the key user, who stands at the device; a stranger who steps in first takes it), only
+  their party follows, and their own console level adds the breach time.
 - **Boss credit:** everyone in an instance with a return point gets the kill; elsewhere the 64 block range stays.
 
 Verified: unit tests; native case `goblin-temples` (two copies with their own keys, party credit, no shared flags,
-reopened copy restores its host's generator, every portal asset owned); default native smoke; three headless players
-on a local server (a party sharing one temple, a player alone in another). Not yet seen in the client: the repair and
-console screens inside a copy, a real breach portal with a key, the scientist's lines, and a Gobliterator kill.
+reopened copy restores its host's generator, empty copies close and free their place, every portal asset owned, the
+repair page and site search replaced); `temple-gate`; default native smoke (the ongoing breaches start with the trials
+world); three headless players on a local server (a party sharing one temple, a player alone in another, the admin
+command). Not yet exercised: a repair, console upgrade or bench tier made by a player through the screens (every credit
+in the checks was made directly), a breach portal opened with a key, a breach site refused next to land, two party
+members entering in the same second, the ninth party at the cap, the scientist's lines, a Gobliterator kill, and the
+delayed storage and restart checks for the progress worker.
 
