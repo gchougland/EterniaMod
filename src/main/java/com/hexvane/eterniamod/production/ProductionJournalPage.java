@@ -79,6 +79,11 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         c.append("EterniaMod/ProductionJournal.ui");
         c.set("#TrackerPreference.Text", "Station tracker: " + StationTrackerPreference.current(ref, store).label);
         e.addEventBinding(CustomUIEventBindingType.Activating, "#TrackerPreference", new EventData().append("Action", "tracker"), false);
+        var vacation = runtime.vacationQuote(playerRef.getUuid());
+        long now = System.currentTimeMillis();
+        c.set("#Vacation.Text", vacation.activeUntil() > now ? "On vacation for " + ProductionMath.duration((vacation.activeUntil() - now) / 1000.0)
+            : "Plan a vacation  ·  " + ProductionMath.format(vacation.price()) + " Coins");
+        e.addEventBinding(CustomUIEventBindingType.Activating, "#Vacation", new EventData().append("Action", "vacation"), false);
         ownerMembership = currentMembership();
         stations = ownerMembership.stream().sorted(Comparator.comparing((Station s) -> runtime.profession(s).station())
             .thenComparing(s -> s.row.id)).toList();
@@ -229,6 +234,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
                 return;
             }
             if (action.equals("Close")) { close(); return; }
+            if (action.equals("vacation")) { ProductionVacationPage.open(runtime, ref, store, playerRef); return; }
             if (action.startsWith("nav:")) {
                 try { com.hexvane.eterniamod.socialui.SocialUiBootstrap.openJournal(ref, store, playerRef, com.hexvane.eterniamod.socialui.EterniaServicesPage.Section.valueOf(action.substring(4))); }
                 catch (IllegalArgumentException unknown) { /* not a Journal section */ }

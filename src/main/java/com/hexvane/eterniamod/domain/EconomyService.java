@@ -29,6 +29,8 @@ public final class EconomyService extends DomainSupport {
         write(tx,from,a.available-amount,a.reserved);write(tx,to,Math.addExact(b.available,amount),b.reserved);
         tx.save("ledger",key(receipt),0,fields("kind","TRANSFER","from",from.key(),"to",to.key(),"amount",amount,"at",clock.instant()));return true;
     }
+    /** Coins leave the economy for a purchase from the game itself. Idempotent per receipt: false when already paid. */
+    public boolean spend(Owner owner,long amount,String receipt) { return store.transaction(tx->spendIn(tx,owner,amount,receipt)); }
     /** Coins leave the economy: a purchase from the game itself (for example a plot hexagon). Idempotent per receipt. */
     boolean spendIn(TransactionalStore.Transaction tx,Owner owner,long amount,String receipt) {
         positive(amount);if(!receipt(tx,"ledger_receipt",receipt,fields("kind","SPEND","from",owner.key(),"amount",amount)))return false;

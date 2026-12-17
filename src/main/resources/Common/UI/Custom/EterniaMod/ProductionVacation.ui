@@ -1,0 +1,35 @@
+$T = "Theme/Citadel.ui";
+
+// Buying a Vacation with Coins earned in game: stations keep earning for longer while the owner is away.
+// Never sold for Crowns. Values are set by ProductionVacationPage.
+
+@Small = LabelStyle(FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center);
+@Line = LabelStyle(FontSize: 16, TextColor: $T.@Text, VerticalAlignment: Center);
+
+Group { Anchor: (Full: 0); LayoutMode: Middle; Background: "Theme/Surfaces/JournalVignette.png";
+  Group { Anchor: (Width: 680, Height: 500); Background: $T.@JournalPanelSurface; Padding: (Full: 32); LayoutMode: Top;
+    Group { Anchor: (Height: 80); LayoutMode: Left;
+      Group { Anchor: (Width: 80, Height: 80, Right: 18); Background: $T.@IconTilePrimarySurface; Padding: (Full: 8); ItemIcon #VacationItem { Anchor: (Width: 64, Height: 64); } }
+      Group { FlexWeight: 1; LayoutMode: Top;
+        Label { Anchor: (Height: 22); Text: "Planned trip"; Style: $T.@CodexKickerStyle; }
+        Label { Anchor: (Height: 50); Text: "Vacation"; Style: (...$T.@CodexTitleStyle, FontSize: 34); }
+      }
+    }
+    Label #VacationText { Anchor: (Height: 56, Top: 14, Bottom: 14); Text: ""; Style: (FontSize: 17, TextColor: $T.@Text, Wrap: true, VerticalAlignment: Center); }
+    Group { Anchor: (Height: 40); LayoutMode: Left; Label { FlexWeight: 1; Text: "Covers"; Style: @Small; } Label #Covers { Text: ""; Style: @Line; } }
+    Group { Anchor: (Height: 40); LayoutMode: Left; Label { FlexWeight: 1; Text: "Lasts"; Style: @Small; } Label #Lasts { Text: ""; Style: @Line; } }
+    Group { Anchor: (Height: 40); LayoutMode: Left; Label { FlexWeight: 1; Text: "Next vacation"; Style: @Small; } Label #NextVacation { Text: ""; Style: @Line; } }
+    Group { Anchor: (Height: 40); LayoutMode: Left;
+      Label { FlexWeight: 1; Text: "Price"; Style: @Small; }
+      Group { Anchor: (Width: 28, Height: 28, Right: 8, Top: 6); Background: "Icons/coins.png"; }
+      Label #Price { Text: ""; Style: (FontSize: 18, TextColor: $T.@Primary, RenderBold: true, VerticalAlignment: Center); }
+    }
+    Label #VacationStatus { Anchor: (Height: 30, Top: 6); Text: ""; Style: (FontSize: 15, TextColor: $T.@Primary, VerticalAlignment: Center); }
+    Group { FlexWeight: 1; }
+    Group { Anchor: (Height: 52); LayoutMode: Left;
+      Group { FlexWeight: 1; }
+      $T.@SecondaryTextButton #NotNow { Anchor: (Width: 160, Height: 50, Right: 10); Text: "Not now"; }
+      $T.@TextButton #StartVacation { Anchor: (Width: 220, Height: 50); Text: "Start vacation"; }
+    }
+  }
+}

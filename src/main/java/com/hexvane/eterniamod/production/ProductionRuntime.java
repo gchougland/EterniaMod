@@ -311,6 +311,52 @@ public final class ProductionRuntime implements AutoCloseable {
         save(o);
     }
 
+    // ---- Vacation ----
+
+    /** What a Vacation would cost and do for this player now. Memory only, safe on any thread. */
+    record VacationQuote(long price, long until, long activeUntil, long nextAt, int stations) {
+        boolean available(long now) { return activeUntil <= now && nextAt <= now; }
+    }
+
+    VacationQuote vacationQuote(UUID player) {
+        String key = Owner.player(player).key();
+        long now = System.currentTimeMillis();
+        var o = owner(key);
+        long active, next;
+        synchronized (o) { active = o.vacationUntil; next = o.vacationCooldownUntil; }
+        int count = (int) stations.values().stream().filter(s -> s.row.placed && key.equals(s.row.owner)).count();
+        return new VacationQuote(idle.vacationCoins(), now + Math.round(idle.vacationDays() * IdleMath.DAY), active, next, count);
+    }
+
+    /**
+     * Buys a Vacation on the production worker: {@code pay} takes the Coins (a storage call) with the receipt it is
+     * given, which is the same for every try on one day, so a second click never pays twice. Completes with null when
+     * it started, or the reason it did not.
+     */
+    CompletableFuture<String> startVacation(UUID player, java.util.function.Predicate<String> pay) {
+        String key = Owner.player(player).key();
+        return CompletableFuture.supplyAsync(() -> {
+            long now = System.currentTimeMillis();
+            var o = owner(key);
+            synchronized (o) {
+                if (o.vacationUntil > now) return "You are already on vacation.";
+                if (o.vacationCooldownUntil > now) return "Your next vacation can start in " + ProductionMath.duration((o.vacationCooldownUntil - now) / 1000.0) + ".";
+            }
+            try {
+                pay.test("production-vacation:" + key + ":" + IdleMath.day(now));
+            } catch (com.hexvane.eterniamod.domain.DomainException refused) {
+                return refused.code() == com.hexvane.eterniamod.domain.DomainException.Code.INSUFFICIENT_BALANCE
+                    ? "A vacation costs " + ProductionMath.format(idle.vacationCoins()) + " Coins." : refused.getMessage();
+            }
+            synchronized (o) {
+                o.vacationUntil = now + Math.round(idle.vacationDays() * IdleMath.DAY);
+                o.vacationCooldownUntil = now + Math.round(idle.vacationCooldownDays() * IdleMath.DAY);
+            }
+            store.save(o);
+            return null;
+        }, worker);
+    }
+
     void save(ProductionStore.OwnerRow o) {
         if (queuedOwners.add(o)) worker.execute(() -> {
             queuedOwners.remove(o);

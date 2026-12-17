@@ -10,6 +10,9 @@ package com.hexvane.eterniamod.production;
  * @param onlineBonus      extra output while the owner is online
  * @param onlineHoursDaily hours a day the online bonus lasts
  * @param spyBonus         extra output for each player spied on, while the boost lasts
+ * @param vacationCoins    what a Vacation costs, in Coins earned in game
+ * @param vacationCooldownDays days from buying one Vacation until the next can be bought
+ * @param spyWeekDays      days before the same player can be spied on again
  * @param spyHours         how long one spy boost lasts
  * @param spiesDaily       spy boosts a player can earn a day
  * @param pressBonus       extra output for the rest of the day from each hand press
@@ -37,7 +40,10 @@ public record IdleRules(
     double cartHalfRank,
     double buildFirstSeconds,
     double buildGrowth,
-    double buildMaxSeconds) {
+    double buildMaxSeconds,
+    long vacationCoins,
+    double vacationCooldownDays,
+    double spyWeekDays) {
 
     public static final IdleRules DEFAULT = new IdleRules(
         3, 7, 12,
@@ -46,5 +52,6 @@ public record IdleRules(
         0.01, 0.005,
         0.05, 0.20, 4,
         // About a minute at level 2, reaching the 8 hour ceiling near level 180. The season simulation tunes this.
-        60, 1.035, 8 * 3600);
+        60, 1.035, 8 * 3600,
+        5_000, 30, 7);
 }
