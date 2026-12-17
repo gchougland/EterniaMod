@@ -12,6 +12,7 @@ public final class Professions {
     private final Map<String, Profession> byId = new LinkedHashMap<>();
     /** Extra loads Harvest Day is worth for each rank of the luck tool (the Scarecrow): 5 becomes 7 at rank 10. */
     static final double HARVEST_PER_FORTUNE = 0.2;
+    static final double VEIN_PER_FORTUNE = 0.25;
 
     public Professions(ClassLoader loader) {
         for (String file : FILES) {
@@ -45,7 +46,9 @@ public final class Professions {
         m.pace = 1 - r.paceStep() * Math.min(start, pace);
         m.output = (1 + r.haulStep() * effectiveRanks(s.tools[ProductionRules.HAUL], start)) * boost;
         m.cap = 1 + r.storesStep() * effectiveRanks(s.tools[ProductionRules.STORES], start);
-        m.luck = m.veinChance = 1 + r.fortuneStep() * effectiveRanks(s.tools[ProductionRules.FORTUNE], start);
+        m.luck = 1 + r.fortuneStep() * effectiveRanks(s.tools[ProductionRules.FORTUNE], start);
+        // Veins grow more slowly from the luck tool than finds do, so a mine stays level with the other stations.
+        m.veinChance = 1 + VEIN_PER_FORTUNE * r.fortuneStep() * effectiveRanks(s.tools[ProductionRules.FORTUNE], start);
         // Veins do nothing at a Harvest Day station, so there the luck tool makes Harvest Day richer instead.
         if (p.harvest()) m.harvestWorth += HARVEST_PER_FORTUNE * effectiveRanks(s.tools[ProductionRules.FORTUNE], start);
         for (String id : s.talents) { var card = p.card(id); if (card != null) apply(m, card.effects()); }

@@ -60,6 +60,17 @@ class SeasonSimulationTest {
         }
     }
 
+    @Test void aMineEarnsAboutWhatAFarmDoes() {
+        var loader = getClass().getClassLoader();
+        var miner = Profession.load(loader, "Miner");
+        var farmer = Profession.load(loader, "Farmer");
+        for (var who : new SeasonSimulation.Player[] {SeasonSimulation.Player.daily(), SeasonSimulation.Player.weekdays()}) {
+            double mine = SeasonSimulation.run(IdleRules.DEFAULT, ProductionRules.DEFAULT, miner, who, 8).get(7).score();
+            double farm = SeasonSimulation.run(IdleRules.DEFAULT, ProductionRules.DEFAULT, farmer, who, 8).get(7).score();
+            org.junit.jupiter.api.Assertions.assertTrue(mine / farm > 0.75 && mine / farm < 1.33, who.name() + ": mine " + mine + ", farm " + farm);
+        }
+    }
+
     @Test @EnabledIfEnvironmentVariable(named = "SIM", matches = "1") void printSeasonTables() {
         var loader = getClass().getClassLoader();
         for (String id : new String[] {"Miner", "Farmer", "Fisher", "Lumberjack"}) {

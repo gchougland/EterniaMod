@@ -168,8 +168,12 @@ public final class ProductionMath {
 
     static int orePrice(int index) { return index + 1; }
 
+    /**
+     * An ore's share of each load. Each rank raises it a little less than the one before, so a well kept mine earns
+     * about what a farm does (checked by SeasonSimulationTest).
+     */
     static double oreWeight(StationProgress s, int index) {
-        return orePrice(index) * (1 + 0.25 * s.oreRanks[index]);
+        return orePrice(index) * (1 + 0.25 * Math.log1p(s.oreRanks[index]));
     }
 
     static boolean upgradeOre(ProductionRules r, StationProgress s, int index) {

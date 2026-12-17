@@ -333,7 +333,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
                 if (i < open) {
                     int rank = s.oreRanks[i];
                     double cost = Math.ceil(ProductionMath.toolCost(r, rank));
-                    rows.add(new Row(good.name() + " output   rank " + rank, "Each rank adds 25% of this ore's base output.",
+                    rows.add(new Row(good.name() + " output   rank " + rank, "Each rank raises this ore's output, a little less each time.",
                         ProductionMath.format(cost), "RaiseOre:" + i, s.purse >= cost).icon(good.item()));
                 }
             }

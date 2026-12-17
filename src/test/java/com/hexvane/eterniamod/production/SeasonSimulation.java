@@ -30,8 +30,12 @@ final class SeasonSimulation {
         return 0;
     }
 
+    private static StationProgress last;
+    static StationProgress lastStation() { return last; }
+
     static List<Week> run(IdleRules ir, ProductionRules r, Profession p, Player who, int weeks) {
         var s = new StationProgress();
+        last = s;
         s.profession = p.id();
         long start = 0, end = weeks * 7 * DAY;
         var out = new ArrayList<Week>();
@@ -90,8 +94,8 @@ final class SeasonSimulation {
         IdleMath.bank(ir, r, s, v, spyEnds, IdleMath.rates(r, p, s, mods), now);
         // Talent cards as they are owed: one per milestone, taken in turn from each path.
         while (ProductionMath.talentPicksOwed(r, s) > 0) {
-            int milestone = r.milestones()[Math.min(s.talents.size(), r.milestones().length - 1)];
-            var deal = p.deal(milestone);
+            // Cards are dealt by milestone number: the first milestone deals set 1.
+            var deal = p.deal(s.talents.size() + 1);
             if (deal.isEmpty()) break;
             var card = deal.get(s.talents.size() % deal.size());
             if (s.talents.contains(card.id())) break;
