@@ -75,6 +75,9 @@ class EternalGuildPlotTrialTest {
         s.journal().advance(op, s.journal().find(op).orElseThrow().revision(), JournalService.State.WORLD_APPLIED);
         return s.housing().acknowledgePacked(slot.propertyId(), op);
     }
+    private long owedOnClaimMap(HousingService.Slot packed) {
+        return com.hexvane.eterniamod.claimmap.ClaimMapAccountLoader.load(s, leader, packed.operationId()).owedEstateCrowns();
+    }
     private List<UUID> owed() { return s.housing().owedToPack().stream().map(HousingService.Slot::propertyId).toList(); }
 
     @Test void theVoucherComesAtOnceAndGoesBackUnusedIfEternalEndsEarly() {
@@ -108,9 +111,12 @@ class EternalGuildPlotTrialTest {
         var packed = pack(second);
         assertEquals(List.of(), owed(), "once packed it is no longer waiting");
         assertTrue(s.housing().owed(second.propertyId()));
+        assertEquals(com.hexvane.eterniamod.hexplots.PlotRules.current().tier(true).extraPlotCrowns(), owedOnClaimMap(packed),
+            "the Claim Map warns that setting it down costs guild Crowns");
         var refused = assertThrows(DomainException.class, () -> s.housing().beginRestore(packed.propertyId(), packed.operationId(), leader));
         assertTrue(refused.getMessage().contains("guild plot voucher"), refused.getMessage());
         s.ownership().grant(new OwnershipService.GrantRequest("test-voucher", me, RankRewards.GUILD_PLOT, OwnershipService.Kind.QUANTITY, 1, null));
+        assertEquals(0, owedOnClaimMap(packed), "a guild plot voucher pays instead, so no Crowns warning");
         var occupied=s.housing().property(first.propertyId()).orElseThrow().location();
         var conflict=assertThrows(DomainException.class,()->s.housing().reserveRestore(packed.propertyId(),packed.operationId(),leader,occupied));
         assertEquals(DomainException.Code.CONFLICT,conflict.code());
@@ -145,6 +151,14 @@ class EternalGuildPlotTrialTest {
         assertFalse(s.housing().owed(packed.propertyId()));
         assertThrows(DomainException.class,()->s.housing().reserveRestore(packed.propertyId(),packed.operationId(),leader,destination));
         assertEquals(0,s.guildCrowns().balance(estate.id()));
+    }
+
+    @Test void aPackedGuildHomeThatIsNotOwedShowsNoCrownsWarning() {
+        claim();
+        s.ownership().grant(new OwnershipService.GrantRequest("kept-voucher", me, RankRewards.GUILD_PLOT, OwnershipService.Kind.QUANTITY, 1, null));
+        var packed = pack(claim());
+        assertFalse(s.housing().owed(packed.propertyId()));
+        assertEquals(0, owedOnClaimMap(packed));
     }
 
     @Test void afterThreePaidMonthsItIsKeptForGood() {

@@ -583,7 +583,12 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     }
 
     private boolean purchasePromptOpen() {
-        return confirming && confirmedCrownPrice > 0 && (mode == Mode.EXPAND || mode == Mode.CLAIM);
+        return confirming && (confirmedCrownPrice > 0 && (mode == Mode.EXPAND || mode == Mode.CLAIM) || owedRestoreCrowns() > 0);
+    }
+
+    /** Guild Crowns setting the packed guild home down will take, or 0 (see ClaimMapAccountLoader). */
+    private long owedRestoreCrowns() {
+        return mode == Mode.PACKED && scope == HousingRules.Scope.GUILD_ROOT && account != null ? account.owedEstateCrowns() : 0;
     }
 
     private void showPurchasePanel(UICommandBuilder c, HexLandView view, ClaimMapLogic.Situation situation) {
@@ -598,7 +603,10 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             c.set("#Claim.TextSpans", Message.join(action, Message.raw("   " + situation.settings().priceText(situation.knownPrice()))));
         }
         c.set("#PurchaseOverlay.Visible", purchasePromptOpen());
-        if (purchasePromptOpen()) {
+        if (purchasePromptOpen() && owedRestoreCrowns() > 0) {
+            c.set("#PurchaseQuestion.Text", "Spend " + situation.settings().priceText(owedRestoreCrowns()) + " from your guild to set this guild home down?" +
+                " It was free with an Eternal rank that ended early.");
+        } else if (purchasePromptOpen()) {
             String price = situation.settings().priceText(confirmedCrownPrice);
             c.set("#PurchaseQuestion.Text", "Spend " + price + (scope == HousingRules.Scope.GUILD_ROOT ? " from your guild" : "") +
                 (mode == Mode.EXPAND ? " to add this " + (confirmedRole == Role.PRODUCTION ? "production" : "house") + " hexagon?" : " to buy this plot?"));

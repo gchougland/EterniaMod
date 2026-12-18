@@ -95,7 +95,30 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
             case DESIGN -> drawDesign(ui, events);
             case GUILD -> drawGuild(ui, events);
         }
+        drawGiftPrompt(ui, events);
         if (initial) { initial = false; refresh(""); }
+    }
+
+    /** A gift waiting for its pop up: the route of the Give chip the player picked, while their guild is open. */
+    private boolean giftPromptOpen() {
+        return view == View.GUILD && snapshot.mine != null && (confirm.startsWith("givecrowns:") || confirm.startsWith("givecoins:"));
+    }
+
+    private void drawGiftPrompt(UICommandBuilder ui, UIEventBuilder events) {
+        boolean open = giftPromptOpen();
+        ui.set("#SpendOverlay.Visible", open);
+        if (!open) return;
+        var mine = snapshot.mine;
+        boolean crownGift = confirm.startsWith("givecrowns:");
+        long amount = Long.parseLong(confirm.substring(confirm.indexOf(':') + 1));
+        long have = crownGift ? mine.treasury.myCrowns() : mine.treasury.myCoins();
+        String gift = crownGift ? crowns(amount) : coins(amount), left = crownGift ? crowns(Math.max(0, have - amount)) : coins(Math.max(0, have - amount));
+        ui.set("#SpendTitle.Text", crownGift ? "Give Crowns" : "Give Coins");
+        ui.set("#SpendQuestion.Text", "Give " + gift + " to " + mine.profile.name() + "? You will have " + left + " left. Gifts stay with the guild and cannot be taken back.");
+        ui.set("#SpendYes.Text", "Give " + gift);
+        ui.set("#SpendYes.Disabled", busy);
+        bind(events, "#SpendYes", "giftconfirm");
+        bind(events, "#SpendNo", "giftcancel");
     }
 
     /** The Journal's tabs across the top, with this screen's own tab lit; the others open the Journal there. */
@@ -292,11 +315,11 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
         ui.set("#TCoinsNote.TextSpans", Message.raw("You have " + coins(t.myCoins()) + ". Guild Coins pay for guild land in adventure worlds. A gift stays with the guild, even if you leave."));
         for (long amount : CROWN_GIFTS) if (amount <= t.myCrowns()) {
             String route = "givecrowns:" + amount;
-            chip(ui, events, "#TCrownGifts", confirm.equals(route) ? "Press again" : "Give " + String.format(Locale.ROOT, "%,d", amount), route, false);
+            chip(ui, events, "#TCrownGifts", "Give " + String.format(Locale.ROOT, "%,d", amount), route, false);
         }
         for (long amount : COIN_GIFTS) if (amount <= t.myCoins()) {
             String route = "givecoins:" + amount;
-            chip(ui, events, "#TCoinGifts", confirm.equals(route) ? "Press again" : "Give " + String.format(Locale.ROOT, "%,d", amount), route, false);
+            chip(ui, events, "#TCoinGifts", "Give " + String.format(Locale.ROOT, "%,d", amount), route, false);
         }
         if (t.myCrowns() < CROWN_GIFTS[0]) ui.set("#TCrownsNote.TextSpans", Message.raw("You have " + crowns(t.myCrowns()) + ". Crowns from the Crown Store can be given to the guild for more guild plots and hexagons."));
         if (t.myCoins() < COIN_GIFTS[0]) ui.set("#TCoinsNote.TextSpans", Message.raw("You have " + coins(t.myCoins()) + ". Earn at least 100 Coins to give some to the guild for guild land."));
@@ -523,10 +546,22 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
         if (data.search != null) search = cut(data.search, 48);
         if (view == View.DESIGN) { if (data.name != null) name = cut(data.name, 48); if (data.tag != null) tag = cut(data.tag, 4); if (data.motto != null) motto = cut(data.motto, GuildService.MOTTO_MAX); }
         if (data.invite != null) invite = cut(data.invite, 32);
+        // While the gift pop up is open only its two buttons, closing and the Journal tabs do anything.
+        if (giftPromptOpen() && !route.equals("giftconfirm") && !route.equals("giftcancel") && !route.equals("close") && !route.startsWith("nav:")) return;
         String wasConfirm = confirm; confirm = "";
         int colon = route.indexOf(':');
         String verb = colon < 0 ? route : route.substring(0, colon), arg = colon < 0 ? "" : route.substring(colon + 1);
         switch (verb) {
+            case "giftcancel" -> { status = ""; redraw(); }
+            case "giftconfirm" -> {
+                // Only the pop up's own Give button pays, for the gift the pop up showed.
+                int split = wasConfirm.indexOf(':');
+                if (split < 0 || !(wasConfirm.startsWith("givecrowns:") || wasConfirm.startsWith("givecoins:"))) { redraw(); return; }
+                long amount = Long.parseLong(wasConfirm.substring(split + 1));
+                String gift = "ui:" + UUID.randomUUID();
+                if (wasConfirm.startsWith("givecrowns:")) act(() -> services.guildCrowns().give(actor, amount, gift), v -> {}, "You gave " + crowns(amount) + " to the guild.");
+                else act(() -> services.wildLand().giveGuildCoins(actor, amount, gift), v -> {}, "You gave " + coins(amount) + " to the guild.");
+            }
             case "search" -> { listPage = 0; status = ""; redraw(); }
             case "nav" -> { try { SocialUiBootstrap.openJournalTab(ref, store, playerRef, arg); } catch (IllegalArgumentException unknown) { } }
             case "close" -> close();
@@ -593,13 +628,8 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
                 else act(() -> { services.guilds().transferLeadership(actor, UUID.fromString(arg)); return null; }, v -> {}, "Leadership handed over.");
             }
             case "board" -> registration.openBoard(ref, store, playerRef);
-            case "givecrowns", "givecoins" -> {
-                if (!wasConfirm.equals(route)) { confirm = route; status = "Press again to give. Gifts cannot be taken back."; redraw(); return; }
-                long amount = Long.parseLong(arg);
-                String gift = "ui:" + UUID.randomUUID();
-                if (verb.equals("givecrowns")) act(() -> services.guildCrowns().give(actor, amount, gift), v -> {}, "You gave " + crowns(amount) + " to the guild.");
-                else act(() -> services.wildLand().giveGuildCoins(actor, amount, gift), v -> {}, "You gave " + coins(amount) + " to the guild.");
-            }
+            // A Give chip only opens the pop up; giftconfirm pays.
+            case "givecrowns", "givecoins" -> { confirm = route; status = ""; redraw(); }
             case "landmap" -> { var plugin = EterniaModPlugin.get(); if (plugin != null) com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin, ref, store, playerRef, true); }
             case "wildmap" -> {
                 var plugin = EterniaModPlugin.get(); if (plugin == null) return;

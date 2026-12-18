@@ -20,6 +20,7 @@
 - Beds and other decorations bigger than one block can no longer be placed partly inside a wall.
 - Grass and flowers no longer poke up through the floor inside a house you place.
 - Crowns can now be bought on the website in five packs, with bonus Crowns on the larger ones.
+- Giving Crowns or Coins to your guild now asks in a pop up first, and setting down a guild home that costs guild Crowns warns you before it charges.
 - Closing and reopening the claim map while your home is being set down no longer shows an error saying it could not be set down.
 
 ## [1.2.6] - 12/10/2026

@@ -12,10 +12,10 @@ import java.util.List;
 import java.util.UUID;
 
 /** Reads the player's claim options and prices together on the storage worker. */
-final class ClaimMapAccountLoader {
+public final class ClaimMapAccountLoader {
     private ClaimMapAccountLoader() {}
 
-    static Account load(EterniaServices services, UUID player, UUID operation) {
+    public static Account load(EterniaServices services, UUID player, UUID operation) {
         return services.batch(() -> {
             UUID guild = services.guilds().membership(player).map(GuildService.Membership::guildId).orElse(null);
             Owner me = Owner.player(player);
@@ -39,8 +39,18 @@ final class ClaimMapAccountLoader {
                 Account.summary(personal, rules.player().maxPlots()), guild == null ? null : Account.summary(estate, rules.guild().maxPlots()),
                 packed(services, packedPersonal), packed(services, packedEstate), personal.size(), estate.size(),
                 packedPersonal == null ? null : packedPersonal.operationId(), packedEstate == null ? null : packedEstate.operationId(),
-                vouchers, services.ownership().owns(me, rules.productionBonus()));
+                vouchers, services.ownership().owns(me, rules.productionBonus()), owedCrowns(services, packedEstate, vouchers));
         });
+    }
+
+    /**
+     * Guild Crowns that setting the packed guild home down will take: a guild plot first given free with an Eternal rank
+     * that ended before it was kept is paid for again, with the player's guild plot voucher when they have one
+     * ({@link HousingService#reserveRestore}).
+     */
+    private static long owedCrowns(EterniaServices services, HousingService.Slot packedEstate, java.util.Set<String> vouchers) {
+        if (packedEstate == null || vouchers.contains(RankRewards.GUILD_PLOT) || !services.housing().owed(packedEstate.propertyId())) return 0;
+        return Math.max(0, com.hexvane.eterniamod.hexplots.PlotRules.current().tier(true).extraPlotCrowns());
     }
 
     /** Geometry loaded alongside the packing operation for this preview. */

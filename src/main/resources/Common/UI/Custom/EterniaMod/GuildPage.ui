@@ -5,6 +5,7 @@ $C = "../Common.ui";
 @StatValue = LabelStyle(FontSize: 24, TextColor: #f0e8d5, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center);
 @StatLabel = LabelStyle(FontSize: 13, TextColor: #b5c3b8, HorizontalAlignment: Center, VerticalAlignment: Center);
 @Field = TextField { Anchor: (Height: 46); Padding: (Horizontal: 12); Background: $T.@InsetSurface; Style: (FontSize: 17, TextColor: #f0e8d5, RenderBold: true); PlaceholderStyle: (FontSize: 17, TextColor: #7f8f88); };
+Group { Anchor: (Full: 0);
 $T.@CodexScreen {
   $T.@CodexTopBar {
     Group { Anchor: (Width: 200, Height: 104); LayoutMode: Middle;
@@ -290,4 +291,15 @@ $T.@JournalNavigation #Navigation {}
     }
   }
   $T.@CodexFooter { $T.@KeyHint { @Key = "Esc"; @Hint = "Close"; } }
+}
+  Group #SpendOverlay { Anchor: (Full: 0); Background: #091516(0.82); LayoutMode: CenterMiddle; Visible: false;
+    $T.@CodexPanel { Anchor: (Width: 500, Height: 236); Padding: (Full: 24);
+      Label #SpendTitle { Anchor: (Height: 40); Style: $T.@TitleStyle; }
+      Label #SpendQuestion { FlexWeight: 1; Style: (...$T.@DefaultLabelStyle, Wrap: true); }
+      Group { LayoutMode: Left; Anchor: (Height: 48);
+        $T.@TextButton #SpendYes { FlexWeight: 1; Anchor: (Right: 8); Text: "Give"; }
+        $T.@CancelTextButton #SpendNo { FlexWeight: 1; Text: "Cancel"; }
+      }
+    }
+  }
 }
