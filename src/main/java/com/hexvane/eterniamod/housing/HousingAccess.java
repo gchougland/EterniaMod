@@ -52,6 +52,11 @@ public final class HousingAccess {
             ||owner.kind()==Owner.Kind.GUILD&&services.guilds().canNow(player,owner.id(),capability)
             ||owner.kind()==Owner.Kind.PLAYER&&services.friends().allowsNow(owner.id(),player,capability);
     }
+    /** True while an unfinished pack, move or other housing operation holds this plot. From memory, like {@link #canNow}. */
+    public static boolean lockedNow(EterniaModPlugin plugin,HubPlotRecord plot){
+        Owner owner=owner(plot);
+        return owner==null||lockedNow(plugin.getServices(),owner,plot.getPlotId());
+    }
     private static boolean lockedNow(EterniaServices services,Owner owner,UUID property){
         var slot=services.housing().slotNow(property).orElse(null);
         if(slot!=null&&(slot.state()!=HousingService.State.ACTIVE||!slot.owner().equals(owner)))return true;

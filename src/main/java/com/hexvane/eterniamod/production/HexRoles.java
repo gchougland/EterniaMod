@@ -11,6 +11,7 @@ import com.hexvane.eterniamod.production.PlotRoles.Role;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.joml.Vector3i;
 
 /**
@@ -25,11 +26,11 @@ public final class HexRoles {
         ProductionRuntime runtime = ProductionRuntime.get();
         if (runtime == null || plot == null || !plot.isHex()) return null;
         var state = runtime.plot(plot.getPlotId());
-        var house = houseCells(plugin, plot);
         PlotRoles roles;
         boolean changed;
         synchronized (state) {
-            roles = PlotRoles.resolve(plot.getCells(), state.plot().roles, house, Map.of(), maxProduction(plot));
+            // A house may stay on a hexagon its owner swapped to production, so where it stands no longer forces the kind.
+            roles = PlotRoles.resolve(plot.getCells(), state.plot().roles, Set.of(), Map.of(), maxProduction(plot));
             changed = !roles.text().equals(state.plot().roles);
             if (changed) state.plot().roles = roles.text();
         }
@@ -49,6 +50,27 @@ public final class HexRoles {
             state.plot().roles = before.movedTo(restored.getCells()).text();
         }
         runtime.save(state);
+    }
+
+    /**
+     * The kinds a packed plot's hexagons will have once it is set down on {@code destination}, laid out the way
+     * {@link #restore} lays them out. Empty when the roles are unknown or the shapes do not match. Reads memory only.
+     */
+    public static Map<HexCoord, PlotRoles.Role> packedPreview(UUID property, com.hexvane.eterniamod.hexplots.PlotCells source,
+            com.hexvane.eterniamod.hexplots.PlotCells destination, boolean guild) {
+        ProductionRuntime runtime = ProductionRuntime.get();
+        if (runtime == null || property == null || source == null || destination == null || source.size() != destination.size()) return Map.of();
+        var state = runtime.existingPlot(property);
+        if (state == null) return Map.of();
+        String saved;
+        synchronized (state) { saved = state.plot().roles; }
+        if (saved == null || saved.isBlank()) return Map.of();
+        int max = com.hexvane.eterniamod.hexplots.PlotRules.current().tier(guild).productionMax();
+        try {
+            return PlotRoles.resolve(source, saved, Set.of(), Map.of(), max).movedTo(destination).all();
+        } catch (IllegalArgumentException mismatch) {
+            return Map.of();
+        }
     }
 
     /** The most housing hexagons this plot may have (4 on a player plot, 10 on a guild plot). */

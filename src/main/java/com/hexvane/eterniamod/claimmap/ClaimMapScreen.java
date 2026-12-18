@@ -38,7 +38,8 @@ public final class ClaimMapScreen {
         new Binding("#ShapeNext", "ShapeNext", null), new Binding("#Claim", "Claim", null),
         new Binding("#Pay", "Pay", null), new Binding("#Decline", "Back", null), new Binding("#Back", "Back", null), new Binding("#ScopeMine", "ScopeMine", null),
         new Binding("#ScopeGuild", "ScopeGuild", null), new Binding("#Close", "Close", null),
-        new Binding("#RoleProduction", "RoleProduction", null), new Binding("#RoleHouse", "RoleHouse", null));
+        new Binding("#RoleProduction", "RoleProduction", null), new Binding("#RoleHouse", "RoleHouse", null),
+        new Binding("#Swap", "Swap", null), new Binding("#SwapYes", "SwapYes", null), new Binding("#SwapNo", "SwapNo", null));
 
     /** Appends the page and one transparent hexagon button per brick. The layout is the same for every window. */
     public static void open(UICommandBuilder c, ClaimMapGeometry g) {
@@ -161,6 +162,29 @@ public final class ClaimMapScreen {
             c.set(hidden + ".Visible", false);
             c.set(shown + ".Visible", on);
             if (on) c.setObject(shown + ".Anchor", markBox(p.picks().get(i)));
+        }
+    }
+
+    static final int KIND_WIDTH = 26, KIND_HEIGHT = 28;
+
+    /**
+     * A house or production badge on each hexagon in {@code kinds} that the window shows (a packed home's preview), and
+     * none on the rest. Null {@code g} hides them all.
+     */
+    public static void kinds(UICommandBuilder c, ClaimMapGeometry g, java.util.Map<HexCoord, com.hexvane.eterniamod.production.PlotRoles.Role> kinds) {
+        var houses = new java.util.ArrayList<HexCoord>();
+        var production = new java.util.ArrayList<HexCoord>();
+        if (g != null) for (var entry : kinds.entrySet()) (entry.getValue() == com.hexvane.eterniamod.production.PlotRoles.Role.HOUSE ? houses : production).add(entry.getKey());
+        badges(c, "#KindH", g == null ? List.of() : marks(g, houses));
+        badges(c, "#KindP", g == null ? List.of() : marks(g, production));
+    }
+
+    private static void badges(UICommandBuilder c, String prefix, List<Mark> at) {
+        for (int i = 0; i < PICKS; i++) {
+            boolean on = i < at.size();
+            c.set(prefix + i + ".Visible", on);
+            if (on) c.setObject(prefix + i + ".Anchor", box((int) Math.round(at.get(i).x() - KIND_WIDTH / 2.0),
+                (int) Math.round(at.get(i).y() - KIND_HEIGHT / 2.0), KIND_WIDTH, KIND_HEIGHT));
         }
     }
 

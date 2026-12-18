@@ -100,6 +100,10 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private Set<HexCoord> packedSpots = Set.of();
     private com.hexvane.eterniamod.hexplots.HexLattice wildLattice;
     private java.util.function.Predicate<HexCoord> wild;
+    /** The first hexagon picked for a swap of kinds, while the player picks the second; null when not swapping. */
+    private HexCoord swapFrom;
+    /** The swap the pop-up asks about; null while it is closed. */
+    private com.hexvane.eterniamod.production.HexSwap.Plan swapPlan;
     /** The kind the player picked for the hexagon they are adding; null takes the suggested one. */
     private Role addRole;
     private static final int PACKED_RADIUS = 7, PACKED_LIMIT = 60;
@@ -190,6 +194,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     }
 
     private void act(Ref<EntityStore> ref, Store<EntityStore> store, Data data) {
+        if (swapPlan != null && !Set.of("SwapYes", "SwapNo", "Close", "Hover", "Unhover").contains(data.action)) return;
         if ("Pay".equals(data.action) && !purchasePromptOpen()) return;
         if (purchasePromptOpen() && !Set.of("Pay", "Back", "Close").contains(data.action)) return;
         if ("Pay".equals(data.action) && mode == Mode.EXPAND) {
@@ -212,6 +217,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                 if (working || shown == null) return;
                 HexCoord cell = shown.cellOfSlot(parse(data.slot));
                 if (cell == null) return;
+                if (swapFrom != null) { pickSwap(cell); break; }
                 if (!cell.equals(selected)) option = 0;
                 if (mode == Mode.PACKED && customLayout != null) {
                     if (!customLayout.remove(cell)) {
@@ -257,6 +263,22 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                 wanted = ClaimMapGeometry.centredOn(wanted.lattice(), at[0], at[1]);
                 paint(ref, store);
             }
+            case "Swap" -> {
+                if (working || mode != Mode.EXPAND) return;
+                if (swapFrom != null) { swapFrom = null; result = null; break; }
+                HexLandView view = view();
+                var record = view == null ? null : ownRecord(view);
+                if (record == null || selected == null || !record.getCells().contains(selected)
+                    || !com.hexvane.eterniamod.production.HexSwap.mayChange(plugin, record, playerRef.getUuid())) return;
+                swapFrom = selected;
+                confirming = false;
+                result = null;
+            }
+            case "SwapYes" -> {
+                if (swapPlan == null || working) return;
+                runSwap(ref, store);
+            }
+            case "SwapNo" -> { swapPlan = null; swapFrom = null; }
             case "ShapePrev" -> { option--; confirming = false; result = null; }
             case "ShapeNext" -> { option++; confirming = false; result = null; }
             case "Back" -> confirming = false;
@@ -278,6 +300,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             }
             case "Claim", "Pay" -> {
                 if (working || account == null) return;
+                swapFrom = null;
                 HexLandView view = view();
                 if (view == null) return;
                 var situation = situation(view);
@@ -334,6 +357,93 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         return view.nearestFreeFrontage(at[0], at[1])
             .map(cell -> ClaimMapGeometry.centredOn(view.lattice(), view.lattice().centerX(cell), view.lattice().centerZ(cell)))
             .orElse(window);
+    }
+
+    /** The second hexagon of a swap: opens the pop-up, or says why these two cannot swap. */
+    private void pickSwap(HexCoord cell) {
+        selected = cell;
+        HexLandView view = view();
+        var record = view == null ? null : ownRecord(view);
+        var plan = record == null ? null : com.hexvane.eterniamod.production.HexSwap.plan(plugin, record, swapFrom, cell);
+        if (plan == null) { swapFrom = null; return; }
+        if (plan.refused() != null) {
+            result = ClaimMapScreen.text("swap.no." + plan.refused());
+            resultOk = false;
+            return;
+        }
+        swapPlan = plan;
+        result = null;
+    }
+
+    private void runSwap(Ref<EntityStore> ref, Store<EntityStore> store) {
+        HexLandView view = view();
+        var record = view == null ? null : ownRecord(view);
+        var plan = swapPlan;
+        swapPlan = null;
+        swapFrom = null;
+        if (record == null) return;
+        working = true;
+        result = ClaimMapScreen.text("swap.working");
+        resultOk = true;
+        com.hexvane.eterniamod.production.HexSwap.run(plugin, world, playerRef.getUuid(), record.getPlotId(), plan.toProduction(), plan.toHouse())
+            .whenComplete((done, failure) -> world.execute(() -> {
+                if (isDismissed() || !ref.isValid()) return;
+                working = false;
+                if (failure != null || done == null) {
+                    Throwable cause = failure instanceof java.util.concurrent.CompletionException && failure.getCause() != null ? failure.getCause() : failure;
+                    result = Message.raw(cause instanceof IllegalStateException && cause.getMessage() != null
+                        ? cause.getMessage() : "The swap could not be finished. Try again.");
+                    resultOk = false;
+                } else {
+                    result = done.packed() == 0 ? ClaimMapScreen.text("swap.done")
+                        : done.packed() == 1 ? ClaimMapScreen.text("swap.donePackedOne") : ClaimMapScreen.text("swap.donePacked").param("count", done.packed());
+                    resultOk = true;
+                }
+                paint(ref, store);
+                refreshPanel();
+            }));
+    }
+
+    /** The Swap button, the "pick the other one" line and the swap pop-up. */
+    private void showSwap(UICommandBuilder c, HexLandView view) {
+        var record = mode == Mode.EXPAND && !working && !confirming ? ownRecord(view) : null;
+        var roles = record == null ? null : com.hexvane.eterniamod.production.HexRoles.of(plugin, record);
+        if (roles == null && !working) { swapFrom = null; swapPlan = null; }
+        boolean picking = swapFrom != null && roles != null;
+        boolean canStart = !picking && roles != null && selected != null && record.getCells().contains(selected)
+            && roles.count(Role.HOUSE) > 0 && roles.count(Role.PRODUCTION) > 0 && com.hexvane.eterniamod.production.HexSwap.mayChange(plugin, record, playerRef.getUuid());
+        c.set("#Swap.Visible", picking || canStart);
+        if (picking) {
+            c.set("#Swap.TextSpans", ClaimMapScreen.text("swap.cancel"));
+            if (result == null) c.set("#Status.TextSpans", ClaimMapScreen.text(roles.of(swapFrom) == Role.HOUSE ? "swap.pickProduction" : "swap.pickHouse"));
+        } else if (canStart) {
+            c.set("#Swap.TextSpans", ClaimMapScreen.text(roles.of(selected) == Role.HOUSE ? "swap.toProduction" : "swap.toHouse"));
+        }
+        c.set("#SwapOverlay.Visible", swapPlan != null);
+        if (swapPlan != null) {
+            int stations = swapPlan.stations().size();
+            Message question = ClaimMapScreen.text("swap.question");
+            if (stations > 0) question = Message.join(question, Message.raw(" "),
+                stations == 1 ? ClaimMapScreen.text("swap.station") : ClaimMapScreen.text("swap.stations").param("count", stations));
+            var live = ownRecord(view);
+            if (live != null && com.hexvane.eterniamod.production.HexRoles.houseCells(plugin, live).contains(swapPlan.toProduction()))
+                question = Message.join(question, Message.raw(" "), ClaimMapScreen.text("swap.house"));
+            c.set("#SwapTitle.TextSpans", ClaimMapScreen.text("swap.title"));
+            c.set("#SwapQuestion.TextSpans", question);
+            c.set("#SwapYes.TextSpans", ClaimMapScreen.text("swap.yes"));
+            c.set("#SwapNo.TextSpans", ClaimMapScreen.text("swap.no"));
+        }
+    }
+
+    /** What each hexagon of the packed home will be where the player is setting it down, or nothing. */
+    private java.util.Map<HexCoord, Role> packedKinds(HexLandView view, ClaimMapLogic.Situation situation) {
+        PlotCells source = packedCells();
+        if (mode != Mode.PACKED || source == null || account == null) return java.util.Map.of();
+        Set<HexCoord> cells = ClaimMapLogic.chosen(situation);
+        if (cells.size() != source.size()) return java.util.Map.of();
+        boolean guild = scope == HousingRules.Scope.GUILD_ROOT;
+        return com.hexvane.eterniamod.production.HexRoles.packedPreview(guild ? account.packedEstateProperty() : account.packedPersonalProperty(),
+            source, PlotCells.of(view.lattice(), cells), guild);
     }
 
     private void pan(Ref<EntityStore> ref, Store<EntityStore> store, int columns, int rows) {
@@ -420,6 +530,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                     shown = null;
                     selected = null;
                 }
+                if (swapPlan != null && change.cause() != HexLandEvents.Cause.ROLES) { swapPlan = null; swapFrom = null; }
                 if (confirming && (mode != Mode.EXPAND || expansionQuote == null || expansionQuote.invalidatedBy(change))) {
                     invalidateConfirmation(view());
                 }
@@ -602,6 +713,8 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             var action = roles.claim() == null ? panel.claim() : roles.claim();
             c.set("#Claim.TextSpans", Message.join(action, Message.raw("   " + situation.settings().priceText(situation.knownPrice()))));
         }
+        showSwap(c, view);
+        ClaimMapScreen.kinds(c, shown, packedKinds(view, situation));
         c.set("#PurchaseOverlay.Visible", purchasePromptOpen());
         if (purchasePromptOpen() && owedRestoreCrowns() > 0) {
             c.set("#PurchaseQuestion.Text", "Spend " + situation.settings().priceText(owedRestoreCrowns()) + " from your guild to set this guild home down?" +

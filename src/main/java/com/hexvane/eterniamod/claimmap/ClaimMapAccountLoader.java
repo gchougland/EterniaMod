@@ -39,7 +39,8 @@ public final class ClaimMapAccountLoader {
                 Account.summary(personal, rules.player().maxPlots()), guild == null ? null : Account.summary(estate, rules.guild().maxPlots()),
                 packed(services, packedPersonal), packed(services, packedEstate), personal.size(), estate.size(),
                 packedPersonal == null ? null : packedPersonal.operationId(), packedEstate == null ? null : packedEstate.operationId(),
-                vouchers, services.ownership().owns(me, rules.productionBonus()), owedCrowns(services, packedEstate, vouchers));
+                vouchers, services.ownership().owns(me, rules.productionBonus()), owedCrowns(services, packedEstate, vouchers),
+                packedPersonal == null ? null : packedPersonal.propertyId(), packedEstate == null ? null : packedEstate.propertyId());
         });
     }
 

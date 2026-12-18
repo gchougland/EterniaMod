@@ -260,7 +260,7 @@ public final class NativeSmoke {
             }
             com.hexvane.eterniamod.loot.NativeLootChestSmoke.run(plugin);
             if ("loot-chests".equals(System.getenv("ETERNIA_NATIVE_CASE"))) return;
-            if ("pack-world".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "guild-station-limits".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "crop-hex".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "restore-changed-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"))
+            if ("pack-world".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "guild-station-limits".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "hex-swap".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "crop-hex".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "restore-changed-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "pack-failure".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "automatic-pack".equals(System.getenv("ETERNIA_NATIVE_CASE"))
                 || "inactive-plot".equals(System.getenv("ETERNIA_NATIVE_CASE"))

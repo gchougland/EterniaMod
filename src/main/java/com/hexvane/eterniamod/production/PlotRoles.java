@@ -13,7 +13,9 @@ import java.util.TreeSet;
  * What each hexagon of a plot is: a house hexagon or a production hexagon. The two are separate allowances. The
  * hexagons a plot is claimed with are its house hexagons; production hexagons are added beside it, up to six, and are
  * the only place a station may stand. More house hexagons can be added too, up to the plot's own limit. A hexagon
- * keeps the kind it was added as: nothing turns one into the other. Decorations go anywhere.
+ * keeps the kind it was added as, except that the owner may swap a house hexagon with a production hexagon for free
+ * ({@link #swapped}). Decorations go anywhere, and a house already standing on a hexagon that is swapped to production
+ * may stay there; a house is only placed on house hexagons.
  *
  * <p>Roles are saved as text beside the plot's production record: every hexagon the plot had when it was saved, one
  * of its house hexagons and the production hexagons, all as lattice coordinates. {@link #resolve} reads that against
@@ -141,6 +143,46 @@ public final class PlotRoles {
         for (HexCoord own : cells.cells()) if (of(own) == Role.HOUSE && touching(own, cell)) touches = true;
         if (!touches) return "roleHouseTouch";
         return count(Role.PRODUCTION) > 0 ? null : "roleProductionFirst";
+    }
+
+    // ---- swapping two hexagons ----
+
+    /**
+     * Null when {@code a} and {@code b} may swap kinds, else why not: both must be this plot's, one a house hexagon and
+     * one a production hexagon, and the house hexagons must still touch one another afterwards.
+     */
+    public String canSwap(HexCoord a, HexCoord b) {
+        if (a == null || b == null || !cells.contains(a) || !cells.contains(b)) return "swapNotOwn";
+        if (of(a) == of(b)) return "swapSame";
+        var swapped = swapped(a, b);
+        var houses = new java.util.HashSet<HexCoord>();
+        for (HexCoord cell : cells.cells()) if (swapped.of(cell) == Role.HOUSE) houses.add(cell);
+        return joined(houses) ? null : "swapHouseTouch";
+    }
+
+    /** The plot with {@code a} and {@code b} trading kinds. The counts of each kind stay the same. */
+    public PlotRoles swapped(HexCoord a, HexCoord b) {
+        if (!cells.contains(a) || !cells.contains(b) || of(a) == of(b)) throw new IllegalArgumentException("Pick one house and one production hexagon of the plot");
+        var next = new TreeSet<HexCoord>(HexCoord.READING_ORDER);
+        next.addAll(production);
+        HexCoord nowProduction = of(a) == Role.HOUSE ? a : b, nowHouse = nowProduction == a ? b : a;
+        next.remove(nowHouse);
+        next.add(nowProduction);
+        return new PlotRoles(cells, next, maxProduction);
+    }
+
+    /** True when every hexagon in {@code group} can be reached from any other through neighbours in the group. */
+    private static boolean joined(Set<HexCoord> group) {
+        if (group.size() <= 1) return true;
+        var seen = new java.util.HashSet<HexCoord>();
+        var todo = new java.util.ArrayDeque<HexCoord>();
+        todo.add(group.iterator().next());
+        while (!todo.isEmpty()) {
+            HexCoord at = todo.poll();
+            if (!seen.add(at)) continue;
+            for (HexCoord n : at.neighbors()) if (group.contains(n) && !seen.contains(n)) todo.add(n);
+        }
+        return seen.size() == group.size();
     }
 
     // ---- saved form ----

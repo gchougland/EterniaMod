@@ -23,7 +23,8 @@ public final class HexLandEvents {
     private static final List<Listener> LISTENERS = new CopyOnWriteArrayList<>();
 
     /** What kind of change touched the cells. */
-    public enum Cause { CLAIM, EXPAND, UNCLAIM, RESERVATION, ROADS, LATTICE }
+    /** {@code ROLES}: hexagons of a plot changed between house and production; the land itself did not change. */
+    public enum Cause { CLAIM, EXPAND, UNCLAIM, RESERVATION, ROADS, LATTICE, ROLES }
 
     /**
      * {@code cells} are the cells whose state changed (empty for {@link Cause#LATTICE}: redraw the whole world).

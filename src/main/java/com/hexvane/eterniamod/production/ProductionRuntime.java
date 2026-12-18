@@ -184,6 +184,11 @@ public final class ProductionRuntime implements AutoCloseable {
         synchronized (state) { return state.plot().roles; }
     }
 
+    /** The production record of a plot, or null when there is none. Unlike {@link #plot} it never makes one. */
+    public PlotState existingPlot(UUID plotId) {
+        return plotId == null ? null : plots.get(plotId);
+    }
+
     public PlotState plot(UUID plotId) {
         return plots.computeIfAbsent(plotId, id -> { var row = new PlotRow(); row.id = id; return new PlotState(row); });
     }

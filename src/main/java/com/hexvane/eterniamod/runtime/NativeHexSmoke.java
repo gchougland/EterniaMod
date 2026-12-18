@@ -150,6 +150,10 @@ final class NativeHexSmoke {
             guildStationLimits(plugin, world);
             return;
         }
+        if ("hex-swap".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            hexSwap(plugin, world);
+            return;
+        }
         if ("crop-hex".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
             cropOnNeighboringHex(plugin, world);
             return;
@@ -729,6 +733,89 @@ final class NativeHexSmoke {
         for (var instance : instances) if (!services.provenance().find(instance).orElseThrow().owner().equals(owner))
             throw new IllegalStateException("Guild station lost guild ownership");
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_GUILD_STATION_LIMITS_PASS");
+    }
+
+    /**
+     * A guild home swaps a house hexagon with the production hexagon that holds a farm: the farm is packed back to the
+     * guild, the two kinds trade places in memory and in storage, a farm may stand on the new production hexagon and
+     * not on the new house one, and someone outside the guild is refused.
+     */
+    private static void hexSwap(EterniaModPlugin plugin, World world) {
+        var services = plugin.getServices();
+        plugin.getRuntime().welcome(MIRA, "SwapLeader");
+        var guild = services.guilds().create(MIRA, "Hex Swappers", "hex-swappers");
+        for (var name : List.of("SwapSmith", "SwapFarmer")) {
+            var member = UUID.randomUUID();
+            plugin.getRuntime().welcome(member, name);
+            services.guilds().acceptInvite(member, services.guilds().invite(MIRA, member));
+        }
+        var owner = Owner.guild(guild.id());
+        var anchor = new HexCoord(2,1);
+        var shape = com.hexvane.eterniamod.hexplots.HexPlotSettings.current().startShape(HexClaimRules.Kind.GUILD_ESTATE, false);
+        var cells = shape.cells().stream().map(anchor::plus).toList();
+        var first = new HexCoord(4,1);
+        var second = first.neighbor(0);
+        var all = new ArrayList<>(cells);
+        all.add(first);
+        all.add(second);
+        NativeClaimCoordinator.loadGroundFor(world, HexFixtures.lattice().bounds(all)).join();
+        var manager = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin));
+        var id = PropWork.world(world, () -> HexFixtures.claim(plugin, world, MIRA, cells, HousingRules.Scope.GUILD_ROOT, 0));
+        addFreeProductionCell(plugin, world, manager, id, owner, first, HexClaimRules.Kind.GUILD_ESTATE);
+        var plot = addFreeProductionCell(plugin, world, manager, id, owner, second, HexClaimRules.Kind.GUILD_ESTATE);
+        var farm = plugin.getPropCatalog().get("station_farmer");
+        var buffer = PrefabResolveUtil.resolvePrefabBuffer(farm.getPrefabPath());
+        services.ownership().grant(new OwnershipService.GrantRequest("swap-farms",owner,"eternia:prop/station_farmer", OwnershipService.Kind.QUANTITY,2,null));
+        var lattice = plot.getCells().lattice();
+        var farmSign = HexFixtures.centre(lattice,first,2);
+        UUID farmId = PropWork.world(world, () -> {
+            String refusal = PropPlacementValidator.validate(world,plot,MIRA,farmSign,Rotation.None,farm);
+            if (refusal != null) throw new IllegalStateException("Farm placement refused: " + refusal);
+            return PropPlacementCommit.placeOnPlot(plugin,world,manager,plot,plot.snapshot(),MIRA,farm,
+                farm.resolvePrefabAnchorWorld(farmSign,Rotation.None),Rotation.None,buffer,owner,null,() -> {});
+        }).join();
+        // The house hexagon to swap with the farm's: the first one that keeps the house hexagons together.
+        HexCoord house = PropWork.world(world, () -> {
+            var roles = com.hexvane.eterniamod.production.HexRoles.of(plugin, plot);
+            if (roles.of(first) != com.hexvane.eterniamod.production.PlotRoles.Role.PRODUCTION) throw new IllegalStateException("Fixture farm hexagon is not production");
+            if (!"swapSame".equals(roles.canSwap(first, second))) throw new IllegalStateException("Two production hexagons were allowed to swap");
+            if (com.hexvane.eterniamod.production.HexSwap.mayChange(plugin, plot, UUID.randomUUID())) throw new IllegalStateException("A stranger may swap a guild home's hexagons");
+            for (var cell : plot.getCells().cells()) if (roles.of(cell) == com.hexvane.eterniamod.production.PlotRoles.Role.HOUSE && roles.canSwap(cell, first) == null) return cell;
+            throw new IllegalStateException("No house hexagon may swap with the farm's hexagon");
+        });
+        var plan = PropWork.world(world, () -> com.hexvane.eterniamod.production.HexSwap.plan(plugin, plot, house, first));
+        if (plan.refused() != null || plan.stations().size() != 1 || !farmId.equals(plan.stations().getFirst().getInstanceId()))
+            throw new IllegalStateException("The swap plan did not name the farm: " + plan);
+        var done = PropWork.world(world, () -> com.hexvane.eterniamod.production.HexSwap.run(plugin, world, MIRA, id, house, first))
+            .orTimeout(30, java.util.concurrent.TimeUnit.SECONDS).join();
+        if (done.packed() != 1) throw new IllegalStateException("Expected one station packed, got " + done.packed());
+        var farmRecord = services.provenance().find(farmId).orElseThrow();
+        if ("PLACED".equals(farmRecord.state()) || !farmRecord.owner().equals(owner))
+            throw new IllegalStateException("The farm was not packed back to the guild: " + farmRecord.state());
+        PropWork.world(world, () -> {
+            var roles = com.hexvane.eterniamod.production.HexRoles.of(plugin, plot);
+            if (roles.of(first) != com.hexvane.eterniamod.production.PlotRoles.Role.HOUSE || roles.of(house) != com.hexvane.eterniamod.production.PlotRoles.Role.PRODUCTION)
+                throw new IllegalStateException("The kinds did not swap");
+            if (plot.getProps().stream().anyMatch(p -> farmId.equals(p.getInstanceId()))) throw new IllegalStateException("The farm still stands");
+            String onHouse = PropPlacementValidator.validate(world,plot,MIRA,farmSign,Rotation.None,farm);
+            if (!"stationNeedsProduction".equals(onHouse)) throw new IllegalStateException("A farm may stand on the new house hexagon: " + onHouse);
+            String onProduction = PropPlacementValidator.validate(world,plot,MIRA,HexFixtures.centre(lattice,house,2),Rotation.None,farm);
+            if (onProduction != null && !onProduction.startsWith("hex")) throw new IllegalStateException("The new production hexagon refused a farm: " + onProduction);
+            var preview = com.hexvane.eterniamod.production.HexRoles.packedPreview(id, plot.getCells(), plot.getCells(), true);
+            if (!preview.equals(roles.all())) throw new IllegalStateException("The packed preview does not match the plot's kinds");
+            if (!com.hexvane.eterniamod.production.HexRoles.packedPreview(UUID.randomUUID(), plot.getCells(), plot.getCells(), true).isEmpty()
+                    || com.hexvane.eterniamod.production.ProductionRuntime.get().existingPlot(UUID.randomUUID()) != null)
+                throw new IllegalStateException("The preview made a record for an unknown plot");
+            return null;
+        });
+        // What a restart would load.
+        var stored = new com.hexvane.eterniamod.production.ProductionStore(services.store()).plots().stream()
+            .filter(row -> id.equals(row.id)).findFirst().orElseThrow();
+        var reloaded = com.hexvane.eterniamod.production.PlotRoles.resolve(plot.getCells(), stored.plot.roles, Set.of(), Map.of(),
+            com.hexvane.eterniamod.production.HexRoles.maxProduction(plot));
+        if (reloaded.of(first) != com.hexvane.eterniamod.production.PlotRoles.Role.HOUSE || reloaded.of(house) != com.hexvane.eterniamod.production.PlotRoles.Role.PRODUCTION)
+            throw new IllegalStateException("The swapped kinds were not saved: " + stored.plot.roles);
+        plugin.getLogger().atInfo().log("ETERNIA_NATIVE_HEX_SWAP_PASS");
     }
 
     private static Set<String> operationFiles(java.nio.file.Path folder, UUID operation) throws java.io.IOException {
