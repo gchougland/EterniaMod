@@ -1,3 +1,4 @@
+import {clientAddress} from './client-address.js';
 import crypto from 'node:crypto';
 import {route,requireUser,requireAdmin,HttpError} from './errors.js';
 import {saveSession,UUID} from './auth.js';
@@ -146,7 +147,7 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
    if(!reusable||basket.complete===true){
     if(Date.now()-(req.session.tebexAttempt||0)<5000)throw new HttpError(429,'Please wait a moment before choosing another package.');
     req.session.tebexAttempt=Date.now();await saveSession(req);
-    basket=await headless.create(req.session.user,req.ip.replace(/^::ffff:/,''));
+    basket=await headless.create(req.session.user,clientAddress(req));
     pending=req.session.tebexCheckout={ident:basket.ident,owner:req.session.user.uuid,packageId:req.body.packageId,createdAt:Date.now(),subscription:ranks.find(r=>r.id===req.body.packageId)?.rank==='eternal'};
     await saveSession(req);
     basket=await headless.get(pending.ident);

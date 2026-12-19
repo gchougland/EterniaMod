@@ -20,6 +20,7 @@
 - Beds and other decorations bigger than one block can no longer be placed partly inside a wall.
 - Grass and flowers no longer poke up through the floor inside a house you place.
 - Crowns can now be bought on the website in five packs, with bonus Crowns on the larger ones.
+- The website checkout should no longer ask for a Canadian postal code when you do not live in Canada.
 - Giving Crowns or Coins to your guild now asks in a pop up first, and setting down a guild home that costs guild Crowns warns you before it charges.
 - Closing and reopening the claim map while your home is being set down no longer shows an error saying it could not be set down.
 - Setting down a packed home on the claim map now shows which hexagons will be house and which will be production.
