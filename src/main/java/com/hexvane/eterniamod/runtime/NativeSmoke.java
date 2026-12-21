@@ -88,6 +88,43 @@ public final class NativeSmoke {
         }
     }
 
+    /** Generates a square, then proves its columns were saved: once unloaded they come back from disk with generation off. */
+    private static void pregen(EterniaModPlugin plugin) throws Exception {
+        var world = com.hypixel.hytale.server.core.universe.Universe.get().getDefaultWorld();
+        int radius = Integer.parseInt(System.getenv().getOrDefault("ETERNIA_PREGEN_RADIUS", "1024"));
+        var area = new ChunkPregen.Area(world.getName(), 300, 300, Math.ceilDiv(radius, 32));
+        long started = System.nanoTime();
+        ChunkPregen.start(plugin, area, Integer.parseInt(System.getenv().getOrDefault("ETERNIA_PREGEN_PARALLEL", "8")));
+        while (ChunkPregen.status().running()) {
+            if (System.nanoTime() - started > java.util.concurrent.TimeUnit.MINUTES.toNanos(25)) throw new AssertionError("Pregen did not finish in time");
+            Thread.sleep(1000);
+        }
+        var s = ChunkPregen.status();
+        double seconds = (System.nanoTime() - started) / 1e9;
+        if (s.done() != area.total() || s.failed() != 0) throw new AssertionError("Pregen finished " + s.done() + " of " + area.total() + " with " + s.failed() + " failed");
+        var runtime = Runtime.getRuntime();
+        plugin.getLogger().atInfo().log("Pregen smoke: %d columns in %.1f s (%.1f a second), heap now %d MB of %d MB", area.total(), seconds, area.total() / seconds,
+            (runtime.totalMemory() - runtime.freeMemory()) >> 20, runtime.maxMemory() >> 20);
+        // Columns far from anyone unload on their own once saved. Wait for a sample, then ask for it back without generation.
+        long[][] sample = {area.at(area.total() - 1), area.at(area.total() / 2), area.at(1)};
+        for (long[] c : sample) {
+            long index = com.hypixel.hytale.math.util.ChunkUtil.indexChunk((int) c[0], (int) c[1]);
+            long waitStart = System.nanoTime();
+            while (true) {
+                var loaded = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                    var ref = world.getChunkStore().getChunkReference(index); return ref != null && ref.isValid(); }, world).join();
+                if (!loaded) break;
+                if (System.nanoTime() - waitStart > java.util.concurrent.TimeUnit.MINUTES.toNanos(10)) throw new AssertionError("Column " + c[0] + "," + c[1] + " never unloaded");
+                Thread.sleep(2000);
+            }
+            var back = java.util.concurrent.CompletableFuture.supplyAsync(() -> world.getChunkStore().getChunkReferenceAsync(index,
+                com.hypixel.hytale.server.core.universe.world.storage.GetChunkFlags.NO_GENERATE), world).thenCompose(f -> f)
+                .orTimeout(60, java.util.concurrent.TimeUnit.SECONDS).exceptionally(e -> null).join();
+            if (back == null || !back.isValid()) throw new AssertionError("Column " + c[0] + "," + c[1] + " was not saved");
+        }
+        plugin.getLogger().atInfo().log("ETERNIA_NATIVE_PREGEN_PASS");
+    }
+
     private static void run(EterniaModPlugin plugin) {
         long started=System.nanoTime();
         try {
@@ -258,6 +295,7 @@ public final class NativeSmoke {
                 plugin.getLogger().atInfo().log("ETERNIA_BOSS_PRIZE_PASS");
                 return;
             }
+            if ("pregen".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { pregen(plugin); return; }
             com.hexvane.eterniamod.loot.NativeLootChestSmoke.run(plugin);
             if ("loot-chests".equals(System.getenv("ETERNIA_NATIVE_CASE"))) return;
             if ("pack-world".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "guild-station-limits".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "hex-swap".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "crop-hex".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "restore-changed-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"))

@@ -213,10 +213,12 @@ public final class EterniaModPlugin extends JavaPlugin {
         try { runtime.startBridge(gameplayAdapters.webhookHandler(),gameplayAdapters.tebexPackages()); } catch (java.io.IOException e) { runtime.close(); throw new java.io.UncheckedIOException(e); }
         com.hexvane.eterniamod.runtime.PlayerResetMaintenance.register(this);
         getLogger().atInfo().log("EterniaMod v%s loaded.", getManifest().getVersion().toString());
+        com.hexvane.eterniamod.runtime.ChunkPregen.resumeLater(this);
     }
 
     @Override
     protected void shutdown() {
+        com.hexvane.eterniamod.runtime.ChunkPregen.stop(this, false);
         miningTrace.close();
         drainWorldWorkers();
         com.hexvane.eterniamod.nameplate.NameplateRuntime.shutdown();
