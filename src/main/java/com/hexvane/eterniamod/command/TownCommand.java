@@ -50,7 +50,7 @@ final class TownCommand extends AbstractCommandCollection {
     }
     /** /e admin town roads grow and undo. */
     private static final class Roads extends AbstractCommandCollection {
-        Roads(){super("roads","Grow a town's road network around the nearest plaza, or take one away");setPermissionGroups("hytale:WorldEditor");addSubCommand(new Grow());addSubCommand(new RoadsUndo());addSubCommand(new RoadsClear());addSubCommand(new RoadsRecover());}
+        Roads(){super("roads","Grow a town's road network around the nearest plaza, or take one away");setPermissionGroups("hytale:WorldEditor");addSubCommand(new Grow());addSubCommand(new RoadsUndo());addSubCommand(new RoadsClear());addSubCommand(new RoadsRecover());addSubCommand(new RoadsContinue());}
     }
     private static final class Grow extends AbstractPlayerCommand {
         private final OptionalArg<Integer> radius=withOptionalArg("radius","How many hexagons out from the plaza the roads may reach (2 to 25, default 7)",ArgTypes.INTEGER);
@@ -108,6 +108,15 @@ final class TownCommand extends AbstractCommandCollection {
         @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world){
             player.sendMessage(Message.raw("Checking for unfinished road work..."));
             TownRoadNetwork.recoverUnfinished(EterniaModPlugin.get(),world,player.getUuid(),player);
+        }
+    }
+    private static final class RoadsContinue extends AbstractPlayerCommand {
+        RoadsContinue(){super("continue","Build every road still missing from the nearest town's plan");setPermissionGroups("hytale:WorldEditor");}
+        @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world){
+            var transform=store.getComponent(ref,TransformComponent.getComponentType());if(transform==null){player.sendMessage(Message.raw("Your position is unavailable."));return;}
+            var p=transform.getPosition();
+            try{SetupAccess.require(player.getUuid());TownRoadNetwork.continueRoads(EterniaModPlugin.get(),world,player.getUuid(),(int)Math.floor(p.x),(int)Math.floor(p.z),player);}
+            catch(RuntimeException e){player.sendMessage(Message.raw(message(e)));}
         }
     }
     private static final class RoadsUndo extends AbstractPlayerCommand {

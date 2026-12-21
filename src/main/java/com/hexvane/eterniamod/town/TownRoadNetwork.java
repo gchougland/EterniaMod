@@ -280,7 +280,7 @@ public final class TownRoadNetwork {
             if (next == null) break;
             var chain = next.chain();
             try {
-                if (!chain.bridge()) prepare(plugin, world, n, lattice, next);
+                if (!chain.bridge()) retrying(() -> { prepare(plugin, world, n, lattice, next); return null; });
                 List<UUID> ids = chain.bridge() ? buildBridge(plugin, world, UUID.fromString(n.actor), n, next) : List.of(retrying(() -> buildRoad(world, UUID.fromString(n.actor), next)));
                 ids.forEach(id -> n.roads.add(id.toString()));
                 for (int i = 1; i < chain.cells().size(); i++) if (!chain.bridge() || i == chain.cells().size() - 1) built.add(chain.cells().get(i));
@@ -292,7 +292,7 @@ public final class TownRoadNetwork {
                 String why = TownBuilder.cause(e);
                 double[] at = next.nodes().get(Math.min(2, next.nodes().size() - 1));
                 reasons.computeIfAbsent(why, k -> new int[] {0, (int) at[0], (int) at[2]})[0]++;
-                plugin.getLogger().atInfo().log("Town road from %s to %s near %d, %d skipped: %s", chain.start(), chain.end(), (int) at[0], (int) at[2], why);
+                plugin.getLogger().atWarning().withCause(e).log("Town road from %s to %s near %d, %d skipped: %s", chain.start(), chain.end(), (int) at[0], (int) at[2], why);
             }
             n.built = built.stream().map(HexCoord::toString).toList();
             n.failed = List.copyOf(failed);
@@ -313,8 +313,35 @@ public final class TownRoadNetwork {
             try { return attempt.run(); }
             catch (Exception e) {
                 String why = TownBuilder.cause(e).toLowerCase(Locale.ROOT);
-                if (i >= 40 || !(why.contains("in flight") || why.contains("retry") || why.contains("loading") || why.contains("saving") || why.contains("shortly"))) throw e;
+                if (i >= 40 || !(why.contains("in flight") || why.contains("retry") || why.contains("loading") || why.contains("saving") || why.contains("shortly") || why.contains("must be loaded"))) throw e;
                 Thread.sleep(250);
+            }
+        }
+    }
+
+    /** Tries of one road whose build was interrupted, and the wait between them. */
+    private static final int ROAD_TRIES = 4;
+    private static final long ROAD_PAUSE_MS = 3000;
+
+    @FunctionalInterface interface PutBack { void run(Exception why) throws Exception; }
+
+    /** A road build that stopped partway while writing its blocks, saving the land or registering the road. */
+    static boolean interrupted(Throwable e) {
+        for (; e != null; e = e.getCause()) if (e.getMessage() != null && e.getMessage().startsWith("Road edit was interrupted")) return true;
+        return false;
+    }
+
+    /**
+     * Tries an interrupted road again once {@code putBack}, given the failure, has its ground back as it was. When that
+     * fails the road still holds its ground and cannot be built again, so the first failure stands.
+     */
+    static <T> T tryingAgain(Attempt<T> attempt, PutBack putBack, int tries, long pause) throws Exception {
+        for (int i = 1; ; i++) {
+            try { return attempt.run(); }
+            catch (Exception e) {
+                if (i >= tries || !interrupted(e)) throw e;
+                Thread.sleep(pause);
+                try { putBack.run(e); } catch (Exception failure) { e.addSuppressed(failure); throw e; }
             }
         }
     }
@@ -683,6 +710,51 @@ public final class TownRoadNetwork {
         });
     }
 
+    /**
+     * Carries on with the nearest town's roads: puts back any road left half built, gives skipped roads another chance
+     * and builds every road still missing from the plan. Works after an error, a restart or a town left to grow.
+     */
+    public static void continueRoads(EterniaModPlugin plugin, World world, UUID actor, int x, int z, PlayerRef player) {
+        if (busy) throw new IllegalStateException("Town roads are still being built or removed. Wait for that to finish");
+        busy = true;
+        JOBS.get().execute(() -> {
+            Network n = null;
+            try {
+                SetupAccess.require(actor);
+                n = ledger(plugin, world.getName()).networks.stream().filter(o -> !"undone".equals(o.state) && o.center != null)
+                    .min(Comparator.comparingDouble(o -> Math.hypot(o.center[0] - x, o.center[1] - z)))
+                    .orElseThrow(() -> new IllegalStateException("No town has been placed in this world"));
+                String refusal = cannotContinue(n);
+                if (refusal != null) { n = null; throw new IllegalStateException(refusal); }
+                TownBuilder.tell(player, "Carrying on with the roads of " + (n.name == null ? "this town" : n.name) + "...");
+                putBackUnfinished(plugin, world, actor, player);
+                n.actor = actor.toString();
+                n.failed = new ArrayList<>();
+                n.growing = false;
+                n.state = "building";
+                update(plugin, world.getName(), n);
+                grow(plugin, world, n, true, player);
+                n.state = "built";
+                update(plugin, world.getName(), n);
+            } catch (Exception e) {
+                if (n != null) {
+                    n.state = "stopped";
+                    try { update(plugin, world.getName(), n); } catch (IOException ignored) {}
+                }
+                TownBuilder.tell(player, "Town roads stopped: " + TownBuilder.cause(e) + ".");
+                plugin.getLogger().atWarning().withCause(e).log("Town roads could not carry on");
+            } finally { busy = false; }
+        });
+    }
+
+    /** Why a town's roads cannot be carried on with, or null when they can. */
+    static String cannotContinue(Network n) {
+        if ("cleared".equals(n.state)) return "This town's roads were taken away. Grow new ones with /e admin town roads grow";
+        if (n.land == null) return "This town has no saved road plan to carry on with";
+        if ("PORTAL".equals(n.mode) && n.plazaArea == null) return "This town's platform was never finished. Take it away with /e admin town roads undo, then place it again";
+        return null;
+    }
+
     /** Loads the road's land, fills in ground heights, and builds it through the Road Designer. Background thread. */
     private static UUID buildRoad(World world, UUID actor, Road road) throws Exception {
         return buildRoad(world, actor, road.nodes());
@@ -691,6 +763,20 @@ public final class TownRoadNetwork {
     private static UUID buildRoad(World world, UUID actor, List<double[]> nodes) throws Exception { return buildRoad(world, actor, nodes, WIDTH); }
 
     private static UUID buildRoad(World world, UUID actor, List<double[]> nodes, int width) throws Exception {
+        Set<UUID> before = new HashSet<>();
+        TownBuilder.supply(world, () -> TownRoadAuthor.unfinished(world)).forEach(r -> before.add(r.id()));
+        return tryingAgain(() -> buildRoadOnce(world, actor, nodes, width), why -> {
+            EterniaModPlugin.get().getLogger().atWarning().withCause(why).log("A town road near %d, %d was interrupted; trying it again", (int) nodes.getFirst()[0], (int) nodes.getFirst()[2]);
+            // The build puts its own ground back when it can; what is still held is given another go here.
+            for (var road : TownBuilder.supply(world, () -> TownRoadAuthor.unfinished(world))) {
+                if (before.contains(road.id())) continue;
+                TownBuilder.loadArea(world, road.box()[0] - 4, road.box()[1] - 4, road.box()[2] + 4, road.box()[3] + 4);
+                retrying(() -> { TownBuilder.on(world, () -> TownRoadAuthor.recover(world, actor, road.id())).join(); return null; });
+            }
+        }, ROAD_TRIES, ROAD_PAUSE_MS);
+    }
+
+    private static UUID buildRoadOnce(World world, UUID actor, List<double[]> nodes, int width) throws Exception {
         double minX = Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
         for (double[] p : nodes) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[2]); maxZ = Math.max(maxZ, p[2]); }
         TownBuilder.loadArea(world, (int) minX - 12, (int) minZ - 12, (int) maxX + 12, (int) maxZ + 12);
@@ -1267,20 +1353,26 @@ public final class TownRoadNetwork {
         JOBS.get().execute(() -> {
             try {
                 SetupAccess.require(actor);
-                var roads = TownBuilder.supply(world, () -> TownRoadAuthor.unfinished(world));
-                if (roads.isEmpty()) { TownBuilder.tell(player, "No unfinished road work in this world. Claims are not blocked by roads."); return; }
-                int restored = 0, released = 0, stuck = 0;
-                for (var road : roads) {
-                    TownBuilder.loadArea(world, road.box()[0] - 4, road.box()[1] - 4, road.box()[2] + 4, road.box()[3] + 4);
-                    try { retrying(() -> { TownBuilder.on(world, () -> TownRoadAuthor.recover(world, actor, road.id())).join(); return null; }); restored++; continue; }
-                    catch (Exception e) { plugin.getLogger().atInfo().log("Unfinished road %s could not be put back (%s); releasing its lock", road.id(), TownBuilder.cause(e)); }
-                    // Its ground changed since, so it cannot be put back safely: free the lock and leave the ground as it is.
-                    try { TownBuilder.on(world, () -> TownRoadAuthor.release(world, actor, road.id())).join(); released++; TownBuilder.tell(player, "Freed the stuck road near " + road.box()[0] + ", " + road.box()[1] + ". Its ground was left as it is, so smooth it by hand if it looks odd."); }
-                    catch (Exception e) { stuck++; TownBuilder.tell(player, "The road work near " + road.box()[0] + ", " + road.box()[1] + " could not be freed: " + TownBuilder.cause(e)); }
-                }
-                TownBuilder.tell(player, (restored > 0 ? restored + " put back. " : "") + (released > 0 ? released + " freed. " : "") + (stuck == 0 ? "Claims work again." : stuck + " still stuck."));
+                if (!putBackUnfinished(plugin, world, actor, player)) TownBuilder.tell(player, "No unfinished road work in this world. Claims are not blocked by roads.");
             } catch (Exception e) { TownBuilder.tell(player, "Could not check road work: " + TownBuilder.cause(e)); }
         });
+    }
+
+    /** Puts back, or at least frees, each half built road of the world. False when there was none. Background thread. */
+    private static boolean putBackUnfinished(EterniaModPlugin plugin, World world, UUID actor, PlayerRef player) throws Exception {
+        var roads = TownBuilder.supply(world, () -> TownRoadAuthor.unfinished(world));
+        if (roads.isEmpty()) return false;
+        int restored = 0, released = 0, stuck = 0;
+        for (var road : roads) {
+            TownBuilder.loadArea(world, road.box()[0] - 4, road.box()[1] - 4, road.box()[2] + 4, road.box()[3] + 4);
+            try { retrying(() -> { TownBuilder.on(world, () -> TownRoadAuthor.recover(world, actor, road.id())).join(); return null; }); restored++; continue; }
+            catch (Exception e) { plugin.getLogger().atInfo().log("Unfinished road %s could not be put back (%s); releasing its lock", road.id(), TownBuilder.cause(e)); }
+            // Its ground changed since, so it cannot be put back safely: free the lock and leave the ground as it is.
+            try { TownBuilder.on(world, () -> TownRoadAuthor.release(world, actor, road.id())).join(); released++; TownBuilder.tell(player, "Freed the stuck road near " + road.box()[0] + ", " + road.box()[1] + ". Its ground was left as it is, so smooth it by hand if it looks odd."); }
+            catch (Exception e) { stuck++; TownBuilder.tell(player, "The road work near " + road.box()[0] + ", " + road.box()[1] + " could not be freed: " + TownBuilder.cause(e)); }
+        }
+        TownBuilder.tell(player, (restored > 0 ? restored + " put back. " : "") + (released > 0 ? released + " freed. " : "") + (stuck == 0 ? "Claims work again." : stuck + " still stuck."));
+        return true;
     }
 
     // ---- names and travel ----------------------------------------------------------------------------------------------

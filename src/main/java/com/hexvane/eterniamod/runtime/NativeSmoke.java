@@ -438,6 +438,7 @@ public final class NativeSmoke {
             }
             if ("pregen".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { pregen(plugin); return; }
             if ("forget-world".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { forgetWorld(plugin); return; }
+            if ("town-continue".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { com.hexvane.eterniamod.town.NativeTownContinueSmoke.run(plugin); return; }
             if ("lands-center".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { landsCenter(plugin); return; }
             com.hexvane.eterniamod.loot.NativeLootChestSmoke.run(plugin);
             if ("loot-chests".equals(System.getenv("ETERNIA_NATIVE_CASE"))) return;
