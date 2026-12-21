@@ -66,6 +66,8 @@ public final class TownRoadNetwork {
     public enum Mode { PLAZA, PORTAL }
 
     public static final int DEFAULT_RADIUS = 7, MAX_RADIUS = 25, WIDTH = 5;
+    /** How many hexagons a road serves on each side: parallel roads run about twice this far apart. */
+    public static final int DEFAULT_ROAD_REACH = 2, MAX_ROAD_REACH = 4;
     /** Hexagons per road at most: shorter roads clear less at once and fail alone. */
     static final int MAX_CHAIN = 6;
     /** Height change per block of road between two hexagon centres, and the height range inside a hexagon, a road may take. */
@@ -105,11 +107,14 @@ public final class TownRoadNetwork {
         String mode;
         int[] plaza, center;
         int radius;
+        /** Road reach the town was planned with. 0 for towns planned before it was saved, which used 1. */
+        int roadReach;
         List<double[]> cells = new ArrayList<>(), edges = new ArrayList<>();
         Map<String, List<int[]>> attach = new HashMap<>();
 
         PlotRect plazaRect() { return new PlotRect(plaza[0], plaza[1], plaza[2], plaza[3]); }
         Mode modeValue() { return Mode.valueOf(mode); }
+        int reachValue() { return roadReach > 0 ? roadReach : 1; }
         HexCoord centerCell() { return new HexCoord(center[0], center[1]); }
     }
 
@@ -244,7 +249,9 @@ public final class TownRoadNetwork {
         Set<HexCoord> blockers = new LinkedHashSet<>();
         for (HexCoord c : m.disk) if ((now.street().contains(c) || m.plazaCells.contains(c)) && !sources.contains(c)) blockers.add(c);
         if (sources.isEmpty()) return List.of();
-        var settings = new GrownRoadPlan.Settings(3, m.mode == Mode.PORTAL ? 2 : 1, 2500, 0.03, 2);
+        int roadReach = m.saved.reachValue();
+        // Reach 1 asks for 2 new hexagons a step, as towns always did; wider reach asks for one more than the reach.
+        var settings = new GrownRoadPlan.Settings(roadReach == 1 ? 2 : roadReach + 1, m.mode == Mode.PORTAL ? 2 : 1, 2500, 0.03, roadReach);
         var result = GrownRoadPlan.grow(m.center, land, sources, blockers, (a, via, b) -> failed.contains(key(a, via, b)) ? null : m.edges.get(key(a, via, b)), settings);
         if (reach != null) reach[0] = result.cells().size();
         List<Road> roads = new ArrayList<>();
@@ -317,17 +324,17 @@ public final class TownRoadNetwork {
      * Surveys the land and plans the network. {@code x}, {@code z} is where the administrator stands: the new platform's
      * middle in portal mode, or the point the nearest plaza is found from.
      */
-    public static CompletableFuture<Preview> preview(EterniaModPlugin plugin, World world, UUID actor, Mode mode, int x, int z, int radius, PlayerRef player) {
+    public static CompletableFuture<Preview> preview(EterniaModPlugin plugin, World world, UUID actor, Mode mode, int x, int z, int radius, int roadReach, PlayerRef player) {
         if (busy) return CompletableFuture.failedFuture(new IllegalStateException("Town roads are already being built or removed"));
         return CompletableFuture.supplyAsync(() -> {
             try {
                 SetupAccess.require(actor);
-                return planNew(plugin, world, actor, mode, x, z, Math.max(2, Math.min(MAX_RADIUS, radius)), player);
+                return planNew(plugin, world, actor, mode, x, z, Math.max(2, Math.min(MAX_RADIUS, radius)), Math.max(1, Math.min(MAX_ROAD_REACH, roadReach)), player);
             } catch (RuntimeException e) { throw e; } catch (Exception e) { throw new IllegalStateException(e.getMessage(), e); }
         }, JOBS.get());
     }
 
-    private static Preview planNew(EterniaModPlugin plugin, World world, UUID actor, Mode mode, int x, int z, int radius, PlayerRef player) throws Exception {
+    private static Preview planNew(EterniaModPlugin plugin, World world, UUID actor, Mode mode, int x, int z, int radius, int roadReach, PlayerRef player) throws Exception {
         var worldPlan = plugin.getInfrastructure().world(world.getName()).orElseThrow(() -> new IllegalStateException("Register this world in /e admin setup first"));
         if (!worldPlan.supportsHousing() || worldPlan.lattice() == null) throw new IllegalStateException("Town roads grow on the housing hexagons. Give this world housing in /e admin setup first");
         HexLattice lattice = worldPlan.lattice();
@@ -376,6 +383,7 @@ public final class TownRoadNetwork {
         saved.plaza = new int[] {plaza.x(), plaza.z(), plaza.width(), plaza.depth()};
         saved.center = new int[] {center.q(), center.r()};
         saved.radius = radius;
+        saved.roadReach = roadReach;
         survey(plugin, world, worldPlan, lattice, disk, saved);
         var m = new Model(saved, lattice);
         Now now = TownBuilder.supply(world, () -> now(plugin, world, m));
@@ -393,7 +401,7 @@ public final class TownRoadNetwork {
         }
         String where = mode == Mode.PORTAL ? "A portal town with its spawn platform and a portal in the middle goes here. " : "Roads grow out from the plaza's streets and never cross the plaza. ";
         String summary = where + "The full plan is " + roads.size() + " roads" + (bridges > 0 ? " with " + bridges + (bridges == 1 ? " bridge" : " bridges") : "") + ", about " + blocks
-            + " blocks long, reaching " + reach[0] + " hexagons within " + radius + " of the middle. Build it all now, or let it grow: roads are then added a few at a time as homes are claimed, "
+            + " blocks long, reaching " + reach[0] + " hexagons within " + radius + " of the middle. Roads run about " + 2 * roadReach + " homes apart (reach " + roadReach + "). Build it all now, or let it grow: roads are then added a few at a time as homes are claimed, "
             + "whenever free land beside the roads runs low. Each road levels and clears its own hexagons first. /e admin town roads undo takes it all away again.";
         TownBuilder.tell(player, "Drawing the plan...");
         // The newest plan picture is also kept beside the town records, to look at outside the game.

@@ -55,17 +55,19 @@ final class TownCommand extends AbstractCommandCollection {
     private static final class Grow extends AbstractPlayerCommand {
         private final OptionalArg<Integer> radius=withOptionalArg("radius","How many hexagons out from the plaza the roads may reach (2 to 25, default 7)",ArgTypes.INTEGER);
         private final OptionalArg<Integer> lead=withOptionalArg("lead","When growing, how many free hexagons beside the roads to keep ready (default 12)",ArgTypes.INTEGER);
+        private final OptionalArg<Integer> reach=withOptionalArg("reach","How many hexagons a road serves on each side, so roads run about twice this far apart (1 to 4, default 2)",ArgTypes.INTEGER);
         Grow(){super("grow","Plan roads round the plaza you stand in or nearest, and build them after you confirm");setPermissionGroups("hytale:WorldEditor");}
         @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world){
-            plan(context,store,ref,player,world,TownRoadNetwork.Mode.PLAZA,radius.provided(context)?radius.get(context):TownRoadNetwork.DEFAULT_RADIUS,lead.provided(context)?lead.get(context):0);
+            plan(context,store,ref,player,world,TownRoadNetwork.Mode.PLAZA,radius.provided(context)?radius.get(context):TownRoadNetwork.DEFAULT_RADIUS,lead.provided(context)?lead.get(context):0,reach.provided(context)?reach.get(context):TownRoadNetwork.DEFAULT_ROAD_REACH);
         }
     }
     private static final class Portal extends AbstractPlayerCommand {
         private final OptionalArg<Integer> radius=withOptionalArg("radius","How many hexagons out from the platform the roads may reach (2 to 25, default 7)",ArgTypes.INTEGER);
         private final OptionalArg<Integer> lead=withOptionalArg("lead","When growing, how many free hexagons beside the roads to keep ready (default 12)",ArgTypes.INTEGER);
+        private final OptionalArg<Integer> reach=withOptionalArg("reach","How many hexagons a road serves on each side, so roads run about twice this far apart (1 to 4, default 2)",ArgTypes.INTEGER);
         Portal(){super("portal","Place a portal town where you stand: the spawn platform, a portal and roads round it");setPermissionGroups("hytale:WorldEditor");}
         @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world){
-            plan(context,store,ref,player,world,TownRoadNetwork.Mode.PORTAL,radius.provided(context)?radius.get(context):TownRoadNetwork.DEFAULT_RADIUS,lead.provided(context)?lead.get(context):0);
+            plan(context,store,ref,player,world,TownRoadNetwork.Mode.PORTAL,radius.provided(context)?radius.get(context):TownRoadNetwork.DEFAULT_RADIUS,lead.provided(context)?lead.get(context):0,reach.provided(context)?reach.get(context):TownRoadNetwork.DEFAULT_ROAD_REACH);
         }
     }
     /** /e admin town rename: names the portal town nearest to you, as its portal's travel menu shows it. */
@@ -80,12 +82,12 @@ final class TownCommand extends AbstractCommandCollection {
             catch(Exception e){player.sendMessage(Message.raw(message(e)));}
         }
     }
-    private static void plan(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world,TownRoadNetwork.Mode mode,int radius,int lead){
+    private static void plan(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world,TownRoadNetwork.Mode mode,int radius,int lead,int roadReach){
         try{SetupAccess.require(player.getUuid());}catch(RuntimeException e){player.sendMessage(Message.raw(e.getMessage()));return;}
         var transform=store.getComponent(ref,TransformComponent.getComponentType());if(transform==null){player.sendMessage(Message.raw("Your position is unavailable."));return;}
         var p=transform.getPosition();int x=(int)Math.floor(p.x),z=(int)Math.floor(p.z);var plugin=EterniaModPlugin.get();
         player.sendMessage(Message.raw(mode==TownRoadNetwork.Mode.PORTAL?"Planning a portal town centred where you stand...":"Planning roads round the nearest plaza..."));
-        TownRoadNetwork.preview(plugin,world,player.getUuid(),mode,x,z,radius,player).whenComplete((preview,failure)->world.execute(()->{
+        TownRoadNetwork.preview(plugin,world,player.getUuid(),mode,x,z,radius,roadReach,player).whenComplete((preview,failure)->world.execute(()->{
             if(failure!=null){player.sendMessage(Message.raw("The roads cannot be planned here: "+message(failure)));return;}
             if(!ref.isValid()){player.sendMessage(Message.raw(preview.summary()));return;}
             com.hexvane.eterniamod.town.TownRoadPlanPage.open(ref,store,player,world,preview,preview.picture(),lead);
