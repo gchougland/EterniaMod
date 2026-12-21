@@ -36,7 +36,15 @@ final class SplineRoadService {
         for(var road:registry.all()){
             if(road.current()!=null)verifyVersion(road.id(),road.current());
             if(road.change()!=null){metadata(road.change().before(),road.change().cells(),null);metadata(road.change().after(),road.change().cells(),null);if(road.change().next()!=null)verifyVersion(road.id(),road.change().next());}
-            if(road.state()==State.ACTIVE){var world=plugin.getInfrastructure().world(road.world()).orElseThrow(()->new IOException("Authored road world infrastructure is missing"));for(var area:road.current().areas().entrySet())if(!Objects.equals(world.areas().get(area.getKey()),new HousingInfrastructure.Area(HousingInfrastructure.AreaKind.ROAD,area.getValue())))throw new IOException("Authored road infrastructure differs from its saved footprint; preserve road generations and restore matching infrastructure before startup");}
+            if(road.state()==State.ACTIVE){
+                // A world that was deleted and set up again keeps none of its old road areas: leave its old roads for
+                // /e admin setup forget instead of refusing to start. A partial match is still a broken save.
+                var world=plugin.getInfrastructure().world(road.world()).orElse(null);
+                if(world==null||road.current().areas().keySet().stream().noneMatch(world.areas()::containsKey)){
+                    plugin.getLogger().atWarning().log("Road %s belongs to world %s, which no longer has its road areas. Run /e admin setup forget %s to clear the old roads.",road.id(),road.world(),road.world());
+                    continue;
+                }
+                for(var area:road.current().areas().entrySet())if(!Objects.equals(world.areas().get(area.getKey()),new HousingInfrastructure.Area(HousingInfrastructure.AreaKind.ROAD,area.getValue())))throw new IOException("Authored road infrastructure differs from its saved footprint; preserve road generations and restore matching infrastructure before startup");}
         }
     }
     private NativeSnapshotStore files(){return NativePlacementTransactions.snapshots(plugin);}
