@@ -46,7 +46,9 @@ public final class WorldDestinationsMenu {
         var world = store.getExternalData().getWorld();
         var plan = plugin.getInfrastructure().world(current).orElse(null);
         var towns = com.hexvane.eterniamod.town.TownRoadNetwork.portalTownsIn(current);
-        if (plan != null && plan.arrival() != null && !towns.isEmpty() && Math.hypot(plan.arrival().x() - hx, plan.arrival().z() - hz) > 120) {
+        if (plan != null && plan.arrival() != null && !towns.isEmpty()
+            // A town or platform that holds the arrival is listed by its own name below.
+            && towns.stream().noneMatch(t -> t.plaza().contains((int) Math.floor(plan.arrival().x()), (int) Math.floor(plan.arrival().z()))) && Math.hypot(plan.arrival().x() - hx, plan.arrival().z() - hz) > 120) {
             var arrival = plan.arrival();
             choices.addFirst(new IllustratedMenuPage.Card(WorldDisplayNames.name(current) + " square", "Return to the heart of " + WorldDisplayNames.name(current) + ".", image(plan.role()), "Travel", (r, s) -> {
                 guard.accept(r,s);
@@ -57,8 +59,9 @@ public final class WorldDestinationsMenu {
         }
         for (var town : towns) {
             if (Math.hypot(town.centerX() - hx, town.centerZ() - hz) < 80) continue;
-            String where = "A portal town in " + WorldDisplayNames.name(town.world()) + ".";
-            choices.add(new IllustratedMenuPage.Card(town.name(), where + " Step through to its portal square.", image("housing"), "Travel", (r, s) -> {
+            String where = plan != null && plan.role().equals("adventure") ? "Another portal in " + WorldDisplayNames.name(current) + ". Step through to its platform."
+                : "A portal town in " + WorldDisplayNames.name(current) + ". Step through to its portal square.";
+            choices.add(new IllustratedMenuPage.Card(town.name(), where, image(plan == null ? "housing" : plan.role()), "Travel", (r, s) -> {
                 guard.accept(r,s);
                 plugin.getTravel().stepTo(player, world, new org.joml.Vector3d(town.x(), town.y(), town.z()));
                 var c = s.getComponent(r, Player.getComponentType());

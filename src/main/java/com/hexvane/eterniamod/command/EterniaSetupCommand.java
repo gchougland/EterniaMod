@@ -1,6 +1,9 @@
 package com.hexvane.eterniamod.command;
 
 import com.hexvane.eterniamod.EterniaModPlugin;
+import com.hexvane.eterniamod.town.TownRoadNetwork;
+import com.hexvane.eterniamod.ui.ChoicePage;
+import java.util.List;
 import com.hexvane.eterniamod.housing.HousingInfrastructure;
 import com.hexvane.eterniamod.setup.*;
 import com.hypixel.hytale.component.*;
@@ -18,7 +21,7 @@ public final class EterniaSetupCommand extends AbstractPlayerCommand {
     public EterniaSetupCommand() {
         super("setup","Set up this world's housing, roads, portals and Hub services in game");setPermissionGroups("hytale:WorldEditor");
         for(String name:new String[]{"world","arrival","firstjoin","newcomer","corner","road","portal","remove","list","show","confirm","lattice"})addSubCommand(new Action(name));
-        addSubCommand(new Spawns());addSubCommand(new Lands());addSubCommand(new Forget());
+        addSubCommand(new Spawns());addSubCommand(new Lands());addSubCommand(new Forget());addSubCommand(new Platform());
     }
     @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world) {
         try{InfrastructureSetup.open(EterniaModPlugin.get(),ref,store,player);}catch(RuntimeException failure){context.sendMessage(Message.raw(failure.getMessage()));}
@@ -52,6 +55,32 @@ public final class EterniaSetupCommand extends AbstractPlayerCommand {
         @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world) {
             try{WorldForget.open(EterniaModPlugin.get(),ref,store,player,name.get(context));}catch(RuntimeException failure){context.sendMessage(Message.raw(failure.getMessage()));}
         }
+    }
+    /** Builds a named portal platform where you stand in an adventure world, after you confirm. */
+    private static final class Platform extends AbstractPlayerCommand {
+        private final RequiredArg<String> name=withRequiredArg("name","The name other portals in this world list it by",ArgTypes.GREEDY_STRING);
+        Platform(){super("platform","Build a portal platform where you stand in an adventure world");setPermissionGroups("hytale:WorldEditor");}
+        @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world) {
+            try {
+                SetupAccess.require(player.getUuid());
+                var transform=store.getComponent(ref,com.hypixel.hytale.server.core.modules.entity.component.TransformComponent.getComponentType());
+                if(transform==null){context.sendMessage(Message.raw("Your position is unavailable."));return;}
+                var p=transform.getPosition();var plugin=EterniaModPlugin.get();
+                TownRoadNetwork.previewPlatform(plugin,world,player.getUuid(),(int)Math.floor(p.x),(int)Math.floor(p.z),name.get(context),player).whenComplete((plan,failure)->world.execute(()->{
+                    if(failure!=null){player.sendMessage(Message.raw("A platform cannot go here: "+reason(failure)));return;}
+                    if(!ref.isValid())return;
+                    ChoicePage.open(ref,store,player,"Build "+plan.name()+" here?",plan.summary(),List.of(new ChoicePage.Choice("Build the platform and its portal","Build",(r,s)->{
+                        try{
+                            SetupAccess.require(player.getUuid());TownRoadNetwork.buildPlatform(plugin,world,plan,player);
+                            var component=s.getComponent(r,com.hypixel.hytale.server.core.entity.entities.Player.getComponentType());
+                            if(component!=null)component.getPageManager().setPage(r,s,com.hypixel.hytale.protocol.packets.interface_.Page.None);
+                            player.sendMessage(Message.raw("Building "+plan.name()+". Stay here until it is ready."));
+                        }catch(RuntimeException e){player.sendMessage(Message.raw(reason(e)));}
+                    })));
+                }));
+            }catch(RuntimeException failure){context.sendMessage(Message.raw(reason(failure)));}
+        }
+        private static String reason(Throwable e){while(e.getCause()!=null&&(e instanceof java.util.concurrent.CompletionException||e.getMessage()==null))e=e.getCause();return e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
     }
     private static final class Action extends AbstractPlayerCommand {
         private final String action;private final RequiredArg<String> value;

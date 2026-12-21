@@ -695,7 +695,7 @@ public final class TownRoadNetwork {
             try {
                 SetupAccess.require(preview.actor());
                 update(plugin, world.getName(), n);
-                if (preview.mode() == Mode.PORTAL && preview.anchor() != null) platform(plugin, world, preview, n, player);
+                if (preview.mode() == Mode.PORTAL && preview.anchor() != null) platform(plugin, world, preview.actor(), preview.anchor(), preview.plaza(), n, player);
                 grow(plugin, world, n, all, player);
                 n.state = n.growing ? "growing" : "built";
                 update(plugin, world.getName(), n);
@@ -1205,22 +1205,154 @@ public final class TownRoadNetwork {
         }
     }
 
+    // ---- a portal platform in an adventure world -----------------------------------------------------------------------
+    /** The most a platform's ground may be cut into a hill, and how deep a hole or a sea it may be built up from. */
+    static final int MAX_CUT = 24, MAX_FILL = 60;
+
+    /** A checked spot for a platform, waiting for the administrator's yes. */
+    public record PlatformPlan(UUID actor, String world, String name, int[] anchor, PlotRect plaza, boolean arrival, String summary, Instant expires) {}
+
+    /**
+     * Checks the land round (x, z) for a portal platform in an adventure world: the portal town's platform and portal on
+     * its own, without roads. Other portals of the world list it by name.
+     */
+    public static CompletableFuture<PlatformPlan> previewPlatform(EterniaModPlugin plugin, World world, UUID actor, int x, int z, String name, PlayerRef player) {
+        if (busy) return CompletableFuture.failedFuture(new IllegalStateException("A platform or town roads are already being built or removed"));
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                SetupAccess.require(actor);
+                var plan = plugin.getInfrastructure().world(world.getName()).orElseThrow(() -> new IllegalStateException("Give this world the adventure role first: /e admin setup world adventure"));
+                if (!plan.role().equals("adventure")) throw new IllegalStateException("Platforms are for adventure worlds. In a housing world use /e admin town portal");
+                String clean = cleanName(name);
+                if (portalTownsIn(world.getName()).stream().anyMatch(t -> t.name().equalsIgnoreCase(clean))) throw new IllegalStateException("This world already has a platform called " + clean + ". Choose another name");
+                var plaza = new PlotRect(x - PLATFORM_HALF, z - PLATFORM_HALF, 2 * PLATFORM_HALF + 1, 2 * PLATFORM_HALF + 1);
+                var around = new PlotRect(plaza.x() - SKIRT, plaza.z() - SKIRT, plaza.width() + 2 * SKIRT, plaza.depth() + 2 * SKIRT);
+                TownBuilder.tell(player, "Checking the land for the platform...");
+                int[] facts = retrying(() -> {
+                    TownBuilder.loadArea(world, around.x(), around.z(), around.endX() - 1, around.endZ() - 1);
+                    var found = new int[1][];
+                    TownBuilder.on(world, () -> found[0] = surveyPlatform(plugin, world, plaza, around)).join();
+                    return found[0];
+                });
+                int floor = floorFor(facts);
+                boolean arrival = plan.arrival() == null;
+                String summary = "A platform 65 blocks across goes here with a portal in its middle. The ground is levelled at height " + floor
+                    + (facts[3] >= floor ? ", just above the water" : "") + ". The other portals in this world will list it as " + clean + ". "
+                    + (arrival ? "It also becomes the place where players arrive in this world. " : "")
+                    + "Everything standing on this spot is cleared, and nobody can claim or change it. /e admin town roads undo takes the nearest platform away again.";
+                return new PlatformPlan(actor, world.getName(), clean, new int[] {x, floor + 1, z}, plaza, arrival, summary, Instant.now().plusSeconds(600));
+            } catch (RuntimeException e) { throw e; } catch (Exception e) { throw new IllegalStateException(e.getMessage(), e); }
+        }, JOBS.get());
+    }
+
+    /** Median, highest and lowest ground under the platform, and the highest water over it or -1. World thread. */
+    private static int[] surveyPlatform(EterniaModPlugin plugin, World world, PlotRect plaza, PlotRect around) {
+        List<Integer> ground = new ArrayList<>();
+        int water = -1;
+        for (int x = around.x(); x < around.endX(); x++) for (int z = around.z(); z < around.endZ(); z++) {
+            if (plugin.getInfrastructure().protectedColumn(world.getName(), x, z)) throw new IllegalStateException("The platform would cover another plaza near " + x + ", " + z + ". Stand further away");
+            if (com.hexvane.eterniamod.wildland.WildLandIndex.at(world.getName(), x, z) != null) throw new IllegalStateException("The platform would cover someone's land near " + x + ", " + z + ". Stand somewhere clear");
+            if (!plaza.contains(x, z)) continue;
+            int n = TownBuilder.natural(world, x, z);
+            if (n == TownTerrainPlanner.UNKNOWN) continue;
+            ground.add(n);
+            int top = n;
+            while (hasFluid(world, x, top + 1, z)) top++;
+            if (top > n) water = Math.max(water, top);
+        }
+        if (ground.isEmpty()) throw new IllegalStateException("No ground found under the platform");
+        Collections.sort(ground);
+        return new int[] {ground.get(ground.size() / 2), ground.getLast(), ground.getFirst(), water};
+    }
+
+    /** The height a platform's ground is levelled to: the middle of the land's heights, but never under water. */
+    static int floorFor(int[] facts) {
+        int floor = Math.max(facts[0], facts[3]);
+        if (facts[1] - floor > MAX_CUT) throw new IllegalStateException("This land is too steep for a platform: it rises " + (facts[1] - floor) + " blocks above the middle. Find a flatter spot");
+        if (floor - facts[2] > MAX_FILL) throw new IllegalStateException("The ground here drops " + (floor - facts[2]) + " blocks. Find a flatter spot or shallower water");
+        return floor;
+    }
+
+    /** Builds a checked platform. Problems are told to the player, and /e admin town roads undo takes away what was built. */
+    public static void buildPlatform(EterniaModPlugin plugin, World world, PlatformPlan plan, PlayerRef player) {
+        if (Instant.now().isAfter(plan.expires()) || !plan.world().equals(world.getName())) throw new IllegalStateException("The plan expired. Run the command again");
+        if (busy) throw new IllegalStateException("A platform or town roads are already being built or removed");
+        busy = true;
+        JOBS.get().execute(() -> {
+            var n = new Network();
+            n.id = UUID.randomUUID().toString();
+            n.world = world.getName();
+            n.mode = Mode.PORTAL.name();
+            n.state = "building";
+            n.created = Instant.now().toEpochMilli();
+            n.actor = plan.actor().toString();
+            n.name = plan.name();
+            n.anchor = plan.anchor();
+            n.center = new int[] {plan.anchor()[0], plan.anchor()[2]};
+            try {
+                SetupAccess.require(plan.actor());
+                var role = plugin.getInfrastructure().world(world.getName()).map(HousingInfrastructure.WorldPlan::role).orElse("");
+                if (!role.equals("adventure")) throw new IllegalStateException("This is no longer an adventure world");
+                if (portalTownsIn(world.getName()).stream().anyMatch(t -> t.name().equalsIgnoreCase(n.name))) throw new IllegalStateException("This world already has a platform called " + n.name);
+                var p = plan.plaza();
+                var around = new PlotRect(p.x() - SKIRT, p.z() - SKIRT, p.width() + 2 * SKIRT, p.depth() + 2 * SKIRT);
+                // Someone may have claimed this land since it was checked.
+                retrying(() -> {
+                    TownBuilder.loadArea(world, around.x(), around.z(), around.endX() - 1, around.endZ() - 1);
+                    TownBuilder.on(world, () -> surveyPlatform(plugin, world, p, around)).join();
+                    return null;
+                });
+                update(plugin, world.getName(), n);
+                platform(plugin, world, plan.actor(), plan.anchor(), p, n, player);
+                if (plan.arrival()) platformArrival(plugin, world, plan.anchor());
+                n.state = "built";
+                update(plugin, world.getName(), n);
+                TownBuilder.tell(player, n.name + " is ready. Its portal is in the middle, and the other portals in this world now list it.");
+            } catch (Exception e) {
+                n.state = "stopped";
+                if (!n.backups.isEmpty()) {
+                    try { update(plugin, world.getName(), n); } catch (IOException ignored) {}
+                    TownBuilder.tell(player, "The platform stopped: " + TownBuilder.cause(e) + ". /e admin town roads undo takes away what was built.");
+                } else TownBuilder.tell(player, "The platform was not built: " + TownBuilder.cause(e) + ".");
+                plugin.getLogger().atWarning().withCause(e).log("Portal platform failed");
+            } finally { busy = false; }
+        });
+    }
+
+    /** Makes the platform the place where players arrive, if the world still has none. Background thread. */
+    private static void platformArrival(EterniaModPlugin plugin, World world, int[] anchor) throws Exception {
+        retrying(() -> {
+            TownBuilder.loadArea(world, anchor[0] - 2, anchor[2] + 20, anchor[0] + 2, anchor[2] + 24);
+            TownBuilder.on(world, () -> {
+                int x = anchor[0], z = anchor[2] + 22;
+                int y = -1;
+                for (int dy : new int[] {0, 1, -1, 2, -2, 3, -3}) if (plugin.getTravel().standable(world, x, anchor[1] + dy, z)) { y = anchor[1] + dy; break; }
+                if (y < 0) throw new IllegalStateException("No clear spot on the platform for players to arrive. Stand where they should and use /e admin setup arrival");
+                var infra = plugin.getInfrastructure();
+                var snapshot = infra.snapshot();
+                var before = snapshot.worlds().get(world.getName());
+                if (before.arrival() == null) infra.saveWorld(snapshot.revision(), world.getName(), before.withArrival(new HousingInfrastructure.Point(x + .5, y, z + .5)));
+            }).join();
+            return null;
+        });
+    }
+
     // ---- the portal town's platform ------------------------------------------------------------------------------------
     /** Backs up the land, levels it, pastes the spawn platform, registers it as a plaza and sets a portal in the middle. */
-    private static void platform(EterniaModPlugin plugin, World world, Preview preview, Network n, PlayerRef player) throws Exception {
-        int ax = preview.anchor()[0], ay = preview.anchor()[1], az = preview.anchor()[2];
-        var p = preview.plaza();
+    private static void platform(EterniaModPlugin plugin, World world, UUID actor, int[] anchor, PlotRect p, Network n, PlayerRef player) throws Exception {
+        int ax = anchor[0], ay = anchor[1], az = anchor[2];
         var around = new PlotRect(p.x() - SKIRT, p.z() - SKIRT, p.width() + 2 * SKIRT, p.depth() + 2 * SKIRT);
         TownBuilder.tell(player, "Backing up the land under the platform...");
         var store = TownBuilder.store(plugin, "roads-" + n.id);
         for (int tx = around.x(); tx < around.endX(); tx += TownBuilder.TILE) for (int tz = around.z(); tz < around.endZ(); tz += TownBuilder.TILE) {
             int x1 = Math.min(around.endX(), tx + TownBuilder.TILE), z1 = Math.min(around.endZ(), tz + TownBuilder.TILE), fx = tx, fz = tz;
             TownBuilder.loadArea(world, tx, tz, x1 - 1, z1 - 1);
-            int[] low = {Integer.MAX_VALUE};
-            TownBuilder.on(world, () -> { for (int x = fx; x < x1; x++) for (int z = fz; z < z1; z++) { int g = TownBuilder.natural(world, x, z); if (g != TownTerrainPlanner.UNKNOWN) low[0] = Math.min(low[0], g); } }).join();
+            int[] low = {Integer.MAX_VALUE}, high = {ay};
+            TownBuilder.on(world, () -> { for (int x = fx; x < x1; x++) for (int z = fz; z < z1; z++) { int g = TownBuilder.natural(world, x, z); if (g != TownTerrainPlanner.UNKNOWN) { low[0] = Math.min(low[0], g); high[0] = Math.max(high[0], g); } } }).join();
             int minY = Math.max(1, Math.min(low[0] == Integer.MAX_VALUE ? ay : low[0], ay) - 3);
-            var b = new NativeSnapshotStore.Bounds(tx, minY, tz, x1, Math.min(NativeSnapshotStore.MAX_Y, Math.max(ay, low[0] == Integer.MAX_VALUE ? ay : low[0]) + PLATFORM_HEIGHT), z1);
-            var doc = TownBuilder.captureWhenIdle(world, store, b);
+            var b = new NativeSnapshotStore.Bounds(tx, minY, tz, x1, Math.min(NativeSnapshotStore.MAX_Y, high[0] + PLATFORM_HEIGHT + 1), z1);
+            // Land nobody stands near can unload between two steps, so each try loads it again.
+            var doc = retrying(() -> { TownBuilder.loadArea(world, b.minX(), b.minZ(), b.maxX() - 1, b.maxZ() - 1); return TownBuilder.captureWhenIdle(world, store, b); });
             TownBuilder.on(world, () -> {
                 var saved = store.save("tile-" + b.minX() + "_" + b.minZ() + ".json", b, doc);
                 var backup = new TownBuilder.Backup();
@@ -1233,6 +1365,7 @@ public final class TownRoadNetwork {
         TownBuilder.tell(player, "Levelling the ground...");
         for (int tx = around.x(); tx < around.endX(); tx += TownBuilder.TILE) for (int tz = around.z(); tz < around.endZ(); tz += TownBuilder.TILE) {
             int x1 = Math.min(around.endX(), tx + TownBuilder.TILE), z1 = Math.min(around.endZ(), tz + TownBuilder.TILE), fx = tx, fz = tz;
+            TownBuilder.loadArea(world, tx, tz, x1 - 1, z1 - 1);
             TownBuilder.on(world, () -> level(world, p, fx, fz, x1, z1, ay)).join();
         }
         TownBuilder.tell(player, "Building the spawn platform...");
@@ -1251,7 +1384,11 @@ public final class TownRoadNetwork {
             infra.saveWorld(snapshot.revision(), world.getName(), before.withAreas(areas));
         }).join();
         update(plugin, world.getName(), n);
-        TownBuilder.on(world, () -> n.portal = portal(plugin, world, preview.actor(), ax, ay, az).toString()).join();
+        retrying(() -> {
+            TownBuilder.loadArea(world, ax - 16, az - 16, ax + 16, az + 16);
+            TownBuilder.on(world, () -> n.portal = portal(plugin, world, actor, ax, ay, az).toString()).join();
+            return null;
+        });
         update(plugin, world.getName(), n);
         world.execute(com.hexvane.eterniamod.customization.HousingWorldPolicy::refreshAll);
     }
@@ -1299,6 +1436,11 @@ public final class TownRoadNetwork {
         return true;
     }
 
+    /** Takes the water out of a cell that is about to be filled. World thread. */
+    private static void dry(World world, BlockSelection sel, int x, int y, int z) {
+        if (hasFluid(world, x, y, z)) sel.addFluidAtWorldPos(x, y, z, Fluid.EMPTY_ID, (byte) 0);
+    }
+
     /** Flattens the platform's footprint to its foundation and eases the ground round it. World thread. */
     private static void level(World world, PlotRect p, int x0, int z0, int x1, int z1, int ay) {
         var sel = new BlockSelection();
@@ -1311,7 +1453,8 @@ public final class TownRoadNetwork {
             int out = Math.max(Math.max(p.x() - x, x - (p.endX() - 1)), Math.max(p.z() - z, z - (p.endZ() - 1)));
             if (out <= 0) {
                 for (int y = ay; y <= Math.max(n, ay) + PLATFORM_HEIGHT && y < NativeSnapshotStore.MAX_Y; y++) if (ChunkSectionBlockUtil.blockId(world, x, y, z) != BlockType.EMPTY_ID) sel.addEmptyAtWorldPos(x, y, z);
-                for (int y = n + 1; y < ay; y++) sel.addBlockAtWorldPos(x, y, z, stone, 0, FillerBlockUtil.NO_FILLER, 0);
+                for (int y = n + 1; y < ay; y++) { dry(world, sel, x, y, z); sel.addBlockAtWorldPos(x, y, z, stone, 0, FillerBlockUtil.NO_FILLER, 0); }
+                for (int y = ay; y < Math.min(NativeSnapshotStore.MAX_Y, ay + PLATFORM_HEIGHT) && hasFluid(world, x, y, z); y++) dry(world, sel, x, y, z);
                 continue;
             }
             int target = (int) Math.round(ay - 1 + (n - (ay - 1)) * (out / (double) (SKIRT + 1)));
@@ -1321,7 +1464,7 @@ public final class TownRoadNetwork {
                 var type = BlockType.getAssetMap().getAsset(id);
                 if (y <= n || type != null && TerraformBlocks.isGrowth(type.getId())) sel.addEmptyAtWorldPos(x, y, z);
             }
-            for (int y = n + 1; y <= target; y++) sel.addBlockAtWorldPos(x, y, z, y == target ? grass : dirt, 0, FillerBlockUtil.NO_FILLER, 0);
+            for (int y = n + 1; y <= target; y++) { dry(world, sel, x, y, z); sel.addBlockAtWorldPos(x, y, z, y == target ? grass : dirt, 0, FillerBlockUtil.NO_FILLER, 0); }
             if (target < n && target > 0) sel.addBlockAtWorldPos(x, target, z, grass, 0, FillerBlockUtil.NO_FILLER, 0);
         }
         sel.placeNoReturn(world, new Vector3i(0, 0, 0), world.getEntityStore().getStore());
@@ -1470,11 +1613,16 @@ public final class TownRoadNetwork {
         return "Portal town " + count;
     }
 
+    static String cleanName(String name) {
+        String clean = name == null ? "" : name.strip().replaceAll("\\s+", " ");
+        if (clean.isEmpty() || clean.length() > 32 || !clean.matches("[\\p{L}\\p{N} '&.-]+")) throw new IllegalArgumentException("Give it a name of up to 32 letters, numbers and spaces");
+        return clean;
+    }
+
     /** Renames the portal town nearest to (x, z). Returns the old name. */
     public static String rename(EterniaModPlugin plugin, String world, UUID actor, int x, int z, String name) throws IOException {
         SetupAccess.require(actor);
-        String clean = name == null ? "" : name.strip().replaceAll("\\s+", " ");
-        if (clean.isEmpty() || clean.length() > 32 || !clean.matches("[\\p{L}\\p{N} '&.-]+")) throw new IllegalArgumentException("Give the town a name of up to 32 letters, numbers and spaces");
+        String clean = cleanName(name);
         var ledger = ledger(plugin, world);
         var n = ledger.networks.stream().filter(o -> "PORTAL".equals(o.mode) && !"undone".equals(o.state) && o.anchor != null)
             .min(Comparator.comparingDouble(o -> Math.hypot(o.anchor[0] - x, o.anchor[2] - z)))
@@ -1505,7 +1653,7 @@ public final class TownRoadNetwork {
                     .orElseThrow(() -> new IllegalStateException("No town roads have been built in this world"));
                 n.growing = false;
                 update(plugin, world.getName(), n);
-                TownBuilder.tell(player, "Taking away " + n.roads.size() + " town roads...");
+                if (!n.roads.isEmpty()) TownBuilder.tell(player, "Taking away " + n.roads.size() + " town roads...");
                 // Newest first, in passes: a road another road joins onto waits until that road is gone.
                 Exception last = null;
                 boolean loaded = false;
@@ -1614,7 +1762,7 @@ public final class TownRoadNetwork {
                 n.state = "undone";
                 update(plugin, world.getName(), n);
                 world.execute(com.hexvane.eterniamod.customization.HousingWorldPolicy::refreshAll);
-                TownBuilder.tell(player, "Town roads taken away" + ("PORTAL".equals(n.mode) ? ", with the platform and portal." : "."));
+                TownBuilder.tell(player, n.land == null && "PORTAL".equals(n.mode) ? n.name + " is gone, and the land is back as it was." : "Town roads taken away" + ("PORTAL".equals(n.mode) ? ", with the platform and portal." : "."));
             } catch (Exception e) {
                 TownBuilder.tell(player, "Undo stopped: " + TownBuilder.cause(e));
                 plugin.getLogger().atWarning().withCause(e).log("Town roads undo failed");
