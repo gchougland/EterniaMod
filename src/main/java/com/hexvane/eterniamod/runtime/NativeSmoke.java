@@ -89,6 +89,30 @@ public final class NativeSmoke {
     }
 
     /** Generates a square, then proves its columns were saved: once unloaded they come back from disk with generation off. */
+    /** How often a new housing lands world puts a river at its centre, over many seeds. */
+    private static void landsCenter(EterniaModPlugin plugin) throws Exception {
+        var world = com.hexvane.eterniamod.housing.HousingLandsWorld.create("smoke_lands_center").orTimeout(120, java.util.concurrent.TimeUnit.SECONDS).join();
+        var generator = (com.hypixel.hytale.builtin.worldgen.chunk.ChunkGenerator) world.getChunkStore().getGenerator();
+        int seeds = 200, riverAtCentre = 0, riverNear = 0, riverAnywhere = 0, samples = 0;
+        var biomes = new java.util.TreeMap<String,Integer>();
+        for (int seed = 1; seed <= seeds; seed++) {
+            String centre = generator.getZoneBiomeResultAt(seed, 0, 0).getBiome().getName();
+            biomes.merge(centre, 1, Integer::sum);
+            if (centre.contains("River")) riverAtCentre++;
+            boolean near = false;
+            for (int dx = -24; dx <= 24; dx += 8) for (int dz = -24; dz <= 24; dz += 8)
+                if (generator.getZoneBiomeResultAt(seed, dx, dz).getBiome().getName().contains("River")) near = true;
+            if (near) riverNear++;
+            // Base rate: a point far from the centre, different per seed.
+            int fx = 3137 + seed * 97, fz = -2711 + seed * 61;
+            samples++;
+            if (generator.getZoneBiomeResultAt(seed, fx, fz).getBiome().getName().contains("River")) riverAnywhere++;
+        }
+        plugin.getLogger().atInfo().log("Lands centre: river at 0,0 for %d of %d seeds; river within 24 blocks for %d; river at a far point for %d of %d; centre biomes %s",
+            riverAtCentre, seeds, riverNear, riverAnywhere, samples, biomes);
+        plugin.getLogger().atInfo().log("ETERNIA_NATIVE_LANDS_CENTER_DONE");
+    }
+
     private static void pregen(EterniaModPlugin plugin) throws Exception {
         var world = com.hypixel.hytale.server.core.universe.Universe.get().getDefaultWorld();
         int radius = Integer.parseInt(System.getenv().getOrDefault("ETERNIA_PREGEN_RADIUS", "1024"));
@@ -296,6 +320,7 @@ public final class NativeSmoke {
                 return;
             }
             if ("pregen".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { pregen(plugin); return; }
+            if ("lands-center".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { landsCenter(plugin); return; }
             com.hexvane.eterniamod.loot.NativeLootChestSmoke.run(plugin);
             if ("loot-chests".equals(System.getenv("ETERNIA_NATIVE_CASE"))) return;
             if ("pack-world".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "guild-station-limits".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "hex-swap".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "crop-hex".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "restore-changed-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"))

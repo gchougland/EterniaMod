@@ -11,7 +11,9 @@
           "Octaves": 3,
           "Persistence": 0.5,
           "Scale": 0.001,
-          "Formula": "INVERTED_RIDGED"
+          "Formula": "INVERTED_RIDGED",
+          "OffsetX": 4321.7,
+          "OffsetZ": -2468.3
         }
       ],
       "Normalize": [
