@@ -52,7 +52,7 @@ class HexInfrastructureTest {
         infrastructure.saveWorld(snapshot.revision(), "housing", plan.withPlots(PlotShape.HEX, lattice));
         assertEquals(HexLandEvents.Cause.LATTICE, seen.getLast().cause());
         String json = Files.readString(temp.resolve("housing-infrastructure.json"));
-        assertTrue(json.contains("\"plotShape\": \"hex\""), json);
+        assertTrue(json.contains("\"plotShape\":\"hex\""), json);
 
         infrastructure.load();
         var saved = infrastructure.world("housing").orElseThrow();

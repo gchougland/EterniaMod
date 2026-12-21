@@ -33,8 +33,8 @@ public final class NativeTownContinueSmoke {
         TownRoadNetwork.Preview preview = null;
         for (int i = 0; i < 12 && preview == null; i++) {
             try {
-                var tried = TownRoadNetwork.preview(plugin, world, actor, TownRoadNetwork.Mode.PORTAL, i % 4 * 700, i / 4 * 700, 6, 2, null).orTimeout(300, TimeUnit.SECONDS).join();
-                if (tried.roads().size() >= 4) preview = tried;
+                var tried = TownRoadNetwork.preview(plugin, world, actor, TownRoadNetwork.Mode.PORTAL, i % 4 * 900, i / 4 * 900, 8, 2, null).orTimeout(300, TimeUnit.SECONDS).join();
+                if (tried.roads().size() >= 8) preview = tried;
             } catch (CompletionException e) { plugin.getLogger().atInfo().log("Town continue smoke: spot %d will not do: %s", i, TownBuilder.cause(e)); }
         }
         if (preview == null) throw new AssertionError("No room for the test town");

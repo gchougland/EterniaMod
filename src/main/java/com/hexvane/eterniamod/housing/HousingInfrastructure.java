@@ -21,7 +21,10 @@ public final class HousingInfrastructure {
      * Most registered areas one world holds. A spline road registers one rectangle per row it covers, so a town's roads
      * need thousands; protection checks use {@link AreaIndex} so the count does not slow them down.
      */
-    public static final int MAX_AREAS = 50_000;
+    /** A town road is about 60 areas, so this is some 4,000 roads in one world. */
+    public static final int MAX_AREAS = 250_000;
+    /** The largest file read back at start. A save that would pass it is refused before anything is written. */
+    static final int MAX_FILE_BYTES = 134_217_728;
     public enum AreaKind { ROAD, PORTAL }
     public record Area(AreaKind kind, PlotRect rect) {
         public Area { Objects.requireNonNull(kind); Objects.requireNonNull(rect); }
@@ -114,7 +117,7 @@ public final class HousingInfrastructure {
     private volatile Map<String, WorldPlan> worlds = Map.of();
     private long revision;
     private byte[] loadedHash;
-    private static final Gson JSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Gson JSON = new GsonBuilder().create();
     public HousingInfrastructure(Path file) { this(file, com.hexvane.eterniamod.guildroads.GuildRoads::roadRects); }
     HousingInfrastructure(Path file, Function<String,List<PlotRect>> guildRoads) { this.file = file; this.guildRoads = Objects.requireNonNull(guildRoads); }
     public synchronized void load() throws IOException {
@@ -128,6 +131,7 @@ public final class HousingInfrastructure {
         if(revision!=expectedRevision||loadedHash==null||!MessageDigest.isEqual(loadedHash,hash(readFile())))throw new IOException("Infrastructure changed since preview. Reload and review the change again.");
         var next=new TreeMap<>(worlds);next.put(name,Objects.requireNonNull(plan));
         byte[] bytes=JSON.toJson(new FileData(1,next,Math.addExact(revision,1))).getBytes(StandardCharsets.UTF_8);
+        requireSize(bytes.length);
         FileData validated=parse(bytes);Path pending=file.resolveSibling(file.getFileName()+".pending-"+UUID.randomUUID());
         try {
             try(var channel=FileChannel.open(pending,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)) {
@@ -150,6 +154,7 @@ public final class HousingInfrastructure {
         if(revision!=expectedRevision||loadedHash==null||!MessageDigest.isEqual(loadedHash,hash(readFile())))throw new IOException("Infrastructure changed since preview. Reload and review the change again.");
         var next=new TreeMap<>(worlds);next.remove(name);
         byte[] bytes=JSON.toJson(new FileData(1,next,Math.addExact(revision,1))).getBytes(StandardCharsets.UTF_8);
+        requireSize(bytes.length);
         FileData validated=parse(bytes);Path pending=file.resolveSibling(file.getFileName()+".pending-"+UUID.randomUUID());
         try {
             try(var channel=FileChannel.open(pending,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)) {
@@ -178,8 +183,12 @@ public final class HousingInfrastructure {
         com.hexvane.eterniamod.hexplots.HexLandEvents.fire(world,changed,com.hexvane.eterniamod.hexplots.HexLandEvents.Cause.ROADS);
     }
     private byte[] readFile() throws IOException {
-        if(Files.isSymbolicLink(file)||Files.size(file)>8_388_608)throw new IOException("Unsafe infrastructure file");
+        if(Files.isSymbolicLink(file))throw new IOException("Unsafe infrastructure file");
+        requireSize(Files.size(file));
         return Files.readAllBytes(file);
+    }
+    private static void requireSize(long bytes) throws IOException {
+        if(bytes>MAX_FILE_BYTES)throw new IOException("The world setup file is full ("+bytes/1_048_576+" MB of "+MAX_FILE_BYTES/1_048_576+" MB). Remove some roads or areas first");
     }
     private static FileData parse(byte[] bytes) throws IOException {
         try {
