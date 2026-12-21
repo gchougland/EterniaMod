@@ -81,6 +81,10 @@ public final class NativeTravelService {
         var plan=plugin.getInfrastructure().world(worldName).orElseThrow(()->new IllegalArgumentException("Unknown destination"));
         World target=Universe.get().getWorld(worldName);
         if(target!=null&&plan.role().equals("adventure")){enterAdventure(player,ref,store,target,plan);return;}
+        if(target!=null&&plan.role().equals("housing")){
+            travel(player,housingLanding(player.getUuid(),target)).thenAccept(ok->{if(!ok)player.sendMessage(Message.raw("This destination is not available right now. Try again in a moment."));});
+            return;
+        }
         if(target==null||plan.arrival()==null){player.sendMessage(Message.raw("This destination is not available yet."));return;}
         arrive(player,target,new Vector3d(plan.arrival().x(),plan.arrival().y(),plan.arrival().z()),null).thenAccept(ok->{if(!ok)player.sendMessage(Message.raw("The destination is obstructed. An administrator needs to clear its arrival point."));});
     }
@@ -95,6 +99,15 @@ public final class NativeTravelService {
         if(target==null||arrival==null)return Optional.of("The Hub is not available right now. Try again in a moment.");
         arrive(player,target,new Vector3d(arrival.x(),arrival.y(),arrival.z()),null).thenAccept(ok->{if(!ok)player.sendMessage(Message.raw("The Hub arrival is blocked. Please tell an administrator."));});
         return Optional.empty();
+    }
+    /** Where a housing world receives a player: their plot there, or its first portal town, or the world's own arrival. */
+    public CompletableFuture<Landing> housingLanding(UUID player,World world) {
+        var home=plugin.getServices().housing().travelHome(player,Set.of(world.getName())).orElse(null);
+        return or(or(propertyLanding(player,home),()->com.hexvane.eterniamod.town.TownRoadNetwork.firstPortalTown(world.getName())
+            .map(town->landing(world,new Vector3d(town.x(),town.y(),town.z()),null,new Rotation3f())).orElseGet(()->CompletableFuture.completedFuture(null))),()->{
+            var arrival=plugin.getInfrastructure().world(world.getName()).map(HousingInfrastructure.WorldPlan::arrival).orElse(null);
+            return arrival==null?CompletableFuture.completedFuture(null):landing(world,new Vector3d(arrival.x(),arrival.y(),arrival.z()),null,new Rotation3f());
+        });
     }
     /** A world visited before resumes where the player left it; a first visit starts at the world's spawn. */
     private void enterAdventure(PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store,World target,HousingInfrastructure.WorldPlan plan) {

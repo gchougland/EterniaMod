@@ -1377,7 +1377,7 @@ public final class TownRoadNetwork {
 
     // ---- names and travel ----------------------------------------------------------------------------------------------
     /** A portal town players can travel to: its name and where they arrive on its platform. */
-    public record PortalTown(String world, String name, double x, double y, double z, int centerX, int centerZ, PlotRect plaza) {}
+    public record PortalTown(String world, String name, double x, double y, double z, int centerX, int centerZ, PlotRect plaza, long created) {}
 
     /** Portal towns by world, kept current on every save so the map can ask every tick without reading files. */
     private static final Map<String, List<PortalTown>> TOWNS = new ConcurrentHashMap<>();
@@ -1389,13 +1389,20 @@ public final class TownRoadNetwork {
         });
     }
 
+    /** The first portal town placed in a world, where players without a plot there arrive. Renaming towns does not change it. */
+    public static Optional<PortalTown> firstPortalTown(String world) { return first(portalTownsIn(world)); }
+
+    static Optional<PortalTown> first(List<PortalTown> towns) {
+        return towns.stream().min(Comparator.comparingLong(PortalTown::created).thenComparing(PortalTown::name));
+    }
+
     private static List<PortalTown> townsOf(String world, Ledger ledger) {
         List<PortalTown> out = new ArrayList<>();
         for (var n : ledger.networks) {
             if (!"PORTAL".equals(n.mode) || "undone".equals(n.state) || n.anchor == null || n.plazaArea == null) continue;
             var plaza = n.land != null ? n.land.plazaRect() : new PlotRect(n.anchor[0] - PLATFORM_HALF, n.anchor[2] - PLATFORM_HALF, 2 * PLATFORM_HALF + 1, 2 * PLATFORM_HALF + 1);
             // Arrive on the platform a little south of the portal, clear of the middle podium.
-            out.add(new PortalTown(world, n.name == null || n.name.isBlank() ? "Portal town" : n.name, n.anchor[0] + .5, n.anchor[1], n.anchor[2] + 22.5, n.anchor[0], n.anchor[2], plaza));
+            out.add(new PortalTown(world, n.name == null || n.name.isBlank() ? "Portal town" : n.name, n.anchor[0] + .5, n.anchor[1], n.anchor[2] + 22.5, n.anchor[0], n.anchor[2], plaza, n.created));
         }
         out.sort(Comparator.comparing(PortalTown::name));
         return List.copyOf(out);
@@ -1455,14 +1462,6 @@ public final class TownRoadNetwork {
         try (var walk = Files.walk(folder)) {
             for (var path : walk.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
         }
-    }
-
-    /** Every portal town standing, in every world, by name. */
-    public static List<PortalTown> portalTowns(EterniaModPlugin plugin) {
-        List<PortalTown> out = new ArrayList<>();
-        for (String world : plugin.getInfrastructure().worlds().keySet()) out.addAll(portalTownsIn(world));
-        out.sort(Comparator.comparing(PortalTown::name));
-        return out;
     }
 
     private static String defaultName(EterniaModPlugin plugin, String world) {

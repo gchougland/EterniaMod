@@ -758,6 +758,9 @@ public final class NativeSmoke {
         plugin.getRuntime().welcome(owner,"MailboxOwner");
         plugin.getRuntime().welcome(sender,"MailboxSender");
         var property = plugin.getClaims().submitRectangle(world,owner,new PlotRect(8,8,24,24),0,HousingRules.Scope.PUBLIC,false,UUID.randomUUID()).join();
+        var homeLanding = plugin.getTravel().housingLanding(owner, world).join();
+        if (homeLanding == null || homeLanding.world() != world || !new PlotRect(7,7,26,26).contains((int)Math.floor(homeLanding.point().x), (int)Math.floor(homeLanding.point().z)))
+            throw new AssertionError("The housing world did not take an owner to their plot: " + homeLanding);
         var manager = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin));
         var plot = PropWork.world(world, () -> manager.getPlot(property));
         var mailbox = plugin.getPropCatalog().get("qa_mailbox");

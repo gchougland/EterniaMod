@@ -67,6 +67,10 @@ public final class NativeTownContinueSmoke {
         idle();
         var again = TownRoadNetwork.ledger(plugin, world.getName()).networks.getFirst();
         if (done.failed.isEmpty() && again.roads.size() != done.roads.size()) throw new AssertionError("A finished town gained roads");
+        // Someone without a plot who picks this world in a portal arrives on the town's platform.
+        var arrival = plugin.getTravel().housingLanding(UUID.randomUUID(), world).orTimeout(60, TimeUnit.SECONDS).join();
+        if (arrival == null || arrival.world() != world || !preview.plaza().contains((int) Math.floor(arrival.point().x), (int) Math.floor(arrival.point().z)))
+            throw new AssertionError("A player without a plot did not arrive at the first town: " + arrival);
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_TOWN_CONTINUE_PASS");
     }
 
