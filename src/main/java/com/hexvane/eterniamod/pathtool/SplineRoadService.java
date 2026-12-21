@@ -54,7 +54,7 @@ final class SplineRoadService {
     boolean pending(String world){return roads().stream().anyMatch(r->r.world().equals(world)&&r.state()==State.PENDING);}
     /** Admin forget: drops every saved road of a world. Terrain and infrastructure are left alone. */
     synchronized int forget(String world)throws IOException{
-        if(pending(world))throw new IllegalStateException("A road in "+world+" was interrupted. Recover it with the Road Designer first.");
+        if(pending(world))throw new IllegalStateException("A road in "+world+" was left unfinished. Stand in "+world+" and run /e admin town roads recover first.");
         int removed=registry.removeWorld(world);
         var remaining=new HashMap<>(emergency);remaining.values().removeIf(r->r.world().equals(world));emergency=Map.copyOf(remaining);
         return removed;

@@ -49,8 +49,8 @@ public final class SplineRoadTool {
     public static boolean pendingInWorld(String world){var current=service;return current!=null&&current.pending(world);}
     /** Drops every saved road of a world and any open designer session there. Returns how many roads. */
     public static int forgetWorld(String world)throws IOException{var current=service;sessions.values().removeIf(s->s.world.equals(world));return current==null?0:current.forget(world);}
-    /** Builds the road service again from disk, exactly as plugin start does, and drops it. */
-    public static void verifyStartup(EterniaModPlugin owner)throws IOException{new SplineRoadService(owner);}
+    /** Native smoke only: builds the road service again from disk, exactly as plugin start does, and drops it. */
+    public static void verifyStartup(EterniaModPlugin owner)throws IOException{if(!"1".equals(System.getenv("ETERNIA_NATIVE_SMOKE")))throw new IllegalStateException("Start up checks run only in the native smoke");new SplineRoadService(owner);}
     /** Native smoke only: saves one real road through review and confirm. Call on the world thread. */
     public static UUID nativeSmokeRoad(EterniaModPlugin owner,World world,UUID actor,List<double[]> points)throws Exception{
         if(!"1".equals(System.getenv("ETERNIA_NATIVE_SMOKE"))||owner!=plugin||!owner.getRuntimeConfig().local()||owner.getRuntimeConfig().postgres())throw new IllegalStateException("Smoke roads require the isolated native fixture");

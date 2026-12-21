@@ -212,6 +212,21 @@ public final class NativeSmoke {
         var joins = new JoinSpawns(plugin.getDataDirectory().resolve("join-spots.json"));
         joins.load();
         if (joins.get(JoinSpawns.Kind.FIRST_JOIN).isPresent()) throw new AssertionError("The join spot in the forgotten world came back");
+
+        // A world whose setup entry is still there: the entry goes last, with everything else.
+        var keptResult = com.hexvane.eterniamod.setup.WorldForget.forget(plugin, keptName, actor);
+        plugin.getLogger().atInfo().log("Forget smoke: %s", keptResult.message());
+        if (!keptResult.removed().setup() || keptResult.removed().roads() != 1) throw new AssertionError("The setup entry or road was not forgotten: " + keptResult);
+        var keptGone = com.hexvane.eterniamod.setup.WorldForget.survey(plugin, keptName);
+        if (keptGone.any() || plugin.getInfrastructure().world(keptName).isPresent()) throw new AssertionError("Records of the second world remain: " + keptGone);
+        com.hexvane.eterniamod.customization.HousingWorldPolicy.refreshAll().orTimeout(60, TimeUnit.SECONDS).join();
+        com.hexvane.eterniamod.pathtool.SplineRoadTool.verifyStartup(plugin);
+        com.hexvane.eterniamod.setup.paving.RoadPaving.verifyStartup(plugin);
+        com.hexvane.eterniamod.guildroads.GuildRoads.verifyStartup(plugin);
+        com.hexvane.eterniamod.setup.ManagedHubServices.verifyStartup(plugin);
+        var reloaded = new HousingInfrastructure(infrastructureFile);
+        reloaded.load();
+        if (!reloaded.worlds().isEmpty()) throw new AssertionError("World setup still lists " + reloaded.worlds().keySet());
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_FORGET_WORLD_PASS");
     }
 

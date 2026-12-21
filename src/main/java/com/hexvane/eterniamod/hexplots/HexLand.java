@@ -179,6 +179,11 @@ public final class HexLand {
         return com.hypixel.hytale.server.core.Message.translation("eternia_hexplots.state." + state.name().toLowerCase(java.util.Locale.ROOT));
     }
 
+    /** Drops one world's cached view, for a world whose records were just forgotten. Names stay. */
+    public static void forgetWorld(String world) {
+        CACHE.remove(world);
+    }
+
     /** Drops cached views and names (plugin shutdown, tests). */
     public static void clearCaches() {
         CACHE.clear();

@@ -54,8 +54,8 @@ public final class RoadPaving {
     public static boolean pendingInWorld(String world){var service=active;return service!=null&&service.registry.all().stream().anyMatch(op->op.world().equals(world)&&op.state()==State.PENDING);}
     /** Drops every paving record of a world. Terrain is left alone. */
     public static int forgetWorld(String world)throws IOException{var service=active;starts.values().removeIf(s->s.world().equals(world));return service==null?0:service.registry.removeWorld(world);}
-    /** Builds the paving service again from disk, exactly as plugin start does, and drops it. */
-    public static void verifyStartup(EterniaModPlugin plugin)throws IOException{new RoadPaving(plugin);}
+    /** Native smoke only: builds the paving service again from disk, exactly as plugin start does, and drops it. */
+    public static void verifyStartup(EterniaModPlugin plugin)throws IOException{if(!"1".equals(System.getenv("ETERNIA_NATIVE_SMOKE")))throw new IllegalStateException("Start up checks run only in the native smoke");new RoadPaving(plugin);}
     private NativeSnapshotStore files(){return NativePlacementTransactions.snapshots(plugin);}
     private void metadata(Operation op,SnapshotFiles.Saved saved,boolean after)throws IOException {
         try{

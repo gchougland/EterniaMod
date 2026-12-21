@@ -37,8 +37,8 @@ public final class GuildRoads {
     public static boolean unfinishedInWorld(String world)throws IOException{var current=service;return current!=null&&current.unfinished(world);}
     /** Drops every saved guild road of a world. Worker only. */
     public static int forgetWorld(String world)throws IOException{var current=service;starts.values().removeIf(s->s.world().equals(world));return current==null?0:current.forget(world);}
-    /** Builds the guild road service again from disk, exactly as plugin start does, and drops it. Worker only. */
-    public static void verifyStartup(EterniaModPlugin plugin)throws IOException{new GuildRoadService(plugin);}
+    /** Native smoke only: builds the guild road service again from disk, exactly as plugin start does, and drops it. Worker only. */
+    public static void verifyStartup(EterniaModPlugin plugin)throws IOException{if(!"1".equals(System.getenv("ETERNIA_NATIVE_SMOKE")))throw new IllegalStateException("Start up checks run only in the native smoke");new GuildRoadService(plugin);}
     static GuildRoadService service(){return Objects.requireNonNull(service,"Guild roads are unavailable");}
     static ScheduledFuture<?> previewTimer(Runnable action){return timer.scheduleWithFixedDelay(action,0,600,TimeUnit.MILLISECONDS);}
     public static void open(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){

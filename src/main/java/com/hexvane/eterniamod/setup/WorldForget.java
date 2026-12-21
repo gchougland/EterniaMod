@@ -122,7 +122,7 @@ public final class WorldForget {
         var main = Universe.get().getDefaultWorld();
         if (main != null && main.getName().equals(world)) return world + " is the server's main world. It cannot be forgotten.";
         if (TownRoadNetwork.busyNow()) return "A town or its roads are being built or removed. Try again when that finishes.";
-        if (SplineRoadTool.pendingInWorld(world)) return "A road in " + world + " was interrupted. Recover it with the Road Designer first.";
+        if (SplineRoadTool.pendingInWorld(world)) return "A road in " + world + " was left unfinished. Stand in " + world + " and run /e admin town roads recover first.";
         if (RoadPaving.pendingInWorld(world)) return "Paving in " + world + " was interrupted. Recover it first.";
         if (GuildRoads.unfinishedInWorld(world)) return "A guild road in " + world + " is still being built or removed. Let it finish first.";
         return null;
@@ -206,7 +206,9 @@ public final class WorldForget {
             // Last: the setup entry. Everything above already lets go of it.
             var snapshot = plugin.getInfrastructure().snapshot();
             boolean setup = plugin.getInfrastructure().removeWorld(snapshot.revision(), world);
-            com.hexvane.eterniamod.hexplots.HexLand.clearCaches();
+            com.hexvane.eterniamod.hexplots.HexLand.forgetWorld(world);
+            // Removing the setup entry already told maps and borders the whole world changed; say it when it was gone too.
+            if (!setup) com.hexvane.eterniamod.hexplots.HexLandEvents.fire(world, Set.of(), com.hexvane.eterniamod.hexplots.HexLandEvents.Cause.LATTICE);
             if (setup && Universe.get().getWorld(world) != null)
                 com.hexvane.eterniamod.customization.HousingWorldPolicy.refreshAll().whenComplete((unused, failure) -> {
                     if (failure != null) plugin.getLogger().atWarning().withCause(failure).log("World rules did not refresh after forgetting %s", world);
