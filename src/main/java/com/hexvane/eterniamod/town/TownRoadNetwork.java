@@ -1206,8 +1206,8 @@ public final class TownRoadNetwork {
     }
 
     // ---- a portal platform in an adventure world -----------------------------------------------------------------------
-    /** The most a platform's ground may be cut into a hill, and how deep a hole or a sea it may be built up from. */
-    static final int MAX_CUT = 24, MAX_FILL = 60;
+    /** Past this many blocks of cutting or filling, the administrator is told the platform will have steep sides. */
+    static final int STEEP = 16;
 
     /** A checked spot for a platform, waiting for the administrator's yes. */
     public record PlatformPlan(UUID actor, String world, String name, int[] anchor, PlotRect plaza, boolean arrival, String summary, Instant expires) {}
@@ -1237,7 +1237,7 @@ public final class TownRoadNetwork {
                 int floor = floorFor(facts);
                 boolean arrival = plan.arrival() == null;
                 String summary = "A platform 65 blocks across goes here with a portal in its middle. The ground is levelled at height " + floor
-                    + (facts[3] >= floor ? ", just above the water" : "") + ". The other portals in this world will list it as " + clean + ". "
+                    + (facts[3] >= floor ? ", just above the water" : "") + ". " + steepness(facts, floor) + "The other portals in this world will list it as " + clean + ". "
                     + (arrival ? "It also becomes the place where players arrive in this world. " : "")
                     + "Everything standing on this spot is cleared, and nobody can claim or change it. /e admin town roads undo takes the nearest platform away again.";
                 return new PlatformPlan(actor, world.getName(), clean, new int[] {x, floor + 1, z}, plaza, arrival, summary, Instant.now().plusSeconds(600));
@@ -1267,10 +1267,14 @@ public final class TownRoadNetwork {
 
     /** The height a platform's ground is levelled to: the middle of the land's heights, but never under water. */
     static int floorFor(int[] facts) {
-        int floor = Math.max(facts[0], facts[3]);
-        if (facts[1] - floor > MAX_CUT) throw new IllegalStateException("This land is too steep for a platform: it rises " + (facts[1] - floor) + " blocks above the middle. Find a flatter spot");
-        if (floor - facts[2] > MAX_FILL) throw new IllegalStateException("The ground here drops " + (floor - facts[2]) + " blocks. Find a flatter spot or shallower water");
-        return floor;
+        return Math.max(facts[0], facts[3]);
+    }
+
+    /** What to warn about before building on uneven land, or nothing. */
+    static String steepness(int[] facts, int floor) {
+        int cut = facts[1] - floor, fill = floor - facts[2];
+        return (cut > STEEP ? "The land is steep here: up to " + cut + " blocks of hill are cut away, leaving steep banks beside it. " : "")
+            + (fill > STEEP ? "The ground drops up to " + fill + " blocks here, so it stands on stone built up from below. " : "");
     }
 
     /** Builds a checked platform. Problems are told to the player, and /e admin town roads undo takes away what was built. */

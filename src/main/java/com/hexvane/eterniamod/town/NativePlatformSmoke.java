@@ -36,6 +36,8 @@ public final class NativePlatformSmoke {
             try { plan = TownRoadNetwork.previewPlatform(plugin, world, actor, x, z, names.get(plans.size()), null).orTimeout(90, TimeUnit.SECONDS).join(); }
             catch (CompletionException e) { plugin.getLogger().atInfo().log("Platform smoke: %d, %d will not do: %s", x, z, TownBuilder.cause(e)); continue; }
             plugin.getLogger().atInfo().log("Platform smoke: %s at %d, %d: %s", plan.name(), x, z, plan.summary());
+            // The second one goes on rough land, where the ground is cut or built up a long way.
+            if (!plans.isEmpty() && i < 23 && !plan.summary().contains("steep banks") && !plan.summary().contains("drops up to")) continue;
             if (plan.arrival() != plans.isEmpty()) throw new AssertionError("Only the first platform should become the arrival");
             TownRoadNetwork.buildPlatform(plugin, world, plan, null);
             idle();

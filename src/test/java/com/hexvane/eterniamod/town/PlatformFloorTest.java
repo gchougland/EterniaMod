@@ -13,9 +13,10 @@ class PlatformFloorTest {
         assertEquals(125, TownRoadNetwork.floorFor(new int[] {125, 130, 110, 114}));
     }
 
-    @Test void steepOrVeryDeepLandIsRefused() {
-        assertThrows(IllegalStateException.class, () -> TownRoadNetwork.floorFor(new int[] {120, 145, 118, -1}));
-        assertThrows(IllegalStateException.class, () -> TownRoadNetwork.floorFor(new int[] {50, 60, 40, 114}));
+    @Test void steepOrDeepLandIsAllowedWithAWarning() {
+        assertEquals("", TownRoadNetwork.steepness(new int[] {120, 130, 112, -1}, 120));
+        assertTrue(TownRoadNetwork.steepness(new int[] {120, 165, 118, -1}, 120).contains("45 blocks of hill"));
+        assertTrue(TownRoadNetwork.steepness(new int[] {50, 60, 40, 114}, 114).contains("drops up to 74 blocks"));
     }
 
     @Test void namesAreTidiedAndChecked() {
