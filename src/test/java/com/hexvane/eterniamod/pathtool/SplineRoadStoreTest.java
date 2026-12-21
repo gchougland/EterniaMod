@@ -36,4 +36,25 @@ class SplineRoadStoreTest {
     @Test void missingPointerWithGenerationFailsClosed()throws Exception{var store=new SplineRoadStore(temp);store.put(0,pending());Files.delete(temp.resolve("current.pointer"));assertThrows(IOException.class,()->new SplineRoadStore(temp));}
     @Test void corruptGenerationCannotBecomeAnEmptyRegistry()throws Exception{var store=new SplineRoadStore(temp);store.put(0,pending());Path generation;try(var files=Files.list(temp)){generation=files.filter(p->p.getFileName().toString().startsWith("roads-")).findFirst().orElseThrow();}Files.writeString(generation,"{}");assertThrows(IOException.class,()->new SplineRoadStore(temp));}
     @Test void externalAuthorityChangeAndWrongRevisionFailClosed()throws Exception{var p=pending();var store=new SplineRoadStore(temp);store.put(0,p);Files.writeString(temp.resolve("current.pointer"),"{}");assertThrows(IOException.class,()->store.put(1,new Road(p.id(),p.actor(),p.world(),2,State.ACTIVE,p.change().next(),null)));}
+    private Road saved(SplineRoadStore store,String world)throws Exception{var p=pending();p=new Road(p.id(),p.actor(),world,1,State.PENDING,null,p.change());store.put(0,p);var a=new Road(p.id(),p.actor(),world,2,State.ACTIVE,p.change().next(),null);store.put(1,a);return a;}
+    @Test void forgettingAWorldDropsOnlyItsRoadsAndSurvivesRestart()throws Exception{
+        var store=new SplineRoadStore(temp);var gone=saved(store,"lands");var kept=saved(store,"hub");
+        assertEquals(1,store.removeWorld("lands"));
+        assertNull(store.get(gone.id()));assertEquals(kept,store.get(kept.id()));
+        var reloaded=new SplineRoadStore(temp);assertNull(reloaded.get(gone.id()));assertEquals(kept,reloaded.get(kept.id()));
+        assertEquals(0,reloaded.removeWorld("lands"),"A second forget finds nothing");
+        reloaded.put(2,new Road(kept.id(),kept.actor(),"hub",3,State.PENDING,kept.current(),new Change(kept.current().after(),kept.current().before(),kept.current().snapshotCells(),null)));
+    }
+    @Test void forgettingAWorldWithoutRoadsWritesNothing()throws Exception{
+        var store=new SplineRoadStore(temp);saved(store,"hub");var pointer=Files.readAllBytes(temp.resolve("current.pointer"));
+        assertEquals(0,store.removeWorld("lands"));assertArrayEquals(pointer,Files.readAllBytes(temp.resolve("current.pointer")));
+        assertEquals(0,new SplineRoadStore(temp.resolve("empty")).removeWorld("lands"));
+    }
+    @Test void forgettingRefusesARoadMidWriteAndAnOutsideEdit()throws Exception{
+        var store=new SplineRoadStore(temp);var p=pending();store.put(0,p);
+        assertThrows(IOException.class,()->store.removeWorld(p.world()));assertEquals(p,new SplineRoadStore(temp).get(p.id()));
+        store.put(1,new Road(p.id(),p.actor(),p.world(),2,State.ACTIVE,p.change().next(),null));
+        Files.writeString(temp.resolve("current.pointer"),"{}");
+        assertThrows(IOException.class,()->store.removeWorld(p.world()));
+    }
 }

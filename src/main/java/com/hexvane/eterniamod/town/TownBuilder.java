@@ -64,6 +64,10 @@ public final class TownBuilder {
     }
     static final class Backup {String name,sha;int[] min,max;}
     static Path folder(EterniaModPlugin plugin){return plugin.getDataDirectory().resolve("town");}
+    static boolean busyNow(){return busy;}
+    /** Takes the placing flag for an admin forget. False when a town is already being placed or removed. */
+    static synchronized boolean hold(){if(busy)return false;busy=true;return true;}
+    static void release(){busy=false;}
     static Path manifestPath(EterniaModPlugin plugin,String world){return folder(plugin).resolve(world.replaceAll("[^A-Za-z0-9_.-]","_")+"-manifest.json");}
     static void save(EterniaModPlugin plugin,Manifest m)throws IOException{Files.createDirectories(folder(plugin));var path=manifestPath(plugin,m.world);var tmp=path.resolveSibling(path.getFileName()+".pending");Files.writeString(tmp,JSON.toJson(m));Files.move(tmp,path,java.nio.file.StandardCopyOption.REPLACE_EXISTING,java.nio.file.StandardCopyOption.ATOMIC_MOVE);}
     static Optional<Manifest> load(EterniaModPlugin plugin,String world)throws IOException{var path=manifestPath(plugin,world);return Files.exists(path)?Optional.of(JSON.fromJson(Files.readString(path),Manifest.class)):Optional.empty();}

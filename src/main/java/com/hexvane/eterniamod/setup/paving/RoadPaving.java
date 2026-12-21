@@ -48,6 +48,14 @@ public final class RoadPaving {
     public static List<PlotRect> protectedRects(String world){var service=active;return service==null?List.of():service.registry.protectedRects(world);}
     /** The narrow world-thread write scope ignores only its own pending operation. */
     public static boolean protectedColumn(String world,int x,int z){var service=active;return service!=null&&service.registry.protectedColumn(world,x,z,writing.get());}
+    /** Paving records of one world, for /e admin setup forget. */
+    public static int countWorld(String world){var service=active;return service==null?0:(int)service.registry.all().stream().filter(op->op.world().equals(world)).count();}
+    /** True while paving in the world is mid write. */
+    public static boolean pendingInWorld(String world){var service=active;return service!=null&&service.registry.all().stream().anyMatch(op->op.world().equals(world)&&op.state()==State.PENDING);}
+    /** Drops every paving record of a world. Terrain is left alone. */
+    public static int forgetWorld(String world)throws IOException{var service=active;starts.values().removeIf(s->s.world().equals(world));return service==null?0:service.registry.removeWorld(world);}
+    /** Builds the paving service again from disk, exactly as plugin start does, and drops it. */
+    public static void verifyStartup(EterniaModPlugin plugin)throws IOException{new RoadPaving(plugin);}
     private NativeSnapshotStore files(){return NativePlacementTransactions.snapshots(plugin);}
     private void metadata(Operation op,SnapshotFiles.Saved saved,boolean after)throws IOException {
         try{

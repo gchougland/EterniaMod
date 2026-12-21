@@ -104,6 +104,22 @@ public final class ChunkPregen {
         return run != null;
     }
 
+    /** World of the pregen running now, or null. */
+    public static synchronized String runningWorld() {
+        var run = current;
+        return run == null || run.stopped ? null : run.area.world();
+    }
+
+    /** Admin forget: drops a saved, stopped run of this world so it never resumes. A running pregen is left alone. */
+    public static synchronized boolean forgetSaved(EterniaModPlugin plugin, String world) throws IOException {
+        if (current != null && !current.stopped) return false;
+        if (!Files.exists(file(plugin))) return false;
+        var saved = load(plugin);
+        if (saved == null || !saved.area.world().equals(world)) return false;
+        Files.deleteIfExists(file(plugin));
+        return true;
+    }
+
     public static synchronized Status status() {
         var run = current;
         if (run == null) return null;

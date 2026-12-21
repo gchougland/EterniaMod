@@ -94,6 +94,8 @@ public final class PortalBootstrap {
     }
 
     static PortalIndex index() { return index; }
+    /** Pads that were removed outside the portal menus: map lists drop them when next read. Any thread. */
+    public static void removed(java.util.Collection<String> ids) { var current = index; if (current != null) ids.forEach(current::removed); }
     static PortalArrivals arrivals() { return arrivals; }
     static EterniaModPlugin plugin() { return plugin; }
 

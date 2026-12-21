@@ -1309,6 +1309,62 @@ public final class TownRoadNetwork {
         return List.copyOf(out);
     }
 
+    /** What a world left behind in the town folder: its town record, its road networks and the portal towns among them. */
+    public record Leftovers(boolean town, int networks, int portalTowns) {}
+
+    /** True while a town or town roads are being built or removed. */
+    public static boolean busyNow() { return busy || TownBuilder.busyNow(); }
+
+    /** Reads what the town folder holds for one world. File reads: worker only. */
+    public static synchronized Leftovers leftovers(EterniaModPlugin plugin, String world) throws IOException {
+        var ledger = ledger(plugin, world);
+        return new Leftovers(Files.exists(TownBuilder.manifestPath(plugin, world)), ledger.networks.size(), townsOf(world, ledger).size());
+    }
+
+    /**
+     * Admin forget: deletes a world's town record, road ledger and their backup folders, and drops its portal towns.
+     * The world itself is not touched. Holds both build flags so no town work runs meanwhile. Worker only.
+     */
+    public static Leftovers forgetWorld(EterniaModPlugin plugin, String world) throws IOException {
+        if (busy || !TownBuilder.hold()) throw new IllegalStateException("A town or its roads are being built or removed. Try again when that finishes.");
+        try {
+            if (busy) throw new IllegalStateException("A town or its roads are being built or removed. Try again when that finishes.");
+            busy = true;
+            try {
+                Leftovers found;
+                var backupNames = new ArrayList<String>();
+                synchronized (TownRoadNetwork.class) {
+                    var ledger = ledger(plugin, world);
+                    var manifestPath = TownBuilder.manifestPath(plugin, world);
+                    found = new Leftovers(Files.exists(manifestPath), ledger.networks.size(), townsOf(world, ledger).size());
+                    if (found.town()) {
+                        var manifest = TownBuilder.load(plugin, world).orElse(null);
+                        if (manifest != null) backupNames.add(manifest.id);
+                    }
+                    for (var n : ledger.networks) backupNames.add("roads-" + n.id);
+                    // The records go first: a failure later only leaves unused backup folders, never a record that points at a missing one.
+                    Files.deleteIfExists(ledgerPath(plugin, world));
+                    TOWNS.remove(world);
+                    GROWTH_QUEUED.remove(world);
+                    Files.deleteIfExists(manifestPath);
+                }
+                var root = TownBuilder.folder(plugin).resolve("backups").toAbsolutePath().normalize();
+                for (String name : backupNames) deleteBackup(root, name);
+                return found;
+            } finally { busy = false; }
+        } finally { TownBuilder.release(); }
+    }
+
+    /** Deletes one backup folder directly inside {@code root}. Names of any other shape are left alone. */
+    private static void deleteBackup(Path root, String name) throws IOException {
+        if (name == null || !name.matches("[A-Za-z0-9_-]{1,100}")) return;
+        var folder = root.resolve(name).normalize();
+        if (!root.equals(folder.getParent()) || !Files.isDirectory(folder, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
+        try (var walk = Files.walk(folder)) {
+            for (var path : walk.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
+        }
+    }
+
     /** Every portal town standing, in every world, by name. */
     public static List<PortalTown> portalTowns(EterniaModPlugin plugin) {
         List<PortalTown> out = new ArrayList<>();

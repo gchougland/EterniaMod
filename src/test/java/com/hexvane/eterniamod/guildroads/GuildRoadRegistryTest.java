@@ -36,4 +36,14 @@ class GuildRoadRegistryTest {
         assertFalse(restarted.easement(property,UUID.randomUUID()));assertFalse(restarted.easement(UUID.randomUUID(),guild));
         restarted.easement(property,guild,false);assertFalse(new GuildRoadRegistry(directory).easement(property,guild));
     }
+    private Road in(String world){var r=road();return new Road(r.id(),r.guild(),r.rootProperty(),world,r.rectangle(),r.groundY(),r.blockId(),r.before(),r.after(),r.operation(),State.ACTIVE);}
+    @Test void forgettingAWorldDropsOnlyItsRoadsAndKeepsEasements()throws Exception{
+        var registry=new GuildRoadRegistry(directory);UUID property=UUID.randomUUID(),guild=UUID.randomUUID();registry.easement(property,guild,true);
+        var gone=in("lands");var kept=in("housing");registry.put(gone);registry.put(kept);
+        assertEquals(1,registry.removeWorld("lands"));
+        var reloaded=new GuildRoadRegistry(directory);
+        assertTrue(reloaded.find(gone.id()).isEmpty());assertEquals(kept,reloaded.find(kept.id()).orElseThrow());assertTrue(reloaded.easement(property,guild));
+        assertEquals(0,reloaded.removeWorld("lands"));
+        assertEquals(0,new GuildRoadRegistry(directory.resolve("empty")).removeWorld("lands"));
+    }
 }

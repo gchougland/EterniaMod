@@ -85,4 +85,22 @@ class PavingRegistryTest {
         assertThrows(IllegalArgumentException.class,()->PavingRegistry.requireBounds(rect,3,List.of(20,4,40,24,5,48)));
         assertThrows(IllegalArgumentException.class,()->PavingRegistry.requireBounds(rect,3,List.of(20,3,40,24,6,48)));
     }
+    private Operation in(String world){var op=operation();return new Operation(op.id(),op.actor(),world,op.rect(),op.y(),op.before(),op.after(),State.PENDING);}
+    @Test void forgettingAWorldDropsOnlyItsPavingAndSurvivesRestart()throws Exception {
+        var registry=new PavingRegistry(temp);var gone=in("lands");var kept=in("hub");
+        registry.put(gone);registry.put(gone.state(State.COMPLETE));registry.put(kept);
+        assertThrows(IOException.class,()->registry.removeWorld("hub"),"Pending paving stays until it is recovered");
+        assertEquals(1,registry.removeWorld("lands"));
+        assertNull(registry.get(gone.id()));assertEquals(kept,registry.get(kept.id()));
+        assertTrue(registry.protectedColumn("hub",0,0,null));
+        var reloaded=new PavingRegistry(temp);assertNull(reloaded.get(gone.id()));assertEquals(kept,reloaded.get(kept.id()));
+        assertEquals(0,reloaded.removeWorld("lands"));
+        reloaded.put(kept.state(State.COMPLETE));
+    }
+    @Test void forgettingAWorldWithAnOutsideEditFailsClosed()throws Exception {
+        var registry=new PavingRegistry(temp);var op=in("lands");registry.put(op);registry.put(op.state(State.COMPLETE));
+        Files.writeString(temp.resolve("operations.json"),"{}");
+        assertThrows(IOException.class,()->registry.removeWorld("lands"));
+        assertEquals(0,new PavingRegistry(temp.resolve("empty")).removeWorld("lands"));
+    }
 }

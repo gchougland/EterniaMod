@@ -43,6 +43,19 @@ public final class SplineRoadTool {
     public static List<PlotRect> pendingRects(String world){var current=service;return current==null?List.of():current.pendingRects(world);}
     public static boolean pendingColumn(String world,int x,int z){var current=service;return current!=null&&current.pendingColumn(world,x,z);}
     public static boolean mayWriteArea(String world,String area,int x,int z){return SplineRoadService.mayWriteArea(world,area,x,z);}
+    /** Saved road records of a world, for /e admin setup forget. */
+    public static int countWorld(String world){var current=service;return current==null?0:current.count(world);}
+    /** True while a road of the world is interrupted mid write. */
+    public static boolean pendingInWorld(String world){var current=service;return current!=null&&current.pending(world);}
+    /** Drops every saved road of a world and any open designer session there. Returns how many roads. */
+    public static int forgetWorld(String world)throws IOException{var current=service;sessions.values().removeIf(s->s.world.equals(world));return current==null?0:current.forget(world);}
+    /** Builds the road service again from disk, exactly as plugin start does, and drops it. */
+    public static void verifyStartup(EterniaModPlugin owner)throws IOException{new SplineRoadService(owner);}
+    /** Native smoke only: saves one real road through review and confirm. Call on the world thread. */
+    public static UUID nativeSmokeRoad(EterniaModPlugin owner,World world,UUID actor,List<double[]> points)throws Exception{
+        if(!"1".equals(System.getenv("ETERNIA_NATIVE_SMOKE"))||owner!=plugin||!owner.getRuntimeConfig().local()||owner.getRuntimeConfig().postgres())throw new IllegalStateException("Smoke roads require the isolated native fixture");
+        var review=service().review(world,actor,points.stream().map(p->new SplineGeometry.Node(p[0],p[1],p[2])).toList(),3,"cobblestone",null);service().confirm(world,review);return review.pending().id();
+    }
     public static void validateConnections(String world,com.hexvane.eterniamod.housing.HousingInfrastructure.WorldPlan after){var current=service;if(current!=null)current.validateConnections(world,after,null);}
     static boolean holding(Ref<EntityStore> ref,Store<EntityStore> store){var item=InventoryComponent.getItemInHand(store,ref);return !ItemStack.isEmpty(item)&&ITEM.equals(item.getItemId());}
     /** Idempotent tool grant. WorldEditor permission is still checked on every later click and commit. */

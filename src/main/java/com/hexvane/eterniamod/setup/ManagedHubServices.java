@@ -93,6 +93,12 @@ public final class ManagedHubServices implements AutoCloseable {
     public static void open(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
         try{var service=require(plugin);service.guard(ref,store,player);service.menu(ref,store,player);}catch(Exception failure){error(player,failure);}
     }
+    /** Saved Hub service records of one world, for /e admin setup forget. */
+    public static int countWorld(String world){var value=active;return value==null?0:(int)value.registry.entries().stream().filter(e->e.world().equals(world)).count();}
+    /** Drops every saved service record of a world. Entities and blocks are left alone. */
+    public static int forgetWorld(String world)throws IOException{var value=active;return value==null||value.closed?0:value.registry.removeWorld(world);}
+    /** Loads the service registry again from disk, as plugin start does. */
+    public static void verifyStartup(EterniaModPlugin plugin)throws IOException{new ManagedHubRegistry(plugin.getDataDirectory().resolve("managed-hub-services"));}
     private static ManagedHubServices require(EterniaModPlugin plugin){var value=active;if(value==null||value.closed||value.plugin!=plugin)throw new IllegalStateException("Managed hub setup is unavailable");return value;}
     /** Guarded, idempotent operator entry point for authored local playgrounds and setup automation. */
     public static UUID ensureNpc(EterniaModPlugin plugin,World world,UUID actor,HubNpcIdentity identity,int x,int y,int z,float yaw)throws Exception {

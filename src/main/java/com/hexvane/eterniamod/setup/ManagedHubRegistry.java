@@ -77,8 +77,17 @@ final class ManagedHubRegistry {
         var next=new Entry(id,old.kind(),old.world(),old.role(),old.pose(),null,old.state()==State.REMOVING?State.REMOVED:State.ACTIVE,Math.addExact(old.revision(),1),old.editor());save(next);return next;
     }
     Entry require(UUID id,long expected){var entry=find(id).orElseThrow(()->new IllegalStateException("Managed service no longer exists"));if(entry.revision()!=expected)throw new IllegalStateException("This service changed. Reopen its setup menu.");return entry;}
+    /** Admin forget: a new generation without one world's services, whatever their state. */
+    synchronized int removeWorld(String world)throws IOException{
+        var next=new TreeMap<UUID,Entry>(entries);
+        if(!next.values().removeIf(e->e.world().equals(world)))return 0;
+        int removed=entries.size()-next.size();persist(next);return removed;
+    }
     private void save(Entry entry)throws IOException{
-        var next=new TreeMap<UUID,Entry>(entries);next.put(entry.id(),entry);var saved=snapshots.write("services-"+UUID.randomUUID()+".json",JSON.toJson(new Document(1,List.copyOf(next.values()))).getBytes(StandardCharsets.UTF_8));
+        var next=new TreeMap<UUID,Entry>(entries);next.put(entry.id(),entry);persist(next);
+    }
+    private void persist(TreeMap<UUID,Entry> next)throws IOException{
+        var saved=snapshots.write("services-"+UUID.randomUUID()+".json",JSON.toJson(new Document(1,List.copyOf(next.values()))).getBytes(StandardCharsets.UTF_8));
         byte[] bytes=JSON.toJson(saved).getBytes(StandardCharsets.UTF_8);Path pending=snapshots.resolve("head-"+UUID.randomUUID()+".pending");
         try(var channel=FileChannel.open(pending,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)){var buffer=ByteBuffer.wrap(bytes);while(buffer.hasRemaining())channel.write(buffer);channel.force(true);}
         Files.move(pending,pointer,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);

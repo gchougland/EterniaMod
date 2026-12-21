@@ -48,6 +48,28 @@ final class GuildRoadService {
         }
     }
     private NativeSnapshotStore files(){return NativePlacementTransactions.snapshots(plugin);}
+    int count(String world){var all=new HashMap<UUID,Road>();registry.all().forEach(r->all.put(r.id(),r));all.putAll(emergency);return (int)all.values().stream().filter(r->r.world().equals(world)).count();}
+    /** True when a road of the world is mid change, or a road change for it is still open in the journal. Storage read: worker only. */
+    boolean unfinished(String world)throws IOException{
+        var all=new ArrayList<>(registry.all());all.addAll(emergency.values());
+        if(all.stream().anyMatch(r->r.world().equals(world)&&r.state()!=State.ACTIVE&&r.state()!=State.REMOVED))return true;
+        for(var op:plugin.getServices().journal().unfinished()){
+            if(!op.kind().startsWith("GUILD_ROAD_")||op.snapshotRef().isBlank())continue;
+            var road=JSON.fromJson(new String(files().files().read(new SnapshotFiles.Saved(op.snapshotRef(),op.snapshotHash())),StandardCharsets.UTF_8),Road.class);
+            if(road!=null&&world.equals(road.world()))return true;
+        }
+        return false;
+    }
+    /** Admin forget: drops every saved road of a world. Terrain, easements and journal rows are left alone. Worker only. */
+    int forget(String world)throws IOException{
+        beginEdit();
+        try{
+            if(unfinished(world))throw new IllegalStateException("A guild road in "+world+" is still being built or removed. Let it finish first.");
+            int removed=registry.removeWorld(world);
+            var remaining=new HashMap<>(emergency);remaining.values().removeIf(r->r.world().equals(world));emergency=Map.copyOf(remaining);
+            return removed;
+        }finally{editing.set(false);}
+    }
     private record ProtectedRoads(List<Road> source,Map<UUID,Road> overrides,List<Road> roads,Map<String,List<PlotRect>> byWorld) {}
     private volatile ProtectedRoads protection;
     private ProtectedRoads protection() {

@@ -40,14 +40,25 @@ final class SplineRoadService {
                 // A world that was deleted and set up again keeps none of its old road areas: leave its old roads for
                 // /e admin setup forget instead of refusing to start. A partial match is still a broken save.
                 var world=plugin.getInfrastructure().world(road.world()).orElse(null);
-                if(world==null||road.current().areas().keySet().stream().noneMatch(world.areas()::containsKey)){
-                    plugin.getLogger().atWarning().log("Road %s belongs to world %s, which no longer has its road areas. Run /e admin setup forget %s to clear the old roads.",road.id(),road.world(),road.world());
+                if(world==null||!road.current().areas().isEmpty()&&road.current().areas().keySet().stream().noneMatch(world.areas()::containsKey)){
+                    plugin.getLogger().atWarning().log("Road %s belongs to world %s, which no longer has its road areas. If that world was deleted on purpose, /e admin setup forget %s clears its old records.",road.id(),road.world(),road.world());
                     continue;
                 }
                 for(var area:road.current().areas().entrySet())if(!Objects.equals(world.areas().get(area.getKey()),new HousingInfrastructure.Area(HousingInfrastructure.AreaKind.ROAD,area.getValue())))throw new IOException("Authored road infrastructure differs from its saved footprint; preserve road generations and restore matching infrastructure before startup");}
         }
     }
     private NativeSnapshotStore files(){return NativePlacementTransactions.snapshots(plugin);}
+    /** Every saved road record for one world, whatever its state. */
+    int count(String world){return (int)roads().stream().filter(r->r.world().equals(world)).count();}
+    /** True while a road in the world is mid write and needs recovery first. */
+    boolean pending(String world){return roads().stream().anyMatch(r->r.world().equals(world)&&r.state()==State.PENDING);}
+    /** Admin forget: drops every saved road of a world. Terrain and infrastructure are left alone. */
+    synchronized int forget(String world)throws IOException{
+        if(pending(world))throw new IllegalStateException("A road in "+world+" was interrupted. Recover it with the Road Designer first.");
+        int removed=registry.removeWorld(world);
+        var remaining=new HashMap<>(emergency);remaining.values().removeIf(r->r.world().equals(world));emergency=Map.copyOf(remaining);
+        return removed;
+    }
     List<Road> roads(){var all=new TreeMap<UUID,Road>();registry.all().forEach(r->all.put(r.id(),r));all.putAll(emergency);return List.copyOf(all.values());}
     Road find(UUID id){var r=emergency.get(id);return r!=null?r:registry.get(id);}
     List<RoadStyle> styles(){return styleStore.all();}

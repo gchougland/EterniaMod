@@ -29,6 +29,12 @@ public final class EterniaWorldRegistries {
         return HUB_PLOTS_BY_WORLD.get(world.getName());
     }
 
+    /** Admin forget of a world that is not loaded: drops its plot manager without saving it. */
+    @javax.annotation.Nullable
+    public static HubPlotManager forget(@Nonnull String worldName) {
+        return HUB_PLOTS_BY_WORLD.remove(worldName);
+    }
+
     public static void unloadWorld(@Nonnull World world) {
         HubPlotManager manager = HUB_PLOTS_BY_WORLD.remove(world.getName());
         if (manager != null) {

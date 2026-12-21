@@ -43,8 +43,18 @@ final class SplineRoadStore {
         var previous=roads.get(value.id());if((previous==null?0:previous.revision())!=expectedRevision||value.revision()!=expectedRevision+1)throw new IOException("Road changed after preview");
         if(previous==null&&value.state()!=State.PENDING||previous!=null&&!previous.world().equals(value.world()))throw new IOException("Road identity or first transition is invalid");
         if(previous!=null){if(previous.state()==State.REMOVED||previous.state()==State.ACTIVE&&(value.state()!=State.PENDING||!Objects.equals(value.current(),previous.current())))throw new IOException("Road transition would discard its saved version");if(previous.state()==State.PENDING&&(value.state()==State.PENDING||!Objects.equals(value.current(),previous.current())&&!Objects.equals(value.current(),previous.change().next())))throw new IOException("Road acknowledgement must use a reviewed saved version");}
+        var next=new TreeMap<UUID,Road>(roads);next.put(value.id(),value);commit(next);
+    }
+    /** Admin forget: a new generation without one world's roads, written exactly like {@link #put}. Refuses while any is pending. */
+    synchronized int removeWorld(String world)throws IOException{
+        var next=new TreeMap<UUID,Road>(roads);
+        if(next.values().stream().anyMatch(r->r.world().equals(world)&&r.state()==State.PENDING))throw new IOException("A road in this world is still being written");
+        if(!next.values().removeIf(r->r.world().equals(world)))return 0;
+        int removed=roads.size()-next.size();commit(next);return removed;
+    }
+    private void commit(TreeMap<UUID,Road> next)throws IOException{
         if(pointerBytes==null?Files.exists(pointer):!Files.exists(pointer)||!Arrays.equals(pointerBytes,Files.readAllBytes(pointer)))throw new IOException("Road authority changed outside this server");
-        var next=new TreeMap<UUID,Road>(roads);next.put(value.id(),value);var saved=files.write("roads-"+UUID.randomUUID()+".json",JSON.toJson(new Data(1,List.copyOf(next.values()))).getBytes(StandardCharsets.UTF_8));
+        var saved=files.write("roads-"+UUID.randomUUID()+".json",JSON.toJson(new Data(1,List.copyOf(next.values()))).getBytes(StandardCharsets.UTF_8));
         byte[] bytes=JSON.toJson(saved).getBytes(StandardCharsets.UTF_8);var temporary=files.resolve("head-"+UUID.randomUUID()+".pending");
         try(var channel=FileChannel.open(temporary,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)){var b=ByteBuffer.wrap(bytes);while(b.hasRemaining())channel.write(b);channel.force(true);}
         Files.move(temporary,pointer,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);if(!Arrays.equals(bytes,Files.readAllBytes(pointer)))throw new IOException("Road journal pointer readback failed");files.read(saved);roads=Map.copyOf(next);pointerBytes=bytes;

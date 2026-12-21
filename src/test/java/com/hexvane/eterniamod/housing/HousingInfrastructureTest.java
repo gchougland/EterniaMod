@@ -175,4 +175,22 @@ class HousingInfrastructureTest {
         assertTrue(infrastructure.protectedColumn("housing",8,0));
         assertTrue(infrastructure.protectedColumn("housing",20,0));
     }
+    @Test void forgettingAWorldRemovesOnlyItsEntryAndSurvivesReload() throws Exception {
+        var infrastructure = infrastructure();
+        var lands = new HousingInfrastructure.WorldPlan("housing", List.of(new PlotRect(0,0,4,4)), List.of(), null, true);
+        infrastructure.saveWorld(infrastructure.snapshot().revision(), "lands", lands);
+        long revision = infrastructure.snapshot().revision();
+        assertNotNull(infrastructure.index("lands"));
+        assertThrows(IOException.class, () -> infrastructure.removeWorld(revision - 1, "lands"), "A stale review cannot remove a world");
+        assertTrue(infrastructure.removeWorld(revision, "lands"));
+        assertTrue(infrastructure.world("lands").isEmpty());
+        assertNull(infrastructure.index("lands"));
+        assertTrue(infrastructure.world("housing").isPresent());
+        assertEquals(revision + 1, infrastructure.snapshot().revision());
+        assertFalse(infrastructure.removeWorld(revision + 1, "lands"), "Nothing to remove is not an error");
+        assertEquals(revision + 1, infrastructure.snapshot().revision());
+        infrastructure.load();
+        assertTrue(infrastructure.world("lands").isEmpty());
+        assertTrue(infrastructure.world("housing").isPresent());
+    }
 }

@@ -113,6 +113,108 @@ public final class NativeSmoke {
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_LANDS_CENTER_DONE");
     }
 
+    /**
+     * A housing world deleted and made again under its old name: its roads, plots, town, portals and saved homes come
+     * back. Builds that state in two worlds, takes the setup entry out by hand as an admin did, proves the server still
+     * starts, forgets one world and checks every store is empty for it while the other world keeps everything.
+     */
+    private static void forgetWorld(EterniaModPlugin plugin) throws Exception {
+        String goneName = "smoke_forget", keptName = "smoke_forget_keep";
+        var gone = com.hexvane.eterniamod.localplayground.LocalPlayground.createFlatWorld(goneName).join();
+        var kept = com.hexvane.eterniamod.localplayground.LocalPlayground.createFlatWorld(keptName).join();
+        var permissions = com.hypixel.hytale.server.core.permissions.PermissionsModule.get();
+        UUID actor = UUID.randomUUID();
+        permissions.addUserPermission(actor, Set.of(com.hypixel.hytale.server.core.permissions.HytalePermissions.BUILDER_TOOLS_EDITOR.getId()));
+        var services = plugin.getServices();
+        var town = plugin.getDataDirectory().resolve("town");
+        for (var world : List.of(gone, kept)) {
+            String name = world.getName();
+            var loads = new ArrayList<CompletableFuture<?>>();
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+                loads.add(world.getChunkStore().getChunkReferenceAsync(ChunkUtil.indexChunk(x, z), com.hypixel.hytale.server.core.universe.world.storage.GetChunkFlags.SET_TICKING));
+                for (int sy = 0; sy < NativeSnapshotStore.MAX_Y / ChunkUtil.SIZE; sy++)
+                    loads.add(world.getChunkStore().getChunkSectionReferenceAsync(x, sy, z, com.hypixel.hytale.server.core.universe.world.storage.GetChunkFlags.SET_TICKING));
+            }
+            CompletableFuture.allOf(loads.toArray(CompletableFuture[]::new)).join();
+            plugin.getInfrastructure().saveWorld(plugin.getInfrastructure().snapshot().revision(), name,
+                new HousingInfrastructure.WorldPlan("housing", List.of(), List.of(), new HousingInfrastructure.Point(6, 1, 6)));
+            // A real road through review and confirm, so its saved ground is checked again at start.
+            CompletableFuture.supplyAsync(() -> {
+                try { return com.hexvane.eterniamod.pathtool.SplineRoadTool.nativeSmokeRoad(plugin, world, actor, List.of(new double[]{4.5, 1, 4.5}, new double[]{4.5, 1, 20.5})); }
+                catch (Exception failure) { throw new CompletionException(failure); }
+            }, world).orTimeout(60, TimeUnit.SECONDS).join();
+            var owner = UUID.randomUUID(); var property = UUID.randomUUID();
+            services.housing().beginClaim(Owner.player(owner), property, UUID.randomUUID(), null,
+                new HousingService.ClaimLocation(name, 40, 40, 24, 24, HousingService.ClaimScope.PUBLIC, null, false));
+            services.provenance().recordVerifiedPlacement(UUID.randomUUID(), Owner.player(owner), owner, property, "eternia:prop/smoke", "smoke", Map.of(), "smoke-forget-" + UUID.randomUUID());
+            services.portals().place(owner, "Smoke", name, 10, 2, 10);
+            CompletableFuture.runAsync(() -> {
+                var plots = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
+                plots.addPlot(new HubPlotRecord(property, name, new HubPlotFootprint(40, 0, 40, 64, 10, 64), owner));
+                plots.saveIfDirty();
+            }, world).orTimeout(60, TimeUnit.SECONDS).join();
+            // A placed town and one portal town road plan, each with a backup folder.
+            String manifestId = UUID.randomUUID().toString(), networkId = UUID.randomUUID().toString();
+            Files.createDirectories(town.resolve("backups").resolve(manifestId));
+            Files.writeString(town.resolve("backups").resolve(manifestId).resolve("tile.json"), "{}");
+            Files.createDirectories(town.resolve("backups").resolve("roads-" + networkId));
+            Files.writeString(town.resolve(name + "-manifest.json"), "{\"id\":\"" + manifestId + "\",\"world\":\"" + name + "\",\"state\":\"placed\"}");
+            Files.writeString(town.resolve("roads-" + name + ".json"), "{\"networks\":[{\"id\":\"" + networkId + "\",\"world\":\"" + name
+                + "\",\"mode\":\"PORTAL\",\"state\":\"built\",\"name\":\"Smoke town\",\"plazaArea\":\"plaza\",\"anchor\":[0,40,0]}]}");
+            plugin.getWorldBorders().set(name, new com.hexvane.eterniamod.worldborder.WorldBorders.Border(0, 0, 500));
+        }
+        plugin.getJoinSpawns().set(JoinSpawns.Kind.FIRST_JOIN, new JoinSpawns.Spot(goneName, 4.5, 2, 4.5, 0));
+        var keptBefore = com.hexvane.eterniamod.setup.WorldForget.survey(plugin, keptName);
+        var goneBefore = com.hexvane.eterniamod.setup.WorldForget.survey(plugin, goneName);
+        for (var survey : List.of(keptBefore, goneBefore)) {
+            if (survey.refusal() != null || survey.roads() != 1 || !survey.setup() || survey.plots() != 1 || survey.records().homes() != 1
+                    || survey.records().portals() != 1 || !survey.town().town() || survey.town().networks() != 1 || survey.town().portalTowns() != 1 || !survey.border())
+                throw new AssertionError("Forget fixture is incomplete: " + survey);
+        }
+        if (goneBefore.records().placed() != 1 || goneBefore.joinSpots() != 1) throw new AssertionError("Forget fixture is incomplete: " + goneBefore);
+        if (com.hexvane.eterniamod.setup.WorldForget.survey(plugin, com.hypixel.hytale.server.core.universe.Universe.get().getDefaultWorld().getName()).refusal() == null)
+            throw new AssertionError("The main world could be forgotten");
+
+        // The admin's state: the world's entry taken out of the setup file by hand. Start up must still succeed.
+        var infrastructureFile = plugin.getDataDirectory().resolve("housing-infrastructure.json");
+        var json = new Gson().fromJson(Files.readString(infrastructureFile), com.google.gson.JsonObject.class);
+        json.getAsJsonObject("worlds").remove(goneName);
+        Files.writeString(infrastructureFile, new Gson().toJson(json));
+        plugin.getInfrastructure().load();
+        com.hexvane.eterniamod.pathtool.SplineRoadTool.verifyStartup(plugin);
+
+        var result = com.hexvane.eterniamod.setup.WorldForget.forget(plugin, goneName, actor);
+        plugin.getLogger().atInfo().log("Forget smoke: %s", result.message());
+        var goneAfter = com.hexvane.eterniamod.setup.WorldForget.survey(plugin, goneName);
+        if (goneAfter.any() || goneAfter.refusal() != null) throw new AssertionError("Records of the forgotten world remain: " + goneAfter);
+        if (goneAfter.records().placed() != 0 || !com.hexvane.eterniamod.town.TownRoadNetwork.portalTownsIn(goneName).isEmpty())
+            throw new AssertionError("Forgotten world still has furnishings or portal towns");
+        if (!services.portals().inWorld(goneName).isEmpty()) throw new AssertionError("Forgotten world still has portals");
+        var plotsNow = CompletableFuture.supplyAsync(() -> EterniaWorldRegistries.getOrCreateHubPlotManager(gone, plugin).listPlots().size(), gone).join();
+        if (plotsNow != 0 || Files.exists(HubPlotManager.saveFolder(plugin.getDataDirectory(), goneName).resolve("hub_plots.json.bak")))
+            throw new AssertionError("Forgotten world still has plots");
+        try (var left = Files.list(town.resolve("backups"))) { if (left.count() != 2) throw new AssertionError("Town backups of the wrong world were removed or kept"); }
+        var keptAfter = com.hexvane.eterniamod.setup.WorldForget.survey(plugin, keptName);
+        if (!keptAfter.equals(keptBefore)) throw new AssertionError("The other world changed: " + keptBefore + " became " + keptAfter);
+        if (com.hexvane.eterniamod.setup.WorldForget.forget(plugin, goneName, actor).removed().any()) throw new AssertionError("A second forget found records");
+
+        // A restart reads every store again from the same folder.
+        com.hexvane.eterniamod.pathtool.SplineRoadTool.verifyStartup(plugin);
+        com.hexvane.eterniamod.setup.paving.RoadPaving.verifyStartup(plugin);
+        com.hexvane.eterniamod.guildroads.GuildRoads.verifyStartup(plugin);
+        com.hexvane.eterniamod.setup.ManagedHubServices.verifyStartup(plugin);
+        var infrastructure = new HousingInfrastructure(infrastructureFile);
+        infrastructure.load();
+        if (infrastructure.world(goneName).isPresent() || infrastructure.world(keptName).isEmpty()) throw new AssertionError("World setup did not reload as saved");
+        var borders = new com.hexvane.eterniamod.worldborder.WorldBorders(plugin.getDataDirectory().resolve("world-borders.json"));
+        borders.load();
+        if (borders.get(goneName).isPresent() || borders.get(keptName).isEmpty()) throw new AssertionError("World borders did not reload as saved");
+        var joins = new JoinSpawns(plugin.getDataDirectory().resolve("join-spots.json"));
+        joins.load();
+        if (joins.get(JoinSpawns.Kind.FIRST_JOIN).isPresent()) throw new AssertionError("The join spot in the forgotten world came back");
+        plugin.getLogger().atInfo().log("ETERNIA_NATIVE_FORGET_WORLD_PASS");
+    }
+
     private static void pregen(EterniaModPlugin plugin) throws Exception {
         var world = com.hypixel.hytale.server.core.universe.Universe.get().getDefaultWorld();
         int radius = Integer.parseInt(System.getenv().getOrDefault("ETERNIA_PREGEN_RADIUS", "1024"));
@@ -320,6 +422,7 @@ public final class NativeSmoke {
                 return;
             }
             if ("pregen".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { pregen(plugin); return; }
+            if ("forget-world".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { forgetWorld(plugin); return; }
             if ("lands-center".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { landsCenter(plugin); return; }
             com.hexvane.eterniamod.loot.NativeLootChestSmoke.run(plugin);
             if ("loot-chests".equals(System.getenv("ETERNIA_NATIVE_CASE"))) return;

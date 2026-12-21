@@ -141,6 +141,26 @@ public final class HousingInfrastructure {
         worlds=Map.copyOf(next);revision=validated.revision;loadedHash=hash(bytes);
         announceLandChange(name,previous,validated.worlds.get(name));
     }
+    /**
+     * Admin forget: removes a world's entry with the same revision and disk checks as {@link #saveWorld}. False when it
+     * has none. Listeners hear that the whole world's land changed.
+     */
+    public synchronized boolean removeWorld(long expectedRevision,String name) throws IOException {
+        if(!worlds.containsKey(name))return false;
+        if(revision!=expectedRevision||loadedHash==null||!MessageDigest.isEqual(loadedHash,hash(readFile())))throw new IOException("Infrastructure changed since preview. Reload and review the change again.");
+        var next=new TreeMap<>(worlds);next.remove(name);
+        byte[] bytes=JSON.toJson(new FileData(1,next,Math.addExact(revision,1))).getBytes(StandardCharsets.UTF_8);
+        FileData validated=parse(bytes);Path pending=file.resolveSibling(file.getFileName()+".pending-"+UUID.randomUUID());
+        try {
+            try(var channel=FileChannel.open(pending,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)) {
+                var buffer=ByteBuffer.wrap(bytes);while(buffer.hasRemaining())channel.write(buffer);channel.force(true);
+            }
+            Files.move(pending,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        }finally{Files.deleteIfExists(pending);}
+        worlds=Map.copyOf(next);revision=validated.revision;loadedHash=hash(bytes);indexes.remove(name);
+        com.hexvane.eterniamod.hexplots.HexLandEvents.fire(name,Set.of(),com.hexvane.eterniamod.hexplots.HexLandEvents.Cause.LATTICE);
+        return true;
+    }
     /** Tells hex land listeners which street cells a setup change touched (or the whole world for a new grid). */
     private static void announceLandChange(String world,WorldPlan before,WorldPlan after) {
         if(after==null)return;

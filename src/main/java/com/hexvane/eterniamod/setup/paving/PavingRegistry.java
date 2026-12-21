@@ -86,6 +86,26 @@ final class PavingRegistry {
         pendingRoads=nextRoads;
         operations=Map.copyOf(next);last=bytes;
     }
+    /** Admin forget: writes the journal again without one world's operations. Refuses while any of them is pending. */
+    synchronized int removeWorld(String world)throws IOException {
+        if(operations.values().stream().anyMatch(op->op.world().equals(world)&&op.state()==State.PENDING))throw new IOException("Paving in this world is still being written");
+        var next=new TreeMap<UUID,Operation>(operations);
+        if(!next.values().removeIf(op->op.world().equals(world)))return 0;
+        if(last==null?Files.exists(file):!Files.exists(file)||!MessageDigest.isEqual(last,Files.readAllBytes(file)))throw new IOException("Paving journal changed outside this server");
+        byte[] bytes=JSON.toJson(new FileData(1,next)).getBytes(StandardCharsets.UTF_8);
+        Path pending=file.resolveSibling("operations.pending-"+UUID.randomUUID());
+        try {
+            try(var channel=FileChannel.open(pending,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)){
+                var buffer=ByteBuffer.wrap(bytes);while(buffer.hasRemaining())channel.write(buffer);channel.force(true);
+            }
+            Files.move(pending,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(pending);
+        }
+        int removed=operations.size()-next.size();
+        pendingRoads=pendingIn(next);operations=Map.copyOf(next);last=bytes;
+        return removed;
+    }
     static PlotRect rectangle(int x,int z,int endX,int endZ,int y){
         long width=Math.abs((long)x-endX)+1,depth=Math.abs((long)z-endZ)+1;
         if(width>128||depth>128||width*depth>512)throw new IllegalArgumentException("Pave at most 512 ground blocks per segment, with each side at most 128 blocks");

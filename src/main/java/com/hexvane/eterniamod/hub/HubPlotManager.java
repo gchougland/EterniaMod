@@ -49,6 +49,12 @@ public final class HubPlotManager {
             pluginDataDirectory.resolve("worlds").resolve(sanitizeWorldDirName(world.getName())).resolve("hub_plots.json");
     }
 
+    /** The folder that holds a world's plot file, whether or not the world is loaded. */
+    @Nonnull
+    public static Path saveFolder(@Nonnull Path pluginDataDirectory, @Nonnull String worldName) {
+        return pluginDataDirectory.resolve("worlds").resolve(sanitizeWorldDirName(worldName));
+    }
+
     @Nonnull
     private static String sanitizeWorldDirName(@Nonnull String worldName) {
         StringBuilder sb = new StringBuilder();

@@ -18,7 +18,7 @@ public final class EterniaSetupCommand extends AbstractPlayerCommand {
     public EterniaSetupCommand() {
         super("setup","Set up this world's housing, roads, portals and Hub services in game");setPermissionGroups("hytale:WorldEditor");
         for(String name:new String[]{"world","arrival","firstjoin","newcomer","corner","road","portal","remove","list","show","confirm","lattice"})addSubCommand(new Action(name));
-        addSubCommand(new Spawns());addSubCommand(new Lands());
+        addSubCommand(new Spawns());addSubCommand(new Lands());addSubCommand(new Forget());
     }
     @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world) {
         try{InfrastructureSetup.open(EterniaModPlugin.get(),ref,store,player);}catch(RuntimeException failure){context.sendMessage(Message.raw(failure.getMessage()));}
@@ -44,6 +44,13 @@ public final class EterniaSetupCommand extends AbstractPlayerCommand {
                     ?created.getName()+" is ready. Travel there, then run /e admin setup world housing to open it for homes."
                     :"Could not create "+worldName+": "+java.util.Objects.requireNonNullElse(failure.getMessage(),"unknown error"))));
             }catch(RuntimeException failure){context.sendMessage(Message.raw(failure.getMessage()));}
+        }
+    }
+    private static final class Forget extends AbstractPlayerCommand {
+        private final RequiredArg<String> name=withRequiredArg("world","Name of the world whose old records to clear",ArgTypes.STRING);
+        Forget(){super("forget","Clear every old record a deleted world left behind, so it can be set up again from nothing");setPermissionGroups("hytale:WorldEditor");}
+        @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world) {
+            try{WorldForget.open(EterniaModPlugin.get(),ref,store,player,name.get(context));}catch(RuntimeException failure){context.sendMessage(Message.raw(failure.getMessage()));}
         }
     }
     private static final class Action extends AbstractPlayerCommand {

@@ -44,6 +44,12 @@ final class GuildRoadRegistry {
         var updated=new TreeMap<String,Road>();roads.forEach(r->updated.put(r.id().toString(),r));updated.put(road.id().toString(),road);
         persist(List.copyOf(updated.values()),easements);
     }
+    /** Admin forget: a new generation without one world's roads. Plot easements stay. */
+    synchronized int removeWorld(String world)throws IOException{
+        var next=roads.stream().filter(r->!r.world().equals(world)).toList();
+        if(next.size()==roads.size())return 0;
+        int removed=roads.size()-next.size();persist(next,easements);return removed;
+    }
     private void persist(List<Road> next,Map<String,String> consent)throws IOException{
         var saved=files.write("registry-"+UUID.randomUUID()+".json",JSON.toJson(new Index(1,next,consent)).getBytes(StandardCharsets.UTF_8));
         byte[] bytes=JSON.toJson(saved).getBytes(StandardCharsets.UTF_8);Path temporary=files.resolve("head-"+UUID.randomUUID()+".pending");

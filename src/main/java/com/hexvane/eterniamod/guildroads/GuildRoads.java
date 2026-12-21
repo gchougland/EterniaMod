@@ -31,6 +31,14 @@ public final class GuildRoads {
     public static boolean protectedColumn(String world,int x,int z){var current=service;return current!=null&&current.roads().stream().anyMatch(r->r.world().equals(world)&&r.rectangle().contains(x,z));}
     public static List<PlotRect> roadRects(String world){var current=service;return current==null?List.of():current.roadRects(world);}
     public static void beforePack(World world,HubPlotRecord plot)throws Exception{var current=service;if(current!=null)current.beforePack(world,plot);}
+    /** Saved guild road records of one world, for /e admin setup forget. */
+    public static int countWorld(String world){var current=service;return current==null?0:current.count(world);}
+    /** True while a guild road of the world is mid change. Reads storage: worker only. */
+    public static boolean unfinishedInWorld(String world)throws IOException{var current=service;return current!=null&&current.unfinished(world);}
+    /** Drops every saved guild road of a world. Worker only. */
+    public static int forgetWorld(String world)throws IOException{var current=service;starts.values().removeIf(s->s.world().equals(world));return current==null?0:current.forget(world);}
+    /** Builds the guild road service again from disk, exactly as plugin start does, and drops it. Worker only. */
+    public static void verifyStartup(EterniaModPlugin plugin)throws IOException{new GuildRoadService(plugin);}
     static GuildRoadService service(){return Objects.requireNonNull(service,"Guild roads are unavailable");}
     static ScheduledFuture<?> previewTimer(Runnable action){return timer.scheduleWithFixedDelay(action,0,600,TimeUnit.MILLISECONDS);}
     public static void open(Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
