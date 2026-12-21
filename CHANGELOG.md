@@ -28,6 +28,7 @@
 - Setting down a packed home on the claim map now shows which hexagons will be house and which will be production.
 - Portals list the portal towns only while you are in the housing world. From anywhere else, choosing the housing world takes you to your plot there, or to the first town if you have none.
 - Adventure worlds can now have several portal platforms. Each portal lists the others in that world by name, so you can travel between them.
+- Town roads no longer leave a deep trench in the land beside a town.
 - You can now swap a house hexagon with a production hexagon for free on the claim map. Stations on the hexagon that becomes a house are packed up first, after you confirm.
 
 ## [1.2.6] - 12/10/2026
