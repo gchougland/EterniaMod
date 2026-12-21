@@ -1,0 +1,19 @@
+$T = "Theme/Citadel.ui";
+Group {
+  Group {
+    Anchor: (Width: 860, Height: 362);
+    Background: $T.@JournalPanelSurface;
+    Padding: (Full: 32);
+    LayoutMode: Top;
+    Group { LayoutMode: Left; Anchor: (Height: 48, Bottom: 16);
+      Group { Anchor: (Width: 36, Height: 36, Right: 14, Top: 6); Background: "Icons/charter.png"; }
+      Label #NoticeTitle { FlexWeight: 1; Text: ""; Style: (FontSize: 28, TextColor: #d8b66b, RenderBold: true, VerticalAlignment: Center); }
+    }
+    Label #NoticeText { Anchor: (Height: 160, Bottom: 18); Text: ""; Style: (FontSize: 19, TextColor: $T.@Text, Wrap: true, VerticalAlignment: Start); }
+    Group { LayoutMode: Left; Anchor: (Height: 48);
+      Group { FlexWeight: 1; }
+      $T.@TextButton #NoticeButton { Anchor: (Width: 360, Height: 48); Text: ""; }
+      Group { FlexWeight: 1; }
+    }
+  }
+}

@@ -21,6 +21,18 @@ public final class AccountService extends DomainSupport {
     public boolean introducedNow(UUID player) {
         return accounts.find(player.toString()).filter(row -> !row.value("introduced").isEmpty()).isPresent();
     }
+    /** Whether this player has read the beta notice, from memory; safe on any thread. */
+    public boolean betaNoticeReadNow(UUID player) {
+        return accounts.find(player.toString()).filter(row -> !row.value("betaNotice").isEmpty()).isPresent();
+    }
+    public boolean markBetaNoticeRead(UUID id) {
+        return store.transaction(tx -> {
+            var r = row(tx, "account", id.toString());
+            if (!r.value("betaNotice").isEmpty()) return false;
+            save(tx, r, "betaNotice", clock.instant());
+            return true;
+        });
+    }
     /** Invoke only after the game adapter has authenticated this UUID. */
     public Account recordAuthenticatedLogin(UUID gameId,String displayName) {
         return login(gameId, displayName).account();

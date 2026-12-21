@@ -108,6 +108,7 @@ public final class PlayerLifecycle implements AutoCloseable {
             com.hexvane.eterniamod.inventory.ui.NativeShopTravel.forget(id);
             latestSettle.remove(id);
             EntityArrivalBudget.forget(id);
+            com.hexvane.eterniamod.socialui.BetaNoticePage.forget(id);
         });
         plugin.getEventRegistry().registerGlobal(StartWorldEvent.class,event->{
             var world=event.getWorld();
@@ -162,6 +163,7 @@ public final class PlayerLifecycle implements AutoCloseable {
             if(!Objects.equals(latestSettle.get(id),turn)||!ref.isValid())return;
             store.tryRemoveComponent(ref,IgnoreTriggerVolumes.getComponentType());
             widen(ref,store,id,turn);
+            com.hexvane.eterniamod.socialui.BetaNoticePage.offer(ref,store);
         }),TRIGGER_SETTLE_SECONDS,TimeUnit.SECONDS);
     }
     /**

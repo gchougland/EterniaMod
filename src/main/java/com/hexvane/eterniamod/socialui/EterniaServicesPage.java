@@ -330,6 +330,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             String[][] categories={{"Houses","housing"},{"Modules","storage"},{"Decorations","furnishing"},{"Materials","palette"},{"Titles","title"},{"Wardrobe","wardrobe"},{"Pets","pet"},{"Mounts","mount"},{"Upgrades","addition"},{"Commands","toolkit"}};
             List<Tab> list=new ArrayList<>();
             for(String[] category:categories){String id=category[0].toLowerCase(java.util.Locale.ROOT);list.add(new Tab(id.equals("modules") ? "Production stations" : category[0],"collection_view:"+id,category[1],id.equals(current)));}
+            list.add(new Tab("About the beta","beta_notice","charter",false));
             yield list;
         }
         case HOUSING->{
@@ -626,7 +627,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if(route.startsWith("shop_visit:"))return desk==Desk.BROKER;
         if(route.equals("news_website") || route.equals("news_discord")) return desk == Desk.CRIER;
         if(route.equals("intro_toolkit"))return desk==Desk.GUIDE;
-        if(route.equals("records"))return desk==Desk.JOURNAL;
+        if(route.equals("records") || route.equals("beta_notice"))return desk==Desk.JOURNAL;
         return true;
     }
 
@@ -719,6 +720,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         }
         if(route.equals("desk_home")&&desk.identity!=null){deskHome=true;section=desk.sections.getFirst();mode="";focus="";page=0;one=two=three="";draftCapabilities=null;pending=null;refresh(ref,store,"");return;}
         if(route.equals("return_parent")){store.getExternalData().getWorld().execute(()->{if(ref.isValid()&&!isDismissed())returnOrClose(ref,store);});return;}
+        if(route.equals("beta_notice")){store.getExternalData().getWorld().execute(()->{if(ref.isValid()&&!isDismissed())BetaNoticePage.openFromJournal(ref,store,playerRef);});return;}
         if(route.equals("records")){SocialUiBootstrap.rememberTab(playerRef,"RECORDS");store.getExternalData().getWorld().execute(()->{if(ref.isValid()&&!isDismissed())com.hexvane.eterniamod.stats.StatsPage.open(ref,store,playerRef,playerRef.getUuid(),playerRef.getUsername());});return;}
         if (route.startsWith("nav:")) {
             if(isJournal()) SocialUiBootstrap.rememberTab(playerRef,route.substring(4));

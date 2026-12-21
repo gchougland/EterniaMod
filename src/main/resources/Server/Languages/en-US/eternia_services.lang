@@ -30,3 +30,7 @@ items.eclipse_court_trousers = Eclipse Court Trousers
 items.founders_cape = Founders Cape
 
 items.founders_crown = Founders Crown
+beta.title = Welcome to the Eternia beta
+beta.text = Eternia is currently in its pre-launch beta phase. Not all features are complete or implemented, and you will find bugs. Please report all bugs, and provide your feedback in our Discord's feedback channel. During beta, we may make large changes that affect gameplay throughout the beta, so your day to day experience may vary. Please check our announcements and changelog channels for updates.
+beta.accept = I understand
+beta.back = Back to the Journal

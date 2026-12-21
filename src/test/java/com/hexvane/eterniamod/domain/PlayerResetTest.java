@@ -37,6 +37,11 @@ class PlayerResetTest {
         services.premium().purchase(player, item, 1, 100, "first");
         services.accounts().markIntroduced(player);
         services.accounts().markIntroduced(neighbor);
+        assertFalse(services.accounts().betaNoticeReadNow(player));
+        assertTrue(services.accounts().markBetaNoticeRead(player));
+        assertFalse(services.accounts().markBetaNoticeRead(player));
+        services.welcomePlayer(player, name);
+        assertTrue(services.accounts().betaNoticeReadNow(player), "Logging in again must keep the notice read");
         services.economy().transfer(owner, Owner.player(neighbor), 10, "gift:" + player);
         assertThrows(IllegalArgumentException.class, () -> PlayerReset.queue(services, name.substring(0, 3), "staff"));
         assertThrows(IllegalArgumentException.class, () -> PlayerReset.queue(services, player.toString(), "staff"));
@@ -52,6 +57,7 @@ class PlayerResetTest {
         assertTrue(fresh.ownership().grants(owner).isEmpty());
         assertTrue(fresh.playtest().isAlphaTester(player));
         assertTrue(fresh.welcomePlayer(player, name));
+        assertFalse(fresh.accounts().betaNoticeReadNow(player), "A reset player reads the notice again");
         assertTrue(fresh.playtest().grantStartingAllowance(player, 1000, 50));
         assertFalse(fresh.playtest().grantStartingAllowance(player, 1000, 50));
         assertEquals(1000, fresh.premium().balance(player).available());
