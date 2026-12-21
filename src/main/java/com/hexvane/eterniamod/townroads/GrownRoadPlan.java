@@ -16,8 +16,8 @@ import java.util.Set;
  * The grown street plan from the road growth simulation, on the live hexagon lattice. Pure.
  *
  * <p>Starting from the streets already there, it keeps adding the road hexagon that brings the most new free land within
- * one hexagon of a road, disliking sharp turns, rough ground and distance from the centre, and never letting a new road
- * run alongside another. Roads end up about two homes apart and bend round hills and water. The result is a tree: every
+ * {@code reach} hexagons of a road, disliking sharp turns, rough ground and distance from the centre, and never letting a
+ * new road run alongside another. With a reach of 2, roads end up about four homes apart and bend round hills and water. The result is a tree: every
  * new road hexagon hangs off exactly one earlier one, so it can be built outwards in order.
  */
 public final class GrownRoadPlan {
@@ -55,10 +55,14 @@ public final class GrownRoadPlan {
 
     /**
      * Settings. {@code roadGap} is how many new free hexagons a road step must open up (the simulation's 2);
-     * {@code sourceBranches} is how many new roads may leave one source hexagon.
+     * {@code sourceBranches} is how many new roads may leave one source hexagon; {@code reach} is how far a road serves
+     * the land on each side, in hexagons, and so how far apart parallel roads run.
      */
-    public record Settings(int roadGap, int sourceBranches, int maxCells, double distanceWeight) {
-        public static final Settings DEFAULT = new Settings(2, 1, 400, 0.03);
+    public record Settings(int roadGap, int sourceBranches, int maxCells, double distanceWeight, int reach) {
+        public static final Settings DEFAULT = new Settings(2, 1, 400, 0.03, 1);
+        public Settings {
+            if (reach < 1) throw new IllegalArgumentException("reach must be at least 1");
+        }
     }
 
     /**
@@ -71,8 +75,8 @@ public final class GrownRoadPlan {
         Map<HexCoord, Integer> road = new HashMap<>(); // 1 source or planned road (may sprout), 2 bridge, 3 blocker
         Map<HexCoord, Integer> dir = new HashMap<>(), degree = new HashMap<>();
         Set<HexCoord> covered = new HashSet<>(), isSource = new HashSet<>(sources);
-        for (HexCoord b : blockers) { road.put(b, 3); cover(b, covered); }
-        for (HexCoord s : sources) { road.put(s, 1); cover(s, covered); }
+        for (HexCoord b : blockers) { road.put(b, 3); cover(b, covered, settings.reach()); }
+        for (HexCoord s : sources) { road.put(s, 1); cover(s, covered, settings.reach()); }
         List<Step> steps = new ArrayList<>();
         Set<HexCoord> cells = new LinkedHashSet<>();
         // Candidate sprouting hexagons, in a stable order so the same land always gives the same plan.
@@ -84,9 +88,15 @@ public final class GrownRoadPlan {
             for (HexCoord s : growing) {
                 int deg = degree.getOrDefault(s, 0);
                 if (isSource.contains(s) && deg >= settings.sourceBranches()) continue;
+                // The road this step grows from, up to reach hexagons back along it: it may come close to its own road.
                 Set<HexCoord> near = new HashSet<>();
                 near.add(s);
-                for (HexCoord a : s.neighbors()) if (road.containsKey(a)) near.add(a);
+                List<HexCoord> edge = List.of(s);
+                for (int i = 0; i < settings.reach(); i++) {
+                    List<HexCoord> next = new ArrayList<>();
+                    for (HexCoord e : edge) for (HexCoord a : e.neighbors()) if (road.containsKey(a) && near.add(a)) next.add(a);
+                    edge = next;
+                }
                 for (int d = 0; d < 6; d++) {
                     HexCoord t = s.neighbor(d), via = null;
                     if (road.containsKey(t)) continue;
@@ -97,13 +107,15 @@ public final class GrownRoadPlan {
                     Double cost = edges.cost(s, via, t);
                     if (cost == null) continue;
                     int crowd = 0, gain = l.claimable() && !covered.contains(t) ? -1 : 0;
-                    for (HexCoord a : t.neighbors()) {
+                    for (HexCoord a : HexCoord.disk(t, settings.reach())) {
+                        if (a.equals(t)) continue;
+                        boolean beside = a.adjacent(t);
                         // A plaza or walled town is not a road: new roads may run beside it.
                         if (road.containsKey(a) && road.get(a) != 3 && !near.contains(a) && !a.equals(via)) crowd++;
                         Land la = land.get(a);
                         if (la != null && la.claimable() && !covered.contains(a) && !road.containsKey(a)) gain++;
                         // Free land just across water counts too, so roads reach the bank where a bridge can start.
-                        else if (la != null && la.water() && via == null && !covered.contains(a) && acrossWater(land, covered, road, t, a)) gain++;
+                        else if (beside && la != null && la.water() && via == null && !covered.contains(a) && acrossWater(land, covered, road, t, a)) gain++;
                     }
                     if (crowd > 0 || gain < settings.roadGap()) continue;
                     double turn;
@@ -118,11 +130,11 @@ public final class GrownRoadPlan {
             if (best == null) break;
             HexCoord s = best.from(), t = best.to();
             road.put(t, 1);
-            if (best.via() != null) { road.put(best.via(), 2); cover(best.via(), covered); }
+            if (best.via() != null) { road.put(best.via(), 2); cover(best.via(), covered, settings.reach()); }
             dir.put(t, directionOf(s, best.via() != null ? best.via() : t));
             degree.merge(s, 1, Integer::sum);
             degree.merge(t, 1, Integer::sum);
-            cover(t, covered);
+            cover(t, covered, settings.reach());
             steps.add(best);
             cells.add(t);
             growing.add(t);
@@ -137,7 +149,7 @@ public final class GrownRoadPlan {
         return l != null && l.claimable() && !covered.contains(far) && !road.containsKey(far);
     }
 
-    private static void cover(HexCoord c, Set<HexCoord> covered) { covered.add(c); covered.addAll(c.neighbors()); }
+    private static void cover(HexCoord c, Set<HexCoord> covered, int reach) { covered.addAll(HexCoord.disk(c, reach)); }
 
     static int directionOf(HexCoord from, HexCoord to) {
         HexCoord d = to.minus(from);

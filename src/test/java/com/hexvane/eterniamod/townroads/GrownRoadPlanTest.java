@@ -46,6 +46,27 @@ class GrownRoadPlanTest {
     }
 
     @Test
+    void aLongerReachLeavesFourHomesBetweenRoads() {
+        var land = flat(12);
+        var plan = GrownRoadPlan.grow(HexCoord.ORIGIN, land, List.of(HexCoord.ORIGIN), List.of(), (a, m, b) -> m == null ? 0.0 : null,
+            new GrownRoadPlan.Settings(3, 2, 2500, 0.03, 2));
+        Set<HexCoord> road = new HashSet<>(plan.cells());
+        road.add(HexCoord.ORIGIN);
+        int second = 0, free = 0;
+        for (HexCoord c : land.keySet()) {
+            if (road.contains(c)) continue;
+            free++;
+            int d = road.stream().mapToInt(r -> r.distance(c)).min().orElseThrow();
+            assertTrue(d <= 3, c + " is near a road");
+            if (d >= 2) second++;
+        }
+        assertTrue(second * 3 > free, "a good share of homes sit a row back from the road: " + second + " of " + free);
+        var tight = GrownRoadPlan.grow(HexCoord.ORIGIN, land, List.of(HexCoord.ORIGIN), List.of(), (a, m, b) -> m == null ? 0.0 : null,
+            new GrownRoadPlan.Settings(2, 2, 2500, 0.03, 1));
+        assertTrue(plan.cells().size() * 3 < tight.cells().size() * 2, "far fewer roads than with a reach of 1");
+    }
+
+    @Test
     void keepsOffBlockedLandAndBlockers() {
         var land = flat(6);
         HexCoord hill = new HexCoord(2, 0);
