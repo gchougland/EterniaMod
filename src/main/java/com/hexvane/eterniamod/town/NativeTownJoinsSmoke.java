@@ -42,10 +42,27 @@ public final class NativeTownJoinsSmoke {
                 towns++;
                 roads += built.roads.size();
                 plugin.getLogger().atInfo().log("Town joins smoke: town %d planned %d roads, built %d, skipped %s, state %s", towns, preview.roads().size(), built.roads.size(), built.failed, built.state);
+                trenches(world, i % 4 * 1200, i / 4 * 1200, towns);
                 if (!built.failed.isEmpty()) throw new AssertionError("Roads were refused in town " + towns + ": " + built.failed);
             } catch (CompletionException e) { plugin.getLogger().atInfo().log("Town joins smoke: spot %d will not do: %s", i, TownBuilder.cause(e)); }
         }
         if (roads == 0) throw new AssertionError("No town could be built");
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_TOWN_JOINS_PASS");
+    }
+
+    /** Housing land is never dry this low, so such a column was dug out by reading land that was not loaded. */
+    private static void trenches(World world, int cx, int cz, int town) {
+        int[] low = {0, 0, 0};
+        for (int bx = cx - 384; bx < cx + 384; bx += 64) for (int bz = cz - 384; bz < cz + 384; bz += 64) {
+            int fx = bx, fz = bz;
+            TownBuilder.loadArea(world, bx, bz, bx + 63, bz + 63);
+            TownBuilder.on(world, () -> {
+                for (int x = fx; x < fx + 64; x += 4) for (int z = fz; z < fz + 64; z += 4) {
+                    int y = TownRoadNetwork.surface(world, x, z);
+                    if (y != TownTerrainPlanner.UNKNOWN && y < 90 && !TownRoadNetwork.hasFluid(world, x, y + 1, z) && low[0]++ == 0) { low[1] = x; low[2] = z; }
+                }
+            }).join();
+        }
+        if (low[0] > 0) throw new AssertionError("Town " + town + " dug a trench: " + low[0] + " sampled columns, first at " + low[1] + ", " + low[2]);
     }
 }

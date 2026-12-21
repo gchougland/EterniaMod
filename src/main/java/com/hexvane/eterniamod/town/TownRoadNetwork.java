@@ -158,6 +158,8 @@ public final class TownRoadNetwork {
         /** A portal town's name, shown in the portal's travel menu. */
         String name;
         int[] center, anchor;
+        /** Where players arrived before this platform moved the arrival onto itself, if anywhere. */
+        double[] arrivalBefore;
         long created;
         boolean growing;
         /** Free hexagons beside the roads a growing network keeps; 0 means the default. */
@@ -190,6 +192,11 @@ public final class TownRoadNetwork {
         l.networks.removeIf(o -> o.id.equals(n.id));
         l.networks.add(n);
         save(plugin, world, l);
+    }
+
+    private static void forget(EterniaModPlugin plugin, String world, Network n) throws IOException {
+        var l = ledger(plugin, world);
+        if (l.networks.removeIf(o -> o.id.equals(n.id))) save(plugin, world, l);
     }
 
     // ---- growing as homes are claimed ---------------------------------------------------------------------------------
@@ -384,9 +391,8 @@ public final class TownRoadNetwork {
             plaza = new PlotRect(x - PLATFORM_HALF, z - PLATFORM_HALF, 2 * PLATFORM_HALF + 1, 2 * PLATFORM_HALF + 1);
             var around = new PlotRect(plaza.x() - SKIRT, plaza.z() - SKIRT, plaza.width() + 2 * SKIRT, plaza.depth() + 2 * SKIRT);
             TownBuilder.tell(player, "Checking the land for the platform...");
-            TownBuilder.loadArea(world, around.x(), around.z(), around.endX() - 1, around.endZ() - 1);
             int[] heights = new int[1];
-            TownBuilder.on(world, () -> {
+            TownBuilder.onLoaded(world, around.x(), around.z(), around.endX() - 1, around.endZ() - 1, () -> {
                 var view = HexLand.view(plugin, world).orElse(null);
                 List<Integer> ground = new ArrayList<>();
                 for (int cx = around.x(); cx < around.endX(); cx++) for (int cz = around.z(); cz < around.endZ(); cz++) {
@@ -397,7 +403,7 @@ public final class TownRoadNetwork {
                 if (ground.isEmpty()) throw new IllegalStateException("No ground found under the platform");
                 Collections.sort(ground);
                 heights[0] = ground.get(ground.size() / 2);
-            }).join();
+            });
             // The platform's floor is its layer one below the anchor, so the anchor sits one above the ground it replaces.
             anchor = new int[] {x, heights[0] + 1, z};
         }
@@ -498,7 +504,7 @@ public final class TownRoadNetwork {
     }
 
     /** Reads the land of every hexagon, then the cost of every road step between them, into {@code saved}. */
-    private static void survey(EterniaModPlugin plugin, World world, HousingInfrastructure.WorldPlan worldPlan, HexLattice lattice, List<HexCoord> disk, Saved saved) {
+    private static void survey(EterniaModPlugin plugin, World world, HousingInfrastructure.WorldPlan worldPlan, HexLattice lattice, List<HexCoord> disk, Saved saved) throws Exception {
         var mode = saved.modeValue();
         var plaza = saved.plazaRect();
         HexLandView[] views = new HexLandView[1];
@@ -524,10 +530,9 @@ public final class TownRoadNetwork {
         for (int i = 0; i < order.size(); i += 6) {
             var batch = order.subList(i, Math.min(order.size(), i + 6));
             var box = lattice.bounds(batch);
-            TownBuilder.loadArea(world, box.x() - 2, box.z() - 2, box.endX() + 2, box.endZ() + 2);
-            TownBuilder.on(world, () -> {
+            TownBuilder.onLoaded(world, box.x() - 2, box.z() - 2, box.endX() + 2, box.endZ() + 2, () -> {
                 for (HexCoord c : batch) readCell(plugin, world, view, lattice, c, cols, roadSet, attach, land, height, plaza);
-            }).join();
+            });
         }
         // Every road step between neighbours, and every bridge over a water hexagon.
         for (HexCoord s : disk) for (int d = 0; d < 6; d++) {
@@ -795,6 +800,7 @@ public final class TownRoadNetwork {
     static int surface(World world, int x, int z) {
         int top = ChunkSectionBlockUtil.columnHeight(world, x, z);
         for (int y = Math.min(top, NativeSnapshotStore.MAX_Y - 1); y >= Math.max(0, top - 64); y--) {
+            if (y == top || (y & 31) == 31) TownBuilder.requireLoaded(world, x, y, z);
             var type = ChunkSectionBlockUtil.blockType(world, x, y, z);
             if (type != null && type.isCubeDrawType() && type.getMaterial().name().equals("Solid") && !TerraformBlocks.isGrowth(type.getId())) return y;
         }
@@ -819,16 +825,20 @@ public final class TownRoadNetwork {
         if (cells.isEmpty()) return;
         Set<HexCoord> mine = new HashSet<>(cells);
         var box = lattice.bounds(cells);
-        TownBuilder.loadArea(world, box.x() - 16, box.z() - 16, box.endX() + 16, box.endZ() + 16);
+        // The road's own start can lie outside its hexagons, on the plaza or road it leaves, and its height is read there.
+        int x0 = box.x(), z0 = box.z(), x1 = box.endX(), z1 = box.endZ();
+        for (double[] p : road.nodes()) { x0 = Math.min(x0, (int) p[0]); z0 = Math.min(z0, (int) p[2]); x1 = Math.max(x1, (int) p[0]); z1 = Math.max(z1, (int) p[2]); }
+        int minX = x0 - 16, minZ = z0 - 16, maxX = x1 + 16, maxZ = z1 + 16;
+        TownBuilder.loadArea(world, minX, minZ, maxX, maxZ);
         backup(plugin, world, n, lattice, cells);
         List<SplineGeometry.Node> nodes = new ArrayList<>();
         for (double[] p : road.nodes()) nodes.add(new SplineGeometry.Node(p[0], 64, p[2]));
         List<SplineGeometry.Node> curve = SplineGeometry.sample(nodes);
-        TownBuilder.on(world, () -> {
+        TownBuilder.onLoaded(world, minX, minZ, maxX, maxZ, () -> {
             var view = HexLand.view(plugin, world).orElse(null);
             level(plugin, world, view, lattice, mine, curve, BED, EASE, true);
             fell(plugin, world, view, lattice, mine);
-        }).join();
+        });
     }
 
     /**
@@ -845,8 +855,8 @@ public final class TownRoadNetwork {
             for (double[] p : nodes) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[2]); maxZ = Math.max(maxZ, p[2]); }
             var area = new PlotRect((int) minX - 8, (int) minZ - 8, (int) (maxX - minX) + 17, (int) (maxZ - minZ) + 17);
             Set<HexCoord> around = lattice.cellsTouching(area);
-            TownBuilder.loadArea(world, area.x() - 8, area.z() - 8, area.endX() + 8, area.endZ() + 8);
-            TownBuilder.on(world, () -> level(plugin, world, HexLand.view(plugin, world).orElse(null), lattice, around, curve, width / 2.0 + 0.5, width / 2.0 + 3, false)).join();
+            TownBuilder.onLoaded(world, area.x() - 8, area.z() - 8, area.endX() + 8, area.endZ() + 8,
+                () -> level(plugin, world, HexLand.view(plugin, world).orElse(null), lattice, around, curve, width / 2.0 + 0.5, width / 2.0 + 3, false));
         }
         return retrying(() -> buildRoad(world, actor, nodes, width));
     }
@@ -1074,7 +1084,8 @@ public final class TownRoadNetwork {
         TownBuilder.loadArea(world, (int) Math.min(p[0], q[0]) - 12, (int) Math.min(p[2], q[2]) - 12, (int) Math.max(p[0], q[0]) + 12, (int) Math.max(p[2], q[2]) + 12);
         double len = Math.hypot(q[0] - p[0], q[2] - p[2]);
         int count = (int) Math.ceil(len * 2);
-        List<Sample> line = TownBuilder.supply(world, () -> {
+        List<Sample> line = new ArrayList<>();
+        TownBuilder.onLoaded(world, (int) Math.min(p[0], q[0]) - 12, (int) Math.min(p[2], q[2]) - 12, (int) Math.max(p[0], q[0]) + 12, (int) Math.max(p[2], q[2]) + 12, () -> {
             List<Sample> out = new ArrayList<>();
             for (int i = 0; i <= count; i++) {
                 double f = i / (double) count, x = p[0] + (q[0] - p[0]) * f, z = p[2] + (q[2] - p[2]) * f;
@@ -1082,7 +1093,7 @@ public final class TownRoadNetwork {
                 if (bed != TownTerrainPlanner.UNKNOWN) for (int y = bed + 1; y < NativeSnapshotStore.MAX_Y && hasFluid(world, bx, y, bz); y++) top = y;
                 out.add(new Sample(x, z, bed, top));
             }
-            return out;
+            line.addAll(out);
         });
         int first = -1, last = -1;
         for (int i = 0; i < line.size(); i++) if (line.get(i).wet()) { if (first < 0) first = i; last = i; }
@@ -1100,8 +1111,12 @@ public final class TownRoadNetwork {
     /** Lays the bridge deck from sample a to b, backed up first and registered as public road. Background thread. */
     private static void deck(EterniaModPlugin plugin, World world, Network n, List<Sample> line, int a, int b) throws Exception {
         Sample sa = line.get(a), sb = line.get(b);
-        int ga = TownBuilder.supply(world, () -> surface(world, (int) Math.floor(sa.x()), (int) Math.floor(sa.z())));
-        int gb = TownBuilder.supply(world, () -> surface(world, (int) Math.floor(sb.x()), (int) Math.floor(sb.z())));
+        int[] banks = new int[2];
+        TownBuilder.onLoaded(world, (int) Math.min(sa.x(), sb.x()) - 12, (int) Math.min(sa.z(), sb.z()) - 12, (int) Math.max(sa.x(), sb.x()) + 12, (int) Math.max(sa.z(), sb.z()) + 12, () -> {
+            banks[0] = surface(world, (int) Math.floor(sa.x()), (int) Math.floor(sa.z()));
+            banks[1] = surface(world, (int) Math.floor(sb.x()), (int) Math.floor(sb.z()));
+        });
+        int ga = banks[0], gb = banks[1];
         if (ga == TownTerrainPlanner.UNKNOWN || gb == TownTerrainPlanner.UNKNOWN) throw new IllegalStateException("No bank to rest the bridge on");
         // Raise the middle enough to clear the water by two blocks, easing up from each bank.
         double lift = 0;
@@ -1235,10 +1250,11 @@ public final class TownRoadNetwork {
                     return found[0];
                 });
                 int floor = floorFor(facts);
-                boolean arrival = plan.arrival() == null;
+                boolean moved = plan.arrival() != null && around.contains((int) Math.floor(plan.arrival().x()), (int) Math.floor(plan.arrival().z()));
+                boolean arrival = plan.arrival() == null || moved;
                 String summary = "A platform 65 blocks across goes here with a portal in its middle. The ground is levelled at height " + floor
                     + (facts[3] >= floor ? ", just above the water" : "") + ". " + steepness(facts, floor) + "The other portals in this world will list it as " + clean + ". "
-                    + (arrival ? "It also becomes the place where players arrive in this world. " : "")
+                    + (moved ? "The place where players arrive in this world is moved onto it. " : arrival ? "It also becomes the place where players arrive in this world. " : "")
                     + "Everything standing on this spot is cleared, and nobody can claim or change it. /e admin town roads undo takes the nearest platform away again.";
                 return new PlatformPlan(actor, world.getName(), clean, new int[] {x, floor + 1, z}, plaza, arrival, summary, Instant.now().plusSeconds(600));
             } catch (RuntimeException e) { throw e; } catch (Exception e) { throw new IllegalStateException(e.getMessage(), e); }
@@ -1248,7 +1264,7 @@ public final class TownRoadNetwork {
     /** Median, highest and lowest ground under the platform, and the highest water over it or -1. World thread. */
     private static int[] surveyPlatform(EterniaModPlugin plugin, World world, PlotRect plaza, PlotRect around) {
         List<Integer> ground = new ArrayList<>();
-        int water = -1;
+        List<int[]> wet = new ArrayList<>();
         for (int x = around.x(); x < around.endX(); x++) for (int z = around.z(); z < around.endZ(); z++) {
             if (plugin.getInfrastructure().protectedColumn(world.getName(), x, z)) throw new IllegalStateException("The platform would cover another plaza near " + x + ", " + z + ". Stand further away");
             if (com.hexvane.eterniamod.wildland.WildLandIndex.at(world.getName(), x, z) != null) throw new IllegalStateException("The platform would cover someone's land near " + x + ", " + z + ". Stand somewhere clear");
@@ -1258,12 +1274,16 @@ public final class TownRoadNetwork {
             ground.add(n);
             int top = n;
             while (hasFluid(world, x, top + 1, z)) top++;
-            if (top > n) water = Math.max(water, top);
+            if (top > n) wet.add(new int[] {n, top});
         }
         if (ground.isEmpty()) throw new IllegalStateException("No ground found under the platform");
         Collections.sort(ground);
-        return new int[] {ground.get(ground.size() / 2), ground.getLast(), ground.getFirst(), water};
+        int middle = ground.get(ground.size() / 2);
+        return new int[] {middle, ground.getLast(), ground.getFirst(), waterFor(middle, wet)};
     }
+
+    /** The highest water lying over ground at or below {@code middle}, or -1. A pond higher up a hill is cut away with the hill. */
+    static int waterFor(int middle, List<int[]> wet) { return wet.stream().filter(w -> w[0] <= middle).mapToInt(w -> w[1]).max().orElse(-1); }
 
     /** The height a platform's ground is levelled to: the middle of the land's heights, but never under water. */
     static int floorFor(int[] facts) {
@@ -1308,7 +1328,6 @@ public final class TownRoadNetwork {
                 });
                 update(plugin, world.getName(), n);
                 platform(plugin, world, plan.actor(), plan.anchor(), p, n, player);
-                if (plan.arrival()) platformArrival(plugin, world, plan.anchor());
                 n.state = "built";
                 update(plugin, world.getName(), n);
                 TownBuilder.tell(player, n.name + " is ready. Its portal is in the middle, and the other portals in this world now list it.");
@@ -1317,28 +1336,27 @@ public final class TownRoadNetwork {
                 if (!n.backups.isEmpty()) {
                     try { update(plugin, world.getName(), n); } catch (IOException ignored) {}
                     TownBuilder.tell(player, "The platform stopped: " + TownBuilder.cause(e) + ". /e admin town roads undo takes away what was built.");
-                } else TownBuilder.tell(player, "The platform was not built: " + TownBuilder.cause(e) + ".");
+                } else {
+                    // Nothing was touched, so nothing is kept that undo could trip over.
+                    try { forget(plugin, world.getName(), n); } catch (IOException ignored) {}
+                    TownBuilder.tell(player, "The platform was not built: " + TownBuilder.cause(e) + ".");
+                }
                 plugin.getLogger().atWarning().withCause(e).log("Portal platform failed");
             } finally { busy = false; }
         });
     }
 
-    /** Makes the platform the place where players arrive, if the world still has none. Background thread. */
-    private static void platformArrival(EterniaModPlugin plugin, World world, int[] anchor) throws Exception {
-        retrying(() -> {
-            TownBuilder.loadArea(world, anchor[0] - 2, anchor[2] + 20, anchor[0] + 2, anchor[2] + 24);
-            TownBuilder.on(world, () -> {
-                int x = anchor[0], z = anchor[2] + 22;
-                int y = -1;
-                for (int dy : new int[] {0, 1, -1, 2, -2, 3, -3}) if (plugin.getTravel().standable(world, x, anchor[1] + dy, z)) { y = anchor[1] + dy; break; }
-                if (y < 0) throw new IllegalStateException("No clear spot on the platform for players to arrive. Stand where they should and use /e admin setup arrival");
-                var infra = plugin.getInfrastructure();
-                var snapshot = infra.snapshot();
-                var before = snapshot.worlds().get(world.getName());
-                if (before.arrival() == null) infra.saveWorld(snapshot.revision(), world.getName(), before.withArrival(new HousingInfrastructure.Point(x + .5, y, z + .5)));
-            }).join();
-            return null;
-        });
+    /** Where players arrive on a platform. World thread, with the platform built and loaded. */
+    private static HousingInfrastructure.Point platformArrival(EterniaModPlugin plugin, World world, int[] anchor) {
+        int x = anchor[0], z = anchor[2] + 22;
+        for (int dy : new int[] {0, 1, -1, 2, -2, 3, -3}) if (plugin.getTravel().standable(world, x, anchor[1] + dy, z)) return new HousingInfrastructure.Point(x + .5, anchor[1] + dy, z + .5);
+        throw new IllegalStateException("No clear spot on the platform for players to arrive");
+    }
+
+    /** The world's arrival after a platform is taken away: put back if this platform moved it, and never left where the platform stood. */
+    static HousingInfrastructure.Point arrivalAfterUndo(HousingInfrastructure.Point now, double[] before, PlotRect plaza) {
+        if (now == null || !plaza.contains((int) Math.floor(now.x()), (int) Math.floor(now.z()))) return now;
+        return before == null ? null : new HousingInfrastructure.Point(before[0], before[1], before[2]);
     }
 
     // ---- the portal town's platform ------------------------------------------------------------------------------------
@@ -1350,9 +1368,8 @@ public final class TownRoadNetwork {
         var store = TownBuilder.store(plugin, "roads-" + n.id);
         for (int tx = around.x(); tx < around.endX(); tx += TownBuilder.TILE) for (int tz = around.z(); tz < around.endZ(); tz += TownBuilder.TILE) {
             int x1 = Math.min(around.endX(), tx + TownBuilder.TILE), z1 = Math.min(around.endZ(), tz + TownBuilder.TILE), fx = tx, fz = tz;
-            TownBuilder.loadArea(world, tx, tz, x1 - 1, z1 - 1);
             int[] low = {Integer.MAX_VALUE}, high = {ay};
-            TownBuilder.on(world, () -> { for (int x = fx; x < x1; x++) for (int z = fz; z < z1; z++) { int g = TownBuilder.natural(world, x, z); if (g != TownTerrainPlanner.UNKNOWN) { low[0] = Math.min(low[0], g); high[0] = Math.max(high[0], g); } } }).join();
+            TownBuilder.onLoaded(world, tx, tz, x1 - 1, z1 - 1, () -> { for (int x = fx; x < x1; x++) for (int z = fz; z < z1; z++) { int g = TownBuilder.natural(world, x, z); if (g != TownTerrainPlanner.UNKNOWN) { low[0] = Math.min(low[0], g); high[0] = Math.max(high[0], g); } } });
             int minY = Math.max(1, Math.min(low[0] == Integer.MAX_VALUE ? ay : low[0], ay) - 3);
             var b = new NativeSnapshotStore.Bounds(tx, minY, tz, x1, Math.min(NativeSnapshotStore.MAX_Y, high[0] + PLATFORM_HEIGHT + 1), z1);
             // Land nobody stands near can unload between two steps, so each try loads it again.
@@ -1369,8 +1386,7 @@ public final class TownRoadNetwork {
         TownBuilder.tell(player, "Levelling the ground...");
         for (int tx = around.x(); tx < around.endX(); tx += TownBuilder.TILE) for (int tz = around.z(); tz < around.endZ(); tz += TownBuilder.TILE) {
             int x1 = Math.min(around.endX(), tx + TownBuilder.TILE), z1 = Math.min(around.endZ(), tz + TownBuilder.TILE), fx = tx, fz = tz;
-            TownBuilder.loadArea(world, tx, tz, x1 - 1, z1 - 1);
-            TownBuilder.on(world, () -> level(world, p, fx, fz, x1, z1, ay)).join();
+            TownBuilder.onLoaded(world, tx, tz, x1 - 1, z1 - 1, () -> level(world, p, fx, fz, x1, z1, ay));
         }
         TownBuilder.tell(player, "Building the spawn platform...");
         var pasted = new TownBuilder.Manifest();
@@ -1379,13 +1395,21 @@ public final class TownRoadNetwork {
         n.entities.addAll(pasted.entities);
         update(plugin, world.getName(), n);
         n.plazaArea = "portal-town-" + n.id.substring(0, 8);
+        TownBuilder.loadArea(world, ax - 2, az + 20, ax + 2, az + 24);
         TownBuilder.on(world, () -> {
             var infra = plugin.getInfrastructure();
             var snapshot = infra.snapshot();
             var before = snapshot.worlds().get(world.getName());
             var areas = new TreeMap<>(before.areas());
             areas.put(n.plazaArea, new HousingInfrastructure.Area(HousingInfrastructure.AreaKind.PORTAL, p));
-            infra.saveWorld(snapshot.revision(), world.getName(), before.withAreas(areas));
+            var next = before.withAreas(areas);
+            // A platform on its own takes over the arrival when the world has none, or when the old one lay under it.
+            var arrival = before.arrival();
+            if (n.land == null && (arrival == null || around.contains((int) Math.floor(arrival.x()), (int) Math.floor(arrival.z())))) {
+                next = next.withArrival(platformArrival(plugin, world, anchor));
+                if (arrival != null) n.arrivalBefore = new double[] {arrival.x(), arrival.y(), arrival.z()};
+            }
+            infra.saveWorld(snapshot.revision(), world.getName(), next);
         }).join();
         update(plugin, world.getName(), n);
         retrying(() -> {
@@ -1458,7 +1482,7 @@ public final class TownRoadNetwork {
             if (out <= 0) {
                 for (int y = ay; y <= Math.max(n, ay) + PLATFORM_HEIGHT && y < NativeSnapshotStore.MAX_Y; y++) if (ChunkSectionBlockUtil.blockId(world, x, y, z) != BlockType.EMPTY_ID) sel.addEmptyAtWorldPos(x, y, z);
                 for (int y = n + 1; y < ay; y++) { dry(world, sel, x, y, z); sel.addBlockAtWorldPos(x, y, z, stone, 0, FillerBlockUtil.NO_FILLER, 0); }
-                for (int y = ay; y < Math.min(NativeSnapshotStore.MAX_Y, ay + PLATFORM_HEIGHT) && hasFluid(world, x, y, z); y++) dry(world, sel, x, y, z);
+                for (int y = ay; y < Math.min(NativeSnapshotStore.MAX_Y, Math.max(n, ay) + PLATFORM_HEIGHT); y++) dry(world, sel, x, y, z);
                 continue;
             }
             int target = (int) Math.round(ay - 1 + (n - (ay - 1)) * (out / (double) (SKIRT + 1)));
@@ -1468,6 +1492,7 @@ public final class TownRoadNetwork {
                 var type = BlockType.getAssetMap().getAsset(id);
                 if (y <= n || type != null && TerraformBlocks.isGrowth(type.getId())) sel.addEmptyAtWorldPos(x, y, z);
             }
+            if (target < n) for (int y = target; y < NativeSnapshotStore.MAX_Y && (y <= n || hasFluid(world, x, y, z)); y++) dry(world, sel, x, y, z);
             for (int y = n + 1; y <= target; y++) { dry(world, sel, x, y, z); sel.addBlockAtWorldPos(x, y, z, y == target ? grass : dirt, 0, FillerBlockUtil.NO_FILLER, 0); }
             if (target < n && target > 0) sel.addBlockAtWorldPos(x, target, z, grass, 0, FillerBlockUtil.NO_FILLER, 0);
         }
@@ -1745,7 +1770,10 @@ public final class TownRoadNetwork {
                         if (before == null) return;
                         var next = new TreeMap<>(before.areas());
                         areas.forEach(next::remove);
-                        infra.saveWorld(snapshot.revision(), world.getName(), before.withAreas(next));
+                        var after = before.withAreas(next);
+                        if (n.land == null && n.anchor != null) after = after.withArrival(arrivalAfterUndo(before.arrival(), n.arrivalBefore,
+                            new PlotRect(n.anchor[0] - PLATFORM_HALF, n.anchor[2] - PLATFORM_HALF, 2 * PLATFORM_HALF + 1, 2 * PLATFORM_HALF + 1)));
+                        infra.saveWorld(snapshot.revision(), world.getName(), after);
                     }).join();
                     n.areas.clear();
                     n.plazaArea = null;

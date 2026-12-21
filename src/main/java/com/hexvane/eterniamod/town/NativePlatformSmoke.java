@@ -78,6 +78,21 @@ public final class NativePlatformSmoke {
         if (infra.protectedColumn(world.getName(), second.anchor()[0], second.anchor()[2])) throw new AssertionError("The second platform's land is still protected");
         var again = TownRoadNetwork.previewPlatform(plugin, world, actor, second.anchor()[0], second.anchor()[2], "North Gate", null).orTimeout(90, TimeUnit.SECONDS).join();
         if (again.anchor()[1] != second.anchor()[1]) throw new AssertionError("The land did not come back: " + again.anchor()[1] + " instead of " + second.anchor()[1]);
+        // Taking the first one away leaves no arrival behind; built again over an arrival someone set there, it moves that one.
+        TownRoadNetwork.undo(plugin, world, actor, first[0], first[2], null);
+        idle();
+        if (infra.world(world.getName()).orElseThrow().arrival() != null) throw new AssertionError("The arrival was left where the platform stood");
+        var old = new HousingInfrastructure.Point(first[0] + .5, first[1], first[2] + .5);
+        infra.saveWorld(infra.snapshot().revision(), world.getName(), infra.world(world.getName()).orElseThrow().withArrival(old));
+        var moved = TownRoadNetwork.previewPlatform(plugin, world, actor, first[0], first[2], "Center", null).orTimeout(90, TimeUnit.SECONDS).join();
+        if (!moved.arrival() || !moved.summary().contains("moved onto it")) throw new AssertionError("The administrator is not told the arrival moves: " + moved.summary());
+        TownRoadNetwork.buildPlatform(plugin, world, moved, null);
+        idle();
+        var there = infra.world(world.getName()).orElseThrow().arrival();
+        if (TownRoadNetwork.portalTownsIn(world.getName()).size() != 1 || there == null || there.equals(old)) throw new AssertionError("The arrival was not moved onto the platform: " + there);
+        TownRoadNetwork.undo(plugin, world, actor, first[0], first[2], null);
+        idle();
+        if (!old.equals(infra.world(world.getName()).orElseThrow().arrival())) throw new AssertionError("The old arrival did not come back");
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_PLATFORMS_PASS");
     }
 

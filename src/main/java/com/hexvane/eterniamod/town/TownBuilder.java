@@ -87,8 +87,8 @@ public final class TownBuilder {
                 for(var area:areas){loadArea(world,x+area.minX(),z+area.minZ(),x+area.maxX(),z+area.maxZ());
                     for(int tx=Math.floorDiv(area.minX(),TILE);tx<=Math.floorDiv(area.maxX(),TILE);tx++)for(int tz=Math.floorDiv(area.minZ(),TILE);tz<=Math.floorDiv(area.maxZ(),TILE);tz++){
                         int x0=Math.max(area.minX(),tx*TILE),x1=Math.min(area.maxX(),tx*TILE+TILE-1),z0=Math.max(area.minZ(),tz*TILE),z1=Math.min(area.maxZ(),tz*TILE+TILE-1);
-                        on(world,()->{for(int cx=x0;cx<=x1;cx++)for(int cz=z0;cz<=z1;cz++){long k=key(cx,cz);if(!heights.containsKey(k))heights.put(k,natural(world,x+cx,z+cz));}
-                            for(int cx=x0;cx<=x1;cx++)for(int cz=z0;cz<=z1;cz++)if(isProtected(plugin,world,plan,x+cx,z+cz,cx,cz))throw new IllegalStateException("The town would cover registered roads, plots or plazas near "+(x+cx)+", "+(z+cz)+". Choose another place or remove them first");}).join();}}
+                        onLoaded(world,x+x0,z+z0,x+x1,z+z1,()->{for(int cx=x0;cx<=x1;cx++)for(int cz=z0;cz<=z1;cz++){long k=key(cx,cz);if(!heights.containsKey(k))heights.put(k,natural(world,x+cx,z+cz));}
+                            for(int cx=x0;cx<=x1;cx++)for(int cz=z0;cz<=z1;cz++)if(isProtected(plugin,world,plan,x+cx,z+cz,cx,cz))throw new IllegalStateException("The town would cover registered roads, plots or plazas near "+(x+cx)+", "+(z+cz)+". Choose another place or remove them first");});}}
                 var result=TownTerrainPlanner.plan(plan,(cx,cz)->heights.getOrDefault(key(cx,cz),TownTerrainPlanner.UNKNOWN));
                 int cut=0,filled=0,changed=0;for(int i=0;i<result.target.length;i++){int t=result.target[i],n=result.natural[i];if(t==TownTerrainPlanner.UNKNOWN||n==TownTerrainPlanner.UNKNOWN)continue;if(t!=n)changed++;cut=Math.max(cut,n-t);filled=Math.max(filled,t-n);}
                 String summary="The town square will sit at height "+result.anchorY()+". The ground changes in "+changed+" columns: up to "+cut+" blocks cut away and up to "+filled+" filled. "
@@ -180,9 +180,17 @@ public final class TownBuilder {
 
     // ---- ground ------------------------------------------------------------------------------------------------------
     /** The natural ground at a column: the top solid soil, rock or sand, under any plants, trees or snow cover. */
+    /** Runs world work with its land loaded, loading it again and retrying if part of it unloads before the work starts. */
+    static void onLoaded(World world,int minX,int minZ,int maxX,int maxZ,Work work)throws Exception{
+        TownRoadNetwork.retrying(()->{loadArea(world,minX,minZ,maxX,maxZ);on(world,work).join();return null;});
+    }
+    /** Land that is not loaded reads as air, which once made a road dig down to the next loaded layer. So it is refused instead. */
+    static void requireLoaded(World world,int x,int y,int z){
+        if(ChunkSectionBlockUtil.sectionRefAt(world,x,y,z)==null)throw new IllegalStateException("The land near "+x+", "+z+" must be loaded");
+    }
     static int natural(World world,int x,int z){
         int top=ChunkSectionBlockUtil.columnHeight(world,x,z);if(top<com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y)return TownTerrainPlanner.UNKNOWN;
-        for(int y=Math.min(top,NativeSnapshotStore.MAX_Y-1);y>=Math.max(com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y,top-64);y--){var type=ChunkSectionBlockUtil.blockType(world,x,y,z);if(type!=null&&isGround(type.getId()))return y;}
+        for(int y=Math.min(top,NativeSnapshotStore.MAX_Y-1);y>=Math.max(com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.MIN_Y,top-64);y--){if(y==top||(y&31)==31)requireLoaded(world,x,y,z);var type=ChunkSectionBlockUtil.blockType(world,x,y,z);if(type!=null&&isGround(type.getId()))return y;}
         return TownTerrainPlanner.UNKNOWN;
     }
     static boolean isGround(String id){return id!=null&&(id.startsWith("Soil_")||id.startsWith("Rock_")||id.startsWith("Ore_")||id.startsWith("Sand"));}
