@@ -313,7 +313,7 @@ public final class TownRoadNetwork {
             try { return attempt.run(); }
             catch (Exception e) {
                 String why = TownBuilder.cause(e).toLowerCase(Locale.ROOT);
-                if (i >= 40 || !(why.contains("in flight") || why.contains("retry") || why.contains("loading") || why.contains("saving") || why.contains("shortly") || why.contains("must be loaded"))) throw e;
+                if (i >= 40 || !(why.contains("in flight") || why.contains("retry") || why.contains("loading") || why.contains("saving") || why.contains("shortly") || why.contains("must be loaded") || why.contains("load the ground"))) throw e;
                 Thread.sleep(250);
             }
         }
