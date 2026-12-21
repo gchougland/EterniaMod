@@ -35,6 +35,7 @@ export async function treasury(view,state){
   const what=pack?new Intl.NumberFormat().format(pack.crowns)+' Crowns for ':rank?(rank.upgradeFrom?'Upgrade from '+RANKS[rank.upgradeFrom].name+' for ':rank.subscription?'Monthly subscription for ':'Rank for '):'Checkout for ';
   panel.append(el('div','Review your purchase','eyebrow'),el('h2',pack?.name||(rank?rank.name+' rank':'Your purchase')),el('p',what+state.user.name),el('div',money(result.price,result.currency),'number'),el('p','Tebex handles payment. Any final taxes and payment details are shown at checkout.','muted'));
   panel.append(purchaseNotice());
+  panel.append(creatorBox(result));
   const pay=el('button','Loading secure checkout…','primary');pay.disabled=true;panel.append(pay);
   const fallback=link('Open secure checkout in a new tab',result.checkoutUrl);fallback.target='_blank';fallback.rel='noopener noreferrer';panel.append(fallback);
   const again=el('button','Choose another package');again.onclick=()=>{panel.hidden=true;grid.scrollIntoView({block:'nearest',behavior:'auto'});};panel.append(again);
@@ -46,6 +47,25 @@ export async function treasury(view,state){
    pay.textContent='Continue to secure payment';pay.disabled=false;pay.onclick=()=>{try{Tebex.checkout.launch();}catch{notice('Use the secure checkout link to continue.',true);}};
   }catch(e){pay.textContent='Checkout could not load';notice(e.message+' You can use the secure checkout link instead.',true);}
   panel.scrollIntoView({block:'nearest',behavior:'auto'});
+ }
+ // Optional: a creator's code gives that creator a share of this purchase. It does not change the price.
+ function creatorBox(result){
+  const box=el('form',undefined,'creator-code');
+  const send=async(code,button,label)=>{if(loading)return;loading=true;button.disabled=true;button.textContent='Saving…';
+   try{await showCheckout(await api('/api/store/checkout/creator-code',{method:'POST',body:JSON.stringify({code})}));notice(code===null?'Creator code removed.':'Creator code added. Thank you for supporting them!');}
+   catch(e){notice(e.message,true);button.disabled=false;button.textContent=label;}finally{loading=false;}};
+  if(result.creatorCode){
+   const remove=el('button','Remove');remove.type='button';remove.onclick=()=>send(null,remove,'Remove');
+   box.append(el('label','Supporting creator','eyebrow'),el('div',undefined,'creator-code-row'));
+   box.lastChild.append(el('strong',result.creatorCode,'pill'),remove);return box;
+  }
+  const input=el('input');input.name='creatorCode';input.maxLength=64;input.autocomplete='off';input.spellcheck=false;input.placeholder='Creator code';input.id='creator-code';
+  const apply=el('button','Apply');apply.type='submit';
+  const label=el('label','Creator code (optional)','eyebrow');label.htmlFor='creator-code';
+  box.append(label,el('p','Got a code from a creator? Enter it to give them a share of this purchase. Your price stays the same.','muted'),el('div',undefined,'creator-code-row'));
+  box.lastChild.append(input,apply);
+  box.onsubmit=e=>{e.preventDefault();const code=input.value.trim();if(code)send(code,apply,'Apply');else input.focus();};
+  return box;
  }
  let data,rankData;
  // Supporter ranks: one card each, priced for the signed in player (an upgrade costs the difference).

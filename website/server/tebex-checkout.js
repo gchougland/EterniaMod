@@ -2,7 +2,7 @@ import {clientAddress} from './client-address.js';
 import crypto from 'node:crypto';
 import {route,requireUser,requireAdmin,HttpError} from './errors.js';
 import {saveSession,UUID} from './auth.js';
-import {checkoutView} from './tebex-headless.js';
+import {checkoutView,CREATOR_CODE} from './tebex-headless.js';
 import {saleWindow,closedReason} from '../web/js/season-sale.js';
 import {RANKS,RANK_IDS,LADDER} from '../web/js/ranks.js';
 
@@ -148,6 +148,8 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
     if(Date.now()-(req.session.tebexAttempt||0)<5000)throw new HttpError(429,'Please wait a moment before choosing another package.');
     req.session.tebexAttempt=Date.now();await saveSession(req);
     basket=await headless.create(req.session.user,clientAddress(req));
+    // A creator code the player used before carries to the next purchase; one Tebex no longer knows is dropped.
+    if(req.session.creatorCode){try{await headless.creatorCode(basket.ident,req.session.creatorCode);}catch{delete req.session.creatorCode;}}
     pending=req.session.tebexCheckout={ident:basket.ident,owner:req.session.user.uuid,packageId:req.body.packageId,createdAt:Date.now(),subscription:ranks.find(r=>r.id===req.body.packageId)?.rank==='eternal'};
     await saveSession(req);
     basket=await headless.get(pending.ident);
@@ -162,6 +164,18 @@ export function mountTebexCheckout(app,cfg,headless,bridge,seasons=async()=>[]){
   busy.add(req.sessionID);
   try{await delivery(req,pending.packageId);res.set('Cache-Control','no-store').json(await ready(req,pending,await headless.get(pending.ident)));}
   finally{busy.delete(req.sessionID);}
+ }));
+ app.post('/api/store/checkout/creator-code',requireUser,route(async(req,res)=>{
+  const pending=req.session.tebexCheckout;await guard(req,pending?.packageId);
+  if(!pending||pending.owner!==req.session.user.uuid||Date.now()-pending.createdAt>30*60000)throw new HttpError(400,'This checkout has expired. Please choose your package again.');
+  const code=req.body?.code;
+  if(code!==null&&(typeof code!=='string'||!CREATOR_CODE.test(code.trim())))throw new HttpError(400,'Enter the creator code using letters and numbers only.');
+  busy.add(req.sessionID);
+  try{
+   const basket=code===null?await headless.removeCreatorCode(pending.ident):await headless.creatorCode(pending.ident,code.trim());
+   if(code===null)delete req.session.creatorCode;else req.session.creatorCode=code.trim();
+   await saveSession(req);res.set('Cache-Control','no-store').json(await ready(req,pending,basket));
+  }finally{busy.delete(req.sessionID);}
  }));
  app.post('/api/store/checkout/reset',requireUser,route(async(req,res)=>{
   if(busy.has(req.sessionID))throw new HttpError(429,'Your checkout is being prepared. Please wait.');

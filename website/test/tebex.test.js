@@ -114,7 +114,7 @@ test('checkout accepts the observed Tebex basket shape and reuses it on retry',a
  for(let attempt=0;attempt<2;attempt++){
   const response=await request('/api/store/checkout',{packageId:mapping.id});
   assert.equal(response.status,200);
-  assert.deepEqual(await response.json(),{status:'ready',ident:pending.ident,checkoutUrl:basket().links.checkout,packageId:mapping.id,price:5.25,currency:'USD'});
+  assert.deepEqual(await response.json(),{status:'ready',ident:pending.ident,checkoutUrl:basket().links.checkout,packageId:mapping.id,price:5.25,currency:'USD',creatorCode:null});
  }
  assert.equal(state.creates,1);assert.equal(state.adds,1);
 });
@@ -282,4 +282,36 @@ test('public Crown sales stay closed without the private Tebex key',async t=>{
  state.user={...user,admin:false};
  assert.equal((await (await request('/api/store')).json()).checkoutEnabled,false);
  assert.equal((await request('/api/store/checkout',{packageId:mapping.id})).status,503);
+});
+
+test('Headless applies and removes creator codes on the basket and reports a typo plainly',async t=>{
+ const calls=[];const cfg={baseUrl:'https://eternia-hytale.com',tebexPublicToken:'public-token',tebexPrivateKey:'private-test-key'};
+ let status=200;
+ const client=createHeadless(cfg,async(url,options)=>{calls.push({url,options});
+  if(url.includes('/creator-codes')&&status!==200)return Response.json({title:'Invalid'},{status});
+  return Response.json(url.includes('/creator-codes')?{success:true,message:'ok'}:{data:{...basket(),creator_code:'MEGA'}});});
+ const applied=await client.creatorCode(pending.ident,'MEGA');
+ assert.equal(calls[0].url,'https://headless.tebex.io/api/accounts/public-token/baskets/basket-test-123/creator-codes');
+ assert.deepEqual(JSON.parse(calls[0].options.body),{creator_code:'MEGA'});assert.equal(applied.creator_code,'MEGA');
+ await client.removeCreatorCode(pending.ident);
+ assert.equal(calls[2].url,'https://headless.tebex.io/api/accounts/public-token/baskets/basket-test-123/creator-codes/remove');assert.equal(calls[2].options.method,'POST');
+ t.mock.method(console,'warn',()=>{});status=422;
+ await assert.rejects(client.creatorCode(pending.ident,'TYPO'),e=>e.status===400&&/not found/.test(e.message));
+ status=500;await assert.rejects(client.creatorCode(pending.ident,'MEGA'),e=>e.status===503);
+});
+
+test('a creator code goes on the checkout, shows in the review, and follows the player to the next basket',async t=>{
+ let now=Date.now();t.mock.method(Date,'now',()=>now);
+ const {state,request,headless}=await harness(t);const applied=[];
+ headless.creatorCode=async(ident,code)=>{if(code==='TYPO')throw Object.assign(new Error('That creator code was not found.'),{status:400,expose:true});applied.push([ident,code]);state.current.creator_code=code;return structuredClone(state.current);};
+ headless.removeCreatorCode=async()=>{state.current.creator_code='';return structuredClone(state.current);};
+ assert.equal((await request('/api/store/checkout/creator-code',{code:'MEGA'})).status,400);
+ const first=await (await request('/api/store/checkout',{packageId:mapping.id})).json();assert.equal(first.creatorCode,null);
+ assert.equal((await request('/api/store/checkout/creator-code',{code:'not ok!'})).status,400);
+ const withCode=await (await request('/api/store/checkout/creator-code',{code:' MEGA '})).json();
+ assert.equal(withCode.status,'ready');assert.equal(withCode.creatorCode,'MEGA');assert.deepEqual(applied,[[first.ident,'MEGA']]);
+ state.current.complete=true;now+=6000;
+ const next=await (await request('/api/store/checkout',{packageId:mapping.id})).json();
+ assert.notEqual(next.ident,first.ident);assert.equal(next.creatorCode,'MEGA');assert.deepEqual(applied.at(-1),[next.ident,'MEGA']);
+ const removed=await (await request('/api/store/checkout/creator-code',{code:null})).json();assert.equal(removed.creatorCode,null);
 });

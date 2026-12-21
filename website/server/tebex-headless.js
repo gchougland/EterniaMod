@@ -30,12 +30,13 @@ function basketField(value){
  if(typeof value==='string'&&(/^[0-9]{1,20}$/.test(value)||['single','subscription','both','false','true',''].includes(value)))return {type,value};
  return {type};
 }
+export const CREATOR_CODE=/^[A-Za-z0-9_.-]{1,64}$/;
 export function safeTebexUrl(value){
  try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&(u.hostname==='tebex.io'||u.hostname.endsWith('.tebex.io'))?u.href:null;}catch{return null;}
 }
 export function createHeadless(cfg,fetcher=fetch){
  const token=cfg.tebexPublicToken,account='/accounts/'+encodeURIComponent(token||'');
- async function request(operation,endpoint,body){
+ async function request(operation,endpoint,body,rejected){
   if(!token)throw new HttpError(503,'The Crown treasury is not connected yet.');
   const headers={Accept:'application/json'};
   if(cfg.tebexPrivateKey)headers.Authorization='Basic '+Buffer.from(token+':'+cfg.tebexPrivateKey).toString('base64');
@@ -55,6 +56,8 @@ export function createHeadless(cfg,fetcher=fetch){
    }
    return payload;
   }catch{
+   // A refused creator code is the player's typo, not an outage.
+   if(rejected&&failure==='http'&&status>=400&&status<500)throw new HttpError(400,rejected);
    // Log only bounded, redacted provider explanations. Never log request data or raw exceptions.
    console.warn('Tebex request failed',JSON.stringify({operation,status,failure,authConfigured,...provider}));
    throw new HttpError(503,'Tebex could not prepare your purchase. Please try again later.');
@@ -79,6 +82,11 @@ export function createHeadless(cfg,fetcher=fetch){
    const hytale=Array.isArray(links)?links.find(item=>/hytale/i.test(item.name)&&safeTebexUrl(item.url)):null;
    if(!hytale)throw new HttpError(409,'Tebex could not verify your Hytale profile. Please try again or contact the server team.');
    return safeTebexUrl(hytale.url);},
+  // Creator codes are made in the Tebex creator panel; Tebex pays the creator's wallet its share.
+  async creatorCode(ident,code){const missing='That creator code was not found. Check the spelling and try again.';
+   const result=await request('creator_code',account+'/baskets/'+basketId(ident)+'/creator-codes',{creator_code:code},missing);
+   if(result?.success===false)throw new HttpError(400,missing);return this.get(ident);},
+  async removeCreatorCode(ident){await request('remove_creator_code',account+'/baskets/'+basketId(ident)+'/creator-codes/remove',{});return this.get(ident);},
   async add(ident,id){await request('add_package','/baskets/'+basketId(ident)+'/packages',{package_id:id,quantity:1});return this.get(ident);}
  };
 }
@@ -114,5 +122,6 @@ export function checkoutView(basket,pending,user){
  }
  if(!Number.isFinite(basket.total_price)||basket.total_price<0||!/^[A-Z]{3}$/.test(basket.currency))throw new HttpError(502,'Checkout price could not be verified.');
  const checkoutUrl=safeTebexUrl(basket.links?.checkout);if(!checkoutUrl)throw new HttpError(502,'Checkout could not be opened.');
- return {status:'ready',ident:basket.ident,checkoutUrl,packageId:pending.packageId,price:basket.total_price,currency:basket.currency};
+ const creatorCode=typeof basket.creator_code==='string'&&CREATOR_CODE.test(basket.creator_code)?basket.creator_code:null;
+ return {status:'ready',ident:basket.ident,checkoutUrl,packageId:pending.packageId,price:basket.total_price,currency:basket.currency,creatorCode};
 }

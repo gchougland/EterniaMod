@@ -32,6 +32,7 @@ button:active,.button:active{box-shadow:inset 0 2px 4px #00000044}
 .checkout-review{margin:24px 0;display:flex;flex-direction:column;align-items:flex-start;gap:12px;border-color:var(--et-primary)}
 .checkout-review[hidden]{display:none}
 .checkout-review h2,.checkout-review p{margin:0}
+.creator-code{width:100%;max-width:440px}.creator-code label{margin:0 0 4px}.creator-code p{margin:0 0 8px;font-size:14px}.creator-code-row{display:flex;gap:8px;align-items:center}.creator-code-row input{flex:1;min-width:0}.creator-code-row .pill{color:var(--et-text);font-size:16px}
 .checkout-review .number{margin:4px 0}
 .checkout-review a{overflow-wrap:anywhere}
 @media(max-width:1000px){.crown-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
