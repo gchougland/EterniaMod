@@ -71,9 +71,12 @@ public final class SeasonService extends DomainSupport {
     public record DailyXp(XpRate rate,long count,long earned) {}
     static final String DAILY="season_daily";
     private volatile Map<String,Map<ActivityKind,XpRate>> xpRates=Map.of();
-    private volatile Set<String> retired=Set.of();
-    /** Passes no longer offered. They leave every player list and stop earning XP; saved progress and rewards stay. */
-    public void retire(Set<String> seasonIds){retired=Set.copyOf(seasonIds);}
+    private volatile List<String> offered=List.of();
+    /** The passes players can see, the main one first; empty for all. Any other stored pass, whoever made it, leaves every
+     * player list and stops earning XP at the next login. Its saved progress and rewards stay. */
+    public void offerOnly(List<String> seasonIds){offered=List.copyOf(seasonIds);}
+    public synchronized void alsoOffer(String seasonId){if(offered.isEmpty()||offered.contains(seasonId))return;var next=new ArrayList<>(offered);next.add(seasonId);offered=List.copyOf(next);}
+    private boolean offers(String seasonId){return offered.isEmpty()||offered.contains(seasonId);}
     /** Replaces the XP each event carries, for this pass only. An event reported with 0 XP still counts for quests alone. */
     public synchronized void configureXp(String seasonId,List<XpRate> rates){
         content(seasonId);var byKind=new EnumMap<ActivityKind,XpRate>(ActivityKind.class);
@@ -256,9 +259,8 @@ public final class SeasonService extends DomainSupport {
         store.transaction(tx -> {
             String player=actor.toString();
             var active=tx.find("active_season",player);
-            if(active.isPresent() && !retired.contains(active.get().value("season")) && tx.find("season_definition",active.get().value("season")).isPresent()) return null;
-            var first=retired.isEmpty()?tx.firstKey("season_definition")
-                :tx.scan("season_definition").stream().map(TransactionalStore.Row::key).filter(id->!retired.contains(id)).sorted().findFirst();
+            if(active.isPresent() && offers(active.get().value("season")) && tx.find("season_definition",active.get().value("season")).isPresent()) return null;
+            var first=offered.isEmpty()?tx.firstKey("season_definition"):offered.stream().filter(id->tx.find("season_definition",id).isPresent()).findFirst();
             first.ifPresent(id -> {
                 row(tx,"account",player);
                 tx.save("active_season",player,active.map(TransactionalStore.Row::revision).orElse(0L),fields("season",id));
@@ -308,7 +310,7 @@ public final class SeasonService extends DomainSupport {
     }
     public List<Progress> progress(UUID actor){
         return store.transaction(tx->{String active=tx.find("active_season",actor.toString()).map(r->r.value("season")).orElse("");
-            var result=new ArrayList<Progress>();for(var definition:tx.scan("season_definition")){if(retired.contains(definition.key()))continue;
+            var result=new ArrayList<Progress>();for(var definition:tx.scan("season_definition")){if(!offers(definition.key()))continue;
                 Definition season=definition(definition);long xp=tx.find("season_progress",key(actor.toString(),season.id)).map(r->r.number("xp")).orElse(0L);
                 int level=(int)season.thresholds.stream().filter(v->v<=xp).count();result.add(new Progress(season.id,season.name,xp,season.thresholds.getLast(),level,ownership.ownsIn(tx,Owner.player(actor),paidEntitlementId(season.id)),active.equals(season.id)));
             }return List.copyOf(result);});

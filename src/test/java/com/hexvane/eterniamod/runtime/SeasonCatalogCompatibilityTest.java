@@ -48,7 +48,7 @@ class SeasonCatalogCompatibilityTest {
             var services=new EterniaServices(store,clock,UUID::randomUUID);
             GameplayContent.load(services,data);GameplayContent.load(services,data);
             // Foundations is hidden during the beta. Its saved progress must still be whole if it ever returns.
-            services.seasons().retire(Set.of());
+            services.seasons().offerOnly(List.of());
             // Startup may only add the published Foundations rewards; every
             // released field (thresholds, quests and the rewards already claimable) stays as it was.
             var after=season(store);

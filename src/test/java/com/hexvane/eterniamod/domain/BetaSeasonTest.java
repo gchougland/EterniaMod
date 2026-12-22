@@ -47,7 +47,10 @@ class BetaSeasonTest {
     }
 
     @Test void aPlayerOnAnOldPassMovesToTheBetaSeason() {
-        services.seasons().select(player, "eternia:foundations");
+        // Any other stored pass is hidden too, even one whose id sorts first.
+        services.seasons().register(new Definition("eternia:a_draft", "Draft", List.of(1L), List.of(), List.of()));
+        assertEquals(List.of(PASS), services.seasons().progress(player).stream().map(Progress::id).toList());
+        services.seasons().select(player, "eternia:a_draft");
         services.seasons().ensureSelected(player);
         assertTrue(services.seasons().progress(player).getFirst().active());
     }
@@ -110,6 +113,29 @@ class BetaSeasonTest {
         assertEquals(500 + 500 * percent / 100, xp());
     }
 
+    @Test void deliveredActivityLeavesTheQueueAndNeverPaysTwice() {
+        var sources = services.activitySources();
+        var trap = new ActivitySourceService.Counted(player, ActivityKind.FISH_TRAP, "trap", 1, "trap:1", now);
+        assertTrue(sources.verifiedCount(trap));
+        assertFalse(sources.verifiedCount(trap));
+        assertEquals(1, sources.drain(25));
+        assertEquals(3, xp());
+        assertTrue(services.store().transaction(tx -> tx.scan("activity_outbox")).isEmpty());
+        assertFalse(sources.verifiedCount(new ActivitySourceService.Counted(player, ActivityKind.FISH_TRAP, "trap", 1, "trap:1", now.plusSeconds(60))));
+        assertEquals(0, sources.drain(25));
+        assertEquals(3, xp());
+    }
+
+    @Test void rowsDeliveredByAnOlderVersionAreCleared() {
+        var sources = services.activitySources();
+        sources.verifiedDeath(player, UUID.randomUUID(), UUID.randomUUID(), "Skeleton", 100);
+        var row = services.store().transaction(tx -> tx.scan("activity_outbox").getFirst());
+        sources.drain(25);
+        services.store().transaction(tx -> { var old = new TreeMap<>(row.fields()); old.put("state", "DELIVERED"); tx.save("activity_outbox", row.key(), 0, old); return null; });
+        assertEquals(0, sources.drain(25));
+        assertTrue(services.store().transaction(tx -> tx.scan("activity_outbox")).isEmpty());
+    }
+
     @Test void everyRewardCanBeClaimedAndIsKnown() {
         services.premium().creditLocalExample(player, 700, "local-playground:beta");
         var item = services.premium().listed().stream().filter(i -> PremiumService.seasonOf(i).isPresent()).findFirst().orElseThrow();
@@ -123,6 +149,8 @@ class BetaSeasonTest {
             services.seasons().claimReward(player, PASS, reward.track(), reward.level(), reward.index());
             if (reward.contentId().matches("eternia:(title|pet)/.*")) assertTrue(collections.contains(reward.contentId()), reward.contentId());
         }
+        for (String voucher : List.of(RankRewards.PRODUCTION_HEX, RankRewards.HOUSE_HEX))
+            assertEquals(1, services.ownership().available(Owner.player(player), voucher), voucher);
         assertEquals(400, services.premium().balance(player).available(), "100 free Crowns and 300 paid");
     }
 }

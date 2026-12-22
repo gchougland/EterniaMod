@@ -13,6 +13,7 @@ final class PlaygroundContent {
             new SeasonService.Quest("eternia:quest/practice_hunt",SeasonService.ActivityKind.KILL,SeasonService.ObjectiveKind.COUNT,Set.of(),3,500),
             new SeasonService.Quest("eternia:quest/practice_miner",SeasonService.ActivityKind.MINE,SeasonService.ObjectiveKind.DISTINCT,Set.of(),4,500),
             new SeasonService.Quest("eternia:quest/practice_harvest",SeasonService.ActivityKind.HARVEST,SeasonService.ObjectiveKind.COUNT,Set.of(),3,500))));
+        services.seasons().alsoOffer(PASS);
         services.premium().register(new PremiumService.Item("eternia:store/practice_pass",1,"Field Notes Premium","A short local practice pass. Complete real activity goals and try claiming both tracks.","Season passes",100,List.of(new CommerceService.Benefit(SeasonService.paidEntitlementId(PASS),OwnershipService.Kind.CAPABILITY,1,false))));
     }
 }

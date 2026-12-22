@@ -12,15 +12,15 @@ public final class GameplayContent {
     /** Taken off the Crown store for good. Their files stay, so anyone who bought one keeps it. */
     private static final java.util.List<String> OFF_SALE=java.util.List.of("eternia:store/corn_buddy_crowned","eternia:store/traveler",
         "eternia:store/citadel_jacket","eternia:store/rootling","eternia:store/cacti","eternia:store/birdbath","eternia:store/garden_well","eternia:store/foundations");
-    /** Passes from before the beta. The Beta Season is the only one players see. */
-    private static final java.util.Set<String> OLD_PASSES=java.util.Set.of("eternia:foundations",SeasonService.BETA_PASS);
+    /** The only pass players see. Every other stored pass is hidden. */
+    private static final java.util.List<String> PASSES=java.util.List.of("eternia:beta_season");
     private record SeasonXp(String seasonId,java.util.List<SeasonService.XpRate> rates){}
     private GameplayContent(){}
     public static void load(EterniaServices services,Path data) {
         var registrations=new java.util.ArrayList<Runnable>();
         load("Seasons",SeasonService.Definition.class,data,services.seasons()::register,registrations);
         load("SeasonXp",SeasonXp.class,data,xp->services.seasons().configureXp(xp.seasonId(),xp.rates()),registrations);
-        services.seasons().retire(OLD_PASSES);
+        services.seasons().offerOnly(PASSES);
         load("Collections",CollectionService.Definition.class,data,services.collection()::register,registrations);
         load("Products",CommerceService.Product.class,data,services.commerce()::register,registrations);
         load("CrownShop",PremiumService.Item.class,data,services.premium()::register,registrations);

@@ -95,6 +95,8 @@ public final class ActivitySourceService extends DomainSupport {
         if(tx.find("activity_outbox",id).isPresent())return false;
         if(tx.find("account",actor.toString()).isEmpty())return false;
         UUID event=UUID.nameUUIDFromBytes(source.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        // Delivered rows leave the outbox. The receipt they left behind still refuses the same source.
+        if(tx.find("activity_event",key(event.toString())).isPresent())return false;
         long coins=coinRewards.getOrDefault(kind,Map.of()).getOrDefault(target,0L);
         tx.save("activity_outbox",id,0,fields("event",event,"actor",actor,"kind",kind,"target",target,"quantity",quantity,"xp",xp,"coins",coins,"source",source,"occurredAt",occurredAt,"state","READY"));return true;
     }
@@ -112,12 +114,23 @@ public final class ActivitySourceService extends DomainSupport {
     }
     public int drain(int limit){
         require(limit>0&&limit<=500,INVALID_INPUT,"Invalid activity batch");var batch=store.transaction(tx->tx.scan("activity_outbox").stream().filter(r->r.value("state").equals("READY")).limit(limit).toList());
+        clearDelivered(limit);
         for(var row:batch){seasons.recordActivity(new SeasonService.Activity(UUID.fromString(row.value("event")),UUID.fromString(row.value("actor")),SeasonService.ActivityKind.valueOf(row.value("kind")),row.value("target"),row.value("quantity").isEmpty()?1:row.number("quantity"),row.number("xp"),row.value("source"),true,row.value("occurredAt").isEmpty()?null:java.time.Instant.parse(row.value("occurredAt"))));
             // Rows written before coin rewards existed intentionally pay zero, even after reconfiguration.
             long coins=row.value("coins").isEmpty()?0:row.number("coins");
             if(coins>0)economy.credit(Owner.player(UUID.fromString(row.value("actor"))),coins,"activity-coins:"+row.key());
-            store.transaction(tx->{var latest=row(tx,"activity_outbox",row.key());if(latest.value("state").equals("READY"))save(tx,latest,"state","DELIVERED");return null;});}
+            // Another drain may have finished this row first.
+            store.transaction(tx->{tx.find("activity_outbox",row.key()).ifPresent(latest->tx.delete("activity_outbox",latest.key(),latest.revision()));return null;});}
         return batch.size();
+    }
+    /** Older versions kept every delivered row, and each poll reads the whole outbox. Clear them a few at a time. */
+    private void clearDelivered(int limit) {
+        store.transaction(tx -> {
+            tx.scan("activity_outbox").stream().filter(r -> r.value("state").equals("DELIVERED")).limit(limit).toList().forEach(row -> {
+                if (tx.find("activity_event", key(row.value("event"))).isPresent()) tx.delete("activity_outbox", row.key(), row.revision());
+            });
+            return null;
+        });
     }
     private static String blockKey(Block b){return key(b.world.toString(),Integer.toString(b.x),Integer.toString(b.y),Integer.toString(b.z));}
 }
