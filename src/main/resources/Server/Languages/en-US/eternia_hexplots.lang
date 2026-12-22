@@ -16,6 +16,7 @@ reason.upgrade=Unlock the larger plot before claiming it.
 reason.packed=Your packed plot is waiting. Type /e myplots to set it down again.
 reason.legacy=Your old house needs to move before you can claim another plot.
 reason.roadWork=Builders are still finishing a road here. Try again soon.
+reason.claimsClosed=Plots cannot be claimed in this world. Visit a housing world to choose your land.
 reason.wilderness=This hexagon is wild land. Homes can only go on the open meadows.
 reason.biomeLoading=This land is still loading. Try again in a moment.
 plots.claim.packedReadFailed=Your packed plot could not be loaded. It is still packed.

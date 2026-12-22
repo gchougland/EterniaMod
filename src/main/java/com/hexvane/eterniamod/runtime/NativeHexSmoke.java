@@ -98,6 +98,22 @@ final class NativeHexSmoke {
     /** Noor's cottage: west of the manor's south hexagon, inside the manor's box. */
     private static final HexCoord COTTAGE = new HexCoord(1, 2);
 
+    /** Staff close claiming with the real command: a spot that was free is refused until they open it again. */
+    private static void verifyClosedClaims(EterniaModPlugin plugin, World world, com.hexvane.eterniamod.hexplots.HexLattice lattice) {
+        var commands = com.hypixel.hytale.server.core.command.system.CommandManager.get();
+        java.util.function.Supplier<com.hexvane.eterniamod.hexplots.HexClaimRules.Reason> verdict = () -> PropWork.world(world, () ->
+            com.hexvane.eterniamod.housing.HexClaimCheck.validate(plugin, world, UUID.randomUUID(), List.of(new HexCoord(5, 1)), HousingRules.Scope.PUBLIC, false).reason());
+        var open = verdict.get();
+        commands.handleCommand(com.hypixel.hytale.server.core.console.ConsoleSender.INSTANCE, "e admin claims " + WORLD + " off").join();
+        var closed = verdict.get();
+        commands.handleCommand(com.hypixel.hytale.server.core.console.ConsoleSender.INSTANCE, "e admin claims " + WORLD + " on").join();
+        var again = verdict.get();
+        plugin.getLogger().atInfo().log("ETERNIA_CLAIMS_CLOSED open=%s closed=%s again=%s", open, closed, again);
+        if (open != com.hexvane.eterniamod.hexplots.HexClaimRules.Reason.ALLOWED || closed != com.hexvane.eterniamod.hexplots.HexClaimRules.Reason.CLAIMS_CLOSED || again != open)
+            throw new AssertionError("Closing claims did not hold");
+        plugin.getLogger().atInfo().log("ETERNIA_NATIVE_CLAIMS_CLOSED_PASS");
+    }
+
     static void run(EterniaModPlugin plugin) throws Exception {
         World world = com.hexvane.eterniamod.localplayground.LocalPlayground.createFlatWorld(WORLD).join();
         var lattice = HexFixtures.lattice();
@@ -132,6 +148,8 @@ final class NativeHexSmoke {
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_HEX_CLAIM_ROUTE_PASS");
             return;
         }
+        verifyClosedClaims(plugin, world, lattice);
+        if ("claims-closed".equals(System.getenv("ETERNIA_NATIVE_CASE"))) return;
         var destination = PlotCells.of(lattice, MANOR).translate(new HexCoord(3, 0));
         var expanded = destination.with(destination.cells().get(1).neighbor(0));
         var footprint = new ArrayList<>(expanded.cells());

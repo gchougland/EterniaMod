@@ -52,6 +52,7 @@ public final class HexClaimCheck {
     static HexClaimRules.Result validate(EterniaModPlugin plugin, World world, Collection<HexCoord> cells, ClaimEligibility eligibility) {
         var plan = plugin.getInfrastructure().world(world.getName()).orElse(null);
         if (plan == null || !plan.supportsHousing()) return HexClaimRules.Result.of(HexClaimRules.Reason.WORLD);
+        if (plugin.getClaimClosures().isClosed(world.getName())) return HexClaimRules.Result.of(HexClaimRules.Reason.CLAIMS_CLOSED);
         if (!plan.hexPlots()) return HexClaimRules.Result.of(HexClaimRules.Reason.NO_LATTICE);
         if (!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty()) return HexClaimRules.Result.of(HexClaimRules.Reason.ROAD_WORK);
         HexLandView view = HexLand.view(plugin, world).orElse(null);

@@ -66,6 +66,7 @@ public final class ClaimMapRoutes {
             player.sendMessage(Message.raw("Visit a housing world, then open Home and choose a plot on the hexagon map."));
             return;
         }
+        if (closed(plugin, store, player)) return;
         if (!ClaimMapPage.open(plugin,ref,store,player,ClaimMapLogic.Mode.CLAIM,scope,null))
             player.sendMessage(com.hypixel.hytale.server.core.Message.raw("The Claim Map is unavailable. Press J, open Home, then My plots to try again."));
     }
@@ -73,12 +74,22 @@ public final class ClaimMapRoutes {
     /** Restore the selected packing operation, including when the owner has several packed plots. */
     public static void restore(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, boolean guild, UUID operation) {
         HousingRules.Scope scope = guild ? HousingRules.Scope.GUILD_ROOT : HousingRules.Scope.PUBLIC;
+        if (closed(plugin, store, player)) return;
         if (inHexWorld(store) && ClaimMapPage.open(plugin, ref, store, player, ClaimMapLogic.Mode.PACKED, scope, operation)) return;
         player.sendMessage(com.hypixel.hytale.server.core.Message.raw("Go to a housing world and open My Plots to place this hexagon plot."));
     }
 
     /** "Add a hexagon" to a plot in the player's current world. Returns false when that is not possible here. */
     public static boolean expand(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, UUID plotId) {
+        if (closed(plugin, store, player)) return true; // answered: the player was told why
         return inHexWorld(store) && ClaimMapPage.open(plugin, ref, store, player, ClaimMapLogic.Mode.EXPAND, HousingRules.Scope.PUBLIC, plotId);
+    }
+
+    /** Tells the player when staff closed claiming in this world. The commit checks the same thing again. */
+    private static boolean closed(EterniaModPlugin plugin, Store<EntityStore> store, PlayerRef player) {
+        if (!plugin.getClaimClosures().isClosed(store.getExternalData().getWorld().getName())) return false;
+        player.sendMessage(com.hexvane.eterniamod.hexplots.HexLand.message(com.hexvane.eterniamod.hexplots.HexClaimRules.Result.of(
+            com.hexvane.eterniamod.hexplots.HexClaimRules.Reason.CLAIMS_CLOSED)));
+        return true;
     }
 }

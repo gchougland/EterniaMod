@@ -30,6 +30,7 @@ public final class EterniaAdminCommand extends AbstractCommandCollection {
         addSubCommand(new com.hexvane.eterniamod.worldborder.WorldBorderCommand());
         addSubCommand(new PlaytestCommand());
         addSubCommand(new PackPlotsCommand());
+        addSubCommand(new ClaimsCommand());
         addSubCommand(new ResetPlayerCommand());
         addSubCommand(new com.hexvane.eterniamod.perf.PerfCommand());
         addSubCommand(new PregenCommand());

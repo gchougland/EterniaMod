@@ -37,6 +37,7 @@ public final class HexClaimRules {
         PLACE_ALLOWED("placeAllowed", "There is room here."),
         NO_LATTICE("lattice", "This world does not use hexagon plots."),
         WORLD("world", "Use your plot deed in a world with housing."),
+        CLAIMS_CLOSED("claimsClosed", "Plots cannot be claimed in this world. Visit a housing world to choose your land."),
         WILDERNESS("wilderness", "This hexagon is wild land. Homes can only go on the open meadows."),
         BIOME_LOADING("biomeLoading", "This land is still loading. Try again in a moment."),
         HAS_PLOT("hasPlot", "You already have a plot. Type /e myplots to find it or move it."),

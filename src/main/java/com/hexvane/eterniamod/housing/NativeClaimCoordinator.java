@@ -40,6 +40,7 @@ public final class NativeClaimCoordinator {
         if(hexWorld(world))return asRectResult(HexClaimCheck.validate(plugin,world,cellsForRect(world,rect,scope,paid).cells(),eligibility));
         var infra=plugin.getInfrastructure().world(world.getName()).orElse(null);
         if(infra==null||!infra.supportsHousing())return new HousingRules.Result(false,"world","Use your plot deed in a world with housing enabled.");
+        if(plugin.getClaimClosures().isClosed(world.getName()))return new HousingRules.Result(false,"claimsClosed",HexClaimRules.Reason.CLAIMS_CLOSED.message());
         if(!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty())return new HousingRules.Result(false,"splineRoad","An interrupted public road needs recovery before new claims can depend on this world's roads. Ask a builder to use the Road Designer's recovery action.");
         if(com.hexvane.eterniamod.setup.paving.RoadPaving.protectedRects(world.getName()).stream().anyMatch(rect::overlaps))return new HousingRules.Result(false,"paving","This ground has an unfinished public-road edit. Ask a builder to recover it before claiming here.");
         if(com.hexvane.eterniamod.guildroads.GuildRoads.roadRects(world.getName()).stream().anyMatch(road->road.overlaps(rect)))return new HousingRules.Result(false,"guildRoad","Ask a guild architect to remove the intersecting community road segment before claiming here. It can be rebuilt after the claim.");
@@ -513,6 +514,8 @@ public final class NativeClaimCoordinator {
             return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.OUTSIDE), null);
         var context = HexLand.context(plugin, world).orElse(null);
         if (context == null) return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.NO_LATTICE), null);
+        if (plugin.getClaimClosures().isClosed(world.getName()))
+            return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.CLAIMS_CLOSED), null);
         var biome = HousingBiomes.refusal(world, context.lattice(), Set.of(cell));
         if (biome != null) return () -> new ExpansionPayment(refusedExpansion(biome), null);
         if (!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty())
