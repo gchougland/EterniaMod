@@ -326,12 +326,14 @@ public final class HousingService extends DomainSupport {
             return null;
         });
     }
-    public Slot beginRelocation(UUID propertyId,UUID operationId,boolean forced) {
+    public Slot beginRelocation(UUID propertyId,UUID operationId,boolean forced) {return beginRelocation(propertyId,operationId,forced,false);}
+    /** {@code free}: an ordinary move by the owner that staff made free of move credits for now. */
+    public Slot beginRelocation(UUID propertyId,UUID operationId,boolean forced,boolean free) {
         return store.transaction(tx->{var r=row(tx,"housing_slot",propertyId.toString());Owner owner=Owner.parse(ownerKey(r));
             if(r.value("operation").equals(operationId.toString())&&Set.of("MOVING","PACKED","RESTORING").contains(r.value("state")))return slot(r);
             require(r.value("state").equals("ACTIVE"),INVALID_STATE,"Property is already in an operation");
             require(r.value("expansion").isEmpty(),INVALID_STATE,"A new hexagon is still being added to this plot");
-            String reservation=forced?"":ownership.reserveIn(tx,owner,MOVE_CREDIT,1,"move:"+operationId).id();
+            String reservation=forced||free?"":ownership.reserveIn(tx,owner,MOVE_CREDIT,1,"move:"+operationId).id();
             journal.prepareIn(tx,operationId,forced?"FORCED_RETURN":"MOVE",owner,r.value("property"));
             return slot(save(tx,r,"state",State.MOVING,"operation",operationId,"moveReservation",reservation));
         });

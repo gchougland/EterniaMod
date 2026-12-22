@@ -34,6 +34,7 @@ public final class EterniaModPlugin extends JavaPlugin {
     private com.hexvane.eterniamod.housing.HousingInfrastructure infrastructure;
     private com.hexvane.eterniamod.runtime.JoinSpawns joinSpawns;
     private com.hexvane.eterniamod.housing.ClaimClosures claimClosures;
+    private com.hexvane.eterniamod.housing.FreeMoves freeMoves;
     private com.hexvane.eterniamod.boundary.BoundaryFogSystem boundaryFog;
     private com.hexvane.eterniamod.runtime.EterniaRuntime runtime;
     private com.hexvane.eterniamod.housing.NativeClaimCoordinator claims;
@@ -71,6 +72,7 @@ public final class EterniaModPlugin extends JavaPlugin {
     public com.hexvane.eterniamod.runtime.NativeTravelService getTravel() { return travel; }
     public com.hexvane.eterniamod.runtime.JoinSpawns getJoinSpawns() { return joinSpawns; }
     public com.hexvane.eterniamod.housing.ClaimClosures getClaimClosures() { return claimClosures; }
+    public com.hexvane.eterniamod.housing.FreeMoves getFreeMoves() { return freeMoves; }
     public com.hexvane.eterniamod.runtime.NativeMenuActions getMenuActions() { return menuActions; }
     public com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator getRelocation() { return relocation; }
     public com.hexvane.eterniamod.inventory.NativeItemEscrow getItemEscrow() { return itemEscrow; }
@@ -143,6 +145,7 @@ public final class EterniaModPlugin extends JavaPlugin {
         installClaimMapHooks();
         joinSpawns = new com.hexvane.eterniamod.runtime.JoinSpawns(dataDirectory.resolve("join-spots.json"));
         try { joinSpawns.load(); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        freeMoves = new com.hexvane.eterniamod.housing.FreeMoves(dataDirectory.resolve("free-plot-moves"));
         claimClosures = new com.hexvane.eterniamod.housing.ClaimClosures(dataDirectory.resolve("closed-claims.json"));
         try { claimClosures.load(); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
         travel = new com.hexvane.eterniamod.runtime.NativeTravelService(this);

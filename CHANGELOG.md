@@ -3,6 +3,8 @@
 ## [1.2.7] - Unreleased
 
 - Chat names now start with your rank, like [Admin]Name, in your rank's colour. Earned titles still show above your head.
+- Packing a plot no longer stops because grass on the land turned to dirt by itself.
+- When staff pack your plot for you, you get a free move credit.
 - Staff can now close a world to new plots. If you try to claim in one, you are pointed to a housing world.
 - The night now skips when half the players in a world are asleep. Nobody has to wait for everyone to find a bed.
 - Creators can show a YouTube or Twitch picture beside their name in chat with /e creator youtube or /e creator twitch, and type /e live to add a LIVE mark while they stream.

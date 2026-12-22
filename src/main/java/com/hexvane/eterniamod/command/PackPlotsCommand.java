@@ -3,6 +3,7 @@ package com.hexvane.eterniamod.command;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.domain.HousingService;
 import com.hexvane.eterniamod.domain.Owner;
+import com.hexvane.eterniamod.domain.OwnershipService;
 import com.hexvane.eterniamod.hub.EterniaWorldRegistries;
 import com.hexvane.eterniamod.placement.PropWork;
 import com.hexvane.eterniamod.runtime.WorkerPools;
@@ -74,16 +75,28 @@ final class PackPlotsCommand extends AbstractAsyncCommand {
                 if (housing.slot(slot.propertyId()).filter(slot::equals).isEmpty())
                     throw new IllegalStateException("The plot changed after the run started.");
                 clearOccupants(plugin, world, slot);
-                plugin.getRelocation().packForAdmin(world, slot.propertyId());
+                var operation = plugin.getRelocation().packForAdmin(world, slot.propertyId());
                 packed++;
+                giveMoveCredit(plugin, context, slot, operation);
             } catch (RuntimeException failure) {
                 plugin.getLogger().atWarning().withCause(failure).log("Could not pack plot %s in %s", slot.propertyId(), world.getName());
                 context.sendMessage(Message.raw("Could not pack " + slot.propertyId() + ". " + failure.getMessage()));
             }
         }
-        String summary = "Packed " + packed + " of " + active.size() + " active plots in " + world.getName() + ".";
+        String summary = "Packed " + packed + " of " + active.size() + " active plots in " + world.getName() + ". Each packed plot earned its owner a free move credit.";
         plugin.getLogger().atInfo().log("%s: %s", context.sender().getUsername(), summary);
         context.sendMessage(Message.raw(summary));
+    }
+
+    /** One free move credit for each plot staff packed, to its player or guild. The receipt keeps it to one per packing. */
+    private static void giveMoveCredit(EterniaModPlugin plugin, CommandContext context, HousingService.Slot slot, UUID operation) {
+        try {
+            plugin.getServices().ownership().grant(new OwnershipService.GrantRequest("staff-pack:" + operation, slot.owner(),
+                HousingService.MOVE_CREDIT, OwnershipService.Kind.QUANTITY, 1, null));
+        } catch (RuntimeException failure) {
+            plugin.getLogger().atWarning().withCause(failure).log("Could not give a move credit for packed plot %s", slot.propertyId());
+            context.sendMessage(Message.raw("Packed " + slot.propertyId() + ", but its free move credit could not be given."));
+        }
     }
 
     private static void clearOccupants(EterniaModPlugin plugin, World world, HousingService.Slot slot) {

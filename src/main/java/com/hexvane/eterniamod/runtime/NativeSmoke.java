@@ -464,6 +464,7 @@ public final class NativeSmoke {
                 return;
             }
             if ("town-joins".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { com.hexvane.eterniamod.town.NativeTownJoinsSmoke.run(plugin); return; }
+            if ("bare-land".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { com.hexvane.eterniamod.housing.relocation.NativeBareLandSmoke.run(plugin); return; }
             if ("platforms".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { com.hexvane.eterniamod.town.NativePlatformSmoke.run(plugin); return; }
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_LOOT_CHEST_PASS: marked chests stay empty, plain and stocked chests stay shared, stored copies are separate per player and never roll twice");
             World world=com.hexvane.eterniamod.localplayground.LocalPlayground.createFlatWorld("eternia_smoke").join();

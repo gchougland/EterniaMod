@@ -269,7 +269,7 @@ final class NativeHexSmoke {
             if (packed.state() != HousingService.State.PACKED || services.housing().home(Owner.player(NOOR)).orElseThrow().state() != HousingService.State.PACKED)
                 throw new AssertionError("Offline plots were not packed");
             commands.handleCommand(sender, command + " confirm").join();
-            if (!packed.equals(services.housing().slot(move.plot()).orElseThrow()) || credits != services.ownership().available(owner, HousingService.MOVE_CREDIT))
+            if (!packed.equals(services.housing().slot(move.plot()).orElseThrow()) || credits + 1 != services.ownership().available(owner, HousingService.MOVE_CREDIT))
                 throw new AssertionError("Repeat packing changed custody or credits");
             var target = com.hexvane.eterniamod.localplayground.LocalPlayground.createFlatWorld("eternia_pack_destination").join();
             plugin.getInfrastructure().saveWorld(plugin.getInfrastructure().snapshot().revision(), target.getName(), plan);
@@ -305,6 +305,15 @@ final class NativeHexSmoke {
             if (guildSlot.state()!=HousingService.State.PACKED || !guildSlot.owner().equals(Owner.guild(guild.id()))
                 || !destinationSlot.equals(services.housing().slot(move.plot()).orElseThrow()))
                 throw new AssertionError("Guild ownership or destination plot changed");
+            // The guild gets a credit too, and with free moves on a player packs without spending one.
+            if (services.ownership().available(Owner.guild(guild.id()), HousingService.MOVE_CREDIT) < 1) throw new AssertionError("The guild got no move credit");
+            commands.handleCommand(sender, "e admin freemoves on").join();
+            long spare = services.ownership().available(owner, HousingService.MOVE_CREDIT);
+            relocation.packForPlayer(target, move.plot(), UUID.randomUUID(), relocation.readPackBaseline(move.plot()), MIRA);
+            commands.handleCommand(sender, "e admin freemoves off").join();
+            if (services.housing().slot(move.plot()).orElseThrow().state() != HousingService.State.PACKED
+                || spare != services.ownership().available(owner, HousingService.MOVE_CREDIT) || plugin.getFreeMoves().on())
+                throw new AssertionError("A free move spent a credit");
             plugin.getLogger().atInfo().log("ETERNIA_PACK_WORLD_PASS");
             return;
         }

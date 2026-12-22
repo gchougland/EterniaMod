@@ -157,6 +157,24 @@ public final class PerfCommand extends AbstractCommandCollection {
         return s >= 60 ? (s / 60) + "m" : s + "s";
     }
 
+    // ---- memory ----
+
+    /** How much memory is really needed: what was left after the last full clean, not what Java is holding on to. */
+    static List<String> memoryLines() {
+        var lines = new ArrayList<String>();
+        var heap = java.lang.management.ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+        lines.add(String.format(Locale.ROOT, "Memory: %d MB in use, %d MB reserved, %d MB allowed", heap.getUsed() >> 20, heap.getCommitted() >> 20, heap.getMax() >> 20));
+        for (var pool : java.lang.management.ManagementFactory.getMemoryPoolMXBeans()) {
+            var left = pool.getType() == java.lang.management.MemoryType.HEAP ? pool.getCollectionUsage() : null;
+            if (left != null) lines.add(String.format(Locale.ROOT, "  %s: %d MB left after its last clean", pool.getName(), left.getUsed() >> 20));
+        }
+        for (var collector : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans())
+            lines.add("  " + collector.getName() + ": ran " + collector.getCollectionCount() + " times, " + collector.getCollectionTime() + " ms in all");
+        for (World world : List.copyOf(Universe.get().getWorlds().values()))
+            lines.add("  " + world.getName() + ": " + world.getChunkStore().getLoadedChunksCount() + " columns loaded");
+        return lines;
+    }
+
     // ---- slow tasks ----
 
     private static final class Tasks extends AbstractAsyncCommand {
@@ -227,6 +245,8 @@ public final class PerfCommand extends AbstractCommandCollection {
                 lines.addAll(bandwidthLines(result));
                 lines.add("");
                 lines.addAll(tickLines());
+                lines.add("");
+                lines.addAll(memoryLines());
                 lines.add("");
                 lines.addAll(taskLines());
                 lines.add("");

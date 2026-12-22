@@ -38,7 +38,7 @@ public final class MyPlotsPage {
     public static void chooseForMove(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store,
                                      PlayerRef player, boolean guild, boolean move) {
         ChoicePage.openLoading(ref, store, player, move ? "Choose a plot to move" : "Choose a plot to pack",
-            "Choose a placed plot. Each " + (move ? "move" : "pack") + " uses one move credit.",
+            "Choose a placed plot. " + (plugin.getFreeMoves().on() ? "Moving is free right now." : "Each " + (move ? "move" : "pack") + " uses one move credit."),
             () -> directory(plugin, player.getUuid()), loaded -> moveChoices(plugin, player, loaded, guild, move));
     }
 
@@ -74,10 +74,11 @@ public final class MyPlotsPage {
     private static void confirmMove(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player,
                                     Property entry, String name, long credits, boolean move) {
         String action = move ? "Move" : "Pack";
+        boolean free = plugin.getFreeMoves().on();
         ChoicePage.open(ref, store, player, action + " " + name + "?",
-            "This uses one move credit. You have " + credits + ". Your house and belongings are saved. "
+            (free ? "This is free right now." : "This uses one move credit. You have " + credits + ".") + " Your house and belongings are saved. "
                 + (move ? "Choose a new site after packing." : "Open Home in your Journal to place it again."),
-            List.of(new ChoicePage.Choice(name + " · Use one move credit", "Confirm", (r,s) -> {
+            List.of(new ChoicePage.Choice(name + (free ? " · Free" : " · Use one move credit"), "Confirm", (r,s) -> {
                 var world = Universe.get().getWorld(entry.location().worldId());
                 if (world == null) { player.sendMessage(Message.raw("This plot's world is unavailable.")); return; }
                 world.execute(() -> plugin.getPlotMover().request(world, entry.slot().propertyId(), player, move));
@@ -149,9 +150,9 @@ public final class MyPlotsPage {
                     }));
                     if (location != null) {
                         long credits = loaded.moveCredits().getOrDefault(owner, 0L);
-                        actions.add(new ChoicePage.Choice("Choose a new site using one move credit", "Move plot",
+                        actions.add(new ChoicePage.Choice(plugin.getFreeMoves().on() ? "Choose a new site for free" : "Choose a new site using one move credit", "Move plot",
                             (rr,ss) -> confirmMove(plugin,rr,ss,player,entry,name,credits,true)));
-                        actions.add(new ChoicePage.Choice("Save this plot for later using one move credit", "Pack plot",
+                        actions.add(new ChoicePage.Choice(plugin.getFreeMoves().on() ? "Save this plot for later for free" : "Save this plot for later using one move credit", "Pack plot",
                             (rr,ss) -> confirmMove(plugin,rr,ss,player,entry,name,credits,false)));
                     }
                 }else if(slot.state()==HousingService.State.PACKED)actions.add(new ChoicePage.Choice("Restore your saved plot in a new location","Place packed plot",(rr,ss)->{

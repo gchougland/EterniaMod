@@ -1,7 +1,6 @@
 package com.hexvane.eterniamod.housing.relocation;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 import org.bson.BsonDocument;
 import org.junit.jupiter.api.Test;
@@ -21,5 +20,17 @@ class FurnaceClockComparisonTest {
     @Test void otherBlocksAreLeftAlone() {
         var chest = "{\"Components\":{\"Container\":{\"Capacity\":18}}}";
         assertEquals(BsonDocument.parse(chest), NativeSnapshotStore.GroundCapture.withoutClock(BsonDocument.parse(chest)));
+    }
+
+
+    private static BsonDocument ground(String name) {
+        return BsonDocument.parse("{\"blocks\":[{\"x\":0,\"y\":0,\"z\":0,\"name\":\"" + name + "\"}]}");
+    }
+
+    @Test void grassTurningToDirtIsNotAChange() {
+        assertTrue(NativeSnapshotStore.turnedSoilIgnored(ground("Soil_Grass_Full"), ground("Soil_Dirt")));
+        assertTrue(NativeSnapshotStore.turnedSoilIgnored(ground("Soil_Dirt_Lush"), ground("Soil_Grass_Deep")));
+        assertFalse(NativeSnapshotStore.turnedSoilIgnored(ground("Soil_Grass"), ground("Empty")));
+        assertFalse(NativeSnapshotStore.turnedSoilIgnored(ground("Soil_Dirt"), ground("Rock_Stone")));
     }
 }

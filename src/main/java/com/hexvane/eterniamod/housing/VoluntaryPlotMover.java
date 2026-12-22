@@ -34,7 +34,7 @@ public final class VoluntaryPlotMover implements AutoCloseable {
                 var slot=services.housing().slot(propertyId).orElseThrow(()->new IllegalStateException("The original plot is unavailable."));
                 if (slot.state() != HousingService.State.ACTIVE || services.journal().hasHousingLockNow(slot.owner()))
                     throw new IllegalStateException("An unfinished plot change must finish before you can move.");
-                if(services.ownership().available(slot.owner(),HousingService.MOVE_CREDIT)<1)
+                if(!plugin.getFreeMoves().on()&&services.ownership().available(slot.owner(),HousingService.MOVE_CREDIT)<1)
                     throw new IllegalStateException("A move credit is required.");
                 return slot.owner();
             });

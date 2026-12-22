@@ -161,6 +161,48 @@ public final class NativeSnapshotStore {
             return block;
         }
 
+        /** Plain description of what differs from {@code previous}: how many of each kind, with a few places. For the log. */
+        String changes(GroundCapture previous) {
+            var old = previous.selection;
+            var kinds = new TreeMap<String,Integer>();
+            var places = new ArrayList<String>();
+            int ox = old.getX(), oy = old.getY(), oz = old.getZ();
+            java.util.function.BiConsumer<String,String> note = (kind, where) -> {
+                if (kinds.merge(kind, 1, Integer::sum) <= 3 && places.size() < 12) places.add(where);
+            };
+            selection.compare((x, y, z, block) -> {
+                var prior = old.getBlockHolderAtWorldPos(ox + x, oy + y, oz + z);
+                String at = " at " + (ox + x) + " " + (oy + y) + " " + (oz + z);
+                if (prior == null) { note.accept("new block", name(block.blockId()) + at); return true; }
+                if (block.blockId() != prior.blockId()) note.accept("block", name(prior.blockId()) + " to " + name(block.blockId()) + at);
+                else if (block.rotation() != prior.rotation() || block.filler() != prior.filler()) note.accept("rotation", name(block.blockId()) + at);
+                else if (block.supportValue() != prior.supportValue())
+                    note.accept("support", name(block.blockId()) + " " + prior.supportValue() + " to " + block.supportValue() + at);
+                var now = block.holder() == null ? null : withoutClock(ChunkStore.REGISTRY.serialize(block.holder()));
+                var then = prior.holder() == null ? null : withoutClock(ChunkStore.REGISTRY.serialize(prior.holder()));
+                if (!Objects.equals(now, then)) note.accept("block data", name(block.blockId()) + " " + then + " to " + now + at);
+                return true;
+            });
+            selection.forEachFluid((x, y, z, fluid, level) -> {
+                int was = old.getFluidAtWorldPos(ox + x, oy + y, oz + z), had = old.getFluidLevelAtWorldPos(ox + x, oy + y, oz + z);
+                if (was != fluid || had != level) note.accept("fluid", "fluid " + was + ":" + had + " to " + fluid + ":" + level
+                    + " at " + (ox + x) + " " + (oy + y) + " " + (oz + z));
+            });
+            if (selection.getFluidCount() != old.getFluidCount()) kinds.put("fluid count " + old.getFluidCount() + " to " + selection.getFluidCount(), 1);
+            if (selection.getEntityCount() != old.getEntityCount()) kinds.put("decorations " + old.getEntityCount() + " to " + selection.getEntityCount(), 1);
+            return kinds + " " + places;
+        }
+        private static String name(int block) {
+            var type = BlockType.getAssetMap().getAsset(block);
+            return type == null ? "block " + block : type.getId();
+        }
+
+        /** Covered grass turns to dirt, and dirt beside grass turns to grass, all the time and with nobody near. */
+        static boolean turnsByItself(String block) {
+            return block.startsWith("Soil_Grass") || block.startsWith("Soil_Dirt") || block.startsWith("Soil_Leaves");
+        }
+
+        /** Whether the ground is as it was, apart from grass and dirt turning into each other. */
         boolean sameGround(GroundCapture previous) {
             var old = previous.selection;
             if (selection.getX() != old.getX() || selection.getY() != old.getY() || selection.getZ() != old.getZ()
@@ -169,7 +211,8 @@ public final class NativeSnapshotStore {
             int ox = old.getX(), oy = old.getY(), oz = old.getZ();
             if (!selection.compare((x, y, z, block) -> {
                 var prior = old.getBlockHolderAtWorldPos(ox + x, oy + y, oz + z);
-                if (block.holder() == null) return block.equals(prior);
+                if (block.holder() == null) return block.equals(prior) || prior != null && prior.holder() == null
+                    && block.rotation() == prior.rotation() && block.filler() == prior.filler() && turnsByItself(name(block.blockId())) && turnsByItself(name(prior.blockId()));
                 return prior != null && prior.holder() != null && block.blockId() == prior.blockId()
                     && block.rotation() == prior.rotation() && block.filler() == prior.filler() && block.supportValue() == prior.supportValue()
                     && withoutClock(ChunkStore.REGISTRY.serialize(block.holder())).equals(withoutClock(ChunkStore.REGISTRY.serialize(prior.holder())));
@@ -490,11 +533,23 @@ public final class NativeSnapshotStore {
         BsonDocument expected=snapshot.document().clone();if(!entities)expected.remove("entities");
         actual=NativeRelocationCoordinator.onlyCapturedCells(actual,expected);
         actual=canonicalEmptyFluids(SelectionPrefabSerializer.serialize(SelectionPrefabSerializer.deserialize(actual)));
-        if(!comparisonDocument(expected,destination).equals(comparisonDocument(actual,destination))){
+        if(!turnedSoilIgnored(comparisonDocument(expected,destination),comparisonDocument(actual,destination))){
             String diagnostic="unavailable";
             try{var saved=files.write("verify-"+UUID.randomUUID()+".json",new BsonDocument("expected",expected).append("actual",actual).toJson().getBytes(StandardCharsets.UTF_8));diagnostic=saved.reference();}catch(IOException ignored){}
             throw new IllegalStateException("Native world write did not match verified snapshot; recovery required; diagnostic="+diagnostic+"; "+differenceSummary(expected,actual));
         }
+    }
+    /** Equal, apart from plain ground where grass and dirt turned into each other. Both documents may be changed. */
+    static boolean turnedSoilIgnored(BsonDocument expected,BsonDocument actual) {
+        var before=expected.getArray("blocks",new BsonArray());var after=actual.getArray("blocks",new BsonArray());
+        if(before.size()!=after.size())return false;
+        for(int i=0;i<before.size();i++) {
+            var was=before.get(i).asDocument();var now=after.get(i).asDocument();
+            if(was.equals(now)||!was.isString("name")||!now.isString("name"))continue;
+            if(GroundCapture.turnsByItself(was.getString("name").getValue())&&GroundCapture.turnsByItself(now.getString("name").getValue()))
+                now.put("name",was.get("name"));
+        }
+        return expected.equals(actual);
     }
     /** Compare native initialization defaults without changing the saved snapshot. */
     static BsonDocument comparisonDocument(BsonDocument source) {

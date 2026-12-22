@@ -37,7 +37,7 @@ public final class NativeRelocationCoordinator {
         try { snapshots().files().discardAbandonedStages(); }
         catch (IOException failure) { plugin.getLogger().atWarning().withCause(failure).log("Could not remove abandoned plot restore files"); }
     }
-    private NativeSnapshotStore snapshots(){return NativePlacementTransactions.snapshots(plugin);}
+    NativeSnapshotStore snapshots(){return NativePlacementTransactions.snapshots(plugin);}
     public record RecoveryInspection(UUID operation,String kind,String state,String owner,String snapshot,boolean verified,String problem) {}
     /** Read-only administrator evidence; never clears a lock simply because a process restarted. */
     public RecoveryInspection inspect(UUID operation) {
@@ -506,7 +506,7 @@ public final class NativeRelocationCoordinator {
                     || !Set.copyOf(instances).equals(services.provenance().instances(propertyId).stream()
                         .filter(i -> i.state().equals("PLACED")).collect(java.util.stream.Collectors.toSet())))
                     throw new IllegalStateException("Your plot changed while packing. Try again.");
-                services.housing().beginRelocation(propertyId, operation, forced);
+                services.housing().beginRelocation(propertyId, operation, forced, plugin.getFreeMoves().on());
                 var journal = services.journal().find(operation).orElseThrow();
                 services.journal().attachVerifiedSnapshot(operation,journal.revision(),file.reference(),file.sha256());
                 return null;
@@ -515,8 +515,13 @@ public final class NativeRelocationCoordinator {
             java.util.function.Supplier<Runnable> clearPlot = () -> {
                 var live = manager.getPlot(propertyId);
                 if (live == null || !JSON.toJson(live).equals(JSON.toJson(plot))) throw new IllegalStateException("Your plot changed while packing. Try again.");
-                if (!worldThreadCaller && !store.readPackedProperty(world,b,mask,known).sameProperty(read))
-                    throw new PackSourceChanged();
+                if (!worldThreadCaller) {
+                    var now = store.readPackedProperty(world,b,mask,known);
+                    if (!now.sameProperty(read)) {
+                        plugin.getLogger().atInfo().log("Plot %s changed while packing: %s", propertyId, now.changes(read));
+                        throw new PackSourceChanged();
+                    }
+                }
                 if (checkEligibility != null && !occupants(world, live).isEmpty())
                     throw new IllegalStateException("Someone is still on the plot");
                 mutated.set(true);

@@ -128,6 +128,15 @@ class DomainInvariantTest {
         services.housing().beginRestore(services.housing().slots(owner).getFirst().propertyId(),operation);services.housing().updateRestoreLocation(services.housing().slots(owner).getFirst().propertyId(),operation,new HousingService.ClaimLocation("housing",100,0,24,24,HousingService.ClaimScope.PUBLIC,null,true));
         op=services.journal().find(operation).orElseThrow();services.journal().advance(operation,op.revision(),JournalService.State.WORLD_APPLIED);services.housing().activate(services.housing().slots(owner).getFirst().propertyId(),operation);assertEquals(0,services.ownership().available(owner,HousingService.MOVE_CREDIT));
     }
+    @Test void aFreeMoveLeavesMoveCreditsAlone(){
+        UUID player=account("Mira");Owner owner=Owner.player(player);home(player,0);UUID property=services.housing().slots(owner).getFirst().propertyId();
+        assertThrows(DomainException.class,()->services.housing().beginRelocation(property,UUID.randomUUID(),false,false));
+        quantity(player,HousingService.MOVE_CREDIT,1,"starter-move");UUID operation=UUID.randomUUID();
+        services.housing().beginRelocation(property,operation,false,true);
+        assertEquals("MOVE",services.journal().find(operation).orElseThrow().kind());
+        services.housing().cancelRelocationBeforeMutation(property,operation);
+        assertEquals(1,services.ownership().available(owner,HousingService.MOVE_CREDIT));
+    }
     @Test void loginAfterCrashDoesNotAccrueOfflineHours(){
         UUID player=account("Mira");clock.advance(Duration.ofHours(12));services.accounts().recordAuthenticatedLogin(player,"Mira");
         clock.advance(Duration.ofSeconds(30));services.accounts().recordDisconnect(player);assertEquals(30,services.accounts().stats(player).orElseThrow().playtimeSeconds());

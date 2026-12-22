@@ -453,8 +453,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         rows.add(Row.card(guild ? "Go to plot" : "Go home", guild ? "Travel to its edge" : "Travel to your default plot", "Go", "home_go:" + side, "eternia:plot/visit"));
         if (cells > 0 && hexWorld) rows.add(Row.card("Add a hexagon", productionCells == 0 ? "Place your free production hexagon"
             : "Choose a hexagon to see its price", "Open map", "home_add:" + side + ":" + slot.propertyId(), "eternia:plot/add"));
-        rows.add(Row.card("Move plot", "Uses one move credit", "Move", "home_move:" + side, "eternia:move/plot"));
-        rows.add(Row.card("Pack plot", "Uses one move credit", "Pack", "home_packplot:" + side, "eternia:move/pack"));
+        rows.add(Row.card("Move plot", plugin.getFreeMoves().on() ? "Free right now" : "Uses one move credit", "Move", "home_move:" + side, "eternia:move/plot"));
+        rows.add(Row.card("Pack plot", plugin.getFreeMoves().on() ? "Free right now" : "Uses one move credit", "Pack", "home_packplot:" + side, "eternia:move/pack"));
         if (house != null) rows.add(Row.card("Pack house", houseName + " and what is inside", "Pack", "home_pack:" + side + ":" + slot.propertyId(), house.contentId()));
         if (guild) rows.add(Row.card("Guild roads", "Plan roads on your estate", "Roads", "home_roads:" + side, "eternia:path/roads"));
         return new View(name, summary, rows, noFields(), buttons("","", "", "", "", ""), null);
