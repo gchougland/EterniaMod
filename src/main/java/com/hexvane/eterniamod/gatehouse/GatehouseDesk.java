@@ -104,7 +104,7 @@ public final class GatehouseDesk {
         c.set("#PremiumTitle.TextSpans", Message.raw(premium != null && premium.owned() ? "Premium track is yours" : "Unlock the premium track"));
         String text = premium == null ? "Every season has a second row of rewards. It opens in the Crown Store with the season."
             : premium.owned() ? "Both reward rows of " + premium.passName() + " are yours. Thank you for supporting Eternia!"
-            : "A second row of rewards on every level of " + premium.passName() + ", yours forever.";
+            : "A second row of rewards for " + premium.passName() + ", yours forever.";
         if (offer && !premium.saleNote().isEmpty()) text = premium.saleNote();
         c.set("#PremiumText.TextSpans", Message.raw(text));
         c.set("#PremiumBuy.Visible", offer);

@@ -11,14 +11,14 @@ Group { Anchor: (Height: 10); Padding: (Full: 1); LayoutMode: Left; Background: 
 Group #Hall { Visible: false; FlexWeight: 1; LayoutMode: LeftScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle; Padding: (Top: 6); }
 Group #PassView { Visible: false; FlexWeight: 1; LayoutMode: Left;
 Group #PassBanner { Anchor: (Width: 304); LayoutMode: Top; }
-Group { FlexWeight: 1; LayoutMode: Top;
+Group #PassRewards { FlexWeight: 1; LayoutMode: Top;
 Group #TrackCard { Anchor: (Height: 360, Bottom: 16); Background: $T.@CodexCardSurface; Padding: (Full: 18); LayoutMode: Top;
 Group { Anchor: (Height: 30, Bottom: 6); LayoutMode: Left;
 Label #TrackTitle { FlexWeight: 1; Style: @CardTitle; }
 Label #TrackHint { Anchor: (Width: 520); Style: (...$T.@MutedStyle, HorizontalAlignment: End, VerticalAlignment: Center); }
 }
 Group { FlexWeight: 1; LayoutMode: LeftScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle;
-Group #TrackArea { Anchor: (Width: 900, Height: 290);
+Group #TrackArea { Anchor: (Width: 1120, Height: 290);
 Group #TrackMarks { Anchor: (Full: 0); }
 Group { Anchor: (Left: 0, Right: 0, Top: 132, Height: 14); Padding: (Full: 1); LayoutMode: Left; Background: #45615d;
 Group #TrackFill { FlexWeight: 1; Background: $T.@Primary; }
@@ -47,6 +47,19 @@ Label { FlexWeight: 1; Text: "Quests for this pass"; Style: @CardTitle; }
 Label #QuestReset { Anchor: (Width: 260); Style: (...$T.@MutedStyle, HorizontalAlignment: End, VerticalAlignment: Center); }
 }
 Group #QuestLines { FlexWeight: 1; LayoutMode: Top; }
+}
+}
+}
+Group #PassEarn { Visible: false; FlexWeight: 1; Background: $T.@CodexCardSurface; Padding: (Full: 18); LayoutMode: Top;
+Group { Anchor: (Height: 30, Bottom: 4); LayoutMode: Left;
+Label { FlexWeight: 1; Text: "Ways to earn XP"; Style: @CardTitle; }
+Label { Anchor: (Width: 420); Text: "Daily limits start again at 00:00 UTC"; Style: (...$T.@MutedStyle, HorizontalAlignment: End, VerticalAlignment: Center); }
+}
+Label { Anchor: (Height: 24, Bottom: 12); Text: "XP from quests and rank bonuses is extra and has no daily limit."; Style: $T.@DefaultLabelStyle; }
+Group { FlexWeight: 1; LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle;
+Group { LayoutMode: Left;
+Group #XpLeft { FlexWeight: 1; Anchor: (Right: 14); LayoutMode: Top; }
+Group #XpRight { FlexWeight: 1; Anchor: (Right: 6); LayoutMode: Top; }
 }
 }
 }

@@ -29,6 +29,30 @@ class GatehouseBoardTest {
         assertFalse(board.premium().owned());
     }
 
+    @Test void aHiddenPassIsNeverListedSoldOrCounted() {
+        var s = new com.hexvane.eterniamod.domain.EterniaServices(new com.hexvane.eterniamod.persistence.InMemoryStore());
+        var actor = java.util.UUID.randomUUID();
+        s.accounts().recordAuthenticatedLogin(actor, "PassTester");
+        s.seasons().register(FOUNDATIONS);
+        s.seasons().register(TIDE);
+        s.seasons().select(actor, FOUNDATIONS.id());
+        s.seasons().retire(java.util.Set.of(FOUNDATIONS.id()));
+        assertEquals(2, s.seasons().definitions().size(), "the hidden pass is still stored");
+        // Its saved selection still names the hidden pass until the next login picks another.
+        var board = GatehouseBoard.load(s.seasons(), NAMES, actor, NOW);
+        assertEquals(List.of(TIDE.id()), board.passes().stream().map(SeasonHall.Banner::id).toList());
+        assertEquals(TIDE.id(), board.premium().passId());
+        assertNull(board.bounties());
+        s.seasons().ensureSelected(actor);
+        board = GatehouseBoard.load(s.seasons(), NAMES, actor, NOW);
+        assertEquals(TIDE.id(), board.bounties().passId());
+        assertEquals(1, board.passes().size());
+        // Even when handed every stored definition, the board lists only the passes on offer.
+        var all = GatehouseBoard.of(s.seasons().definitions(), s.seasons().progress(actor), id -> java.util.Set.of(), List.of(), NAMES, NOW);
+        assertEquals(List.of(TIDE.id()), all.passes().stream().map(SeasonHall.Banner::id).toList());
+        assertEquals(TIDE.id(), all.premium().passId());
+    }
+
     @Test void severalPassesKeepTheirOrderAndOnlyOneIsActive() {
         var board = severalActive();
         assertEquals(List.of("Foundations", "Tidewater", "Emberfall"), board.passes().stream().map(SeasonHall.Banner::name).toList());

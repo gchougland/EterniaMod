@@ -1,0 +1,20 @@
+$T = "Theme/Citadel.ui";
+Group { Anchor: (Height: 78, Bottom: 8); Background: PatchStyle(TexturePath: "Theme/Surfaces/JournalInset.png", Border: 12); Padding: (Horizontal: 12, Vertical: 9); LayoutMode: Left;
+ItemIcon #XplItem { Anchor: (Width: 56, Height: 56, Right: 14, Top: 2); }
+Group { FlexWeight: 1; LayoutMode: Top;
+Group { Anchor: (Height: 24); LayoutMode: Left;
+Label #XplName { FlexWeight: 1; Style: (FontSize: 16, TextColor: $T.@Text, RenderBold: true, VerticalAlignment: Center); }
+Label #XplGives { Anchor: (Width: 180); Style: (FontSize: 15, TextColor: $T.@Primary, RenderBold: true, HorizontalAlignment: End, VerticalAlignment: Center); }
+}
+Group { Anchor: (Height: 14);
+Group #XplBar { Anchor: (Left: 0, Right: 0, Top: 3, Height: 8); Padding: (Full: 1); LayoutMode: Left; Background: #45615d;
+Group #XplFill { FlexWeight: 1; Background: $T.@Primary; }
+Group #XplRest { FlexWeight: 1; Background: #101e22; }
+}
+}
+Group { Anchor: (Height: 20); LayoutMode: Left;
+Label #XplToday { FlexWeight: 1; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); }
+Label #XplNote { Anchor: (Width: 160); Style: (FontSize: 14, TextColor: $T.@Accent, HorizontalAlignment: End, VerticalAlignment: Center); }
+}
+}
+}

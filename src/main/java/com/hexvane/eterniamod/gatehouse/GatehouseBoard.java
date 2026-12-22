@@ -42,8 +42,9 @@ public record GatehouseBoard(String greeting, List<SeasonHall.Banner> passes, Bo
 
     /** Reads the player's seasons. Runs off the world thread, inside the page's store batch. */
     public static GatehouseBoard load(SeasonService seasons, Function<String, String> names, UUID actor, Instant now) {
-        var definitions = seasons.definitions();
         var progress = seasons.progress(actor);
+        // Hidden passes are still stored, but only the ones in progress() are on offer.
+        var definitions = seasons.definitions().stream().filter(d -> progress.stream().anyMatch(p -> p.id().equals(d.id()))).toList();
         var claimed = new HashMap<String, Set<SeasonService.Reward>>();
         for (var definition : definitions) claimed.put(definition.id(), seasons.claimedRewards(actor, definition));
         var active = progress.stream().filter(SeasonService.Progress::active).findFirst();
