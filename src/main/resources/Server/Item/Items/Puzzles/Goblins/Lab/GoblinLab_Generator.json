@@ -1,0 +1,183 @@
+{
+  "TranslationProperties": {
+    "Name": "server.items.GoblinLab_Power_Switch.name",
+    "Description": "server.items.GoblinLab_Power_Switch.description"
+  },
+  "BlockType": {
+    "Group": "GoblinLab_Power_Switch_Unpowered",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/Decorative_Sets/Goblin/Boomshroom_Generator/Goblin_Boomshroom_Generator.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Blocks/Decorative_Sets/Goblin/Boomshroom_Generator/Goblin_Boomshroom_Generator_Texture.png"
+      }
+    ],
+    "State": {
+      "Definitions": {
+        "On": {
+          "Group": "GoblinLab_Power_Switch_Powered",
+          "CustomModelTexture": [
+            {
+              "Texture": "Blocks/Decorative_Sets/Goblin/Boomshroom_Generator/Goblin_Boomshroom_Generator_Texture.png"
+            }
+          ],
+          "DrawType": "Model",
+          "CustomModel": "Blocks/Decorative_Sets/Goblin/Boomshroom_Generator/Goblin_Boomshroom_Generator.blockymodel",
+          "BlockEntity": {
+            "Components": {
+              "AugmentBlock": {
+                "GrantsAugmentTags": [
+                  "goblin_lab_power"
+                ]
+              }
+            }
+          },
+          "Particles": [
+            {
+              "SystemId": "Goblin_Generator_On",
+              "PositionOffset": {
+                "Y": 1.5
+              }
+            }
+          ],
+          "AmbientSoundEventId": null,
+          "InteractionHint": null,
+          "CustomModelAnimation": "Blocks/Decorative_Sets/Goblin/Boomshroom_Generator/Goblin_Boomshroom_Generator_Idle_On_New.blockyanim",
+          "Looping": true,
+          "Material": "Solid"
+        }
+      }
+    },
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "OpenCustomUI",
+            "Page": {
+              "Id": "AugmentUpgrade",
+              "GameFlagIdForUpgradeSignal": "goblin_lab_power",
+              "GameFlagLevelForUpgradeSignal": 0,
+              "TriggerVolumeUpgradeSignal": {
+                "MatchKey": "RequiresPower",
+                "MatchValue": "true",
+                "Radius": 100,
+                "SignalKeys": [
+                  "GoblinLabPower"
+                ],
+                "SignalValues": [
+                  "On"
+                ]
+              }
+            }
+          },
+          {
+            "Type": "EterniaGoblinFlagCondition",
+            "Key": "goblin_lab_generator_found",
+            "Level": 0,
+            "Exact": true,
+            "Next": {
+              "Type": "Serial",
+              "Interactions": [
+                {
+                  "Type": "EterniaSetGoblinFlag",
+                  "Key": "goblin_lab_generator_found",
+                  "Value": 1
+                },
+                {
+                  "Type": "SendMessage",
+                  "Target": "World",
+                  "Key": "server.items.GoblinLab_Generator.FirstUse.message"
+                },
+                {
+                  "Type": "Simple",
+                  "RunTime": 5,
+                  "OnItemChangeBehavior": "Ignore"
+                },
+                {
+                  "Type": "ShowEventTitle",
+                  "OnItemChangeBehavior": "Ignore",
+                  "Target": "World",
+                  "PrimaryTitle": {
+                    "MessageId": "server.items.GoblinLab_Generator.FirstUse.title.primary"
+                  },
+                  "SecondaryTitle": {
+                    "MessageId": "server.items.GoblinLab_Generator.FirstUse.title.secondary"
+                  },
+                  "DurationS": 15,
+                  "FadeInDurationS": 1.5,
+                  "FadeOutDurationS": 1.5
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Support": {
+      "Down": [
+        {
+          "FaceType": "Full",
+          "Support": "Ignored"
+        }
+      ]
+    },
+    "VariantRotation": "NESW",
+    "HitboxType": "GoblinLab_Generator",
+    "AmbientSoundEventId": "SFX_GoblinLab_Broken_Device",
+    "Particles": [
+      {
+        "SystemId": "Goblin_Decorative_Broken",
+        "PositionOffset": {
+          "Z": -1,
+          "X": 0.8
+        },
+        "RotationOffset": {
+          "Yaw": 180
+        }
+      }
+    ],
+    "BlockEntity": {
+      "Components": {
+        "AugmentBlock": {
+          "ProgressionKey": "goblin_lab_power",
+          "Upgrades": [
+            {
+              "State": "On",
+              "GrantsAugmentTags": [
+                "goblin_lab_power"
+              ],
+              "Cost": [
+                {
+                  "ItemId": "Ingredient_Scraps",
+                  "Quantity": 10
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "Material": "Solid",
+    "CustomModelAnimation": "Blocks/Decorative_Sets/Goblin/Boomshroom_Generator/Goblin_Boomshroom_Generator_Idle_Off_New.blockyanim",
+    "Looping": true,
+    "RequiresAlphaBlending": true,
+    "InteractionHint": "server.interactionHints.repair"
+  },
+  "PlayerAnimationsId": "Block",
+  "Icon": "Icons/ItemsGenerated/GoblinLab_Generator.png",
+  "IconProperties": {
+    "Scale": 0.25,
+    "Rotation": [
+      345,
+      211,
+      341
+    ],
+    "Translation": [
+      8,
+      -48
+    ]
+  },
+  "MaxStack": 1,
+  "Quality": "Developer"
+}

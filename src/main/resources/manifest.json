@@ -14,7 +14,13 @@
     "Hytale:NPC": "*",
     "Hytale:Mounts": "*",
     "Hytale:Memories": "*",
-    "Hytale:WorldEvents": "*"
+    "Hytale:WorldEvents": "*",
+    "Hytale:GameFlags": "*",
+    "Hytale:AugmentBlocks": "*",
+    "Hytale:GoblinLab": "*",
+    "Hytale:Instances": "*",
+    "Hytale:Portals": "*",
+    "Hytale:Wilderness": "*"
   },
   "DisabledByDefault": false,
   "IncludesAssetPack": true,

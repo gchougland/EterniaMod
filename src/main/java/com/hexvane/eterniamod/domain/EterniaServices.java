@@ -35,6 +35,7 @@ public final class EterniaServices {
     private final PartyService parties;
     private final DiscoveryService discoveries;
     private final MemoryService memories;
+    private final GoblinLedgerService goblins;
     private final GuildBenefitService guildBenefits;
     private final GuildCommunicationService guildCommunications;
     private final FriendService friends;
@@ -73,6 +74,7 @@ public final class EterniaServices {
         parties=new PartyService(store,clock,ids);
         discoveries=new DiscoveryService(store,clock,ids,ownership);
         memories=new MemoryService(store,clock,ids);
+        goblins=new GoblinLedgerService(store,clock,ids);
         guildBenefits=new GuildBenefitService(store,clock,ids,ownership);
         guildCommunications=new GuildCommunicationService(store,clock,ids);
         friends=new FriendService(store,clock,ids);
@@ -148,6 +150,8 @@ public final class EterniaServices {
     public PartyService parties(){return parties;}
     public DiscoveryService discoveries(){return discoveries;}
     public MemoryService memories(){return memories;}
+    /** Each player's own goblin campaign steps. */
+    public GoblinLedgerService goblins(){return goblins;}
     public GuildBenefitService guildBenefits(){return guildBenefits;}
     public GuildCommunicationService guildCommunications(){return guildCommunications;}
     public FriendService friends(){return friends;}

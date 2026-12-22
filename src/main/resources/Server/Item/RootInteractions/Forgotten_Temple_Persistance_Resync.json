@@ -1,0 +1,97 @@
+{
+  "Interactions": [
+    {
+      "Type": "EterniaGoblinFlagCondition",
+      "Key": "goblin_lab_power",
+      "Next": {
+        "Type": "SignalNearbyVolumes",
+        "MatchKey": "RequiresPower",
+        "MatchValue": "true",
+        "Radius": 200,
+        "SignalKeys": [
+          "GoblinLabPower"
+        ],
+        "SignalValues": [
+          "On"
+        ],
+        "Next": {
+          "Type": "SignalNearbyVolumes",
+          "MatchKey": "RequiresPower",
+          "MatchValue": "true",
+          "Radius": 200,
+          "SignalKeys": [
+            "GoblinLabSync"
+          ],
+          "SignalValues": [
+            "On"
+          ],
+          "Next": {
+            "Type": "Parallel",
+            "Interactions": [
+              {
+                "Interactions": [
+                  {
+                    "Type": "EterniaGoblinFlagCondition",
+                    "Key": "goblin_lab_recipe_a",
+                    "Next": {
+                      "Type": "SignalNearbyVolumes",
+                      "MatchKey": "GoblinLabRecipeA",
+                      "MatchValue": "true",
+                      "Radius": 200,
+                      "SignalKeys": [
+                        "GoblinLabRecipeA"
+                      ],
+                      "SignalValues": [
+                        "Sync"
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "Interactions": [
+                  {
+                    "Type": "EterniaGoblinFlagCondition",
+                    "Key": "goblin_lab_recipe_b",
+                    "Next": {
+                      "Type": "SignalNearbyVolumes",
+                      "MatchKey": "GoblinLabRecipeB",
+                      "MatchValue": "true",
+                      "Radius": 200,
+                      "SignalKeys": [
+                        "GoblinLabRecipeB"
+                      ],
+                      "SignalValues": [
+                        "Sync"
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "Interactions": [
+                  {
+                    "Type": "EterniaGoblinFlagCondition",
+                    "Key": "goblin_lab_recipe_c",
+                    "Next": {
+                      "Type": "SignalNearbyVolumes",
+                      "MatchKey": "GoblinLabRecipeC",
+                      "MatchValue": "true",
+                      "Radius": 200,
+                      "SignalKeys": [
+                        "GoblinLabRecipeC"
+                      ],
+                      "SignalValues": [
+                        "Sync"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

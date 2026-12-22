@@ -57,6 +57,11 @@
 - You now earn pass XP from more of what you do, not just fighting, mining and farming. Each activity has a daily limit, and quests give extra on top.
 - Six new titles to earn in the Beta Season: Beta, Critical, Meticulous, Tester, Lab Rat and Researcher.
 - Nameplates are redone. Your highest rank shows as a badge above your name, your guild's banner sits beside your name, and your other titles sit on one line underneath in their colour.
+- Each party now explores its own Forgotten Temple. Your goblin lab progress is your own, so nobody misses a repair because someone else got there first.
+- A lab repair counts for everyone in your party who needs it next, even friends who are somewhere else.
+- A portal opened with a key only lets in the party of the first player through it.
+- Goblin breaches no longer appear on or right next to anyone's land.
+- Everyone inside a dungeon gets credit when its boss falls.
 
 ## [1.2.6] - 12/10/2026
 

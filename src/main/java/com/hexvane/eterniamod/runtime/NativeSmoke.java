@@ -365,6 +365,10 @@ public final class NativeSmoke {
                 plugin.getLogger().atInfo().log("ETERNIA_TEMPLE_GATE_PASS");
                 return;
             }
+            if ("goblin-temples".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                com.hexvane.eterniamod.goblins.NativeGoblinTempleSmoke.run(plugin);
+                return;
+            }
             if ("housing-beds".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 var roots = com.hypixel.hytale.server.core.modules.interaction.interaction.config.RootInteraction.getAssetMap();
                 var configs = com.hypixel.hytale.server.core.asset.type.gameplay.GameplayConfig.getAssetMap();

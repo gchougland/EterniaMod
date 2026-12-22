@@ -1,0 +1,1718 @@
+{
+  "$Comment": "Control lab repairs worker scolding and the exit through the repaired gateway",
+  "Type": "Abstract",
+  "StartState": "Idle",
+  "Appearance": {
+    "Compute": "Appearance"
+  },
+  "DropList": {
+    "Compute": "DropList"
+  },
+  "AttitudeGroup": {
+    "Compute": "AttitudeGroup"
+  },
+  "DefaultNPCAttitude": "Friendly",
+  "DefaultPlayerAttitude": "Friendly",
+  "DisableDamageGroups": [
+    "Goblin"
+  ],
+  "Invulnerable": true,
+  "DespawnAnimationTime": 0,
+  "HotbarItems": [
+    "Weapon_Staff_Scrap_Lightbulb"
+  ],
+  "KnockbackScale": 0.5,
+  "ApplySeparation": true,
+  "SeparationDistance": 1.25,
+  "SeparationMode": "Push",
+  "SeparationPushSafeDistanceMultiplier": 0.8,
+  "SeparationPushSteeringStrength": 0.8,
+  "SeparationPushDistanceWeightDefault": 1,
+  "SeparationPushDistanceWeightTarget": 8,
+  "SeparationPushDistanceWeightAttacker": 8,
+  "SeparationPushSpeedScale": 0.5,
+  "MotionControllerList": [
+    {
+      "Type": "Walk",
+      "MaxWalkSpeed": 7,
+      "Gravity": 10,
+      "RunThreshold": 0.6,
+      "MaxFallSpeed": 15,
+      "MaxRotationSpeed": 360,
+      "Acceleration": 10,
+      "AscentAnimationType": "Walk",
+      "JumpHeight": 0,
+      "MaxClimbHeight": 0.5
+    }
+  ],
+  "MaxHealth": {
+    "Compute": "MaxHealth"
+  },
+  "IsMemory": {
+    "Compute": "IsMemory"
+  },
+  "MemoriesCategory": {
+    "Compute": "MemoriesCategory"
+  },
+  "MemoriesNameOverride": {
+    "Compute": "MemoriesNameOverride"
+  },
+  "NameTranslationKey": {
+    "Compute": "NameTranslationKey"
+  },
+  "Instructions": [
+    {
+      "$Comment": "Initialize once per load. Role flags are not saved, so this runs again after each reload",
+      "Sensor": {
+        "Type": "Flag",
+        "Name": "Initialized",
+        "Set": false
+      },
+      "Instructions": [
+        {
+          "$Comment": "Start the Scold_Ready cooldown. TimerRestart right after TimerStart picks from RestartValueRange, so both ranges use ScoldCooldown",
+          "Continue": true,
+          "Actions": [
+            {
+              "Type": "SetFlag",
+              "Name": "Initialized",
+              "SetTo": true
+            },
+            {
+              "Type": "TimerStart",
+              "Name": "Scold_Ready",
+              "StartValueRange": {
+                "Compute": "ScoldCooldown"
+              },
+              "RestartValueRange": {
+                "Compute": "ScoldCooldown"
+              }
+            },
+            {
+              "Type": "TimerRestart",
+              "Name": "Scold_Ready"
+            }
+          ]
+        },
+        {
+          "$Comment": "Close a gateway portal left open by an exit that a server stop or chunk unload interrupted. The interaction hosts are not saved, so the closing step can be lost",
+          "Sensor": {
+            "Type": "EterniaGameFlag",
+            "Flag": {
+              "Compute": "GatewayRepairedFlag"
+            }
+          },
+          "Instructions": [
+            {
+              "Continue": true,
+              "Sensor": {
+                "Type": "Block",
+                "Range": {
+                  "Compute": "WorkRange"
+                },
+                "MaxHeight": {
+                  "Compute": "WorkHeight"
+                },
+                "Blocks": {
+                  "Compute": "ExitGatewayBlockSet"
+                }
+              },
+              "Actions": [
+                {
+                  "$Comment": "This only changes a gateway that is still in its ScientistPortal state",
+                  "Type": "SpawnInteraction",
+                  "Interaction": "Root_NPC_Goblin_Scientist_Exit_Portal_Close",
+                  "PositionSource": "Sensor",
+                  "Ttl": 5
+                }
+              ]
+            },
+            {
+              "$Comment": "Once the lab is finished, stay for a visit at VisitChance, or despawn at once so she does not replay the exit on every spawn. While a device is still broken she stays and works",
+              "Sensor": {
+                "Type": "Not",
+                "Sensor": {
+                  "Type": "Block",
+                  "Range": {
+                    "Compute": "WorkRange"
+                  },
+                  "MaxHeight": {
+                    "Compute": "WorkHeight"
+                  },
+                  "Blocks": {
+                    "Compute": "BrokenRepairablesBlockSet"
+                  }
+                }
+              },
+              "Actions": [
+                {
+                  "Type": "Random",
+                  "Actions": [
+                    {
+                      "Action": {
+                        "Type": "SetFlag",
+                        "Enabled": {
+                          "Compute": "VisitChance > 0"
+                        },
+                        "Name": "Visiting"
+                      },
+                      "Weight": {
+                        "Compute": "VisitChance"
+                      }
+                    },
+                    {
+                      "Action": {
+                        "Type": "Despawn",
+                        "Enabled": {
+                          "Compute": "VisitChance < 100"
+                        }
+                      },
+                      "Weight": {
+                        "Compute": "100 - VisitChance"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "$Comment": "Choose the next idle activity",
+      "Sensor": {
+        "Type": "State",
+        "State": "Idle"
+      },
+      "Instructions": [
+        {
+          "$Comment": "Leave through the gateway once it is repaired and no broken device is left, unless she is visiting. Until then she keeps working",
+          "Sensor": {
+            "Type": "And",
+            "Sensors": [
+              {
+                "Type": "EterniaGameFlag",
+                "Flag": {
+                  "Compute": "GatewayRepairedFlag"
+                }
+              },
+              {
+                "Type": "Flag",
+                "Name": "Visiting",
+                "Set": false
+              },
+              {
+                "Type": "Not",
+                "Sensor": {
+                  "Type": "Block",
+                  "Range": {
+                    "Compute": "WorkRange"
+                  },
+                  "MaxHeight": {
+                    "Compute": "WorkHeight"
+                  },
+                  "Blocks": {
+                    "Compute": "BrokenRepairablesBlockSet"
+                  }
+                }
+              }
+            ]
+          },
+          "Actions": [
+            {
+              "Type": "State",
+              "State": "Completed.Approach"
+            }
+          ]
+        },
+        {
+          "$Comment": "Choose one weighted idle activity",
+          "Type": "Random",
+          "Name": "Scientist_Idle",
+          "Instructions": [
+            {
+              "Enabled": {
+                "Compute": "WeightWork > 0"
+              },
+              "Weight": {
+                "Compute": "WeightWork"
+              },
+              "Instructions": [
+                {
+                  "$Comment": "Enter RepairDevice when a broken device is found",
+                  "Sensor": {
+                    "Type": "Block",
+                    "Range": {
+                      "Compute": "WorkRange"
+                    },
+                    "MaxHeight": {
+                      "Compute": "WorkHeight"
+                    },
+                    "Blocks": {
+                      "Compute": "BrokenRepairablesBlockSet"
+                    },
+                    "Random": true
+                  },
+                  "Actions": [
+                    {
+                      "Type": "State",
+                      "State": "LabAction.RepairDevice"
+                    }
+                  ]
+                },
+                {
+                  "$Comment": "Wander slowly when there is no work, for example during a visit, then look again",
+                  "BodyMotion": {
+                    "Type": "WanderInCircle",
+                    "Radius": {
+                      "Compute": "IdleWanderRadius"
+                    },
+                    "UseSphere": false,
+                    "RelativeSpeed": 0.2
+                  },
+                  "ActionsBlocking": true,
+                  "Actions": [
+                    {
+                      "Type": "Timeout",
+                      "Delay": {
+                        "Compute": "IdleWanderDuration"
+                      }
+                    },
+                    {
+                      "Type": "ResetInstructions",
+                      "Instructions": [
+                        "Scientist_Idle"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "$Comment": "Stop before playing a flavor animation",
+              "Enabled": {
+                "Compute": "WeightFlavor > 0"
+              },
+              "Weight": {
+                "Compute": "WeightFlavor"
+              },
+              "BodyMotion": {
+                "Type": "Nothing"
+              },
+              "ActionsBlocking": true,
+              "Actions": [
+                {
+                  "Type": "Timeout",
+                  "Delay": {
+                    "Compute": "FlavorDelay"
+                  }
+                },
+                {
+                  "Type": "Random",
+                  "Actions": [
+                    {
+                      "Weight": 3,
+                      "Action": {
+                        "Type": "PlayAnimation",
+                        "Slot": "Status",
+                        "Animation": "FixGlasses"
+                      }
+                    },
+                    {
+                      "Weight": 3,
+                      "Action": {
+                        "Type": "PlayAnimation",
+                        "Slot": "Status",
+                        "Animation": "WipeSweat"
+                      }
+                    },
+                    {
+                      "Weight": 2,
+                      "Action": {
+                        "Type": "PlayAnimation",
+                        "Slot": "Status",
+                        "Animation": "Tired"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "Type": "Timeout",
+                  "Delay": {
+                    "Compute": "FlavorDuration"
+                  }
+                },
+                {
+                  "Type": "PlayAnimation",
+                  "Slot": "Status"
+                },
+                {
+                  "Type": "ResetInstructions",
+                  "Instructions": [
+                    "Scientist_Idle"
+                  ]
+                }
+              ]
+            },
+            {
+              "$Comment": "Enter YellCircle",
+              "Enabled": {
+                "Compute": "WeightYell > 0"
+              },
+              "Weight": {
+                "Compute": "WeightYell"
+              },
+              "Actions": [
+                {
+                  "Type": "State",
+                  "State": "IdleYell.Circle"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "$Comment": "Group interruptible lab work states",
+      "Name": "LabAction",
+      "Sensor": {
+        "Type": "State",
+        "State": "LabAction"
+      },
+      "Instructions": [
+        {
+          "$Comment": "Enter Scold when a misbehavior beacon is received after cooldown",
+          "Continue": true,
+          "Sensor": {
+            "Type": "And",
+            "Sensors": [
+              {
+                "Type": "Not",
+                "Sensor": {
+                  "Type": "State",
+                  "State": ".Scold"
+                }
+              },
+              {
+                "Type": "Timer",
+                "Name": "Scold_Ready",
+                "State": "Stopped"
+              },
+              {
+                "Type": "Beacon",
+                "Message": "GoblinLab_Worker_Misbehaving",
+                "Range": {
+                  "Compute": "MisbehaveHearRange"
+                },
+                "TargetSlot": "LabWorkerTarget",
+                "ConsumeMessage": true
+              }
+            ]
+          },
+          "Actions": [
+            {
+              "$Comment": "Substate changes skip StateTransitions, so clear the repair animation here",
+              "Type": "PlayAnimation",
+              "Slot": "Status"
+            },
+            {
+              "Type": "State",
+              "State": ".Scold"
+            }
+          ]
+        },
+        {
+          "$Comment": "Walk to one broken device and hammer at it until it is repaired or Device_Attempt expires",
+          "Sensor": {
+            "Type": "State",
+            "State": ".RepairDevice"
+          },
+          "Instructions": [
+            {
+              "$Comment": "Store one random broken device as WorkTarget",
+              "Continue": true,
+              "Sensor": {
+                "Type": "Block",
+                "Range": {
+                  "Compute": "WorkRange"
+                },
+                "MaxHeight": {
+                  "Compute": "WorkHeight"
+                },
+                "Blocks": {
+                  "Compute": "BrokenRepairablesBlockSet"
+                },
+                "Random": true,
+                "Once": true
+              },
+              "Actions": [
+                {
+                  "Type": "StorePosition",
+                  "Slot": "WorkTarget"
+                }
+              ]
+            },
+            {
+              "$Comment": "Look above the stored device",
+              "Continue": true,
+              "Sensor": {
+                "Type": "AdjustPosition",
+                "Offset": [
+                  0,
+                  1,
+                  0
+                ],
+                "Sensor": {
+                  "Type": "ReadPosition",
+                  "Range": {
+                    "Compute": "WorkRange"
+                  },
+                  "Slot": "WorkTarget"
+                }
+              },
+              "HeadMotion": {
+                "Type": "Watch",
+                "RelativeTurnSpeed": 0.5
+              }
+            },
+            {
+              "$Comment": "When within repair range, play animations, sounds, VFX, etc.",
+              "Sensor": {
+                "Type": "ReadPosition",
+                "Range": {
+                  "Compute": "RepairRange"
+                },
+                "Slot": "WorkTarget"
+              },
+              "Instructions": [
+                {
+                  "$Comment": "Reset Device_Attempt when repair range is reached",
+                  "Continue": true,
+                  "Sensor": {
+                    "Type": "Any",
+                    "Once": true
+                  },
+                  "Actions": [
+                    {
+                      "Type": "TimerStart",
+                      "Name": "Device_Attempt",
+                      "StartValueRange": {
+                        "Compute": "DeviceAttemptDuration"
+                      },
+                      "RestartValueRange": {
+                        "Compute": "DeviceAttemptDuration"
+                      }
+                    },
+                    {
+                      "Type": "TimerRestart",
+                      "Name": "Device_Attempt"
+                    },
+                    {
+                      "Type": "PlayAnimation",
+                      "Slot": "Status",
+                      "Animation": "RepairDevice"
+                    }
+                  ]
+                },
+                {
+                  "$Comment": "Enter Celebrate when WorkTarget leaves the broken block set",
+                  "Sensor": {
+                    "Type": "Not",
+                    "Sensor": {
+                      "Type": "BlockType",
+                      "BlockSet": {
+                        "Compute": "BrokenRepairablesBlockSet"
+                      },
+                      "Sensor": {
+                        "Type": "ReadPosition",
+                        "Range": {
+                          "Compute": "WorkRange"
+                        },
+                        "Slot": "WorkTarget"
+                      }
+                    }
+                  },
+                  "Actions": [
+                    {
+                      "Type": "State",
+                      "State": "Celebrate"
+                    }
+                  ]
+                },
+                {
+                  "$Comment": "Play Angry and return to Idle when Device_Attempt expires",
+                  "Sensor": {
+                    "Type": "Timer",
+                    "Name": "Device_Attempt",
+                    "State": "Stopped"
+                  },
+                  "BodyMotion": {
+                    "Type": "Nothing"
+                  },
+                  "ActionsBlocking": true,
+                  "Actions": [
+                    {
+                      "Type": "PlayAnimation",
+                      "Slot": "Status",
+                      "Animation": "Angry"
+                    },
+                    {
+                      "Type": "Timeout",
+                      "Delay": {
+                        "Compute": "FrustrationDuration"
+                      }
+                    },
+                    {
+                      "Type": "State",
+                      "State": "Idle"
+                    }
+                  ]
+                },
+                {
+                  "$Comment": "Play hammer sounds at WorkTarget and spawn particles on the left hand",
+                  "BodyMotion": {
+                    "Type": "Nothing"
+                  },
+                  "ActionsBlocking": true,
+                  "Actions": [
+                    {
+                      "Type": "Timeout",
+                      "Delay": {
+                        "Compute": "RepairHitInterval"
+                      }
+                    },
+                    {
+                      "Type": "PlaySound",
+                      "SoundEventId": "SFX_Goblin_Lab_Hammering"
+                    },
+                    {
+                      "Type": "SpawnParticles",
+                      "ParticleSystem": "Block_Hit_Metal",
+                      "TargetNodeName": "L-Hand"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "$Comment": "Seek WorkTarget and enter Blocked on timeout",
+              "Sensor": {
+                "Type": "AdjustPosition",
+                "Offset": [
+                  0,
+                  -0.5,
+                  0
+                ],
+                "Sensor": {
+                  "Type": "ReadPosition",
+                  "Range": {
+                    "Compute": "WorkRange"
+                  },
+                  "Slot": "WorkTarget"
+                }
+              },
+              "BodyMotion": {
+                "Type": "Seek",
+                "RelativeSpeed": {
+                  "Compute": "WalkRelativeSpeed"
+                },
+                "SlowDownDistance": {
+                  "Compute": "RepairRange + 1"
+                },
+                "StopDistance": {
+                  "Compute": "RepairRange * 0.75"
+                }
+              },
+              "ActionsBlocking": true,
+              "Actions": [
+                {
+                  "Type": "Timeout",
+                  "Delay": {
+                    "Compute": "ApproachGiveUp"
+                  }
+                },
+                {
+                  "Type": "State",
+                  "State": ".Blocked"
+                }
+              ]
+            },
+            {
+              "$Comment": "Return to Idle if WorkTarget is out of reach",
+              "Actions": [
+                {
+                  "Type": "State",
+                  "State": "Idle"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "$Comment": "Approach a worker and reset the scold cooldown on exit",
+          "Sensor": {
+            "Type": "State",
+            "State": ".Scold"
+          },
+          "Instructions": [
+            {
+              "$Comment": "Watch the scold target",
+              "Continue": true,
+              "Sensor": {
+                "Type": "Target",
+                "TargetSlot": "LabWorkerTarget",
+                "Range": {
+                  "Compute": "ScoldApproachRange"
+                }
+              },
+              "HeadMotion": {
+                "Type": "Watch",
+                "RelativeTurnSpeed": 0.7
+              }
+            },
+            {
+              "$Comment": "Notify nearby workers play DirectWorkers and reset Scold_Ready",
+              "Sensor": {
+                "Type": "Target",
+                "TargetSlot": "LabWorkerTarget",
+                "Range": {
+                  "Compute": "ScoldReachRange"
+                }
+              },
+              "BodyMotion": {
+                "Type": "Nothing"
+              },
+              "ActionsBlocking": true,
+              "Actions": [
+                {
+                  "Type": "Beacon",
+                  "ExpirationTime": 4,
+                  "Message": "GoblinLab_Scold_Worker",
+                  "Range": {
+                    "Compute": "ScoldBeaconRange"
+                  },
+                  "TargetGroups": {
+                    "Compute": "WorkerGroups"
+                  }
+                },
+                {
+                  "Type": "SpawnParticles",
+                  "ParticleSystem": "Angry",
+                  "TargetNodeName": "Head",
+                  "Offset": [
+                    0,
+                    0.3,
+                    0
+                  ]
+                },
+                {
+                  "Type": "PlayAnimation",
+                  "Slot": "Status",
+                  "Animation": "DirectWorkers"
+                },
+                {
+                  "Type": "Timeout",
+                  "Delay": {
+                    "Compute": "ScoldDuration"
+                  }
+                },
+                {
+                  "Type": "TimerRestart",
+                  "Name": "Scold_Ready"
+                },
+                {
+                  "Type": "State",
+                  "State": "Idle"
+                }
+              ]
+            },
+            {
+              "$Comment": "Seek the worker and reset Scold_Ready on timeout",
+              "Sensor": {
+                "Type": "Target",
+                "TargetSlot": "LabWorkerTarget",
+                "Range": {
+                  "Compute": "ScoldApproachRange"
+                }
+              },
+              "BodyMotion": {
+                "Type": "Seek",
+                "SlowDownDistance": {
+                  "Compute": "ScoldReachRange + 1"
+                },
+                "StopDistance": {
+                  "Compute": "ScoldReachRange * 0.75"
+                },
+                "RelativeSpeed": {
+                  "Compute": "ScoldRelativeSpeed"
+                }
+              },
+              "ActionsBlocking": true,
+              "Actions": [
+                {
+                  "Type": "Timeout",
+                  "Delay": {
+                    "Compute": "ApproachGiveUp"
+                  }
+                },
+                {
+                  "Type": "TimerRestart",
+                  "Name": "Scold_Ready"
+                },
+                {
+                  "Type": "State",
+                  "State": "Idle"
+                }
+              ]
+            },
+            {
+              "$Comment": "Reset Scold_Ready and return to Idle if the worker is gone",
+              "Actions": [
+                {
+                  "Type": "TimerRestart",
+                  "Name": "Scold_Ready"
+                },
+                {
+                  "Type": "State",
+                  "State": "Idle"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "$Comment": "Handle work that is detected but unreachable",
+          "Sensor": {
+            "Type": "State",
+            "State": ".Blocked"
+          },
+          "Instructions": [
+            {
+              "$Comment": "Clear the status animation when entering Blocked",
+              "Continue": true,
+              "Sensor": {
+                "Type": "Any",
+                "Once": true
+              },
+              "Actions": [
+                {
+                  "Type": "PlayAnimation",
+                  "Slot": "Status"
+                }
+              ]
+            },
+            {
+              "Type": "Random",
+              "Name": "Scientist_Blocked",
+              "Instructions": [
+                {
+                  "$Comment": "Stop before playing a blocked flavor animation",
+                  "Enabled": {
+                    "Compute": "BlockedFlavorWeight > 0"
+                  },
+                  "Weight": {
+                    "Compute": "BlockedFlavorWeight"
+                  },
+                  "BodyMotion": {
+                    "Type": "Nothing"
+                  },
+                  "ActionsBlocking": true,
+                  "Actions": [
+                    {
+                      "Type": "Random",
+                      "Actions": [
+                        {
+                          "Weight": 4,
+                          "Action": {
+                            "Type": "PlayAnimation",
+                            "Slot": "Status",
+                            "Animation": "KickGround"
+                          }
+                        },
+                        {
+                          "Weight": 2,
+                          "Action": {
+                            "Type": "PlayAnimation",
+                            "Slot": "Status",
+                            "Animation": "WipeSweat"
+                          }
+                        },
+                        {
+                          "Weight": 2,
+                          "Action": {
+                            "Type": "PlayAnimation",
+                            "Slot": "Status",
+                            "Animation": "Tired"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "Type": "Timeout",
+                      "Delay": {
+                        "Compute": "BlockedDuration"
+                      }
+                    },
+                    {
+                      "Type": "State",
+                      "State": "Idle"
+                    }
+                  ]
+                },
+                {
+                  "$Comment": "Enter YellCircle for the blocked complaint",
+                  "Enabled": {
+                    "Compute": "BlockedComplainWeight > 0"
+                  },
+                  "Weight": {
+                    "Compute": "BlockedComplainWeight"
+                  },
+                  "Actions": [
+                    {
+                      "Type": "State",
+                      "State": "IdleYell.Circle"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "$Comment": "Group the idle yell flavor phases",
+      "Name": "IdleYell",
+      "Sensor": {
+        "Type": "State",
+        "State": "IdleYell"
+      },
+      "Instructions": [
+        {
+          "$Comment": "Circle and show angry particles before the idle yell",
+          "Sensor": {
+            "Type": "State",
+            "State": ".Circle"
+          },
+          "BodyMotion": {
+            "Type": "WanderInCircle",
+            "Radius": 5,
+            "UseSphere": false,
+            "RelativeSpeed": 0.35
+          },
+          "ActionsBlocking": true,
+          "Actions": [
+            {
+              "Type": "SpawnParticles",
+              "ParticleSystem": "Angry",
+              "TargetNodeName": "Head",
+              "Offset": [
+                0,
+                0.3,
+                0
+              ]
+            },
+            {
+              "Type": "Timeout",
+              "Delay": {
+                "Compute": "CircleDuration"
+              }
+            },
+            {
+              "Type": "State",
+              "State": ".Angry"
+            }
+          ]
+        },
+        {
+          "$Comment": "Play the angry idle response then return to Idle",
+          "Sensor": {
+            "Type": "State",
+            "State": ".Angry"
+          },
+          "BodyMotion": {
+            "Type": "Nothing"
+          },
+          "ActionsBlocking": true,
+          "Actions": [
+            {
+              "Type": "PlayAnimation",
+              "Slot": "Status",
+              "Animation": "Angry"
+            },
+            {
+              "Type": "SpawnParticles",
+              "ParticleSystem": "Angry",
+              "TargetNodeName": "Head",
+              "Offset": [
+                0,
+                0.3,
+                0
+              ]
+            },
+            {
+              "Type": "Timeout",
+              "Delay": {
+                "Compute": "YellDuration"
+              }
+            },
+            {
+              "Type": "PlayAnimation",
+              "Slot": "Status"
+            },
+            {
+              "Type": "State",
+              "State": "Idle"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "$Comment": "Play the success sound and dance then return to Idle",
+      "Sensor": {
+        "Type": "State",
+        "State": "Celebrate"
+      },
+      "BodyMotion": {
+        "Type": "Nothing"
+      },
+      "ActionsBlocking": true,
+      "Actions": [
+        {
+          "Type": "PlaySound",
+          "SoundEventId": "SFX_Goblin_Makinomagistra_VO_Success"
+        },
+        {
+          "Type": "PlayAnimation",
+          "Slot": "Status",
+          "Animation": "DanceHop"
+        },
+        {
+          "Type": "Timeout",
+          "Delay": {
+            "Compute": "CelebrateDuration"
+          }
+        },
+        {
+          "Type": "State",
+          "State": "Idle"
+        }
+      ]
+    },
+    {
+      "$Comment": "Walk to the repaired gateway, hammer at it to open its portal, dance, walk into the portal, dance at the player and vanish",
+      "Sensor": {
+        "Type": "State",
+        "State": "Completed"
+      },
+      "Instructions": [
+        {
+          "$Comment": "Walk to the front of the gateway",
+          "Sensor": {
+            "Type": "State",
+            "State": ".Approach"
+          },
+          "Instructions": [
+            {
+              "$Comment": "Start the last repair when she stands in front of the gateway",
+              "Sensor": {
+                "Type": "Block",
+                "Range": {
+                  "Compute": "RepairRange"
+                },
+                "MaxHeight": {
+                  "Compute": "WorkHeight"
+                },
+                "Blocks": {
+                  "Compute": "ExitGatewayBlockSet"
+                }
+              },
+              "Actions": [
+                {
+                  "Type": "State",
+                  "State": ".Repair"
+                }
+              ]
+            },
+            {
+              "$Comment": "Seek the gateway. On timeout, do the exit where she stands instead of complaining",
+              "Sensor": {
+                "Type": "Block",
+                "Range": {
+                  "Compute": "WorkRange"
+                },
+                "MaxHeight": {
+                  "Compute": "WorkHeight"
+                },
+                "Blocks": {
+                  "Compute": "ExitGatewayBlockSet"
+                }
+              },
+              "BodyMotion": {
+                "Type": "Seek",
+                "SlowDownDistance": {
+                  "Compute": "RepairRange + 1"
+                },
+                "StopDistance": {
+                  "Compute": "RepairRange * 0.75"
+                },
+                "AbortDistance": 64,
+                "RelativeSpeed": {
+                  "Compute": "WalkRelativeSpeed"
+                }
+              },
+              "HeadMotion": {
+                "Type": "Watch",
+                "RelativeTurnSpeed": 0.5
+              },
+              "ActionsBlocking": true,
+              "Actions": [
+                {
+                  "Type": "Timeout",
+                  "Delay": {
+                    "Compute": "ApproachGiveUp"
+                  }
+                },
+                {
+                  "Type": "State",
+                  "State": ".Repair"
+                }
+              ]
+            },
+            {
+              "$Comment": "Wait and return to Idle if no repaired gateway is in range",
+              "BodyMotion": {
+                "Type": "Nothing"
+              },
+              "ActionsBlocking": true,
+              "Actions": [
+                {
+                  "Type": "Timeout",
+                  "Delay": {
+                    "Compute": "IdleWanderDuration"
+                  }
+                },
+                {
+                  "Type": "State",
+                  "State": "Idle"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "$Comment": "Hammer at the gateway, then open its portal",
+          "Sensor": {
+            "Type": "State",
+            "State": ".Repair"
+          },
+          "Instructions": [
+            {
+              "$Comment": "Play hammer sounds on it and spawn particles on the left hand",
+              "Continue": true,
+              "ActionsBlocking": true,
+              "Actions": [
+                {
+                  "Type": "Timeout",
+                  "Delay": {
+                    "Compute": "RepairHitInterval"
+                  }
+                },
+                {
+                  "Type": "PlaySound",
+                  "SoundEventId": "SFX_Goblin_Lab_Hammering"
+                },
+                {
+                  "Type": "SpawnParticles",
+                  "ParticleSystem": "Block_Hit_Metal",
+                  "TargetNodeName": "L-Hand"
+                }
+              ]
+            },
+            {
+              "$Comment": "Repair the gateway",
+              "Sensor": {
+                "Type": "Block",
+                "Range": {
+                  "Compute": "WorkRange"
+                },
+                "MaxHeight": {
+                  "Compute": "WorkHeight"
+                },
+                "Blocks": {
+                  "Compute": "ExitGatewayBlockSet"
+                }
+              },
+              "BodyMotion": {
+                "Type": "Nothing"
+              },
+              "HeadMotion": {
+                "Type": "Watch",
+                "RelativeTurnSpeed": 0.5
+              },
+              "ActionsBlocking": true,
+              "Actions": [
+                {
+                  "Type": "PlayAnimation",
+                  "Slot": "Status",
+                  "Animation": "RepairDevice"
+                },
+                {
+                  "Type": "Timeout",
+                  "Delay": [
+                    2,
+                    2
+                  ]
+                },
+                {
+                  "$Comment": "Substate changes skip StateTransitions, so clear the repair animation here",
+                  "Type": "PlayAnimation",
+                  "Slot": "Status"
+                },
+                {
+                  "$Comment": "The interaction runs on its own host at the gateway, so the portal opens on the block. It closes the portal after a 20 second safety delay if she never reaches Vanish, so Ttl must be longer than that",
+                  "Type": "SpawnInteraction",
+                  "Interaction": "Root_NPC_Goblin_Scientist_Exit_Portal",
+                  "PositionSource": "Sensor",
+                  "Ttl": 25
+                },
+                {
+                  "Type": "State",
+                  "State": ".Celebrate"
+                }
+              ]
+            },
+            {
+              "$Comment": "Say goodbye where she stands if the gateway is gone",
+              "Actions": [
+                {
+                  "Type": "State",
+                  "State": ".Farewell"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "$Comment": "Look at the open portal, play the success sound and dance",
+          "Sensor": {
+            "Type": "State",
+            "State": ".Celebrate"
+          },
+          "Instructions": [
+            {
+              "$Comment": "Look at the portal during the celebration",
+              "Continue": true,
+              "Sensor": {
+                "Type": "Block",
+                "Range": {
+                  "Compute": "WorkRange"
+                },
+                "MaxHeight": {
+                  "Compute": "WorkHeight"
+                },
+                "Blocks": {
+                  "Compute": "ExitGatewayBlockSet"
+                }
+              },
+              "HeadMotion": {
+                "Type": "Watch",
+                "RelativeTurnSpeed": 0.5
+              }
+            },
+            {
+              "BodyMotion": {
+                "Type": "Nothing"
+              },
+              "ActionsBlocking": true,
+              "Actions": [
+                {
+                  "Type": "PlaySound",
+                  "SoundEventId": "SFX_Goblin_Makinomagistra_VO_Success"
+                },
+                {
+                  "Type": "PlayAnimation",
+                  "Slot": "Status",
+                  "Animation": "DanceHop"
+                },
+                {
+                  "Type": "Timeout",
+                  "Delay": [
+                    3,
+                    3
+                  ]
+                },
+                {
+                  "$Comment": "Substate changes skip StateTransitions, so clear the dance here",
+                  "Type": "PlayAnimation",
+                  "Slot": "Status"
+                },
+                {
+                  "Type": "State",
+                  "State": ".Enter"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "$Comment": "Walk slowly into the portal",
+          "Sensor": {
+            "Type": "State",
+            "State": ".Enter"
+          },
+          "Instructions": [
+            {
+              "$Comment": "Say goodbye when she reaches the gateway centre",
+              "Sensor": {
+                "Type": "Block",
+                "Range": 0.5,
+                "MaxHeight": {
+                  "Compute": "WorkHeight"
+                },
+                "Blocks": {
+                  "Compute": "ExitGatewayBlockSet"
+                }
+              },
+              "Actions": [
+                {
+                  "Type": "State",
+                  "State": ".Farewell"
+                }
+              ]
+            },
+            {
+              "$Comment": "Walk to the gateway centre and say goodbye where she stands on timeout",
+              "Sensor": {
+                "Type": "Block",
+                "Range": {
+                  "Compute": "WorkRange"
+                },
+                "MaxHeight": {
+                  "Compute": "WorkHeight"
+                },
+                "Blocks": {
+                  "Compute": "ExitGatewayBlockSet"
+                }
+              },
+              "BodyMotion": {
+                "Type": "Seek",
+                "SlowDownDistance": 1,
+                "StopDistance": 0.25,
+                "RelativeSpeed": 0.3
+              },
+              "ActionsBlocking": true,
+              "Actions": [
+                {
+                  "Type": "Timeout",
+                  "Delay": [
+                    4,
+                    4
+                  ]
+                },
+                {
+                  "Type": "State",
+                  "State": ".Farewell"
+                }
+              ]
+            },
+            {
+              "$Comment": "Say goodbye where she stands if the gateway is gone",
+              "Actions": [
+                {
+                  "Type": "State",
+                  "State": ".Farewell"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "$Comment": "Turn to the nearest player inside the portal and dance",
+          "Sensor": {
+            "Type": "State",
+            "State": ".Farewell"
+          },
+          "Instructions": [
+            {
+              "$Comment": "Face the nearest player. With no player in range she dances facing the way she walked in",
+              "Continue": true,
+              "Sensor": {
+                "Type": "Player",
+                "Range": 16
+              },
+              "HeadMotion": {
+                "Type": "Watch"
+              },
+              "BodyMotion": {
+                "Type": "MatchLook"
+              }
+            },
+            {
+              "ActionsBlocking": true,
+              "Actions": [
+                {
+                  "$Comment": "Let her finish turning before she dances",
+                  "Type": "Timeout",
+                  "Delay": [
+                    0.75,
+                    0.75
+                  ]
+                },
+                {
+                  "Type": "PlaySound",
+                  "SoundEventId": "SFX_Goblin_Makinomagistra_VO_Success"
+                },
+                {
+                  "Type": "PlayAnimation",
+                  "Slot": "Status",
+                  "Animation": "DanceHop"
+                },
+                {
+                  "Type": "Timeout",
+                  "Delay": [
+                    2.5,
+                    2.5
+                  ]
+                },
+                {
+                  "Type": "State",
+                  "State": ".Vanish"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "$Comment": "Close the portal behind her and vanish. DespawnAnimationTime is 0, so she vanishes without the Goblin despawn animation",
+          "Sensor": {
+            "Type": "State",
+            "State": ".Vanish"
+          },
+          "Instructions": [
+            {
+              "$Comment": "Flash where she vanishes. The effect is detached, so it keeps playing after she despawns",
+              "Continue": true,
+              "Sensor": {
+                "Type": "Any",
+                "Once": true
+              },
+              "Actions": [
+                {
+                  "Type": "SpawnParticles",
+                  "ParticleSystem": "Portal_Going_Through_Blue",
+                  "IsDetachedFromModel": true,
+                  "Offset": [
+                    0,
+                    0.9,
+                    0
+                  ]
+                }
+              ]
+            },
+            {
+              "Sensor": {
+                "Type": "Block",
+                "Range": {
+                  "Compute": "WorkRange"
+                },
+                "MaxHeight": {
+                  "Compute": "WorkHeight"
+                },
+                "Blocks": {
+                  "Compute": "ExitGatewayBlockSet"
+                }
+              },
+              "ActionsBlocking": true,
+              "Actions": [
+                {
+                  "$Comment": "The close interaction waits 1 second on its own host, so the portal closes just after she vanishes. Ttl must be longer than that wait",
+                  "Type": "SpawnInteraction",
+                  "Interaction": "Root_NPC_Goblin_Scientist_Exit_Portal_Close",
+                  "PositionSource": "Sensor",
+                  "Ttl": 5
+                },
+                {
+                  "Type": "Despawn"
+                }
+              ]
+            },
+            {
+              "$Comment": "Vanish if the gateway is gone",
+              "Actions": [
+                {
+                  "Type": "Despawn"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "$Comment": "Start at Approach if Completed is entered without a substate",
+          "Actions": [
+            {
+              "Type": "State",
+              "State": ".Approach"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "StateTransitions": [
+    {
+      "$Comment": "Release the worker target, clear the animation and reset block searches when leaving work",
+      "States": [
+        {
+          "From": [
+            "LabAction"
+          ],
+          "To": []
+        }
+      ],
+      "Actions": [
+        {
+          "Type": "ReleaseTarget",
+          "TargetSlot": "LabWorkerTarget"
+        },
+        {
+          "Type": "PlayAnimation",
+          "Slot": "Status"
+        },
+        {
+          "Type": "ResetBlockSensors",
+          "BlockSets": []
+        }
+      ]
+    },
+    {
+      "$Comment": "Clear the status animation when returning to Idle after celebrating",
+      "States": [
+        {
+          "From": [
+            "Celebrate"
+          ],
+          "To": [
+            "Idle"
+          ]
+        }
+      ],
+      "Actions": [
+        {
+          "Type": "PlayAnimation",
+          "Slot": "Status"
+        }
+      ]
+    }
+  ],
+  "Parameters": {
+    "Appearance": {
+      "Value": "Goblin_Scientist",
+      "Description": "The model used by the NPC."
+    },
+    "DropList": {
+      "Value": "Empty",
+      "Description": "The items dropped by the NPC."
+    },
+    "AttitudeGroup": {
+      "Value": "Goblin",
+      "Description": "The attitude group used by the NPC."
+    },
+    "MaxHealth": {
+      "Value": 100,
+      "Description": "The maximum health of the NPC."
+    },
+    "BrokenRepairablesBlockSet": {
+      "Value": "GoblinLab_Broken_Repairables",
+      "Description": "The block set for lab devices that still need repairing."
+    },
+    "ExitGatewayBlockSet": {
+      "Value": "GoblinLab_Ancient_Gateway_Repaired",
+      "Description": "The block set for the repaired Ancient Gateway she leaves through."
+    },
+    "GatewayRepairedFlag": {
+      "Value": "goblin_lab_gate",
+      "Description": "The game flag raised when the Ancient Gateway is repaired."
+    },
+    "VisitChance": {
+      "Value": 20,
+      "Description": "The percentage chance that she stays for a visit when she spawns after the gateway is repaired. Otherwise she despawns at once. A visiting Scientist never leaves through the gateway. Keep it between 0 and 100."
+    },
+    "WorkRange": {
+      "Value": 32,
+      "Description": "How far she looks for work she can walk to."
+    },
+    "WorkHeight": {
+      "Value": 2,
+      "Description": "The vertical range for work she can walk to. All reachable-work searches use this value, so target selection stays consistent."
+    },
+    "WalkRelativeSpeed": {
+      "Value": 0.45,
+      "Description": "Her relative speed when she walks to a device or to the gateway."
+    },
+    "RepairRange": {
+      "Value": 2,
+      "Description": "How close she has to stand to work on a device or on the gateway before she leaves."
+    },
+    "RepairHitInterval": {
+      "Value": [
+        0.55,
+        0.7
+      ],
+      "Description": "The pause between hammer blows. It sets the tempo of the clang and the sparks."
+    },
+    "DeviceAttemptDuration": {
+      "Value": [
+        8,
+        12
+      ],
+      "Description": "How long a device repair runs before she gives up, in seconds."
+    },
+    "FrustrationDuration": {
+      "Value": [
+        1.5,
+        2.5
+      ],
+      "Description": "How long the grumble lasts before she goes back to work, in seconds."
+    },
+    "ApproachGiveUp": {
+      "Value": [
+        12,
+        16
+      ],
+      "Description": "How long she keeps walking toward something before giving up on reaching it, in seconds."
+    },
+    "WeightWork": {
+      "Value": 90,
+      "Description": "How often an idle beat is spent looking for work, against the flavour and pacing weights."
+    },
+    "WeightFlavor": {
+      "Value": 5,
+      "Description": "How often an idle beat is spent on a flavour animation."
+    },
+    "WeightYell": {
+      "Value": 5,
+      "Description": "How often an idle pick is spent walking a lap and yelling about the place."
+    },
+    "FlavorDelay": {
+      "Value": [
+        1,
+        2.5
+      ],
+      "Description": "How long she stands still before a flavour animation, in seconds."
+    },
+    "FlavorDuration": {
+      "Value": [
+        2,
+        3
+      ],
+      "Description": "How long a flavour animation runs, in seconds."
+    },
+    "CircleDuration": {
+      "Value": [
+        2.5,
+        4
+      ],
+      "Description": "How long the lap lasts before she stops to yell, in seconds. The motion and the effects share this value, so keep them together."
+    },
+    "YellDuration": {
+      "Value": [
+        2,
+        3
+      ],
+      "Description": "How long the yell lasts once she has stopped, in seconds."
+    },
+    "IdleWanderDuration": {
+      "Value": [
+        3,
+        6
+      ],
+      "Description": "How long she wanders before she looks for work again when there is none, in seconds. She also waits this long when the gateway is out of range."
+    },
+    "IdleWanderRadius": {
+      "Value": 6,
+      "Description": "The radius she wanders in when there is no work, for example during a visit."
+    },
+    "BlockedDuration": {
+      "Value": [
+        4,
+        6
+      ],
+      "Description": "How long she reacts to unreachable work before looking again, in seconds."
+    },
+    "BlockedFlavorWeight": {
+      "Value": 1,
+      "Description": "How often being stuck produces a flavour animation on the spot, against the pacing weight below."
+    },
+    "BlockedComplainWeight": {
+      "Value": 1,
+      "Description": "How often being stuck produces circles and grumbling instead."
+    },
+    "CelebrateDuration": {
+      "Value": [
+        2,
+        2
+      ],
+      "Description": "How long she celebrates after a device repair, in seconds."
+    },
+    "WorkerGroups": {
+      "Value": [
+        "Goblin_Lab_Scrapper"
+      ],
+      "Description": "The NPC groups that receive her scolding."
+    },
+    "MisbehaveHearRange": {
+      "Value": 16,
+      "Description": "How far she hears a worker playing up. The workers' own send range is what limits this in practice."
+    },
+    "ScoldCooldown": {
+      "Value": [
+        8,
+        14
+      ],
+      "Description": "How long she waits after a scold. Calls during this cooldown expire instead of entering a queue."
+    },
+    "ScoldDuration": {
+      "Value": [
+        2.5,
+        3.5
+      ],
+      "Description": "How long she spends telling a worker off, in seconds."
+    },
+    "ScoldApproachRange": {
+      "Value": 16,
+      "Description": "How far she will walk to reach a worker who is playing up."
+    },
+    "ScoldReachRange": {
+      "Value": 3,
+      "Description": "How close she gets before starting to tell them off."
+    },
+    "ScoldRelativeSpeed": {
+      "Value": 0.5,
+      "Description": "Her relative speed when she walks to a worker who is playing up."
+    },
+    "ScoldBeaconRange": {
+      "Value": 6,
+      "Description": "How far the scolding carries to the workers."
+    },
+    "IsMemory": {
+      "Value": true,
+      "Description": "Whether encountering the NPC records a memory."
+    },
+    "MemoriesCategory": {
+      "Value": "Goblin",
+      "Description": "The Memories category the NPC belongs to."
+    },
+    "MemoriesNameOverride": {
+      "Value": "",
+      "Description": "The memory entry the NPC records into."
+    },
+    "NameTranslationKey": {
+      "Value": "server.npcRoles.Template.name",
+      "Description": "The translation key for the NPC name."
+    }
+  }
+}

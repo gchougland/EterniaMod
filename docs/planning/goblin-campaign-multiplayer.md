@@ -166,3 +166,34 @@ joining a host who is ahead, a party breaking up mid run, a slow database, and a
 3. **Guilds** hold no goblin progress. The "join members' dungeons" permission stays a later option.
 4. **Temple cap:** 8 open temples at once for launch.
 5. **Prelude breaches:** everyone keeps meeting them to start. The personal prelude director stays a later option.
+
+## Build status (2026-12-17)
+
+Steps 1 to 6 of the build order are built. Step 7 (guild permission, prelude director) stays a later option.
+
+- **Ledger:** `goblins/GoblinProgress`, `domain/GoblinLedgerService` (namespace `goblin_ledger`), in memory through
+  `GoblinLedgers`; credits commit in order on a storage worker that drains at shutdown. Admin:
+  `/e admin goblins show|set|reset <player>` and `/e admin goblins clearserver` for the old shared steps.
+- **Lab:** the page ids `AugmentUpgrade` and `GoblinLabConsole` are registered again with `TempleUpgradePage` and
+  `TempleConsolePage`; the bench tier listener and vanilla's restore system are replaced (`TempleRestoreSystem`).
+  The generator, the temple resync and `Template_Goblin_Scientist` are asset overrides using
+  `EterniaGoblinFlagCondition`, `EterniaSetGoblinFlag` and the `EterniaGameFlag` sensor. The generator no longer starts
+  the server wide "first breach" event. Checks wait while a host's progress is still loading.
+- **Temples:** `Forgotten_Temple_Portal_Enter` runs `EterniaTempleEntry`. Copies are named `eternia-temple-<host>`,
+  keyed by that name, at most 8 open or opening; party members share the leader's (or any member's) open copy.
+- **Breaches:** the perpetual event starts with the first adventure world. Vanilla's `WildernessLocation` site search
+  is registered again as `ClaimFreeLocation`, which drops any site within 24 blocks of land in `WildLandIndex`.
+- **Key portals:** vanilla's `Portal` interaction id is registered again with `OwnedPortalEntry`: the first player
+  through owns it (normally the key user, who stands at the device; a stranger who steps in first takes it), only
+  their party follows, and their own console level adds the breach time.
+- **Boss credit:** everyone in an instance with a return point gets the kill; elsewhere the 64 block range stays.
+
+Verified: unit tests; native case `goblin-temples` (two copies with their own keys, party credit, no shared flags,
+reopened copy restores its host's generator, empty copies close and free their place, every portal asset owned, the
+repair page and site search replaced); `temple-gate`; default native smoke (the ongoing breaches start with the trials
+world); three headless players on a local server (a party sharing one temple, a player alone in another, the admin
+command). Not yet exercised: a repair, console upgrade or bench tier made by a player through the screens (every credit
+in the checks was made directly), a breach portal opened with a key, a breach site refused next to land, two party
+members entering in the same second, the ninth party at the cap, the scientist's lines, a Gobliterator kill, and the
+delayed storage and restart checks for the progress worker.
+
