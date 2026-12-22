@@ -34,6 +34,9 @@
     { "id": "eternia:pet/red_cactee", "rewardSource": "Beta Playtest", "moves": "Walks",
       "description": "A tiny red cactus that trots beside you. Stop for a while and it settles down for a nap.",
       "moods": ["Happy", "Curious", "Wiggly", "Sleepy"] },
+    { "id": "eternia:pet/black_pig", "rewardSource": "Beta Season", "moves": "Trots",
+      "description": "A little black pig with a golden heart on its forehead. It trots after you and naps when you stop.",
+      "moods": ["Happy", "Curious", "Wiggly", "Sleepy"] },
     { "id": "eternia:pet/rootling", "moves": "Floats",
       "description": "A little woodland sprout that drifts along beside you.",
       "moods": [] }

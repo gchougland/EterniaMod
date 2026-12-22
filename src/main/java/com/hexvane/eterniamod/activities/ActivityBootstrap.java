@@ -9,6 +9,7 @@ import com.hypixel.hytale.math.util.ChunkUtil;
 import com.hypixel.hytale.protocol.GameMode;
 import com.hypixel.hytale.protocol.MovementControllerType;
 import com.hypixel.hytale.protocol.MovementStates;
+import com.hypixel.hytale.builtin.instances.config.InstanceWorldConfig;
 import com.hypixel.hytale.builtin.mounts.MountedComponent;
 import com.hypixel.hytale.server.core.entity.movement.MovementStatesComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.HeadRotation;
@@ -183,7 +184,10 @@ public final class ActivityBootstrap implements AutoCloseable {
         return settings;
     }
     boolean enabled(World world){return !closed&&(settings(world).worlds.contains(world.getName())||plugin.getInfrastructure().world(world.getName()).map(w->w.role().equals("adventure")).orElse(false));}
-    private boolean killsEnabled(World world){return enabled(world)||!closed&&plugin.getRuntimeConfig().local()&&com.hexvane.eterniamod.localplayground.LocalPlayground.managedWorld(plugin,world.getName());}
+    /** A dungeon or other temporary instance. Homes, the Hub and the rest of our own worlds all have a role, so they never count. */
+    boolean dungeon(World world){var instance=InstanceWorldConfig.get(world.getWorldConfig());return instance!=null&&instance.getInstanceName()!=null&&plugin.getInfrastructure().world(world.getName()).isEmpty();}
+    /** Enemies and elites also count in dungeons. Ore and crops count only in adventure worlds. */
+    boolean killsEnabled(World world){return enabled(world)||!closed&&dungeon(world)||!closed&&plugin.getRuntimeConfig().local()&&com.hexvane.eterniamod.localplayground.LocalPlayground.managedWorld(plugin,world.getName());}
     private Long xp(World world,SeasonService.ActivityKind kind,String target){return xp(world,kind,target,ActivityXp.Creature.PEACEFUL);}
     private Long xp(World world,SeasonService.ActivityKind kind,String target,ActivityXp.Creature creature){var rules=settings(world);var configured=switch(kind){case KILL->rules.kills;case MINE->rules.mining;case HARVEST->rules.harvesting;default->Map.<String,Long>of();};return ActivityXp.of(kind,target,creature,configured,rules==settings?coinTargets.getOrDefault(kind,Set.of()):Set.of());}
     void harvested(World world,UUID actor,Vector3i position,String target,String cycle){

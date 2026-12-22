@@ -17,6 +17,9 @@ import com.hypixel.hytale.server.npc.NPCPlugin;
 import com.hypixel.hytale.server.npc.components.NPCComponent;
 import java.util.*;
 import org.joml.Vector3d;
+import com.hypixel.hytale.builtin.instances.InstancesPlugin;
+import com.hypixel.hytale.math.vector.Transform;
+import com.hypixel.hytale.server.core.universe.Universe;
 import org.joml.Vector3i;
 
 /** Checks the season activity assets, the creature lists and the fish trap against the real game in the disposable world. */
@@ -29,6 +32,11 @@ public final class NativeSeasonActivitySmoke {
 
         var world = LocalPlayground.createFlatWorld("eternia_season_smoke").join();
         world.getChunkStore().getChunkSectionReferenceAsync(0, 0, 0, GetChunkFlags.SET_TICKING).join();
+        var dungeon = InstancesPlugin.get().spawnInstance("Forgotten_Temple_Goblins", Universe.get().getDefaultWorld(), new Transform()).join();
+        var activities = ActivityBootstrap.active();
+        if (!activities.killsEnabled(dungeon)) throw new AssertionError("Enemies in a dungeon must count");
+        if (activities.enabled(dungeon)) throw new AssertionError("Ore and crops in a dungeon must not count");
+        if (activities.dungeon(world)) throw new AssertionError("An ordinary world is not a dungeon");
         var expected = new LinkedHashMap<String, Creature>();
         for (String role : List.of("Skeleton_Fighter", "Spider", "Wolf_Black", "Scarak_Defender", "Goblin_Scrapper", "Trork_Warrior", "Piranha", "Chicken_Undead", "Void_Tentacle")) expected.put(role, Creature.HOSTILE);
         for (String role : List.of("Cow", "Chicken", "Tamed_Cow", "Sparrow", "Bat", "Frog_Blue", "Salmon", "Deer_Stag", "Kweebec_Sapling", "Klops_Merchant", "Snail_Frost")) expected.put(role, Creature.PEACEFUL);

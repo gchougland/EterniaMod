@@ -11,7 +11,9 @@ import java.util.function.Consumer;
 public final class GameplayContent {
     /** Taken off the Crown store for good. Their files stay, so anyone who bought one keeps it. */
     private static final java.util.List<String> OFF_SALE=java.util.List.of("eternia:store/corn_buddy_crowned","eternia:store/traveler",
-        "eternia:store/citadel_jacket","eternia:store/rootling","eternia:store/cacti","eternia:store/birdbath","eternia:store/garden_well","eternia:store/foundations");
+        "eternia:store/citadel_jacket","eternia:store/rootling","eternia:store/cacti","eternia:store/birdbath","eternia:store/garden_well","eternia:store/foundations",
+        // The playground's old practice pass: local test databases still hold it.
+        "eternia:store/practice_pass");
     /** The only pass players see. Every other stored pass is hidden. */
     private static final java.util.List<String> PASSES=java.util.List.of("eternia:beta_season");
     private record SeasonXp(String seasonId,java.util.List<SeasonService.XpRate> rates){}

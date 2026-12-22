@@ -49,7 +49,6 @@ public final class LocalPlayground {
         choices.add(new ChoicePage.Choice("Get another local test allowance and item parcel","More supplies",(r,s)->ChoicePage.open(r,s,player,"More test supplies","Add another 5,000 Crowns, 2,000 coins and sample items to this local profile.",List.of(new ChoicePage.Choice("Issue another local testing allowance","Confirm",(rr,ss)->supplies(plugin,rr,ss,player,true))))));
         choices.add(new ChoicePage.Choice("Try real combat, mining and crop XP in the adventure test world","Activity trials",(r,s)->visitTrials(plugin,player)));
         choices.add(new ChoicePage.Choice("Find mineral beds, harvest crops or start a training battle","Trial controls",(r,s)->PlaygroundActivities.open(plugin,r,s,player)));
-        choices.add(new ChoicePage.Choice("Select a short practice pass: defeat 3 mobs, mine 4 kinds and harvest 3 crops","Practice chapter",(r,s)->{require(plugin,player.getUuid());PlaygroundContent.register(plugin.getServices());plugin.getServices().seasons().select(player.getUuid(),PlaygroundContent.PASS);player.sendMessage(Message.raw("Village Field Notes is now your active pass. Earn its XP through the activity trials; its Premium track is 100 test Crowns."));}));
         choices.add(new ChoicePage.Choice("Review a test guild with four offline example members","Guild workshop",(r,s)->guildWorkshop(plugin,r,s,player)));
         choices.add(new ChoicePage.Choice("Open world setup to get the Road Designer and place Hub services","Builder tools",(r,s)->InfrastructureSetup.open(plugin,r,s,player)));
         choices.add(new ChoicePage.Choice("Open deliveries to collect native items from your mail and purchases","Item deliveries",(r,s)->com.hexvane.eterniamod.inventory.ui.CommerceDeskPage.open(plugin,r,s,player,com.hexvane.eterniamod.inventory.ui.CommerceDeskPage.Mode.DELIVERIES)));
@@ -70,7 +69,6 @@ public final class LocalPlayground {
     private static void failed(EterniaModPlugin plugin,PlayerRef player,Throwable error){plugin.getLogger().atSevere().withCause(error).log("Local playground setup did not complete");Throwable cause=error;while(cause.getCause()!=null)cause=cause.getCause();player.sendMessage(Message.raw("Playground setup paused: "+String.valueOf(cause.getMessage()).replaceFirst("[.!]+$", "")+". Existing worlds and homes were retained."));}
     public static synchronized CompletableFuture<Void> ensure(EterniaModPlugin plugin,UUID actor){require(plugin,actor);if(building!=null&&!building.isDone())return building;
         building=CompletableFuture.runAsync(()->{try{
-            PlaygroundContent.register(plugin.getServices());
             World village=world(plugin,VILLAGE),trials=world(plugin,TRIALS);
             if(!manifest(plugin).ready()){
                 if(!manifest(plugin).villageReady()){
@@ -210,7 +208,7 @@ public final class LocalPlayground {
     }
     private static EscrowService.Escrow issue(EterniaModPlugin plugin,UUID player,String item,int amount,String receipt){var encoded=ItemStack.CODEC.encode(new ItemStack(item,amount),new ExtraInfo());return plugin.getServices().escrow().issueLocalExample(Owner.player(player),new EscrowService.Item(item,amount,Base64.getEncoder().encodeToString(encoded.toJson().getBytes(StandardCharsets.UTF_8)),true),receipt);}
     private static void supplies(EterniaModPlugin plugin,Ref<EntityStore> r,Store<EntityStore>s,PlayerRef p,boolean extra){require(plugin,p.getUuid());String receipt="local-playground:"+p.getUuid()+":"+(extra?UUID.randomUUID():"starter-v1");var services=plugin.getServices();plugin.getRuntime().welcome(p.getUuid(),p.getUsername());plugin.getRuntime().welcome(SELLER,"Iris Wren");
-        PlaygroundContent.register(services);services.premium().creditLocalExample(p.getUuid(),5000,receipt+":crowns");services.economy().credit(Owner.player(p.getUuid()),2000,receipt+":coins");
+        services.premium().creditLocalExample(p.getUuid(),5000,receipt+":crowns");services.economy().credit(Owner.player(p.getUuid()),2000,receipt+":coins");
         for(String id:List.of("aqua_lamp","potion_shelf"))services.ownership().grant(new OwnershipService.GrantRequest(receipt+":"+id,Owner.player(p.getUuid()),"eternia:prop/"+id,OwnershipService.Kind.QUANTITY,3,null));
         var parcel=issue(plugin,SELLER,"Ingredient_Bar_Iron",8,receipt+":parcel");services.mail().send(SELLER,p.getUuid(),"Welcome to the village","These iron bars are a real parcel. Claim them, collect them from Item deliveries, then try sending or listing a stack from your hand. Visit my house east of the lane to browse my shop.",List.of(parcel.id()),receipt+":mail");
         for(String tool:List.of("Tool_Pickaxe_Adamantite","Weapon_Sword_Copper")){var item=issue(plugin,p.getUuid(),tool,1,receipt+":"+tool);services.escrow().withdraw(Owner.player(p.getUuid()),item.id(),receipt+":"+tool+":delivery");}
