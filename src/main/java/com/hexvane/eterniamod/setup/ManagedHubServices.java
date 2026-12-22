@@ -127,7 +127,47 @@ public final class ManagedHubServices implements AutoCloseable {
     public static void removeById(EterniaModPlugin plugin,World world,UUID actor,UUID id)throws Exception{
         SetupAccess.require(actor);world.getEntityStore().getStore().assertThread();var service=require(plugin);
         var entry=service.registry.find(id).orElseThrow(()->new IllegalStateException("That managed service no longer exists"));
-        if(entry.live())service.remove(world,actor,entry);
+        if(!entry.live())return;
+        if(entry.kind()!=Kind.PORTAL){service.remove(world,actor,entry);return;}
+        service.removePortalEntry(world,actor,entry);
+    }
+    /** Takes a portal away whatever state it was left in: placed, half placed, or half removed. Asking again carries on. */
+    private void removePortalEntry(World world,UUID actor,Entry entry)throws Exception{
+        if(!entry.world().equals(world.getName()))throw new IllegalStateException("Open setup in this service's world");
+        loaded(world,entry.pose());
+        finish(world,entry.state()==State.REMOVING?entry:registry.begin(entry.id(),entry.revision(),State.REMOVING,null,actor),actor);
+    }
+    /** Native smoke only: leaves a portal's removal begun but not done, and a second portal half placed beside it. */
+    public static void smokeInterrupt(EterniaModPlugin plugin,World world,UUID actor,UUID id,int dx)throws IOException{
+        if(!"1".equals(System.getenv("ETERNIA_NATIVE_SMOKE"))||!plugin.getRuntimeConfig().local())throw new IllegalStateException("Only in the native smoke");
+        var registry=require(plugin).registry;var entry=registry.find(id).orElseThrow();
+        registry.begin(id,entry.revision(),State.REMOVING,null,actor);
+        var pose=new Pose(entry.pose().x()+dx,entry.pose().y(),entry.pose().z(),entry.pose().yaw());
+        var half=registry.create(Kind.PORTAL,world.getName(),"Eternia_World_Portal",pose,actor);
+        setPortalTag(world,pose,new ManagedPortalTag(half.id(),0));smokeStray(world,pose.x(),pose.y(),pose.z());
+    }
+    /** Native smoke only: one portal block no portal owns. */
+    public static void smokeStray(World world,int x,int y,int z){
+        if(!"1".equals(System.getenv("ETERNIA_NATIVE_SMOKE")))throw new IllegalStateException("Only in the native smoke");
+        var type=portalType();ChunkSectionBlockUtil.setBlock(world,x,y,z,BlockType.getAssetMap().getIndex(type.getId()),type,0,0,BLOCK_FLAGS);
+    }
+    /** Every live portal pad standing in this rectangle, finished or not. */
+    public static List<UUID> portalsIn(EterniaModPlugin plugin,String world,PlotRect area){
+        return require(plugin).registry.entries().stream().filter(e->e.live()&&e.kind()==Kind.PORTAL&&e.world().equals(world)&&area.contains(e.pose().x(),e.pose().z())).map(Entry::id).toList();
+    }
+    /** Clears portal blocks in this box that belong to no live portal, such as ones an old land copy brought back. World thread, land loaded. */
+    public static int clearStrayPortals(EterniaModPlugin plugin,World world,UUID actor,NativeSnapshotStore.Bounds box)throws IOException{
+        SetupAccess.require(actor);world.getEntityStore().getStore().assertThread();var service=require(plugin);
+        int portal=BlockType.getAssetMap().getIndex(portalType().getId()),cleared=0;
+        var pads=service.registry.entries().stream().filter(e->e.live()&&e.kind()==Kind.PORTAL&&e.world().equals(world.getName())).map(Entry::pose).toList();
+        for(int x=box.minX();x<box.maxX();x++)for(int z=box.minZ();z<box.maxZ();z++)for(int y=box.minY();y<box.maxY();y++){
+            if(ChunkSectionBlockUtil.blockId(world,x,y,z)!=portal)continue;
+            int bx=x,by=y,bz=z;if(pads.stream().anyMatch(p->p.y()==by&&p.footprint().contains(bx,bz)))continue;
+            var pose=new Pose(x,y,z,0);if(portalTag(world,pose)!=null)setPortalTag(world,pose,null);
+            ChunkSectionBlockUtil.setBlock(world,x,y,z,BlockType.EMPTY_ID,BlockType.EMPTY,0,0,BLOCK_FLAGS);cleared++;
+        }
+        if(cleared>0)NativePlacementTransactions.flush(world,box);
+        return cleared;
     }
     /** Reuses an existing managed portal in this world; never adopts arbitrary portal blocks. */
     public static UUID ensurePortal(EterniaModPlugin plugin,World world,UUID actor,int x,int y,int z,float yaw)throws Exception {
@@ -139,7 +179,14 @@ public final class ManagedHubServices implements AutoCloseable {
     /** Adds one more managed world portal, for a portal town; a world may hold several. */
     public static UUID addPortal(EterniaModPlugin plugin,World world,UUID actor,int x,int y,int z,float yaw)throws Exception {
         SetupAccess.require(actor);world.getEntityStore().getStore().assertThread();
-        return require(plugin).add(world,actor,Kind.PORTAL,"Eternia_World_Portal",new Pose(x,y,z,yaw)).id();
+        var service=require(plugin);var pose=new Pose(x,y,z,yaw);
+        try{return service.add(world,actor,Kind.PORTAL,"Eternia_World_Portal",pose).id();}
+        catch(Exception failure){
+            // Never leave half a portal behind: the caller tries again, maybe on another spot.
+            for(var entry:service.registry.entries())if(entry.state()==State.PLACING&&entry.kind()==Kind.PORTAL&&entry.world().equals(world.getName())&&entry.pose().equals(pose))
+                try{service.removePortalEntry(world,actor,entry);}catch(Exception stuck){failure.addSuppressed(stuck);}
+            throw failure;
+        }
     }
     private void refreshIdentity(World world,Ref<EntityStore> ref)throws IOException {
         var entry=applyIdentity(world,ref);
@@ -233,7 +280,9 @@ public final class ManagedHubServices implements AutoCloseable {
     }
     private void remove(World world,UUID actor,Entry expected)throws Exception{
         SetupAccess.require(actor);var entry=registry.require(expected.id(),expected.revision());if(!entry.world().equals(world.getName()))throw new IllegalStateException("Open setup in this service's world");
-        if(entry.kind()==Kind.NPC)ownedNpc(world,entry,true);else verifyPortal(world,entry,false);finish(world,registry.begin(entry.id(),entry.revision(),State.REMOVING,null,actor),actor);
+        if(entry.kind()==Kind.NPC)ownedNpc(world,entry,true);else verifyPortal(world,entry,false);
+        // Checked before the record changes: land still being saved must not leave a removal half begun.
+        loaded(world,entry.pose());finish(world,registry.begin(entry.id(),entry.revision(),State.REMOVING,null,actor),actor);
     }
     private void finish(World world,Entry expected,UUID actor)throws Exception{
         SetupAccess.require(actor);

@@ -67,7 +67,10 @@ final class ManagedHubRegistry {
         var entry=new Entry(UUID.randomUUID(),kind,world,role,pose,null,State.PLACING,1,editor);save(entry);return entry;
     }
     synchronized Entry begin(UUID id,long expected,State operation,Pose destination,UUID editor)throws IOException{
-        var old=require(id,expected);if(old.state()!=State.ACTIVE)throw new IllegalStateException("Finish the pending setup operation first");
+        var old=require(id,expected);
+        // A portal whose placing stopped partway may be taken away without finishing it first.
+        boolean unplaced=operation==State.REMOVING&&old.kind()==Kind.PORTAL&&old.state()==State.PLACING;
+        if(old.state()!=State.ACTIVE&&!unplaced)throw new IllegalStateException("Finish the pending setup operation first");
         if(operation!=State.MOVING&&operation!=State.REMOVING)throw new IllegalArgumentException("Unsupported service operation");
         var next=new Entry(id,old.kind(),old.world(),old.role(),operation==State.MOVING?Objects.requireNonNull(destination):old.pose(),operation==State.MOVING?old.pose():null,operation,Math.addExact(old.revision(),1),editor);
         save(next);return next;

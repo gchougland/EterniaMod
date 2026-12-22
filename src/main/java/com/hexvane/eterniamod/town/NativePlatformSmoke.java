@@ -72,8 +72,22 @@ public final class NativePlatformSmoke {
         refused(plugin, world, actor, first[0] + 50, first[2], "Too Close", "another plaza");
         // Taking one away leaves the other listed and frees its land.
         var second = plans.getLast();
+        // Its portal was caught mid removal while the land saved, and another was left half placed.
+        var secondPortal = TownRoadNetwork.ledger(plugin, world.getName()).networks.stream().filter(n -> second.name().equals(n.name)).findFirst().orElseThrow().portal;
+        TownBuilder.loadArea(world, second.anchor()[0] - 40, second.anchor()[2] - 40, second.anchor()[0] + 40, second.anchor()[2] + 40);
+        TownBuilder.on(world, () -> com.hexvane.eterniamod.setup.ManagedHubServices.smokeInterrupt(plugin, world, actor, UUID.fromString(secondPortal), 5)).join();
         TownRoadNetwork.undo(plugin, world, actor, second.anchor()[0], second.anchor()[2], null);
         idle();
+        portals(plugin, world, second, 0);
+        portals(plugin, world, plans.getFirst(), 9);
+        // A portal left behind by a platform that is already gone goes when undo runs there, and the other platform stays.
+        TownBuilder.on(world, () -> com.hexvane.eterniamod.setup.ManagedHubServices.smokeStray(world, second.anchor()[0], second.anchor()[1] + 2, second.anchor()[2])).join();
+        portals(plugin, world, second, 1);
+        TownRoadNetwork.undo(plugin, world, actor, second.anchor()[0], second.anchor()[2], null);
+        idle();
+        portals(plugin, world, second, 0);
+        portals(plugin, world, plans.getFirst(), 9);
+        plugin.getLogger().atInfo().log("ETERNIA_PLATFORM_PORTAL_GONE_PASS");
         if (!TownRoadNetwork.portalTownsIn(world.getName()).stream().map(TownRoadNetwork.PortalTown::name).toList().equals(List.of("Center"))) throw new AssertionError("The second platform is still listed");
         if (infra.protectedColumn(world.getName(), second.anchor()[0], second.anchor()[2])) throw new AssertionError("The second platform's land is still protected");
         var again = TownRoadNetwork.previewPlatform(plugin, world, actor, second.anchor()[0], second.anchor()[2], "North Gate", null).orTimeout(90, TimeUnit.SECONDS).join();
@@ -100,6 +114,21 @@ public final class NativePlatformSmoke {
         try { TownRoadNetwork.previewPlatform(plugin, world, actor, x, z, name, null).orTimeout(90, TimeUnit.SECONDS).join(); }
         catch (CompletionException e) { if (TownBuilder.cause(e).contains(why)) return; throw new AssertionError("Wrong refusal: " + TownBuilder.cause(e), e); }
         throw new AssertionError("A platform was allowed although: " + why);
+    }
+
+    /** The platform's square holds exactly this many portal blocks, and only finished platforms have a saved portal. */
+    private static void portals(EterniaModPlugin plugin, World world, TownRoadNetwork.PlatformPlan plan, int expected) throws Exception {
+        var a = plan.anchor();
+        int[] found = {0};
+        TownBuilder.onLoaded(world, a[0] - 32, a[2] - 32, a[0] + 32, a[2] + 32, () -> {
+            found[0] = 0;
+            for (int x = a[0] - 32; x <= a[0] + 32; x++) for (int z = a[2] - 32; z <= a[2] + 32; z++) for (int y = a[1] - 8; y < a[1] + 40; y++) {
+                var type = com.hexvane.eterniamod.world.ChunkSectionBlockUtil.blockType(world, x, y, z);
+                if (type != null && "Eternia_World_Portal".equals(type.getId())) found[0]++;
+            }
+        });
+        int saved = com.hexvane.eterniamod.setup.ManagedHubServices.portalsIn(plugin, world.getName(), plan.plaza()).size();
+        if (found[0] != expected || saved != (expected == 9 ? 1 : 0)) throw new AssertionError(plan.name() + " has " + found[0] + " portal blocks and " + saved + " saved portals, not " + expected + " blocks");
     }
 
     private static void idle() throws InterruptedException {

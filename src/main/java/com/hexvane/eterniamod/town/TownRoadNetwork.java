@@ -1663,6 +1663,46 @@ public final class TownRoadNetwork {
     }
 
     // ---- undo ----------------------------------------------------------------------------------------------------------
+    private static PlotRect platformSquare(Network n) {
+        return new PlotRect(n.anchor[0] - PLATFORM_HALF, n.anchor[2] - PLATFORM_HALF, 2 * PLATFORM_HALF + 1, 2 * PLATFORM_HALF + 1);
+    }
+
+    private static void removePortals(EterniaModPlugin plugin, World world, UUID actor, Network n, Collection<UUID> portals) throws Exception {
+        for (var id : portals) retrying(() -> {
+            TownBuilder.loadArea(world, n.anchor[0] - 40, n.anchor[2] - 40, n.anchor[0] + 40, n.anchor[2] + 40);
+            TownBuilder.on(world, () -> ManagedHubServices.removeById(plugin, world, actor, id)).join();
+            return null;
+        });
+    }
+
+    /** Clears portal blocks no portal owns from where a platform stood. Returns how many blocks went. */
+    private static int clearPortalBlocks(EterniaModPlugin plugin, World world, UUID actor, Network n) throws Exception {
+        var square = platformSquare(n);
+        int minY = Math.max(1, n.anchor[1] - 8), maxY = Math.min(NativeSnapshotStore.MAX_Y, n.anchor[1] + PLATFORM_HEIGHT);
+        int[] cleared = {0};
+        for (int tx = square.x(); tx < square.endX(); tx += TownBuilder.TILE) for (int tz = square.z(); tz < square.endZ(); tz += TownBuilder.TILE) {
+            var box = new NativeSnapshotStore.Bounds(tx, minY, tz, Math.min(square.endX(), tx + TownBuilder.TILE), maxY, Math.min(square.endZ(), tz + TownBuilder.TILE));
+            TownBuilder.onLoaded(world, box.minX(), box.minZ(), box.maxX() - 1, box.maxZ() - 1, () -> cleared[0] += ManagedHubServices.clearStrayPortals(plugin, world, actor, box));
+        }
+        return cleared[0];
+    }
+
+    /** Standing where a platform was already taken away: removes a portal it left behind. False when there is none, or another platform stands here. */
+    private static boolean clearLeftoverPortals(EterniaModPlugin plugin, World world, UUID actor, Ledger ledger, int x, int z) throws Exception {
+        if (ledger.networks.stream().anyMatch(o -> o.anchor != null && !"undone".equals(o.state) && platformSquare(o).contains(x, z))) return false;
+        boolean found = false;
+        for (var old : ledger.networks) {
+            if (old.anchor == null || !"undone".equals(old.state) || !platformSquare(old).contains(x, z)) continue;
+            // A plaza set up here since then keeps its own portal.
+            var plan = plugin.getInfrastructure().world(world.getName()).orElse(null);
+            if (plan != null && plan.portals().stream().anyMatch(platformSquare(old)::overlaps)) continue;
+            var left = ManagedHubServices.portalsIn(plugin, world.getName(), platformSquare(old));
+            removePortals(plugin, world, actor, old, left);
+            found |= clearPortalBlocks(plugin, world, actor, old) > 0 || !left.isEmpty();
+        }
+        return found;
+    }
+
     /** Takes away the network nearest to (x, z): its roads, newest first, then its bridges, portal, plaza and platform. */
     public static void undo(EterniaModPlugin plugin, World world, UUID actor, int x, int z, PlayerRef player) { undo(plugin, world, actor, x, z, player, false); }
 
@@ -1677,6 +1717,10 @@ public final class TownRoadNetwork {
             try {
                 SetupAccess.require(actor);
                 var ledger = ledger(plugin, world.getName());
+                if (!roadsOnly && clearLeftoverPortals(plugin, world, actor, ledger, x, z)) {
+                    TownBuilder.tell(player, "The portal left behind by the old platform here is gone. Nothing else was changed.");
+                    return;
+                }
                 var n = ledger.networks.stream().filter(o -> !"undone".equals(o.state))
                     .min(Comparator.comparingDouble(o -> Math.hypot(o.center[0] - x, o.center[1] - z)))
                     .orElseThrow(() -> new IllegalStateException("No town roads have been built in this world"));
@@ -1754,9 +1798,12 @@ public final class TownRoadNetwork {
                     TownBuilder.tell(player, "This town's roads are gone. Grow new ones with /e admin town roads grow.");
                     return;
                 }
-                if (n.portal != null) {
-                    TownBuilder.loadArea(world, n.anchor[0] - 40, n.anchor[2] - 40, n.anchor[0] + 40, n.anchor[2] + 40);
-                    retrying(() -> { TownBuilder.on(world, () -> ManagedHubServices.removeById(plugin, world, actor, UUID.fromString(n.portal))).join(); return null; });
+                if (n.anchor != null) {
+                    var portals = new LinkedHashSet<UUID>();
+                    if (n.portal != null) portals.add(UUID.fromString(n.portal));
+                    // A portal whose placing stopped partway is not in this record, so look for it too.
+                    portals.addAll(ManagedHubServices.portalsIn(plugin, world.getName(), platformSquare(n)));
+                    removePortals(plugin, world, actor, n, portals);
                     n.portal = null;
                     update(plugin, world.getName(), n);
                 }
@@ -1791,6 +1838,7 @@ public final class TownRoadNetwork {
                     var store = TownBuilder.store(plugin, "roads-" + n.id);
                     restore(world, store, n.backups, player);
                 }
+                if (n.anchor != null) clearPortalBlocks(plugin, world, actor, n);
                 n.state = "undone";
                 update(plugin, world.getName(), n);
                 world.execute(com.hexvane.eterniamod.customization.HousingWorldPolicy::refreshAll);
