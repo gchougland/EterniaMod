@@ -133,7 +133,7 @@ public final class PlayerReset {
                 remove(tx, "native_inventory_checkpoint", owner);
                 for (String ns : List.of("starting_allowance", "premium_order", "premium_housing", "discovery_claim", "loot_chest"))
                     removeWhere(tx, ns, r -> id.equals(r.value("player")));
-                for (String ns : List.of("season_progress", "quest_notice", "activity_event", "activity_source", "activity_outbox"))
+                for (String ns : List.of("season_progress", SeasonService.DAILY, "quest_notice", "activity_event", "activity_source", "activity_outbox"))
                     removeWhere(tx, ns, r -> id.equals(r.value("actor")));
                 for (String ns : List.of("quantity_reservation", "quantity_reserve_receipt",
                         "coin_reservation", "coin_reserve_receipt", "pet", "wild_claim", "operation", "production_station",

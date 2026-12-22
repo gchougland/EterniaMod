@@ -11,7 +11,8 @@ public final class SeasonService extends DomainSupport {
     static final String BETA_CLAIMS = "beta_cosmetic_claim";
     static final String CROWN_CLAIMS = "season_crown_claim";
     public enum Track { FREE, PAID }
-    public enum ActivityKind { KILL, MINE, HARVEST, ACQUIRE, MINIGAME, INTEGRATION }
+    public enum ActivityKind { KILL, MINE, HARVEST, ACQUIRE, MINIGAME, INTEGRATION,
+        FISH_TRAP, PLAYTIME, DISCOVER, TRAVEL, ELITE, BOSS, TAME, ANIMAL }
     public enum Cadence { ONCE, DAILY, WEEKLY }
     public enum ObjectiveKind { COUNT, DISTINCT }
     public record Reward(Track track,int level,int index,String contentId,OwnershipService.Kind kind,long quantity) {
@@ -59,6 +60,45 @@ public final class SeasonService extends DomainSupport {
     public record Activity(UUID eventId,UUID actor,ActivityKind kind,String targetId,long quantity,long xp,String sourceInstance,boolean qualified,Instant occurredAt) {
         public Activity(UUID eventId,UUID actor,ActivityKind kind,String targetId,long quantity,long xp,String sourceInstance,boolean qualified){this(eventId,actor,kind,targetId,quantity,xp,sourceInstance,qualified,null);}
         public Activity{Objects.requireNonNull(eventId);Objects.requireNonNull(actor);Objects.requireNonNull(kind);text(targetId,"activity target",200);positive(quantity);require(xp>=0,INVALID_INPUT,"Negative XP");text(sourceInstance,"activity source identity",240);}
+    }
+    /** XP one pass gives for one activity: {@code xp} for every {@code per} counted, up to {@code dailyMax} counted
+     * each UTC day (0 for no limit). Rates live outside the released definition, so they can be tuned during a season. */
+    public record XpRate(ActivityKind activity,long per,long xp,long dailyMax) {
+        public XpRate{Objects.requireNonNull(activity);positive(per);require(xp>=0&&xp<=100000&&dailyMax>=0,INVALID_INPUT,"Invalid season XP rate");}
+        long earned(long count){return Math.multiplyExact((dailyMax==0?count:Math.min(count,dailyMax))/per,xp);}
+    }
+    /** Today's count toward one rate. {@code earned} leaves out quest and rank bonus XP, which have no daily limit. */
+    public record DailyXp(XpRate rate,long count,long earned) {}
+    static final String DAILY="season_daily";
+    private volatile Map<String,Map<ActivityKind,XpRate>> xpRates=Map.of();
+    private volatile Set<String> retired=Set.of();
+    /** Passes no longer offered. They leave every player list and stop earning XP; saved progress and rewards stay. */
+    public void retire(Set<String> seasonIds){retired=Set.copyOf(seasonIds);}
+    /** Replaces the XP each event carries, for this pass only. An event reported with 0 XP still counts for quests alone. */
+    public synchronized void configureXp(String seasonId,List<XpRate> rates){
+        content(seasonId);var byKind=new EnumMap<ActivityKind,XpRate>(ActivityKind.class);
+        for(var rate:rates)require(byKind.put(rate.activity,rate)==null,INVALID_INPUT,"An activity has two season XP rates");
+        var next=new HashMap<>(xpRates);next.put(seasonId,Collections.unmodifiableMap(byKind));xpRates=Map.copyOf(next);
+    }
+    public List<DailyXp> dailyXp(UUID actor,String seasonId){
+        var rates=xpRates.getOrDefault(seasonId,Map.of());if(rates.isEmpty())return List.of();
+        String today=period(Cadence.DAILY,clock.instant());
+        return store.transaction(tx->{var row=tx.find(DAILY,key(actor.toString(),seasonId)).filter(r->r.value("day").equals(today));
+            return rates.values().stream().map(rate->{long count=row.map(r->count(r,rate.activity)).orElse(0L);return new DailyXp(rate,count,rate.earned(count));}).toList();});
+    }
+    private static long count(TransactionalStore.Row row,ActivityKind kind){String v=row.value(kind.name());return v.isEmpty()?0:Long.parseLong(v);}
+    /** One row per player and pass, started again each UTC day. A late event from yesterday counts toward today. */
+    private long activityXp(TransactionalStore.Transaction tx,Activity event,String seasonId,Instant occurred){
+        var rates=xpRates.get(seasonId);if(rates==null)return event.xp;
+        var rate=rates.get(event.kind);if(rate==null||event.xp==0)return 0;
+        String id=key(event.actor.toString(),seasonId),day=period(Cadence.DAILY,occurred);var old=tx.find(DAILY,id);
+        if(old.isPresent()&&old.get().value("day").compareTo(day)>0)day=old.get().value("day");
+        String current=day;var today=old.filter(r->r.value("day").equals(current));
+        long before=today.map(r->count(r,event.kind)).orElse(0L),after=Math.addExact(before,event.quantity);
+        var data=today.map(r->new TreeMap<>(r.fields())).orElseGet(TreeMap::new);
+        data.putAll(fields("actor",event.actor,"season",seasonId,"day",day,event.kind.name(),after));
+        tx.save(DAILY,id,old.map(TransactionalStore.Row::revision).orElse(0L),data);
+        return rate.earned(after)-rate.earned(before);
     }
     public record Progress(String id,String name,long xp,long totalXp,int level,boolean paid,boolean active) {}
     public record QuestProgress(Quest quest,long count,boolean completed) {}
@@ -216,8 +256,10 @@ public final class SeasonService extends DomainSupport {
         store.transaction(tx -> {
             String player=actor.toString();
             var active=tx.find("active_season",player);
-            if(active.isPresent() && tx.find("season_definition",active.get().value("season")).isPresent()) return null;
-            tx.firstKey("season_definition").ifPresent(id -> {
+            if(active.isPresent() && !retired.contains(active.get().value("season")) && tx.find("season_definition",active.get().value("season")).isPresent()) return null;
+            var first=retired.isEmpty()?tx.firstKey("season_definition")
+                :tx.scan("season_definition").stream().map(TransactionalStore.Row::key).filter(id->!retired.contains(id)).sorted().findFirst();
+            first.ifPresent(id -> {
                 row(tx,"account",player);
                 tx.save("active_season",player,active.map(TransactionalStore.Row::revision).orElse(0L),fields("season",id));
                 progressRow(tx,actor,id);
@@ -244,7 +286,7 @@ public final class SeasonService extends DomainSupport {
             tx.save("activity_source",source,0,input);updateStats(tx,event);
             var active=tx.find("active_season",event.actor.toString());if(active.isEmpty())return true;
             String seasonId=active.get().value("season");Definition season=definition(row(tx,"season_definition",seasonId));var progress=progressRow(tx,event.actor,seasonId);
-            long gained=event.xp;
+            long gained=activityXp(tx,event,seasonId,occurred);
             for(var quest:availableQuests(season,occurred)) {
                 if(quest.activity!=event.kind||!quest.targets.isEmpty()&&!QuestTargets.matches(quest.targets,event.targetId))continue;
                 String id=objectiveKey(event.actor,seasonId,quest,occurred);var existing=tx.find("season_objective",id);var state=existing.map(r->new TreeMap<>(r.fields())).orElseGet(()->new TreeMap<>(fields("count",0,"complete",false)));
@@ -259,12 +301,14 @@ public final class SeasonService extends DomainSupport {
             // Supporter ranks add a season pass XP bonus (SupporterRanks). One row read: the rank sync keeps player_rank
             // current at every purchase, refund, subscription end and login, so a lapsed Eternal stops at the next login.
             int bonus=gained==0?0:SupporterRanks.xpBonusPercent(tx.find(RankService.NAMESPACE,event.actor.toString()).map(r->r.fields().keySet()).orElse(Set.of()));
-            long xp=Math.addExact(progress.number("xp"),Math.addExact(gained,Math.multiplyExact(gained,bonus)/100));
-            save(tx,progress,"xp",xp);return true;});
+            // Small awards keep their hundredths, or a bonus on 1 XP would always round down to nothing.
+            String carried=progress.value("bonusCarry");long hundredths=Math.addExact(carried.isEmpty()?0:Long.parseLong(carried),Math.multiplyExact(gained,bonus));
+            long xp=Math.addExact(progress.number("xp"),Math.addExact(gained,hundredths/100));
+            if(bonus==0)save(tx,progress,"xp",xp);else save(tx,progress,"xp",xp,"bonusCarry",hundredths%100);return true;});
     }
     public List<Progress> progress(UUID actor){
         return store.transaction(tx->{String active=tx.find("active_season",actor.toString()).map(r->r.value("season")).orElse("");
-            var result=new ArrayList<Progress>();for(var definition:tx.scan("season_definition")){
+            var result=new ArrayList<Progress>();for(var definition:tx.scan("season_definition")){if(retired.contains(definition.key()))continue;
                 Definition season=definition(definition);long xp=tx.find("season_progress",key(actor.toString(),season.id)).map(r->r.number("xp")).orElse(0L);
                 int level=(int)season.thresholds.stream().filter(v->v<=xp).count();result.add(new Progress(season.id,season.name,xp,season.thresholds.getLast(),level,ownership.ownsIn(tx,Owner.player(actor),paidEntitlementId(season.id)),active.equals(season.id)));
             }return List.copyOf(result);});
