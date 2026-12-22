@@ -1,6 +1,6 @@
 {
   "TranslationProperties": { "Name": "eternia_customization.deed.name", "Description": "eternia_customization.deed.description" },
-  "Icon": "Icons/ItemsGenerated/Deco_Scroll.png",
+  "Icon": "Icons/ItemsGenerated/Eternia_Plot_Deed.png",
   "Model": "Items/Eternia/Housing_Deed/Housing_Deed.blockymodel",
   "Texture": "Items/Eternia/Housing_Deed/Housing_Deed.png",
   "Categories": ["Items.Tools"], "Quality": "Common", "MaxStack": 1, "PlayerAnimationsId": "Block",
