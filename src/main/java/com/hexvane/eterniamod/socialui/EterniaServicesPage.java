@@ -84,6 +84,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     private boolean deskHome;
     /** Collection content shown in the 3D viewer beside the cards; empty when the viewer is closed. */
     private String previewContent = "";
+    /** The model for a pet, mount or wearable in that viewer; houses and decorations are found by their id. */
+    private com.hypixel.hytale.protocol.Model previewModel;
     private String mode = "";
     /** The Commands category: the group shown when nothing is searched. */
     private CommandCatalog.Group commandGroup = CommandCatalog.Group.TRAVEL;
@@ -150,7 +152,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         commands.append("#ServicesBody", "EterniaMod/" + layout() + ".ui");
         JournalChrome.section(commands, sectionName(section), sectionIcon(section), sectionNote(section));
         List<Row> rows = pending == null ? view.rows : List.of();
-        boolean searchable = section == Section.COLLECTION && pending == null && !commandsMode() && !mode.equals("pet");
+        boolean searchable = section == Section.COLLECTION && pending == null && !commandsMode() && !mode.equals("pet") && !ranksMode();
         if (searchable) {
             commands.set("#CollectionSearch.Visible",true);
             commands.append("#CollectionSearch","EterniaMod/CatalogSearch.ui");
@@ -190,7 +192,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         for(int i=0;i<tabs.size();i++){var tab=tabs.get(i);bind(events,JournalChrome.sideTab(commands,i,tab.label,tab.icon,tab.selected,busy),tab.route);}
         commands.set("#SectionTitle.TextSpans", Message.raw(pending == null ? view.title : "Confirm action"));
         commands.set("#Description.TextSpans", Message.raw(pending == null ? view.description : pending.explanation));
-        commands.setObject("#Description.Anchor",UiAnchors.heightWithBottom(Math.max(50,UiPresentation.wrappedHeight(pending==null?view.description:pending.explanation,1400,24)),8));
+        commands.setObject("#Description.Anchor",UiAnchors.heightWithBottom(Math.max(50,UiPresentation.wrappedHeight(pending==null?view.description:pending.explanation,section==Section.COLLECTION&&!previewContent.isEmpty()?820:1400,24)),8));
         int start = Math.min(page * pageSize, rows.size());
         int end = Math.min(start + pageSize, rows.size());
         String footer = busy ? "Working…" : status;
@@ -206,11 +208,12 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         commands.set("#Status.TextSpans", Message.raw(messageAbove ? "" : footer));
         int offset = 0;
         if (pending == null && mode.equals("commands") && section == Section.COLLECTION) { commandGroups(commands, events); offset = 1; }
+        if (pending == null && ranksMode()) { RankMenu.tabs(commands, RankMenu.open(focus), busy, (selector, route) -> bind(events, selector, route)); offset = 1; }
         for (int i = start; i < end; i++) {
             Row row = rows.get(i);
             if(titleList()&&row.goal.startsWith("title")){titleRow(commands,events,"#Rows["+(i-start)+"]",row);continue;}
             if(collectionGrid()&&!row.contentId.isEmpty()) {
-                int perRow=cardsPerRow();int card=(i-start)%perRow;String grid="#Rows["+((i-start)/perRow)+"]";
+                int perRow=cardsPerRow();int card=(i-start)%perRow;String grid="#Rows["+((i-start)/perRow+offset)+"]";
                 if(card==0){
                     commands.append("#Rows","EterniaMod/CollectionCardRow.ui");
                     for(int slot=0;slot<CARDS_PER_ROW;slot++){
@@ -308,11 +311,13 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     private int cardsPerRow(){return previewContent.isEmpty()?CARDS_PER_ROW:4;}
     /** Every rebuild recreates the viewer, so the open prefab is sent again after it. */
     private final com.hexvane.eterniamod.ui.PrefabCardPreview preview;
-    @Override protected void rebuild(){super.rebuild();if(isDismissed())return;preview.show(section==Section.COLLECTION&&!deskHome&&!previewContent.isEmpty()?previewContent:null);}
+    @Override protected void rebuild(){super.rebuild();if(isDismissed())return;boolean open=section==Section.COLLECTION&&!deskHome&&!previewContent.isEmpty();preview.show(open?previewContent:null,open?previewModel:null);}
     @Override public void onDismiss(@Nonnull Ref<EntityStore> ref,@Nonnull Store<EntityStore> store){preview.clear();super.onDismiss(ref,store);}
     private boolean collectionGrid(){return section==Section.COLLECTION&&!mode.equals("pet")&&!petMenu()&&!titleList()||section==Section.HOUSING&&desk==Desk.JOURNAL;}
     /** Pets get their own menu: cards beside a big picture of the chosen pet. */
     private boolean petMenu(){return section==Section.COLLECTION&&mode.equals("pets")&&pending==null;}
+    /** What each supporter rank gives. The open rank is kept in {@code focus}. */
+    private boolean ranksMode(){return section==Section.COLLECTION&&mode.equals("ranks");}
     /** Titles have no pictures of their own, so they show as a list in their chat colours instead of cards. */
     private boolean titleList(){return section==Section.COLLECTION&&mode.equals("titles");}
     /** Rows shown at once. The rules, inventories and collection grids show everything in one scrolling list. */
@@ -341,7 +346,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         }
         case COLLECTION->{
             String current=mode.isEmpty()?"houses":mode.equals("pet")?"pets":mode.startsWith("commands")?"commands":mode;
-            String[][] categories={{"Houses","housing"},{"Modules","storage"},{"Decorations","furnishing"},{"Materials","palette"},{"Titles","title"},{"Wardrobe","wardrobe"},{"Pets","pet"},{"Mounts","mount"},{"Upgrades","addition"},{"Commands","toolkit"}};
+            String[][] categories={{"Houses","housing"},{"Modules","storage"},{"Decorations","furnishing"},{"Materials","palette"},{"Titles","title"},{"Wardrobe","wardrobe"},{"Pets","pet"},{"Mounts","mount"},{"Upgrades","addition"},{"Ranks","crown"},{"Commands","toolkit"}};
             List<Tab> list=new ArrayList<>();
             for(String[] category:categories){String id=category[0].toLowerCase(java.util.Locale.ROOT);list.add(new Tab(id.equals("modules") ? "Production stations" : category[0],"collection_view:"+id,category[1],id.equals(current)));}
             list.add(new Tab("About the beta","beta_notice","charter",false));
@@ -806,7 +811,21 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (route.startsWith("home_")) { homeAction(ref, store, route); return; }
         if (route.startsWith("cmd_") || route.equals("collection_view:commands")) { commandRoute(route); return; }
         if (route.startsWith("collection_view:")) { mode = route.substring(16); focus = ""; previewContent = ""; petFilter = "all"; petSelected = ""; page = 0; refresh(ref, store, ""); return; }
-        if (route.startsWith("collection_preview:")) { previewContent = route.substring(19); generation++; rebuild(); return; }
+        if (route.startsWith("rank_view:")) { mode = "ranks"; focus = RankMenu.open(route.substring(10)); previewContent = ""; page = 0; refresh(ref, store, ""); return; }
+        if (route.startsWith(RankMenu.LOOK)) {
+            var look = RankMenu.parse(route);
+            previewModel = look.kind() == null ? null : com.hexvane.eterniamod.ui.ContentModel.of(look.kind(), List.of(look.assetId()));
+            previewContent = look.contentId();
+            generation++; rebuild(); return;
+        }
+        if (route.equals("rank_store")) {
+            String url = websiteStore();
+            if (url.isEmpty()) return;
+            close();
+            playerRef.sendMessage(Message.raw("See rank prices: ").insert(Message.raw(url).link(url)));
+            return;
+        }
+        if (route.startsWith("collection_preview:")) { previewContent = route.substring(19); previewModel = null; generation++; rebuild(); return; }
         if (route.equals("collection_preview_close")) { previewContent = ""; generation++; rebuild(); return; }
         if (route.startsWith("collection_place:")) {
             String content = route.substring(17), id = content.substring(content.indexOf('/') + 1);
@@ -1132,6 +1151,15 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         Map<String, CollectionService.Definition> catalog = new HashMap<>();
         definitions.forEach(definition -> catalog.put(definition.id(), definition));
         if (input.mode.equals("titles")) return titleView(catalog, services.collection().selection(actor), services.collection().ownedForTitleMenu(actor), definitions);
+        if (input.mode.equals("ranks")) {
+            String rank = RankMenu.open(input.focus);
+            var rewards = services.ranks().rewards();
+            var cards = RankMenu.entries(rank, rewards, catalog, UiPresentation::contentName).stream()
+                .map(entry -> Row.card(entry.name(), entry.detail(), entry.look().isEmpty() ? "" : "View", entry.look(), entry.contentId())).toList();
+            boolean shop = !websiteStore().isEmpty();
+            return new View(RankMenu.name(rank), RankMenu.summary(rank, rewards, services.ranks().ranks(actor).contains(rank)), cards, noFields(),
+                buttons(shop ? "See rank prices on the website" : "", shop ? "rank_store" : "", "", "", "", ""), null);
+        }
         if(input.mode.equals("decorations") && VanillaFurniture.sets().containsKey(input.focus)) return furnitureSet(input.focus,"p");
         var grants = services.ownership().grants(owner);
         if (Set.of("", "houses", "modules", "decorations", "materials", "upgrades").contains(input.mode)) {
@@ -1243,6 +1271,13 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         }
         return new View(input.mode.equals("titles")?"Your titles":"Your wardrobe",input.mode.equals("titles")?"Pair a prefix and suffix to make your name your own.":"Choose a look to wear on your adventures.",
             rows.isEmpty()?List.of(Row.info("Nothing in this collection yet.")):rows,noFields(),buttons("","","","","",""),null);
+    }
+
+    /** The website's store page, or empty when this server has no website. */
+    private static String websiteStore() {
+        var plugin = com.hexvane.eterniamod.EterniaModPlugin.get();
+        String url = plugin == null || plugin.getRuntimeConfig() == null ? "" : plugin.getRuntimeConfig().websiteUrl();
+        return url.isBlank() ? "" : url.replaceAll("/+$", "") + "/store";
     }
 
     /** Your name as chat shows it, then your prefix titles and suffix titles, each in its own chat colour. */

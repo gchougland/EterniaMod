@@ -183,6 +183,9 @@ a.pass-banner:hover .banner-cta{background:linear-gradient(#f0d394,#cbae6d)}
 .rank-perks li{padding-left:18px;position:relative}.rank-perks li:before{content:'';position:absolute;left:2px;top:.5em;width:7px;height:7px;border-radius:2px;background:var(--rank,#d8b66b)}
 .rank-price{font-size:24px;margin-top:auto;margin-bottom:6px}.rank-upgrade{margin:0 0 12px;font-size:13px}.rank-owned{margin-top:auto;color:var(--rank,#d8b66b)}
 .rank-card button,.rank-card .button{width:100%;margin-top:8px}
+.rank-look{margin:0 0 18px!important}.rank-price{margin-top:auto}
+.rank-contents{width:min(980px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:26px;color:inherit;background:#15242a;border:1px solid #45615d;border-top:3px solid var(--rank)}.rank-contents::backdrop{background:rgba(6,14,17,.78)}
+.rank-contents header{display:flex;justify-content:space-between;align-items:center;gap:16px}.rank-contents header .rank-name{margin:0;font-size:30px}.rank-contents .collection-grid{margin:18px 0}.rank-title-art{font-size:24px;font-weight:700;color:var(--et-primary)}
 @media (max-width:900px){.rank-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.rank-grid{grid-template-columns:1fr}}
 

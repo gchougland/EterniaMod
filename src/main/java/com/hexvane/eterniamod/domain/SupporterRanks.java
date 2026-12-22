@@ -85,5 +85,8 @@ public final class SupporterRanks {
         return best + (held.contains(FOUNDER) ? XP_BONUS.get(FOUNDER) : 0) + (held.contains(ETERNAL) ? XP_BONUS.get(ETERNAL) : 0);
     }
 
+    /** The season pass XP bonus one rank gives by itself, in percent. */
+    public static int xpBonusOf(String rank) { return XP_BONUS.getOrDefault(rank, 0); }
+
     private static int order(String rank) { return rank.equals(NONE) ? -1 : LADDER.indexOf(rank); }
 }

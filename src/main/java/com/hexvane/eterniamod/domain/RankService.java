@@ -29,6 +29,9 @@ public final class RankService extends DomainSupport {
         this.rewards = Objects.requireNonNull(rewards);
     }
 
+    /** What each supporter rank gives. */
+    public RankRewards rewards() { return rewards; }
+
     /** The ids of the ranks a player holds. */
     public Set<String> ranks(UUID player) {
         Objects.requireNonNull(player);

@@ -37,13 +37,8 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
         var definitions=item.benefits().stream().map(b->snapshot.definitions().get(b.contentId())).toList();
         if(definitions.isEmpty() || definitions.stream().anyMatch(Objects::isNull))return null;
         var first=definitions.getFirst();
-        if(definitions.size()==1 && (first.kind()==CollectionService.Kind.PET || first.kind()==CollectionService.Kind.MOUNT)){
-            var asset=com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset.getAssetMap().getAsset(first.assetId());
-            return asset==null?null:com.hypixel.hytale.server.core.asset.type.model.config.Model.createUnitScaleModel(asset).toPacket();
-        }
-        if(definitions.stream().allMatch(d->d.kind()==CollectionService.Kind.WEARABLE))
-            return com.hexvane.eterniamod.collections.CustomWearables.preview(definitions.stream().map(CollectionService.Definition::assetId).toList());
-        return null;
+        if(definitions.stream().anyMatch(d->d.kind()!=first.kind()))return null;
+        return com.hexvane.eterniamod.ui.ContentModel.of(first.kind(),definitions.stream().map(CollectionService.Definition::assetId).toList());
     }
 
     private static final int CARDS_PER_ROW=3;

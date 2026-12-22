@@ -1,0 +1,28 @@
+$T = "Theme/Citadel.ui";
+// The Ranks page's tabs, above its cards. Each rank has a lit and an unlit button; the page shows one of them.
+Group { Anchor: (Height: 44, Bottom: 16); LayoutMode: Left;
+  Group { FlexWeight: 1; Anchor: (Right: 10);
+    $T.@TextButton #RankTab0On { Anchor: (Full: 0); }
+    $T.@SecondaryTextButton #RankTab0 { Anchor: (Full: 0); }
+  }
+  Group { FlexWeight: 1; Anchor: (Right: 10);
+    $T.@TextButton #RankTab1On { Anchor: (Full: 0); }
+    $T.@SecondaryTextButton #RankTab1 { Anchor: (Full: 0); }
+  }
+  Group { FlexWeight: 1; Anchor: (Right: 10);
+    $T.@TextButton #RankTab2On { Anchor: (Full: 0); }
+    $T.@SecondaryTextButton #RankTab2 { Anchor: (Full: 0); }
+  }
+  Group { FlexWeight: 1; Anchor: (Right: 10);
+    $T.@TextButton #RankTab3On { Anchor: (Full: 0); }
+    $T.@SecondaryTextButton #RankTab3 { Anchor: (Full: 0); }
+  }
+  Group { FlexWeight: 1; Anchor: (Right: 10);
+    $T.@TextButton #RankTab4On { Anchor: (Full: 0); }
+    $T.@SecondaryTextButton #RankTab4 { Anchor: (Full: 0); }
+  }
+  Group { FlexWeight: 1;
+    $T.@TextButton #RankTab5On { Anchor: (Full: 0); }
+    $T.@SecondaryTextButton #RankTab5 { Anchor: (Full: 0); }
+  }
+}

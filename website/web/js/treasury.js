@@ -1,12 +1,31 @@
 import {api,el,link,notice} from './api.js';
 import {saleBadge,closedReason} from './season-sale.js';
-import {FOUNDER_SLOTS,LADDER,RANK_IDS,RANKS} from './ranks.js';
+import {FOUNDER_SLOTS,LADDER,RANK_IDS,RANKS,rankContents} from './ranks.js';
+import {picture} from './seasons.js';
 const money=(amount,currency)=>new Intl.NumberFormat(undefined,{style:'currency',currency}).format(amount);
 export function purchaseNotice(){
  const note=el('p',undefined,'sales-final'),icon=el('img'),copy=el('span'),terms=link('Read the Tebex terms','https://checkout.tebex.io/terms','');
  icon.src='/icons/crown.svg';icon.alt='';icon.width=20;icon.height=20;terms.target='_blank';terms.rel='noopener noreferrer';
  copy.append(el('strong','All sales are final.'),document.createTextNode(' Crowns are digital goods, so we cannot offer refunds except where the law requires it. '),terms);
  note.append(icon,copy);return note;
+}
+// Pictures of everything a rank gives, in a dialog over the store.
+function showContents(rank){
+ const info=RANKS[rank],box=el('dialog',undefined,'rank-contents'),title=el('h2',info.name,'rank-name'),grid=el('div',undefined,'collection-grid');
+ box.style.setProperty('--rank',info.color);title.id='rank-contents-title';box.setAttribute('aria-labelledby',title.id);
+ for(const item of rankContents(rank)){
+  const card=el('div',undefined,'collection-card'),art=el('div',undefined,'collection-art'),name=item.name+(item.quantity>1?' × '+item.quantity:'');
+  const isTitle=item.id.startsWith('eternia:title/');
+  if(isTitle){const word=el('span',item.name,'rank-title-art');if(item.id.startsWith('eternia:title/rank_'))word.style.color=RANKS[item.from||rank].color;art.append(word);}
+  else art.append(picture(item.id,''));
+  card.append(art,el('h3',name),el('p',item.detail+(item.from?' (from '+RANKS[item.from].name+')':''),'muted'));grid.append(card);
+ }
+ const head=el('header'),close=el('button','Close');close.type='button';close.onclick=()=>box.close();head.append(title,close);
+ const pending=info.perks.some(p=>p.includes('(in development)'));
+ box.append(head,el('p','See pets, mounts, clothes and houses in 3D in the game: open your Journal, then Collection, then Ranks.','muted'),grid);
+ if(pending)box.append(el('p','Rewards marked in development are not pictured. You get them when you next log in after they are ready.','muted'));
+ box.onclick=e=>{if(e.target===box)box.close();};box.onclose=()=>box.remove();
+ document.body.append(box);box.showModal();
 }
 let sdk;
 function loadCheckout(){
@@ -71,7 +90,7 @@ export async function treasury(view,state){
  // Supporter ranks: one card each, priced for the signed in player (an upgrade costs the difference).
  const rankSection=el('section',undefined,'rank-section');
  rankSection.append(el('div','Supporter ranks','eyebrow'),el('h2','Support Eternia, shine in style'),el('p','Ranks are one time purchases, except Eternal, which is monthly. Already have a rank? Upgrading only costs the difference.','muted'));
- rankSection.append(el('p','Paid ranks carry over to beta. Your rank items and vouchers return after the reset. Some rewards are still in development.','muted'));
+ rankSection.append(el('p','Some rewards are still in development. If you have the rank, you get them when you next log in after they are ready.','muted'));
  const rankGrid=el('div',undefined,'rank-grid');rankSection.append(rankGrid);
  rankGrid.before(el('p','Your highest rank from Wanderer through Elder sets your base season pass XP bonus. Founder adds 20% and an active Eternal subscription adds another 50%. With Elder and both bonuses, you earn 100% more season pass XP.','rank-xp-note'));
  const money2=(amount,currency)=>money(amount,currency);
@@ -100,13 +119,15 @@ export async function treasury(view,state){
    if(step===0)card.append(el('p','Wanderer rewards','rank-includes'));
    if(step>0)card.append(el('p',`All ${RANKS[LADDER[step-1]].name} rewards, plus`,'rank-includes'));
    const perks=el('ul',undefined,'rank-perks');for(const perk of info.perks)perks.append(el('li',perk));card.append(perks);
+   const look=el('button','See what you get','rank-look');look.type='button';look.onclick=()=>showContents(rank.rank);card.append(look);
    if(pendingMessage){card.append(el('p',rank.rank==='founder'?pendingMessage:'Coming soon','muted rank-price'));rankGrid.append(card);continue;}
    if(rank.owned){card.append(el('strong',rank.subscription?'Subscribed':'You have this rank','rank-owned'));rankGrid.append(card);continue;}
    if(rank.packageId===undefined){card.append(el('p','Coming soon','muted rank-price'));rankGrid.append(card);continue;}
    card.append(el('strong',money2(rank.price,rank.currency)+(rank.subscription?' a month':''),'rank-price'));
    if(rank.upgradeFrom)card.append(el('p','Upgrade price from '+RANKS[rank.upgradeFrom].name,'muted rank-upgrade'));
    if((rank.publicPurchase||rankData.checkoutEnabled)&&!state.user&&state.authConfigured)card.append(link('Sign in to purchase','/auth/login?returnTo=store','button primary'));
-   else{const label=rank.upgradeFrom?'Upgrade':rank.subscription?'Subscribe':'Choose rank',buy=el('button',label,'primary');buy.disabled=!(rank.publicPurchase||rankData.checkoutEnabled)||!state.user;
+   else if(!(rank.publicPurchase||rankData.checkoutEnabled)){const wait=el('button','Not available yet','primary');wait.disabled=true;card.append(wait);}
+   else{const label=rank.upgradeFrom?'Upgrade':rank.subscription?'Subscribe':'Choose rank',buy=el('button',label,'primary');buy.disabled=!state.user;
     buy.onclick=async()=>{if(loading)return;loading=true;buy.disabled=true;buy.textContent='Preparing checkout…';try{await showCheckout(await api('/api/store/checkout',{method:'POST',body:JSON.stringify({packageId:rank.packageId})}));}catch(e){notice(e.message,true);}finally{loading=false;buy.disabled=false;buy.textContent=label;}};card.append(buy);}
    rankGrid.append(card);
   }

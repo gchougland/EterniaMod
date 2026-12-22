@@ -115,3 +115,17 @@ test('a verified profile can buy Founder before joining and sees the paid rank b
  assert.equal(byRank(await (await request('/api/store/ranks')).json()).founder.owned,true);
  assert.equal((await request('/api/store/checkout',{packageId:'9100'})).status,409);
 });
+
+test('public rank sales open every rank, upgrade and Eternal to a player who is not an admin, and leave Crowns alone',async t=>{
+ const {state,request}=await harness(t,{founderOnly:false,publicRankSales:true,tebexPrivateKey:'test',tebexCheckoutEnabled:false});
+ const list=async()=>byRank(await (await request('/api/store/ranks')).json());
+ assert.equal((await list()).wanderer.publicPurchase,false,'closed until the game says it is ready');
+ assert.equal((await request('/api/store/checkout',{packageId:'9001'})).status,503);
+ state.resetSafe=true;
+ let ranksNow=await list();
+ for(const rank of ['founder','wanderer','starborn','celestial','eternal'])assert.equal(ranksNow[rank].publicPurchase,true,rank);
+ assert.equal((await request('/api/store/checkout',{packageId:'9001'})).status,200);
+ state.held={held:['wanderer','starborn'],paid:['wanderer','starborn'],ladder:'starborn'};
+ ranksNow=await list();assert.equal(ranksNow.celestial.packageId,'9023');assert.equal(ranksNow.celestial.publicPurchase,true);
+ assert.equal((await (await request('/api/store')).json()).checkoutEnabled,false);
+});

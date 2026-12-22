@@ -30,7 +30,7 @@ To release a new Founder perk, fill the existing empty slot in the bundled `Serv
 
 To sell Crown packs to every signed in player, set `TEBEX_PUBLIC_CROWN_SALES=true` on the website service. It needs `TEBEX_PRIVATE_KEY` and a connected game bridge, and it opens only Crown packs: ranks follow their own switch below. Each pack also needs its `Products/` file on the game server, or the website refuses that pack with "Delivery for this package is not ready yet."
 
-For public rank sales, set `TEBEX_PUBLIC_RANK_SALES=true` on the website service. During alpha this switch opens only the Founder package. Other ranks, upgrades, subscriptions and Crowns stay closed even when older checkout switches are enabled. The game bridge must report beta reset support and the matching product revision before the website will start or resume a public rank checkout. The Crown checkout switches can stay at their current values. Stage the updated game jar for the planned restart and verify the public rank cards after both services are updated.
+For public rank sales, set `TEBEX_PUBLIC_RANK_SALES=true` on the website service. It opens every rank: Founder, the four ladder ranks with their upgrades, and the Eternal subscription. Each rank also needs its `Products/` file on the game server, or the website refuses it with "Delivery for this rank is not ready yet." To go back to selling Founder only, set `TEBEX_FOUNDER_ONLY=true` on the website service. The game bridge must report beta reset support and the matching product revision before the website will start or resume a public rank checkout. The Crown checkout switches can stay at their current values. Stage the updated game jar for the planned restart and verify the public rank cards after both services are updated.
 
 Deploy the updated `website/` application with its `config/` directory. Keep the existing PostgreSQL, session, Hytale OAuth, domain and renderer settings.
 
@@ -56,7 +56,7 @@ Use one website replica for now. Session state persists in PostgreSQL, while che
 
 Use Tebex test mode for a recurring payment rehearsal before opening Eternal. Verify that the first payment grants one guild plot voucher. Ending the subscription before three paid months withdraws the unused voucher. If the guild already used it, the plot is packed and placing it again costs a guild plot voucher or guild Crowns. After three paid months the voucher becomes permanent. A repeat notification for an existing payment must not count as another month.
 
-The game tests these rules in `EternalGuildPlotTrialTest`. A provider rehearsal also needs to verify the real recurring payment and cancellation callbacks. Alpha checkout remains Founder only.
+The game tests these rules in `EternalGuildPlotTrialTest`. A provider rehearsal also needs to verify the real recurring payment and cancellation callbacks. Do this rehearsal, and turn on the recurring payment events for the Tebex webhook, before public sales include Eternal.
 
 ## 2. Connect the website to Sparked Host
 
