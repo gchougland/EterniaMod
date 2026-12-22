@@ -1,0 +1,17 @@
+{
+  "id": "mages_rest",
+  "displayName": "Mage's Rest",
+  "prefabPath": "EterniaMod/Houses/Mages_Rest.prefab.json",
+  "plotAnchorOffset": [
+    12,
+    0,
+    9
+  ],
+  "spawnLocalPos": [
+    0,
+    2,
+    0
+  ],
+  "rotationYaw": "None",
+  "housingKind": "personal"
+}

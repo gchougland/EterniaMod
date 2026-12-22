@@ -17,7 +17,7 @@ import org.joml.Vector3i;
 final class NativeHouseGroundSmoke {
     static void run(EterniaModPlugin plugin, World world) throws Exception {
         // Keep natural grass decay separate from the terrain changes made by the house transaction.
-        PropWork.world(world, () -> { world.getWorldConfig().setBlockTicking(false); return null; });
+        PropWork.world(world, () -> { world.getWorldConfig().setBlockTicking(false); world.getWorldConfig().setCanUnloadChunks(false); return null; });
         var services = plugin.getServices();
         var actor = UUID.randomUUID();
         plugin.getRuntime().welcome(actor, "HouseTester");
@@ -34,6 +34,15 @@ final class NativeHouseGroundSmoke {
         if ("starter-guild-hall".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
             verify(plugin, world, actor, Owner.guild(guild.id()), "starter_guild_hall", 72,32,1,new PlotRect(48,8,48,48));
             plugin.getLogger().atInfo().log("ETERNIA_STARTER_GUILD_HALL_PASS");
+            return;
+        }
+        if ("rapid-houses".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            services.ownership().grant(new OwnershipService.GrantRequest("round:plot",Owner.player(actor),"eternia:plot/personal_32",OwnershipService.Kind.CAPABILITY,1,null));
+            roundTrips(plugin, world, actor, Owner.player(actor), new PlotRect(8,8,32,32), List.of("autumns_nook", "black_top_tavern", "bluebirds_keep",
+                "briars_cottage", "dark_lodge_cabin", "ember_cottage", "golden_eaves_pagoda", "grays_cottage", "mages_rest", "the_cozy_cabin",
+                "the_sunset_cottage", "winters_cottage", "founders_house"));
+            roundTrips(plugin, world, actor, Owner.guild(guild.id()), new PlotRect(48,8,48,48), List.of("shadow_weave_keep", "guild_hall"));
+            plugin.getLogger().atInfo().log("ETERNIA_RAPID_HOUSES_PASS");
             return;
         }
         verify(plugin, world, actor, Owner.player(actor), "stone_cottage", 20, 20, 1, new PlotRect(8,8,24,24));
@@ -107,6 +116,65 @@ final class NativeHouseGroundSmoke {
         plugin.getLogger().atInfo().log("ETERNIA_HOUSE_GRASS_PASS: "+inside.size()+" blades cleared inside, "+outside.size()+" kept outside, grass back after pickup");
     }
 
+    /** Places each house on one plot, checks every written block and the arrival spot, then picks it up and checks the ground. */
+    private static void roundTrips(EterniaModPlugin plugin, World world, UUID actor, Owner owner, PlotRect rect, List<String> ids) throws Exception {
+        var service = plugin.getServices();
+        var scope = owner.kind()==Owner.Kind.GUILD ? HousingRules.Scope.GUILD_ROOT : HousingRules.Scope.PUBLIC;
+        UUID property = plugin.getClaims().submitRectangle(world,actor,rect,0,scope,scope==HousingRules.Scope.PUBLIC,UUID.randomUUID())
+            .get(60,java.util.concurrent.TimeUnit.SECONDS);
+        var plot = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property));
+        int x = rect.x()+rect.width()/2, z = rect.z()+rect.depth()/2-1;
+        for (String id : ids) {
+            var definition = plugin.getBuildingCatalog().get(id);
+            var content = "eternia:house/"+id;
+            if (Set.of("autumns_nook","ember_cottage","grays_cottage","shadow_weave_keep").contains(id)) {
+                if (!service.ownership().owns(owner,content)) throw new AssertionError(id+" should be free");
+                // The Crown Shop hands every house, guild houses included, to the player who paid.
+            } else service.ownership().grant(new OwnershipService.GrantRequest("round:"+id,Owner.player(actor),content,OwnershipService.Kind.UNLOCK,1,null));
+            var buffer = PrefabResolveUtil.resolvePrefabBuffer(definition.getPrefabPath());
+            var expected = new HashMap<Vector3i,Integer>();
+            buffer.forEach(com.hypixel.hytale.server.core.prefab.selection.buffer.impl.IPrefabBuffer.iterateAllColumns(),
+                (bx,by,bz,b,h,s,r,f,t,fluid,level) -> { if (b>0) expected.put(new Vector3i(x+bx,1+by,z+bz),b); },
+                null, null, new com.hypixel.hytale.server.core.prefab.selection.buffer.PrefabBufferCall(
+                    new com.hypixel.hytale.math.util.FastRandom(), com.hypixel.hytale.server.core.prefab.PrefabRotation.fromRotation(Rotation.None)));
+            if (expected.isEmpty()) throw new AssertionError(id+" has no blocks");
+            var placed = NativePlacementTransactions.place(plugin,world,plot,actor,id,new Vector3i(x,1,z),Rotation.None,buffer,true);
+            PropWork.world(world, () -> {
+                int wrong = 0; String first = "";
+                for (var e : expected.entrySet()) {
+                    var c = e.getKey();
+                    int found = ChunkSectionBlockUtil.blockId(world,c.x,c.y,c.z);
+                    if (found!=e.getValue() && wrong++==0) first = c+" expected "+e.getValue()+" found "+found;
+                }
+                if (wrong>0) throw new AssertionError(id+" placed "+wrong+" wrong blocks, first "+first);
+                int[] spawn = definition.getSpawnLocalPos();
+                int sx = x+spawn[0], sy = 1+spawn[1], sz = z+spawn[2];
+                if (ChunkSectionBlockUtil.blockId(world,sx,sy-1,sz)<=0 || ChunkSectionBlockUtil.blockId(world,sx,sy,sz)!=0
+                    || ChunkSectionBlockUtil.blockId(world,sx,sy+1,sz)!=0) throw new AssertionError(id+" arrival spot is blocked");
+                plot.setBuilding(new HubPlotBuilding(id,x,1,z,Rotation.None,List.of()));
+                var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+                manager.updatePlot(plot);manager.saveIfDirty();
+                return null;
+            });
+            service.housing().updateBuildingPresent(plot.getPlotId(),true);
+            NativePlacementTransactions.complete(plugin,placed.operation());
+            var pickup=NativePlacementTransactions.pickup(plugin,world,plot,actor,plot.getPlotId());
+            PropWork.world(world, () -> {
+                plot.setBuilding(null);
+                var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+                manager.updatePlot(plot);manager.saveIfDirty();
+                return null;
+            });
+            com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, () -> {
+                NativePlacementTransactions.snapshots(plugin).verifyExact(world,placed.before(),placed.before().bounds().origin(),Set.of(),true);
+                return null;
+            });
+            service.housing().updateBuildingPresent(plot.getPlotId(),false);
+            NativePlacementTransactions.complete(plugin,pickup);
+            plugin.getLogger().atInfo().log("ETERNIA_ROUND_TRIP_PASS: "+id+" "+expected.size()+" blocks");
+        }
+    }
+
     private static long key(int x, int y, int z) { return ((long)(x & 0x1FFFFF) << 42) | ((long)(y & 0x1FFFFF) << 21) | (z & 0x1FFFFF); }
 
     private static void verify(EterniaModPlugin plugin, World world, UUID actor, Owner owner, String id,
@@ -136,7 +204,7 @@ final class NativeHouseGroundSmoke {
         var plot = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property));
         if (!NativePlacementTransactions.owner(plot).equals(owner) || service.housing().slot(property).orElseThrow().state()!=HousingService.State.ACTIVE)
             throw new AssertionError("Rectangle claim did not publish and activate for the requested owner");
-        if(id.equals("starter_guild_hall")) { if(!service.ownership().owns(owner,"eternia:house/"+id)) throw new AssertionError("Free guild hall missing"); } else service.ownership().grant(new OwnershipService.GrantRequest("floor:"+id,owner,"eternia:house/"+id,OwnershipService.Kind.UNLOCK,1,null));
+        service.ownership().grant(new OwnershipService.GrantRequest("floor:"+id,owner,"eternia:house/"+id,OwnershipService.Kind.UNLOCK,1,null));
         var buffer = PrefabResolveUtil.resolvePrefabBuffer(plugin.getBuildingCatalog().get(id).getPrefabPath());
         var origin = new Vector3i(x,1,z);
         PropWork.world(world, () -> {

@@ -1,0 +1,17 @@
+{
+  "id": "bluebirds_keep",
+  "displayName": "Bluebird's Keep",
+  "prefabPath": "EterniaMod/Houses/Bluebirds_Keep.prefab.json",
+  "plotAnchorOffset": [
+    9,
+    0,
+    8
+  ],
+  "spawnLocalPos": [
+    0,
+    1,
+    0
+  ],
+  "rotationYaw": "None",
+  "housingKind": "personal"
+}

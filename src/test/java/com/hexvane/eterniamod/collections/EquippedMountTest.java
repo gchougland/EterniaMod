@@ -24,4 +24,20 @@ class EquippedMountTest {
         services.ownership().revokeSource("eternia:mount/pony");
         assertThrows(DomainException.class, () -> collection.mountForRide(player, null));
     }
+
+    @Test void theHorseIsRiddenUntilAnotherMountIsChosen() {
+        var services = new EterniaServices(new InMemoryStore());
+        var player = UUID.randomUUID();
+        services.welcomePlayer(player, "Rider");
+        var collection = services.collection();
+        String horse = "eternia:mount/horse", fafnir = "eternia:mount/fafnir";
+        for (String mount : java.util.List.of(horse, fafnir)) {
+            collection.register(new CollectionService.Definition(mount, "Mount", CollectionService.Kind.MOUNT, "", "Horse"));
+            services.ownership().grant(new OwnershipService.GrantRequest(mount, Owner.player(player), mount, OwnershipService.Kind.UNLOCK, 1, null));
+        }
+        assertEquals(horse, collection.mountForRide(player, null).id());
+        assertEquals("", collection.selection(player).mount());
+        assertEquals(fafnir, collection.mountForRide(player, fafnir).id());
+        assertEquals(fafnir, collection.mountForRide(player, null).id());
+    }
 }

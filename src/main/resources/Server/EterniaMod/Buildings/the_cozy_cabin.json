@@ -1,0 +1,17 @@
+{
+  "id": "the_cozy_cabin",
+  "displayName": "The Cozy Cabin",
+  "prefabPath": "EterniaMod/Houses/The_Cozy_Cabin.prefab.json",
+  "plotAnchorOffset": [
+    9,
+    0,
+    7
+  ],
+  "spawnLocalPos": [
+    0,
+    1,
+    0
+  ],
+  "rotationYaw": "None",
+  "housingKind": "personal"
+}

@@ -181,7 +181,7 @@ public final class NativePlacementTransactions {
             throw new IllegalStateException("You need permission to place additions.");
         if(house&&!custodyOwner.equals(owner))throw new IllegalStateException("House unlock must belong to the property owner");
         if(!house)HousingCustody.require(plugin,plot,actor,custodyOwner,HousingCustody.placementCapability(definition));
-        if(house&&(!plugin.getServices().ownership().owns(owner,content)||plot.hasBuilding()))throw new IllegalStateException("House unlock required and only one house may be placed");
+        if(house&&(!com.hexvane.eterniamod.housing.HouseUnlocks.usable(plugin.getServices(),owner,actor,content)||plot.hasBuilding()))throw new IllegalStateException("House unlock required and only one house may be placed");
         if (packedInstance != null) return plugin.getServices().provenance().find(packedInstance)
             .filter(i -> custodyOwner.equals(i.owner()) && content.equals(i.contentId()) && "PACKED".equals(i.state()))
             .orElseThrow(() -> new IllegalStateException("This decoration is no longer in your build inventory."));

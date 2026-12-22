@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/bluebirds_keep",
+  "revision": 1,
+  "name": "Bluebird's Keep",
+  "description": "A cozy timber home under bright blue roofs.",
+  "category": "Housing",
+  "price": 500,
+  "benefits": [
+    {
+      "contentId": "eternia:house/bluebirds_keep",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

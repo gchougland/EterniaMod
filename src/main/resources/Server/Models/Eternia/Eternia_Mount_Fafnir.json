@@ -1,0 +1,358 @@
+{
+  "Model": "NPC/Eternia/Mounts/Fafnir/Model.blockymodel",
+  "Texture": "NPC/Eternia/Mounts/Fafnir/Texture.png",
+  "EyeHeight": 2.5,
+  "HitBox": {
+    "Max": {
+      "X": 0.45,
+      "Y": 2.8,
+      "Z": 0.45
+    },
+    "Min": {
+      "X": -0.45,
+      "Y": 0,
+      "Z": -0.45
+    }
+  },
+  "AnimationSets": {
+    "Idle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Crouch": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Alerted": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Curious": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Hurt": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Death": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Laydown": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Sleep": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Wake": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Spawn": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Eat": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "LookAround": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Neigh": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "FlyIdle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "SwimIdle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "SwimFloat": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "SwimSink": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "FluidIdle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Fall": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "GreetAnimation": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly_Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Walk": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "WalkBackward": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "CrouchWalk": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "CrouchWalkBackward": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Fly": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "FlyBackward": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Swim": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "SwimBackward": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "FluidWalk": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "FluidWalkBackward": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "SwimDive": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "SwimDiveBackward": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Run": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2,
+          "Speed": 1.25
+        }
+      ]
+    },
+    "Jump": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2,
+          "Speed": 1.25
+        }
+      ]
+    },
+    "JumpWalk": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2,
+          "Speed": 1.25
+        }
+      ]
+    },
+    "JumpRun": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2,
+          "Speed": 1.25
+        }
+      ]
+    },
+    "FlyFast": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2,
+          "Speed": 1.25
+        }
+      ]
+    },
+    "SwimFast": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2,
+          "Speed": 1.25
+        }
+      ]
+    },
+    "SwimJump": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2,
+          "Speed": 1.25
+        }
+      ]
+    },
+    "FluidRun": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2,
+          "Speed": 1.25
+        }
+      ]
+    },
+    "SwimDiveFast": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Mounts/Fafnir/Animations/Fly.blockyanim",
+          "BlendingDuration": 0.2,
+          "Speed": 1.25
+        }
+      ]
+    }
+  },
+  "MinScale": 1,
+  "MaxScale": 1
+}

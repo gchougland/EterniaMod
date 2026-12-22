@@ -40,7 +40,7 @@ public final class FailedHouseRecovery {
         String source=manifest.getString("source").getValue();
         if(!source.startsWith("unlock:eternia:house/"))return false;
         String content=source.substring("unlock:".length()),catalog=content.substring("eternia:house/".length());
-        if(!services.ownership().owns(owner,content))return false;
+        if(!com.hexvane.eterniamod.housing.HouseUnlocks.usable(services,owner,UUID.fromString(manifest.getString("actor",new BsonString(actor.toString())).getValue()),content))return false;
         UUID instance=UUID.fromString(manifest.getString("instance").getValue());
         var existing=services.provenance().find(instance).orElse(null);
         if(existing!=null&&(!existing.owner().equals(owner)||!existing.contentId().equals(content)||!existing.sourceReference().equals(source)

@@ -25,7 +25,7 @@ class StarterCabinFitTest {
     @Test void everyStarterCabinFitsOneHexagon() throws Exception {
         var one = Set.of(HexCoord.ORIGIN);
         var report = new StringBuilder();
-        for (String cabin : new String[] {"House_Darkwood_Cabin.prefab.json", "House_Lightwood_Cabin.prefab.json", "House_Log_Cabin.prefab.json"}) {
+        for (String cabin : new String[] {"House_Darkwood_Cabin.prefab.json", "House_Lightwood_Cabin.prefab.json", "House_Log_Cabin.prefab.json", "Autumns_Nook.prefab.json", "Ember_Cottage.prefab.json", "Grays_Cottage.prefab.json"}) {
             int[] s = size(cabin);
             boolean fits = HexFit.nearestFit(HexLattice.DEFAULT, one, s[0], s[1], HexLattice.HOUSE_SETBACK).isPresent()
                 && HexFit.nearestFit(HexLattice.DEFAULT, one, s[1], s[0], HexLattice.HOUSE_SETBACK).isPresent();

@@ -1,0 +1,17 @@
+{
+  "id": "winters_cottage",
+  "displayName": "Winter's Cottage",
+  "prefabPath": "EterniaMod/Houses/Winters_Cottage.prefab.json",
+  "plotAnchorOffset": [
+    10,
+    0,
+    9
+  ],
+  "spawnLocalPos": [
+    0,
+    1,
+    0
+  ],
+  "rotationYaw": "None",
+  "housingKind": "personal"
+}

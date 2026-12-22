@@ -2,3 +2,5 @@ chat.name=Eternia chat
 chat.description=Opens the chat so you can talk with other players.
 journal.name=Eternia Journal
 journal.description=Opens your Journal: guild, quests, seasons and your collection.
+mount.name=Ride mount
+mount.description=Calls your equipped mount in the Hub or a housing world. Press it again to send your mount away.

@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/dark_lodge_cabin",
+  "revision": 1,
+  "name": "Dark Lodge Cabin",
+  "description": "A tall log lodge with twin balconies and a steep dark roof.",
+  "category": "Housing",
+  "price": 1000,
+  "benefits": [
+    {
+      "contentId": "eternia:house/dark_lodge_cabin",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

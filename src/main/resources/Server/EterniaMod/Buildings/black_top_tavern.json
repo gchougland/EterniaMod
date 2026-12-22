@@ -1,0 +1,17 @@
+{
+  "id": "black_top_tavern",
+  "displayName": "Black Top Tavern",
+  "prefabPath": "EterniaMod/Houses/Black_Top_Tavern.prefab.json",
+  "plotAnchorOffset": [
+    10,
+    0,
+    10
+  ],
+  "spawnLocalPos": [
+    0,
+    2,
+    0
+  ],
+  "rotationYaw": "None",
+  "housingKind": "personal"
+}

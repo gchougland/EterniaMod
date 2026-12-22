@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/guild_hall",
+  "revision": 1,
+  "name": "Guild Hall",
+  "description": "A grand hall with two towers and many rooms, ready for your guild to furnish.",
+  "category": "Housing",
+  "price": 1500,
+  "benefits": [
+    {
+      "contentId": "eternia:house/guild_hall",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

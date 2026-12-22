@@ -1,0 +1,17 @@
+{
+  "id": "guild_hall",
+  "displayName": "Guild Hall",
+  "prefabPath": "EterniaMod/Houses/Guild_Hall.prefab.json",
+  "plotAnchorOffset": [
+    16,
+    0,
+    18
+  ],
+  "spawnLocalPos": [
+    0,
+    1,
+    0
+  ],
+  "rotationYaw": "None",
+  "housingKind": "guild"
+}

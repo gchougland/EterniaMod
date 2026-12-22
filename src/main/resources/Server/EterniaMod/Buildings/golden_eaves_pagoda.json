@@ -1,0 +1,17 @@
+{
+  "id": "golden_eaves_pagoda",
+  "displayName": "Golden Eaves Pagoda",
+  "prefabPath": "EterniaMod/Houses/Golden_Eaves_Pagoda.prefab.json",
+  "plotAnchorOffset": [
+    10,
+    0,
+    10
+  ],
+  "spawnLocalPos": [
+    0,
+    1,
+    0
+  ],
+  "rotationYaw": "None",
+  "housingKind": "personal"
+}

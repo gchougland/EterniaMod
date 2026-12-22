@@ -1,0 +1,17 @@
+{
+  "id": "briars_cottage",
+  "displayName": "Briar's Cottage",
+  "prefabPath": "EterniaMod/Houses/Briars_Cottage.prefab.json",
+  "plotAnchorOffset": [
+    8,
+    0,
+    9
+  ],
+  "spawnLocalPos": [
+    0,
+    1,
+    0
+  ],
+  "rotationYaw": "None",
+  "housingKind": "personal"
+}

@@ -36,7 +36,7 @@ class ContentImagesTest {
     }
 
     @Test void mountsShowTheirOwnSquareIcon() throws Exception {
-        for(String id:List.of("mount/horse","mount/royal_litter")) {
+        for(String id:List.of("mount/horse","mount/royal_litter","mount/fafnir")) {
             String image=ContentImages.path("eternia:"+id,false);
             assertEquals("EterniaMod/Catalog/"+id+"/icon.png",image);
             try(var stream=getClass().getClassLoader().getResourceAsStream("Common/UI/Custom/"+image)) {

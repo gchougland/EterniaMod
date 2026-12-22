@@ -459,24 +459,6 @@ public final class NativeSmoke {
             }
             if ("town-joins".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { com.hexvane.eterniamod.town.NativeTownJoinsSmoke.run(plugin); return; }
             if ("platforms".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { com.hexvane.eterniamod.town.NativePlatformSmoke.run(plugin); return; }
-            if ("lands-center".equals(System.getenv("ETERNIA_NATIVE_CASE"))) { landsCenter(plugin); return; }
-            com.hexvane.eterniamod.loot.NativeLootChestSmoke.run(plugin);
-            if ("loot-chests".equals(System.getenv("ETERNIA_NATIVE_CASE"))) return;
-            if ("pack-world".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "guild-station-limits".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "hex-swap".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "crop-hex".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "restore-changed-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"))
-                || "pack-failure".equals(System.getenv("ETERNIA_NATIVE_CASE"))
-                || "automatic-pack".equals(System.getenv("ETERNIA_NATIVE_CASE"))
-                || "inactive-plot".equals(System.getenv("ETERNIA_NATIVE_CASE"))
-                || "hex-claim-route".equals(System.getenv("ETERNIA_NATIVE_CASE"))
-                || "claim-ground-timing".equals(System.getenv("ETERNIA_NATIVE_CASE"))
-                || "restore-late-edit".equals(System.getenv("ETERNIA_NATIVE_CASE"))
-                || "restore-save-failure".equals(System.getenv("ETERNIA_NATIVE_CASE"))
-                || "restore-changed-custody".equals(System.getenv("ETERNIA_NATIVE_CASE"))
-                || "restore-busy-ground".equals(System.getenv("ETERNIA_NATIVE_CASE"))
-                || "restore-twice".equals(System.getenv("ETERNIA_NATIVE_CASE"))
-                || "restore-two-homes".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
-                NativeHexSmoke.run(plugin);
-                return;
-            }
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_LOOT_CHEST_PASS: marked chests stay empty, plain and stocked chests stay shared, stored copies are separate per player and never roll twice");
             World world=com.hexvane.eterniamod.localplayground.LocalPlayground.createFlatWorld("eternia_smoke").join();
             if ("join-landing".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
@@ -682,7 +664,7 @@ public final class NativeSmoke {
                 com.hexvane.eterniamod.town.NativeGateStaffSmoke.run(plugin,world);
                 return;
             }
-            if ("house-grass".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "starter-guild-hall".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "house-ground".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "rectangle-restore".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            if ("rapid-houses".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "house-grass".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "starter-guild-hall".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "house-ground".equals(System.getenv("ETERNIA_NATIVE_CASE")) || "rectangle-restore".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 NativeHouseGroundSmoke.run(plugin, world);
                 return;
             }

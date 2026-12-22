@@ -1,0 +1,17 @@
+{
+  "id": "grays_cottage",
+  "displayName": "Gray's Cottage",
+  "prefabPath": "EterniaMod/Houses/Grays_Cottage.prefab.json",
+  "plotAnchorOffset": [
+    9,
+    0,
+    10
+  ],
+  "spawnLocalPos": [
+    0,
+    1,
+    0
+  ],
+  "rotationYaw": "None",
+  "housingKind": "personal"
+}

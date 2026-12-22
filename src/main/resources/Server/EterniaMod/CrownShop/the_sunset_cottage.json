@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/the_sunset_cottage",
+  "revision": 1,
+  "name": "The Sunset Cottage",
+  "description": "A long cottage under a deep blue roof, with a walled garden.",
+  "category": "Housing",
+  "price": 1000,
+  "benefits": [
+    {
+      "contentId": "eternia:house/the_sunset_cottage",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

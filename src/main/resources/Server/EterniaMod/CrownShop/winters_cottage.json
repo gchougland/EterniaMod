@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/winters_cottage",
+  "revision": 1,
+  "name": "Winter's Cottage",
+  "description": "A stone and timber cottage with an orange roof and its own tower.",
+  "category": "Housing",
+  "price": 500,
+  "benefits": [
+    {
+      "contentId": "eternia:house/winters_cottage",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

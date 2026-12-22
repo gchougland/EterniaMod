@@ -50,6 +50,7 @@ public final class CollectionService extends DomainSupport {
     private boolean canEquip(TransactionalStore.Transaction tx, Owner owner, String id) {
         return PlaytestService.HERALD_TITLE.equals(id) ? ownership.approvedCreator(tx, owner.id()) : ownership.ownsIn(tx, owner, id);
     }
+    static final String STARTER_MOUNT = "eternia:mount/horse";
     /** A Journal choice equips the mount. A command reads the same choice without writing it. */
     public Definition mountForRide(UUID actor, String choice) {
         return store.transaction(tx -> {
@@ -57,12 +58,14 @@ public final class CollectionService extends DomainSupport {
             var fields = new TreeMap<>(previous.map(TransactionalStore.Row::fields).orElse(Map.of()));
             String equipped = fields.getOrDefault("mount", "");
             String id = choice == null ? equipped : choice;
+            // Everyone starts with the horse, so the mount key works before a mount is ever chosen.
+            if (id.isEmpty() && ownership.ownsIn(tx, Owner.player(actor), STARTER_MOUNT)) id = STARTER_MOUNT;
             require(!id.isEmpty(), INVALID_STATE, "Choose a mount in your Journal under Collection, then Mounts.");
             var mount = tx.find("collection_definition", id).map(CollectionService::definition)
                 .filter(item -> item.kind() == Kind.MOUNT)
                 .orElseThrow(() -> new DomainException(NOT_FOUND, "This mount is unavailable."));
             require(ownership.ownsIn(tx, Owner.player(actor), id), FORBIDDEN, "You do not own this mount.");
-            if (!id.equals(equipped)) {
+            if (choice != null && !id.equals(equipped)) {
                 fields.put("mount", id);
                 tx.save("collection_selection", actor.toString(), previous.map(TransactionalStore.Row::revision).orElse(0L), fields);
             }

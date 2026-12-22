@@ -446,11 +446,11 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var slot = services.housing().journalHome(owner, plugin.getTravel().housingWorlds()).map(HousingService.Property::slot).orElse(null);
         String standing = slot == null ? null : services.provenance().instances(slot.propertyId()).stream()
             .filter(i -> i.state().equals("PLACED") && "HOUSE".equals(i.nativeData().get("kind"))).map(ProvenanceService.Instance::contentId).findFirst().orElse(null);
-        var owned = services.ownership().ownedContent(owner);
+        var owned = com.hexvane.eterniamod.housing.HouseUnlocks.usable(services, owner, playerRef.getUuid());
         List<Row> rows = new ArrayList<>();
         for (var def : plugin.getBuildingCatalog().asMap().values()) {
             String content = "eternia:house/" + def.getId();
-            if (!owned.contains(content)) continue;
+            if (!owned.contains(content) || !com.hexvane.eterniamod.housing.HouseUnlocks.fits(def.getHousingKind(), owner)) continue;
             String name = def.getDisplayName() == null ? UiPresentation.friendlyId(def.getId()) : def.getDisplayName();
             if (content.equals(standing)) { if (all) rows.add(Row.card(name, "On your plot", "Pack", "home_pack:" + side + ":" + slot.propertyId(), content)); continue; }
             rows.add(Row.card(name, standing == null ? "Ready to place" : "Pack your house to switch", standing == null ? "Place" : "", standing == null ? "home_place_house:" + side + ":" + def.getId() : "", content));
@@ -1133,6 +1133,11 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 String availability=item.status()+(item.earliestExpiry()==null?"":" • Some expire on "+java.time.format.DateTimeFormatter.ofPattern("d MMM",java.util.Locale.ENGLISH).withZone(java.time.ZoneOffset.UTC).format(item.earliestExpiry()));
                 // Houses and decorations are placed straight from here, on the plot the player stands on.
                 boolean house=item.contentId().startsWith("eternia:house/")&&item.unlocked();
+                var building=house?com.hexvane.eterniamod.EterniaModPlugin.get().getBuildingCatalog().get(item.contentId().substring("eternia:house/".length())):null;
+                if(building!=null && "guild".equals(building.getHousingKind())) {
+                    rows.add(Row.card(name,availability+"\nPlace it from your guild's house list.","","",item.contentId()));
+                    continue;
+                }
                 boolean prop=item.contentId().startsWith("eternia:prop/")&&(item.unlimited()||item.available()+item.packed()>0);
                 if (!hexWorld && (house || prop || item.contentId().startsWith("eternia:path/") || item.contentId().startsWith("eternia:palette/"))) {
                     rows.add(Row.card(name, availability + "\nPlace it in a housing world.", "", "", item.contentId()));
@@ -1173,7 +1178,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             String equipped = services.collection().selection(actor).mount();
             var rows=definitions.stream().filter(d->d.kind()==CollectionService.Kind.MOUNT&&services.ownership().owns(owner,d.id()))
                 .map(d->Row.card(d.name(),d.id().equals(equipped)?"Equipped":"Ready to ride",d.id().equals(equipped)?"Ride":"Equip and ride","mount_summon:"+d.id(),d.id())).toList();
-            return new View("Your mounts","Ride collection mounts in the Hub or a housing world. Use /mount for your equipped mount.",rows.isEmpty()?List.of(Row.info("No mounts owned yet.")):rows,noFields(),buttons("","","","","",""),null);
+            return new View("Your mounts","Ride collection mounts in the Hub or a housing world. Press H for your equipped mount. You can change the key in Controls.",rows.isEmpty()?List.of(Row.info("No mounts owned yet.")):rows,noFields(),buttons("","","","","",""),null);
         }
 
         if (input.mode.equals("pets"))

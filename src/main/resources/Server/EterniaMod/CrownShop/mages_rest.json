@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/mages_rest",
+  "revision": 1,
+  "name": "Mage's Rest",
+  "description": "A flower filled home with a tall tower for a mage to study in.",
+  "category": "Housing",
+  "price": 500,
+  "benefits": [
+    {
+      "contentId": "eternia:house/mages_rest",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

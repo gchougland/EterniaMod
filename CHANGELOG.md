@@ -31,6 +31,15 @@
 - A short notice about the beta now greets you the first time you join. Read it again any time from About the beta in your Journal's Collection tab.
 - Town roads no longer leave a deep trench in the land beside a town.
 - You can now swap a house hexagon with a production hexagon for free on the claim map. Stations on the hexagon that becomes a house are packed up first, after you confirm.
+- Press H to summon and ride your mount, and again to send it away. You can change the key in Controls.
+- If you have not picked a mount, you now ride your horse.
+- Founders can now ride Fafnir, a dragon that glides just above the ground.
+- Founders also receive the Founder's House, a stone keep with Fafnir perched on the roof.
+- Three new free houses for everyone: Autumn's Nook, Ember Cottage and Gray's Cottage.
+- Seven new houses in the Crown Shop: The Sunset Cottage, Golden Eaves Pagoda, Dark Lodge Cabin, Bluebird's Keep, Black Top Tavern, Winter's Cottage and Mage's Rest.
+- Shadow Weave Keep is a new free guild house. Guilds that already have the old Guild Hall keep it, now named Furnished Guild Hall.
+- A new Guild Hall is in the Crown Shop, with empty rooms ready for your guild to furnish.
+- Guild houses you buy in the Crown Shop can now be placed on your guild's plot.
 
 ## [1.2.6] - 12/10/2026
 

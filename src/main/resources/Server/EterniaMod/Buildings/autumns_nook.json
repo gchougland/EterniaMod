@@ -1,0 +1,17 @@
+{
+  "id": "autumns_nook",
+  "displayName": "Autumn's Nook",
+  "prefabPath": "EterniaMod/Houses/Autumns_Nook.prefab.json",
+  "plotAnchorOffset": [
+    9,
+    0,
+    9
+  ],
+  "spawnLocalPos": [
+    0,
+    1,
+    0
+  ],
+  "rotationYaw": "None",
+  "housingKind": "personal"
+}

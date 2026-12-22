@@ -1,6 +1,6 @@
 {
   "id": "starter_guild_hall",
-  "displayName": "Guild Hall",
+  "displayName": "Furnished Guild Hall",
   "prefabPath": "EterniaMod/Houses/Starter_Guild_Hall.prefab.json",
   "plotAnchorOffset": [
     0,

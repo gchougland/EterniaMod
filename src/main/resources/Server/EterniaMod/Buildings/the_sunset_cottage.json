@@ -1,0 +1,17 @@
+{
+  "id": "the_sunset_cottage",
+  "displayName": "The Sunset Cottage",
+  "prefabPath": "EterniaMod/Houses/The_Sunset_Cottage.prefab.json",
+  "plotAnchorOffset": [
+    13,
+    0,
+    10
+  ],
+  "spawnLocalPos": [
+    0,
+    1,
+    0
+  ],
+  "rotationYaw": "None",
+  "housingKind": "personal"
+}

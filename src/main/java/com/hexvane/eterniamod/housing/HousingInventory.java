@@ -108,7 +108,7 @@ public final class HousingInventory {
     private static void houses(EterniaModPlugin p,Ref<EntityStore> r,Store<EntityStore>s,PlayerRef player,Owner owner) {
         var choices=new ArrayList<ChoicePage.Choice>();
         var definitions=List.copyOf(p.getBuildingCatalog().asMap().values());
-        var owned=p.getServices().readView(new InventoryKey(owner,"houses",definitions.stream().map(d->d.getId()).toList()),java.time.Duration.ofSeconds(2),()->definitions.stream().filter(d->p.getServices().ownership().owns(owner,"eternia:house/"+d.getId())).map(d->d.getId()).collect(java.util.stream.Collectors.toUnmodifiableSet()));
+        var owned=p.getServices().readView(new InventoryKey(owner,"houses:"+player.getUuid(),definitions.stream().map(d->d.getId()).toList()),java.time.Duration.ofSeconds(2),()->definitions.stream().filter(d->HouseUnlocks.fits(d.getHousingKind(),owner)&&HouseUnlocks.usable(p.getServices(),owner,player.getUuid(),"eternia:house/"+d.getId())).map(d->d.getId()).collect(java.util.stream.Collectors.toUnmodifiableSet()));
         for(var def:definitions)if(owned.contains(def.getId()))choices.add(new ChoicePage.Choice(def.getDisplayName()==null?com.hexvane.eterniamod.ui.UiPresentation.friendlyId(def.getId()):def.getDisplayName(),"Place",(ref,store)->placeHouse(p,ref,store,player,owner,def.getId()),"eternia:house/"+def.getId()));
         ChoicePage.open(r,s,player,owner.kind()==Owner.Kind.GUILD?"Guild house styles":"Your house styles","Browse from anywhere. Stand on your "+(owner.kind()==Owner.Kind.GUILD?"guild estate":"personal plot")+" to place a house. Leave five blocks inside borders and away from roads.",choices);
     }
@@ -140,7 +140,7 @@ public final class HousingInventory {
         var world=store.getExternalData().getWorld();
         var page=store.getComponent(ref,Player.getComponentType()).getPageManager().getCustomPage();
         var plotId=current.getPlotId();
-        java.util.concurrent.CompletableFuture.supplyAsync(()->p.getServices().ownership().owns(owner,"eternia:house/"+id),CHECKS.get())
+        java.util.concurrent.CompletableFuture.supplyAsync(()->HouseUnlocks.usable(p.getServices(),owner,player.getUuid(),"eternia:house/"+id),CHECKS.get())
             .whenCompleteAsync((owned,failure)->{
                 if(!ref.isValid() || player.getReference()!=ref) return;
                 var component=store.getComponent(ref,Player.getComponentType());

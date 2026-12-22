@@ -1,0 +1,17 @@
+{
+  "id": "shadow_weave_keep",
+  "displayName": "Shadow Weave Keep",
+  "prefabPath": "EterniaMod/Houses/Shadow_Weave_Keep.prefab.json",
+  "plotAnchorOffset": [
+    22,
+    0,
+    16
+  ],
+  "spawnLocalPos": [
+    0,
+    3,
+    0
+  ],
+  "rotationYaw": "None",
+  "housingKind": "guild"
+}

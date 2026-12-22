@@ -1,0 +1,49 @@
+{
+  "TranslationProperties": {
+    "Name": "eternia_customization.fafnir_perched.name",
+    "Description": "eternia_customization.fafnir_perched.description"
+  },
+  "Icon": "Icons/ItemsGenerated/Eternia_Fafnir_Perched.png",
+  "Categories": [
+    "Blocks.Portals"
+  ],
+  "PlayerAnimationsId": "Block",
+  "Quality": "Technical",
+  "MaxStack": 1,
+  "Interactions": {
+    "Primary": "Block_Primary",
+    "Secondary": "Block_Secondary"
+  },
+  "BlockType": {
+    "DrawType": "Model",
+    "Material": "Solid",
+    "Opacity": "Transparent",
+    "CustomModel": "Blocks/Eternia/Fafnir/Perched.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Blocks/Eternia/Fafnir/Perched.png",
+        "Weight": 1
+      }
+    ],
+    "CustomModelScale": 0.375,
+    "CustomModelAnimation": "Blocks/Eternia/Fafnir/Perched_Idle.blockyanim",
+    "Looping": true,
+    "VariantRotation": "NESW",
+    "BlockParticleSetId": "Stone",
+    "BlockSoundSetId": "Stone",
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Unbreakable"
+      }
+    }
+  },
+  "Tags": {
+    "Type": [
+      "Furniture"
+    ],
+    "Family": [
+      "Eternia"
+    ]
+  },
+  "ItemSoundSetId": "ISS_Blocks_Stone"
+}

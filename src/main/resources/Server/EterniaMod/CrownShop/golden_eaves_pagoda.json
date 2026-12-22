@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/golden_eaves_pagoda",
+  "revision": 1,
+  "name": "Golden Eaves Pagoda",
+  "description": "A two story pagoda with sweeping eaves and hanging lanterns.",
+  "category": "Housing",
+  "price": 1000,
+  "benefits": [
+    {
+      "contentId": "eternia:house/golden_eaves_pagoda",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

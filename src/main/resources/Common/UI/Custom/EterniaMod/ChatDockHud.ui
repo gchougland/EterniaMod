@@ -22,4 +22,6 @@ Group #KeyHints {
   @KeyUse { Text: "Journal"; }
   @Key { @Name = "T"; }
   @KeyUse { Text: "Chat"; }
+  @Key { @Name = "H"; }
+  @KeyUse { Text: "Mount"; }
 }

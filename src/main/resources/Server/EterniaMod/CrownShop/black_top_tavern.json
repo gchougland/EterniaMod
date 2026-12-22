@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/black_top_tavern",
+  "revision": 1,
+  "name": "Black Top Tavern",
+  "description": "A two story tavern with a covered porch all the way round.",
+  "category": "Housing",
+  "price": 500,
+  "benefits": [
+    {
+      "contentId": "eternia:house/black_top_tavern",
+      "kind": "UNLOCK",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

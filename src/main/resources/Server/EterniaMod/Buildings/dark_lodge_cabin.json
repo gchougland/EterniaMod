@@ -1,0 +1,17 @@
+{
+  "id": "dark_lodge_cabin",
+  "displayName": "Dark Lodge Cabin",
+  "prefabPath": "EterniaMod/Houses/Dark_Lodge_Cabin.prefab.json",
+  "plotAnchorOffset": [
+    13,
+    0,
+    13
+  ],
+  "spawnLocalPos": [
+    1,
+    1,
+    0
+  ],
+  "rotationYaw": "None",
+  "housingKind": "personal"
+}

@@ -31,6 +31,8 @@ import org.joml.Vector3d;
 public final class MountRuntime {
     /** The node on a mount's model where Update 8 seats the rider; vanilla horses and the Royal Palanquin both have it. */
     static final String RIDER_NODE = "Mount-Attachment";
+    /** Server/InputActions/Eternia_Mount.json: H by default, rebindable in Controls. */
+    static final String MOUNT_KEY = "Eternia_Mount";
     private static ComponentType<EntityStore,Tag> type;
     private static final Set<UUID> pending=ConcurrentHashMap.newKeySet();
     private MountRuntime(){}
@@ -43,6 +45,10 @@ public final class MountRuntime {
     public static void register(EterniaModPlugin plugin){
         type=plugin.getEntityStoreRegistry().registerComponent(Tag.class,()->new Tag(null));
         LitterBearers.register(plugin);
+        plugin.registerInputAction(com.hypixel.hytale.server.core.event.events.player.PlayerInputActionEvent.Started.class, MOUNT_KEY, event -> {
+            var player=event.getPlayerRefComponent();var ref=player.getReference();
+            if(ref!=null&&ref.isValid())toggle(plugin.getServices(),player,ref,ref.getStore());
+        });
         plugin.getEntityStoreRegistry().registerSystem(new EntityTickingSystem<EntityStore>(){
             @Override public Query<EntityStore> getQuery(){return type;}
             @Override public void tick(float dt,int index,ArchetypeChunk<EntityStore> chunk,Store<EntityStore> store,CommandBuffer<EntityStore> commands){
@@ -61,6 +67,20 @@ public final class MountRuntime {
                 }
             }
         });
+    }
+    /** The mount key: rides the equipped mount, or sends it away while riding it. World thread. */
+    static void toggle(EterniaServices services,PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store){
+        var rider=store.getComponent(ref,Player.getComponentType());
+        if(rider==null)return;
+        if(rider.getMountEntityId()!=0){
+            var mount=store.getExternalData().getRefFromNetworkId(rider.getMountEntityId());
+            // Only mounts summoned here. Anything else, like a tamed horse, keeps the game's own dismount key.
+            if(mount==null||!mount.isValid()||store.getComponent(mount,type)==null)return;
+            rider.setMountEntityId(0);
+            MountPlugin.resetOriginalPlayerMovementSettings(ref,store);
+            return; // The tick above removes the mount and gives the camera back.
+        }
+        summon(services,player,ref,store,null);
     }
     public static void summon(EterniaServices services,PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store,String content){
         var world=store.getExternalData().getWorld();
