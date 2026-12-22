@@ -24,6 +24,10 @@ public final class TitleArt {
         sans = Font.createFont(Font.TRUETYPE_FONT, root.resolve("website/web/fonts/SourceSans3.ttf").toFile());
         if (args.length > 2 && args[2].equals("founder")) founder(Path.of(args[1]), false);
         else if (args.length > 2 && args[2].equals("full")) founder(Path.of(args[1]), true);
+        else if (args.length > 2 && args[2].equals("prowl")) example(Path.of(args[1]),
+            new Design("basic", "", "Dragonslayer", "#ff7a45", ""), new Design("basic", "", "of the Hearth", "#f2a65a", ""),
+            "Prowl", new Color(0xff7a45), sigil("#9e2b2b", "chevron", "#efe4c8", "swords", "#d8b66b"), "Red Chevron");
+        else if (args.length > 2 && args[2].equals("ranked")) ranked(Path.of(args[1]));
         else sheet(Path.of(args[1]));
     }
 
@@ -114,7 +118,8 @@ public final class TitleArt {
             default -> throw new IllegalArgumentException(d.id());
         }
         g.dispose();
-        return crop(img, 6);
+        // Trimmed evenly left and right, so the word stays in the middle and a badge icon is not counted.
+        return crop(img, 6, (int) cx);
     }
 
     // ---- parts --------------------------------------------------------------------------------------------------
@@ -391,6 +396,17 @@ public final class TitleArt {
         return img.getSubimage(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
     }
 
+    /** Like {@link #crop(BufferedImage, int)}, but as far either side of {@code centre}, so it stays the middle. */
+    static BufferedImage crop(BufferedImage img, int pad, int centre) {
+        int x0 = img.getWidth(), y0 = img.getHeight(), x1 = -1, y1 = -1;
+        for (int y = 0; y < img.getHeight(); y++) for (int x = 0; x < img.getWidth(); x++) if ((img.getRGB(x, y) >>> 24) > 8) {
+            x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+        }
+        int half = Math.min(Math.min(centre, img.getWidth() - 1 - centre), Math.max(centre - x0, x1 - centre) + pad);
+        y0 = Math.max(0, y0 - pad); y1 = Math.min(img.getHeight() - 1, y1 + pad);
+        return img.getSubimage(centre - half, y0, 2 * half + 1, y1 - y0 + 1);
+    }
+
     // ---- sheet --------------------------------------------------------------------------------------------------
 
     /** Pixels per block on the sheet's "in game size" column: the basic title is 1.4 blocks wide there. */
@@ -433,7 +449,7 @@ public final class TitleArt {
         g.drawString("Full stack", 30, y + 50);
         g.setFont(sans.deriveFont(Font.PLAIN, 17f));
         g.setColor(new Color(160, 160, 170));
-        wrap(g, "The prefix above the name, the suffix below it, the guild's banner sigil left of the name, and the guild name last. Sigils use the guild screen's banner parts, tinted.", 30, y + 80, labelW - 40);
+        wrap(g, "The prefix above the name, the suffix below it, the guild's banner sigil left of the name. Sigils use the guild screen's banner parts, tinted.", 30, y + 80, labelW - 40);
         Design founder = DESIGNS.get(7), basic2 = DESIGNS.get(1), basic1 = DESIGNS.get(0);
         stack(g, labelW, y, colW - 20, 300, true, sigil("#26375f", "per_bend", "#d8b66b", "wolf", "#f4f1ea"), title(founder), title(basic2), "Hexvane", "Silver Vanguard");
         stack(g, labelW + colW, y, colW - 20, 300, false, sigil("#9e2b2b", "chevron", "#efe4c8", "swords", "#d8b66b"), null, title(basic1), "Prowl", "Red Chevron");
@@ -457,13 +473,14 @@ public final class TitleArt {
         Font nf = sans.deriveFont(Font.BOLD, (float) (cap / perPt));
         g.setFont(nf);
         int nw = g.getFontMetrics().stringWidth(name);
+        int sh = (int) Math.round(cap * 1.7), sw = sigil == null ? 0 : sigil.getWidth() * sh / sigil.getHeight();
+        int gap = (int) Math.round(cap * 0.45);
+        // The name alone is centred; the sigil hangs to its left.
         g.setColor(new Color(0, 0, 0, 110));
         g.drawString(name, cx - nw / 2 + Math.max(1, (int) (2 * k)), baseline + Math.max(1, (int) (2 * k)));
         g.setColor(colour);
         g.drawString(name, cx - nw / 2, baseline);
         if (sigil != null) {
-            int sh = (int) Math.round(cap * 1.7), sw = sigil.getWidth() * sh / sigil.getHeight();
-            int gap = (int) Math.round(cap * 0.45);
             g.drawImage(sigil, cx - nw / 2 - gap - sw, (int) Math.round(baseline - cap / 2 - sh / 2.0), sw, sh, null);
         }
         return (int) Math.ceil(cap);
@@ -475,12 +492,11 @@ public final class TitleArt {
         double k = 0.62;
         int cx = x + w / 2, cap = (int) Math.ceil(titleCap() * k), gap = 14;
         int ph = prefix == null ? 0 : (int) (prefix.getHeight() * k) + gap, sh = suffix == null ? 0 : (int) (suffix.getHeight() * k) + gap;
-        int top = y + (h - ph - cap - sh - gap - cap) / 2;
+        int top = y + (h - ph - cap - sh) / 2;
         if (prefix != null) g.drawImage(prefix, cx - (int) (prefix.getWidth() * k) / 2, top, (int) (prefix.getWidth() * k), (int) (prefix.getHeight() * k), null);
         int baseline = top + ph + cap;
         nameLine(g, name, prefix != null ? new Color(0xffd447) : new Color(0xff7a45), cx, baseline, k, sigil);
         if (suffix != null) g.drawImage(suffix, cx - (int) (suffix.getWidth() * k) / 2, baseline + gap, (int) (suffix.getWidth() * k), (int) (suffix.getHeight() * k), null);
-        nameLine(g, guild, new Color(0xe8dcc0), cx, baseline + sh + gap + cap, k, null);
     }
 
     static void place(Graphics2D g, BufferedImage p, int cx, int y, int h, double k, boolean name) {
@@ -498,7 +514,7 @@ public final class TitleArt {
         BufferedImage sigil = sigil("#26375f", "per_bend", "#d8b66b", "wolf", "#f4f1ea");
         int cap = (int) Math.ceil(titleCap());
         int W = Math.max(900, Math.max(p.getWidth(), s == null ? 0 : s.getWidth()) + 200);
-        int H = 50 + p.getHeight() + 22 + cap + (s == null ? 0 : 22 + s.getHeight()) + 22 + cap + 60;
+        int H = 50 + p.getHeight() + 22 + cap + (s == null ? 0 : 22 + s.getHeight()) + 60;
         BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = gfx(img);
         backdrop(g, 0, 0, W, H, true);
@@ -508,9 +524,67 @@ public final class TitleArt {
         nameLine(g, "Hexvane", new Color(0xffd447), W / 2, baseline, 1.0, sigil);
         int below = baseline;
         if (s != null) { g.drawImage(s, (W - s.getWidth()) / 2, baseline + 22, null); below = baseline + 22 + s.getHeight(); }
-        nameLine(g, "Silver Vanguard", new Color(0xe8dcc0), W / 2, below + 22 + cap, 1.0, null);
         g.dispose();
         ImageIO.write(img, "png", out.toFile());
+    }
+
+    /** One full nameplate: prefix, the name with its guild sigil, suffix, then the guild name. */
+    static void example(Path out, Design prefix, Design suffix, String name, Color nameColour, BufferedImage sigil, String guild) throws Exception {
+        BufferedImage p = title(prefix), s = title(suffix);
+        int cap = (int) Math.ceil(titleCap());
+        int W = Math.max(900, Math.max(p.getWidth(), s.getWidth()) + 200);
+        int H = 50 + p.getHeight() + 22 + cap + 22 + s.getHeight() + 60;
+        BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = gfx(img);
+        backdrop(g, 0, 0, W, H, true);
+        int top = 50;
+        g.drawImage(p, (W - p.getWidth()) / 2, top, null);
+        int baseline = top + p.getHeight() + 22 + cap;
+        nameLine(g, name, nameColour, W / 2, baseline, 1.0, sigil);
+        g.drawImage(s, (W - s.getWidth()) / 2, baseline + 22, null);
+        g.dispose();
+        ImageIO.write(img, "png", out.toFile());
+    }
+
+    /**
+     * Prowl's layout: the fancy rank badge on top, the name with its guild sigil in the middle, and the player's chosen
+     * prefix and suffix joined as one plain line underneath, both in one colour. Three ranks side by side.
+     */
+    static void ranked(Path out) throws Exception {
+        Design[] ranks = {DESIGNS.get(7), DESIGNS.get(9), DESIGNS.get(11)};
+        String[] names = {"Prowl", "Prowl", "Prowl"};
+        String[] titles = {"Dragonslayer of the Hearth", "Goblin Bane of the Wolf Pack", "Windwalker of the Kweebec Grove"};
+        Color[] titleColours = {new Color(0xff7a45), new Color(0xe88ad4), new Color(0x8fd3ff)};
+        BufferedImage sigil = sigil("#9e2b2b", "chevron", "#efe4c8", "swords", "#d8b66b");
+        int cap = (int) Math.ceil(titleCap());
+        BufferedImage[] badges = new BufferedImage[3];
+        int bw = 0, bh = 0;
+        for (int i = 0; i < 3; i++) { badges[i] = title(ranks[i]); bw = Math.max(bw, badges[i].getWidth()); bh = Math.max(bh, badges[i].getHeight()); }
+        int cell = Math.max(760, bw + 120), H = 50 + bh + 22 + cap + 30 + cap + 60;
+        BufferedImage img = new BufferedImage(cell * 3, H, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = gfx(img);
+        for (int i = 0; i < 3; i++) {
+            int x = i * cell, cx = x + cell / 2;
+            backdrop(g, x + 6, 0, cell - 12, H, true);
+            g.drawImage(badges[i], cx - badges[i].getWidth() / 2, 50 + (bh - badges[i].getHeight()), null);
+            int baseline = 50 + bh + 22 + cap;
+            nameLine(g, names[i], new Color(255, 255, 255, 240), cx, baseline, 1.0, sigil);
+            plainLine(g, titles[i], titleColours[i], cx, baseline + 30 + (int) (cap * 0.78), 0.78);
+        }
+        g.dispose();
+        ImageIO.write(img, "png", out.toFile());
+    }
+
+    /** Plain game text in one colour with a soft shadow, capitals {@code k} times the title's height. */
+    static void plainLine(Graphics2D g, String text, Color colour, int cx, int baseline, double k) {
+        double cap = titleCap() * k;
+        double perPt = sans.deriveFont(Font.BOLD, 100f).createGlyphVector(g.getFontRenderContext(), "H").getVisualBounds().getHeight() / 100.0;
+        g.setFont(sans.deriveFont(Font.BOLD, (float) (cap / perPt)));
+        int w = g.getFontMetrics().stringWidth(text);
+        g.setColor(new Color(0, 0, 0, 110));
+        g.drawString(text, cx - w / 2 + 2, baseline + 2);
+        g.setColor(colour);
+        g.drawString(text, cx - w / 2, baseline);
     }
 
     static void backdrop(Graphics2D g, int x, int y, int w, int h, boolean night) {

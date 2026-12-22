@@ -25,6 +25,7 @@ public final class EterniaAdminCommand extends AbstractCommandCollection {
         addSubCommand(new com.hexvane.eterniamod.production.StationAdminCommand());
         addSubCommand(new BossPrizeCommand());
         addSubCommand(new Give());
+        addSubCommand(new NameplatePreview());
         addSubCommand(new Catalog());
         addSubCommand(new com.hexvane.eterniamod.worldborder.WorldBorderCommand());
         addSubCommand(new PlaytestCommand());
@@ -37,6 +38,24 @@ public final class EterniaAdminCommand extends AbstractCommandCollection {
     private static final class Give extends AbstractPlayerCommand {
         Give(){super("give","Give plot move credits, houses, decorations, stations and collection items to a player by name");setPermissionGroups("hytale:WorldEditor");}
         @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world){GrantPage.open(ref,store,player);}
+    }
+    /** Stands a copy of you three blocks ahead wearing your nameplate, since nobody sees their own. */
+    private static final class NameplatePreview extends AbstractPlayerCommand {
+        final com.hypixel.hytale.server.core.command.system.arguments.system.RequiredArg<String> mode=withRequiredArg("sample","Type sample to see a full plate with a badge, a guild sigil and a title",ArgTypes.STRING);
+        NameplatePreview(){
+            super("nameplate","See your nameplate on a copy of you for one minute");setPermissionGroups("hytale:WorldEditor");
+            addUsageVariant(new AbstractPlayerCommand("See your own nameplate on a copy of you for one minute"){
+                @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world){show(context,store,ref,player,world,false);}
+            });
+        }
+        @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world){
+            if(!"sample".equalsIgnoreCase(mode.get(context).trim())){context.sendMessage(Message.raw("Type /e admin nameplate to see your own plate, or /e admin nameplate sample for a full example."));return;}
+            show(context,store,ref,player,world,true);
+        }
+        private static void show(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,PlayerRef player,World world,boolean sample){
+            var p=EterniaModPlugin.get();if(p==null)return;
+            context.sendMessage(Message.raw(com.hexvane.eterniamod.nameplate.NameplateRuntime.preview(p,ref,store,world,player,sample)));
+        }
     }
     /** Opens the starter and shop screen: which houses and decorations are free at the start and which are sold. */
     private static final class Catalog extends AbstractPlayerCommand {

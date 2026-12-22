@@ -122,6 +122,13 @@ public final class GuildService extends DomainSupport {
         return memberRows.find(player.toString()).filter(row -> "true".equals(row.value("active")))
             .flatMap(row -> guildRows.find(row.value("guild"))).map(row -> row.value("name")).orElse(null);
     }
+    /** The banner of a player's guild, from memory, or null without a guild. Display only; never opens a storage transaction. */
+    public GuildBanner cachedBanner(UUID player) {
+        if (memberRows == null || guildRows == null) return null;
+        return memberRows.find(player.toString()).filter(row -> "true".equals(row.value("active")))
+            .flatMap(row -> guildRows.find(row.value("guild")).map(guild -> GuildBanner.decode(guild.value("banner"))
+                .orElseGet(() -> GuildBanner.forGuild(UUID.fromString(row.value("guild")))))).orElse(null);
+    }
     /** {@link #profiles}, read from memory. For display only. */
     public Map<UUID,Profile> profilesNow(Collection<UUID> guildIds){
         if(guildRows==null)return profiles(guildIds);

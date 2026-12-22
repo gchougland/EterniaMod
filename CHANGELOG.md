@@ -56,6 +56,7 @@
 - The Beta Season pass is here, with 100 levels and free and premium rewards every 10 levels. It replaces the Foundations pass.
 - You now earn pass XP from more of what you do, not just fighting, mining and farming. Each activity has a daily limit, and quests give extra on top.
 - Six new titles to earn in the Beta Season: Beta, Critical, Meticulous, Tester, Lab Rat and Researcher.
+- Nameplates are redone. Your highest rank shows as a badge above your name, your guild's banner sits beside your name, and your other titles sit on one line underneath in their colour.
 
 ## [1.2.6] - 12/10/2026
 
