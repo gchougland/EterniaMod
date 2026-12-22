@@ -38,7 +38,7 @@ import java.util.concurrent.TimeUnit;
  */
 public class TempleConsolePage extends InteractiveCustomUIPage<TempleConsolePage.PageData> {
 
-    private static final String CONSOLE_UI = "Pages/TempleConsolePage.ui";
+    private static final String CONSOLE_UI = "Pages/GoblinLabConsolePage.ui";
     private static final Value<String> FILLED_QUANTITY_COLOR = Value.ref(CONSOLE_UI, "FilledQuantityColor");
     private static final Value<String> DEFAULT_QUANTITY_COLOR = Value.ref(CONSOLE_UI, "DefaultQuantityColor");
     private static final Value<String> COMPLETED_LEVEL_COLOR = Value.ref(CONSOLE_UI, "CompletedLevelColor");

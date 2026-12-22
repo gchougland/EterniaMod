@@ -804,6 +804,8 @@ public final class NativeSmoke {
     }
 
     private static void propRoundTrip(EterniaModPlugin plugin, World world) {
+        // Nobody stands in this world, so without this its ground unloads part way through the check.
+        PropWork.world(world, () -> { world.getWorldConfig().setCanUnloadChunks(false); return null; });
         CompletableFuture.runAsync(() -> verifyGrassPlacementSurface(world), world).join();
         var actor = UUID.randomUUID();
         var owner = Owner.player(actor);
