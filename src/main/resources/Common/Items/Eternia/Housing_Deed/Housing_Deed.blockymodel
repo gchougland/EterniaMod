@@ -538,8 +538,8 @@
                   "name": "Sheet-Top-Back",
                   "position": {
                     "x": 0,
-                    "y": 0,
-                    "z": 0
+                    "y": -0.1543,
+                    "z": -0.4756
                   },
                   "orientation": {
                     "x": 0,
@@ -645,8 +645,8 @@
                   "name": "Sheet-Back",
                   "position": {
                     "x": 0,
-                    "y": 0,
-                    "z": 0
+                    "y": 0.0,
+                    "z": -0.5
                   },
                   "orientation": {
                     "x": 0,
@@ -752,8 +752,8 @@
                   "name": "Sheet-Low-Back",
                   "position": {
                     "x": 0,
-                    "y": 0,
-                    "z": 0
+                    "y": 0.1543,
+                    "z": -0.4756
                   },
                   "orientation": {
                     "x": 0,
@@ -1361,7 +1361,7 @@
                   "position": {
                     "x": 0,
                     "y": 0,
-                    "z": 0.05
+                    "z": 0.3
                   },
                   "orientation": {
                     "x": 0.0,
@@ -1522,7 +1522,7 @@
                   "position": {
                     "x": 1.5,
                     "y": -2,
-                    "z": -0.6
+                    "z": -0.3
                   },
                   "orientation": {
                     "x": 0,
