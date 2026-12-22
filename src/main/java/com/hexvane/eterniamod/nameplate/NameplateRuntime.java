@@ -65,8 +65,9 @@ public final class NameplateRuntime {
     static final float NAME_ANCHOR = 2.12f;
     /** Height of the title line's anchor below the name's. Calibrated in game. */
     static final float LINE_GAP = 0.22f;
-    /** How far above an anchor the client draws the middle of its nameplate letters. Calibrated in game. */
-    static final float TEXT_LIFT = 0.12f;
+    /** How far above an anchor the client draws the middle of its nameplate letters. Measured from Gibson's
+     * screenshot of 2026-12-22 (326 pixels to a block): the badge sat 0.12 below the name instead of 0.20 above it. */
+    static final float TEXT_LIFT = 0.44f;
     private static final long CHECK_MILLIS = 400;
 
     enum Kind { NAME, TITLE }

@@ -123,6 +123,21 @@ class NameplatePlanTest {
         }
     }
 
+    /** The first pictures seen in game sat over the letters and left of the name (2026-12-22). */
+    @Test void everyBadgeIsCentredAndClearsTheName() throws Exception {
+        for (Rank rank : Rank.values()) {
+            var plate = NameplatePlan.of("Hexvane", rank.id(), null, "", null, "", COLOURS, null, index);
+            var size = index.badges().get(rank.id());
+            assertTrue(NameplatePlan.pieces(plate, index).getFirst().y() - size.height() / 2 > index.nameCap() / 2, rank.id());
+            String id = Character.toUpperCase(rank.id().charAt(0)) + rank.id().substring(1);
+            var art = javax.imageio.ImageIO.read(RES.resolve("Common/Particles/Eternia/Nameplates/Badge_" + id + ".png").toFile());
+            int left = art.getWidth(), right = -1;
+            for (int x = 0; x < art.getWidth(); x++) for (int y = 0; y < art.getHeight(); y++)
+                if (art.getRGB(x, y) >>> 24 > 8) { left = Math.min(left, x); right = Math.max(right, x); }
+            assertTrue(Math.abs(left - (art.getWidth() - 1 - right)) <= 2, rank.id() + " is off centre: " + left + " and " + (art.getWidth() - 1 - right));
+        }
+    }
+
     @Test void everyBannerChoiceHasItsSigilLayersInEveryWidth() {
         for (int b = 0; b < index.buckets().size(); b++) {
             for (String fixed : List.of("Rim", "Field", "Overlay")) assertEffect(sigil(b, fixed));

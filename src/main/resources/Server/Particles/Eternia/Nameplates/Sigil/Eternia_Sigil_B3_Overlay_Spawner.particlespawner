@@ -15,7 +15,7 @@
     "SoftParticles": "Disable",
     "Animation": { "0": { "Opacity": 1 }, "100": { "Opacity": 1 } },
     "InitialAnimationFrame": {
-      "Scale": { "X": { "Min": 0.16903, "Max": 0.16903 } },
+      "Scale": { "X": { "Min": 0.23800, "Max": 0.23800 } },
       "Color": "#ffffff",
       "Opacity": 1
     }

@@ -1,20 +1,20 @@
 {
   "$Comment": "Written by scripts/nameplates/PlateArt.java. Sizes in blocks.",
-  "NameCap": 0.087,
+  "NameCap": 0.1225,
   "Badges": {
-    "admin": { "Width": 0.8006, "Height": 0.2130 },
-    "mod": { "Width": 0.6720, "Height": 0.2130 },
-    "builder": { "Width": 0.8850, "Height": 0.2057 },
-    "streamer": { "Width": 1.0025, "Height": 0.2020 },
-    "founder": { "Width": 1.0319, "Height": 0.3011 },
-    "wanderer": { "Width": 1.1384, "Height": 0.1910 },
-    "starborn": { "Width": 0.7749, "Height": 0.1799 },
-    "celestial": { "Width": 0.8961, "Height": 0.1689 },
-    "cosmic": { "Width": 0.8116, "Height": 0.2387 },
-    "eternal": { "Width": 1.2927, "Height": 0.2791 }
+    "admin": { "Width": 0.6133, "Height": 0.1910 },
+    "mod": { "Width": 0.4847, "Height": 0.1910 },
+    "builder": { "Width": 0.6904, "Height": 0.1836 },
+    "streamer": { "Width": 0.8042, "Height": 0.1799 },
+    "founder": { "Width": 1.0025, "Height": 0.2754 },
+    "wanderer": { "Width": 1.1127, "Height": 0.1653 },
+    "starborn": { "Width": 0.7455, "Height": 0.1579 },
+    "celestial": { "Width": 0.8703, "Height": 0.1469 },
+    "cosmic": { "Width": 0.7859, "Height": 0.2130 },
+    "eternal": { "Width": 1.2670, "Height": 0.2534 }
   },
-  "Sigil": { "Height": 0.1479, "Width": 0.1162, "Gap": 0.0392 },
-  "Buckets": [0.12, 0.22, 0.36, 0.56, 0.90],
+  "Sigil": { "Height": 0.2083, "Width": 0.1636, "Gap": 0.0551 },
+  "Buckets": [0.18, 0.30, 0.42, 0.58, 0.86],
   "Patterns": ["barry", "base", "bendy", "bordure", "chequy", "chevron", "chief", "cross", "fess", "flanks", "gyronny", "lozenge", "pale", "paly", "per_bend", "per_bend_sinister", "per_chevron", "per_fess", "per_pale", "per_saltire", "pile", "quarterly", "roundel", "saltire", "stripes"],
   "Emblems": ["anchor", "anvil", "axe", "bell", "bird", "book", "bow", "castle", "chalice", "clover", "compass", "cross", "crown", "drop", "eye", "feather", "fish", "flame", "fleur", "gear", "gem", "hammer", "hammers", "heart", "hourglass", "key", "lantern", "leaf", "lightning", "moon", "mountains", "mushroom", "oak", "owl", "paw", "pickaxe", "pine", "potion", "rose", "shield", "skull", "snowflake", "spear", "stag", "star", "stars", "sun", "sword", "swords", "tower", "wave", "wheat", "wolf"]
 }

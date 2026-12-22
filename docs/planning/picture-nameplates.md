@@ -26,7 +26,8 @@ and the guild sigil. Evidence for every number here is in `HytaleMCP/projects/Na
   `Server/EterniaMod/Nameplates/plates.json`. `NameplatePlanTest` fails when a rank or banner choice has no picture.
 - **Preview.** `/e admin nameplate` stands a copy of you three blocks ahead wearing your plate for a minute;
   `/e admin nameplate sample` shows a full plate (Founder badge, sigil, title line).
-- **Still to prove in the client:** the heights (`NAME_ANCHOR`, `LINE_GAP`, `TEXT_LIFT` in `NameplateRuntime`), the
+- **Measured in the client (2026-12-22, one screenshot):** letters 0.1225 blocks tall, 0.44 above the anchor.
+- **Still to prove in the client:** the badge at its new height, whether the text keeps its size far away, the
   name's letter size and width (`NAME_CAP` in `PlateArt`, the advance table in `NameplatePlan`), that the sigil takes
   the tint and draws its layers in order, and that the effect atlas accepts the sigil pictures.
 

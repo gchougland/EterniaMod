@@ -22,15 +22,17 @@ import javax.imageio.ImageIO;
  * width, so the layers come in a few widths ("buckets"), picked from the name's length at runtime.
  */
 public final class PlateArt {
-    /** Capital letter height of the game's name text, in blocks. Badges match it. Calibrated in game. */
-    static final double NAME_CAP = 0.087;
+    /** Capital letter height of the game's name text, in blocks. Measured in game on 2026-12-22. */
+    static final double NAME_CAP = 0.1225;
+    /** Height of a badge's capitals in blocks. Smaller than the name's, so the badge reads as a mark above it. */
+    static final double BADGE_CAP = 0.087;
     /** The sigil is this many capital heights tall, as on the approved drawing. */
     static final double SIGIL_TALL = 1.7;
     static final int SIGIL_PX = 28;
     /** Gap between the sigil and the name's first letter, in capital heights. */
     static final double SIGIL_GAP = 0.45;
     /** Half the name's width, in blocks, that each bucket is drawn for. */
-    static final double[] BUCKETS = {0.12, 0.22, 0.36, 0.56, 0.90};
+    static final double[] BUCKETS = {0.18, 0.30, 0.42, 0.58, 0.86};
     /** Badges are drawn large, then shrunk to this share, which keeps them sharp up close without wasting space. */
     static final double BADGE_SHRINK = 0.6;
 
@@ -59,10 +61,10 @@ public final class PlateArt {
         for (int i = 0; i < RANKS.length; i++) {
             String[] r = RANKS[i];
             BufferedImage big = TitleArt.title(new TitleArt.Design(r[1], r[2], r[2], colours.get(r[0]), ""));
-            BufferedImage img = shrink(big, BADGE_SHRINK), sheet = sheet(img);
+            BufferedImage img = trim(shrink(big, BADGE_SHRINK)), sheet = sheet(img);
             String tex = "Badge_" + cap(r[0]);
             png(sheet, pics.resolve(tex + ".png"));
-            double blocksPerPx = NAME_CAP / badgeCapPx;
+            double blocksPerPx = BADGE_CAP / badgeCapPx;
             double w = img.getWidth() * blocksPerPx, h = img.getHeight() * blocksPerPx;
             effect(fx, "Eternia_Badge_" + cap(r[0]), "Particles/Eternia/Nameplates/" + tex + ".png", sheet.getWidth(), sheet.getWidth() * blocksPerPx, "#ffffff", 0);
             index.append(String.format(Locale.ROOT, "    \"%s\": { \"Width\": %.4f, \"Height\": %.4f }%s\n", r[0], w, h, i + 1 < RANKS.length ? "," : ""));
@@ -158,6 +160,16 @@ public final class PlateArt {
 
     /** The client wants every picture side to be a multiple of 32: the next one up, with the art kept in the middle. */
     static int sheetSide(int px) { return Math.max(32, (px + 31) / 32 * 32); }
+
+    /** Cuts the clear edges away, so the middle of the picture is the middle of what is seen. */
+    static BufferedImage trim(BufferedImage art) {
+        int x0 = art.getWidth(), y0 = art.getHeight(), x1 = -1, y1 = -1;
+        for (int y = 0; y < art.getHeight(); y++) for (int x = 0; x < art.getWidth(); x++) {
+            if (art.getRGB(x, y) >>> 24 < 8) continue;
+            x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+        }
+        return art.getSubimage(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+    }
 
     static BufferedImage sheet(BufferedImage art) {
         BufferedImage out = new BufferedImage(sheetSide(art.getWidth()), sheetSide(art.getHeight()), BufferedImage.TYPE_INT_ARGB);
