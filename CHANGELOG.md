@@ -2,6 +2,11 @@
 
 ## [1.2.7] - Unreleased
 
+- Production stations keep earning for up to 3 days after you leave, and tell you what they made when you return. They have a new screen, new level prices, and upgrades now take time to build.
+- Going away for longer? Buy a Vacation with Coins to keep your stations working for 7 days.
+- Visit other players' stations to spy on them and give your own a small boost for a day.
+- New production leaderboards rank players and guilds by their best station. Get any station to level 100 in a season to earn the title the Tireless.
+- The Fishing Pond and the Lumber Yard are taking a short break while we polish them. New players no longer receive them, and their leaderboards are hidden until they return.
 - A rank bought while the server was restarting for Update 8 now shows up, with its title, the next time you log in.
 - Packing a house or a plot with decorations works again. Since Update 8 it stopped with an error and left everything in place.
 - Plot outlines on the world map are drawn all the way round again, instead of only on some patches.

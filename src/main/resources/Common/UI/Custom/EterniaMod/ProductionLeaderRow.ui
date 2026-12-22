@@ -1,0 +1,14 @@
+$T = "Theme/Citadel.ui";
+
+// One line of a production leaderboard. #LrYou is shown instead of #LrWho on the viewer's own line.
+
+Group { Anchor: (Height: 54, Bottom: 6); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 14, Vertical: 6); LayoutMode: Left;
+  Label #LrPlace { Anchor: (Width: 60); Text: ""; Style: (FontName: "Secondary", FontSize: 22, TextColor: $T.@Primary, RenderBold: true, VerticalAlignment: Center); }
+  Group { Anchor: (Width: 48, Height: 42, Right: 12); Background: $T.@IconTileSurface; Padding: (Full: 3); ItemIcon #LrItem { Anchor: (Width: 36, Height: 36); } }
+  Group { FlexWeight: 1; LayoutMode: Top;
+    Label #LrWho { Anchor: (Height: 24); Text: ""; Style: (FontSize: 17, TextColor: $T.@Text, RenderBold: true, VerticalAlignment: Center); }
+    Label #LrYou { Anchor: (Height: 24); Text: "You"; Style: (FontSize: 17, TextColor: $T.@Primary, RenderBold: true, VerticalAlignment: Center); }
+    Label #LrSub { Anchor: (Height: 18); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); }
+  }
+  Label #LrScore { Text: ""; Style: (FontName: "Secondary", FontSize: 20, TextColor: $T.@Text, RenderBold: true, HorizontalAlignment: End, VerticalAlignment: Center); }
+}

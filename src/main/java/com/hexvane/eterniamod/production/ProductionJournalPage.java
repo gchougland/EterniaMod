@@ -79,6 +79,11 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         c.append("EterniaMod/ProductionJournal.ui");
         c.set("#TrackerPreference.Text", "Station tracker: " + StationTrackerPreference.current(ref, store).label);
         e.addEventBinding(CustomUIEventBindingType.Activating, "#TrackerPreference", new EventData().append("Action", "tracker"), false);
+        var vacation = runtime.vacationQuote(playerRef.getUuid());
+        long now = System.currentTimeMillis();
+        c.set("#Vacation.Text", vacation.activeUntil() > now ? "On vacation for " + ProductionMath.duration((vacation.activeUntil() - now) / 1000.0)
+            : "Plan a vacation  ·  " + ProductionMath.format(vacation.price()) + " Coins");
+        e.addEventBinding(CustomUIEventBindingType.Activating, "#Vacation", new EventData().append("Action", "vacation"), false);
         ownerMembership = currentMembership();
         stations = ownerMembership.stream().sorted(Comparator.comparing((Station s) -> runtime.profession(s).station())
             .thenComparing(s -> s.row.id)).toList();
@@ -87,7 +92,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         }
         if (stations.isEmpty()) {
             int index = 0;
-            for (Profession p : runtime.professions.all()) {
+            for (Profession p : runtime.professions.offered()) {
                 c.append("#PjStations", "EterniaMod/ProductionRow.ui");
                 plain(c, "#PjStations", index++, p.good(1).item(), p.station(), p.quirk());
             }
@@ -115,6 +120,28 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
     }
 
     private int shownOrders;
+    /** Width of the season goal bar's track, inside the left panel. */
+    static final int GOAL_BAR = 340;
+
+    /** The season goal: the closest station's level against the goal, or the title once it is earned. Memory only. */
+    private void goal(UICommandBuilder c, List<Station> stations) {
+        int goal = runtime.idle.goalLevel(), best = runtime.seasonBest(playerRef.getUuid());
+        Station closest = null;
+        int closestLevel = -1;
+        for (Station s : stations) {
+            int level;
+            synchronized (s) { level = Math.max(s.row.progress.seasonPeak, s.row.progress.level); }
+            if (level > closestLevel) { closestLevel = level; closest = s; }
+        }
+        boolean done = best >= goal;
+        c.set("#PjGoalItem.ItemId", "Ingredient_Bar_Gold");
+        c.set("#PjGoalText.TextSpans", Message.raw(done ? "Goal reached! You earned the Tireless title."
+            : "Get any station to level " + goal + " this season to earn the Tireless title."));
+        c.set("#PjGoalWho.TextSpans", Message.raw(closest == null ? "Place a station to begin"
+            : done ? runtime.profession(closest).station() + " made it" : runtime.profession(closest).station() + " is closest"));
+        c.set("#PjGoalLevel.TextSpans", Message.raw(Math.min(best, goal) + " / " + goal));
+        c.setObject("#PjGoalFill.Anchor", UiAnchors.size((int) Math.round(GOAL_BAR * Math.clamp(best / (double) goal, 0, 1)), 10));
+    }
 
     private static int orderCount(ProductionRuntime.PlotState estate) { synchronized (estate) { return estate.plot().orders.size(); } }
 
@@ -149,7 +176,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
                 var mods = runtime.mods(station);
                 int tier = ProductionMath.tier(r, s.level);
                 double perMinute = ProductionMath.perMinute(r, p, s, mods), cap = ProductionMath.cap(r, p, s, mods);
-                double fill = cap <= 0 ? 0 : Math.clamp(s.stockpile / cap, 0, 1);
+                double fill = cap <= 0 ? 0 : Math.clamp(s.bucket / cap, 0, 1);
                 if (i == 0) headItem = p.good(tier).item();
                 finds += s.finds.size();
                 findsTotal += p.finds().size();
@@ -157,30 +184,32 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
                 c.set(row + " #SjItem.ItemId", p.good(tier).item());
                 c.set(row + " #SjName.TextSpans", Message.raw(p.station()));
                 c.set(row + " #SjRate.TextSpans", Message.raw(ProductionMath.format(perMinute) + " " + p.unit() + " each minute"));
-                c.set(row + " #SjSub.TextSpans", Message.raw("Level " + s.level + "  ·  " + p.doing() + " " + p.good(tier).name()
+                c.set(row + " #SjSub.TextSpans", Message.raw("Level " + s.level + "  ·  " + p.doing() + " " + ProductionMath.goodName(r, p, tier)
                     + (s.renown > 0 ? "  ·  " + s.renown + " Renown" : "")));
                 c.setObject(row + " #SjFill.Anchor", UiAnchors.size((int) Math.round(BAR * fill), 18));
-                c.set(row + " #SjStock.TextSpans", Message.raw(ProductionMath.format(s.stockpile) + " stored. Full cart at " + ProductionMath.format(cap)
-                    + (s.full ? "" : station.running ? "  ·  Full in " + ProductionMath.duration(ProductionMath.secondsToFull(r, p, s, mods)) : "")));
+                c.set(row + " #SjStock.TextSpans", Message.raw(ProductionMath.format(s.bucket) + " waiting for a bonus. Full bucket at " + ProductionMath.format(cap)
+                    + (s.full ? "" : "  ·  Full in " + ProductionMath.duration(ProductionMath.secondsToFull(r, p, s, mods)))));
                 int owed = ProductionMath.talentPicksOwed(r, s);
-                int afford = ProductionMath.affordableLevels(r, s.level, s.purse);
+                int afford = IdleMath.canQueue(s) && s.purse >= ProductionMath.levelCost(r, IdleMath.nextToBuy(s)) ? 1 : 0;
                 String status = station.golden > 0 ? "Golden moment! Go and touch it before it fades."
-                    : s.full ? "Collect your full cart for a bonus."
+                    : s.full ? "Collect your full bucket for a bonus."
                     : owed > 0 ? "Visit your station to choose a talent card."
                     : s.frenzySeconds > 0 ? "Frenzy: seven times the output."
                     : s.veinLeft > 0 && !p.harvest() ? "Vein struck: " + s.veinLeft + " rich loads to come."
                     : p.harvest() && ProductionMath.harvestIn(r, s, mods) <= 1 ? ProductionMath.quirkStatus(r, p, s, mods)
-                    : afford > 0 ? "You can afford " + afford + (afford == 1 ? " level." : " levels.")
-                    : !station.running ? "Resting." : "Working.";
+                    : s.upgradeEndsAt > 0 ? "Building level " + (s.level + 1) + "."
+                    : afford > 0 ? "You can afford the next level."
+                    : !station.running ? "Earning while you are away." : "Working.";
                 c.set(row + " #SjStatus.TextSpans", Message.raw(status).color(station.golden > 0 || s.full || owed > 0 ? "#d8b66b" : "#85c5b3"));
             }
         }
         c.set("#PjHeadItem.ItemId", headItem);
+        goal(c, stations);
         c.set("#PjKicker.TextSpans", Message.raw(stations.isEmpty() ? "No stations yet" : stations.size() == 1 ? "1 station at work" : stations.size() + " stations at work"));
         c.set("#PjCount.TextSpans", Message.raw(full > 0 ? full + (full == 1 ? " station is full" : " stations are full") : ""));
         c.set("#PjHint.TextSpans", Message.raw(stations.isEmpty()
             ? "Claim a production hexagon on the Claim Map. Stand on it, open Home, then choose Production stations to place one."
-            : "Stations work while you are online anywhere in Eternia. Visit a station to collect."));
+            : "Stations keep earning for three days after your last visit. Visit a station to collect."));
 
         var plot = stations.isEmpty() ? null : runtime.plot(stations.getFirst().row.plot);
         int streak = 0, energy = stations.stream().mapToInt(runtime::energyLeft).sum();
@@ -228,6 +257,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
                 return;
             }
             if (action.equals("Close")) { close(); return; }
+            if (action.equals("vacation")) { ProductionVacationPage.open(runtime, ref, store, playerRef); return; }
             if (action.startsWith("nav:")) {
                 try { com.hexvane.eterniamod.socialui.SocialUiBootstrap.openJournal(ref, store, playerRef, com.hexvane.eterniamod.socialui.EterniaServicesPage.Section.valueOf(action.substring(4))); }
                 catch (IllegalArgumentException unknown) { /* not a Journal section */ }
@@ -235,7 +265,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
             }
             if (action.equals("records")) { com.hexvane.eterniamod.socialui.SocialUiBootstrap.openJournalTab(ref, store, playerRef,"RECORDS"); return; }
             if (action.equals("leaders")) {
-                com.hexvane.eterniamod.stats.LeaderboardPage.open(ref, store, playerRef, true, (r,s) -> open(r,s,playerRef));
+                ProductionLeadersPage.open(runtime, ref, store, playerRef);
                 return;
             }
         });

@@ -104,7 +104,7 @@ public final class StationAdminCommand extends AbstractCommandCollection {
             for (Station other : stations) if (Math.hypot(other.x - x, other.z - z) < Math.hypot(s.x - x, s.z - z)) s = other;
             Profession p = runtime.profession(s);
             switch (action) {
-                case "fill" -> { synchronized (s) { ProductionMath.addStock(runtime.rules, s.row.progress, ProductionMath.cap(runtime.rules, p, s.row.progress, runtime.mods(s)) - s.row.progress.stockpile); s.row.progress.full = true; } }
+                case "fill" -> { synchronized (s) { s.row.progress.bankedAt -= (long) (runtime.idle.bucketHours() * IdleMath.HOUR); } runtime.bankNow(s); }
                 case "rich" -> { synchronized (s) { s.row.progress.purse += Math.max(1000, s.row.progress.purse * 9); } }
                 case "golden" -> s.golden = runtime.rules.goldenWindowSeconds();
                 case "collect" -> ProductionActions.use(runtime, world, ref, store, player, s, "COLLECT");
@@ -119,7 +119,7 @@ public final class StationAdminCommand extends AbstractCommandCollection {
             synchronized (s) {
                 var g = s.row.progress;
                 player.sendMessage(Message.raw(p.station() + ": level " + g.level + ", tier shown " + s.row.tierShown + ", purse " + ProductionMath.format(g.purse)
-                    + ", stockpile " + ProductionMath.format(g.stockpile) + ", running " + s.running + ", at " + s.x + " " + s.y + " " + s.z));
+                    + ", bucket " + ProductionMath.format(g.bucket) + (g.upgradeEndsAt > 0 ? ", building" : "") + ", running " + s.running + ", at " + s.x + " " + s.y + " " + s.z));
             }
         }
     }

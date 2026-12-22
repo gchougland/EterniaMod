@@ -15,11 +15,33 @@ import java.util.UUID;
  * placing again) and one row per plot. The runtime keeps everything in memory and writes changed rows here.
  */
 public final class ProductionStore {
-    static final String STATIONS = "production_station", PLOTS = "production_plot";
+    static final String STATIONS = "production_station", PLOTS = "production_plot", OWNERS = "production_owner";
     public static final List<String> RANKED_PROFESSIONS = List.of("miner", "farmer", "fisher", "lumberjack");
+    /** The ranked professions players can see: boards and champion titles skip stations that are coming soon. */
+    public static final List<String> SHOWN_PROFESSIONS = RANKED_PROFESSIONS.stream().filter(Professions::offered).toList();
     private final TransactionalStore store;
 
     public ProductionStore(TransactionalStore store) { this.store = store; }
+
+    /** Display names for owner keys (PLAYER: or GUILD:), from accounts and guilds in one read. Missing ones are left out. */
+    Map<String, String> names(java.util.Collection<String> keys) {
+        return store.transaction(tx -> {
+            var out = new java.util.HashMap<String, String>();
+            for (String kind : List.of("PLAYER:", "GUILD:")) {
+                var ids = keys.stream().filter(k -> k.startsWith(kind)).map(k -> k.substring(kind.length())).distinct().toList();
+                if (ids.isEmpty()) continue;
+                tx.findAll(kind.equals("PLAYER:") ? "account" : "guild", ids).forEach((id, row) -> {
+                    if (!row.value("name").isBlank()) out.put(kind + id, row.value("name"));
+                });
+            }
+            return out;
+        });
+    }
+
+    /** The production season now running: 1 until the first season change. */
+    long season() {
+        return store.transaction(tx -> tx.find("production_season", "current").map(row -> row.number("season")).orElse(1L));
+    }
 
     /** Called at startup, before the simulation loads its rows. Existing databases begin in season one. */
     static void startSeason(EterniaServices services, int requested) {
@@ -87,22 +109,27 @@ public final class ProductionStore {
         return scores;
     }
 
+    /**
+     * One profession's season standings: each player or guild is scored by their best station, its earnings this
+     * season (the season start clears every station's lifetime). The boards and the champion titles both use this.
+     */
     private static Map<PlotScore, Double> scores(List<TransactionalStore.Row> stations, String profession) {
-        var totals = new java.util.HashMap<PlotScore, Double>();
+        var best = new java.util.HashMap<PlotScore, Double>();
         for (var row : stations) {
             if (!profession.equals(row.value("profession"))) continue;
-            pastScores(row).forEach((plot, goods) -> addScore(totals, plot, goods));
-            addScore(totals, scoringPlot(row.value("owner"), row.value("plot"), row.key()),
-                real(row, "lifetime") - real(row, "scoreAtPlacement"));
+            double goods = real(row, "lifetime");
+            String owner = row.value("owner");
+            if (Double.isFinite(goods) && goods > 0 && (owner.startsWith("PLAYER:") || owner.startsWith("GUILD:")))
+                best.merge(new PlotScore(owner, ""), goods, Math::max);
         }
-        return totals;
+        return best;
     }
 
     private static List<OwnershipService.GrantRequest> seasonPrizes(TransactionalStore.Transaction tx, long season,
                                     List<TransactionalStore.Row> stations) {
         var prizes = new ArrayList<OwnershipService.GrantRequest>();
         Map<String, List<UUID>> guilds = null;
-        for (var profession : RANKED_PROFESSIONS) {
+        for (var profession : SHOWN_PROFESSIONS) {
             var totals = scores(stations, profession);
             double best = totals.values().stream().mapToDouble(Double::doubleValue).max().orElse(0);
             var recipients = new java.util.HashSet<UUID>();
@@ -204,6 +231,71 @@ public final class ProductionStore {
         long revision;
     }
 
+    /** One owner's visits and Vacation: a player, or a guild whose members' logins all count as visits. */
+    public static final class OwnerRow {
+        public String key = "";
+        public long lastVisitAt, vacationUntil, vacationCooldownUntil;
+        /** The owner's name as last seen online, for screens other players open. Empty until they are seen. */
+        public String name = "";
+        /** The season in which this owner reached the season goal, or 0. */
+        public long goalSeason;
+        /** Players who spied on this owner and have not been told about yet, oldest first. */
+        public final List<String> visitors = new ArrayList<>();
+        long revision;
+    }
+
+    public List<OwnerRow> owners() {
+        return store.transaction(tx -> {
+            var out = new ArrayList<OwnerRow>();
+            for (var row : tx.scan(OWNERS)) {
+                try { out.add(owner(row)); } catch (RuntimeException broken) { /* one unreadable row must not stop the rest */ }
+            }
+            // Owners not seen online on this build (and every guild) are named from their accounts, in this one read.
+            for (String kind : List.of("PLAYER:", "GUILD:")) {
+                var unnamed = out.stream().filter(o -> o.name.isBlank() && o.key.startsWith(kind)).map(o -> o.key.substring(kind.length())).toList();
+                if (unnamed.isEmpty()) continue;
+                var names = tx.findAll(kind.equals("PLAYER:") ? "account" : "guild", unnamed);
+                for (var o : out) {
+                    var named = o.key.startsWith(kind) ? names.get(o.key.substring(kind.length())) : null;
+                    if (o.name.isBlank() && named != null) o.name = named.value("name");
+                }
+            }
+            return out;
+        });
+    }
+
+    void save(OwnerRow o) {
+        String key = o.key;
+        Map<String, String> snapshot;
+        synchronized (o) { snapshot = fields(o); }
+        o.revision = store.transaction(tx -> tx.save(OWNERS, key,
+            tx.find(OWNERS, key).map(TransactionalStore.Row::revision).orElse(0L), snapshot)).revision();
+    }
+
+    static Map<String, String> fields(OwnerRow o) {
+        var f = new TreeMap<String, String>();
+        f.put("lastVisitAt", Long.toString(o.lastVisitAt));
+        f.put("vacationUntil", Long.toString(o.vacationUntil));
+        f.put("vacationCooldownUntil", Long.toString(o.vacationCooldownUntil));
+        f.put("name", o.name);
+        f.put("goalSeason", Long.toString(o.goalSeason));
+        f.put("visitors", String.join("\n", o.visitors));
+        return f;
+    }
+
+    static OwnerRow owner(TransactionalStore.Row row) {
+        var o = new OwnerRow();
+        o.key = row.key();
+        o.revision = row.revision();
+        o.lastVisitAt = Math.max(0, number(row, "lastVisitAt", 0));
+        o.vacationUntil = Math.max(0, number(row, "vacationUntil", 0));
+        o.vacationCooldownUntil = Math.max(0, number(row, "vacationCooldownUntil", 0));
+        o.name = row.value("name");
+        o.goalSeason = Math.max(0, number(row, "goalSeason", 0));
+        for (String visitor : row.value("visitors").split("\n")) if (!visitor.isBlank()) o.visitors.add(visitor);
+        return o;
+    }
+
     public List<StationRow> stations() {
         return store.transaction(tx -> {
             var out = new ArrayList<StationRow>();
@@ -290,6 +382,11 @@ public final class ProductionStore {
         f.put("workDay", Long.toString(p.workDay)); f.put("dailyPresses", Integer.toString(p.dailyPresses));
         f.put("harvest", Integer.toString(p.harvestLeft));
         f.put("ranAt", Long.toString(p.ranAt));
+        f.put("bankedAt", Long.toString(p.bankedAt)); f.put("bucket", Double.toString(p.bucket));
+        f.put("seasonPeak", Integer.toString(p.seasonPeak)); f.put("upgradeEndsAt", Long.toString(p.upgradeEndsAt));
+        f.put("queued", Integer.toString(p.queuedLevels));
+        f.put("onlineDay", Long.toString(p.onlineDay)); f.put("onlineMs", Long.toString(p.onlineMsToday));
+        f.put("awayLife", Double.toString(p.awayLifetime)); f.put("awayLevel", Integer.toString(p.awayLevel));
         return f;
     }
 
@@ -332,6 +429,11 @@ public final class ProductionStore {
         p.dailyPresses = (int) Math.clamp(number(row, "dailyPresses", 0), 0, ProductionRules.DEFAULT.dailyEnergy());
         p.harvestLeft = (int) number(row, "harvest", 0);
         p.ranAt = Math.max(0, number(row, "ranAt", 0));
+        p.bankedAt = Math.max(0, number(row, "bankedAt", 0)); p.bucket = real(row, "bucket");
+        p.seasonPeak = (int) number(row, "seasonPeak", 0); p.upgradeEndsAt = Math.max(0, number(row, "upgradeEndsAt", 0));
+        p.queuedLevels = (int) Math.clamp(number(row, "queued", 0), 0, 1);
+        p.onlineDay = number(row, "onlineDay", 0); p.onlineMsToday = Math.max(0, number(row, "onlineMs", 0));
+        p.awayLifetime = real(row, "awayLife"); p.awayLevel = (int) number(row, "awayLevel", 0);
         return s;
     }
 
@@ -344,6 +446,11 @@ public final class ProductionStore {
         var orders = new StringBuilder();
         for (var o : p.orders) orders.append(o.kind).append(':').append(o.goal).append(':').append(o.done).append(';');
         f.put("orders", orders.toString());
+        f.put("spyBoosts", p.spyBoosts.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
+        var spied = new StringBuilder();
+        p.spied.forEach((player, day) -> spied.append(player).append(':').append(day).append(';'));
+        f.put("spied", spied.toString());
+        f.put("spiesDay", Long.toString(p.spiesDay)); f.put("spiesToday", Integer.toString(p.spiesToday));
         return f;
     }
 
@@ -364,6 +471,12 @@ public final class ProductionStore {
             order.done = o.length == 5 && Boolean.parseBoolean(o[4]) ? order.goal : Double.parseDouble(o[2]);
             p.orders.add(order);
         }
+        for (String end : list(row.value("spyBoosts"))) p.spyBoosts.add(Long.parseLong(end));
+        for (String part : row.value("spied").split(";")) {
+            int colon = part.indexOf(':');
+            if (colon > 0) p.spied.put(UUID.fromString(part.substring(0, colon)), Long.parseLong(part.substring(colon + 1)));
+        }
+        p.spiesDay = number(row, "spiesDay", 0); p.spiesToday = (int) number(row, "spiesToday", 0);
         return r;
     }
 

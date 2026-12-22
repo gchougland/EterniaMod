@@ -562,8 +562,9 @@ final class NativeHexSmoke {
             return null;
         });
         plugin.getLogger().atInfo().log("ETERNIA_NATIVE_STATION_LIMITS_PASS");
-        verifyFishingPonds(plugin, world, manager, plot, sign);
-        verifyLumberYard(plugin, world, manager, plot, sign);
+        // Stations that are coming soon cannot be placed, so their checks wait until they open.
+        if (com.hexvane.eterniamod.production.Professions.offered("fisher")) verifyFishingPonds(plugin, world, manager, plot, sign);
+        if (com.hexvane.eterniamod.production.Professions.offered("lumberjack")) verifyLumberYard(plugin, world, manager, plot, sign);
     }
 
     private static void verifyLumberYard(EterniaModPlugin plugin, World world,

@@ -30,6 +30,18 @@ $T.@JournalNavigation #Navigation {}
         Group { FlexWeight: 1; LayoutMode: Top; Label #PjStatValue1 { Anchor: (Height: 32); Text: ""; Style: @StatValue; } Label #PjStatLabel1 { Anchor: (Height: 22); Text: ""; Style: @StatLabel; } } }
       @StatTile { @StatIcon { ItemIcon #PjStatItem2 { Anchor: (Width: 44, Height: 44); } }
         Group { FlexWeight: 1; LayoutMode: Top; Label #PjStatValue2 { Anchor: (Height: 32); Text: ""; Style: @StatValue; } Label #PjStatLabel2 { Anchor: (Height: 22); Text: ""; Style: @StatLabel; } } }
+      Label { Anchor: (Height: 28, Top: 12, Bottom: 6); Text: "Season goal"; Style: $T.@CodexKickerStyle; }
+      Group { Anchor: (Height: 150); Background: $T.@JournalInsetSurface; Padding: (Full: 12); LayoutMode: Top;
+        Group { Anchor: (Height: 56); LayoutMode: Left;
+          Group { Anchor: (Width: 56, Height: 56, Right: 12); Background: $T.@IconTilePrimarySurface; Padding: (Full: 6); ItemIcon #PjGoalItem { Anchor: (Width: 44, Height: 44); } }
+          Label #PjGoalText { FlexWeight: 1; Text: ""; Style: (FontSize: 14, TextColor: $T.@Text, Wrap: true, VerticalAlignment: Center); }
+        }
+        Group { Anchor: (Height: 26, Top: 10); LayoutMode: Left;
+          Label #PjGoalWho { FlexWeight: 1; Text: ""; Style: @StatLabel; }
+          Label #PjGoalLevel { Text: ""; Style: (FontSize: 15, TextColor: $T.@Primary, RenderBold: true, VerticalAlignment: Center); }
+        }
+        Group { Anchor: (Height: 10, Top: 6); Background: #0b1518; LayoutMode: Left; Group #PjGoalFill { Anchor: (Width: 0, Height: 10); Background: $T.@Primary; } }
+      }
     }
     $T.@CodexPanel { FlexWeight: 1; Anchor: (Right: 24);
       Group { Anchor: (Height: 64, Bottom: 14); LayoutMode: Left;
@@ -42,7 +54,10 @@ $T.@JournalNavigation #Navigation {}
         }
         Label #PjCount { Text: ""; Style: (FontSize: 15, TextColor: $T.@Primary, RenderBold: true, VerticalAlignment: Center); }
       }
-      $T.@SecondaryTextButton #Leaders { Anchor: (Height: 46, Bottom: 12); Text: "Leaderboards"; }
+      Group { Anchor: (Height: 46, Bottom: 12); LayoutMode: Left;
+        $T.@SecondaryTextButton #Leaders { FlexWeight: 1; Anchor: (Height: 46, Right: 10); Text: "Leaderboards"; }
+        $T.@SecondaryTextButton #Vacation { FlexWeight: 1; Anchor: (Height: 46); Text: "Plan a vacation"; TooltipText: "Keep your stations working for longer while you are away."; }
+      }
       $T.@SecondaryTextButton #TrackerPreference { Anchor: (Height: 46, Bottom: 12); Text: "Station tracker"; TooltipText: "Choose when station progress appears on your screen."; }
       Group #PjStations { FlexWeight: 1; LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle; }
       Label #PjHint { Anchor: (Height: 44, Top: 8); Text: ""; Style: (...$T.@MutedStyle, FontSize: 14); }

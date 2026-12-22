@@ -171,10 +171,12 @@ class ProductionConcurrencyTest {
                 Thread.ofPlatform().daemon().start(reader);
                 assertEquals(milestone - 1, reader.get(2, TimeUnit.SECONDS));
             }
-            assertArrayEquals(new int[] {1, 1}, upgrade.get(5, TimeUnit.SECONDS));
+            // The level is paid for and starts building; the milestone is crossed when the build finishes.
+            assertArrayEquals(new int[] {1, 0}, upgrade.get(5, TimeUnit.SECONDS));
             assertEquals(3, plot.plot().orders.size());
         }
-        assertEquals(milestone, store.stations().getFirst().progress.level);
+        assertEquals(milestone - 1, store.stations().getFirst().progress.level);
+        assertTrue(store.stations().getFirst().progress.upgradeEndsAt > 0);
         assertEquals(3, store.plots().getFirst().plot.orders.size());
     }
 

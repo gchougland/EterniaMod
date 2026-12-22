@@ -1,16 +1,21 @@
 $T = "Theme/Citadel.ui";
 $C = "../Common.ui";
-$Sounds = "../Sounds.ui";
 
-@OreButton = ButtonStyle(
-  Default: (Background: $T.@JournalInsetSurface),
-  Hovered: (Background: $T.@SecondaryHoverSurface),
-  Pressed: (Background: $T.@SecondaryPressedSurface),
-  Disabled: (Background: $T.@JournalInsetSurface),
-  Sounds: $Sounds.@ButtonsLight
-);
+// The station screen (Idle-Tale Lite). Left: the purse counting up and every part of the rate. Middle: the bonus
+// bucket, levels building, and what you can do while you are here. Right: the profession's quirk and the tabs.
+// Every value is set from ProductionStationPage; the text here is only what shows before the first update.
 
-@TierText = LabelStyle(FontSize: 16, TextColor: $T.@Text, VerticalAlignment: Center);
+@Big = LabelStyle(FontName: "Secondary", FontSize: 40, TextColor: $T.@Primary, RenderBold: true, VerticalAlignment: Center);
+@Value = LabelStyle(FontName: "Secondary", FontSize: 22, TextColor: $T.@Text, RenderBold: true, VerticalAlignment: Center);
+@Small = LabelStyle(FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center);
+@Body = LabelStyle(FontSize: 16, TextColor: $T.@Text, VerticalAlignment: Center);
+@Good = LabelStyle(FontSize: 16, TextColor: $T.@Accent, RenderBold: true, HorizontalAlignment: End, VerticalAlignment: Center);
+@Gold = LabelStyle(FontSize: 16, TextColor: $T.@Primary, RenderBold: true, HorizontalAlignment: End, VerticalAlignment: Center);
+@Tile = Group { Anchor: (Width: 40, Height: 40, Right: 12); Background: $T.@IconTileSurface; Padding: (Full: 4); };
+@Inset = Group { Background: $T.@JournalInsetSurface; };
+@Track = Group { Background: #0b1518; LayoutMode: Left; };
+@Pip = Group { Anchor: (Width: 36, Height: 36, Right: 8); Background: $T.@IconTileSurface; Padding: (Full: 4); };
+@PipLit = Group { Anchor: (Width: 36, Height: 36, Right: 8); Background: $T.@IconTilePrimarySurface; Padding: (Full: 4); };
 
 $T.@CodexScreen {
   $T.@CodexTopBar {
@@ -19,190 +24,197 @@ $T.@CodexScreen {
         ItemIcon #HeadItem { Anchor: (Width: 60, Height: 60); }
       }
     }
-    Group { Anchor: (Width: 640, Left: 14); LayoutMode: Top; Padding: (Top: 22);
+    Group { Anchor: (Width: 700, Left: 14); LayoutMode: Top; Padding: (Top: 22);
       Label #StationName { Anchor: (Height: 36); Text: ""; Style: (...$T.@CodexTitleStyle, FontSize: 30); }
       Label #StationSub { Anchor: (Height: 22); Text: ""; Style: $T.@CodexKickerStyle; }
     }
     Group { FlexWeight: 1; }
-    Group { Anchor: (Width: 420, Height: 104); LayoutMode: Top; Padding: (Top: 24);
-      Label #Purse { Anchor: (Height: 32); Text: ""; Style: (FontSize: 24, TextColor: $T.@Primary, RenderBold: true, HorizontalAlignment: End); }
-      Label #PurseNote { Anchor: (Height: 20); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End); }
+    Group { Anchor: (Width: 420, Height: 104); LayoutMode: Top; Padding: (Top: 26);
+      Label #AwayTitle { Anchor: (Height: 26); Text: ""; Style: (FontSize: 16, TextColor: $T.@Accent, RenderBold: true, HorizontalAlignment: End); }
+      Label #AwayNote { Anchor: (Height: 22); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End); }
     }
-    Group { Anchor: (Width: 60, Height: 104); Padding: (Top: 22, Left: 10);
-      Group { Anchor: (Width: 48, Height: 48); Background: "Icons/coins.png"; }
-    }
-    Group { Anchor: (Width: 12); }
+    Group { Anchor: (Width: 24); }
     $T.@CodexClose #Close {}
   }
   $T.@CodexBody {
-    $T.@CodexPanel { Anchor: (Width: 380, Right: 24);
-      Label { Anchor: (Height: 20); Text: "LEVEL"; Style: $T.@CodexKickerStyle; }
-      Label #Level { Anchor: (Height: 76); Text: ""; Style: (FontName: "Secondary", FontSize: 72, TextColor: $T.@Primary, RenderBold: true, VerticalAlignment: Center); }
-      Label #Renown { Anchor: (Height: 22, Bottom: 8); Text: ""; Style: (FontSize: 15, TextColor: $T.@Primary); }
-      Label { Anchor: (Height: 22, Bottom: 6); Text: "GOODS LADDER"; Style: $T.@CodexKickerStyle; }
-      Button #TierRow0 { Anchor: (Height: 44, Bottom: 4); Style: @OreButton; Padding: (Horizontal: 8); LayoutMode: Left;
-        Group #OreStripe0 { Anchor: (Width: 4, Right: 4, Height: 32, Top: 6); Background: $T.@Primary; Visible: false; }
-        ItemIcon #TierItem0 { Anchor: (Width: 36, Height: 36, Top: 4, Right: 10); }
-        Label #Tier0 { FlexWeight: 1; Text: ""; Style: @TierText; }
-        Group { Anchor: (Width: 120); LayoutMode: Top;
-          Label #OreSelected0 { Anchor: (Height: 18); Visible: false; Text: "SELECTED"; Style: (FontSize: 12, TextColor: $T.@Primary, RenderBold: true, HorizontalAlignment: End, VerticalAlignment: Center); }
-          Label #TierNote0 { FlexWeight: 1; Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End, VerticalAlignment: Center); }
+    // Left: what you have and how fast it grows.
+    $T.@CodexPanel { Anchor: (Width: 420, Right: 24);
+      Label #PurseKicker { Anchor: (Height: 20); Text: "On hand"; Style: $T.@CodexKickerStyle; }
+      Group { Anchor: (Height: 60); LayoutMode: Left;
+        Group { Anchor: (Width: 44, Height: 44, Top: 8, Right: 10); Background: "Icons/coins.png"; }
+        Label #Total { FlexWeight: 1; Text: ""; Style: @Big; }
+      }
+      Label #TotalNote { Anchor: (Height: 22, Bottom: 14); Text: ""; Style: @Small; }
+
+      @Inset { Anchor: (Height: 84, Bottom: 18); Padding: (Horizontal: 12, Vertical: 10); LayoutMode: Left;
+        Group { Anchor: (Width: 60, Height: 60, Right: 12, Top: 2); Background: $T.@IconTilePrimarySurface; Padding: (Full: 6); ItemIcon #RateItem { Anchor: (Width: 48, Height: 48); } }
+        Group { FlexWeight: 1; LayoutMode: Top;
+          Label #Rate { Anchor: (Height: 34); Text: ""; Style: (...@Value, FontSize: 26); }
+          Label #RateNote { Anchor: (Height: 22); Text: ""; Style: @Small; }
         }
       }
-      Button #TierRow1 { Anchor: (Height: 44, Bottom: 4); Style: @OreButton; Padding: (Horizontal: 8); LayoutMode: Left;
-        Group #OreStripe1 { Anchor: (Width: 4, Right: 4, Height: 32, Top: 6); Background: $T.@Primary; Visible: false; }
-        ItemIcon #TierItem1 { Anchor: (Width: 36, Height: 36, Top: 4, Right: 10); }
-        Label #Tier1 { FlexWeight: 1; Text: ""; Style: @TierText; }
-        Group { Anchor: (Width: 120); LayoutMode: Top;
-          Label #OreSelected1 { Anchor: (Height: 18); Visible: false; Text: "SELECTED"; Style: (FontSize: 12, TextColor: $T.@Primary, RenderBold: true, HorizontalAlignment: End, VerticalAlignment: Center); }
-          Label #TierNote1 { FlexWeight: 1; Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End, VerticalAlignment: Center); }
-        }
+
+      Label { Anchor: (Height: 28); Text: "Rate bonuses"; Style: $T.@CodexKickerStyle; }
+      Group #Bonus0 { Anchor: (Height: 48, Bottom: 4); LayoutMode: Left;
+        @Tile { ItemIcon #BonusItem0 { Anchor: (Width: 32, Height: 32); } }
+        Group { FlexWeight: 1; LayoutMode: Top; Label #BonusName0 { Anchor: (Height: 24); Text: ""; Style: @Body; } Label #BonusNote0 { Anchor: (Height: 20); Text: ""; Style: @Small; } }
+        Label #BonusValue0 { Anchor: (Width: 80); Text: ""; Style: @Good; }
       }
-      Button #TierRow2 { Anchor: (Height: 44, Bottom: 4); Style: @OreButton; Padding: (Horizontal: 8); LayoutMode: Left;
-        Group #OreStripe2 { Anchor: (Width: 4, Right: 4, Height: 32, Top: 6); Background: $T.@Primary; Visible: false; }
-        ItemIcon #TierItem2 { Anchor: (Width: 36, Height: 36, Top: 4, Right: 10); }
-        Label #Tier2 { FlexWeight: 1; Text: ""; Style: @TierText; }
-        Group { Anchor: (Width: 120); LayoutMode: Top;
-          Label #OreSelected2 { Anchor: (Height: 18); Visible: false; Text: "SELECTED"; Style: (FontSize: 12, TextColor: $T.@Primary, RenderBold: true, HorizontalAlignment: End, VerticalAlignment: Center); }
-          Label #TierNote2 { FlexWeight: 1; Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End, VerticalAlignment: Center); }
-        }
+      Group #Bonus1 { Anchor: (Height: 48, Bottom: 4); LayoutMode: Left;
+        @Tile { ItemIcon #BonusItem1 { Anchor: (Width: 32, Height: 32); } }
+        Group { FlexWeight: 1; LayoutMode: Top; Label #BonusName1 { Anchor: (Height: 24); Text: ""; Style: @Body; } Label #BonusNote1 { Anchor: (Height: 20); Text: ""; Style: @Small; } }
+        Label #BonusValue1 { Anchor: (Width: 80); Text: ""; Style: @Good; }
       }
-      Button #TierRow3 { Anchor: (Height: 44, Bottom: 4); Style: @OreButton; Padding: (Horizontal: 8); LayoutMode: Left;
-        Group #OreStripe3 { Anchor: (Width: 4, Right: 4, Height: 32, Top: 6); Background: $T.@Primary; Visible: false; }
-        ItemIcon #TierItem3 { Anchor: (Width: 36, Height: 36, Top: 4, Right: 10); }
-        Label #Tier3 { FlexWeight: 1; Text: ""; Style: @TierText; }
-        Group { Anchor: (Width: 120); LayoutMode: Top;
-          Label #OreSelected3 { Anchor: (Height: 18); Visible: false; Text: "SELECTED"; Style: (FontSize: 12, TextColor: $T.@Primary, RenderBold: true, HorizontalAlignment: End, VerticalAlignment: Center); }
-          Label #TierNote3 { FlexWeight: 1; Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End, VerticalAlignment: Center); }
-        }
+      Group #Bonus2 { Anchor: (Height: 48, Bottom: 4); LayoutMode: Left;
+        @Tile { ItemIcon #BonusItem2 { Anchor: (Width: 32, Height: 32); } }
+        Group { FlexWeight: 1; LayoutMode: Top; Label #BonusName2 { Anchor: (Height: 24); Text: ""; Style: @Body; } Label #BonusNote2 { Anchor: (Height: 20); Text: ""; Style: @Small; } }
+        Label #BonusValue2 { Anchor: (Width: 80); Text: ""; Style: @Good; }
       }
-      Button #TierRow4 { Anchor: (Height: 44, Bottom: 4); Style: @OreButton; Padding: (Horizontal: 8); LayoutMode: Left;
-        Group #OreStripe4 { Anchor: (Width: 4, Right: 4, Height: 32, Top: 6); Background: $T.@Primary; Visible: false; }
-        ItemIcon #TierItem4 { Anchor: (Width: 36, Height: 36, Top: 4, Right: 10); }
-        Label #Tier4 { FlexWeight: 1; Text: ""; Style: @TierText; }
-        Group { Anchor: (Width: 120); LayoutMode: Top;
-          Label #OreSelected4 { Anchor: (Height: 18); Visible: false; Text: "SELECTED"; Style: (FontSize: 12, TextColor: $T.@Primary, RenderBold: true, HorizontalAlignment: End, VerticalAlignment: Center); }
-          Label #TierNote4 { FlexWeight: 1; Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End, VerticalAlignment: Center); }
-        }
+      Group #Bonus3 { Anchor: (Height: 48, Bottom: 4); LayoutMode: Left;
+        @Tile { ItemIcon #BonusItem3 { Anchor: (Width: 32, Height: 32); } }
+        Group { FlexWeight: 1; LayoutMode: Top; Label #BonusName3 { Anchor: (Height: 24); Text: ""; Style: @Body; } Label #BonusNote3 { Anchor: (Height: 20); Text: ""; Style: @Small; } }
+        Label #BonusValue3 { Anchor: (Width: 80); Text: ""; Style: @Good; }
       }
-      Button #TierRow5 { Anchor: (Height: 44, Bottom: 4); Style: @OreButton; Padding: (Horizontal: 8); LayoutMode: Left;
-        Group #OreStripe5 { Anchor: (Width: 4, Right: 4, Height: 32, Top: 6); Background: $T.@Primary; Visible: false; }
-        ItemIcon #TierItem5 { Anchor: (Width: 36, Height: 36, Top: 4, Right: 10); }
-        Label #Tier5 { FlexWeight: 1; Text: ""; Style: @TierText; }
-        Group { Anchor: (Width: 120); LayoutMode: Top;
-          Label #OreSelected5 { Anchor: (Height: 18); Visible: false; Text: "SELECTED"; Style: (FontSize: 12, TextColor: $T.@Primary, RenderBold: true, HorizontalAlignment: End, VerticalAlignment: Center); }
-          Label #TierNote5 { FlexWeight: 1; Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End, VerticalAlignment: Center); }
-        }
+      Group #Bonus4 { Anchor: (Height: 48, Bottom: 4); LayoutMode: Left;
+        @Tile { ItemIcon #BonusItem4 { Anchor: (Width: 32, Height: 32); } }
+        Group { FlexWeight: 1; LayoutMode: Top; Label #BonusName4 { Anchor: (Height: 24); Text: ""; Style: @Body; } Label #BonusNote4 { Anchor: (Height: 20); Text: ""; Style: @Small; } }
+        Label #BonusValue4 { Anchor: (Width: 80); Text: ""; Style: @Gold; }
       }
-      Button #TierRow6 { Anchor: (Height: 44, Bottom: 4); Style: @OreButton; Padding: (Horizontal: 8); LayoutMode: Left;
-        Group #OreStripe6 { Anchor: (Width: 4, Right: 4, Height: 32, Top: 6); Background: $T.@Primary; Visible: false; }
-        ItemIcon #TierItem6 { Anchor: (Width: 36, Height: 36, Top: 4, Right: 10); }
-        Label #Tier6 { FlexWeight: 1; Text: ""; Style: @TierText; }
-        Group { Anchor: (Width: 120); LayoutMode: Top;
-          Label #OreSelected6 { Anchor: (Height: 18); Visible: false; Text: "SELECTED"; Style: (FontSize: 12, TextColor: $T.@Primary, RenderBold: true, HorizontalAlignment: End, VerticalAlignment: Center); }
-          Label #TierNote6 { FlexWeight: 1; Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End, VerticalAlignment: Center); }
-        }
-      }
-      Button #TierRow7 { Anchor: (Height: 44, Bottom: 4); Style: @OreButton; Padding: (Horizontal: 8); LayoutMode: Left;
-        Group #OreStripe7 { Anchor: (Width: 4, Right: 4, Height: 32, Top: 6); Background: $T.@Primary; Visible: false; }
-        ItemIcon #TierItem7 { Anchor: (Width: 36, Height: 36, Top: 4, Right: 10); }
-        Label #Tier7 { FlexWeight: 1; Text: ""; Style: @TierText; }
-        Group { Anchor: (Width: 120); LayoutMode: Top;
-          Label #OreSelected7 { Anchor: (Height: 18); Visible: false; Text: "SELECTED"; Style: (FontSize: 12, TextColor: $T.@Primary, RenderBold: true, HorizontalAlignment: End, VerticalAlignment: Center); }
-          Label #TierNote7 { FlexWeight: 1; Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, HorizontalAlignment: End, VerticalAlignment: Center); }
-        }
-      }
+
       Group { FlexWeight: 1; }
-      Label #Quirk { Anchor: (Height: 66); Text: ""; Style: (...$T.@MutedStyle, FontSize: 14); }
+      Label { Anchor: (Height: 24); Text: "This season"; Style: $T.@CodexKickerStyle; }
+      Label #Season { Anchor: (Height: 24); Text: ""; Style: @Body; }
+      Label #SeasonNote { Anchor: (Height: 22); Text: ""; Style: @Small; }
     }
+
+    // Middle: the bonus bucket and building levels.
     $T.@CodexPanel { FlexWeight: 1; Anchor: (Right: 24);
-      Group { Anchor: (Height: 96); LayoutMode: Left;
-        Group { Anchor: (Width: 96, Height: 96, Right: 18); Background: $T.@IconTilePrimarySurface; Padding: (Full: 8);
-          ItemIcon #RateItem { Anchor: (Width: 80, Height: 80); }
+      Group { Anchor: (Height: 30); LayoutMode: Left;
+        Label { FlexWeight: 1; Text: "Bonus bucket"; Style: $T.@CodexKickerStyle; }
+        Label #BucketTime { Text: ""; Style: (FontSize: 15, TextColor: $T.@Muted, VerticalAlignment: Center); }
+      }
+      @Track { Anchor: (Width: 756, Height: 32, Top: 6);
+        Group #BucketFill { Anchor: (Width: 0, Height: 32); Background: $T.@Accent; }
+      }
+      Group { Anchor: (Height: 34, Bottom: 10); LayoutMode: Left;
+        Label #BucketAmount { FlexWeight: 1; Text: ""; Style: @Body; }
+        Label #BucketHours { Text: ""; Style: (FontSize: 15, TextColor: $T.@Muted, VerticalAlignment: Center); }
+      }
+      Group { Anchor: (Height: 80, Bottom: 12); LayoutMode: Left;
+        @Inset { FlexWeight: 1; Anchor: (Right: 10); Padding: (Horizontal: 12, Vertical: 8); LayoutMode: Left;
+          Group { Anchor: (Width: 56, Height: 56, Right: 10, Top: 4); Background: $T.@IconTileSurface; Padding: (Full: 6); ItemIcon #CartItem { Anchor: (Width: 44, Height: 44); } }
+          Group { FlexWeight: 1; LayoutMode: Top; Label #CartValue { Anchor: (Height: 32); Text: ""; Style: @Value; } Label { Anchor: (Height: 20); Text: "Cart roll"; Style: @Small; } }
         }
+        @Inset { FlexWeight: 1; Anchor: (Right: 10); Padding: (Horizontal: 12, Vertical: 8); LayoutMode: Left;
+          Group { Anchor: (Width: 56, Height: 56, Right: 10, Top: 4); Background: $T.@IconTileSurface; Padding: (Full: 6); ItemIcon #StreakItem { Anchor: (Width: 44, Height: 44); } }
+          Group { FlexWeight: 1; LayoutMode: Top; Label #StreakValue { Anchor: (Height: 32); Text: ""; Style: @Value; } Label #StreakNote { Anchor: (Height: 20); Text: ""; Style: @Small; } }
+        }
+        @Inset { FlexWeight: 1; Padding: (Horizontal: 12, Vertical: 8); LayoutMode: Left;
+          Group { Anchor: (Width: 56, Height: 56, Right: 10, Top: 4); Background: $T.@IconTileSurface; Padding: (Full: 6); ItemIcon #PayItem { Anchor: (Width: 44, Height: 44); } }
+          Group { FlexWeight: 1; LayoutMode: Top; Label #PayValue { Anchor: (Height: 32); Text: ""; Style: @Value; } Label { Anchor: (Height: 20); Text: "Collecting now pays"; Style: @Small; } }
+        }
+      }
+      $T.@TextButton #Collect { Anchor: (Height: 56, Bottom: 22); Text: "Collect bonus"; }
+
+      Group { Anchor: (Height: 2, Bottom: 18); Background: #2a4448; }
+
+      Group { Anchor: (Height: 30); LayoutMode: Left;
+        Label { FlexWeight: 1; Text: "Level up"; Style: $T.@CodexKickerStyle; }
+        Label #QueueNote { Text: ""; Style: (FontSize: 15, TextColor: $T.@Muted, VerticalAlignment: Center); }
+      }
+      @Inset { Anchor: (Height: 120, Top: 6, Bottom: 10); Padding: (Full: 14); LayoutMode: Left;
+        Group { Anchor: (Width: 92, Height: 92, Right: 16); Background: $T.@IconTilePrimarySurface; Padding: (Full: 8); ItemIcon #BuildItem { Anchor: (Width: 76, Height: 76); } }
         Group { FlexWeight: 1; LayoutMode: Top;
-          Group { Anchor: (Height: 66); LayoutMode: Left;
-            Label #Rate { Anchor: (Right: 14); Text: ""; Style: (FontName: "Secondary", FontSize: 56, TextColor: $T.@Text, RenderBold: true, VerticalAlignment: Center); }
-            Label #RateUnit { FlexWeight: 1; Anchor: (Top: 14); Text: ""; Style: (FontSize: 18, TextColor: $T.@Muted, VerticalAlignment: Center); }
+          Group { Anchor: (Height: 32); LayoutMode: Left;
+            Label #BuildTitle { FlexWeight: 1; Text: ""; Style: (...@Value, FontSize: 24); }
+            Label #BuildLeft { Text: ""; Style: @Gold; }
           }
-          Label #Status { Anchor: (Height: 26); Text: ""; Style: (FontSize: 16, TextColor: $T.@Primary, RenderBold: true); }
-        }
-      }
-
-      Group { Anchor: (Height: 40, Top: 16); LayoutMode: Left;
-        Label #MilestoneLeft { FlexWeight: 1; Text: ""; Style: (FontSize: 15, TextColor: $T.@Text, RenderBold: true, VerticalAlignment: Center); }
-        Label #MilestoneRight { Text: ""; Style: (FontSize: 15, TextColor: $T.@Primary, RenderBold: true, VerticalAlignment: Center); }
-        ItemIcon #NextItem { Anchor: (Width: 36, Height: 36, Left: 8, Top: 2); }
-      }
-      Group { Anchor: (Height: 16, Bottom: 18); Background: #0b1518; LayoutMode: Left; Group #MilestoneFill { Anchor: (Width: 0, Height: 16); Background: #d8b66b; } }
-
-      Group { Anchor: (Height: 40); LayoutMode: Left;
-        ItemIcon #StockItem { Anchor: (Width: 36, Height: 36, Right: 8, Top: 2); }
-        Label { FlexWeight: 1; Text: "STOCKPILE"; Style: $T.@CodexKickerStyle; }
-        Label #StockState { Text: ""; Style: (FontSize: 15, TextColor: $T.@Muted, VerticalAlignment: Center); }
-      }
-      Group { Anchor: (Height: 24); Background: #0b1518; LayoutMode: Left; Group #StockFill { Anchor: (Width: 0, Height: 24); Background: #85c5b3; } }
-      Label #StockText { Anchor: (Height: 28, Bottom: 12); Text: ""; Style: (FontSize: 16, TextColor: $T.@Text); }
-
-      Group { Anchor: (Height: 84, Top: 6); LayoutMode: Left;
-        Group { FlexWeight: 1; Anchor: (Height: 84, Right: 10); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 12, Vertical: 10); LayoutMode: Left;
-          Group { Anchor: (Width: 60, Height: 60, Right: 12, Top: 2); Background: $T.@IconTileSurface; Padding: (Full: 6); ItemIcon #StatItem0 { Anchor: (Width: 48, Height: 48); } }
-          Group { FlexWeight: 1; LayoutMode: Top;
-            Label #StatValue0 { Anchor: (Height: 34); Text: ""; Style: (FontName: "Secondary", FontSize: 24, TextColor: $T.@Text, RenderBold: true, VerticalAlignment: Center); }
-            Label #StatLabel0 { Anchor: (Height: 22); Text: ""; Style: (FontSize: 13, TextColor: $T.@Muted, VerticalAlignment: Center); }
-          }
-        }
-        Group { FlexWeight: 1; Anchor: (Height: 84, Right: 10); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 12, Vertical: 10); LayoutMode: Left;
-          Group { Anchor: (Width: 60, Height: 60, Right: 12, Top: 2); Background: $T.@IconTileSurface; Padding: (Full: 6); ItemIcon #StatItem1 { Anchor: (Width: 48, Height: 48); } }
-          Group { FlexWeight: 1; LayoutMode: Top;
-            Label #StatValue1 { Anchor: (Height: 34); Text: ""; Style: (FontName: "Secondary", FontSize: 24, TextColor: $T.@Text, RenderBold: true, VerticalAlignment: Center); }
-            Label #StatLabel1 { Anchor: (Height: 22); Text: ""; Style: (FontSize: 13, TextColor: $T.@Muted, VerticalAlignment: Center); }
-          }
-        }
-        Group { FlexWeight: 1; Anchor: (Height: 84, Right: 0); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 12, Vertical: 10); LayoutMode: Left;
-          Group { Anchor: (Width: 60, Height: 60, Right: 12, Top: 2); Background: $T.@IconTileSurface; Padding: (Full: 6); ItemIcon #StatItem2 { Anchor: (Width: 48, Height: 48); } }
-          Group { FlexWeight: 1; LayoutMode: Top;
-            Label #StatValue2 { Anchor: (Height: 34); Text: ""; Style: (FontName: "Secondary", FontSize: 24, TextColor: $T.@Text, RenderBold: true, VerticalAlignment: Center); }
-            Label #StatLabel2 { Anchor: (Height: 22); Text: ""; Style: (FontSize: 13, TextColor: $T.@Muted, VerticalAlignment: Center); }
+          Label #BuildNote { Anchor: (Height: 24); Text: ""; Style: @Small; }
+          @Track #BuildTrack { Anchor: (Width: 620, Height: 14, Top: 10);
+            Group #BuildFill { Anchor: (Width: 0, Height: 14); Background: $T.@Primary; }
           }
         }
       }
-
+      @Inset { Anchor: (Height: 76, Bottom: 10); Padding: (Horizontal: 14, Vertical: 10); LayoutMode: Left;
+        Group { FlexWeight: 1; LayoutMode: Top;
+          Label #NextTitle { Anchor: (Height: 30); Text: ""; Style: @Value; }
+          Label #NextNote { Anchor: (Height: 22); Text: ""; Style: @Small; }
+        }
+        $T.@SecondaryTextButton #Cancel { Anchor: (Width: 150, Height: 50, Top: 3, Right: 10); Text: "Cancel"; }
+        $T.@TextButton #Buy { Anchor: (Width: 200, Height: 50, Top: 3); Text: "Build"; }
+      }
+      Group { Anchor: (Height: 36); LayoutMode: Left;
+        Label #MilestoneText { FlexWeight: 1; Text: ""; Style: (FontSize: 15, TextColor: $T.@Text, RenderBold: true, VerticalAlignment: Center); }
+        ItemIcon #NextGoodItem { Anchor: (Width: 32, Height: 32, Left: 8); }
+      }
+      @Track { Anchor: (Width: 756, Height: 12, Top: 4);
+        Group #MilestoneFill { Anchor: (Width: 0, Height: 12); Background: $T.@Primary; }
+      }
       Group { FlexWeight: 1; }
-      Group { Background: $T.@JournalInsetSurface; Padding: (Full: 20); Anchor: (Height: 214); LayoutMode: Left;
-        Group { Anchor: (Width: 112, Height: 112, Right: 20, Top: 20); Background: $T.@IconTileSurface; Padding: (Full: 10);
-          ItemIcon #UpgradeItem { Anchor: (Width: 92, Height: 92); }
-        }
-        Group { FlexWeight: 1; LayoutMode: Top;
-          Label { Anchor: (Height: 20); Text: "UPGRADE"; Style: $T.@CodexKickerStyle; }
-          Label #UpgradeTitle { Anchor: (Height: 36); Text: ""; Style: (FontName: "Secondary", FontSize: 26, TextColor: $T.@Text, RenderBold: true); }
-          Label #UpgradeGain { Anchor: (Height: 26, Bottom: 10); Text: ""; Style: (FontSize: 16, TextColor: $T.@Accent, RenderBold: true); }
-          Group { Anchor: (Height: 50); LayoutMode: Left;
-            $T.@TextButton #Buy1 { FlexWeight: 1; Anchor: (Height: 50, Right: 8); Text: ""; }
-            $T.@SecondaryTextButton #Buy10 { FlexWeight: 1; Anchor: (Height: 50, Right: 8); Text: ""; }
-            $T.@SecondaryTextButton #BuyMax { FlexWeight: 1; Anchor: (Height: 50); Text: ""; }
+      Group { Anchor: (Height: 2, Bottom: 14); Background: #2a4448; }
+      Label { Anchor: (Height: 24); Text: "While you are here"; Style: $T.@CodexKickerStyle; }
+      Group { Anchor: (Height: 72, Top: 6); LayoutMode: Left;
+        @Inset { FlexWeight: 1; Anchor: (Right: 10); Padding: (Horizontal: 12, Vertical: 8); LayoutMode: Left;
+          Group { Anchor: (Width: 48, Height: 48, Right: 10, Top: 4); Background: $T.@IconTileSurface; Padding: (Full: 6); ItemIcon #RushItem { Anchor: (Width: 36, Height: 36); } }
+          Group { FlexWeight: 1; LayoutMode: Top;
+            Group { Anchor: (Height: 26); LayoutMode: Left; Label #RushName { FlexWeight: 1; Text: "Rush"; Style: @Body; } Label #RushValue { Text: ""; Style: @Gold; } }
+            @Track { Anchor: (Width: 286, Height: 10, Top: 8); Group #RushFill { Anchor: (Width: 0, Height: 10); Background: $T.@Danger; } }
           }
-          // Each button's price on its own line, so a long number is never cut off.
-          Group { Anchor: (Height: 26); LayoutMode: Left;
-            Label #Cost1 { FlexWeight: 1; Anchor: (Right: 8); Text: ""; Style: (FontSize: 15, TextColor: $T.@Primary, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center); }
-            Label #Cost10 { FlexWeight: 1; Anchor: (Right: 8); Text: ""; Style: (FontSize: 15, TextColor: $T.@Muted, HorizontalAlignment: Center, VerticalAlignment: Center); }
-            Label #CostMax { FlexWeight: 1; Text: ""; Style: (FontSize: 15, TextColor: $T.@Muted, HorizontalAlignment: Center, VerticalAlignment: Center); }
+        }
+        @Inset { FlexWeight: 1; Padding: (Horizontal: 12, Vertical: 8); LayoutMode: Left;
+          Group { Anchor: (Width: 48, Height: 48, Right: 10, Top: 4); Background: $T.@IconTilePrimarySurface; Padding: (Full: 6); ItemIcon #GoldenItem { Anchor: (Width: 36, Height: 36); } }
+          Group { FlexWeight: 1; LayoutMode: Top;
+            Label #GoldenTitle { Anchor: (Height: 26); Text: ""; Style: @Body; }
+            Label #GoldenNote { Anchor: (Height: 20); Text: ""; Style: (FontSize: 14, TextColor: $T.@Primary, VerticalAlignment: Center); }
           }
         }
       }
     }
-    $T.@CodexPanel { Anchor: (Width: 580);
-      Group { Anchor: (Height: 44, Bottom: 14); LayoutMode: Left;
-        $T.@SecondaryTextButton #TabTools { FlexWeight: 1; Anchor: (Height: 44, Right: 6); Text: "Tools"; }
-        $T.@SecondaryTextButton #TabTalents { FlexWeight: 1; Anchor: (Height: 44, Right: 6); Text: "Talents"; }
-        $T.@SecondaryTextButton #TabAlbum { FlexWeight: 1; Anchor: (Height: 44, Right: 6); Text: "Album"; }
-        $T.@SecondaryTextButton #TabOrders { FlexWeight: 1; Anchor: (Height: 44, Right: 6); Text: "Orders"; }
-        $T.@SecondaryTextButton #TabEstate { FlexWeight: 1; Anchor: (Height: 44); Text: "Renown"; }
+
+    // Right: what makes this station different, and the tabs.
+    $T.@CodexPanel { Anchor: (Width: 560);
+      @Inset { Anchor: (Height: 250, Bottom: 14); Padding: (Full: 18); LayoutMode: Top;
+        Group { Anchor: (Height: 56); LayoutMode: Left;
+          Group { Anchor: (Width: 56, Height: 56, Right: 14); Background: $T.@IconTilePrimarySurface; Padding: (Full: 6); ItemIcon #QuirkItem { Anchor: (Width: 44, Height: 44); } }
+          Group { FlexWeight: 1; LayoutMode: Top;
+            Label #QuirkKicker { Anchor: (Height: 20); Text: ""; Style: $T.@CodexKickerStyle; }
+            Label #QuirkName { Anchor: (Height: 34); Text: ""; Style: (...$T.@CodexTitleStyle, FontSize: 26); }
+          }
+          Label #QuirkState { Text: ""; Style: (FontSize: 18, TextColor: $T.@Primary, RenderBold: true, VerticalAlignment: Center); }
+        }
+        Label #QuirkText { Anchor: (Height: 44, Top: 8); Text: ""; Style: (...$T.@MutedStyle, FontSize: 15); }
+        Group #Pips { Anchor: (Height: 36, Top: 10); LayoutMode: Left;
+          @PipLit #PipOn0 { ItemIcon #PipItem0 { Anchor: (Width: 28, Height: 28); } } @Pip #PipOff0 {}
+          @PipLit #PipOn1 { ItemIcon #PipItem1 { Anchor: (Width: 28, Height: 28); } } @Pip #PipOff1 {}
+          @PipLit #PipOn2 { ItemIcon #PipItem2 { Anchor: (Width: 28, Height: 28); } } @Pip #PipOff2 {}
+          @PipLit #PipOn3 { ItemIcon #PipItem3 { Anchor: (Width: 28, Height: 28); } } @Pip #PipOff3 {}
+          @PipLit #PipOn4 { ItemIcon #PipItem4 { Anchor: (Width: 28, Height: 28); } } @Pip #PipOff4 {}
+          @PipLit #PipOn5 { ItemIcon #PipItem5 { Anchor: (Width: 28, Height: 28); } } @Pip #PipOff5 {}
+          @PipLit #PipOn6 { ItemIcon #PipItem6 { Anchor: (Width: 28, Height: 28); } } @Pip #PipOff6 {}
+          @PipLit #PipOn7 { ItemIcon #PipItem7 { Anchor: (Width: 28, Height: 28); } } @Pip #PipOff7 {}
+          @PipLit #PipOn8 { ItemIcon #PipItem8 { Anchor: (Width: 28, Height: 28); } } @Pip #PipOff8 {}
+          @PipLit #PipOn9 { ItemIcon #PipItem9 { Anchor: (Width: 28, Height: 28); } } @Pip #PipOff9 {}
+        }
+        Group { Anchor: (Height: 30, Top: 10); LayoutMode: Left;
+          Label #QuirkLeft { FlexWeight: 1; Text: ""; Style: (FontSize: 16, TextColor: $T.@Text, RenderBold: true, VerticalAlignment: Center); }
+          Label #QuirkChance { Text: ""; Style: (FontSize: 15, TextColor: $T.@Accent, VerticalAlignment: Center); }
+        }
+        Label { Anchor: (Height: 22); Text: "This is part of your rate even while you are away."; Style: @Small; }
       }
-      Label #TabTitle { Anchor: (Height: 30); Text: ""; Style: (...$T.@SubtitleStyle, FontSize: 20); }
-      Label #TabNote { Anchor: (Height: 44, Bottom: 8); Text: ""; Style: (...$T.@MutedStyle, FontSize: 14); }
+      Group { Anchor: (Height: 44, Bottom: 10); LayoutMode: Left;
+        $T.@SecondaryTextButton #TabTools { FlexWeight: 1; Anchor: (Height: 44, Right: 2); Text: "Tools"; }
+        $T.@SecondaryTextButton #TabTalents { FlexWeight: 1; Anchor: (Height: 44, Right: 2); Text: "Talents"; }
+        $T.@SecondaryTextButton #TabAlbum { FlexWeight: 1; Anchor: (Height: 44, Right: 2); Text: "Album"; }
+        $T.@SecondaryTextButton #TabOrders { FlexWeight: 1; Anchor: (Height: 44, Right: 2); Text: "Orders"; }
+        $T.@SecondaryTextButton #TabEstate { FlexWeight: 1.3; Anchor: (Height: 44, Right: 2); Text: "Renown"; }
+        $T.@SecondaryTextButton #TabOre { FlexWeight: 1; Anchor: (Height: 44); Text: "Ore"; }
+      }
+      Label #TabTitle { Anchor: (Height: 28); Text: ""; Style: (...$T.@SubtitleStyle, FontSize: 19); }
+      Label #TabNote { Anchor: (Height: 40, Bottom: 6); Text: ""; Style: (...$T.@MutedStyle, FontSize: 14); }
       Group #TabRows { FlexWeight: 1; LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle; }
     }
   }
-  $T.@CodexFooter { $T.@KeyHint { @Key = "Esc"; @Hint = "Close"; } }
+  $T.@CodexFooter {
+    $T.@KeyHint { @Key = "Esc"; @Hint = "Close"; }
+  }
 }

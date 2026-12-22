@@ -12,6 +12,7 @@ public final class Professions {
     private final Map<String, Profession> byId = new LinkedHashMap<>();
     /** Extra loads Harvest Day is worth for each rank of the luck tool (the Scarecrow): 5 becomes 7 at rank 10. */
     static final double HARVEST_PER_FORTUNE = 0.2;
+    static final double VEIN_PER_FORTUNE = 0.25;
 
     public Professions(ClassLoader loader) {
         for (String file : FILES) {
@@ -22,9 +23,28 @@ public final class Professions {
 
     Professions(List<Profession> professions) { for (Profession p : professions) byId.put(p.id(), p); }
 
+    /**
+     * Stations still being polished: loaded so anything already saved keeps working, but not given out, offered,
+     * placed or ranked. Remove an id here to open that station to players.
+     */
+    public static final java.util.Set<String> COMING_SOON = java.util.Set.of("fisher", "lumberjack");
+
+    /** Whether players can get, place and see this profession's station. */
+    public static boolean offered(String professionId) { return professionId != null && !COMING_SOON.contains(professionId); }
+
+    /** Whether a prop or content id ("station_miner", "eternia:prop/station_miner") is a station players cannot have yet. */
+    public static boolean comingSoonProp(String id) {
+        if (id == null) return false;
+        String prop = id.startsWith("eternia:prop/") ? id.substring("eternia:prop/".length()) : id;
+        return prop.startsWith("station_") && !offered(prop.substring("station_".length()));
+    }
+
     public Profession get(String id) { return byId.get(id); }
 
     public List<Profession> all() { return List.copyOf(byId.values()); }
+
+    /** The professions players can have, in the order they are offered. */
+    public List<Profession> offered() { return byId.values().stream().filter(p -> offered(p.id())).toList(); }
 
     /** How many cards of {@code path} the station holds. */
     public static int held(Profession p, StationProgress s, String path) {
@@ -45,7 +65,9 @@ public final class Professions {
         m.pace = 1 - r.paceStep() * Math.min(start, pace);
         m.output = (1 + r.haulStep() * effectiveRanks(s.tools[ProductionRules.HAUL], start)) * boost;
         m.cap = 1 + r.storesStep() * effectiveRanks(s.tools[ProductionRules.STORES], start);
-        m.luck = m.veinChance = 1 + r.fortuneStep() * effectiveRanks(s.tools[ProductionRules.FORTUNE], start);
+        m.luck = 1 + r.fortuneStep() * effectiveRanks(s.tools[ProductionRules.FORTUNE], start);
+        // Veins grow more slowly from the luck tool than finds do, so a mine stays level with the other stations.
+        m.veinChance = 1 + VEIN_PER_FORTUNE * r.fortuneStep() * effectiveRanks(s.tools[ProductionRules.FORTUNE], start);
         // Veins do nothing at a Harvest Day station, so there the luck tool makes Harvest Day richer instead.
         if (p.harvest()) m.harvestWorth += HARVEST_PER_FORTUNE * effectiveRanks(s.tools[ProductionRules.FORTUNE], start);
         for (String id : s.talents) { var card = p.card(id); if (card != null) apply(m, card.effects()); }

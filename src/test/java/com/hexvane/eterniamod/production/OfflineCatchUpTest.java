@@ -10,7 +10,7 @@ import java.util.Random;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** Stations catch up the time their owner was away in one go: a little slower than online, and only until full. */
+/** The old catch up, still used once to convert stations saved before Idle-Tale Lite, and the conversion itself. */
 class OfflineCatchUpTest {
     private static final ProductionRules R = ProductionRules.DEFAULT;
 
@@ -62,7 +62,8 @@ class OfflineCatchUpTest {
         var s = station(p, 5);
         var m = new Mods();
         double cap = ProductionMath.cap(R, p, s, m);
-        ProductionMath.advance(R, p, s, m, R.stockpileMinutes() * 60 * 1.5, new Random(1));
+        var rng = new Random(1);
+        for (int i = 0; i < IdleRules.DEFAULT.bucketHours() * 6 * 1.5; i++) ProductionMath.advance(R, p, s, m, 600, rng);
         double over = s.stockpile;
         assertTrue(over > cap);
         assertEquals(0, ProductionMath.catchUp(R, p, s, m, 3600).made());
@@ -100,59 +101,45 @@ class OfflineCatchUpTest {
         return row;
     }
 
-    @Test void ownerComingBackCatchesUpTheTimeAwayOnce() throws Exception {
+    @Test void anOldStationIsConvertedOnLoadAndKeepsItsGoods() throws Exception {
         var store = new ProductionStore(new com.hexvane.eterniamod.persistence.InMemoryStore());
-        store.save(placedMine(12));
+        var row = placedMine(12);
+        row.progress.purse = 40;
+        row.progress.lifetime = 500;
+        row.progress.stockpile = 60;
+        row.progress.oreValue[0] = 60;
+        row.progress.ranAt = System.currentTimeMillis() - 600_000;
+        store.save(row);
+        long before = System.currentTimeMillis();
         try (var runtime = new ProductionRuntime(null, store, null)) {
             var s = runtime.stations().getFirst();
-            long t = 1_765_000_000_000L;
-            synchronized (s) {
-                assertEquals(null, runtime.track(s, true, t, 0.25), "nothing is known about the time before the first run");
-                assertEquals(t, s.row.progress.ranAt);
-                s.dirty = false;
-                assertEquals(null, runtime.track(s, false, t + 1_000, 0.25));
-                assertTrue(s.dirty, "stopping is saved so a restart knows when it stopped");
-                double perMinute = ProductionMath.perMinute(R, runtime.profession(s), s.row.progress, runtime.mods(s));
-                var caught = runtime.track(s, true, t + 1_000 + 600_000, 0.25);
-                assertEquals(perMinute / 60 * ProductionMath.OFFLINE_RATE * (600 - 0.25), caught.made(), 1e-6);
-                assertEquals(caught.made(), s.row.progress.stockpile, 1e-6);
-                assertEquals(null, runtime.track(s, true, t + 1_000 + 600_250, 0.25), "a station already running catches nothing up");
-            }
+            var p = s.row.progress;
+            assertTrue(p.bankedAt >= before, "converted rows start banking from load");
+            assertTrue(s.dirty, "the conversion is saved");
+            assertTrue(p.bucket > 60, "the old stockpile and the ten minutes caught up become the bucket");
+            assertEquals(40 + p.bucket, p.purse, 1e-6);
+            assertEquals(500 + p.bucket, p.lifetime, 1e-6);
+            assertEquals(p.bucket, p.stockpile, 1e-9, "screens read the bucket through the stockpile");
         }
     }
 
-    @Test void downtimeIsCaughtUpAfterARestartAndPackedTimeIsNot() throws Exception {
+    @Test void aRestartKeepsWhatWasBanked() throws Exception {
         var store = new ProductionStore(new com.hexvane.eterniamod.persistence.InMemoryStore());
-        var row = placedMine(12);
-        long t = 1_765_000_000_000L;
+        store.save(placedMine(12));
+        ProductionStore.StationRow saved;
         try (var runtime = new ProductionRuntime(null, store, null)) {
-            store.save(row);
-        }
-        try (var before = new ProductionRuntime(null, store, null)) {
-            var s = before.stations().getFirst();
-            synchronized (s) { before.track(s, true, t, 0.25); }
-            before.markStopped(t + 1_000);
-            assertEquals(t + 1_000, s.row.progress.ranAt);
-            assertTrue(s.dirty);
-            store.save(s.row);
-        }
-        try (var after = new ProductionRuntime(null, store, null)) {
-            var s = after.stations().getFirst();
-            assertEquals(t + 1_000, s.row.progress.ranAt, "the stop time survives the restart");
-            synchronized (s) {
-                var caught = after.track(s, true, t + 1_000 + 3_600_000, 0.25);
-                assertTrue(caught.made() > 0, "an hour of downtime is caught up when the owner is next online");
-            }
-        }
-        var packed = placedMine(12);
-        packed.placed = false;
-        packed.progress.ranAt = 0;
-        var other = new ProductionStore(new com.hexvane.eterniamod.persistence.InMemoryStore());
-        packed.placed = true;
-        other.save(packed);
-        try (var runtime = new ProductionRuntime(null, other, null)) {
             var s = runtime.stations().getFirst();
-            synchronized (s) { assertEquals(null, runtime.track(s, true, t, 0.25), "a station with no known last run catches nothing up"); }
+            synchronized (s) { s.row.progress.bankedAt -= 3_600_000; }
+            saved = s.row;
+        }
+        // Shutdown banks every station and saves it.
+        long banked = saved.progress.bankedAt;
+        double purse = saved.progress.purse;
+        assertTrue(purse > 0, "an hour away is paid at shutdown");
+        try (var after = new ProductionRuntime(null, store, null)) {
+            var p = after.stations().getFirst().row.progress;
+            assertEquals(banked, p.bankedAt, "a converted station is not converted again");
+            assertEquals(purse, p.purse, 1e-9);
         }
     }
 

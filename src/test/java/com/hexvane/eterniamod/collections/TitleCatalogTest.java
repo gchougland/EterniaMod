@@ -134,7 +134,8 @@ class TitleCatalogTest {
         // These come from Beta Season levels.
         titleIds.removeAll(Set.of("eternia:title/beta", "eternia:title/critical", "eternia:title/meticulous", "eternia:title/tester", "eternia:title/lab_rat", "eternia:title/researcher"));
         assertEquals(Set.of("eternia:title/wayfarer", "eternia:title/of_the_hearth", "eternia:title/alpha_tester", "eternia:title/herald", "eternia:title/heralds_guest",
-            "eternia:title/champion_miner", "eternia:title/champion_farmer", "eternia:title/champion_fisher", "eternia:title/champion_lumberjack"), titleIds);
+            "eternia:title/champion_miner", "eternia:title/champion_farmer", "eternia:title/champion_fisher", "eternia:title/champion_lumberjack",
+            "eternia:title/tireless"), titleIds);
     }
 
     @Test void slugRejectsOtherContent() {
