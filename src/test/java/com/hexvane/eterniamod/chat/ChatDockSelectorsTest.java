@@ -40,7 +40,9 @@ class ChatDockSelectorsTest {
             for (boolean hud : new boolean[]{false,true}) {
                 var commands = new UICommandBuilder();
                 ChatLines.append(commands,hud ? "#ChatHud" : "#DockLog",4,
-                    ChatLine.chat(ChatChannel.SERVER,"Tester",null,null,"one :heart: two"),hud);
+                    ChatLine.chat(ChatChannel.SERVER,"Tester",null,new ChatLine.Marks("Admin","#ff5555","twitch",true),"one :heart: two"),hud);
+                if (commands.getCommands().length == 0 || java.util.Arrays.stream(commands.getCommands()).noneMatch(c -> c.data != null && c.data.contains("Creator_twitch")))
+                    throw new AssertionError("No creator picture");
                 var labels = new HashSet<String>();
                 int writes = 0;
                 for (var command : commands.getCommands()) {
@@ -53,7 +55,7 @@ class ChatDockSelectorsTest {
                         writes++;
                     }
                 }
-                if (writes != 3) throw new AssertionError("Expected three text labels, got " + writes);
+                if (writes != 4) throw new AssertionError("Expected four text labels, got " + writes);
             }
         }
 

@@ -12,6 +12,36 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class ChatFormatTest {
+    @Test void ranksComeFirstThenTheNameThenLive() {
+        var line = ChatLine.chat(ChatChannel.SERVER, "Hexvane", "#ffffff", ChatFormat.marks("admin", "twitch", true), "hi");
+        assertEquals("[Admin]Hexvane [LIVE]", flat(ChatFormat.speaker(line)));
+        assertEquals("twitch", line.marks().platform());
+        assertEquals("[Settler]Ash", flat(ChatFormat.speaker(ChatLine.chat(ChatChannel.SERVER, "Ash", null, ChatFormat.marks("starborn", null, false), "hi"))));
+        assertEquals("Ash", flat(ChatFormat.speaker(ChatLine.chat(ChatChannel.SERVER, "Ash", null, ChatFormat.marks(null, null, false), "hi"))));
+    }
+
+    @Test void everyRankHasAChatTagInItsColour() {
+        for (var rank : com.hexvane.eterniamod.ranks.Rank.values()) {
+            var marks = ChatFormat.marks(rank.id(), null, false);
+            assertEquals(rank.displayName(), marks.rank());
+            org.junit.jupiter.api.Assertions.assertNotNull(marks.rankColor(), rank.id());
+            assertEquals(marks.rankColor(), ChatFormat.nameColor(null, rank.id()));
+        }
+        assertEquals("#123456", ChatFormat.nameColor("#123456", "admin"));
+    }
+
+    @Test void everyCreatorPlatformHasItsPicture() {
+        for (var platform : com.hexvane.eterniamod.domain.CreatorProfiles.Platform.values())
+            org.junit.jupiter.api.Assertions.assertTrue(java.nio.file.Files.exists(java.nio.file.Path.of(
+                "src/main/resources/Common/UI/Custom/EterniaMod/Chat/Creator_" + platform.id() + ".png")), platform.id());
+    }
+
+    private static String flat(Message message) {
+        var out = new StringBuilder(message.getRawText() == null ? "" : message.getRawText());
+        for (var child : message.getChildren()) out.append(flat(child));
+        return out.toString();
+    }
+
     @Test void aLineIsTagNameAndMessage() {
         Message line = ChatFormat.line(ChatChannel.PARTY, Message.raw("Hexvane"), null, "on my way, [north] gate!");
         var parts = line.getChildren();

@@ -1171,6 +1171,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             for (var item : com.hexvane.eterniamod.ui.CollectionInventory.summarize(grants,services.provenance().ownedInstances(owner),Instant.now())) {
                 var propDef = item.contentId().startsWith("eternia:prop/") ? props.get(item.contentId().substring("eternia:prop/".length())) : null;
                 if(propDef!=null && VanillaFurniture.includes(propDef.getId())) continue;
+                if(com.hexvane.eterniamod.production.Professions.comingSoonProp(item.contentId())) continue;
                 if(!com.hexvane.eterniamod.ui.CollectionCategories.matches(input.mode,item.contentId(),propDef))continue;
                 var definition = catalog.get(item.contentId());
                 String detail=item.contentId().equals("eternia:convenience/teleporter")?"\nUse Home Waygate in the Architect's Ledger while on your plot. Nothing needs placing.":"";

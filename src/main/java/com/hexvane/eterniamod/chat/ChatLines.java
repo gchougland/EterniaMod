@@ -5,7 +5,7 @@ import com.hypixel.hytale.server.core.ui.PatchStyle;
 import com.hypixel.hytale.server.core.ui.Value;
 import com.hypixel.hytale.server.core.ui.builder.UICommandBuilder;
 
-/** Draws chat lines into the dock's log and the popup HUD: channel mark, rank mark, name, then text and emotes. */
+/** Draws chat lines into the dock's log and the popup HUD: channel mark, [Rank]Name, creator picture, [LIVE], then text and emotes. */
 final class ChatLines {
     static final String ART = "EterniaMod/Chat/";
     private static final String SERVER_NAME_COLOR = "#f0e8d5";
@@ -50,9 +50,12 @@ final class ChatLines {
         String parts = row + (hud ? " #HudLine" : " #ChatLine");
         int n = 0;
         pic(c, parts, n++,size.pixels, "Channel_" + line.channel().id());
-        if (line.rank() != null) pic(c, parts, n++,size.pixels, "Rank_" + line.rank());
         String color = line.speakerColor() != null ? line.speakerColor() : line.channel() == ChatChannel.SERVER ? SERVER_NAME_COLOR : line.channel().color();
-        word(c, parts, n++,size.pixels, Message.raw(line.speaker()).bold(true).color(color));
+        var marks = line.marks();
+        Message name = Message.raw(line.speaker()).bold(true).color(color);
+        word(c, parts, n++,size.pixels, marks == null || marks.rank() == null ? name : Message.join(ChatFormat.rankTag(marks), name));
+        if (marks != null && marks.platform() != null) pic(c, parts, n++,size.pixels, "Creator_" + marks.platform());
+        if (marks != null && marks.live()) word(c, parts, n++,size.pixels, ChatFormat.liveTag());
         for (var piece : ChatEmotes.pieces(line.text())) {
             if (piece.isEmote()) pic(c, parts, n++,size.pixels, "Emote_" + piece.emote());
             else word(c, parts, n++,size.pixels, Message.raw(piece.text()));

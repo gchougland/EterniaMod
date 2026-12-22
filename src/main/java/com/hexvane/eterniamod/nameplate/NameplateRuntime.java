@@ -374,7 +374,7 @@ public final class NameplateRuntime {
                 || store.getComponent(name, Nameplate.getComponentType()).getColor() != null)
                 throw new IllegalStateException("The name anchor lost the name");
             var line = store.getComponent(title, Nameplate.getComponentType());
-            if (!"of the Hearth".equals(line.getText()) || line.getColor() == null) throw new IllegalStateException("The title line is wrong: " + line.getText());
+            if (!"Founder of the Hearth".equals(line.getText()) || line.getColor() == null) throw new IllegalStateException("The title line is wrong: " + line.getText());
             var particles = store.getComponent(name, ModelComponent.getComponentType()).getModel().getParticles();
             if (particles.length != 6 || !"Eternia_Badge_Founder".equals(particles[0].getSystemId()))
                 throw new IllegalStateException("The badge and sigil did not attach: " + particles.length);

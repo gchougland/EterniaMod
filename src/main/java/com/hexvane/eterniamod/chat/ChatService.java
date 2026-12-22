@@ -186,7 +186,7 @@ public final class ChatService implements AutoCloseable {
         });
     }
 
-    public void onDisconnect(UUID player) { reminded.remove(player); preferences.forget(player); }
+    public void onDisconnect(UUID player) { reminded.remove(player); preferences.forget(player); services.creators().forget(player); }
 
     @Override public void close() {
         if (active == this) active = null;
@@ -209,7 +209,7 @@ public final class ChatService implements AutoCloseable {
         for (PlayerRef ref : audience) { byId.put(ref.getUuid(), ref); listeners.add(listener(ref)); }
         byId.put(sender.getUuid(), sender);
         List<UUID> recipients = ChatRouting.recipients(channel, listener(sender), listeners, members, settings.nearbyRadius());
-        ChatLine line = ChatLine.chat(channel, ChatFormat.speakerName(sender), ChatFormat.speakerColor(sender), ChatFormat.rank(sender), text);
+        ChatLine line = ChatFormat.from(services, sender, channel, text);
         for (UUID id : recipients) ChatDock.deliver(byId.get(id), line);
         log(channel, sender, text);
         if (ChatRouting.onlySender(recipients)) {

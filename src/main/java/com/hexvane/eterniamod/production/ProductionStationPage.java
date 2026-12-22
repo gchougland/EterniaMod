@@ -4,7 +4,6 @@ import com.hexvane.eterniamod.domain.GuildService;
 
 import com.hexvane.eterniamod.production.ProductionRuntime.Station;
 import com.hexvane.eterniamod.ui.EterniaInteractiveCustomUIPage;
-import com.hexvane.eterniamod.ui.UiAnchors;
 import com.hypixel.hytale.codec.Codec;
 import com.hypixel.hytale.codec.KeyedCodec;
 import com.hypixel.hytale.codec.builder.BuilderCodec;
@@ -30,7 +29,7 @@ import java.util.List;
  */
 final class ProductionStationPage extends EterniaInteractiveCustomUIPage<ProductionStationPage.Data> {
     /** Widths of the bar tracks in ProductionStation.ui. */
-    static final int BAR = 756, BUILD_BAR = 620, RUSH_BAR = 286, PIPS = 10;
+    static final int PIPS = 10;
     private static final String[] PATH_NAMES = {"Bounty", "Fortune", "Vigor"};
     /** Vanilla items that picture the three paths: a full crate, a lump of gold, a pick in hand. */
     private static final String[] TOOL_ROLES = {"Loads come up sooner", "More in every load", "A larger stockpile and a higher collection bonus", "Better luck with veins and rare finds"};
@@ -169,7 +168,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         c.set("#RateNote.TextSpans", Message.raw("With every bonus below"));
         long onlineLeft = rate.onlineLeft();
         bonus(c, 0, "Deco_Lantern", "Online", running ? onlineLeft > 0 ? ProductionMath.duration(onlineLeft / 1000.0) + " left today" : "Used up for today"
-            : "While you are online, up to " + Math.round(ir.onlineHoursDaily()) + " hours a day", rate.online() ? ir.onlineBonus() : 0);
+            : "Up to " + Math.round(ir.onlineHoursDaily()) + " hours a day online", rate.online() ? ir.onlineBonus() : 0);
         c.set("#Bonus1.Visible", rate.spies() > 0);
         bonus(c, 1, "Ingredient_Bar_Gold", "Spying", rate.spies() + (rate.spies() == 1 ? " boost" : " boosts"), rate.spyBonus());
         int presses = s.pressesOn(ProductionRuntime.today());
@@ -181,7 +180,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
 
         // Middle: the bonus bucket
         double cap = view.cap(), fill = cap <= 0 ? 0 : Math.clamp(s.bucket / cap, 0, 1);
-        c.setObject("#BucketFill.Anchor", UiAnchors.size((int) Math.round(BAR * fill), 32));
+        c.set("#BucketFill.Value", (float) fill);
         c.set("#BucketTime.TextSpans", Message.raw(fill >= 0.999 ? "Full" : rate.perHour() > 0 ? "Full in " + ProductionMath.duration((cap - s.bucket) / rate.perHour() * 3600) : "Not filling"));
         c.set("#BucketAmount.TextSpans", Message.raw(ProductionMath.format(s.bucket) + " " + unit + " waiting for a bonus"));
         c.set("#BucketHours.TextSpans", Message.raw(ProductionMath.duration(rate.base() <= 0 ? 0 : s.bucket / rate.base() * 3600) + " of " + Math.round(ir.bucketHours()) + "h"));
@@ -191,7 +190,7 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         c.set("#CartValue.TextSpans", Message.raw(Math.round(low * 100) + "% to " + Math.round(high * 100) + "%"));
         c.set("#StreakItem.ItemId", "Ingredient_Bar_Gold");
         c.set("#StreakValue.TextSpans", Message.raw("+" + Math.round(streakBonus * 100) + "%"));
-        c.set("#StreakNote.TextSpans", Message.raw(streak > 0 ? streak + " day streak" : "Collect daily for a streak"));
+        c.set("#StreakNote.TextSpans", Message.raw(streak > 0 ? streak + " day streak" : "Collect daily"));
         c.set("#PayItem.ItemId", good);
         double payLow = Math.floor(s.bucket * ((1 + low) * (1 + streakBonus) - 1)), payHigh = Math.floor(s.bucket * ((1 + high) * (1 + streakBonus) - 1));
         c.set("#PayValue.TextSpans", Message.raw(ProductionMath.format(payLow) + " to " + ProductionMath.format(payHigh)));
@@ -206,12 +205,12 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             c.set("#BuildLeft.TextSpans", Message.raw(ProductionMath.duration(left / 1000.0) + " left"));
             c.set("#BuildNote.TextSpans", Message.raw("Rate goes from " + ProductionMath.format(rate.base()) + " to "
                 + ProductionMath.format(runtime.rates(station).perHour(s.level + 1)) + " an hour when it is done"));
-            c.setObject("#BuildFill.Anchor", UiAnchors.size((int) Math.round(BUILD_BAR * Math.clamp(1 - left / (double) total, 0, 1)), 14));
+            c.set("#BuildFill.Value", (float) Math.clamp(1 - left / (double) total, 0, 1));
         } else {
             c.set("#BuildTitle.TextSpans", Message.raw("Level " + s.level));
             c.set("#BuildLeft.TextSpans", Message.raw(""));
             c.set("#BuildNote.TextSpans", Message.raw("Nothing is building. Pay for the next level to start."));
-            c.setObject("#BuildFill.Anchor", UiAnchors.size(0, 14));
+            c.set("#BuildFill.Value", 0f);
         }
         int from = IdleMath.nextToBuy(s);
         double cost = ProductionMath.levelCost(r, from);
@@ -236,16 +235,16 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
             String next = tier < p.goods().size() ? p.good(tier + 1).name() + " unlocks and output doubles"
                 : tier >= Math.max(r.tiers(), p.goods().size()) ? ProductionMath.goodName(r, p, tier + 1) + " and output doubles" : "output doubles";
             c.set("#MilestoneText.TextSpans", Message.raw("Level " + nextAt + ": " + next));
-            c.setObject("#MilestoneFill.Anchor", UiAnchors.size((int) Math.round(BAR * Math.clamp((s.level - prev) / (double) (nextAt - prev), 0, 1)), 12));
+            c.set("#MilestoneFill.Value", (float) Math.clamp((s.level - prev) / (double) (nextAt - prev), 0, 1));
         } else {
             c.set("#MilestoneText.TextSpans", Message.raw("Every milestone reached"));
-            c.setObject("#MilestoneFill.Anchor", UiAnchors.size(BAR, 12));
+            c.set("#MilestoneFill.Value", 1f);
         }
 
         // Middle: while you are here
         c.set("#RushItem.ItemId", p.toolItems().get(0));
         c.set("#RushValue.TextSpans", Message.raw(String.format(java.util.Locale.ROOT, "%.1fx speed", ProductionMath.speed(r, s))));
-        c.setObject("#RushFill.Anchor", UiAnchors.size((int) Math.round(RUSH_BAR * Math.clamp(s.rush, 0, 1)), 10));
+        c.set("#RushFill.Value", (float) Math.clamp(s.rush, 0, 1));
         c.set("#GoldenItem.ItemId", "Ingredient_Bar_Gold");
         c.set("#GoldenTitle.TextSpans", Message.raw(golden > 0 ? "Golden moment" : s.frenzySeconds > 0 ? "Frenzy" : "Golden moments"));
         c.set("#GoldenNote.TextSpans", Message.raw(golden > 0 ? "Touch the station! " + golden + "s left"

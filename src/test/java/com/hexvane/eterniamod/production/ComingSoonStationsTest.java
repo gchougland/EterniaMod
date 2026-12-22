@@ -7,6 +7,17 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ComingSoonStationsTest {
+    /** Every list of owned things a player opens must leave them out; the Collection once forgot to. */
+    @Test void theHomeListAndTheCollectionBothLeaveThemOut() throws Exception {
+        String page = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/com/hexvane/eterniamod/socialui/EterniaServicesPage.java"));
+        assertEquals(page.split("CollectionInventory\\.summarize\\(", -1).length, page.split("Professions\\.comingSoonProp\\(", -1).length);
+    }
+
+    @Test void everyOfferedStationHasItsOwnPicture() {
+        for (var station : new Professions(getClass().getClassLoader()).offered())
+            assertTrue(com.hexvane.eterniamod.ui.ContentImages.path("eternia:prop/station_" + station.id(), false).endsWith("station_" + station.id() + "/icon.png"), station.id());
+    }
+
     @Test void thePondAndTheLumberYardAreHiddenUntilTheyAreReady() {
         assertFalse(Professions.offered("fisher"));
         assertFalse(Professions.offered("lumberjack"));

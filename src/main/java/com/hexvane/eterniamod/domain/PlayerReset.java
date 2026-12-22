@@ -127,7 +127,8 @@ public final class PlayerReset {
                 }
                 SeasonService.clearObjectives(tx, player);
                 for (String ns : List.of("account", "tutorial", "stats_player", "activity_stats", "active_season",
-                        "premium_wallet", "collection_selection", "friend_pref", "chat_channel"))
+                        "premium_wallet", "collection_selection", "friend_pref", "chat_channel",
+                        CreatorProfiles.NAMESPACE))
                     remove(tx, ns, id);
                 remove(tx, "wallet", owner);
                 remove(tx, "native_inventory_checkpoint", owner);

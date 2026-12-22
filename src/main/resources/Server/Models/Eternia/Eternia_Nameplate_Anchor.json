@@ -1,6 +1,7 @@
 {
-  "$Comment": "Invisible nameplate carrier. Keep its network bounds wide enough to survive entity distance culling across a plaza.",
-  "Model": "NPC/MISC/Empty.blockymodel",
+  "$Comment": "Invisible nameplate carrier: vanilla's clear cube, as its bee swarm uses. A model with no parts never draws its particles. Keep its network bounds wide enough to survive entity distance culling across a plaza.",
+  "Model": "Characters/Empty_Cube.blockymodel",
+  "Texture": "Characters/Empty_Cube_Texture.png",
   "HitBox": {
     "Max": {
       "X": 0.125,

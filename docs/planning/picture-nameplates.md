@@ -16,8 +16,8 @@ and the guild sigil. Evidence for every number here is in `HytaleMCP/projects/Na
   title line as its game nameplate, in the title's colour. No per viewer packets, no runtime pictures.
 - **Badge.** The highest rank held always shows (Gibson, 2026-12-16): staff (Admin, Mod, Builder), then Streamer,
   then Eternal, Founder, Elder, Steward, Settler, Wanderer. Read on the worker with the title snapshot
-  (`player_rank` rows in `CollectionService.renderState`, staff from permission groups). A worn rank title leaves the
-  plain line. Other prefixes and the suffix share the line, in the prefix's colour (else the suffix's).
+  (`player_rank` rows in `CollectionService.renderState`, staff from permission groups). A worn rank title also
+  stays in the plain line (2026-12-22: staff saw nothing when the picture was not drawn). Prefix and suffix share the line, in the prefix's colour (else the suffix's).
 - **Plain line.** The game's own nameplate text, so no pictures for the 600+ title pairs.
 - **Sigil.** Five layers (outline, field, pattern, emblem, shading) tinted per guild through `ModelParticle` colour,
   each in 5 widths ("buckets") picked from the name's estimated width. 405 small pictures, about 3 million pixels in

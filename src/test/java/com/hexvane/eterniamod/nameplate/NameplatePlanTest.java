@@ -23,11 +23,11 @@ class NameplatePlanTest {
         try (Reader reader = Files.newBufferedReader(RES.resolve(PlateIndex.RESOURCE), StandardCharsets.UTF_8)) { index = PlateIndex.parse(reader); }
     }
 
-    @Test void aRankTitleBecomesTheBadgeAndLeavesTheLine() {
+    @Test void aWornRankTitleShowsAsTheBadgeAndInTheLine() {
         var plate = NameplatePlan.of("Prowl", "eternia:title/rank_founder", "Founder", "eternia:title/of_the_hearth", "of the Hearth", COLOURS, null, index);
         assertEquals("founder", plate.badge());
-        assertEquals("of the Hearth", plate.titleLine());
-        assertEquals("#f2a65a", plate.titleColour(), "the line takes the suffix's colour, not the rank's");
+        assertEquals("Founder of the Hearth", plate.titleLine());
+        assertEquals(COLOURS.of("eternia:title/rank_founder"), plate.titleColour(), "a worn prefix colours the line");
     }
 
     @Test void anEarnedPrefixAndSuffixShareOneLineInThePrefixColour() {
@@ -44,11 +44,11 @@ class NameplatePlanTest {
         assertEquals(List.of(NameplateRuntime.Kind.NAME), NameplateRuntime.kinds(plate));
     }
 
-    @Test void aRankAloneShowsTheBadgeWithNoLine() {
+    @Test void aWornStaffTitleCanBeReadWithoutItsPicture() {
         var plate = NameplatePlan.of("Hexvane", "eternia:title/rank_mod", "Mod", null, "", COLOURS, null, index);
         assertEquals("mod", plate.badge());
-        assertEquals("", plate.titleLine());
-        assertEquals(List.of(NameplateRuntime.Kind.NAME), NameplateRuntime.kinds(plate));
+        assertEquals("Mod", plate.titleLine());
+        assertTrue(NameplateRuntime.kinds(plate).contains(NameplateRuntime.Kind.TITLE));
     }
 
     @Test void theHighestRankShowsWhateverTitleIsWorn() {
@@ -58,10 +58,10 @@ class NameplatePlanTest {
         assertEquals("#9ec9ff", plate.titleColour());
     }
 
-    @Test void aWornLowerRankTitleLeavesTheLineAndTheHighestRankShows() {
+    @Test void aWornLowerRankTitleKeepsTheHighestRanksBadge() {
         var plate = NameplatePlan.of("Prowl", "eternal", "eternia:title/rank_founder", "Founder", null, "", COLOURS, null, index);
         assertEquals("eternal", plate.badge());
-        assertEquals("", plate.titleLine());
+        assertEquals("Founder", plate.titleLine());
     }
 
     @Test void staffComeFirstThenStreamerThenTheTopSupporterRank() {
@@ -130,6 +130,23 @@ class NameplatePlanTest {
             for (var emblem : GuildBanner.EMBLEMS) assertEffect(sigil(b, "E_" + NameplatePlan.words(emblem.id())));
         }
         assertEquals(GuildBanner.EMBLEMS.size(), index.emblems().size(), "run scripts/nameplates/PlateArt.java");
+    }
+
+    /** The client warns about any other size, and vanilla ships none. */
+    @Test void everyPictureSideIsAMultipleOf32() throws Exception {
+        try (var files = Files.walk(RES.resolve("Common/Particles/Eternia/Nameplates"))) {
+            for (Path file : files.filter(f -> f.toString().endsWith(".png")).toList()) {
+                var picture = javax.imageio.ImageIO.read(file.toFile());
+                assertTrue(picture.getWidth() % 32 == 0 && picture.getHeight() % 32 == 0, file + " " + picture.getWidth() + "x" + picture.getHeight());
+            }
+        }
+    }
+
+    /** Pictures ride on the carrier's model, and the client draws none on a model with no parts. */
+    @Test void theCarrierModelHasAPart() throws Exception {
+        String carrier = Files.readString(RES.resolve("Server/Models/Eternia/Eternia_Nameplate_Anchor.json"));
+        assertTrue(carrier.contains("\"Characters/Empty_Cube.blockymodel\""), carrier);
+        assertTrue(carrier.contains("\"Texture\""), carrier);
     }
 
     private static String sigil(int bucket, String layer) { return "Server/Particles/Eternia/Nameplates/Sigil/Eternia_Sigil_B" + bucket + "_" + layer; }

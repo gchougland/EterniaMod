@@ -44,8 +44,9 @@ public final class NameplatePlan {
     }
 
     /**
-     * {@code rank} is the highest rank held; its badge always shows. A rank title worn as the prefix leaves the plain
-     * line (the badge says it), and stands in for the badge when no rank is known.
+     * {@code rank} is the highest rank held; its badge always shows. A rank title worn as the prefix stays in
+     * the plain line too, so it can be read even where the badge picture is not drawn, and it stands in for the badge
+     * when no rank is known.
      */
     public static Plate of(String name, @Nullable String rank, @Nullable String prefixId, @Nullable String prefix, @Nullable String suffixId,
                            @Nullable String suffix, TitleColors colours, @Nullable GuildBanner banner, PlateIndex index) {
@@ -53,8 +54,7 @@ public final class NameplatePlan {
         String chosen = rank != null && index.badges().containsKey(rank) ? rank
             : rankWorn ? prefixId.substring(RANK_TITLE.length()) : null;
         String badge = chosen != null && index.badges().containsKey(chosen) ? chosen : null;
-        boolean dropPrefix = rankWorn && (badge != null || blankToNull(prefix) == null);
-        String shownPrefix = dropPrefix ? "" : clean(prefix);
+        String shownPrefix = clean(prefix);
         String line = (shownPrefix + " " + clean(suffix)).strip();
         String colour = colours.forWorn(shownPrefix.isEmpty() ? null : prefixId, blankToNull(suffix) == null ? null : suffixId);
         var sigil = banner != null && ("plain".equals(banner.pattern()) || index.patterns().contains(banner.pattern())) && index.emblems().contains(banner.emblem())

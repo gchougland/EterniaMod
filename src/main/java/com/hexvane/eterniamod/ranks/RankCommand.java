@@ -70,6 +70,7 @@ public final class RankCommand extends AbstractCommandCollection {
                     changed = had != give;
                 } else {
                     changed = give ? services.ranks().give(target.id(), chosen.id(), chosen.titleId()) : services.ranks().take(target.id(), chosen.id());
+                    if (chosen == Rank.STREAMER) services.creators().forget(target.id());
                 }
                 plugin.getLogger().atInfo().log("Rank %s %s %s (%s) by %s", give ? "given:" : "taken:", chosen.id(), target.name(), target.id(), who(context));
                 if (!changed) return List.of(Message.raw(target.name() + (give ? " already has " : " does not have ") + "the " + chosen.displayName() + " rank.").color(SAGE));

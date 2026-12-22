@@ -8,7 +8,13 @@ import java.util.UUID;
  * anything the server would have printed in the game's chat) carries a ready message instead; an invite line carries a
  * party invitation that the dock draws with Accept and Decline buttons.
  */
-public record ChatLine(ChatChannel channel, String speaker, String speakerColor, String rank, String text, Message system, long at, Invite invite) {
+public record ChatLine(ChatChannel channel, String speaker, String speakerColor, Marks marks, String text, Message system, long at, Invite invite) {
+    /**
+     * What sits round the speaker's name: {@code [Rank]Name (platform picture) [LIVE]}. {@code rank} is the rank's name,
+     * {@code platform} a creator platform id; any of them may be null.
+     */
+    public record Marks(String rank, String rankColor, String platform, boolean live) {}
+
     public sealed interface Invite permits PartyInvite, GuildInvite, GuildRequest {
         String key();
         String inviter();
@@ -38,13 +44,13 @@ public record ChatLine(ChatChannel channel, String speaker, String speakerColor,
         public boolean open(long now, java.util.Set<String> answered) { return now < expiresAt && !answered.contains(key()); }
     }
 
-    public ChatLine(ChatChannel channel, String speaker, String speakerColor, String rank, String text, Message system, long at) {
-        this(channel, speaker, speakerColor, rank, text, system, at, null);
+    public ChatLine(ChatChannel channel, String speaker, String speakerColor, Marks marks, String text, Message system, long at) {
+        this(channel, speaker, speakerColor, marks, text, system, at, null);
     }
 
     /** {@code speakerColor} is the colour of the speaker's title, or null to use the channel colour. */
-    public static ChatLine chat(ChatChannel channel, String speaker, String speakerColor, String rank, String text) {
-        return new ChatLine(channel, speaker, speakerColor, rank, text, null, System.currentTimeMillis());
+    public static ChatLine chat(ChatChannel channel, String speaker, String speakerColor, Marks marks, String text) {
+        return new ChatLine(channel, speaker, speakerColor, marks, text, null, System.currentTimeMillis());
     }
 
     public static ChatLine system(Message message) {

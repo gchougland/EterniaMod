@@ -73,7 +73,7 @@ public final class ChatDock implements AutoCloseable {
             return;
         }
         recipient.sendMessage(line.isSystem() ? line.system()
-            : ChatFormat.line(line.channel(), Message.raw(line.speaker()), line.speakerColor(), line.text()));
+            : ChatFormat.line(line.channel(), ChatFormat.speaker(line), line.speakerColor(), line.text()));
     }
 
     // ---- capture: everything headed for the game's chat box ----

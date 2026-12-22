@@ -53,14 +53,14 @@ final class CreatorGuestCommand extends AbstractAsyncCommand {
         }
     }
 
-    private static CompletableFuture<Void> reply(CommandContext context, Supplier<String> work) {
+    static CompletableFuture<Void> reply(CommandContext context, Supplier<String> work) {
         var plugin = EterniaModPlugin.get();
         return SocialUiBootstrap.supply(plugin.getServices(), work).handle((message, error) -> {
             if (error == null) context.sendMessage(Message.raw(message));
             else if (error.getCause() instanceof DomainException issue) context.sendMessage(Message.raw(issue.getMessage()));
             else {
-                plugin.getLogger().atWarning().withCause(error).log("Creator code request failed");
-                context.sendMessage(Message.raw("Could not confirm the creator code. Please try again."));
+                plugin.getLogger().atWarning().withCause(error).log("Creator request failed");
+                context.sendMessage(Message.raw("That did not go through. Please try again."));
             }
             return null;
         });

@@ -132,7 +132,7 @@ public final class GameBridgeServer implements AutoCloseable {
                 payload.put("crowns",services.premium().balance(player));
                 var collectionNames=new HashMap<String,String>();services.collection().definitions().forEach(d->collectionNames.put(d.id(),d.name()));
                 var owned=new TreeMap<String,Map<String,Object>>();
-                for(var grant:overview.grants())if(!grant.revoked()&&(grant.validUntil()==null||grant.validUntil().isAfter(Instant.now()))) {
+                for(var grant:overview.grants())if(!com.hexvane.eterniamod.production.Professions.comingSoonProp(grant.contentId())&&!grant.revoked()&&(grant.validUntil()==null||grant.validUntil().isAfter(Instant.now()))) {
                     var item=owned.computeIfAbsent(grant.contentId(),id->{var value=new LinkedHashMap<String,Object>();value.put("id",id);value.put("name",collectionNames.getOrDefault(id,contentLabel(id)));value.put("kind",grant.kind().name().toLowerCase(Locale.ROOT));value.put("quantity",0L);return value;});
                     item.put("quantity",grant.kind()==OwnershipService.Kind.QUANTITY?Math.addExact((Long)item.get("quantity"),grant.available()):1L);
                 }

@@ -27,8 +27,6 @@ import java.util.List;
  * plot's Estate, and today's orders. Players can check progress from anywhere and visit the station to make changes.
  */
 public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<ProductionJournalPage.Data> {
-    /** Width of a station row's stockpile bar. */
-    private static final int BAR = 440;
     private final ProductionRuntime runtime;
     /** The stations shown, in the order of their rows. Live updates use the same row order. */
     private List<Station> stations = List.of();
@@ -60,7 +58,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
 
     private void refresh() {
         if (!world.isInThread()) return;
-        // PlotStations reuses the owner's immutable list until a station is placed or packed.
+        // Changes only when a station is placed or packed.
         if (!ownerMembership.equals(currentMembership())) {
             rebuild();
             return;
@@ -71,7 +69,8 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
     }
 
     private List<Station> currentMembership() {
-        return runtime.stationsForOwner(Owner.player(playerRef.getUuid()).key());
+        return runtime.stationsForOwner(Owner.player(playerRef.getUuid()).key()).stream()
+            .filter(station -> Professions.offered(runtime.profession(station).id())).toList();
     }
 
     @Override
@@ -186,7 +185,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
                 c.set(row + " #SjRate.TextSpans", Message.raw(ProductionMath.format(perMinute) + " " + p.unit() + " each minute"));
                 c.set(row + " #SjSub.TextSpans", Message.raw("Level " + s.level + "  ·  " + p.doing() + " " + ProductionMath.goodName(r, p, tier)
                     + (s.renown > 0 ? "  ·  " + s.renown + " Renown" : "")));
-                c.setObject(row + " #SjFill.Anchor", UiAnchors.size((int) Math.round(BAR * fill), 18));
+                c.set(row + " #SjFill.Value", (float) fill);
                 c.set(row + " #SjStock.TextSpans", Message.raw(ProductionMath.format(s.bucket) + " waiting for a bonus. Full bucket at " + ProductionMath.format(cap)
                     + (s.full ? "" : "  ·  Full in " + ProductionMath.duration(ProductionMath.secondsToFull(r, p, s, mods)))));
                 int owed = ProductionMath.talentPicksOwed(r, s);

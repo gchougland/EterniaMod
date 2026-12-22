@@ -21,6 +21,8 @@ public final class EterniaModCommand extends AbstractCommandCollection {
         this.addSubCommand(new EterniaPlayCommand("worlds"));
         this.addSubCommand(new EterniaAdminCommand());
         this.addSubCommand(new CreatorGuestCommand());
+        this.addSubCommand(new CreatorCommand());
+        this.addSubCommand(new CreatorCommand.Live());
         this.addSubCommand(new ModCommand());
         this.addSubCommand(new com.hexvane.eterniamod.ranks.RankCommand());
         this.addSubCommand(new HubBuildCommand("hytale:WorldEditor", com.hexvane.eterniamod.ranks.RankPermissions.BUILDER_GROUP));

@@ -59,12 +59,12 @@ public final class PlateArt {
         for (int i = 0; i < RANKS.length; i++) {
             String[] r = RANKS[i];
             BufferedImage big = TitleArt.title(new TitleArt.Design(r[1], r[2], r[2], colours.get(r[0]), ""));
-            BufferedImage img = shrink(big, BADGE_SHRINK);
+            BufferedImage img = shrink(big, BADGE_SHRINK), sheet = sheet(img);
             String tex = "Badge_" + cap(r[0]);
-            png(img, pics.resolve(tex + ".png"));
+            png(sheet, pics.resolve(tex + ".png"));
             double blocksPerPx = NAME_CAP / badgeCapPx;
             double w = img.getWidth() * blocksPerPx, h = img.getHeight() * blocksPerPx;
-            effect(fx, "Eternia_Badge_" + cap(r[0]), "Particles/Eternia/Nameplates/" + tex + ".png", img.getWidth(), w, "#ffffff", 0);
+            effect(fx, "Eternia_Badge_" + cap(r[0]), "Particles/Eternia/Nameplates/" + tex + ".png", sheet.getWidth(), sheet.getWidth() * blocksPerPx, "#ffffff", 0);
             index.append(String.format(Locale.ROOT, "    \"%s\": { \"Width\": %.4f, \"Height\": %.4f }%s\n", r[0], w, h, i + 1 < RANKS.length ? "," : ""));
         }
         index.append("  },\n");
@@ -101,7 +101,7 @@ public final class PlateArt {
         for (int b = 0; b < BUCKETS.length; b++) {
             double fromMiddle = BUCKETS[b] + SIGIL_GAP * NAME_CAP + (sw / 2.0) * blocksPerPx;
             int offPx = (int) Math.round(fromMiddle / blocksPerPx);
-            int lw = sw + 2 * pad, cw = 2 * (offPx + lw / 2) + 2;
+            int lw = sw + 2 * pad, cw = sheetSide(2 * (offPx + lw / 2) + 2);
             for (var layer : layers.entrySet()) {
                 BufferedImage canvas = new BufferedImage(cw, sh + 2 * pad, BufferedImage.TYPE_INT_ARGB);
                 Graphics2D g = canvas.createGraphics();
@@ -154,6 +154,17 @@ public final class PlateArt {
         Files.writeString(dir.resolve(id + ".particlesystem"),
             "{ \"Spawners\": [{ \"SpawnerId\": \"" + id + "_Spawner\" }], \"LifeSpan\": 0, \"CullDistance\": 48, \"BoundingRadius\": 1.5 }\n",
             StandardCharsets.UTF_8);
+    }
+
+    /** The client wants every picture side to be a multiple of 32: the next one up, with the art kept in the middle. */
+    static int sheetSide(int px) { return Math.max(32, (px + 31) / 32 * 32); }
+
+    static BufferedImage sheet(BufferedImage art) {
+        BufferedImage out = new BufferedImage(sheetSide(art.getWidth()), sheetSide(art.getHeight()), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.drawImage(art, (out.getWidth() - art.getWidth()) / 2, (out.getHeight() - art.getHeight()) / 2, null);
+        g.dispose();
+        return out;
     }
 
     /** A banner layer shrunk to the sigil's size, the emblem inset as the guild screens do. */
