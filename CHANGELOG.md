@@ -3,6 +3,7 @@
 ## [1.2.7] - Unreleased
 
 - Chat names now start with your rank, like [Admin]Name, in your rank's colour. Earned titles still show above your head.
+- The night now skips when half the players in a world are asleep. Nobody has to wait for everyone to find a bed.
 - Creators can show a YouTube or Twitch picture beside their name in chat with /e creator youtube or /e creator twitch, and type /e live to add a LIVE mark while they stream.
 - Production stations keep earning for up to 3 days after you leave, and tell you what they made when you return. They have a new screen, new level prices, and upgrades now take time to build.
 - Going away for longer? Buy a Vacation with Coins to keep your stations working for 7 days.

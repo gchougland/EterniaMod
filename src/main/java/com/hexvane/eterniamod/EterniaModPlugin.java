@@ -190,6 +190,8 @@ public final class EterniaModPlugin extends JavaPlugin {
         stats = com.hexvane.eterniamod.stats.StatsRuntime.register(this);
         getEntityStoreRegistry().registerSystem(new com.hexvane.eterniamod.runtime.GuildWaygateEntrySystem(this));
         getEntityStoreRegistry().registerSystem(new com.hexvane.eterniamod.setup.DisabledWorldEvents(name->infrastructure!=null&&infrastructure.isHubOrHousing(name)));
+        // Half the players asleep is enough to skip the night everywhere but the hub.
+        getEntityStoreRegistry().registerSystem(new com.hexvane.eterniamod.sleep.HalfSleepSystem(name->infrastructure==null||infrastructure.world(name).filter(w->w.role().equals("hub")).isEmpty()));
         memories = com.hexvane.eterniamod.memories.MemoryBootstrap.register(this);
         com.hexvane.eterniamod.goblins.GoblinBootstrap.register(this);
         com.hexvane.eterniamod.portals.PortalBootstrap.register(this);

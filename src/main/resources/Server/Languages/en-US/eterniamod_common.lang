@@ -44,3 +44,5 @@ eterniamod.common.additionDetached=Move the addition against your house so they 
 eterniamod.common.additionSocket=Move the addition to its attachment point on the house and turn it to fit.
 eterniamod.common.additionIncompatible=This house has no attachment point for that addition.
 eterniamod.common.additionOccupied=Pack the addition already in that spot before placing another.
+eterniamod.common.sleepProgress={asleep} of {players} players are asleep. {needed} are needed to skip the night.
+eterniamod.common.sleepSkipped={asleep} of {players} players slept through the night. Good morning!
