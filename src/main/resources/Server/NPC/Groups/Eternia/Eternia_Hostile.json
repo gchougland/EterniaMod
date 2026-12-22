@@ -1,0 +1,7 @@
+{
+  "$Comment": "Creatures that fight players although their role calls them neutral. The scarak guard their nest and wait to be disturbed.",
+  "IncludeRoles": [
+    "Scarak_*",
+    "Dungeon_Scarak_*"
+  ]
+}

@@ -25,10 +25,6 @@ public final class GameplayAdapters implements AutoCloseable {
         var settings = new Gson().fromJson(activity, ActivityBootstrap.Settings.class);
         var coins = parseCoinRewards(read(data.resolve("activity-coins.json"), "{\"KILL\":{},\"MINE\":{},\"HARVEST\":{}}"));
         plugin.getServices().activitySources().configureCoinRewards(coins);
-        settings = new ActivityBootstrap.Settings(settings.worlds(),
-            withCoinTargets(settings.kills(), coins.getOrDefault(SeasonService.ActivityKind.KILL,Map.of())),
-            withCoinTargets(settings.mining(), coins.getOrDefault(SeasonService.ActivityKind.MINE,Map.of())),
-            withCoinTargets(settings.harvesting(), coins.getOrDefault(SeasonService.ActivityKind.HARVEST,Map.of())));
         for (String world : settings.worlds()) {
             if (!plugin.getInfrastructure().world(world).map(w -> w.role().equals("adventure")).orElse(false))
                 throw new IllegalArgumentException("Activity XP world must have the adventure role: " + world);
@@ -39,7 +35,7 @@ public final class GameplayAdapters implements AutoCloseable {
         if (!mappings.isEmpty() && secret.isBlank()) throw new IllegalArgumentException("Mapped Tebex packages require ETERNIA_TEBEX_WEBHOOK_SECRET");
         if (!secret.isBlank() && plugin.getRuntimeConfig().bridgeToken().isBlank()) throw new IllegalArgumentException("Tebex requires the authenticated private game bridge");
         tebex = secret.isBlank() ? null : new TebexFulfillment(plugin.getServices(), mappings, secret, worker);
-        activities = new ActivityBootstrap(plugin, plugin.getServices(), settings);
+        activities = new ActivityBootstrap(plugin, plugin.getServices(), settings, coinTargets(coins));
         worker.scheduleWithFixedDelay(() -> {
             try { plugin.getServices().trades().expire(); }
             catch (RuntimeException failure) { plugin.getLogger().atWarning().log("Trade expiry remains pending: %s", failure.getClass().getSimpleName()); }
@@ -71,9 +67,10 @@ public final class GameplayAdapters implements AutoCloseable {
         }
         return Map.copyOf(result);
     }
-    /** Coin-only targets still use the same success-qualified native event path, with zero base XP. */
-    static Map<String,Long> withCoinTargets(Map<String,Long> xp,Map<String,Long> coins) {
-        var targets=new TreeMap<>(xp);coins.keySet().forEach(target->targets.putIfAbsent(target,0L));return Map.copyOf(targets);
+    /** Kept apart from the XP map: a target listed only here keeps its normal XP, which is not the same as an XP of 0. */
+    static Map<SeasonService.ActivityKind,Set<String>> coinTargets(Map<SeasonService.ActivityKind,Map<String,Long>> coins) {
+        var targets=new EnumMap<SeasonService.ActivityKind,Set<String>>(SeasonService.ActivityKind.class);
+        coins.forEach((kind,rewards)->targets.put(kind,Set.copyOf(rewards.keySet())));return Map.copyOf(targets);
     }
     private static JsonObject read(Path path, String initial) {
         try {

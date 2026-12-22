@@ -1,11 +1,12 @@
 {
-  "$Comment": "Bosses tracked by player stats and the server firsts. Roles are the NPC roles whose death ends the fight, each with its difficulty. Players within CreditRange blocks share the victory.",
+  "$Comment": "Bosses tracked by player stats and the server firsts. Roles are the NPC roles whose death ends the fight, each with its difficulty. Phases are earlier stages and props of the same fight, which never count. Players within CreditRange blocks share the victory.",
   "CreditRange": 64,
   "Bosses": [
-    { "Id": "gobliterator", "Name": "The Gobliterator", "Roles": { "Goblin_Gobliterator_Phase3": "normal", "Goblin_Gobliterator_Phase3_HM": "hard" } },
+    { "Id": "gobliterator", "Name": "The Gobliterator", "Roles": { "Goblin_Gobliterator_Phase3": "normal", "Goblin_Gobliterator_Phase3_HM": "hard" },
+      "Phases": ["Goblin_Gobliterator_Intro", "Goblin_Gobliterator_Phase1", "Goblin_Gobliterator_Phase1_HM", "Goblin_Gobliterator_Phase2", "Goblin_Gobliterator_Phase2_HM", "Goblin_Gobliterator_SawTransition", "Goblin_Gobliterator_SawTransition_HM", "Goblin_Gobliterator_Transition_Phase3", "Goblin_Gobliterator_Transition_Phase3_HM", "Goblin_Gobliterator_Bottom_Phase3", "Goblin_Gobliterator_Explosive_Barrel", "Goblin_Pilot"] },
     { "Id": "feastmaster", "Name": "The Feastmaster", "Roles": { "Dungeon_Feastmaster_Boss": "normal", "Dungeon_Feastmaster_Feeding": "normal" } },
     { "Id": "broodmother", "Name": "Scarak Broodmother", "Roles": { "Dungeon_Scarak_Broodmother": "normal" } },
-    { "Id": "voidtaken_bear", "Name": "Voidtaken Bear", "Roles": { "Bear_Voidtaken": "normal" } },
+    { "Id": "voidtaken_bear", "Name": "Voidtaken Bear", "Roles": { "Bear_Voidtaken": "normal" }, "Phases": ["Bear_Voidtaken_Tentacle", "Bear_Voidtaken_Tentacle_Marker"] },
     { "Id": "fire_dragon", "Name": "Fire Dragon", "Roles": { "Dragon_Fire": "normal" } },
     { "Id": "frost_dragon", "Name": "Frost Dragon", "Roles": { "Dragon_Frost": "normal" } }
   ]
