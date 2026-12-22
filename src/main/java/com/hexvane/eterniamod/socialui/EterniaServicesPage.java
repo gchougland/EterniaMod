@@ -103,6 +103,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     private String status = "Loading your account…";
     private View view = View.empty("Loading", "Retrieving current account records.");
     private Pending pending;
+    /** Kept while the next view loads, so the side tabs hold still. */
+    private SeasonNav seasonNav = new SeasonNav("", false, false);
 
     /** Opens straight onto the guild role list; the rest of the guild screen is {@link GuildPage}. */
     EterniaServicesPage startInGuildRoles() { mode = "roles"; return this; }
@@ -324,7 +326,16 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         case GUILD->view.title.equals("Find your guild")||view.title.equals("Loading")?List.of():GuildPage.nav(0).stream().map(item->new Tab(item[0],
             switch(item[2]){case "roles"->"guild_roles";case "board"->"guild_board";default->"guildpage:"+item[2];},item[1],item[2].equals("roles")&&mode.startsWith("role"))).toList();
         case MAIL->List.of(new Tab("Inbox","back","mail",!mode.equals("compose")),new Tab("Write a letter","mail_compose","quests",mode.equals("compose")),new Tab("Deliveries","external:ITEM_DESK","parcel",false));
-        case SEASON->focus.isEmpty()?List.of():List.of(new Tab("Rewards","season_rewards","season",!mode.equals("quests")),new Tab("Quests","season_quests","quests",mode.equals("quests")),new Tab("All passes",desk==Desk.GATEHOUSE?"desk_home":"back","back",false));
+        case SEASON->{
+            if(focus.isEmpty())yield List.of();
+            boolean earning=mode.equals("xp")&&seasonNav.ways();
+            var list=new ArrayList<Tab>(List.of(new Tab("Rewards","season_rewards","season",!mode.equals("quests")&&!earning),new Tab("Quests","season_quests","quests",mode.equals("quests"))));
+            if(seasonNav.ways())list.add(new Tab("Ways to earn XP","season_xp","StatsJourney",earning));
+            // With one pass there is no list to go back to.
+            if(desk==Desk.GATEHOUSE)list.add(new Tab(seasonNav.only()?"Back to the desk":"All passes","desk_home","back",false));
+            else if(!seasonNav.only())list.add(new Tab("All passes","back","back",false));
+            yield list;
+        }
         case COLLECTION->{
             String current=mode.isEmpty()?"houses":mode.equals("pet")?"pets":mode.startsWith("commands")?"commands":mode;
             String[][] categories={{"Houses","housing"},{"Modules","storage"},{"Decorations","furnishing"},{"Materials","palette"},{"Titles","title"},{"Wardrobe","wardrobe"},{"Pets","pet"},{"Mounts","mount"},{"Upgrades","addition"},{"Commands","toolkit"}};
@@ -776,6 +787,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (route.equals("gate_quests") && view.gate != null && view.gate.bounties() != null) { section = Section.SEASON; deskHome = false; mode = "quests"; focus = view.gate.bounties().passId(); page = 0; refresh(ref, store, ""); return; }
         if (route.startsWith("season_view:")) { mode = "rewards"; focus = route.substring(12); page = 0; refresh(ref, store, ""); return; }
         if (route.equals("season_quests")) { mode = "quests"; page = 0; refresh(ref, store, ""); return; }
+        if (route.equals("season_xp")) { mode = "xp"; page = 0; refresh(ref, store, ""); return; }
         if (route.equals("season_rewards")) { mode = "rewards"; page = 0; refresh(ref, store, ""); return; }
         if (route.equals("home_production")) { SocialUiBootstrap.rememberTab(playerRef,"PRODUCTION"); if (!com.hexvane.eterniamod.production.ProductionJournalPage.open(ref, store, playerRef)) homeStatus("Production is not running right now."); return; }
         if (section == Section.COLLECTION && mode.equals("materials") && route.startsWith("material_filter:")) {
@@ -867,6 +879,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 if (!(section == Section.GUILD && mode.equals("role_edit"))
                     && !Arrays.equals(view.fields, loaded.view.fields)) one = two = three = "";
                 view = loaded.view;
+                if (view.seasonNav != null) { seasonNav = view.seasonNav; focus = seasonNav.pass(); if (focus.isEmpty()) mode = ""; }
                 status = loaded.notice;
                 trackerVisible = loaded.trackerVisible;
                 if (view.role != null && draftCapabilities == null) {
@@ -1510,26 +1523,30 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         var names = new HashMap<String,String>();
         services.collection().definitions().forEach(item -> names.put(item.id(), item.name()));
         java.util.function.Function<String,String> name = id -> names.getOrDefault(id, UiPresentation.contentName(id));
-        if (input.focus.isEmpty()) {
+        // progress() lists the passes on offer; definitions() also holds hidden ones, which no player screen may show.
+        var offered = progress.stream().map(SeasonService.Progress::id).filter(definitions::containsKey).toList();
+        String pass = SeasonHall.open(input.focus, offered);
+        if (pass.isEmpty()) {
             var banners = progress.stream().filter(p -> definitions.containsKey(p.id())).map(p -> SeasonHall.banner(definitions.get(p.id()), p, services.seasons().claimedRewards(actor, definitions.get(p.id())), name)).toList();
             return new View("Season Passes", "Choose a banner to see every reward. Your active pass earns XP while you play, and every pass stays yours forever.", banners.isEmpty() ? List.of(Row.info("No season has been published yet.")) : List.of(),
-                noFields(), buttons("", "", "", "", "", ""), null).season(banners.isEmpty() ? null : SeasonHall.Screen.hall(banners));
+                noFields(), buttons("", "", "", "", "", ""), null).season(banners.isEmpty() ? null : SeasonHall.Screen.hall(banners)).nav(new SeasonNav("", false, false));
         }
-        var current = progress.stream().filter(p -> p.id().equals(input.focus)).findFirst().orElseThrow(() -> new IllegalArgumentException("Season is not available."));
+        var current = progress.stream().filter(p -> p.id().equals(pass)).findFirst().orElseThrow(() -> new IllegalArgumentException("Season is not available."));
+        var earn = SeasonHall.earn(services.seasons().dailyXp(actor, pass));
+        var nav = new SeasonNav(pass, offered.size() == 1, !earn.isEmpty());
         if (input.mode.equals("quests")) {
-            var quests = questRows(input.focus, current.active());
+            var quests = questRows(pass, current.active());
             return new View(current.name() + " · Quests", "Complete these goals while you explore. Quest rewards arrive automatically.", quests.isEmpty() ? List.of(Row.info("No quests have been added to this pass yet.")) : quests,
-                noFields(), buttons(current.active()?"Active pass":"Activate pass",current.active()?"":"season_activate","","","",""),null).progress(current);
+                noFields(), buttons(current.active()?"Active pass":"Activate pass",current.active()?"":"season_activate","","","",""),null).progress(current).nav(nav);
         }
-        var definition = definitions.get(input.focus);
-        if (definition == null) throw new IllegalArgumentException("Season is not available.");
+        var definition = definitions.get(pass);
         var claimed = services.seasons().claimedRewards(actor, definition);
-        var quests = services.seasons().quests(actor, input.focus).stream()
+        var quests = services.seasons().quests(actor, pass).stream()
             .sorted(Comparator.comparing(SeasonService.QuestProgress::completed))
             .limit(4).map(q -> SeasonHall.quest(q, UiPresentation.questTitle(q.quest()), UiPresentation.questGoal(q.quest()))).toList();
-        var screen = new SeasonHall.Screen(List.of(), SeasonHall.banner(definition, current, claimed, name), SeasonHall.tiles(definition, current, claimed, name), quests);
+        var screen = new SeasonHall.Screen(List.of(), SeasonHall.banner(definition, current, claimed, name), SeasonHall.tiles(definition, current, claimed, name), quests, input.mode.equals("xp") ? earn : List.of());
         return new View(current.name(), (current.active() ? "This is your active pass." : "Activate this pass to earn XP for it.") + (current.paid() ? " Both tracks are yours." : (" The premium pass unlocks the second track. " + com.hexvane.eterniamod.seasonsales.SeasonSaleText.note(services.seasons().saleStatus(current.id()))).stripTrailing()),
-            List.of(), noFields(), buttons(current.active() ? "" : "Activate pass", current.active() ? "" : "season_activate", "", "", "", ""), null).season(screen);
+            List.of(), noFields(), buttons(current.active() ? "" : "Activate pass", current.active() ? "" : "season_activate", "", "", "", ""), null).season(screen).nav(nav);
     }
 
     private static String bounded(String value, int length) { return value.length() <= length ? value : value.substring(0, length); }
@@ -1550,14 +1567,17 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     private record Input(String one, String two, String three, String mode, String focus, Set<String> capabilities) {}
     private record Request(Section section, Input input, Desk desk, boolean home, boolean hexWorld, boolean adventure, String world) {}
     private record Tile(String title,String detail,String icon,String route,boolean primary) {}
-    private record View(String title,String description,List<Row> rows,String[] fields,Button[] buttons,GuildService.Role role,String document,long progress,long progressTotal,String progressLabel,List<Tile> tiles,SeasonHall.Screen season,com.hexvane.eterniamod.gatehouse.GatehouseBoard gate,PetMenu.Screen pets) {
-        View(String title,String description,List<Row> rows,String[] fields,Button[] buttons,GuildService.Role role){this(title,description,rows,fields,buttons,role,"",0,0,"",List.of(),null,null,null);}
-        View document(String value){return new View(title,description,rows,fields,buttons,role,value,progress,progressTotal,progressLabel,tiles,season,gate,pets);}
-        View season(SeasonHall.Screen value){return new View(title,description,rows,fields,buttons,role,document,progress,progressTotal,progressLabel,tiles,value,gate,pets);}
-        View gate(com.hexvane.eterniamod.gatehouse.GatehouseBoard value){return new View(title,description,rows,fields,buttons,role,document,progress,progressTotal,progressLabel,tiles,season,value,pets);}
-        static View desk(String greeting,List<Tile> tiles){return new View("",greeting,List.of(),noFields(),EterniaServicesPage.buttons("","","","","",""),null,"",0,0,"",tiles,null,null,null);}
-        View progress(SeasonService.Progress value){return new View(title,description,rows,fields,buttons,role,document,value.xp(),value.totalXp(),"Level "+value.level()+"  ·  "+value.xp()+" / "+value.totalXp()+" XP"+(value.active()?"  ·  Active pass":""),tiles,season,gate,pets);}
-        View pets(PetMenu.Screen value){return new View(title,description,rows,fields,buttons,role,document,progress,progressTotal,progressLabel,tiles,season,gate,value);}
+    /** The open pass ("" for the hall of banners), whether it is the only one, and whether it has ways to earn XP to show. */
+    private record SeasonNav(String pass, boolean only, boolean ways) {}
+    private record View(String title,String description,List<Row> rows,String[] fields,Button[] buttons,GuildService.Role role,String document,long progress,long progressTotal,String progressLabel,List<Tile> tiles,SeasonHall.Screen season,com.hexvane.eterniamod.gatehouse.GatehouseBoard gate,PetMenu.Screen pets,SeasonNav seasonNav) {
+        View(String title,String description,List<Row> rows,String[] fields,Button[] buttons,GuildService.Role role){this(title,description,rows,fields,buttons,role,"",0,0,"",List.of(),null,null,null,null);}
+        View document(String value){return new View(title,description,rows,fields,buttons,role,value,progress,progressTotal,progressLabel,tiles,season,gate,pets,seasonNav);}
+        View season(SeasonHall.Screen value){return new View(title,description,rows,fields,buttons,role,document,progress,progressTotal,progressLabel,tiles,value,gate,pets,seasonNav);}
+        View gate(com.hexvane.eterniamod.gatehouse.GatehouseBoard value){return new View(title,description,rows,fields,buttons,role,document,progress,progressTotal,progressLabel,tiles,season,value,pets,seasonNav);}
+        static View desk(String greeting,List<Tile> tiles){return new View("",greeting,List.of(),noFields(),EterniaServicesPage.buttons("","","","","",""),null,"",0,0,"",tiles,null,null,null,null);}
+        View progress(SeasonService.Progress value){return new View(title,description,rows,fields,buttons,role,document,value.xp(),value.totalXp(),"Level "+value.level()+"  ·  "+value.xp()+" / "+value.totalXp()+" XP"+(value.active()?"  ·  Active pass":""),tiles,season,gate,pets,seasonNav);}
+        View pets(PetMenu.Screen value){return new View(title,description,rows,fields,buttons,role,document,progress,progressTotal,progressLabel,tiles,season,gate,value,seasonNav);}
+        View nav(SeasonNav value){return new View(title,description,rows,fields,buttons,role,document,progress,progressTotal,progressLabel,tiles,season,gate,pets,value);}
         static View empty(String title, String description) { return new View(title, description, List.of(), noFields(), EterniaServicesPage.buttons("Retry", "refresh", "", "", "", ""), null); }
     }
     private record Loaded(View view, String notice, boolean trackerVisible) {}

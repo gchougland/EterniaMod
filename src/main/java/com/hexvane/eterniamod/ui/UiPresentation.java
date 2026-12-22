@@ -23,6 +23,14 @@ public final class UiPresentation {
     public static String contentName(String id){
         if("eternia:convenience/teleporter".equals(id))return "Home Waygate";
         if("eternia:plot/production_bonus".equals(id))return "Extra free production hexagon";
+        if(id!=null)switch(id){
+            case com.hexvane.eterniamod.domain.PremiumService.CROWNS:return "Crowns";
+            case com.hexvane.eterniamod.domain.RankRewards.HOUSE_HEX:return "House hexagon voucher";
+            case com.hexvane.eterniamod.domain.RankRewards.PRODUCTION_HEX:return "Production hexagon voucher";
+            case com.hexvane.eterniamod.domain.RankRewards.PLOT:return "Plot voucher";
+            case com.hexvane.eterniamod.domain.RankRewards.GUILD_PLOT:return "Guild plot voucher";
+            default:
+        }
         var plugin=EterniaModPlugin.get();String key=id==null?"":id.substring(id.lastIndexOf('/')+1);
         if(plugin!=null){var building=plugin.getBuildingCatalog()==null?null:plugin.getBuildingCatalog().get(key);if(building!=null&&building.getDisplayName()!=null)return building.getDisplayName();var prop=plugin.getPropCatalog()==null?null:plugin.getPropCatalog().get(key);if(prop!=null&&prop.getDisplayName()!=null)return prop.getDisplayName();}
         return friendlyId(id);

@@ -26,6 +26,8 @@ public final class ContentImages {
         if(screenshot&&exists(base+"screenshot.png"))return base+"screenshot.png";
         if(exists(base+"icon.png"))return base+"icon.png";
         if(content.equals("eternia:prop/guild_waygate"))return "EterniaMod/Icons/worlds.png";
+        if(content.equals(com.hexvane.eterniamod.domain.RankRewards.HOUSE_HEX))return "EterniaMod/Icons/voucherHouse.png";
+        if(content.equals(com.hexvane.eterniamod.domain.RankRewards.PRODUCTION_HEX))return "EterniaMod/Icons/voucherProduction.png";
         String kind=content.substring(8).split("/",2)[0];
         return "EterniaMod/Icons/"+switch(kind){
             case "house" -> "housing";
@@ -37,7 +39,7 @@ public final class ContentImages {
             case "move","plot_move_credit" -> "move";
             case "season","season_paid" -> "season";
             case "wearable","outfit" -> "wardrobe";
-            case "guild_voucher" -> "charter";
+            case "voucher","guild_voucher" -> "charter";
             case "title" -> "title";
             case "pet" -> "pet";
             case "convenience" -> "worlds";

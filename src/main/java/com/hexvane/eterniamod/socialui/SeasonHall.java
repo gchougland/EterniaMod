@@ -1,5 +1,7 @@
 package com.hexvane.eterniamod.socialui;
 
+import com.hexvane.eterniamod.domain.PremiumService;
+import com.hexvane.eterniamod.domain.RankRewards;
 import com.hexvane.eterniamod.domain.SeasonService;
 import com.hexvane.eterniamod.ui.ContentImages;
 import com.hexvane.eterniamod.ui.CurrencyUi;
@@ -16,17 +18,72 @@ import java.util.function.Function;
 public final class SeasonHall {
     private SeasonHall() {}
 
-    static final int TRACK_WIDTH = 900, TILE_WIDTH = 84, TILE_HEIGHT = 96;
+    static final int TRACK_WIDTH = 1120, TILE_WIDTH = 100, TILE_HEIGHT = 96, TILE_GAP = 3;
     private static final String[] STYLES = {"Hearth", "Tide", "Ember", "Grove"};
     private static final Map<String, String> COLORS = Map.of("Hearth", "#d8b66b", "Tide", "#6fc3cf", "Ember", "#e58b5a", "Grove", "#93c47d");
-    private static final Map<String, String> KNOWN = Map.of("eternia:foundations", "Hearth");
+    private static final Map<String, String> KNOWN = Map.of("eternia:foundations", "Hearth", "eternia:beta_season", "Hearth");
 
     public record Banner(String id, String name, String style, boolean active, boolean paid, int level, int maxLevel, long intoLevel, long levelSpan, long toNext,
                   String nextLabel, String nextName, String nextContent, int ready) {}
     record Tile(int level, boolean free, String name, String contentId, String state, String route) {}
     record Quest(String name, String goal, long count, long total, long xp) {}
-    record Screen(List<Banner> banners, Banner focus, List<Tile> tiles, List<Quest> quests) {
-        static Screen hall(List<Banner> banners) { return new Screen(banners, null, List.of(), List.of()); }
+    /** One way to earn XP and today's progress. {@code limit} is the most XP it gives in a day, 0 for no limit. */
+    record Earn(String name, String item, String gives, long earned, long limit) {}
+    /** {@code earn} is shown instead of the reward track when it is not empty. */
+    record Screen(List<Banner> banners, Banner focus, List<Tile> tiles, List<Quest> quests, List<Earn> earn) {
+        static Screen hall(List<Banner> banners) { return new Screen(banners, null, List.of(), List.of(), List.of()); }
+    }
+
+    /** The pass to open: the asked one while it is offered, else the only one there is, else "" for the hall of banners. */
+    static String open(String asked, Collection<String> offered) {
+        if (offered.contains(asked)) return asked;
+        return offered.size() == 1 ? offered.iterator().next() : "";
+    }
+
+    static List<Earn> earn(List<SeasonService.DailyXp> daily) {
+        var list = new ArrayList<Earn>();
+        for (var today : daily) {
+            var rate = today.rate();
+            if (rate.xp() == 0) continue;
+            list.add(new Earn(earnName(rate.activity()), earnItem(rate.activity()),
+                CurrencyUi.amount(rate.per()) + " " + unit(rate.activity(), rate.per() == 1) + ": " + CurrencyUi.amount(rate.xp()) + " XP",
+                today.earned(), rate.dailyMax() / rate.per() * rate.xp()));
+        }
+        return list;
+    }
+
+    private static String earnName(SeasonService.ActivityKind activity) {
+        return switch (activity) {
+            case HARVEST -> "Harvest crops"; case KILL -> "Defeat enemies"; case FISH_TRAP -> "Empty fish traps"; case MINE -> "Mine ore";
+            case PLAYTIME -> "Spend time in Eternia"; case DISCOVER -> "Discover a new creature"; case TRAVEL -> "Travel"; case ELITE -> "Defeat an elite";
+            case BOSS -> "Defeat a boss"; case TAME -> "Tame an animal"; case ANIMAL -> "Collect from animals"; case ACQUIRE -> "Gather resources";
+            case MINIGAME -> "Play a minigame"; case INTEGRATION -> "Finish an activity";
+        };
+    }
+
+    private static String unit(SeasonService.ActivityKind activity, boolean one) {
+        return switch (activity) {
+            case HARVEST -> one ? "crop" : "crops"; case KILL -> one ? "enemy" : "enemies"; case FISH_TRAP -> one ? "trap" : "traps"; case MINE -> "ore";
+            case PLAYTIME -> one ? "minute" : "minutes"; case DISCOVER -> one ? "creature" : "creatures"; case TRAVEL -> one ? "block" : "blocks";
+            case ELITE -> one ? "elite" : "elites"; case BOSS -> one ? "boss" : "bosses"; case TAME, ANIMAL -> one ? "animal" : "animals";
+            case ACQUIRE -> one ? "resource" : "resources"; case MINIGAME -> one ? "game" : "games"; case INTEGRATION -> one ? "activity" : "activities";
+        };
+    }
+
+    /** A vanilla item that pictures the activity. */
+    private static String earnItem(SeasonService.ActivityKind activity) {
+        return switch (activity) {
+            case HARVEST -> "Tool_Sickle_Iron"; case KILL -> "Weapon_Sword_Iron"; case FISH_TRAP -> "Tool_Fishing_Trap"; case MINE -> "Ore_Iron";
+            case PLAYTIME -> "Deco_Lantern"; case DISCOVER -> "Deco_Kweebec_Plush"; case TRAVEL -> "Deco_Map"; case ELITE -> "Weapon_Battleaxe_Iron";
+            case BOSS -> "Weapon_Sword_Doomed"; case TAME -> "Tool_Feedbag"; case ANIMAL -> "Food_Egg"; case ACQUIRE -> "Furniture_Ancient_Sack";
+            case MINIGAME -> "Deco_Goblin_Plush"; case INTEGRATION -> "Deco_Scroll";
+        };
+    }
+
+    /** "100 Crowns", "House hexagon voucher x2", "Aqua Lamp". */
+    static String rewardName(SeasonService.Reward reward, Function<String, String> names) {
+        if (PremiumService.CROWNS.equals(reward.contentId())) return CurrencyUi.amount(reward.quantity()) + (reward.quantity() == 1 ? " Crown" : " Crowns");
+        return names.apply(reward.contentId()) + (reward.quantity() > 1 ? " x" + reward.quantity() : "");
     }
 
     /** Each pass keeps the same look; unknown passes take one of the four styles from their id. */
@@ -49,20 +106,19 @@ public final class SeasonHall {
         return new Banner(season.id(), season.name(), style(season.id()), progress.active(), progress.paid(), level, max,
             progress.xp() - previous, next - previous, Math.max(0, next - progress.xp()),
             upcoming == null ? "Rewards" : "Next at level " + upcoming.level(),
-            upcoming == null ? (ready > 0 ? "Ready to claim" : "All earned") : names.apply(upcoming.contentId()),
+            upcoming == null ? (ready > 0 ? "Ready to claim" : "All earned") : rewardName(upcoming, names),
             upcoming == null ? "" : upcoming.contentId(), ready);
     }
 
     static List<Tile> tiles(SeasonService.Definition season, SeasonService.Progress progress, Set<SeasonService.Reward> claimed, Function<String, String> names) {
         var rewards = new ArrayList<>(season.rewards());
-        rewards.sort(Comparator.comparingInt(SeasonService.Reward::level).thenComparingInt(SeasonService.Reward::index));
+        rewards.sort(Comparator.comparingInt(SeasonService.Reward::level).thenComparing(SeasonService.Reward::track).thenComparingInt(SeasonService.Reward::index));
         var tiles = new ArrayList<Tile>();
         for (var reward : rewards) {
             boolean free = reward.track() == SeasonService.Track.FREE, done = claimed.contains(reward);
             boolean ready = !done && progress.level() >= reward.level() && (free || progress.paid());
             String state = done ? "claimed" : ready ? "ready" : !free && !progress.paid() ? "premium" : "locked";
-            String name = names.apply(reward.contentId()) + (reward.quantity() > 1 ? " x" + reward.quantity() : "");
-            tiles.add(new Tile(reward.level(), free, name, reward.contentId(), state, ready ? "reward:" + reward.track() + ":" + reward.level() + ":" + reward.index() : ""));
+            tiles.add(new Tile(reward.level(), free, rewardName(reward, names), reward.contentId(), state, ready ? "reward:" + reward.track() + ":" + reward.level() + ":" + reward.index() : ""));
         }
         return tiles;
     }
@@ -91,6 +147,10 @@ public final class SeasonHall {
         Banner focus = screen.focus();
         c.append("#PassBanner", "EterniaMod/SeasonBanner.ui");
         fillBanner(c, "#PassBanner[0]", focus);
+        boolean earn = !screen.earn().isEmpty();
+        c.set("#PassRewards.Visible", !earn);
+        c.set("#PassEarn.Visible", earn);
+        if (earn) { earnLines(c, screen.earn()); return; }
         int levels = Math.max(1, focus.maxLevel());
         c.set("#TrackTitle.Text", "All " + levels + " levels");
         int width = trackWidth(screen.tiles());
@@ -98,11 +158,12 @@ public final class SeasonHall {
         c.set("#TrackHint.Text", width > TRACK_WIDTH ? hint + " Scroll across to see more rewards." : hint);
         c.setObject("#TrackArea.Anchor", UiAnchors.size(width, 290));
         int markerCenter = center(Math.max(1, focus.level()), levels, width);
-        bar(c, "#TrackFill", "#TrackRest", focus.level() == 0 ? 0 : markerCenter + 14, width);
+        bar(c, "#TrackFill", "#TrackRest", reached(focus, levels, width), width);
         c.setObject("#TrackMarker.Anchor", box(markerCenter - 14, 125, 28, 28));
         c.set("#TrackMarker.Visible", focus.level() > 0);
+        int step = levels > 50 ? 10 : 5;
         for (int level = 1; level <= levels; level++) {
-            if (level != 1 && level % 5 != 0 && level != levels) continue;
+            if (level != 1 && level % step != 0 && level != levels) continue;
             String color = level <= focus.level() ? "#f0e8d5" : "#b5c3b8";
             c.appendInline("#TrackMarks", "Label { Anchor: (Left: " + (center(level, levels, width) - 20) + ", Top: 150, Width: 40, Height: 18); Text: \"" + level
                 + "\"; Style: (FontSize: 12, TextColor: " + color + ", RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center); }");
@@ -120,23 +181,26 @@ public final class SeasonHall {
             c.setObject(selector + ".Anchor", box(left, top, TILE_WIDTH, TILE_HEIGHT));
             ContentImages.row(c, selector, tile.contentId());
             c.set(selector + " #TileName.Text", tile.name());
-            c.set(selector + " #TileTag.Text", switch (tile.state()) { case "claimed" -> "Claimed"; case "ready" -> "Claim"; case "premium" -> "Premium"; default -> "Level " + tile.level(); });
+            c.set(selector + " #TileTag.Text", switch (tile.state()) { case "claimed" -> "Claimed"; case "ready" -> "Claim"; case "premium" -> tile.level() <= focus.level() ? "Premium" : "Level " + tile.level(); default -> "Level " + tile.level(); });
+            c.set(selector + " #TileLock.Visible", tile.state().equals("premium"));
             c.set(selector + " #TileGlow.Visible", tile.state().equals("ready"));
             c.set(selector + " #TileButton.Disabled", busy || tile.route().isEmpty());
             if (!tile.route().isEmpty()) bind.accept(selector + " #TileButton", tile.route());
             if (spotlight == null && tile.state().equals("ready")) spotlight = tile;
-            if (upcoming == null && (tile.state().equals("locked") || tile.state().equals("premium")) && tile.level() > focus.level()) upcoming = tile;
+            if (upcoming == null && tile.state().equals("locked")) upcoming = tile;
         }
         Tile shown = spotlight != null ? spotlight : upcoming;
         c.set("#SpotClaim.Visible", spotlight != null);
         c.set("#SpotClaim.Disabled", busy);
         if (spotlight != null) bind.accept("#SpotClaim", spotlight.route());
         c.set("#SpotKicker.Text", shown == null ? "Rewards" : (spotlight != null ? "Ready to claim" : "Next reward") + " · Level " + shown.level() + " · " + (shown.free() ? "Free" : "Premium"));
-        c.set("#SpotName.Text", shown == null ? "Every reward claimed" : shown.name());
+        // Without the premium pass its rewards are never "next"; once the free ones are done, say what is left.
+        long premium = screen.tiles().stream().filter(tile -> tile.state().equals("premium")).count();
+        c.set("#SpotName.Text", shown != null ? shown.name() : premium > 0 ? "Every free reward claimed" : "Every reward claimed");
         ContentImages.row(c, "#SpotReward", shown == null ? "" : shown.contentId());
-        c.set("#SpotDetail.Text", shown == null ? "Well done. Your rewards are in your collection."
-            : spotlight != null ? "It goes straight to your collection."
-            : shown.state().equals("premium") ? "Needs the premium pass."
+        c.set("#SpotDetail.Text", shown == null
+            ? (premium > 0 ? "The premium pass unlocks " + premium + (premium == 1 ? " more reward." : " more rewards.") : "Well done. Your rewards are yours to keep.")
+            : spotlight != null ? claimNote(shown.contentId())
             : (shown.level() - focus.level()) + (shown.level() - focus.level() == 1 ? " level to go." : " levels to go."));
         c.set("#QuestReset.Text", "Dailies reset at 00:00 UTC");
         var quests = screen.quests();
@@ -151,6 +215,32 @@ public final class SeasonHall {
             c.set(selector + " #QstCount.Text", quest.count() + "/" + quest.total());
             c.set(selector + " #QstReward.Text", done ? "Done" : "+" + CurrencyUi.amount(quest.xp()) + " XP");
             bar(c, selector + " #QstFill", selector + " #QstRest", quest.count(), quest.total());
+        }
+    }
+
+    private static String claimNote(String contentId) {
+        return switch (contentId) {
+            case PremiumService.CROWNS -> "The Crowns go straight to your balance.";
+            case RankRewards.HOUSE_HEX -> "It makes your next house hexagon free.";
+            case RankRewards.PRODUCTION_HEX -> "It makes your next production hexagon free.";
+            default -> "It goes straight to your collection.";
+        };
+    }
+
+    private static void earnLines(UICommandBuilder c, List<Earn> earn) {
+        for (int i = 0; i < earn.size(); i++) {
+            Earn line = earn.get(i);
+            String column = i % 2 == 0 ? "#XpLeft" : "#XpRight", selector = column + "[" + i / 2 + "]";
+            boolean limited = line.limit() > 0;
+            c.append(column, "EterniaMod/SeasonXpLine.ui");
+            c.set(selector + " #XplItem.ItemId", line.item());
+            c.set(selector + " #XplName.Text", line.name());
+            c.set(selector + " #XplGives.Text", line.gives());
+            c.set(selector + " #XplToday.Text", limited ? CurrencyUi.amount(line.earned()) + " of " + CurrencyUi.amount(line.limit()) + " XP today"
+                : CurrencyUi.amount(line.earned()) + " XP today");
+            c.set(selector + " #XplNote.Text", !limited ? "No daily limit" : line.earned() >= line.limit() ? "Done for today" : "");
+            c.set(selector + " #XplBar.Visible", limited);
+            if (limited) bar(c, selector + " #XplFill", selector + " #XplRest", line.earned(), line.limit());
         }
     }
 
@@ -175,7 +265,7 @@ public final class SeasonHall {
     static int trackWidth(List<Tile> tiles) {
         int free = (int) tiles.stream().filter(Tile::free).count();
         int largestRow = Math.max(free, tiles.size() - free);
-        return Math.max(TRACK_WIDTH, largestRow * (TILE_WIDTH + 4) - 4);
+        return Math.max(TRACK_WIDTH, largestRow * (TILE_WIDTH + TILE_GAP) - TILE_GAP);
     }
 
     /** Where each tile of one track sits: under its level, nudged apart so tiles never overlap. */
@@ -183,16 +273,24 @@ public final class SeasonHall {
         var lefts = new ArrayList<Integer>();
         for (Tile tile : tiles) if (tile.free() == free) lefts.add(Math.max(0, Math.min(width - TILE_WIDTH, center(tile.level(), levels, width) - TILE_WIDTH / 2)));
         int[] result = lefts.stream().mapToInt(Integer::intValue).toArray();
-        for (int i = 1; i < result.length; i++) result[i] = Math.max(result[i], result[i - 1] + TILE_WIDTH + 4);
+        for (int i = 1; i < result.length; i++) result[i] = Math.max(result[i], result[i - 1] + TILE_WIDTH + TILE_GAP);
         for (int i = result.length - 1; i >= 0; i--) {
-            int limit = i == result.length - 1 ? width - TILE_WIDTH : result[i + 1] - TILE_WIDTH - 4;
+            int limit = i == result.length - 1 ? width - TILE_WIDTH : result[i + 1] - TILE_WIDTH - TILE_GAP;
             result[i] = Math.max(0, Math.min(result[i], limit));
         }
         return result;
     }
 
+    /** The first and last level sit half a tile in, so a tile on either end is still centred on its level. */
     static int center(int level, int levels, int width) {
-        return levels <= 1 ? width / 2 : 14 + Math.round((level - 1) * (width - 28f) / (levels - 1));
+        return levels <= 1 ? width / 2 : TILE_WIDTH / 2 + Math.round((level - 1) * (float) (width - TILE_WIDTH) / (levels - 1));
+    }
+
+    /** How far along the track the filled part ends: the player's level plus the part of the next one already earned. */
+    static int reached(Banner banner, int levels, int width) {
+        if (banner.level() >= levels) return width;
+        int from = banner.level() == 0 ? 0 : center(banner.level(), levels, width), to = center(banner.level() + 1, levels, width);
+        return from + (int) (banner.levelSpan() <= 0 ? 0 : (to - from) * banner.intoLevel() / banner.levelSpan());
     }
 
     private static Anchor box(int left, int top, int width, int height) {
