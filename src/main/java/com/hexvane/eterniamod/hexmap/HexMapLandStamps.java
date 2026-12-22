@@ -27,12 +27,19 @@ public final class HexMapLandStamps {
             tiles.clear();
             return;
         }
-        for (HexCoord cell : change.cells()) {
-            PlotRect r = lattice.bounds(cell);
-            int minX = Math.floorDiv(r.x() - MARGIN, HexMapPixels.TILE_BLOCKS), maxX = Math.floorDiv(r.endX() + MARGIN, HexMapPixels.TILE_BLOCKS);
-            int minZ = Math.floorDiv(r.z() - MARGIN, HexMapPixels.TILE_BLOCKS), maxZ = Math.floorDiv(r.endZ() + MARGIN, HexMapPixels.TILE_BLOCKS);
-            for (int x = minX; x <= maxX; x++) for (int z = minZ; z <= maxZ; z++) tiles.merge(key(x, z), 1, Integer::sum);
-        }
+        touch(change.cells(), lattice);
+    }
+
+    /** Moves the stamps of the tiles under some cells. */
+    public synchronized void touch(Iterable<HexCoord> cells, HexLattice lattice) {
+        for (HexCoord cell : cells) touch(lattice.bounds(cell));
+    }
+
+    /** Moves the stamps of the tiles under some land. */
+    public synchronized void touch(PlotRect r) {
+        int minX = Math.floorDiv(r.x() - MARGIN, HexMapPixels.TILE_BLOCKS), maxX = Math.floorDiv(r.endX() + MARGIN, HexMapPixels.TILE_BLOCKS);
+        int minZ = Math.floorDiv(r.z() - MARGIN, HexMapPixels.TILE_BLOCKS), maxZ = Math.floorDiv(r.endZ() + MARGIN, HexMapPixels.TILE_BLOCKS);
+        for (int x = minX; x <= maxX; x++) for (int z = minZ; z <= maxZ; z++) tiles.merge(key(x, z), 1, Integer::sum);
     }
 
     /** The stamp of a tile; equal stamps mean nothing drawn on the tile changed. */
