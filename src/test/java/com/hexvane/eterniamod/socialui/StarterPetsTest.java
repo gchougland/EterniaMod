@@ -31,4 +31,17 @@ class StarterPetsTest {
             PetMenu.act(services, player, "petmenu_dismiss:" + id);
         }
     }
+
+    @Test void aRetiredPetIsShownOnlyToItsOwners(@TempDir Path data) {
+        var services = new EterniaServices(new InMemoryStore());
+        GameplayContent.load(services, data);
+        UUID owner = UUID.randomUUID(), other = UUID.randomUUID();
+        services.welcomeAccount(owner, "Mira");
+        services.welcomeAccount(other, "Tam");
+        String id = "eternia:pet/rootling";
+        services.ownership().grant(new com.hexvane.eterniamod.domain.OwnershipService.GrantRequest("test:rootling", Owner.player(owner), id,
+            com.hexvane.eterniamod.domain.OwnershipService.Kind.QUANTITY, 1, null));
+        assertTrue(PetMenu.load(services, owner).cards().stream().anyMatch(c -> c.contentId().equals(id) && c.owned()));
+        assertTrue(PetMenu.load(services, other).cards().stream().noneMatch(c -> c.contentId().equals(id)));
+    }
 }

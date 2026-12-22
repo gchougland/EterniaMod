@@ -33,6 +33,9 @@ final class PetMenu {
     private static final int PER_ROW = 4;
     private static final String GOLD = "#d8b66b", TEXT = "#f0e8d5", MUTED = "#b5c3b8", HOME = "#85c5b3";
 
+    /** Pets nobody can get any more. Only players who already own one still see it. */
+    static final Set<String> RETIRED = Set.of("eternia:pet/rootling");
+
     enum State { FOLLOWING, HOME, READY, LOCKED }
 
     /** One pet. {@code petId} is set once the pet has been welcomed; a pet owned but never summoned has only its grant. */
@@ -109,6 +112,7 @@ final class PetMenu {
             else if (atHome.isPresent()) { state = State.HOME; petId = atHome.get().id(); }
             else if (!mine.isEmpty()) { state = State.READY; petId = mine.getFirst().id(); }
             else state = freeSlot(grants, pets, definition.id()).isPresent() ? State.READY : State.LOCKED;
+            if (state == State.LOCKED && RETIRED.contains(definition.id())) continue;
             cards.add(new Card(definition.id(), definition.name(), state, petId, info.rank(), info.colour(), info.membership(), info.moves(),
                 info.description(), info.moods(), prices.getOrDefault(definition.id(), -1L), info.rewardSource()));
         }

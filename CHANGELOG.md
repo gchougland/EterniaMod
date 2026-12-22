@@ -44,7 +44,7 @@
 - After claiming your first hexagon you can choose what the next one will be right away, without closing the map.
 - The banners around the Eternia towns now carry the Eternia crest.
 - Nightshade Manor has been updated, and now comes with its own grass and soil.
-- Nightshade Manor, and plots with a campfire or furnace, can be picked up again.
+- An unlit campfire or furnace no longer stops a house or plot from being packed.
 - The Housing Deed has its own look, and you now hold it up in front of you so you can read it.
 - The Market Stall, Production Ledger and Season Board now show their own picture in the Crown Shop.
 - The Citadel Traveler, Citadel Jacket, Garden Well, Birdbath, Cacti and Rootling have left the Crown Shop. Anyone who owns one keeps it.
