@@ -1,6 +1,7 @@
 package com.hexvane.eterniamod.stats;
 
 import com.hexvane.eterniamod.EterniaModPlugin;
+import com.hexvane.eterniamod.activities.ActivityBootstrap;
 import com.hexvane.eterniamod.domain.EterniaServices;
 import com.hexvane.eterniamod.loot.LootChestBlock;
 import com.hexvane.eterniamod.production.ProductionStore;
@@ -14,6 +15,7 @@ import com.hypixel.hytale.protocol.GameMode;
 import com.hypixel.hytale.protocol.InteractionType;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
+import com.hypixel.hytale.server.core.entity.UUIDComponent;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.event.events.ecs.UseBlockEvent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
@@ -130,6 +132,7 @@ public final class StatsRuntime implements AutoCloseable {
 
     private void left(UUID player) {
         travel.forget(player); lastChest.remove(player);
+        var activities = ActivityBootstrap.active(); if (activities != null) activities.left(player);
         if (!closed) try { worker.execute(this::flushQuietly); } catch (RejectedExecutionException ignored) { /* Shutting down: close() saves. */ }
     }
 
@@ -208,6 +211,9 @@ public final class StatsRuntime implements AutoCloseable {
             if (credited.isEmpty()) return;
             Instant now = Instant.now();
             for (UUID player : credited) tally.boss(new StatsTally.BossKill(player, world.getName(), match.get().boss().id(), match.get().difficulty(), now));
+            var identity = store.getComponent(ref, UUIDComponent.getComponentType()); var activities = ActivityBootstrap.active();
+            if (activities != null && identity != null)
+                for (UUID player : credited) activities.bossDefeated(player, world, identity.getUuid(), role);
             bossFell();
         }
     }
@@ -299,10 +305,15 @@ public final class StatsRuntime implements AutoCloseable {
             var player = chunk.getComponent(index, PlayerRef.getComponentType()); var mode = chunk.getComponent(index, Player.getComponentType());
             var transform = chunk.getComponent(index, TransformComponent.getComponentType());
             if (player == null || mode == null || transform == null) return;
-            if (mode.getGameMode() == GameMode.Creative) { travel.reset(player.getUuid()); return; }
+            var activities = ActivityBootstrap.active();
+            if (mode.getGameMode() == GameMode.Creative) {
+                travel.reset(player.getUuid()); if (activities != null) activities.paused(player.getUuid());
+                return;
+            }
             var p = transform.getPosition(); String world = store.getExternalData().getWorld().getName();
             long blocks = travel.sample(player.getUuid(), world, p.x, p.y, p.z, System.nanoTime());
             if (blocks > 0) tally.add(player.getUuid(), world, StatsFields.BLOCKS, blocks);
+            if (activities != null) activities.sampled(player.getUuid(), chunk.getReferenceTo(index), store, p, blocks);
         }
     }
 

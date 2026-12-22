@@ -1,0 +1,31 @@
+{
+  "$Comment": "Creatures whose defeat is not an enemy kill for the season pass, although the engine calls them hostile because their role names no attitude, or although they are named like an enemy. Undead animals and piranhas do fight.",
+  "IncludeGroups": [
+    "Passive",
+    "Neutral"
+  ],
+  "IncludeRoles": [
+    "Bat",
+    "Bat_Ice",
+    "Catfish",
+    "Snail_*",
+    "Tamed_*",
+    "Temple_*",
+    "Tuluk_*",
+    "Eternia_*",
+    "Edible_*",
+    "Empty_Role",
+    "Cinematic_*",
+    "*_Spectator",
+    "Goblin_Lab_Scrapper",
+    "Goblin_Scientist",
+    "Dungeon_Goblin_Food_Carrier",
+    "Dungeon_Goblin_Shroom_Carrier",
+    "Risen_*",
+    "Void_Anomaly_Crystal_*"
+  ],
+  "ExcludeRoles": [
+    "*_Undead",
+    "Piranha*"
+  ]
+}

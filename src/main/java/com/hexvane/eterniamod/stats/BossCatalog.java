@@ -14,13 +14,15 @@ import java.util.*;
 public final class BossCatalog {
     public static final String RESOURCE = "Server/EterniaMod/Stats/bosses.json";
     public static final String NORMAL = "normal";
-    public record Boss(String id, String name, Map<String, String> roles) {
-        public Boss { roles = Map.copyOf(roles); }
+    /** {@code phases} are earlier stages and props of the fight whose death means nothing. */
+    public record Boss(String id, String name, Map<String, String> roles, Set<String> phases) {
+        public Boss { roles = Map.copyOf(roles); phases = Set.copyOf(phases); }
     }
     public record Match(Boss boss, String difficulty) {}
 
     private final Map<String, Boss> byId;
     private final Map<String, Match> byRole;
+    private final Set<String> phases;
     private final double creditRange;
 
     private BossCatalog(List<Boss> bosses, double creditRange) {
@@ -29,6 +31,9 @@ public final class BossCatalog {
             if (ids.put(boss.id(), boss) != null) throw new IllegalArgumentException("Boss " + boss.id() + " is listed twice");
             boss.roles().forEach((role, difficulty) -> { if (roles.put(role, new Match(boss, difficulty)) != null) throw new IllegalArgumentException("Role " + role + " belongs to two bosses"); });
         }
+        var early = new HashSet<String>(); bosses.forEach(boss -> early.addAll(boss.phases()));
+        for (var role : early) if (roles.containsKey(role)) throw new IllegalArgumentException("Role " + role + " both ends a fight and is a phase");
+        phases = Set.copyOf(early);
         byId = Collections.unmodifiableMap(ids); byRole = Map.copyOf(roles); this.creditRange = creditRange;
     }
 
@@ -52,7 +57,7 @@ public final class BossCatalog {
                 roles.put(entry.getKey(), difficulty);
             }
             if (roles.isEmpty()) throw new IllegalArgumentException("Boss " + id + " needs at least one role");
-            bosses.add(new Boss(id, name, roles));
+            bosses.add(new Boss(id, name, roles, names(json, "Phases")));
         }
         return new BossCatalog(bosses, range);
     }
@@ -64,6 +69,13 @@ public final class BossCatalog {
         } catch (IOException e) { throw new UncheckedIOException(e); }
     }
 
+    static Set<String> names(JsonObject json, String key) {
+        var names = new LinkedHashSet<String>();
+        if (json.has(key)) for (var name : json.getAsJsonArray(key)) names.add(name.getAsString());
+        return names;
+    }
+
+    public boolean phase(String role) { return role != null && phases.contains(role); }
     public Optional<Match> match(String role) { return role == null ? Optional.empty() : Optional.ofNullable(byRole.get(role)); }
     public Optional<Boss> boss(String id) { return Optional.ofNullable(byId.get(id)); }
     public Collection<Boss> bosses() { return byId.values(); }

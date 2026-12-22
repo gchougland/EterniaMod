@@ -54,6 +54,8 @@ final class PersonalMemorySystems {
 
     private static boolean award(NPCMemory memory,Map<String,MemoryService.Entry> recorded,Ref<EntityStore> playerRef,PlayerRef player,PlayerMemories carried,Ref<EntityStore> npcRef,CommandBuffer<EntityStore> buffer) {
         if(!carried.recordMemory(memory))return false;
+        var activities=com.hexvane.eterniamod.activities.ActivityBootstrap.active();
+        if(activities!=null)activities.discovered(player.getUuid(),memory.getId());
         var packets=player.getPacketHandler();
         NotificationUtil.sendNotification(packets,Message.translation("server.memories.general.collected").param("memoryTitle",Message.translation(memory.getTitle())),null,ICON);
         packets.writeNoCache(new UpdateMemoriesCount(carried.getRecordedMemories().size()));

@@ -33,8 +33,10 @@ public final class EterniaHarvestCrop extends HarvestCropInteraction {
         // Native success covers both crops removed at harvest and plants that reset to regrow.
         if(!FarmingUtil.harvest(world.getChunkStore().getStore(),entities,harvester,position)) return false;
         var bootstrap=ActivityBootstrap.active();
-        if(bootstrap!=null && block!=null && actor!=null)
-            bootstrap.harvested(world,actor,position,block.getId(),java.util.UUID.randomUUID().toString());
+        if(bootstrap==null || block==null || actor==null) return true;
+        // The trap grows its catch like a crop, and only a full trap has anything to harvest.
+        if(ActivityXp.isFishTrap(block.getId())) bootstrap.emptiedFishTrap(world,position,actor);
+        else bootstrap.harvested(world,actor,position,block.getId(),java.util.UUID.randomUUID().toString());
         return true;
     }
 }

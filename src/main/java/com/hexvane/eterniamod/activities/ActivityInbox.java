@@ -20,10 +20,12 @@ final class ActivityInbox<T> {
         this.writer = writer;
     }
 
-    synchronized void offer(T event) {
-        if (!accepting) return;
-        if (pending.size() == capacity) { overflow++; return; }
+    /** False when the event was not taken: the queue is full or closed. Never waits. */
+    synchronized boolean offer(T event) {
+        if (!accepting) return false;
+        if (pending.size() == capacity) { overflow++; return false; }
         pending.addLast(event);
+        return true;
     }
 
     synchronized void stopAccepting() { accepting = false; }

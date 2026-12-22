@@ -1,0 +1,20 @@
+{
+  "$Comment": "Elites for the season pass. The game marks none, so these are the single foes with about twice the health of a strong ordinary enemy (224 or more), plus the leaders a faction guards. Roles are the NPC roles whose death ends the fight. Phases are earlier stages of the same fight, which never count. Bosses belong in bosses.json.",
+  "Elites": [
+    { "Id": "skeleton_elite", "Name": "Elite Skeleton", "Roles": ["Skeleton_Elite_Phase_2"], "Phases": ["Skeleton_Elite"] },
+    { "Id": "goblin_glutton", "Name": "Goblin Glutton", "Roles": ["Goblin_Glutton", "Dungeon_Goblin_Glutton"] },
+    { "Id": "goblin_duke", "Name": "Goblin Duke", "Roles": ["Goblin_Duke_Phase_3_Fast", "Goblin_Duke_Phase_3_Slow"], "Phases": ["Goblin_Duke", "Goblin_Duke_Phase_2"] },
+    { "Id": "trork_chieftain", "Name": "Trork Chieftain", "Roles": ["Trork_Chieftain"] },
+    { "Id": "scarak_broodmother", "Name": "Scarak Broodmother", "Roles": ["Scarak_Broodmother", "Dungeon_Scarak_Broodmother_Young"] },
+    { "Id": "void_spawn", "Name": "Void Spawn", "Roles": ["Void_Spawn", "Void_Spawn_Entombed", "Void_Spawn_Entombed_Anomaly", "Void_Spawn_Surge"] },
+    { "Id": "cave_rex", "Name": "Cave Rex", "Roles": ["Rex_Cave"] },
+    { "Id": "shadow_knight", "Name": "Shadow Knight", "Roles": ["Shadow_Knight"] },
+    { "Id": "aberrant_zombie", "Name": "Aberrant Zombie", "Roles": ["Zombie_Aberrant", "Zombie_Aberrant_Big"] },
+    { "Id": "werewolf", "Name": "Werewolf", "Roles": ["Werewolf"] },
+    { "Id": "yeti", "Name": "Yeti", "Roles": ["Yeti"] },
+    { "Id": "hedera", "Name": "Hedera", "Roles": ["Hedera"] },
+    { "Id": "burnt_praetorian", "Name": "Burnt Praetorian", "Roles": ["Skeleton_Burnt_Praetorian", "Skeleton_Burnt_Praetorian_Patrol", "Skeleton_Burnt_Praetorian_Wander"] },
+    { "Id": "greater_golem", "Name": "Greater Golem", "Roles": ["Golem_Crystal_Flame", "Golem_Crystal_Frost", "Golem_Firesteel"] },
+    { "Id": "thunder_spirit", "Name": "Thunder Spirit", "Roles": ["Spirit_Thunder"] }
+  ]
+}
