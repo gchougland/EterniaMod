@@ -200,7 +200,10 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             && !(searchable && !collectionSearch.isEmpty()) && end > start) {
             footer = (footer.isEmpty() ? "" : footer + "  ") + "Showing " + (start + 1) + " to " + end + " of " + rows.size();
         }
-        commands.set("#Status.TextSpans", Message.raw(footer));
+        // An open pass fills the page, so a message takes the line under the title instead of squeezing the panels.
+        boolean messageAbove = pending == null && view.season != null && view.season.focus() != null;
+        if (messageAbove && !footer.isEmpty()) commands.set("#Description.TextSpans", Message.raw(footer));
+        commands.set("#Status.TextSpans", Message.raw(messageAbove ? "" : footer));
         int offset = 0;
         if (pending == null && mode.equals("commands") && section == Section.COLLECTION) { commandGroups(commands, events); offset = 1; }
         for (int i = start; i < end; i++) {
@@ -297,7 +300,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             commands.set(buttonIds[i] + ".Disabled", busy || buttons[i].route.isEmpty());
             if (shown && !buttons[i].route.isEmpty()) bind(events, buttonIds[i], buttons[i].route);
         }
-        if(section==Section.SEASON)commands.set("#Status.Visible",!status.isEmpty());
+        if(section==Section.SEASON)commands.set("#Status.Visible",!messageAbove&&!status.isEmpty());
         if(section==Section.SEASON)commands.set("#Actions.Visible",Arrays.stream(buttons).anyMatch(button->!button.label.isEmpty()&&(button.route.isEmpty()||allowed(button.route))));
         if (initialLoad) { initialLoad = false; store.getExternalData().getWorld().execute(()->{if(!isDismissed()&&ref.isValid())refresh(ref, store, "");}); }
     }
@@ -962,7 +965,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 if (route.startsWith("reward:")) {
                     String[] reward = route.substring(7).split(":");
                     services.seasons().claimReward(actor, input.focus, SeasonService.Track.valueOf(reward[0]), Integer.parseInt(reward[1]), Integer.parseInt(reward[2]));
-                    return "Reward added to your account collection.";
+                    return "Reward claimed. It is yours to keep.";
                 }
                 throw new IllegalArgumentException("This action is no longer available. Refresh this section.");
             }
