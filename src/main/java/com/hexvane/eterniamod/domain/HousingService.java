@@ -392,6 +392,15 @@ public final class HousingService extends DomainSupport {
     }
     public Slot beginRestore(UUID propertyId,UUID operationId) { return store.transaction(tx->{var r=matching(tx,propertyId,operationId);
         require(r.value("state").equals("PACKED"),INVALID_STATE,"Property is not packed");return slot(save(tx,r,"state",State.RESTORING));}); }
+    /** A set down that did not finish, once none of it is left in the world: the plot is packed again, ready to place. */
+    public Slot returnRestoreToPacked(UUID propertyId,UUID operationId) {
+        return store.transaction(tx->{var r=matching(tx,propertyId,operationId);if(r.value("state").equals("PACKED"))return slot(r);
+            require(r.value("state").equals("RESTORING"),INVALID_STATE,"Property is not being set down");
+            var op=row(tx,"operation",operationId.toString());
+            if(!op.value("state").equals("PACKED"))journal.advanceIn(tx,operationId,op.revision(),JournalService.State.PACKED);
+            return slot(save(tx,r,"state",State.PACKED));
+        });
+    }
     public Slot updateRestoreLocation(UUID propertyId,UUID operationId,ClaimLocation destination) {
         Objects.requireNonNull(destination);return store.transaction(tx->{var r=matching(tx,propertyId,operationId);require(r.value("state").equals("RESTORING"),INVALID_STATE,"Restore must be started before destination reservation");
             return slot(tx.save(r.namespace(),r.key(),r.revision(),restoreLocationFields(tx,r,destination)));});

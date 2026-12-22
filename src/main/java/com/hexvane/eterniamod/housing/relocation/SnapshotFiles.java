@@ -105,6 +105,20 @@ public final class SnapshotFiles {
         if(!hash(bytes).equals(saved.sha256())) throw new IOException("Snapshot SHA-256 verification failed: "+saved.reference());
         return bytes;
     }
+    /** The latest published file named {@code prefix…suffix}, or null. */
+    Saved newest(String prefix, String suffix) throws IOException {
+        if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) return null;
+        Path latest = null;
+        try (var files = Files.newDirectoryStream(root, path -> {
+            String name = path.getFileName().toString();
+            return name.startsWith(prefix) && name.endsWith(suffix);
+        })) {
+            for (Path path : files)
+                if (latest == null || Files.getLastModifiedTime(path).compareTo(Files.getLastModifiedTime(latest)) > 0) latest = path;
+        }
+        return latest == null ? null : existing(latest.getFileName().toString());
+    }
+    Saved existing(String reference) throws IOException { return new Saved(reference, hash(Files.readAllBytes(resolve(reference)))); }
     public Path resolve(String reference) throws IOException {
         Path result=root.resolve(reference).normalize();
         if(!result.getParent().equals(root)||Files.isSymbolicLink(result)||Files.isSymbolicLink(root)) throw new IOException("Snapshot path escapes its directory");

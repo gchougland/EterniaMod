@@ -184,7 +184,7 @@ public final class InfrastructureSetup {
         else claims.put(plot.getPlotId(),new HousingRules.Anchor(plot.getPlotId(),NativeHousingChecks.rect(plot.getFootprint()),plot.getGuildOwnerUuid()!=null?HousingRules.Scope.GUILD_ROOT:plot.getAttachedGuildUuid()!=null?HousingRules.Scope.GUILD_MEMBER:HousingRules.Scope.PUBLIC,plot.getGuildOwnerUuid()!=null?plot.getGuildOwnerUuid():plot.getAttachedGuildUuid(),plot.hasBuilding()));
         for(var property:plugin.getServices().housing().reservedPropertiesNow(world.getName())) {
             var slot=property.slot();var location=property.location();
-            if(slot.state()!=HousingService.State.ACTIVE)throw input("A housing operation is unfinished in this world. Recover it before changing infrastructure.");
+            if(slot.state()!=HousingService.State.ACTIVE)throw input(unfinished(plugin,world.getName(),property));
             if(location.cells()!=null){
                 var hex=hexClaims.get(slot.propertyId());if(hex!=null&&!hex.cells().equals(location.cells()))throw input("A plot's saved hexagons differ from its world projection. Recover it first.");
                 hexClaims.putIfAbsent(slot.propertyId(),new InfrastructureRules.HexClaim(slot.propertyId(),"",location.cells(),slot.owner().kind()==Owner.Kind.GUILD?HousingRules.Scope.GUILD_ROOT:location.guildId()!=null?HousingRules.Scope.GUILD_MEMBER:HousingRules.Scope.PUBLIC,location.guildId()));
@@ -196,6 +196,14 @@ public final class InfrastructureSetup {
         }
         var named=hexClaims.values().stream().map(c->new InfrastructureRules.HexClaim(c.id(),plotLabel(plugin,c,owners.get(c.id())),c.cells(),c.scope(),c.guildId())).toList();
         return new ClaimSet(List.copyOf(claims.values()),named);
+    }
+    /** Which plot is in the way, and what clears it. */
+    private static String unfinished(EterniaModPlugin plugin,String world,HousingService.Property property){
+        var slot=property.slot();var location=property.location();
+        String name=slot.owner().kind()==Owner.Kind.PLAYER?plugin.getServices().accounts().displayNameNow(slot.owner().id()).orElse("A player"):"A guild";
+        String where=name+"'s plot near X "+location.minX()+", Z "+location.minZ();
+        String doing=switch(slot.state()){case RESTORING->"placed";case MOVING->"packed";default->"claimed";};
+        return where+" is not finished being "+doing+". Type /e admin packplots "+world+" confirm to clear it, then retry.";
     }
     /** "Mira's plot at hexagon 3:1" or "the guild estate at hexagon 0:4": what an administrator needs to find it. */
     private static String plotLabel(EterniaModPlugin plugin,InfrastructureRules.HexClaim claim,Owner owner){

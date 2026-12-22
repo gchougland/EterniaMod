@@ -45,23 +45,55 @@ public final class NativeRelocationCoordinator {
         try{snapshots().files().read(new SnapshotFiles.Saved(op.snapshotRef(),op.snapshotHash()));return new RecoveryInspection(op.id(),op.kind(),op.state().name(),op.owner().key(),op.snapshotRef(),true,"");}
         catch(Exception failure){return new RecoveryInspection(op.id(),op.kind(),op.state().name(),op.owner().key(),op.snapshotRef(),false,failure.getMessage());}
     }
-    /** Explicit admin recovery of an interrupted source pack. Restores verified source custody before releasing its move credit. */
+    /**
+     * Storage worker. Ends a pack that stopped partway: the plot stands where it was, active, with its move credit back.
+     * A pack still running is left alone, and so is one whose land no longer matches. False when there was nothing to end.
+     */
+    public boolean endStoppedPack(World world, UUID propertyId) {
+        var services = plugin.getServices();
+        var property = services.housing().property(propertyId).orElseThrow();
+        var slot = property.slot();
+        if (slot.state() != HousingService.State.MOVING || property.location() == null
+            || !world.getName().equals(property.location().worldId()) || packing.contains(propertyId)) return false;
+        // No saved copy yet means the pack never reached the world.
+        if (services.journal().find(slot.operationId()).orElseThrow().state() == JournalService.State.PREPARED)
+            services.housing().cancelRelocationBeforeMutation(propertyId, slot.operationId());
+        else recoverPackToSource(world, slot.owner(), slot.operationId());
+        plugin.getLogger().atInfo().log("Plot %s in %s did not finish being packed. It stands where it was again.", propertyId, world.getName());
+        return true;
+    }
+
+    /** The ground height a plot was claimed at, from the ground saved with its claim. Storage worker. */
+    public int claimedGround(UUID propertyId) throws IOException {
+        var saved = loadPointer(snapshots(), snapshots().files().resolve("baseline-" + propertyId + ".pointer"));
+        return saved.bounds().minY() + BELOW_GROUND;
+    }
+
+    /** Explicit admin recovery of an interrupted source pack. Restores verified source custody before releasing its move credit. Storage worker. */
     public void recoverPackToSource(World world,Owner owner,UUID operation) {
+        if(world.isInThread())throw new IllegalStateException("Recovering a plot needs a storage worker");
         var services=plugin.getServices();var slot=services.housing().byOperationNow(owner,operation).orElseThrow();var op=services.journal().find(operation).orElseThrow();
         if(slot.state()!=HousingService.State.MOVING||!slot.operationId().equals(operation)||!Set.of("MOVE","FORCED_RETURN").contains(op.kind()))throw new IllegalStateException("Only an interrupted source pack can use this recovery");
         try {
             var store=snapshots();var manifest=BsonDocument.parse(new String(store.files().read(new SnapshotFiles.Saved(op.snapshotRef(),op.snapshotHash())),StandardCharsets.UTF_8));
             var plot=JSON.fromJson(manifest.getDocument("plot").toJson(),HubPlotRecord.class);if(!plot.getWorldName().equals(world.getName()))throw new IllegalStateException("Recovery needs the original world");
             var original=store.load(parseReference(manifest.getString("original").getValue()));
-            var baseline=store.load(parseReference(manifest.getString("baseline").getValue()));
             var instances=services.provenance().instances(slot.propertyId());Set<UUID> known=new HashSet<>();instances.forEach(i->known.add(i.id()));
             if(!Objects.equals(original.cells(),plot.getCells()))throw new IllegalStateException("Packed snapshot does not match the plot's hexagons");
-            var current=store.capture(world,original.bounds(),original.mask(),known,true,true);
-            // Only the two documented write states may be overwritten; unexpected edits retain the lock for review.
-            var sourceCells=index(original.document().getArray("blocks"));var baselineCells=index(baseline.document().getArray("blocks"));
-            var sourceFluids=index(original.document().getArray("fluids",new BsonArray()));var baselineFluids=index(baseline.document().getArray("fluids",new BsonArray()));var actualFluids=index(current.getArray("fluids",new BsonArray()));
-            removeEntities(world,original.bounds(),original.mask(),known);store.apply(world,original,original.bounds().origin());store.verify(world,original,original.bounds().origin(),known,true);NativePlacementTransactions.flush(world,original.bounds());
-            var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);manager.updatePlot(plot);manager.saveIfDirty();
+            var b=original.bounds();var area=new PlotRect(b.minX(),b.minZ(),b.maxX()-b.minX(),b.maxZ()-b.minZ());
+            var lease=holdPlotChunks(world,area,b);
+            try {
+                loadPlotSections(world,area,b);
+                clearOfPlayers(world,b,original.mask());
+                com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, ()->{
+                    // Refuses while a player or somebody else's belongings are on the land. Safe to repeat: it always writes the saved plot.
+                    store.capture(world,b,original.mask(),known,true,true);
+                    removeEntities(world,b,original.mask(),known);store.apply(world,original,b.origin());store.verify(world,original,b.origin(),known,true);
+                    return null;
+                });
+                NativePlacementTransactions.flush(world,b);
+            } finally { lease.release(); }
+            PropWork.world(world,()->{var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);if(manager.getPlot(plot.getPlotId())==null)manager.addPlot(plot);else manager.updatePlot(plot);return manager.saveAsync();}).join();
             Set<UUID> originallyPlaced=new HashSet<>();for(var value:manifest.getArray("instances"))originallyPlaced.add(UUID.fromString(value.asString().getValue()));for(var value:manifest.getArray("guildReturns"))originallyPlaced.add(UUID.fromString(value.asDocument().getString("instance").getValue()));
             for(var item:instances)if(originallyPlaced.contains(item.id())&&item.state().equals("PACKED"))services.provenance().acknowledgeRestored(item.id(),item.revision(),slot.propertyId());
             op=services.journal().find(operation).orElseThrow();
@@ -414,7 +446,14 @@ public final class NativeRelocationCoordinator {
         return occupied;
     }
 
+    /** Plots being packed by this server right now. A pack that is not listed here has stopped. */
+    private final Set<UUID> packing = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private UUID packTimed(World world,UUID propertyId,UUID operation,boolean forced,NativeSnapshotStore.Snapshot preparedGround,UUID actor,Runnable checkEligibility) {
+        boolean mine = packing.add(propertyId);
+        try { return packPlot(world,propertyId,operation,forced,preparedGround,actor,checkEligibility); }
+        finally { if (mine) packing.remove(propertyId); }
+    }
+    private UUID packPlot(World world,UUID propertyId,UUID operation,boolean forced,NativeSnapshotStore.Snapshot preparedGround,UUID actor,Runnable checkEligibility) {
         groundReady(propertyId).join();
         var services=plugin.getServices();var slot=services.housing().slot(propertyId).orElseThrow();Owner owner=slot.owner();
         if(slot.state()==HousingService.State.PACKED&&slot.operationId().equals(operation))return operation;
@@ -446,10 +485,7 @@ public final class NativeRelocationCoordinator {
             if(plot.hasBuilding()&&instances.stream().noneMatch(i->"HOUSE".equals(i.nativeData().get("kind")))||plot.getProps().stream().anyMatch(p->!known.contains(p.getInstanceId())))throw new IllegalStateException("Legacy object lacks proven ownership; migration required");
             var area = new PlotRect(b.minX(),b.minZ(),b.maxX()-b.minX(),b.maxZ()-b.minZ());
             if (lease != null) {
-                var last = new Vector3i(b.maxX()-1,b.maxY()-1,b.maxZ()-1);
-                CompletableFuture.supplyAsync(() -> Prefetch.forArea(world,b.origin(),last,lease,Prefetch.Budget.DEFAULT),world)
-                    .thenCompose(loaded -> loaded).join();
-                loadPlotSections(world, area, b);
+                holdLand(world, area, b, lease);
             }
             var read = worldThreadCaller ? store.readPackedProperty(world,b,mask,known)
                 : com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, () -> store.readPackedProperty(world,b,mask,known));
@@ -610,7 +646,7 @@ public final class NativeRelocationCoordinator {
         var services=plugin.getServices();var slot=services.housing().byOperationNow(owner,operation).orElseThrow();
         if(slot.state()!=HousingService.State.PACKED||!slot.operationId().equals(operation))throw new IllegalStateException("No matching packed plot");
         if(owner.kind()==Owner.Kind.PLAYER&&!owner.id().equals(actor)||owner.kind()==Owner.Kind.GUILD&&!services.guilds().canNow(actor,owner.id(),"housing.claim"))throw new IllegalStateException("Owner permission required");
-        var store=snapshots();boolean started=false;PrefetchLease lease=null;
+        var store=snapshots();boolean started=false,mine=false;PrefetchLease lease=null;
         try {
             var op=services.journal().find(operation).orElseThrow();
             var manifest=BsonDocument.parse(new String(store.files().read(new SnapshotFiles.Saved(op.snapshotRef(),op.snapshotHash())),StandardCharsets.UTF_8));
@@ -679,6 +715,8 @@ public final class NativeRelocationCoordinator {
             String attempt=operation+"-"+UUID.randomUUID();
             try(var groundFile=store.files().stage(attempt+"-destination-baseline.json",baselineImage.bytes());
                 var afterFile=store.files().stage(attempt+"-destination.json",afterImage.bytes())) {
+                if(!placing.add(operation))throw new IllegalStateException("Your packed plot changed. Type /e myplots to check it.");
+                mine=true;
                 newBaseline=new NativeSnapshotStore.Snapshot(groundFile.publishForAttempt(),movedBounds,baselineImage.document());
                 after=new NativeSnapshotStore.Snapshot(afterFile.publishForAttempt(),movedBounds,afterImage.document());
                 services.batch(()->{
@@ -739,7 +777,7 @@ public final class NativeRelocationCoordinator {
                 services.housing().activate(slot.propertyId(),operation);
                 return null;
             });
-        }catch(Throwable failure){if(started)NativePlacementTransactions.lock(plugin,operation);throw new IllegalStateException(started?"Restore locked for recovery; destination snapshot retained":"Packed plot remains safe: "+failure.getMessage(),failure);}finally{if(lease!=null)lease.release();}
+        }catch(Throwable failure){if(started)NativePlacementTransactions.lock(plugin,operation);throw new IllegalStateException(started?"Restore locked for recovery; destination snapshot retained":"Packed plot remains safe: "+failure.getMessage(),failure);}finally{if(mine)placing.remove(operation);if(lease!=null)lease.release();}
     }
     /** The cells of the owner's packed hex plot, or empty when nothing hex is packed. Domain read, any thread. */
     public Optional<PlotCells> packedCells(Owner owner){
@@ -854,6 +892,7 @@ public final class NativeRelocationCoordinator {
 
     /** Terraform worker. The world supplies detached ground and its protected columns before the worker encodes either image. */
     public PreparedRestore prepareRestore(UUID operation, World world, PlotCells destination, int groundY) {
+        PrefetchLease lease = null;
         try {
             var images = readPackedImages(operation);
             var oldPlot = JSON.fromJson(images.manifest().getDocument("plot").toJson(), HubPlotRecord.class);
@@ -865,7 +904,7 @@ public final class NativeRelocationCoordinator {
             var mask = ColumnMask.of(destination);
             HexRelocation.requireInside(edits, mask, bounds.minX(), bounds.minZ());
             var store = snapshots();
-            loadPlotSections(world, destination.bounds(), bounds);
+            lease = holdPlotChunks(world, destination.bounds(), bounds);
             clearOfPlayers(world, bounds, mask);
             var read = com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, () -> {
                 var ground = store.readGround(world, bounds, mask, true);
@@ -875,6 +914,8 @@ public final class NativeRelocationCoordinator {
             return stageRestore(world, images, destination, layout, dy, bounds, read, edits, oldPlot.getPlotId(), null);
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
+        } finally {
+            if (lease != null) lease.release();
         }
     }
 
@@ -925,6 +966,7 @@ public final class NativeRelocationCoordinator {
                 } catch (java.util.concurrent.CompletionException failure) {
                     if (!(failure.getCause() instanceof GroundChanged change)) throw failure;
                     if (attempt >= 3) throw change;
+                    holdLand(world, ready.cells().bounds(), change.bounds, lease);
                     current = stageRestore(world, ready.images(), ready.cells(), change.layout, change.dy, change.bounds,
                         change.ground, change.edits, change.plot, ready);
                     ready.close();
@@ -992,12 +1034,39 @@ public final class NativeRelocationCoordinator {
         if(world.isInThread())throw new IllegalStateException("Preparing plot chunks needs a worker");
         var lease=new PrefetchLease(world.getChunkStore());
         try {
-            var end=new Vector3i(bounds.maxX()-1,bounds.maxY()-1,bounds.maxZ()-1);
-            CompletableFuture.supplyAsync(()->Prefetch.forArea(world,bounds.origin(),end,lease,Prefetch.Budget.DEFAULT),world)
-                .thenCompose(loaded->loaded).join();
-            loadPlotSections(world,area,bounds);
+            holdLand(world,area,bounds,lease);
             return lease;
         } catch(RuntimeException failure) {lease.release();throw failure;}
+    }
+
+    /**
+     * Worker. Loads the land and keeps all of it in memory until the lease is released. The engine's prefetch holds
+     * only the columns in a world of normal height, and their sections unload on their own a few seconds after the
+     * last player leaves, so the sections are held here.
+     */
+    private static void holdLand(World world, PlotRect area, NativeSnapshotStore.Bounds bounds, PrefetchLease lease) {
+        var end = new Vector3i(bounds.maxX()-1,bounds.maxY()-1,bounds.maxZ()-1);
+        CompletableFuture.supplyAsync(() -> Prefetch.forArea(world,bounds.origin(),end,lease,Prefetch.Budget.DEFAULT),world)
+            .thenCompose(loaded -> loaded).join();
+        // A section whose time is nearly up counts as loaded and can still go a tick later, so load until all are held.
+        for (int attempt = 1; ; attempt++) {
+            loadPlotSections(world, area, bounds);
+            if (PropWork.world(world, () -> holdSections(world, area, bounds, lease))) return;
+            if (attempt >= 8) throw new IllegalStateException("Every affected vertical section must be loaded");
+        }
+    }
+
+    /** World thread. Holds every section of the land; false when one is not in memory. A section held twice is released twice. */
+    private static boolean holdSections(World world, PlotRect area, NativeSnapshotStore.Bounds bounds, PrefetchLease lease) {
+        boolean all = true;
+        for (int x = Math.floorDiv(area.x(), ChunkUtil.SIZE); x <= Math.floorDiv(area.endX()-1, ChunkUtil.SIZE); x++)
+            for (int z = Math.floorDiv(area.z(), ChunkUtil.SIZE); z <= Math.floorDiv(area.endZ()-1, ChunkUtil.SIZE); z++)
+                for (int y = Math.floorDiv(bounds.minY(), ChunkUtil.SIZE); y <= Math.floorDiv(bounds.maxY()-1, ChunkUtil.SIZE); y++) {
+                    var section = world.getChunkStore().getChunkSectionReference(x, y, z);
+                    if (section == null || !section.isValid()) all = false;
+                    else lease.holdSection(section);
+                }
+        return all;
     }
 
     private static void loadPlotSections(World world, PlotRect area, NativeSnapshotStore.Bounds bounds) {
@@ -1050,6 +1119,10 @@ public final class NativeRelocationCoordinator {
     public void restoreCells(World world,UUID actor,Owner owner,UUID operation,PlotCells destination,int groundY,HousingRules.Scope scope) {
         applyRestoreCells(world,actor,owner,operation,destination,groundY,scope,null,null).get().run();
     }
+
+    /** Pack operations being set down by this server right now. A set down that is not listed here has stopped. */
+    private final Set<UUID> placing = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Object returning = new Object();
 
     /** World preflight. The worker then reserves storage and dispatches world writes, before running the final save. */
     public Supplier<Runnable> applyRestoreCells(World world, UUID actor, Owner owner, UUID operation, PlotCells destination,
@@ -1143,7 +1216,9 @@ public final class NativeRelocationCoordinator {
             var location = HousingService.ClaimLocation.ofCells(world.getName(),destination,guild==null?HousingService.ClaimScope.PUBLIC:HousingService.ClaimScope.GUILD,guild,oldPlot.hasBuilding());
             return () -> {
                 if (prepared != null && world.isInThread()) throw new IllegalStateException("Restore reservation requires a worker");
-                var op = services.batch(() -> {
+                if (!placing.add(operation)) throw new IllegalStateException("Your packed plot changed. Type /e myplots to check it.");
+                JournalService.Operation op;
+                try { op = services.batch(() -> {
                     var journal = services.journal().find(operation).orElseThrow();
                     if (journal.state()!=JournalService.State.PACKED || !owner.equals(journal.owner())
                         || !images.manifestFile().equals(new SnapshotFiles.Saved(journal.snapshotRef(),journal.snapshotHash())))
@@ -1155,8 +1230,10 @@ public final class NativeRelocationCoordinator {
                     // once all checks and writes have succeeded, before the database attempts commit.
                     if (prepared != null) prepared.retainPublishedFiles();
                     return journal;
-                });
+                }); }
+                catch (RuntimeException | Error failure) { placing.remove(operation); throw failure; }
                 Runnable compare;
+                var wrote = new java.util.concurrent.atomic.AtomicBoolean();
                 try {
                     compare = PropWork.world(world, () -> {
                         if (prepared != null) {
@@ -1175,15 +1252,23 @@ public final class NativeRelocationCoordinator {
                                 || !HexRelocation.check(unreserved,HexClaimCheck.kind(scope),packed,destination.cells(),anchors(live,actor,scope)).valid()
                                 || !store.readGround(world,movedBounds,mask,true).sameGround(currentGround))
                                 throw new IllegalStateException("The destination changed before your plot could be set down.");
+                            wrote.set(true);
                             store.apply(world, after, target, prepared.writes());
                         } else {
+                            wrote.set(true);
                             store.applyRestore(world, after, target, movedPersonal);
                         }
                         return store.verifyMove(world,after,target,ids);
                     });
-                } catch (RuntimeException failure) {
-                    NativePlacementTransactions.lock(plugin,operation);
-                    throw new IllegalStateException("Restore locked for recovery; destination snapshot retained",failure);
+                } catch (RuntimeException | Error failure) {
+                    if (!wrote.get()) {
+                        // Nothing touched the world yet, so the plot simply stays packed.
+                        try { services.housing().returnRestoreToPacked(slot.propertyId(),operation); }
+                        finally { placing.remove(operation); }
+                        var reason = failure instanceof java.util.concurrent.CompletionException && failure.getCause()!=null ? failure.getCause() : failure;
+                        throw new IllegalStateException(reason.getMessage(),failure);
+                    }
+                    throw restoreStopped(world,slot.propertyId(),operation,failure);
                 }
                 return () -> {
                     try {
@@ -1202,9 +1287,9 @@ public final class NativeRelocationCoordinator {
                             services.housing().activate(slot.propertyId(),operation);
                             return null;
                         });
-                    } catch (Exception failure) {
-                        NativePlacementTransactions.lock(plugin,operation);
-                        throw new IllegalStateException("Restore locked for recovery; destination snapshot retained",failure);
+                        placing.remove(operation);
+                    } catch (Exception | Error failure) {
+                        throw restoreStopped(world,slot.propertyId(),operation,failure);
                     }
                 };
             };
@@ -1214,6 +1299,83 @@ public final class NativeRelocationCoordinator {
             throw new IllegalStateException("Packed plot remains safe: "+failure.getMessage(),failure);
         }
     }
+    /** Locks a set down that stopped partway, then puts it straight back to packed when this thread may wait for that. */
+    private IllegalStateException restoreStopped(World world, UUID propertyId, UUID operation, Throwable failure) {
+        try { NativePlacementTransactions.lock(plugin,operation); }
+        finally { placing.remove(operation); }
+        if (!world.isInThread()) try {
+            if (returnToPacked(world,propertyId)) return new IllegalStateException("The plot is packed again after its set down stopped",failure);
+        } catch (Exception stillStuck) {
+            plugin.getLogger().atWarning().withCause(stillStuck).log("Plot %s could not be put back to packed yet",propertyId);
+        }
+        return new IllegalStateException("Restore locked for recovery; destination snapshot retained",failure);
+    }
+
+    /**
+     * Storage worker. Ends a set down that stopped partway: takes back whatever part of the plot reached the world and
+     * leaves the plot packed, with everything in it, so its owner can place it again. The packed copy is never touched
+     * until a set down completes, so nothing is lost. A set down still running is left alone. False when there was
+     * nothing to end.
+     */
+    public boolean returnToPacked(World world, UUID propertyId) throws IOException {
+        if (world.isInThread()) throw new IllegalStateException("Ending a set down needs a storage worker");
+        synchronized (returning) { return endSetDown(world, propertyId); }
+    }
+
+    private boolean endSetDown(World world, UUID propertyId) throws IOException {
+        var services = plugin.getServices();
+        var property = services.housing().property(propertyId).orElseThrow();
+        var slot = property.slot();
+        if (slot.state() != HousingService.State.RESTORING || property.location() == null || !world.getName().equals(property.location().worldId())) return false;
+        UUID operation = slot.operationId();
+        if (placing.contains(operation)) return false;
+        var store = snapshots();
+        var ids = packedInstanceIds(readPackedImages(operation).manifest());
+        var items = services.provenance().findAll(ids);
+        if (items.size() != ids.size() || items.stream().anyMatch(item -> !"PACKED".equals(item.state())))
+            throw new IllegalStateException("Some of its belongings are no longer packed");
+        // Both pictures of the destination are kept from before the set down could start. Without them it never did.
+        var before = store.files().newest(operation.toString(), "-destination-baseline.json");
+        if (before != null) {
+            var ground = store.load(before);
+            var placed = store.load(store.files().existing(before.reference().replace("-destination-baseline.json", "-destination.json")));
+            var b = ground.bounds();
+            var mask = ground.mask();
+            var area = new PlotRect(b.minX(),b.minZ(),b.maxX()-b.minX(),b.maxZ()-b.minZ());
+            var lease = holdPlotChunks(world, area, b);
+            try {
+                loadPlotSections(world, area, b);
+                var now = index(com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, 
+                    () -> store.readGround(world, b, mask)).get().getArray("blocks"));
+                // Only blocks the set down itself wrote go back; anything built there since is left alone.
+                var ours = difference(placed.document(), ground.document());
+                var written = new BsonArray();
+                for (var value : ours.getArray("blocks")) {
+                    var there = now.get(key(value.asDocument()));
+                    if (there instanceof BsonDocument live && Objects.equals(live.get("name"), value.asDocument().get("name"))
+                        && Objects.equals(live.get("rotation"), value.asDocument().get("rotation"))) written.add(value);
+                }
+                ours.put("blocks", written);
+                ours.put("fluids", new BsonArray());
+                var writes = NativeSnapshotStore.restoreBlocks(ground.document(), ours);
+                com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, () -> {
+                    removeEntities(world, b, mask, ids);
+                    if (!written.isEmpty()) store.apply(world, ground, b.origin(), writes);
+                    return null;
+                });
+                NativePlacementTransactions.flush(world, b);
+            } finally { lease.release(); }
+        }
+        PropWork.world(world, () -> {
+            var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+            if (manager.getPlot(propertyId) != null) manager.removePlot(propertyId);
+            return manager.saveAsync();
+        }).join();
+        services.housing().returnRestoreToPacked(propertyId, operation);
+        plugin.getLogger().atInfo().log("Plot %s in %s did not finish being set down. It is packed again.", propertyId, world.getName());
+        return true;
+    }
+
     private static boolean overlaps(NativeSnapshotStore.Bounds a,NativeSnapshotStore.Bounds b){return a.minX()<b.maxX()&&b.minX()<a.maxX()&&a.minY()<b.maxY()&&b.minY()<a.maxY()&&a.minZ()<b.maxZ()&&b.minZ()<a.maxZ();}
     /** Retain metadata and field order without copying large tables that the caller replaces. */
     private static BsonDocument copyWithoutCells(BsonDocument source) {

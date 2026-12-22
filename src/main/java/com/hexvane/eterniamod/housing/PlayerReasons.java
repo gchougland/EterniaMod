@@ -40,6 +40,7 @@ public final class PlayerReasons {
         Map.entry("Overlapping player/guild objects", "A decoration here belongs to someone else. Ask them to pick it up, then try again."),
         Map.entry("Property is locked by another operation", BUSY),
         Map.entry("Unfinished native operation", BUSY),
+        Map.entry("The plot is packed again after", "It stopped partway and is packed again. Nothing was lost. Try placing it again."),
         Map.entry("Restore locked for recovery", BUSY),
         Map.entry("Move locked for recovery", BUSY),
         Map.entry("Recovery retained its lock", BUSY),

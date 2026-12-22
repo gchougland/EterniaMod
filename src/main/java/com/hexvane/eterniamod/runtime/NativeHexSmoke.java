@@ -254,6 +254,10 @@ final class NativeHexSmoke {
             restoreBesideOwnHome(plugin, world, move);
             return;
         }
+        if ("stuck-plots".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            stuckPlots(plugin, world, lattice, move);
+            return;
+        }
         if ("pack-world".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
             var services = plugin.getServices();
             var owner = Owner.player(MIRA);
@@ -404,12 +408,35 @@ final class NativeHexSmoke {
                 throw new AssertionError("Late terrain edit was overwritten");
             } catch (IllegalStateException expected) {
                 var services = plugin.getServices();
-                if (services.housing().slot(move.plot()).orElseThrow().state()!=HousingService.State.RESTORING
-                    || services.journal().find(packedOperation).orElseThrow().state()!=com.hexvane.eterniamod.domain.JournalService.State.RECOVERY_REQUIRED
+                if (services.housing().slot(move.plot()).orElseThrow().state()!=HousingService.State.PACKED
+                    || services.journal().find(packedOperation).orElseThrow().state()!=com.hexvane.eterniamod.domain.JournalService.State.PACKED
                     || !"PACKED".equals(services.provenance().find(move.shelf()).orElseThrow().state())
                     || !PropWork.world(world, () -> brick.equals(ChunkSectionBlockUtil.blockType(world,marker))
                         && EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(move.plot())==null))
                     throw expected;
+            }
+            // A set down cut off by a crash or an older version: its land blocks setup changes until it is ended, without a restart.
+            var housing = plugin.getServices().housing();
+            housing.reserveRestore(move.plot(),packedOperation,MIRA,HousingService.ClaimLocation.ofCells(world.getName(),move.cells(),HousingService.ClaimScope.PUBLIC,null,false));
+            for (boolean marked : new boolean[]{false, true}) {
+                if (marked) {
+                    housing.reserveRestore(move.plot(),packedOperation,MIRA,HousingService.ClaimLocation.ofCells(world.getName(),move.cells(),HousingService.ClaimScope.PUBLIC,null,false));
+                    NativePlacementTransactions.lock(plugin,packedOperation);
+                }
+                String refusal = PropWork.world(world, () -> {
+                    try { com.hexvane.eterniamod.setup.InfrastructureSetup.claims(plugin,world); return ""; }
+                    catch (RuntimeException blocked) { return blocked.getMessage(); }
+                });
+                if (!refusal.contains("/e admin packplots " + world.getName() + " confirm")) throw new AssertionError("Setup did not say what clears the stuck plot: " + refusal);
+                if (plugin.getClaims().endStoppedSetDowns(world) != 1
+                    || housing.slot(move.plot()).orElseThrow().state() != HousingService.State.PACKED
+                    || plugin.getServices().journal().find(packedOperation).orElseThrow().state() != com.hexvane.eterniamod.domain.JournalService.State.PACKED)
+                    throw new AssertionError("The stuck plot was not packed again");
+                PropWork.world(world, () -> {
+                    com.hexvane.eterniamod.setup.InfrastructureSetup.claims(plugin,world);
+                    if (!brick.equals(ChunkSectionBlockUtil.blockType(world,marker))) throw new AssertionError("Something built on the land was removed");
+                    return null;
+                });
             }
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_RESTORE_LATE_EDIT_PASS");
             return;
@@ -428,14 +455,15 @@ final class NativeHexSmoke {
             var reserve = plugin.getRelocation().applyRestoreCells(world,MIRA,Owner.player(MIRA),packedOperation,move.cells(),0,HousingRules.Scope.PUBLIC,ready,null);
             if (!changeGround) return reserve;
             return () -> {
-                // Model a second account holding storage while a world callback is due.
+                // Model a second account holding storage while a world callback is due. It has its own thread: this one
+                // may belong to the shared pool, and joining would then run the holder here and wait for itself.
                 var holding = new CompletableFuture<Void>();
                 var release = new CompletableFuture<Void>();
                 var holder = CompletableFuture.runAsync(() -> plugin.getServices().store().transaction(tx -> {
                     holding.complete(null);
                     release.orTimeout(10,java.util.concurrent.TimeUnit.SECONDS).join();
                     return null;
-                }));
+                }), task -> Thread.ofPlatform().daemon().name("smoke-storage-holder").start(task));
                 holding.orTimeout(10,java.util.concurrent.TimeUnit.SECONDS).join();
                 var worker = Thread.currentThread();
                 var heartbeat = CompletableFuture.runAsync(() -> {
@@ -450,7 +478,7 @@ final class NativeHexSmoke {
                             if (!world.isInThread()) throw new AssertionError("World heartbeat ran elsewhere");
                         },world).orTimeout(4,java.util.concurrent.TimeUnit.SECONDS).join();
                     } finally { release.complete(null); }
-                });
+                }, task -> Thread.ofPlatform().daemon().name("smoke-heartbeat").start(task));
                 try { return reserve.get(); }
                 finally { release.complete(null); heartbeat.join(); holder.join(); }
             };
@@ -464,10 +492,21 @@ final class NativeHexSmoke {
             } catch (IllegalStateException expected) {
                 var services = plugin.getServices();
                 if (!(expected.getCause() instanceof java.io.IOException)
-                    || services.housing().slot(move.plot()).orElseThrow().state()!=HousingService.State.RESTORING
-                    || services.journal().find(packedOperation).orElseThrow().state()!=com.hexvane.eterniamod.domain.JournalService.State.RECOVERY_REQUIRED
-                    || !"PACKED".equals(services.provenance().find(move.shelf()).orElseThrow().state())) throw expected;
+                    || services.housing().slot(move.plot()).orElseThrow().state()!=HousingService.State.PACKED
+                    || services.journal().find(packedOperation).orElseThrow().state()!=com.hexvane.eterniamod.domain.JournalService.State.PACKED
+                    || !"PACKED".equals(services.provenance().find(move.shelf()).orElseThrow().state())
+                    || PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(move.plot())!=null)) throw expected;
             }
+            // The house went back into its packed copy: the ground is as it was, and the plot can be set down for real.
+            java.nio.file.Files.delete(files.resolve("baseline-"+move.plot()+".pointer.pending"));
+            var landing = prepared.bounds();
+            var ground = PropWork.world(world, () -> NativePlacementTransactions.snapshots(plugin).capture(world, landing, com.hexvane.eterniamod.housing.relocation.ColumnMask.of(move.cells()), java.util.Set.of(), false, false)).getArray("blocks").toString();
+            String original = prepared.captured().getArray("blocks").toString();
+            if (!ground.equals(original)) throw new AssertionError("Part of the house was left in the world");
+            var secondTry = plugin.getRelocation().prepareRestore(packedOperation, world, move.cells(), 0);
+            plugin.getRelocation().commitPrepared(world, secondTry, ready -> plugin.getRelocation().applyRestoreCells(world,MIRA,
+                Owner.player(MIRA),packedOperation,move.cells(),0,HousingRules.Scope.PUBLIC,ready,null)).run();
+            if (plugin.getServices().housing().slot(move.plot()).orElseThrow().state()!=HousingService.State.ACTIVE) throw new AssertionError("The plot could not be placed again");
             plugin.getLogger().atInfo().log("ETERNIA_NATIVE_RESTORE_SAVE_FAILURE_PASS");
             return;
         }
@@ -851,6 +890,133 @@ final class NativeHexSmoke {
             return paths.map(path -> path.getFileName().toString()).filter(name -> name.startsWith(operation.toString()))
                 .collect(java.util.stream.Collectors.toSet());
         }
+    }
+
+    /** Plots left partway by a crash, each cleared by the staff command alone, with nothing lost and no restart. */
+    private static void stuckPlots(EterniaModPlugin plugin, World world, com.hexvane.eterniamod.hexplots.HexLattice lattice, ReturnMove move) throws Exception {
+        var services = plugin.getServices();
+        var housing = services.housing();
+        var relocation = plugin.getRelocation();
+        var commands = com.hypixel.hytale.server.core.command.system.CommandManager.get();
+        String command = "e admin packplots " + WORLD + " confirm";
+        var home = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(move.plot()).snapshot());
+        var house = new Vector3i(home.getBuilding().getAnchorX(), home.getBuilding().getAnchorY(), home.getBuilding().getAnchorZ());
+        int blocks = PropWork.world(world, () -> houseBlocks(world, house));
+
+        // 0. Held land stays in memory with nobody near it, while land that was only loaded goes away.
+        var held = new com.hexvane.eterniamod.housing.PlotRect(6400, 6400, 64, 64);
+        var loose = new com.hexvane.eterniamod.housing.PlotRect(9600, 9600, 32, 32);
+        var lease = com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.holdPlotChunks(world, held,
+            new com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.Bounds(6400, 64, 6400, 6464, 192, 6464));
+        try {
+            CompletableFuture.supplyAsync(() -> com.hexvane.eterniamod.housing.NativeClaimCoordinator.loadSections(world, loose, 64, 192), world)
+                .thenCompose(loaded -> loaded).join();
+            long until = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(25);
+            while (PropWork.world(world, () -> ChunkSectionBlockUtil.sectionRefAt(world, 9610, 100, 9610) != null)) {
+                if (System.nanoTime() > until) throw new AssertionError("Loose land never unloaded, so this proves nothing");
+                Thread.sleep(250);
+            }
+            Thread.sleep(2000);
+            PropWork.world(world, () -> {
+                for (int x = 6400; x < 6464; x += 32) for (int z = 6400; z < 6464; z += 32) for (int y = 64; y < 192; y += 32)
+                    if (ChunkSectionBlockUtil.sectionRefAt(world, x, y, z) == null) throw new AssertionError("Held land unloaded at " + x + ", " + y + ", " + z);
+                return null;
+            });
+        } finally { lease.release(); }
+        plugin.getLogger().atInfo().log("ETERNIA_HELD_LAND_PASS");
+
+        // 1. A pack that stopped before anything was saved.
+        housing.beginRelocation(move.plot(), UUID.randomUUID(), true);
+        blocked(plugin, world);
+        commands.handleCommand(com.hypixel.hytale.server.core.console.ConsoleSender.INSTANCE, command).join();
+        packed(plugin, world, move.plot());
+        var saved = services.journal().find(housing.slot(move.plot()).orElseThrow().operationId()).orElseThrow();
+
+        // 2. Being placed, cut off after its land was reserved.
+        housing.reserveRestore(move.plot(), saved.id(), MIRA, HousingService.ClaimLocation.ofCells(WORLD, home.getCells(), HousingService.ClaimScope.PUBLIC, null, false));
+        blocked(plugin, world);
+        // Staff may already have turned housing off by editing the setup file and reloading it.
+        var infrastructure = plugin.getInfrastructure();
+        var before = infrastructure.world(WORLD).orElseThrow();
+        infrastructure.saveWorld(infrastructure.snapshot().revision(), WORLD, before.withRole("hub", true));
+        var file = plugin.getDataDirectory().resolve("housing-infrastructure.json");
+        var json = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file)).getAsJsonObject();
+        json.getAsJsonObject("worlds").getAsJsonObject(WORLD).addProperty("housingEnabled", false);
+        java.nio.file.Files.writeString(file, json.toString());
+        commands.handleCommand(com.hypixel.hytale.server.core.console.ConsoleSender.INSTANCE, "e admin reload-infrastructure").join();
+        if (infrastructure.isHousing(WORLD) || !infrastructure.world(WORLD).orElseThrow().role().equals("hub")
+            || housing.slot(move.plot()).orElseThrow().state() != HousingService.State.RESTORING) throw new AssertionError("The reload did not make the world a plain Hub");
+        commands.handleCommand(com.hypixel.hytale.server.core.console.ConsoleSender.INSTANCE, command).join();
+        packed(plugin, world, move.plot());
+        infrastructure.saveWorld(infrastructure.snapshot().revision(), WORLD, before);
+
+        // 3. A pack cut off while it was clearing the land: part of the house is already gone.
+        var ready = relocation.prepareRestore(saved.id(), world, home.getCells(), 0);
+        relocation.commitPrepared(world, ready, now -> {
+            var reserve = relocation.applyRestoreCells(world,MIRA,Owner.player(MIRA),saved.id(),home.getCells(),0,HousingRules.Scope.PUBLIC,now,null);
+            return () -> { reserve.get().run(); return null; };
+        });
+        if (PropWork.world(world, () -> houseBlocks(world, house)) != blocks) throw new AssertionError("The home was not placed whole after being stuck twice");
+        UUID half = UUID.randomUUID();
+        housing.beginRelocation(move.plot(), half, true);
+        services.journal().attachVerifiedSnapshot(half, services.journal().find(half).orElseThrow().revision(), saved.snapshotRef(), saved.snapshotHash());
+        NativePlacementTransactions.lock(plugin, half);
+        PropWork.world(world, () -> {
+            for (int x = -4; x <= 0; x++) for (int z = -4; z <= 4; z++) for (int y = 1; y <= 8; y++)
+                ChunkSectionBlockUtil.setBlock(world, house.x + x, house.y + y, house.z + z, BlockType.EMPTY, 0);
+            if (houseBlocks(world, house) >= blocks) throw new AssertionError("The test did not break the house");
+            return null;
+        });
+        blocked(plugin, world);
+        if (!plugin.getClaims().settle(world, housing.property(move.plot()).orElseThrow()) || PropWork.world(world, () -> houseBlocks(world, house)) != blocks)
+            throw new AssertionError("The half packed home did not come back whole");
+
+        // 4. A paid claim whose plot never reached the world.
+        services.guilds().create(MIRA, "Stuck Crew", "stuck-crew");
+        for (String name : List.of("StuckTesterOne", "StuckTesterTwo")) {
+            UUID member = UUID.randomUUID();
+            plugin.getRuntime().welcome(member,name);
+            services.guilds().acceptInvite(member,services.guilds().invite(MIRA,member));
+        }
+        var anchor = new HexCoord(2,1);
+        var cells = com.hexvane.eterniamod.hexplots.HexPlotSettings.current().startShape(HexClaimRules.Kind.GUILD_ESTATE,false).cells().stream().map(anchor::plus).toList();
+        NativeClaimCoordinator.loadGroundFor(world,lattice.bounds(cells)).join();
+        var probe = new HubPlotRecord(UUID.randomUUID(), WORLD, com.hexvane.eterniamod.hub.HubPlotFootprint.forCells(PlotCells.of(lattice, cells), 0), null);
+        var estate = com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world, () -> {
+            NativeRelocationCoordinator.readBaseline(plugin, world, probe);   // waits for a save of this land to finish
+            return HexFixtures.claim(plugin,world,MIRA,cells,HousingRules.Scope.GUILD_ROOT,0);
+        });
+        String operation = housing.slot(estate).orElseThrow().operationId().toString();
+        services.store().transaction(tx -> {
+            for (var row : List.of(tx.find("housing_slot", estate.toString()).orElseThrow(), tx.find("operation", operation).orElseThrow())) {
+                var data = new java.util.HashMap<>(row.fields());
+                data.put("state", row.namespace().equals("operation") ? "PREPARED" : "CLAIMING");
+                tx.save(row.namespace(), row.key(), row.revision(), data);
+            }
+            return null;
+        });
+        PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).removePlot(estate));
+        blocked(plugin, world);
+        commands.handleCommand(com.hypixel.hytale.server.core.console.ConsoleSender.INSTANCE, command).join();
+        packed(plugin, world, estate);
+        packed(plugin, world, move.plot());
+        if (!services.journal().unfinished().stream().allMatch(op -> op.state() == com.hexvane.eterniamod.domain.JournalService.State.PACKED))
+            throw new AssertionError("Unfinished work was left behind: " + services.journal().unfinished());
+        PropWork.world(world, () -> com.hexvane.eterniamod.setup.InfrastructureSetup.claims(plugin, world));
+        plugin.getLogger().atInfo().log("ETERNIA_STUCK_PLOTS_PASS");
+    }
+    private static void blocked(EterniaModPlugin plugin, World world) {
+        String refusal = PropWork.world(world, () -> {
+            try { com.hexvane.eterniamod.setup.InfrastructureSetup.claims(plugin, world); return ""; }
+            catch (RuntimeException reason) { return reason.getMessage(); }
+        });
+        if (!refusal.contains("/e admin packplots " + WORLD + " confirm")) throw new AssertionError("Setup did not say what clears the plot: " + refusal);
+        plugin.getLogger().atInfo().log("Setup says: %s", refusal);
+    }
+    private static void packed(EterniaModPlugin plugin, World world, UUID plot) {
+        var slot = plugin.getServices().housing().slot(plot).orElseThrow();
+        if (slot.state() != HousingService.State.PACKED || PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(plot) != null))
+            throw new AssertionError("The command did not clear the stuck plot: " + slot);
     }
 
     private record ReturnMove(UUID operation, PlotCells cells, UUID plot, UUID shelf, Set<UUID> houseEntities, Runnable verify) {}

@@ -137,7 +137,11 @@ public final class EterniaAdminCommand extends AbstractCommandCollection {
                         if(op.kind().startsWith("CUSTOMIZE_")){
                             try{com.hexvane.eterniamod.customization.CustomizationBootstrap.service().rollback(s.getExternalData().getWorld(),id);player.sendMessage(Message.raw("Customization restored to its verified previous state."));}
                             catch(java.io.IOException failure){throw new java.io.UncheckedIOException(failure);}
-                        }else{p.getRelocation().recoverPackToSource(s.getExternalData().getWorld(),op.owner(),id);player.sendMessage(Message.raw("Original plot restored and its move credit released."));}
+                        }else{
+                            var home=s.getExternalData().getWorld();
+                            CompletableFuture.runAsync(()->p.getRelocation().recoverPackToSource(home,op.owner(),id),AdminContentGrants.WORKER.get()).whenComplete((done,failure)->
+                                player.sendMessage(Message.raw(failure==null?"Original plot restored and its move credit released.":"Recovery did not finish: "+(failure.getCause()==null?failure:failure.getCause()).getMessage())));
+                        }
                     })));
             }catch(RuntimeException failure){context.sendMessage(Message.raw("Recovery could not start: "+failure.getMessage()));}
         }

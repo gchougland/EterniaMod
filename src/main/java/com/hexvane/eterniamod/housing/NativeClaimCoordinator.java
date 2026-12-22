@@ -167,7 +167,45 @@ public final class NativeClaimCoordinator {
         var services=plugin.getServices();String name=world.getName();
         return CompletableFuture.supplyAsync(()->services.batch(()->new DurableClaims(services.housing().properties(),services.housing().pendingExpansions(name),services.housing().pendingFinalSales(name))),RECOVERY.get())
             .thenApplyAsync(durable->inspectClaims(world,durable),world)
-            .thenAcceptAsync(this::saveClaimFixes,RECOVERY.get());
+            .thenAcceptAsync(this::saveClaimFixes,RECOVERY.get())
+            .thenRunAsync(()->endStoppedSetDowns(world),RECOVERY.get());
+    }
+
+    /**
+     * Storage worker. Settles one plot that stopped partway through a claim, a pack or being set down: a set down goes
+     * back to packed, a pack goes back to standing, and a claim is finished. Work still running is left alone.
+     * False when nothing was settled.
+     */
+    public boolean settle(World world,HousingService.Property property) throws java.io.IOException {
+        var slot=property.slot();var location=property.location();
+        if(location==null||!world.getName().equals(location.worldId()))return false;
+        return switch(slot.state()) {
+            case RESTORING -> plugin.getRelocation().returnToPacked(world,slot.propertyId());
+            case MOVING -> plugin.getRelocation().endStoppedPack(world,slot.propertyId());
+            case CLAIMING -> {
+                boolean standing=onWorld(world,()->EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(slot.propertyId())!=null).join();
+                if(!standing) {
+                    if(!location.isHex())yield false;
+                    int ground=plugin.getRelocation().claimedGround(slot.propertyId());
+                    var out=new HousingService.HexOutcome(null,slot,location.cells(),0,world.getName());
+                    onWorld(world,()->saveClaimProjection(world,slot.owner().id(),out,ground,null)).thenCompose(saved->saved).join();
+                }
+                finishClaimJournal(slot.propertyId(),slot.operationId());
+                yield true;
+            }
+            default -> false;
+        };
+    }
+
+    /** Storage worker. Plots that stopped partway through being set down in this world go back to packed. Returns how many. */
+    public int endStoppedSetDowns(World world) {
+        int ended=0;
+        for(var property:plugin.getServices().housing().properties()) {
+            if(property.slot().state()!=HousingService.State.RESTORING||property.location()==null||!world.getName().equals(property.location().worldId()))continue;
+            try{if(plugin.getRelocation().returnToPacked(world,property.slot().propertyId()))ended++;}
+            catch(Exception failure){plugin.getLogger().atWarning().withCause(failure).log("Plot %s could not be put back to packed yet",property.slot().propertyId());}
+        }
+        return ended;
     }
 
     /** World thread. Compares the durable records with the world's plot list and shows paid hexagons; no storage. */

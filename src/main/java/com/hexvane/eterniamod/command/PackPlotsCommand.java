@@ -36,8 +36,8 @@ final class PackPlotsCommand extends AbstractAsyncCommand {
         var plugin = EterniaModPlugin.get();
         var world = Universe.get().getWorld(source.get(context));
         String action = mode.get(context);
-        if (world == null || !plugin.getInfrastructure().isHousing(world.getName()))
-            return reply(context, "Choose a loaded housing world.");
+        // A world that stopped being a housing world may still hold plots to clear.
+        if (world == null) return reply(context, "Choose a loaded world.");
         boolean confirm = "confirm".equalsIgnoreCase(action);
         if (!confirm && !"preview".equalsIgnoreCase(action))
             return reply(context, "Use /e admin packplots " + world.getName() + " preview or confirm.");
@@ -54,6 +54,21 @@ final class PackPlotsCommand extends AbstractAsyncCommand {
 
     private static void run(EterniaModPlugin plugin, World world, CommandContext context, boolean confirm, ExecutorService worker) {
         var housing = plugin.getServices().housing();
+        if (confirm) {
+            for (var property : housing.properties()) {
+                var slot = property.slot();
+                if (property.location() == null || !world.getName().equals(property.location().worldId())
+                    || slot.state() == HousingService.State.ACTIVE || slot.state() == HousingService.State.PACKED) continue;
+                String name = "Plot " + slot.propertyId() + " (" + slot.state() + ")";
+                try {
+                    context.sendMessage(Message.raw(name + (plugin.getClaims().settle(world, property)
+                        ? " was stuck and is free again." : " is still busy. Run this again in a minute.")));
+                } catch (Exception failure) {
+                    plugin.getLogger().atWarning().withCause(failure).log("Could not free %s in %s", name, world.getName());
+                    context.sendMessage(Message.raw(name + " could not be freed. " + failure.getMessage()));
+                }
+            }
+        }
         var plots = housing.properties().stream()
             .filter(p -> p.location() != null && world.getName().equals(p.location().worldId()))
             .map(HousingService.Property::slot)

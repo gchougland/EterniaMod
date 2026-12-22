@@ -3,6 +3,9 @@
 ## [1.2.7] - Unreleased
 
 - Chat names now start with your rank, like [Admin]Name, in your rank's colour. Earned titles still show above your head.
+- A packed plot that gets stuck while you place it is packed again by itself, with everything in it.
+- A new claim no longer makes everyone's hexagon map draw again from the start.
+- Fixed packing or placing a plot stopping partway when nobody stood near it.
 - Packing a plot no longer stops because grass on the land turned to dirt by itself.
 - When staff pack your plot for you, you get a free move credit.
 - Staff can now close a world to new plots. If you try to claim in one, you are pointed to a housing world.
