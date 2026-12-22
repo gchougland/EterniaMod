@@ -95,7 +95,7 @@ final class AnimalCare {
             var npc = store.getComponent(ref, NPCComponent.getComponentType()); var id = store.getComponent(ref, UUIDComponent.getComponentType());
             if (npc == null || id == null) return;
             uses.tamed(id.getUuid(), npc.getRoleName(), System.nanoTime())
-                .ifPresent(player -> activities.tamed(player, id.getUuid(), npc.getRoleName().substring(TAMED.length())));
+                .ifPresent(player -> activities.tamed(player, store.getExternalData().getWorld(), id.getUuid(), npc.getRoleName().substring(TAMED.length())));
         }
         @Override public void onEntityRemove(Ref<EntityStore> ref, RemoveReason reason, Store<EntityStore> store, CommandBuffer<EntityStore> buffer) {}
     }

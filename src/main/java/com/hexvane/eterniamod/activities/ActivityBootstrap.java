@@ -125,7 +125,7 @@ public final class ActivityBootstrap implements AutoCloseable {
         count(player, SeasonService.ActivityKind.FISH_TRAP, ActivityXp.FISH_TRAP, 1, UUID.randomUUID().toString());
     }
     void collected(UUID player, String from) { count(player, SeasonService.ActivityKind.ANIMAL, from, 1, UUID.randomUUID().toString()); }
-    void tamed(UUID player, UUID animal, String role) { count(player, SeasonService.ActivityKind.TAME, role, 1, animal.toString()); }
+    void tamed(UUID player, World world, UUID animal, String role) { count(player, SeasonService.ActivityKind.TAME, role, 1, world.getWorldConfig().getUuid() + ":" + animal); }
 
     void acted(UUID player) { effort.acted(player, System.nanoTime()); }
     public void paused(UUID player) { effort.pause(player); }
