@@ -36,6 +36,8 @@ public final class NativeCropQuestSmoke {
         var pumpkin=seasons.definitions().stream().flatMap(p->p.quests().stream()).filter(q->q.id().endsWith("/daily_pumpkin")).findFirst().orElseThrow();
         var pass=new SeasonService.Definition("eternia:harvest_test","Harvest",List.of(1000L),List.of(),List.of(pumpkin));
         seasons.register(pass);
+        seasons.alsoOffer(pass.id());
+        seasons.configureXp(pass.id(),List.of(new SeasonService.XpRate(SeasonService.ActivityKind.HARVEST,10,4,1000)));
         seasons.select(actor,pass.id());
         PropWork.world(world,()->{
             for(int n=0;n<12;n++){
@@ -50,7 +52,12 @@ public final class NativeCropQuestSmoke {
         });
         for(int attempt=0;attempt<100;attempt++){
             var progress=seasons.quests(actor,pass.id()).getFirst();
-            if(progress.count()==12 && progress.completed()) return;
+            if(progress.count()==12 && progress.completed()) {
+                var day=seasons.dailyXp(actor,pass.id()).getFirst();
+                if(day.count()!=12 || day.earned()!=4) throw new AssertionError("Twelve crops should pay 4 XP: "+day);
+                plugin.getLogger().atInfo().log("ETERNIA_NATIVE_CROP_XP_PASS: 12 crops paid %d XP",day.earned());
+                return;
+            }
             Thread.sleep(250);
         }
         throw new AssertionError("Twelve native pumpkin harvests did not finish Pumpkin Patch");
