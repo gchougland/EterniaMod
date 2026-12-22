@@ -79,6 +79,12 @@ public final class WildProtection {
         return true;
     }
 
+    /** True only on claimed land where this player may build. Open land is nobody's, so it is false there. */
+    public static boolean buildsOnClaim(EterniaModPlugin plugin, ArchetypeChunk<EntityStore> chunk, int index, Store<EntityStore> store, int x, int z) {
+        World world = store.getExternalData().getWorld();
+        return covered(plugin, world) && WildLandIndex.at(world.getName(), x, z) != null && !denied(plugin, chunk, index, store, x, z, WildPerm.BUILD);
+    }
+
     private static void notice(PlayerRef player, WildLandIndex.Land land) {
         long now = System.currentTimeMillis();
         Long last = NOTICES.get(player.getUuid());

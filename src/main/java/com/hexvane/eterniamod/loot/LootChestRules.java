@@ -18,8 +18,11 @@ final class LootChestRules {
     static boolean opensPersonally(boolean marked,boolean housingWorld) {
         return marked&&!housingWorld;
     }
-    /** Administrators in Creative can still remove a chest. Nothing else can break one: its loot is not all this player's. */
-    static boolean breakDenied(boolean marked,boolean housingWorld,boolean creative) {
-        return opensPersonally(marked,housingWorld)&&!creative;
+    /**
+     * On open land a loot chest cannot be broken, because its loot is not all this player's. On claimed land it is part
+     * of what the owner took, so anyone who may build there may break it. Administrators in Creative always can.
+     */
+    static boolean breakDenied(boolean marked,boolean housingWorld,boolean creative,java.util.function.BooleanSupplier buildsOnClaim) {
+        return opensPersonally(marked,housingWorld)&&!creative&&!buildsOnClaim.getAsBoolean();
     }
 }

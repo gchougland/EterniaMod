@@ -20,6 +20,7 @@
 - Goblin breaches no longer appear in housing worlds or the Hub. They stay in adventure worlds.
 - Beds and other decorations bigger than one block can no longer be placed partly inside a wall.
 - Grass and flowers no longer poke up through the floor inside a house you place.
+- Loot chests on land you claimed can now be broken by you and anyone you let build there. Empty yours first, because loot left inside is lost. Loot chests on open land still cannot be broken.
 - Crowns can now be bought on the website in five packs, with bonus Crowns on the larger ones.
 - Every rank can now be bought on the website, not only Founder.
 - The Wanderer rank now gives the Wanderers Cape, a hooded cape to wear from your Wardrobe. If you already have the rank or a higher one, you receive it the next time you log in.

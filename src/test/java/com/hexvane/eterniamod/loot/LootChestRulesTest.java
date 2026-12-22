@@ -29,10 +29,15 @@ class LootChestRulesTest {
         assertFalse(opensPersonally(true,true));
         assertFalse(opensPersonally(false,false));
     }
-    @Test void onlyCreativeCanBreakAPersonalChest(){
-        assertTrue(breakDenied(true,false,false));
-        assertFalse(breakDenied(true,false,true));
-        assertFalse(breakDenied(false,false,false),"ordinary chests break as normal");
-        assertFalse(breakDenied(true,true,false),"housing rules decide there");
+    @Test void aLootChestOnOpenLandOnlyBreaksInCreative(){
+        assertTrue(breakDenied(true,false,false,()->false));
+        assertFalse(breakDenied(true,false,true,()->false));
+        assertFalse(breakDenied(true,true,false,()->false),"housing rules decide there");
+    }
+    @Test void aLootChestOnYourOwnClaimBreaks(){
+        assertFalse(breakDenied(true,false,false,()->true));
+    }
+    @Test void ordinaryChestsBreakWithoutAskingWhoseLandItIs(){
+        assertFalse(breakDenied(false,false,false,()->{throw new AssertionError("The claim map was read for an ordinary block");}));
     }
 }
