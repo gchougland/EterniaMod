@@ -154,6 +154,13 @@ public final class NativeSnapshotStore {
 
         // Ground reads share the same origin and anchor and omit entities and tints. A holder can
         // contain arbitrary component data, so compare its complete serialized contents.
+        /** Campfires and furnaces save the time they last ticked, so it differs on every read even when nobody touched them. */
+        static BsonDocument withoutClock(BsonDocument block) {
+            var components = block.isDocument("Components") ? block.getDocument("Components") : block;
+            if (components.isDocument("ProcessingBenchBlock")) components.getDocument("ProcessingBenchBlock").remove("LastTickGameTime");
+            return block;
+        }
+
         boolean sameGround(GroundCapture previous) {
             var old = previous.selection;
             if (selection.getX() != old.getX() || selection.getY() != old.getY() || selection.getZ() != old.getZ()
@@ -165,7 +172,7 @@ public final class NativeSnapshotStore {
                 if (block.holder() == null) return block.equals(prior);
                 return prior != null && prior.holder() != null && block.blockId() == prior.blockId()
                     && block.rotation() == prior.rotation() && block.filler() == prior.filler() && block.supportValue() == prior.supportValue()
-                    && ChunkStore.REGISTRY.serialize(block.holder()).equals(ChunkStore.REGISTRY.serialize(prior.holder()));
+                    && withoutClock(ChunkStore.REGISTRY.serialize(block.holder())).equals(withoutClock(ChunkStore.REGISTRY.serialize(prior.holder())));
             })) return false;
             boolean[] same = {true};
             selection.forEachFluid((x, y, z, fluid, level) -> {

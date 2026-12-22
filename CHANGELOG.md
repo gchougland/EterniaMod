@@ -40,6 +40,14 @@
 - Shadow Weave Keep is a new free guild house. Guilds that already have the old Guild Hall keep it, now named Furnished Guild Hall.
 - A new Guild Hall is in the Crown Shop, with empty rooms ready for your guild to furnish.
 - Guild houses you buy in the Crown Shop can now be placed on your guild's plot.
+- Pointing at a hexagon on the claim and guild maps now lights up the one under your pointer.
+- After claiming your first hexagon you can choose what the next one will be right away, without closing the map.
+- The banners around the Eternia towns now carry the Eternia crest.
+- Nightshade Manor has been updated, and now comes with its own grass and soil.
+- Nightshade Manor, and plots with a campfire or furnace, can be picked up again.
+- The Housing Deed has its own look, and you now hold it up in front of you so you can read it.
+- The Market Stall, Production Ledger and Season Board now show their own picture in the Crown Shop.
+- The Citadel Traveler, Citadel Jacket, Garden Well, Birdbath, Cacti and Rootling have left the Crown Shop. Anyone who owns one keeps it.
 
 ## [1.2.6] - 12/10/2026
 

@@ -1,9 +1,11 @@
 $Sounds = "../Sounds.ui";
 
-// One clickable brick of the claim map (see ClaimMapGeometry). Always transparent: the brick has no tips, so the page
-// draws a whole hexagon outline (#Hover) under the mouse instead.
+// One clickable brick of the claim map (see ClaimMapGeometry). The client lights the hexagon under the mouse by itself.
+// Never do that from the server: it drops page events while an update is on its way, so the light lands on the wrong hexagon.
 Button {
   Style: ButtonStyle(
+    Hovered: (Background: "ClaimMap/HexHoverWest.png"),
+    Pressed: (Background: "ClaimMap/HexPressWest.png"),
     Sounds: $Sounds.@ButtonsLight
   );
 }

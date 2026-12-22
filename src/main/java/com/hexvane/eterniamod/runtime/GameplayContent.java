@@ -9,6 +9,9 @@ import java.util.function.Consumer;
 
 /** Released definitions are immutable, except a collection item's name and asset. New files add content without code changes. */
 public final class GameplayContent {
+    /** Taken off the Crown store for good. Their files stay, so anyone who bought one keeps it. */
+    private static final java.util.List<String> OFF_SALE=java.util.List.of("eternia:store/corn_buddy_crowned","eternia:store/traveler",
+        "eternia:store/citadel_jacket","eternia:store/rootling","eternia:store/cacti","eternia:store/birdbath","eternia:store/garden_well");
     private GameplayContent(){}
     public static void load(EterniaServices services,Path data) {
         var registrations=new java.util.ArrayList<Runnable>();
@@ -16,7 +19,7 @@ public final class GameplayContent {
         load("Collections",CollectionService.Definition.class,data,services.collection()::register,registrations);
         load("Products",CommerceService.Product.class,data,services.commerce()::register,registrations);
         load("CrownShop",PremiumService.Item.class,data,services.premium()::register,registrations);
-        registrations.add(()->services.premium().setListed("eternia:store/corn_buddy_crowned",false));
+        for(String item:OFF_SALE)registrations.add(()->services.premium().setListed(item,false));
         for(int i=0;i<registrations.size();i+=25){var chunk=registrations.subList(i,Math.min(i+25,registrations.size()));services.batch(()->{chunk.forEach(Runnable::run);return null;});}
     }
     private static <T>void load(String group,Class<T> type,Path data,Consumer<T> register,java.util.List<Runnable> registrations) {

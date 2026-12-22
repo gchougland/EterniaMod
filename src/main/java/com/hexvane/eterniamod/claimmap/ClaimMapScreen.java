@@ -205,12 +205,6 @@ public final class ClaimMapScreen {
 
     private static Message orBlank(Message m) { return m != null ? m : Message.raw(""); }
 
-    /** Shows the whole hexagon outline under the mouse at {@code mark}, or hides it for null. */
-    public static void hover(UICommandBuilder c, Mark mark) {
-        c.set("#Hover.Visible", mark != null);
-        if (mark != null) c.setObject("#Hover.Anchor", markBox(mark));
-    }
-
     private static Anchor markBox(Mark m) {
         return box((int) Math.round(m.x() - MARK_WIDTH / 2.0), (int) Math.round(m.y() - MARK_HEIGHT / 2.0), MARK_WIDTH, MARK_HEIGHT);
     }

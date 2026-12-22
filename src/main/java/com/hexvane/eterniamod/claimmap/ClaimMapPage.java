@@ -106,6 +106,8 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     private com.hexvane.eterniamod.production.HexSwap.Plan swapPlan;
     /** The kind the player picked for the hexagon they are adding; null takes the suggested one. */
     private Role addRole;
+    /** The plot just claimed on this page. The map turns to adding its next hexagon as soon as the land view shows it. */
+    private UUID justClaimed;
     private static final int PACKED_RADIUS = 7, PACKED_LIMIT = 60;
 
     private ClaimMapPage(PlayerRef player, EterniaModPlugin plugin, World world, Mode mode, HousingRules.Scope scope, UUID plotId, ClaimMapGeometry window) {
@@ -156,9 +158,6 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
         for (ClaimMapScreen.Binding b : ClaimMapScreen.ACTIONS) e.addEventBinding(CustomUIEventBindingType.Activating, b.selector(), new EventData().append("Action", b.action()), false);
         for (ClaimMapScreen.Binding b : ClaimMapScreen.cellBindings()) {
             e.addEventBinding(CustomUIEventBindingType.Activating, b.selector(), new EventData().append("Action", b.action()).append("Slot", b.slot()), false);
-            // A brick has no tips, so a whole hexagon outline follows the mouse instead of a button highlight.
-            e.addEventBinding(CustomUIEventBindingType.MouseEntered, b.selector(), new EventData().append("Action", "Hover").append("Slot", b.slot()), false);
-            e.addEventBinding(CustomUIEventBindingType.MouseExited, b.selector(), new EventData().append("Action", "Unhover").append("Slot", b.slot()), false);
         }
         HexLandView view = HexLand.view(plugin, world).orElse(null);
         if (view != null) {
@@ -194,7 +193,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     }
 
     private void act(Ref<EntityStore> ref, Store<EntityStore> store, Data data) {
-        if (swapPlan != null && !Set.of("SwapYes", "SwapNo", "Close", "Hover", "Unhover").contains(data.action)) return;
+        if (swapPlan != null && !Set.of("SwapYes", "SwapNo", "Close").contains(data.action)) return;
         if ("Pay".equals(data.action) && !purchasePromptOpen()) return;
         if (purchasePromptOpen() && !Set.of("Pay", "Back", "Close").contains(data.action)) return;
         if ("Pay".equals(data.action) && mode == Mode.EXPAND) {
@@ -211,7 +210,6 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             return;
         }
         switch (data.action) {
-            case "Hover", "Unhover" -> { hover(data.action.equals("Hover"), parse(data.slot)); return; }
             case "Close" -> { close(); return; }
             case "Cell" -> {
                 if (working || shown == null) return;
@@ -489,13 +487,15 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             if (mode == Mode.SELL && !resultOk) loadSalePrices();
             if (resultOk && mode == Mode.SELL && view().plots().get(plotId) == null) { close(); return; }
             if (resultOk) {
+                if ((mode == Mode.CLAIM || mode == Mode.PACKED) && done.plotId() != null) justClaimed = UUID.fromString(done.plotId());
                 if (confirmedCrownPrice > 0) refreshWallet(ref,store);
                 packedOperation = null;
                 customLayout = null;
                 addRole = null;
-                // The land is theirs now: reload what they own (a new plot turns the map into "add a hexagon").
+                // The land is theirs now: a new plot turns the map into "add a hexagon", and what they own is reloaded.
                 selected = null;
                 option = 0;
+                growClaimed();
                 loadAccount(ref, store, view());
             }
             paint(ref, store);
@@ -530,6 +530,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
                     shown = null;
                     selected = null;
                 }
+                growClaimed();
                 if (swapPlan != null && change.cause() != HexLandEvents.Cause.ROLES) { swapPlan = null; swapFrom = null; }
                 if (confirming && (mode != Mode.EXPAND || expansionQuote == null || expansionQuote.invalidatedBy(change))) {
                     invalidateConfirmation(view());
@@ -576,6 +577,20 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
             paint(ref, store);
             refreshPanel();
         }));
+    }
+
+    /**
+     * A plot claimed on this page can take its next hexagon at once, whether or not the player may still own another
+     * plot. Waits for the land view to show the plot (the land change event calls this again).
+     */
+    private void growClaimed() {
+        HexLandView view = view();
+        if (justClaimed == null || view == null || view.plots().get(justClaimed) == null) return;
+        mode = Mode.EXPAND;
+        plotId = justClaimed;
+        justClaimed = null;
+        selected = null;
+        addRole = null;
     }
 
     /**
@@ -672,20 +687,6 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-
-    /** The slot the mouse is over, or -1. */
-    private int hovered = -1;
-
-    /** Moves the whole hexagon outline under the mouse, or hides it when the mouse leaves that hexagon. */
-    private void hover(boolean entered, int slot) {
-        if (shown == null || isDismissed()) return;
-        if (!entered && slot != hovered) return;
-        hovered = entered ? slot : -1;
-        HexCoord cell = entered ? shown.cellOfSlot(slot) : null;
-        var c = new UICommandBuilder();
-        ClaimMapScreen.hover(c, cell == null ? null : new ClaimMapScreen.Mark(shown.centre(cell).x(), shown.centre(cell).y()));
-        sendUpdate(c, null, false);
-    }
 
     private void showLayoutButton(UICommandBuilder c) {
         c.set("#FindLand.Visible", mode == Mode.CLAIM || mode == Mode.PACKED && packedCells() != null && packedCells().size() > 1);

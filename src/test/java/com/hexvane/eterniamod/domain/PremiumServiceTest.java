@@ -53,6 +53,20 @@ class PremiumServiceTest {
             ()->s.premium().purchase(player,sku,2,750,"new")).getMessage());
         assertEquals(1,s.ownership().available(Owner.player(player),"eternia:pet/corn_buddy_crowned"));
     }
+    @Test void loadingCatalogTakesTheTestItemsOffSaleAndKeepsWhatWasBought(@org.junit.jupiter.api.io.TempDir java.nio.file.Path data){
+        com.hexvane.eterniamod.runtime.GameplayContent.load(s,data);
+        topup("one");
+        // As on a server that sold them before this version.
+        s.premium().setListed("eternia:store/birdbath",true);
+        s.premium().purchase(player,"eternia:store/birdbath",1,70,"old");
+        com.hexvane.eterniamod.runtime.GameplayContent.load(s,data);
+        var onSale=s.premium().listed().stream().map(PremiumService.Item::id).toList();
+        for(String id:List.of("traveler","citadel_jacket","rootling","cacti","birdbath","garden_well"))
+            assertFalse(onSale.contains("eternia:store/"+id),id);
+        assertTrue(onSale.contains("eternia:store/flower_bed"));
+        assertThrows(DomainException.class,()->s.premium().purchase(player,"eternia:store/birdbath",1,70,"new"));
+        assertEquals(1,s.ownership().available(Owner.player(player),"eternia:prop/birdbath"));
+    }
     @Test void loadedCornBuddyPriceAppliesOnlyToNewOrders(@org.junit.jupiter.api.io.TempDir java.nio.file.Path data) {
         String sku = "eternia:store/corn_buddy", pet = "eternia:pet/corn_buddy";
         s.premium().register(new PremiumService.Item(sku,1,"Corn Buddy","Original listing","Companions",500,

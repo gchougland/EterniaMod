@@ -1,4 +1,4 @@
-"""Generate the static textures of the claim map (hex hover, selection, shape preview, legend swatches, map controls).
+"""Generate the static textures of the claim map (hexagon hover, selection, shape preview, legend swatches, map controls).
 
 The live map picture itself is drawn at run time by ClaimMapRenderer.java. These sizes follow ClaimMapGeometry:
 2.5 pixels per block, so a 32 x 36 block cell is 80 x 90 logical pixels and a row is 70 pixels. Every PNG is drawn
@@ -64,10 +64,12 @@ class Canvas:
 
 
 def brick(fill_alpha, line_alpha, name):
-    """Hover and press highlight for one clickable brick (80 x 70): the hexagon, tips cut by the brick."""
+    """Hover and press highlight for one clickable brick (80 x 70). A brick has no room for the cell's tips, so the light is
+    a whole hexagon a little smaller than the cell. The client draws it by itself; the page never moves it."""
     c = Canvas(80, 70)
-    pts = hex_points(40, 35, inset=1.5)
-    c.poly(pts, fill=WHITE + (fill_alpha,), outline=WHITE + (line_alpha,), width=2.0)
+    pts = hex_points(40, 35, w=68, tip=15.5, body=35)
+    c.poly(pts, outline=DEEP + (150,), width=4.6)
+    c.poly(pts, fill=WHITE + (fill_alpha,), outline=WHITE + (line_alpha,), width=2.4)
     c.save(name + '.png')
     full = Image.open(OUT / (name + '.png'))
     half = full.width // 2
@@ -138,8 +140,8 @@ def loading():
     image.save(directory / 'MapLoading.png')
 
 
-brick(40, 200, 'HexHover')
-brick(72, 235, 'HexPress')
+brick(56, 255, 'HexHover')
+brick(96, 255, 'HexPress')
 overlay('HexSelected.png', None, WHITE + (255,), 3.2, True)
 overlay('HexPick.png', WHITE + (70,), WHITE + (235,), 2.4, True)
 overlay('HexPickBad.png', (230, 144, 133, 40), (230, 144, 133, 235), 2.4, True)

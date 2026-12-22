@@ -67,7 +67,6 @@ $T.@CodexScreen {
           // What each hexagon of a packed home will be once it is set down.
           @KindHouse #KindH0 {} @KindHouse #KindH1 {} @KindHouse #KindH2 {} @KindHouse #KindH3 {} @KindHouse #KindH4 {} @KindHouse #KindH5 {} @KindHouse #KindH6 {} @KindHouse #KindH7 {} @KindHouse #KindH8 {} @KindHouse #KindH9 {} @KindHouse #KindH10 {} @KindHouse #KindH11 {} @KindHouse #KindH12 {} @KindHouse #KindH13 {} @KindHouse #KindH14 {} @KindHouse #KindH15 {} @KindHouse #KindH16 {} @KindHouse #KindH17 {} @KindHouse #KindH18 {} @KindHouse #KindH19 {} @KindHouse #KindH20 {} @KindHouse #KindH21 {}
           @KindProduction #KindP0 {} @KindProduction #KindP1 {} @KindProduction #KindP2 {} @KindProduction #KindP3 {} @KindProduction #KindP4 {} @KindProduction #KindP5 {} @KindProduction #KindP6 {} @KindProduction #KindP7 {} @KindProduction #KindP8 {} @KindProduction #KindP9 {} @KindProduction #KindP10 {} @KindProduction #KindP11 {} @KindProduction #KindP12 {} @KindProduction #KindP13 {} @KindProduction #KindP14 {} @KindProduction #KindP15 {} @KindProduction #KindP16 {} @KindProduction #KindP17 {} @KindProduction #KindP18 {} @KindProduction #KindP19 {} @KindProduction #KindP20 {} @KindProduction #KindP21 {}
-          @Mark #Hover { Background: "ClaimMap/HexHoverFull.png"; }
           @Mark #Selected { Background: "ClaimMap/HexSelected.png"; }
         }
         }

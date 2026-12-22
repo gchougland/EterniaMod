@@ -27137,7 +27137,7 @@
       "Components": {
         "Transform": {
           "Position": {
-            "X": -4.1,
+            "X": -4.5,
             "Y": 9.5,
             "Z": -8.5
           },
@@ -27149,14 +27149,14 @@
         },
         "BlockEntity": {
           "Version": 1,
-          "BlockTypeKey": "Furniture_Human_Ruins_Banner"
+          "BlockTypeKey": "Eternia_Banner"
         },
         "EntityScale": {
           "Scale": 1
         },
         "Item": {
           "Item": {
-            "Id": "Furniture_Human_Ruins_Banner",
+            "Id": "Eternia_Banner",
             "Quantity": 1,
             "OverrideDroppedItemAnimation": true
           }

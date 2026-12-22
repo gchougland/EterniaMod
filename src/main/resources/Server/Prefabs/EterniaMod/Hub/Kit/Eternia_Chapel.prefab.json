@@ -75418,7 +75418,7 @@
       "Components": {
         "Transform": {
           "Position": {
-            "X": -1.9,
+            "X": -1.5,
             "Y": 5.5,
             "Z": -3.5
           },
@@ -75430,14 +75430,14 @@
         },
         "BlockEntity": {
           "Version": 1,
-          "BlockTypeKey": "Furniture_Human_Ruins_Banner"
+          "BlockTypeKey": "Eternia_Banner"
         },
         "EntityScale": {
           "Scale": 1
         },
         "Item": {
           "Item": {
-            "Id": "Furniture_Human_Ruins_Banner",
+            "Id": "Eternia_Banner",
             "Quantity": 1,
             "OverrideDroppedItemAnimation": true
           }
@@ -75459,7 +75459,7 @@
       "Components": {
         "Transform": {
           "Position": {
-            "X": 2.9,
+            "X": 2.5,
             "Y": 5.5,
             "Z": -3.5
           },
@@ -75471,14 +75471,14 @@
         },
         "BlockEntity": {
           "Version": 1,
-          "BlockTypeKey": "Furniture_Human_Ruins_Banner"
+          "BlockTypeKey": "Eternia_Banner"
         },
         "EntityScale": {
           "Scale": 1
         },
         "Item": {
           "Item": {
-            "Id": "Furniture_Human_Ruins_Banner",
+            "Id": "Eternia_Banner",
             "Quantity": 1,
             "OverrideDroppedItemAnimation": true
           }
@@ -75500,7 +75500,7 @@
       "Components": {
         "Transform": {
           "Position": {
-            "X": -3.9,
+            "X": -3.5,
             "Y": 6.5,
             "Z": -11.5
           },
@@ -75512,14 +75512,14 @@
         },
         "BlockEntity": {
           "Version": 1,
-          "BlockTypeKey": "Furniture_Human_Ruins_Banner"
+          "BlockTypeKey": "Eternia_Banner"
         },
         "EntityScale": {
           "Scale": 1
         },
         "Item": {
           "Item": {
-            "Id": "Furniture_Human_Ruins_Banner",
+            "Id": "Eternia_Banner",
             "Quantity": 1,
             "OverrideDroppedItemAnimation": true
           }
@@ -75541,7 +75541,7 @@
       "Components": {
         "Transform": {
           "Position": {
-            "X": 4.9,
+            "X": 4.5,
             "Y": 6.5,
             "Z": -11.5
           },
@@ -75553,14 +75553,14 @@
         },
         "BlockEntity": {
           "Version": 1,
-          "BlockTypeKey": "Furniture_Human_Ruins_Banner"
+          "BlockTypeKey": "Eternia_Banner"
         },
         "EntityScale": {
           "Scale": 1
         },
         "Item": {
           "Item": {
-            "Id": "Furniture_Human_Ruins_Banner",
+            "Id": "Eternia_Banner",
             "Quantity": 1,
             "OverrideDroppedItemAnimation": true
           }
@@ -75582,7 +75582,7 @@
       "Components": {
         "Transform": {
           "Position": {
-            "X": -3.9,
+            "X": -3.5,
             "Y": 6.5,
             "Z": -15.5
           },
@@ -75594,14 +75594,14 @@
         },
         "BlockEntity": {
           "Version": 1,
-          "BlockTypeKey": "Furniture_Human_Ruins_Banner"
+          "BlockTypeKey": "Eternia_Banner"
         },
         "EntityScale": {
           "Scale": 1
         },
         "Item": {
           "Item": {
-            "Id": "Furniture_Human_Ruins_Banner",
+            "Id": "Eternia_Banner",
             "Quantity": 1,
             "OverrideDroppedItemAnimation": true
           }
@@ -75623,7 +75623,7 @@
       "Components": {
         "Transform": {
           "Position": {
-            "X": 4.9,
+            "X": 4.5,
             "Y": 6.5,
             "Z": -15.5
           },
@@ -75635,14 +75635,14 @@
         },
         "BlockEntity": {
           "Version": 1,
-          "BlockTypeKey": "Furniture_Human_Ruins_Banner"
+          "BlockTypeKey": "Eternia_Banner"
         },
         "EntityScale": {
           "Scale": 1
         },
         "Item": {
           "Item": {
-            "Id": "Furniture_Human_Ruins_Banner",
+            "Id": "Eternia_Banner",
             "Quantity": 1,
             "OverrideDroppedItemAnimation": true
           }
@@ -75789,7 +75789,7 @@
           "Position": {
             "X": -2.5,
             "Y": 7.5,
-            "Z": -21.9
+            "Z": -21.5
           },
           "Rotation": {
             "Pitch": 0,
@@ -75799,14 +75799,14 @@
         },
         "BlockEntity": {
           "Version": 1,
-          "BlockTypeKey": "Furniture_Human_Ruins_Banner"
+          "BlockTypeKey": "Eternia_Banner"
         },
         "EntityScale": {
           "Scale": 1
         },
         "Item": {
           "Item": {
-            "Id": "Furniture_Human_Ruins_Banner",
+            "Id": "Eternia_Banner",
             "Quantity": 1,
             "OverrideDroppedItemAnimation": true
           }
@@ -75830,7 +75830,7 @@
           "Position": {
             "X": 3.5,
             "Y": 7.5,
-            "Z": -21.9
+            "Z": -21.5
           },
           "Rotation": {
             "Pitch": 0,
@@ -75840,14 +75840,14 @@
         },
         "BlockEntity": {
           "Version": 1,
-          "BlockTypeKey": "Furniture_Human_Ruins_Banner"
+          "BlockTypeKey": "Eternia_Banner"
         },
         "EntityScale": {
           "Scale": 1
         },
         "Item": {
           "Item": {
-            "Id": "Furniture_Human_Ruins_Banner",
+            "Id": "Eternia_Banner",
             "Quantity": 1,
             "OverrideDroppedItemAnimation": true
           }
@@ -76076,7 +76076,7 @@
           "Position": {
             "X": 0.5,
             "Y": 17.5,
-            "Z": -0.9
+            "Z": -0.5
           },
           "Rotation": {
             "Pitch": 0,
@@ -76086,14 +76086,14 @@
         },
         "BlockEntity": {
           "Version": 1,
-          "BlockTypeKey": "Furniture_Human_Ruins_Banner"
+          "BlockTypeKey": "Eternia_Banner"
         },
         "EntityScale": {
           "Scale": 1
         },
         "Item": {
           "Item": {
-            "Id": "Furniture_Human_Ruins_Banner",
+            "Id": "Eternia_Banner",
             "Quantity": 1,
             "OverrideDroppedItemAnimation": true
           }

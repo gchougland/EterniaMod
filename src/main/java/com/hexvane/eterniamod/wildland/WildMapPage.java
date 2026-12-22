@@ -88,8 +88,6 @@ public final class WildMapPage extends EterniaInteractiveCustomUIPage<ClaimMapPa
         for (ClaimMapScreen.Binding b : ClaimMapScreen.ACTIONS) e.addEventBinding(CustomUIEventBindingType.Activating, b.selector(), new EventData().append("Action", b.action()), false);
         for (ClaimMapScreen.Binding b : ClaimMapScreen.cellBindings()) {
             e.addEventBinding(CustomUIEventBindingType.Activating, b.selector(), new EventData().append("Action", b.action()).append("Slot", b.slot()), false);
-            e.addEventBinding(CustomUIEventBindingType.MouseEntered, b.selector(), new EventData().append("Action", "Hover").append("Slot", b.slot()), false);
-            e.addEventBinding(CustomUIEventBindingType.MouseExited, b.selector(), new EventData().append("Action", "Unhover").append("Slot", b.slot()), false);
         }
         c.set("#MapTitle.TextSpans", Message.raw("Land map"));
         for (String row : HOUSING_ROWS) c.set(row + ".Visible", false);
@@ -125,7 +123,6 @@ public final class WildMapPage extends EterniaInteractiveCustomUIPage<ClaimMapPa
 
     private void act(Ref<EntityStore> ref, Store<EntityStore> store, ClaimMapPage.Data data) {
         switch (data.action) {
-            case "Hover", "Unhover" -> { hover(data.action.equals("Hover"), parse(data.slot)); return; }
             case "Close" -> { close(); return; }
             case "Cell" -> {
                 if (working || shown == null) return;
@@ -302,18 +299,6 @@ public final class WildMapPage extends EterniaInteractiveCustomUIPage<ClaimMapPa
     private void pan(Ref<EntityStore> ref, Store<EntityStore> store, int columns, int rows) {
         wanted = wanted.panned(columns, rows);
         paint(ref, store);
-    }
-
-    private int hovered = -1;
-
-    private void hover(boolean entered, int slot) {
-        if (shown == null || isDismissed()) return;
-        if (!entered && slot != hovered) return;
-        hovered = entered ? slot : -1;
-        HexCoord cell = entered ? shown.cellOfSlot(slot) : null;
-        var c = new UICommandBuilder();
-        ClaimMapScreen.hover(c, cell == null ? null : new ClaimMapScreen.Mark(shown.centre(cell).x(), shown.centre(cell).y()));
-        sendUpdate(c, null, false);
     }
 
     private void refreshPanel() {

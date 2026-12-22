@@ -43145,7 +43145,7 @@
           "Position": {
             "X": 4.5,
             "Y": 4.5,
-            "Z": 11.9
+            "Z": 11.5
           },
           "Rotation": {
             "Pitch": 0,
@@ -43155,14 +43155,14 @@
         },
         "BlockEntity": {
           "Version": 1,
-          "BlockTypeKey": "Furniture_Human_Ruins_Banner"
+          "BlockTypeKey": "Eternia_Banner"
         },
         "EntityScale": {
           "Scale": 1
         },
         "Item": {
           "Item": {
-            "Id": "Furniture_Human_Ruins_Banner",
+            "Id": "Eternia_Banner",
             "Quantity": 1,
             "OverrideDroppedItemAnimation": true
           }
@@ -43185,8 +43185,8 @@
         "Transform": {
           "Position": {
             "X": 11.5,
-            "Y": 4.5,
-            "Z": 1.1
+            "Y": 5.5,
+            "Z": 1.5
           },
           "Rotation": {
             "Pitch": 0,
@@ -43196,14 +43196,14 @@
         },
         "BlockEntity": {
           "Version": 1,
-          "BlockTypeKey": "Furniture_Human_Ruins_Banner"
+          "BlockTypeKey": "Eternia_Banner"
         },
         "EntityScale": {
           "Scale": 1
         },
         "Item": {
           "Item": {
-            "Id": "Furniture_Human_Ruins_Banner",
+            "Id": "Eternia_Banner",
             "Quantity": 1,
             "OverrideDroppedItemAnimation": true
           }
@@ -45864,7 +45864,7 @@
           "Position": {
             "X": 19.5,
             "Y": 12.5,
-            "Z": 17.1
+            "Z": 17.5
           },
           "Rotation": {
             "Pitch": 0,
@@ -45874,14 +45874,14 @@
         },
         "BlockEntity": {
           "Version": 1,
-          "BlockTypeKey": "Furniture_Human_Ruins_Banner"
+          "BlockTypeKey": "Eternia_Banner"
         },
         "EntityScale": {
           "Scale": 1
         },
         "Item": {
           "Item": {
-            "Id": "Furniture_Human_Ruins_Banner",
+            "Id": "Eternia_Banner",
             "Quantity": 1,
             "OverrideDroppedItemAnimation": true
           }

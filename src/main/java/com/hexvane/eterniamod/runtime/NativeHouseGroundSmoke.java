@@ -41,7 +41,7 @@ final class NativeHouseGroundSmoke {
             roundTrips(plugin, world, actor, Owner.player(actor), new PlotRect(8,8,32,32), List.of("autumns_nook", "black_top_tavern", "bluebirds_keep",
                 "briars_cottage", "dark_lodge_cabin", "ember_cottage", "golden_eaves_pagoda", "grays_cottage", "mages_rest", "the_cozy_cabin",
                 "the_sunset_cottage", "winters_cottage", "founders_house"));
-            roundTrips(plugin, world, actor, Owner.guild(guild.id()), new PlotRect(48,8,48,48), List.of("shadow_weave_keep", "guild_hall"));
+            roundTrips(plugin, world, actor, Owner.guild(guild.id()), new PlotRect(48,8,48,48), List.of("shadow_weave_keep", "guild_hall", "nightshade_manor"));
             plugin.getLogger().atInfo().log("ETERNIA_RAPID_HOUSES_PASS");
             return;
         }
@@ -132,13 +132,25 @@ final class NativeHouseGroundSmoke {
                 // The Crown Shop hands every house, guild houses included, to the player who paid.
             } else service.ownership().grant(new OwnershipService.GrantRequest("round:"+id,Owner.player(actor),content,OwnershipService.Kind.UNLOCK,1,null));
             var buffer = PrefabResolveUtil.resolvePrefabBuffer(definition.getPrefabPath());
+            // A house with a cellar needs ground deep enough to dig it into; this flat world has one block.
+            int[] lowest = {0};
+            var shape = new com.hypixel.hytale.server.core.prefab.selection.buffer.PrefabBufferCall(
+                new com.hypixel.hytale.math.util.FastRandom(), com.hypixel.hytale.server.core.prefab.PrefabRotation.fromRotation(Rotation.None));
+            buffer.forEach(com.hypixel.hytale.server.core.prefab.selection.buffer.impl.IPrefabBuffer.iterateAllColumns(),
+                (bx,by,bz,b,h,s,r,f,t,fluid,level) -> { if (b>0) lowest[0]=Math.min(lowest[0],by); }, null, null, shape);
+            int y = 1-lowest[0];
+            if (y>1) PropWork.world(world, () -> {
+                for (int gx=rect.x(); gx<rect.x()+rect.width(); gx++) for (int gz=rect.z(); gz<rect.z()+rect.depth(); gz++) for (int gy=1; gy<y; gy++)
+                    if (!ChunkSectionBlockUtil.setBlockByKey(world,gx,gy,gz,"Soil_Dirt",0)) throw new AssertionError("Could not raise the ground for "+id);
+                return null;
+            });
             var expected = new HashMap<Vector3i,Integer>();
             buffer.forEach(com.hypixel.hytale.server.core.prefab.selection.buffer.impl.IPrefabBuffer.iterateAllColumns(),
-                (bx,by,bz,b,h,s,r,f,t,fluid,level) -> { if (b>0) expected.put(new Vector3i(x+bx,1+by,z+bz),b); },
+                (bx,by,bz,b,h,s,r,f,t,fluid,level) -> { if (b>0) expected.put(new Vector3i(x+bx,y+by,z+bz),b); },
                 null, null, new com.hypixel.hytale.server.core.prefab.selection.buffer.PrefabBufferCall(
                     new com.hypixel.hytale.math.util.FastRandom(), com.hypixel.hytale.server.core.prefab.PrefabRotation.fromRotation(Rotation.None)));
             if (expected.isEmpty()) throw new AssertionError(id+" has no blocks");
-            var placed = NativePlacementTransactions.place(plugin,world,plot,actor,id,new Vector3i(x,1,z),Rotation.None,buffer,true);
+            var placed = NativePlacementTransactions.place(plugin,world,plot,actor,id,new Vector3i(x,y,z),Rotation.None,buffer,true);
             PropWork.world(world, () -> {
                 int wrong = 0; String first = "";
                 for (var e : expected.entrySet()) {
@@ -148,10 +160,10 @@ final class NativeHouseGroundSmoke {
                 }
                 if (wrong>0) throw new AssertionError(id+" placed "+wrong+" wrong blocks, first "+first);
                 int[] spawn = definition.getSpawnLocalPos();
-                int sx = x+spawn[0], sy = 1+spawn[1], sz = z+spawn[2];
+                int sx = x+spawn[0], sy = y+spawn[1], sz = z+spawn[2];
                 if (ChunkSectionBlockUtil.blockId(world,sx,sy-1,sz)<=0 || ChunkSectionBlockUtil.blockId(world,sx,sy,sz)!=0
                     || ChunkSectionBlockUtil.blockId(world,sx,sy+1,sz)!=0) throw new AssertionError(id+" arrival spot is blocked");
-                plot.setBuilding(new HubPlotBuilding(id,x,1,z,Rotation.None,List.of()));
+                plot.setBuilding(new HubPlotBuilding(id,x,y,z,Rotation.None,List.of()));
                 var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
                 manager.updatePlot(plot);manager.saveIfDirty();
                 return null;
