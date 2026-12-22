@@ -20,6 +20,15 @@ class HousingInfrastructureTest {
         infrastructure.load();
         assertEquals("tenured", infrastructure.world("wilds").orElseThrow().economyAge());
     }
+    @Test void mountsWorkInEveryWorldThatIsSetUpButNotInDungeons() throws Exception {
+        var infrastructure = infrastructure();
+        for (String role : List.of("hub", "housing", "adventure")) {
+            infrastructure.saveWorld(infrastructure.snapshot().revision(), "a_" + role,
+                new HousingInfrastructure.WorldPlan(role, List.of(), List.of(), null));
+            assertTrue(infrastructure.allowsMounts("a_" + role), role);
+        }
+        assertFalse(infrastructure.allowsMounts("instance-goblin-lair"));
+    }
     @Test void editingHousingKeepsAdventureProtectionIndex() throws Exception {
         var infrastructure = infrastructure();
         var road = new PlotRect(12,14,2,3);

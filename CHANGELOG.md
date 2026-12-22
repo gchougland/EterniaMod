@@ -36,6 +36,7 @@
 - Town roads no longer leave a deep trench in the land beside a town.
 - You can now swap a house hexagon with a production hexagon for free on the claim map. Stations on the hexagon that becomes a house are packed up first, after you confirm.
 - Press H to summon and ride your mount, and again to send it away. You can change the key in Controls.
+- You can now ride your Collection mounts in adventure worlds too. They still stay outside dungeons.
 - If you have not picked a mount, you now ride your horse.
 - Founders can now ride Fafnir, a dragon that glides just above the ground.
 - Founders also receive the Founder's House, a stone keep with Fafnir perched on the roof.

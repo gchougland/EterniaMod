@@ -33,6 +33,7 @@ public final class MountRuntime {
     static final String RIDER_NODE = "Mount-Attachment";
     /** Server/InputActions/Eternia_Mount.json: H by default, rebindable in Controls. */
     static final String MOUNT_KEY = "Eternia_Mount";
+    private static final String ELSEWHERE = "You cannot ride your mount here. Ride it in the Hub, a housing world or an adventure world.";
     private static ComponentType<EntityStore,Tag> type;
     private static final Set<UUID> pending=ConcurrentHashMap.newKeySet();
     private MountRuntime(){}
@@ -57,7 +58,7 @@ public final class MountRuntime {
                 var player=rider!=null&&rider.isValid()&&rider.getStore()==store?store.getComponent(rider,Player.getComponentType()):null;
                 var network=store.getComponent(ref,NetworkId.getComponentType());
                 boolean riding=player!=null&&network!=null&&player.getMountEntityId()==network.getId();
-                if(riding&&(!plugin.getInfrastructure().isHubOrHousing(store.getExternalData().getWorld().getName())||store.getComponent(rider,DeathComponent.getComponentType())!=null||store.getComponent(rider,Teleport.getComponentType())!=null)){
+                if(riding&&(!plugin.getInfrastructure().allowsMounts(store.getExternalData().getWorld().getName())||store.getComponent(rider,DeathComponent.getComponentType())!=null||store.getComponent(rider,Teleport.getComponentType())!=null)){
                     player.setMountEntityId(0);MountPlugin.resetOriginalPlayerMovementSettings(rider,commands);riding=false;
                 }
                 if(!riding){
@@ -85,8 +86,8 @@ public final class MountRuntime {
     public static void summon(EterniaServices services,PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store,String content){
         var world=store.getExternalData().getWorld();
         var infrastructure=EterniaModPlugin.get().getInfrastructure();
-        if(!infrastructure.isHubOrHousing(world.getName())){
-            player.sendMessage(Message.raw("Ride collection mounts in the Hub or a housing world."));
+        if(!infrastructure.allowsMounts(world.getName())){
+            player.sendMessage(Message.raw(ELSEWHERE));
             return;
         }
         if(!pending.add(player.getUuid()))return;
@@ -94,8 +95,8 @@ public final class MountRuntime {
             () -> services.collection().mountForRide(player.getUuid(), content)).whenCompleteAsync((definition,failure)->{
             try{
                 if(!ref.isValid()||ref.getStore()!=store)return;
-                if(!EterniaModPlugin.get().getInfrastructure().isHubOrHousing(world.getName()))
-                    throw new Unavailable("Ride collection mounts in the Hub or a housing world.");
+                if(!EterniaModPlugin.get().getInfrastructure().allowsMounts(world.getName()))
+                    throw new Unavailable(ELSEWHERE);
                 if(failure!=null){
                     Throwable cause = failure instanceof CompletionException ? failure.getCause() : failure;
                     if(cause instanceof DomainException problem && problem.code()!=DomainException.Code.STORAGE_UNAVAILABLE)

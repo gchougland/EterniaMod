@@ -229,6 +229,8 @@ public final class HousingInfrastructure {
     public boolean isHubOrHousing(String name) {
         return world(name).map(plan -> plan.role().equals("hub") || plan.role().equals("housing")).orElse(false);
     }
+    /** Collection mounts work in every world set up here: the Hub, housing and adventure. Dungeons and other instances are not. */
+    public boolean allowsMounts(String name) { return world(name).isPresent(); }
     public boolean isHousing(String world) { return world(world).map(WorldPlan::supportsHousing).orElse(false); }
     /** Claim anchors deliberately use WorldPlan.roads(), which contains only administrator-authored roads. */
     public List<PlotRect> structureRoads(String world) {
