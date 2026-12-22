@@ -1,0 +1,97 @@
+{
+  "$Comment": "Black Pig, a season pass pet. The shape and clips are the game's own piglet, named by path; the coat is our own painted texture.",
+  "Parent": "Piglet",
+  "Texture": "NPC/Eternia/Pets/Black_Pig/Texture.png",
+  "MinScale": 1,
+  "MaxScale": 1,
+  "AnimationSets": {
+    "Idle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Livestock/Piglet/Animations/Default/Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Walk": {
+      "Animations": [
+        {
+          "Animation": "NPC/Livestock/Piglet/Animations/Default/Walk.blockyanim",
+          "BlendingDuration": 0.15,
+          "Speed": 1.4
+        }
+      ]
+    },
+    "Run": {
+      "Animations": [
+        {
+          "Animation": "NPC/Livestock/Piglet/Animations/Default/Run.blockyanim",
+          "BlendingDuration": 0.15,
+          "SoundEventId": "SFX_Piglet_Run"
+        }
+      ]
+    },
+    "Sleep": {
+      "Animations": [
+        {
+          "Animation": "NPC/Livestock/Piglet/Animations/Default/Sleep.blockyanim",
+          "BlendingDuration": 0.4
+        }
+      ]
+    },
+    "Wake": {
+      "Animations": [
+        {
+          "Animation": "NPC/Livestock/Piglet/Animations/Default/Wake.blockyanim",
+          "BlendingDuration": 0.1,
+          "Looping": false
+        }
+      ]
+    },
+    "Happy": {
+      "Animations": [
+        {
+          "Animation": "NPC/Livestock/Piglet/Animations/Default/Jump.blockyanim",
+          "BlendingDuration": 0.1,
+          "Looping": false,
+          "Speed": 0.8
+        }
+      ]
+    },
+    "LookAround": {
+      "Animations": [
+        {
+          "Animation": "NPC/Livestock/Piglet/Animations/Flavor/Curious.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Wiggle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Livestock/Piglet/Animations/Default/Crouch.blockyanim",
+          "BlendingDuration": 0.1
+        }
+      ]
+    },
+    "Surprised": {
+      "Animations": [
+        {
+          "Animation": "NPC/Livestock/Piglet/Animations/Default/Alerted.blockyanim",
+          "BlendingDuration": 0.05,
+          "Looping": false,
+          "SoundEventId": "SFX_Piglet_Alerted"
+        }
+      ]
+    },
+    "Pet": {
+      "Animations": [
+        {
+          "Animation": "NPC/Livestock/Piglet/Animations/Default/Idle.blockyanim",
+          "BlendingDuration": 0.15,
+          "Looping": false
+        }
+      ]
+    }
+  }
+}
