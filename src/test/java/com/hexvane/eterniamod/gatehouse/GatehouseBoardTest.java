@@ -36,7 +36,7 @@ class GatehouseBoardTest {
         s.seasons().register(FOUNDATIONS);
         s.seasons().register(TIDE);
         s.seasons().select(actor, FOUNDATIONS.id());
-        s.seasons().retire(java.util.Set.of(FOUNDATIONS.id()));
+        s.seasons().offerOnly(List.of(TIDE.id()));
         assertEquals(2, s.seasons().definitions().size(), "the hidden pass is still stored");
         // Its saved selection still names the hidden pass until the next login picks another.
         var board = GatehouseBoard.load(s.seasons(), NAMES, actor, NOW);
