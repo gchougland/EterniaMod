@@ -47,6 +47,8 @@ class SeasonCatalogCompatibilityTest {
         try(var store=new LocalFileStore(file)) {
             var services=new EterniaServices(store,clock,UUID::randomUUID);
             GameplayContent.load(services,data);GameplayContent.load(services,data);
+            // Foundations is hidden during the beta. Its saved progress must still be whole if it ever returns.
+            services.seasons().retire(Set.of());
             // Startup may only add the published Foundations rewards; every
             // released field (thresholds, quests and the rewards already claimable) stays as it was.
             var after=season(store);
@@ -55,7 +57,7 @@ class SeasonCatalogCompatibilityTest {
             assertEquals(before,now,"Startup must preserve the released season's quests and thresholds");
             assertTrue(after.fields().containsValue("eternia:plot/production_bonus"),"the extra production hexagon joins the free track");
             for(var e:definition.fields().entrySet())if(e.getKey().endsWith(".content"))assertTrue(after.fields().containsValue(e.getValue()),"released reward kept: "+e.getValue());
-            assertEquals(progress,services.seasons().progress(actor));assertEquals(quests,services.seasons().quests(actor,SEASON));
+            assertEquals(progress,services.seasons().progress(actor).stream().filter(p->p.id().equals(SEASON)).toList());assertEquals(quests,services.seasons().quests(actor,SEASON));
             assertEquals(balance,services.economy().balance(Owner.player(actor)).available());
             services.seasons().claimReward(actor,SEASON,reward.track(),reward.level(),reward.index());
             assertEquals(reward.quantity(),services.ownership().available(Owner.player(actor),reward.contentId()));
@@ -82,7 +84,7 @@ class SeasonCatalogCompatibilityTest {
 
     @Test void conflictingCustomFileReportsItsPathWithoutReplacingBundledSeason() throws Exception {
         var store=new InMemoryStore();var services=new EterniaServices(store);GameplayContent.load(services,data);
-        var released=services.seasons().definitions().getFirst();var before=season(store);
+        var released=services.seasons().definitions().stream().filter(d->d.id().equals(SEASON)).findFirst().orElseThrow();var before=season(store);
         var custom=new SeasonService.Definition(released.id(),"Custom season",released.thresholds(),released.rewards(),released.quests());
         Path file=data.resolve("Seasons/custom.json");Files.writeString(file,new Gson().toJson(custom));
         var error=assertThrows(DomainException.class,()->GameplayContent.load(services,data));

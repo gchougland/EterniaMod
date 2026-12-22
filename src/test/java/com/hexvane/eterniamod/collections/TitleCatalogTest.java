@@ -81,7 +81,8 @@ class TitleCatalogTest {
             assertFalse(text.contains("-") || text.contains("–") || text.contains("—"), title.id() + ": no dashes");
             assertTrue(text.matches("[A-Za-z' ]+"), title.id() + ": letters, spaces and apostrophes only");
             // Member is Founder's suffix from the rank sheet, worn with the Founding prefix around the name.
-            if (title.kind() == CollectionService.Kind.SUFFIX_TITLE && !title.id().equals("eternia:title/member"))
+            // The Beta Season suffixes work the same way: Beta Name Tester, Critical Name Lab Rat.
+            if (title.kind() == CollectionService.Kind.SUFFIX_TITLE && !Set.of("eternia:title/member", "eternia:title/tester", "eternia:title/lab_rat", "eternia:title/researcher").contains(title.id()))
                 assertTrue(text.startsWith("the ") || text.startsWith("of "), title.id() + ": a suffix starts with \"the\" or \"of\" so \"Name " + text + "\" reads naturally");
         }
     }
@@ -130,6 +131,8 @@ class TitleCatalogTest {
         titleIds.removeIf(id -> id.startsWith("eternia:title/rank_"));
         // Founding and Member come with the Founder rank's rewards (Ranks/rewards.json).
         titleIds.removeAll(Set.of("eternia:title/founding", "eternia:title/member"));
+        // These come from Beta Season levels.
+        titleIds.removeAll(Set.of("eternia:title/beta", "eternia:title/critical", "eternia:title/meticulous", "eternia:title/tester", "eternia:title/lab_rat", "eternia:title/researcher"));
         assertEquals(Set.of("eternia:title/wayfarer", "eternia:title/of_the_hearth", "eternia:title/alpha_tester", "eternia:title/herald", "eternia:title/heralds_guest",
             "eternia:title/champion_miner", "eternia:title/champion_farmer", "eternia:title/champion_fisher", "eternia:title/champion_lumberjack"), titleIds);
     }

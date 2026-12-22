@@ -1,0 +1,71 @@
+{
+  "seasonId": "eternia:beta_season",
+  "rates": [
+    {
+      "activity": "HARVEST",
+      "per": 10,
+      "xp": 4,
+      "dailyMax": 1000
+    },
+    {
+      "activity": "KILL",
+      "per": 1,
+      "xp": 4,
+      "dailyMax": 100
+    },
+    {
+      "activity": "FISH_TRAP",
+      "per": 1,
+      "xp": 3,
+      "dailyMax": 100
+    },
+    {
+      "activity": "MINE",
+      "per": 1,
+      "xp": 1,
+      "dailyMax": 500
+    },
+    {
+      "activity": "PLAYTIME",
+      "per": 10,
+      "xp": 5,
+      "dailyMax": 600
+    },
+    {
+      "activity": "DISCOVER",
+      "per": 1,
+      "xp": 25,
+      "dailyMax": 0
+    },
+    {
+      "activity": "TRAVEL",
+      "per": 100,
+      "xp": 2,
+      "dailyMax": 10000
+    },
+    {
+      "activity": "ELITE",
+      "per": 1,
+      "xp": 15,
+      "dailyMax": 25
+    },
+    {
+      "activity": "BOSS",
+      "per": 1,
+      "xp": 75,
+      "dailyMax": 5
+    },
+    {
+      "activity": "TAME",
+      "per": 1,
+      "xp": 10,
+      "dailyMax": 25
+    },
+    {
+      "activity": "ANIMAL",
+      "per": 1,
+      "xp": 3,
+      "dailyMax": 100
+    }
+  ]
+}

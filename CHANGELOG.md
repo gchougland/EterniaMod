@@ -48,6 +48,9 @@
 - The Housing Deed has its own look, and you now hold it up in front of you so you can read it.
 - The Market Stall, Production Ledger and Season Board now show their own picture in the Crown Shop.
 - The Citadel Traveler, Citadel Jacket, Garden Well, Birdbath, Cacti and Rootling have left the Crown Shop. Anyone who owns one keeps it.
+- The Beta Season pass is here, with 100 levels and free and premium rewards every 10 levels. It replaces the Foundations pass.
+- You now earn pass XP from more of what you do, not just fighting, mining and farming. Each activity has a daily limit, and quests give extra on top.
+- Six new titles to earn in the Beta Season: Beta, Critical, Meticulous, Tester, Lab Rat and Researcher.
 
 ## [1.2.6] - 12/10/2026
 

@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/beta_season",
+  "revision": 1,
+  "name": "Beta Season Premium",
+  "description": "Unlock the paid reward track for the Beta Season. This pass never expires.",
+  "category": "Season passes",
+  "price": 700,
+  "benefits": [
+    {
+      "contentId": "eternia:season_paid/eternia/beta_season",
+      "kind": "CAPABILITY",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

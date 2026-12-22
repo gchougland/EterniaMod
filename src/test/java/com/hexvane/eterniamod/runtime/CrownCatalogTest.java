@@ -17,8 +17,8 @@ class CrownCatalogTest {
             s.premium().creditLocalExample(player,50000,"local-playground:catalog:"+index);
             var order=s.premium().purchase(player,item.id(),item.revision(),item.price(),item.id());
             assertEquals(item.price(),order.crowns());
-            if(PremiumService.seasonOf(item).orElse("").equals("eternia:foundations")){
-                foundPass=true;assertTrue(s.seasons().progress(player).stream().anyMatch(v->v.id().equals("eternia:foundations")&&v.paid()));
+            if(PremiumService.seasonOf(item).orElse("").equals("eternia:beta_season")){
+                foundPass=true;assertTrue(s.seasons().progress(player).stream().anyMatch(v->v.id().equals("eternia:beta_season")&&v.paid()));
             }
         }
         assertTrue(foundPass);
