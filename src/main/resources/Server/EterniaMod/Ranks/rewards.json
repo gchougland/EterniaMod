@@ -16,7 +16,7 @@
       { "slot": "voucher_production_hex", "content": "eternia:voucher/production_hex", "kind": "QUANTITY", "quantity": 2 }
     ],
     "wanderer": [
-      { "slot": "cosmetic1", "content": "", "kind": "UNLOCK" },
+      { "slot": "cosmetic1", "content": "eternia:wearable/wanderers_cape", "kind": "UNLOCK", "note": "Wanderers Cape" },
       { "slot": "title1", "content": "", "kind": "UNLOCK" },
       { "slot": "title2", "content": "", "kind": "UNLOCK" },
       { "slot": "pet", "content": "eternia:pet/moss_hedgehog", "kind": "QUANTITY" },

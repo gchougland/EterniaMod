@@ -22,6 +22,7 @@
 - Grass and flowers no longer poke up through the floor inside a house you place.
 - Crowns can now be bought on the website in five packs, with bonus Crowns on the larger ones.
 - Every rank can now be bought on the website, not only Founder.
+- The Wanderer rank now gives the Wanderers Cape, a hooded cape to wear from your Wardrobe. If you already have the rank or a higher one, you receive it the next time you log in.
 - See what each rank gives you, with pictures and 3D views, under Ranks in your Journal's Collection. The website store shows the pictures too.
 - The website checkout should no longer ask for a Canadian postal code when you do not live in Canada.
 - You can now enter a creator code when buying on the website, to give that creator a share of your purchase.

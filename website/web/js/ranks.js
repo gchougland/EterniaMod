@@ -5,7 +5,7 @@ export const LADDER=['wanderer','starborn','celestial','cosmic'];
 export const RANK_IDS=['founder',...LADDER,'eternal'];
 export const FOUNDER_SLOTS=50;
 export const RANKS={
- wanderer:{name:'Wanderer',color:'#a9c8a0',perks:['Wanderer name title and colour','2 more titles (in development)','1 cosmetic (in development)','1 pet','2 decorations (in development)','A house (in development)','5% more season pass XP']},
+ wanderer:{name:'Wanderer',color:'#a9c8a0',perks:['Wanderer name title and colour','2 more titles (in development)','Wanderers Cape','1 pet','2 decorations (in development)','A house (in development)','5% more season pass XP']},
  starborn:{name:'Settler',color:'#8fd3ff',perks:['Settler name title and colour','2 more titles (in development)','1 cosmetic (in development)','1 pet','2 decorations (in development)','A house (in development)','1 free plot voucher','10% more season pass XP']},
  celestial:{name:'Steward',color:'#b3a6ff',perks:['Steward name title and colour','2 more titles (in development)','2 cosmetics (in development)','1 pet','2 decorations (in development)','A house (in development)','1 free plot voucher','20% more season pass XP']},
  cosmic:{name:'Elder',color:'#ff8fd8',perks:['Elder name title and colour','2 more titles (in development)','2 cosmetics (in development)','1 pet','2 decorations (in development)','A house (in development)','1 free plot voucher','1 free guild plot voucher','30% more season pass XP']},
@@ -20,7 +20,7 @@ export const REWARDS={
   ['eternia:title/founding','Founding','Title before your name'],['eternia:title/member','Member','Title after your name'],
   ['eternia:pet/corn_buddy_crowned','Corn King','Pet'],['eternia:mount/fafnir','Fafnir','Mount to ride'],['eternia:house/founders_house',"Founder's House",'House for your plot'],PLOT,
   ['eternia:voucher/house_hex','House hexagon voucher','Makes a house hexagon free',2],['eternia:voucher/production_hex','Production hexagon voucher','Makes a production hexagon free',2]],
- wanderer:[['eternia:pet/moss_hedgehog','Moss Hedgehog','Pet']],
+ wanderer:[['eternia:wearable/wanderers_cape','Wanderers Cape','Something to wear'],['eternia:pet/moss_hedgehog','Moss Hedgehog','Pet']],
  starborn:[['eternia:pet/starling_owlet','Starling Owlet','Pet'],PLOT],
  celestial:[['eternia:pet/moonmoth_fox','Moonmoth Fox','Pet'],PLOT],
  cosmic:[['eternia:pet/nebula_axolotl','Nebula Axolotl','Pet'],PLOT,GUILD],

@@ -1,0 +1,11 @@
+{
+  "TranslationProperties": {
+    "Name": "eternia_services.items.wanderers_cape"
+  },
+  "Model": "Items/Cosmetics/Eternia/Wanderers_Cape.blockymodel",
+  "Texture": "Items/Cosmetics/Eternia/Wanderers_Cape.png",
+  "Icon": "Icons/Items/Eternia_Wanderers_Cape.png",
+  "PlayerAnimationsId": "Block",
+  "Quality": "Common",
+  "MaxStack": 1
+}

@@ -26,13 +26,21 @@ public final class CustomWearables {
         "Eternia_Dawnfire_Diadem",part("Dawnfire_Diadem","head_accessory"),
         "Eternia_Starweaver_Hat",part("Starweaver_Hat","head_accessory"),
         "Eternia_Founders_Crown",part("Founders_Crown","head_accessory"),
-        "Eternia_Founders_Cape",part("Founders_Cape","cape"));
+        "Eternia_Founders_Cape",part("Founders_Cape","cape"),
+        // The hood is up, so hair, earrings and hats from the character creator would poke through it.
+        "Eternia_Wanderers_Cape",part("Wanderers_Cape","cape","haircut","ear_accessory","head_accessory"));
+    /** Worn hoods. The game refuses a look with no ears, so they stay in the look and are only left undrawn. */
+    private static final java.util.Set<String> HOODS=java.util.Set.of("Eternia_Wanderers_Cape");
     public static com.hypixel.hytale.protocol.Model preview(List<String> assets){
         if(assets.isEmpty() || !assets.stream().allMatch(CustomWearables::custom))return null;
         var asset=com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset.getAssetMap().getAsset("Player");
-        return asset==null?null:attach(Model.createUnitScaleModel(asset).toPacket(),assets);
+        if(asset==null)return null;
+        var packet=attach(Model.createUnitScaleModel(asset).toPacket(),assets);
+        if(hidesEars(assets))packet.attachments=Arrays.stream(packet.attachments).filter(a->a.model==null || !a.model.contains("/Ears/")).toArray(ModelAttachment[]::new);
+        return packet;
     }
 
+    static boolean hidesEars(Collection<String> assets){return assets.stream().anyMatch(HOODS::contains);}
     static boolean custom(String id){return PARTS.containsKey(id);}
     static List<String> covered(String id){return custom(id)?PARTS.get(id).covered():List.of();}
     static List<String> selected(Collection<String> assets){return assets.stream().filter(CustomWearables::custom).distinct().sorted().toList();}
@@ -53,7 +61,9 @@ public final class CustomWearables {
         Dressed(Model base,List<String> assets,PlayerSkin skin,UUID wearer){
             super(base);this.base=base;this.assets=List.copyOf(assets);this.skin=new PlayerSkin(skin);
             var avatar=new com.hypixel.hytale.protocol.Model(base.toPacket());
-            WardrobeAvatar.dress(avatar,skin,wearer);
+            var drawn=new PlayerSkin(skin);
+            if(hidesEars(assets))drawn.ears=null;
+            WardrobeAvatar.dress(avatar,drawn,wearer);
             packet=attach(avatar,assets);
         }
         @Override public String getModelAssetId(){return packet.assetId;}

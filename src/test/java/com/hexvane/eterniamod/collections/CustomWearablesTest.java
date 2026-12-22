@@ -42,6 +42,23 @@ class CustomWearablesTest {
         assertEquals(java.util.List.of("head_accessory"),CustomWearables.covered("Eternia_Founders_Crown"));
     }
 
+    @Test void theWanderersHoodHidesHairEarsAndHats(){
+        var packet=CustomWearables.attach(new Model(),CustomWearables.selected(java.util.List.of("Eternia_Wanderers_Cape")));
+        assertEquals(1,packet.attachments.length);
+        assertNotNull(getClass().getResource("/Common/"+packet.attachments[0].model));
+        assertNotNull(getClass().getResource("/Common/"+packet.attachments[0].texture));
+        var skin=new PlayerSkin();
+        skin.haircut="Morning.Brown";skin.ears="Default";skin.earAccessory="SimpleEarring.Gold";skin.headAccessory="Beanie.Red";skin.cape="Cape_Royal.Red";skin.eyebrows="Medium.Brown";
+        var cape=new CollectionService.Definition("eternia:wearable/wanderers_cape","Wanderers Cape",CollectionService.Kind.WEARABLE,"cape","Eternia_Wanderers_Cape");
+        var worn=SkinComposer.compose(skin,Map.of(),Map.of("cape",cape));
+        assertNull(worn.haircut);assertNull(worn.earAccessory);assertNull(worn.headAccessory);assertNull(worn.cape);
+        assertEquals("Default",worn.ears,"the game refuses a look with no ears, so the hood only leaves them undrawn");
+        assertTrue(CustomWearables.hidesEars(java.util.List.of("Eternia_Wanderers_Cape")));
+        assertFalse(CustomWearables.hidesEars(java.util.List.of("Eternia_Founders_Cape")));
+        assertEquals("Medium.Brown",worn.eyebrows);
+        assertEquals("Morning.Brown",skin.haircut,"the player's own look is left alone");
+    }
+
     @Test void earnedCourtPiecesEquipTogetherAndSwitchHats(@org.junit.jupiter.api.io.TempDir java.nio.file.Path data){
         var services=new com.hexvane.eterniamod.domain.EterniaServices(new com.hexvane.eterniamod.persistence.InMemoryStore());
         com.hexvane.eterniamod.runtime.GameplayContent.load(services,data);

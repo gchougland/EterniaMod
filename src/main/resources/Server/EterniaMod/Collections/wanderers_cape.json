@@ -1,0 +1,7 @@
+{
+  "id": "eternia:wearable/wanderers_cape",
+  "name": "Wanderers Cape",
+  "kind": "WEARABLE",
+  "slot": "cape",
+  "assetId": "Eternia_Wanderers_Cape"
+}
