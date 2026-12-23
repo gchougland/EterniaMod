@@ -51,6 +51,38 @@ public final class NativeInventorySmoke {
         if (holder.getComponent(storage).getInventory().getItemStack((short)0).getQuantity() != 5)
             throw new IllegalStateException("Survival pickup did not survive a return trip");
     }
+    /** Worn tools keep their hotbar slot, wear and selection through repeated world changes and a save between each one. */
+    public static void toolsSurviveWorldChanges(World world) throws Exception {
+        var type = InventoryComponent.Hotbar.getComponentType();
+        var holder = EntityStore.REGISTRY.newHolder();
+        holder.addComponent(type, tools("Tool_Hatchet_Crude", "Eternia_Packaging_Wand"));
+        WorldInventories.enter(holder, WorldInventoryBook.SHARED);
+        var home = hotbar(holder);
+        WorldInventories.enter(holder, "world:adventure");
+        if (!holder.getComponent(type).getInventory().isEmpty()) throw new IllegalStateException("A first adventure visit should start empty");
+        holder.putComponent(type, tools("Tool_Pickaxe_Copper", "Tool_Hatchet_Copper", "Weapon_Sword_Copper", "Tool_Pickaxe_Iron"));
+        var adventure = hotbar(holder);
+        UUID id = UUID.randomUUID();
+        for (int trip = 0; trip < 6; trip++) {
+            boolean goingHome = trip % 2 == 0;
+            WorldInventories.enter(holder, goingHome ? WorldInventoryBook.SHARED : "world:adventure");
+            Universe.get().getPlayerStorage().save(id, holder, true).get(20, TimeUnit.SECONDS);
+            holder = Universe.get().getPlayerStorage().load(id).get(20, TimeUnit.SECONDS);
+            if (!hotbar(holder).equals(goingHome ? home : adventure)) throw new IllegalStateException("Tools changed on trip " + trip + ": " + hotbar(holder));
+        }
+    }
+    private static InventoryComponent.Hotbar tools(String... ids) {
+        var bar = new InventoryComponent.Hotbar(new com.hypixel.hytale.server.core.inventory.container.SimpleItemContainer((short) 9), (byte) 2);
+        for (int i = 0; i < ids.length; i++) {
+            var item = new ItemStack(ids[i], 1);
+            if (item.getItem() == com.hypixel.hytale.server.core.asset.type.item.config.Item.UNKNOWN) throw new IllegalStateException("Unknown tool " + ids[i]);
+            bar.getInventory().setItemStackForSlot((short) (i * 2), item.withIncreasedDurability(-item.getMaxDurability() * 0.4));
+        }
+        return bar;
+    }
+    private static org.bson.BsonValue hotbar(Holder<EntityStore> holder) {
+        return InventoryComponent.Hotbar.CODEC.encode(holder.getComponent(InventoryComponent.Hotbar.getComponentType()), new com.hypixel.hytale.codec.ExtraInfo());
+    }
     public static void run(World world) throws Exception {
         // Player still inherits the legacy Entity clone path, while modern Player
         // is registered directly as a component. Capture the actual failure too.

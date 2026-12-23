@@ -69,8 +69,10 @@ public final class WorldInventories implements Component<EntityStore> {
             var holder = event.getHolder();
             var player = holder.getComponent(PlayerRef.getComponentType());
             var group = WorldInventoryBook.groupFor(world.getName(), plugin.getInfrastructure().world(world.getName()).map(plan -> plan.role()));
+            boolean swapped = false;
             try {
-                if (group.isPresent() && enter(holder, group.get()) && player != null) {
+                swapped = group.isPresent() && enter(holder, group.get());
+                if (swapped && player != null) {
                     var memories = holder.getComponent(PlayerMemories.getComponentType());
                     player.getPacketHandler().writeNoCache(new UpdateMemoriesCount(memories == null ? 0 : memories.getRecordedMemories().size()));
                 }
@@ -82,9 +84,14 @@ public final class WorldInventories implements Component<EntityStore> {
             if (player != null) {
                 var stored = holder.getComponent(type);
                 CURRENT.put(player.getUuid(), stored == null || stored.book.current() == null ? WorldInventoryBook.SHARED : stored.book.current());
+                ToolTrail.entered(plugin, player, world.getName(), currentGroup(player.getUuid()), swapped, holder);
             }
         });
-        plugin.getEventRegistry().registerGlobal(PlayerDisconnectEvent.class, event -> CURRENT.remove(event.getPlayerRef().getUuid()));
+        plugin.getEventRegistry().registerGlobal(PlayerDisconnectEvent.class, event -> {
+            CURRENT.remove(event.getPlayerRef().getUuid());
+            ToolTrail.left(event.getPlayerRef().getUuid());
+        });
+        ToolTrail.install(plugin);
     }
 
     /** Each online player's current group, kept as they enter worlds. */

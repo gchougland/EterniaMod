@@ -481,6 +481,9 @@ public final class NativeSmoke {
             com.hexvane.eterniamod.collections.NativeMountSmoke.run(world);
             plugin.getLogger().atInfo().log("ETERNIA_MOUNT_PARKED_PASS: ridden mounts survive land falling asleep and waking");
             if ("mount-parked".equals(System.getenv("ETERNIA_NATIVE_CASE"))) return;
+            com.hexvane.eterniamod.inventory.NativeInventorySmoke.toolsSurviveWorldChanges(world);
+            plugin.getLogger().atInfo().log("ETERNIA_WORLD_TOOLS_PASS: worn hotbar tools survive repeated world changes and saves");
+            if ("world-tools".equals(System.getenv("ETERNIA_NATIVE_CASE"))) return;
             if ("wardrobe".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 CompletableFuture.runAsync(() -> com.hexvane.eterniamod.collections.WardrobeSmoke.check(world), world).join();
                 plugin.getLogger().atInfo().log("ETERNIA_WARDROBE_PASS");
