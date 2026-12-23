@@ -6,6 +6,8 @@ import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
 import com.hypixel.hytale.builtin.mounts.*;
 import com.hypixel.hytale.component.*;
 import com.hypixel.hytale.component.query.Query;
+import com.hypixel.hytale.component.system.HolderSystem;
+import com.hypixel.hytale.component.system.RefSystem;
 import com.hypixel.hytale.component.system.tick.EntityTickingSystem;
 import com.hypixel.hytale.protocol.BlockMaterial;
 import com.hypixel.hytale.protocol.ClientCameraView;
@@ -46,6 +48,8 @@ public final class MountRuntime {
     public static void register(EterniaModPlugin plugin){
         type=plugin.getEntityStoreRegistry().registerComponent(Tag.class,()->new Tag(null));
         LitterBearers.register(plugin);
+        plugin.getEntityStoreRegistry().registerSystem(new ReturningMount());
+        plugin.getEntityStoreRegistry().registerSystem(new ParkedMount());
         plugin.registerInputAction(com.hypixel.hytale.server.core.event.events.player.PlayerInputActionEvent.Started.class, MOUNT_KEY, event -> {
             var player=event.getPlayerRefComponent();var ref=player.getReference();
             if(ref!=null&&ref.isValid())toggle(plugin.getServices(),player,ref,ref.getStore());
@@ -69,6 +73,37 @@ public final class MountRuntime {
             }
         });
     }
+    /**
+     * The game parks a mount that enters a section which is not awake yet, throws its rider off, and adds the mount again when
+     * the section wakes. Its NPCMountSystems.OnAdd then removes Interactable without checking for it, which stops the whole world
+     * when it is missing, as it always is on a mount that was ridden before. Holder systems run before every ref system.
+     */
+    private static final class ReturningMount extends HolderSystem<EntityStore>{
+        @Override public Query<EntityStore> getQuery(){return NPCMountComponent.getComponentType();}
+        @Override public void onEntityAdd(Holder<EntityStore> holder,AddReason reason,Store<EntityStore> store){
+            holder.ensureComponent(Interactable.getComponentType());
+            if(reason!=AddReason.LOAD||holder.getComponent(type)==null)return;
+            // Its rider was sent on without it. Never seat them again: with no owner, the tick above removes it.
+            holder.putComponent(type,new Tag(null));
+            holder.removeComponent(NPCMountComponent.getComponentType());
+        }
+        @Override public void onEntityRemoved(Holder<EntityStore> holder,RemoveReason reason,Store<EntityStore> store){}
+    }
+    /** The game has already dismounted the rider of a parked mount, but still counts them as riding and leaves the camera locked. */
+    private static final class ParkedMount extends RefSystem<EntityStore>{
+        @Override public Query<EntityStore> getQuery(){return type;}
+        @Override public void onEntityAdded(Ref<EntityStore> ref,AddReason reason,Store<EntityStore> store,CommandBuffer<EntityStore> commands){}
+        @Override public void onEntityRemove(Ref<EntityStore> ref,RemoveReason reason,Store<EntityStore> store,CommandBuffer<EntityStore> commands){
+            if(reason!=RemoveReason.UNLOAD)return;
+            var owner=store.getComponent(ref,type).owner;var rider=owner==null?null:owner.getReference();
+            if(rider==null||rider.getStore()!=store)return;
+            var player=store.getComponent(rider,Player.getComponentType());var network=store.getComponent(ref,NetworkId.getComponentType());
+            if(player==null||network==null||player.getMountEntityId()!=network.getId())return;
+            player.setMountEntityId(0);
+            owner.getPacketHandler().writeNoCache(new SetServerCamera(ClientCameraView.Custom,false,null));
+            owner.sendMessage(Message.raw("Your mount fell behind. Summon it again to keep riding."));
+        }
+    }
     /** The mount key: rides the equipped mount, or sends it away while riding it. World thread. */
     static void toggle(EterniaServices services,PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store){
         var rider=store.getComponent(ref,Player.getComponentType());
@@ -83,6 +118,16 @@ public final class MountRuntime {
         }
         summon(services,player,ref,store,null);
     }
+    /** Adds a mount with its rider already in the saddle, or returns null when the game refuses it. */
+    static Ref<EntityStore> spawn(Store<EntityStore> store,PlayerRef player,ModelAsset asset,int role,Vector3d position,com.hypixel.hytale.math.vector.Rotation3f rotation){
+        var result=NPCPlugin.get().spawnEntity(store,role,position,rotation,Model.createScaledModel(asset,1),
+            (npc,holder,access)->{var mount=new NPCMountComponent();mount.setOriginalRoleName("Empty_Role");mount.setOwnerPlayerRef(player);mount.setAnchorNodeName(RIDER_NODE);
+                holder.ensureComponent(Interactable.getComponentType());holder.putComponent(NPCMountComponent.getComponentType(),mount);holder.putComponent(type,new Tag(player));
+                holder.putComponent(EntityStore.REGISTRY.getNonSerializedComponentType(),NonSerialized.get());
+                holder.putComponent(Invulnerable.getComponentType(),Invulnerable.INSTANCE);},null);
+        return result==null?null:result.first();
+    }
+    static ComponentType<EntityStore,Tag> tagType(){return type;}
     public static void summon(EterniaServices services,PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store,String content){
         var world=store.getExternalData().getWorld();
         var infrastructure=EterniaModPlugin.get().getInfrastructure();
@@ -116,13 +161,9 @@ public final class MountRuntime {
                 }
                 var asset=ModelAsset.getAssetMap().getAsset(definition.assetId());int role=NPCPlugin.get().getIndex("Empty_Role");
                 if(asset==null||role<0)throw new Unavailable("This mount is not ready yet.");
-                var result=NPCPlugin.get().spawnEntity(store,role,position,pose.getRotation(),Model.createScaledModel(asset,1),
-                    (npc,holder,access)->{var mount=new NPCMountComponent();mount.setOriginalRoleName("Empty_Role");mount.setOwnerPlayerRef(player);mount.setAnchorNodeName(RIDER_NODE);
-                        holder.ensureComponent(Interactable.getComponentType());holder.putComponent(NPCMountComponent.getComponentType(),mount);holder.putComponent(type,new Tag(player));
-                        holder.putComponent(EntityStore.REGISTRY.getNonSerializedComponentType(),NonSerialized.get());
-                        holder.putComponent(Invulnerable.getComponentType(),Invulnerable.INSTANCE);},null);
+                var result=spawn(store,player,asset,role,position,pose.getRotation());
                 if(result==null)throw new Unavailable("Your mount could not be summoned. Try again.");
-                if(LitterBearers.carries(definition.assetId()))LitterBearers.spawn(store,result.first(),definition.assetId());
+                if(LitterBearers.carries(definition.assetId()))LitterBearers.spawn(store,result,definition.assetId());
                 var movement=store.getComponent(ref,MovementManager.getComponentType());// A mount may ship its own movement config, named after its model asset (the litter's bearers walk slower than a horse).
                 var config=MovementConfig.getAssetMap().getAsset(definition.assetId());
                 if(config==null)config=MovementConfig.getAssetMap().getAsset("Mount");

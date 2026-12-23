@@ -478,6 +478,9 @@ public final class NativeSmoke {
                 plugin.getLogger().atInfo().log("ETERNIA_STATION_MOTION_PASS");
                 return;
             }
+            com.hexvane.eterniamod.collections.NativeMountSmoke.run(world);
+            plugin.getLogger().atInfo().log("ETERNIA_MOUNT_PARKED_PASS: ridden mounts survive land falling asleep and waking");
+            if ("mount-parked".equals(System.getenv("ETERNIA_NATIVE_CASE"))) return;
             if ("wardrobe".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 CompletableFuture.runAsync(() -> com.hexvane.eterniamod.collections.WardrobeSmoke.check(world), world).join();
                 plugin.getLogger().atInfo().log("ETERNIA_WARDROBE_PASS");
