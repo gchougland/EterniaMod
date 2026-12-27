@@ -81,7 +81,7 @@ public final class WildMapPage extends EterniaInteractiveCustomUIPage<ClaimMapPa
     }
 
     @Override
-    public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
+    public void draw(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         ClaimMapScreen.open(c, wanted);
         bindHome(e);
         showWallet(c, ref, store);

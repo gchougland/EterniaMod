@@ -52,7 +52,7 @@ final class ProductionTalentPage extends EterniaInteractiveCustomUIPage<Producti
     }
 
     @Override
-    public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
+    public void draw(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         c.append("EterniaMod/ProductionTalent.ui");
         var r = runtime.rules;
         Profession p = runtime.profession(station);

@@ -73,7 +73,8 @@ public final class ChoicePage extends EterniaInteractiveCustomUIPage<ChoicePage.
         if(!(current instanceof ChoicePage parent))return null;
         return (ref,store)->{var component=store.getComponent(ref,Player.getComponentType());if(component==null)return;var fresh=new ChoicePage(parent.playerRef,parent.title,parent.description,parent.choices);fresh.page=parent.page;fresh.back=parent.back;component.getPageManager().openCustomPage(ref,store,fresh);};
     }
-    @Override public void build(Ref<EntityStore> ref,UICommandBuilder c,UIEventBuilder e,Store<EntityStore> store){
+    @Override protected Object shownPart() { return page; }
+    @Override public void draw(Ref<EntityStore> ref,UICommandBuilder c,UIEventBuilder e,Store<EntityStore> store){
         c.append("EterniaMod/ChoicePage.ui");bindHome(e);showWallet(c,ref,store);c.set("#Back.Visible",back!=null);c.set("#Title.Text",title);com.hexvane.eterniamod.ui.JournalChrome.icon(c,"#PageIcon",com.hexvane.eterniamod.ui.JournalChrome.pageIcon(title));c.set("#Description.Text",description);c.set("#Pagination.Text","Page "+(page+1)+" / "+Math.max(1,(choices.size()+5)/6));
         c.set("#SinglePageSpacer.Visible",choices.size() <= 6);com.hexvane.eterniamod.ui.MenuPagination.show(c, choices.size(), 6);c.set("#Previous.Disabled",page==0);c.set("#Next.Disabled",(page+1)*6>=choices.size());
         int start=page*6,end=Math.min(start+6,choices.size());

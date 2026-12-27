@@ -71,7 +71,7 @@ final class PathPaintPage extends EterniaInteractiveCustomUIPage<ChoicePage.Data
         return plot.containsColumn(c.x(),c.z()) || land!=null && land.isStreet(land.lattice().cellAt(c.x(),c.z()));
     }
 
-    @Override public void build(Ref<EntityStore> ref,UICommandBuilder ui,UIEventBuilder events,Store<EntityStore> store) {
+    @Override public void draw(Ref<EntityStore> ref,UICommandBuilder ui,UIEventBuilder events,Store<EntityStore> store) {
         ui.append("EterniaMod/PathPaint.ui"); bindHome(events);
         ui.set("#Title.Text",style.name()+" · "+width+" block"+(width==1?"":"s")+" wide");
         for(int i=0;i<SIZE*SIZE;i++)bind(events,tile(i),"Tile"+i);

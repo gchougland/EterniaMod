@@ -84,7 +84,7 @@ public final class PortalPage extends EterniaInteractiveCustomUIPage<PortalPage.
 
     // ------------------------------------------------------------------------------------------------ drawing
 
-    @Override public void build(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder ui, @Nonnull UIEventBuilder events, @Nonnull Store<EntityStore> store) {
+    @Override public void draw(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder ui, @Nonnull UIEventBuilder events, @Nonnull Store<EntityStore> store) {
         ui.append("EterniaMod/PortalPage.ui"); bindHome(events); routes.clear(); chips.clear();
         bind(events, "#Close", "close");
         if (!manages()) tab = Tab.TRAVEL;

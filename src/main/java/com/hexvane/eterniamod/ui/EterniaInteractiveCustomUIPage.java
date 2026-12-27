@@ -21,11 +21,18 @@ import javax.annotation.Nullable;
  * so scheduled world tasks cannot push UI deltas to the wrong client surface.
  */
 public abstract class EterniaInteractiveCustomUIPage<T> extends InteractiveCustomUIPage<T> {
+    private static final com.hypixel.hytale.logger.HytaleLogger LOGGER = com.hypixel.hytale.logger.HytaleLogger.forEnclosingClass();
     private record WalletKey(java.util.UUID actor) {}
     private record Wallet(long coins,long crowns) {}
     private volatile boolean dismissed;
     private final PageUpdateQueue updates = new PageUpdateQueue();
     private final String homeEvent = java.util.UUID.randomUUID().toString();
+    /** What the player's screen holds, so a change can be sent without redrawing it. Owned by the world thread. */
+    private PageTree screen;
+    private Object lastPart;
+    /** What each part of the page with its own scroll bar showed last, by selector. */
+    private final java.util.Map<String, Object> lastContents = new java.util.HashMap<>();
+    private final java.util.List<String> startAtTop = new java.util.ArrayList<>();
     private long walletRequest;
     private Long walletCoins,walletCrowns;
 
@@ -63,6 +70,7 @@ public abstract class EterniaInteractiveCustomUIPage<T> extends InteractiveCusto
     @Override
     public void handleDataEvent(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store, String rawData) {
         var data = org.bson.BsonDocument.parse(rawData);
+        if (data.containsKey(PageTree.UNBOUND)) return;
         if (!data.containsKey("EterniaHome")) { super.handleDataEvent(ref, store, rawData); return; }
         if (!data.get("EterniaHome").equals(new org.bson.BsonString(homeEvent))) return;
         store.getExternalData().getWorld().execute(() -> {
@@ -115,7 +123,49 @@ public abstract class EterniaInteractiveCustomUIPage<T> extends InteractiveCusto
             return;
         }
         updates.rebuilt();
-        super.rebuild();
+        var commands = new UICommandBuilder();
+        var events = new UIEventBuilder();
+        startAtTop.clear();
+        draw(ref, commands, events, store);
+        var wanted = PageTree.of(commands.getCommands(), events.getEvents());
+        var part = shownPart();
+        // A redraw throws every element away and scroll bars jump to the top, so change the open screen instead.
+        // Another tab or page of a list is a new view and starts at the top.
+        if (!startAtTop.isEmpty()) wanted.startAtTop(startAtTop);
+        var change = screen != null && java.util.Objects.equals(part, lastPart) ? screen.update(wanted) : null;
+        if (change == null) {
+            if (screen != null && java.util.Objects.equals(part, lastPart))
+                LOGGER.atFine().log("%s was redrawn: %s", getClass().getSimpleName(), screen.reason);
+            screen = wanted;
+        }
+        lastPart = part;
+        playerComponent.getPageManager().updateLegacyCustomPage(new CustomPage(getClass().getName(), false, change == null, lifetime,
+            change == null ? commands.getCommands() : change.commands(), change == null ? events.getEvents() : change.bindings()));
+    }
+
+    /** Fills in the whole page. Called when it opens and again after every change. */
+    protected abstract void draw(Ref<EntityStore> ref, UICommandBuilder commands, UIEventBuilder events, Store<EntityStore> store);
+
+    /** Which tab, section or list page is open. Scroll bars stay put while this is equal and start at the top when it changes. */
+    protected Object shownPart() { return null; }
+
+    /** True while the page still shows the part it was last drawn with. */
+    protected final boolean samePart() { return java.util.Objects.equals(shownPart(), lastPart); }
+
+    /**
+     * Call while drawing for an area that shows one thing at a time, such as a notice being read. Its scroll bar starts
+     * at the top when that thing changes, while the rest of the page stays put.
+     */
+    protected final void contents(String selector, Object shown) {
+        if (lastContents.containsKey(selector) && !java.util.Objects.equals(lastContents.get(selector), shown)) startAtTop.add(selector);
+        lastContents.put(selector, shown);
+    }
+
+    @Override
+    public final void build(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder commands, @Nonnull UIEventBuilder events, @Nonnull Store<EntityStore> store) {
+        draw(ref, commands, events, store);
+        screen = PageTree.of(commands.getCommands(), events.getEvents());
+        lastPart = shownPart();
     }
 
     @Override
@@ -150,16 +200,11 @@ public abstract class EterniaInteractiveCustomUIPage<T> extends InteractiveCusto
         if (playerComponent.getPageManager().getCustomPage() != this) {
             return;
         }
+        var commands = commandBuilder != null ? commandBuilder.getCommands() : UICommandBuilder.EMPTY_COMMAND_ARRAY;
+        var bindings = eventBuilder != null ? eventBuilder.getEvents() : UIEventBuilder.EMPTY_EVENT_BINDING_ARRAY;
+        if (clear) screen = PageTree.of(commands, bindings);
+        else if (screen != null) screen.apply(commands, bindings);
         playerComponent.getPageManager()
-            .updateLegacyCustomPage(
-                new CustomPage(
-                    this.getClass().getName(),
-                    false,
-                    clear,
-                    this.lifetime,
-                    commandBuilder != null ? commandBuilder.getCommands() : UICommandBuilder.EMPTY_COMMAND_ARRAY,
-                    eventBuilder != null ? eventBuilder.getEvents() : UIEventBuilder.EMPTY_EVENT_BINDING_ARRAY
-                )
-            );
+            .updateLegacyCustomPage(new CustomPage(this.getClass().getName(), false, clear, this.lifetime, commands, bindings));
     }
 }

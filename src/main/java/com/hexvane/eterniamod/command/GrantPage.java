@@ -80,8 +80,9 @@ final class GrantPage extends EterniaInteractiveCustomUIPage<GrantPage.Data> {
         }));
     }
 
+    @Override protected Object shownPart() { return java.util.List.of(category, search, page); }
     @Override
-    public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
+    public void draw(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         c.append("EterniaMod/GrantPage.ui");
         c.set("#GrantPlayer.Value", player);
         c.set("#GrantStatus.TextSpans", Message.raw(status));

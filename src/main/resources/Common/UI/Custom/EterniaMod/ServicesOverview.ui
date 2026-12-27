@@ -4,7 +4,7 @@ Group { FlexWeight: 1; LayoutMode: Top; Background: $T.@JournalPanelSurface; Pad
 Label #SectionTitle { Anchor: (Height: 34, Bottom: 6); Style: $T.@TitleStyle; }
 Label #Description { Anchor: (Height: 50, Bottom: 8); Style: $T.@DefaultLabelStyle; }
 Group { FlexWeight: 1; LayoutMode: Left;
-Group #Rows { FlexWeight: 1; LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle; }
+Group { FlexWeight: 1; LayoutMode: Top; Group #Rows { FlexWeight: 1; LayoutMode: TopScrolling; KeepScrollPosition: true; ScrollbarStyle: $C.@DefaultScrollbarStyle; } }
 
 Group #FeaturePanel { Anchor: (Width: 210, Left: 12); Background: $T.@InsetSurface; Padding: (Full: 18); LayoutMode: Top;
 Group #SectionArt { Anchor: (Height: 160, Bottom: 16); Background: "Icons/housing.png"; }

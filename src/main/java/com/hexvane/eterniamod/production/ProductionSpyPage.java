@@ -45,7 +45,7 @@ final class ProductionSpyPage extends EterniaInteractiveCustomUIPage<ProductionS
     }
 
     @Override
-    public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
+    public void draw(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         c.append("EterniaMod/ProductionSpy.ui");
         Profession p = runtime.profession(station);
         var view = runtime.view(station);

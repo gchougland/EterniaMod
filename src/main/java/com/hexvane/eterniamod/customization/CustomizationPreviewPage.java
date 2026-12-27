@@ -22,7 +22,7 @@ final class CustomizationPreviewPage extends EterniaInteractiveCustomUIPage<Cust
     private final java.util.function.BiConsumer<Ref<EntityStore>,Store<EntityStore>> edit;
     CustomizationPreviewPage(PlayerRef player,CustomizationService.Preview preview){this(player,preview,null);}
     CustomizationPreviewPage(PlayerRef player,CustomizationService.Preview preview,java.util.function.BiConsumer<Ref<EntityStore>,Store<EntityStore>> edit){super(player,CustomPageLifetime.CanDismissOrCloseThroughInteraction,Data.CODEC);this.preview=preview;this.edit=edit;}
-    @Override public void build(Ref<EntityStore> ref,UICommandBuilder c,UIEventBuilder e,Store<EntityStore> s){
+    @Override public void draw(Ref<EntityStore> ref,UICommandBuilder c,UIEventBuilder e,Store<EntityStore> s){
         c.append("EterniaMod/CustomizationPreview.ui");bindHome(e);c.set("#Description.Text",preview.description()+". Green marks preview up to 128 affected cells. Confirm within 90 seconds to apply.");
         for(String action:new String[]{"Confirm","Cancel"})e.addEventBinding(CustomUIEventBindingType.Activating,"#"+action,new EventData().append("Action",action),false);
         if(timer==null)timer=CustomizationBootstrap.previewTimer(()->s.getExternalData().getWorld().execute(()->{if(java.time.Instant.now().isAfter(preview.expires())||!ref.isValid()){close();return;}if(!isDismissed())draw();}));

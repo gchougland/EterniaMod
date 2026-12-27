@@ -60,7 +60,7 @@ public final class StatsPage extends EterniaInteractiveCustomUIPage<ChoicePage.D
 
     private record Loaded(StatsService.PlayerStats stats, List<StatsService.First> firsts) {}
 
-    @Override public void build(Ref<EntityStore> ref, UICommandBuilder commands, UIEventBuilder events, Store<EntityStore> store) {
+    @Override public void draw(Ref<EntityStore> ref, UICommandBuilder commands, UIEventBuilder events, Store<EntityStore> store) {
         commands.append(StatsView.DOCUMENT);
         bindHome(events);
         commands.set("#Discoveries.Visible",self);

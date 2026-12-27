@@ -55,7 +55,7 @@ public final class TownRoadPlanPage extends EterniaInteractiveCustomUIPage<TownR
     private static String packId() { return new PluginIdentifier(EterniaModPlugin.get().getManifest()).toString(); }
 
     @Override
-    public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
+    public void draw(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         c.append("EterniaMod/TownRoadPlanPage.ui");
         c.set("#Title.Text", preview.mode() == TownRoadNetwork.Mode.PORTAL ? "Place this portal town?" : "Build these town roads?");
         c.set("#Description.Text", preview.summary());

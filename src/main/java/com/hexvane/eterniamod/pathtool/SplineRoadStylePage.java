@@ -31,7 +31,8 @@ final class SplineRoadStylePage extends EterniaInteractiveCustomUIPage<SplineRoa
         materials=byBlock.values().stream().sorted(Comparator.comparing(Material::name).thenComparing(Material::item)).toList();
     }
     private void bind(UIEventBuilder e,String selector,String action){e.addEventBinding(CustomUIEventBindingType.Activating,selector,new EventData().append("Action",action).append("@Name","#Name.Value").append("@Search","#Search.Value"),false);}
-    @Override public void build(Ref<EntityStore> ref,UICommandBuilder c,UIEventBuilder e,Store<EntityStore> store){
+    @Override protected Object shownPart() { return java.util.List.of(search, page); }
+    @Override public void draw(Ref<EntityStore> ref,UICommandBuilder c,UIEventBuilder e,Store<EntityStore> store){
         c.append("EterniaMod/SplineRoadStyle.ui");c.set("#Name.Value",name);c.set("#Search.Value",search);c.set("#Status.Text",message);
         c.set("#Brush.Text",brush.isEmpty()?"Eraser selected":materials.stream().filter(m->m.block().equals(brush)).map(Material::name).findFirst().orElse(UiPresentation.friendlyId(brush)));
         var itemByBlock=new HashMap<String,String>();materials.forEach(m->itemByBlock.put(m.block(),m.item()));

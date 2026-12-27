@@ -43,7 +43,7 @@ final class ProductionVacationPage extends EterniaInteractiveCustomUIPage<Produc
     }
 
     @Override
-    public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
+    public void draw(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         c.append("EterniaMod/ProductionVacation.ui");
         var quote = runtime.vacationQuote(playerRef.getUuid());
         long now = System.currentTimeMillis();

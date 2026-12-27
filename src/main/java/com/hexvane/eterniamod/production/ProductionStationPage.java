@@ -105,8 +105,9 @@ final class ProductionStationPage extends EterniaInteractiveCustomUIPage<Product
         sendUpdate(update, null, false);
     }
 
+    @Override protected Object shownPart() { return tab; }
     @Override
-    public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
+    public void draw(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         c.append("EterniaMod/ProductionStation.ui");
         synchronized (station) { shownTier = ProductionMath.tier(runtime.rules, station.row.progress.level); }
         numbers(c);

@@ -21,7 +21,7 @@ import org.joml.Vector3f;
 final class GuildRoadPreviewPage extends EterniaInteractiveCustomUIPage<GuildRoadPreviewPage.Data> {
     private final GuildRoadService.Preview preview;private ScheduledFuture<?> timer;private boolean submitted;
     GuildRoadPreviewPage(PlayerRef player,GuildRoadService.Preview preview){super(player,CustomPageLifetime.CanDismissOrCloseThroughInteraction,Data.CODEC);this.preview=preview;}
-    @Override public void build(Ref<EntityStore> ref,UICommandBuilder commands,UIEventBuilder events,Store<EntityStore> store){
+    @Override public void draw(Ref<EntityStore> ref,UICommandBuilder commands,UIEventBuilder events,Store<EntityStore> store){
         var road=preview.road();var r=road.rectangle();commands.append("EterniaMod/CustomizationPreview.ui");bindHome(events);
         commands.set("#Description.Text",(preview.remove()?"Restore saved terrain beneath this road":"Build this guild-owned road")+": "+r.x()+", "+r.z()+" → "+(r.endX()-1)+", "+(r.endZ()-1)+" at Y "+road.groundY()+". "+r.area()+" blocks. "+(preview.remove()?"The whole marked road will be removed and its original ground restored.":"This road creates no plot anchor. It will be removed before an intersecting plot moves.")+" Confirm within 90 seconds.");
         for(String action:new String[]{"Confirm","Cancel"})events.addEventBinding(CustomUIEventBindingType.Activating,"#"+action,new EventData().append("Action",action),false);

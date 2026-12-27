@@ -45,7 +45,7 @@ public final class PartyPage extends EterniaInteractiveCustomUIPage<PartyPage.Da
 
     // ------------------------------------------------------------------------------------------------ drawing
 
-    @Override public void build(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder ui, @Nonnull UIEventBuilder events, @Nonnull Store<EntityStore> store) {
+    @Override public void draw(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder ui, @Nonnull UIEventBuilder events, @Nonnull Store<EntityStore> store) {
         routes.clear();
         bindHome(events);
         journalTabs(ui, events);

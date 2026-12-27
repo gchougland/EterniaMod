@@ -97,7 +97,7 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
     }
 
     @Override
-    public void build(
+    public void draw(
         @Nonnull Ref<EntityStore> ref,
         @Nonnull UICommandBuilder commandBuilder,
         @Nonnull UIEventBuilder eventBuilder,
@@ -188,6 +188,9 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
             data.birdsEyeDistance,
             data.constructionId
         );
+        // The page setting its own controls is not a change by the player.
+        if (data.birdsEye != null && data.birdsEye == birdsEyeEnabled
+            || data.birdsEyeDistance != null && data.birdsEyeDistance == birdsEyeDistance) return;
         if (data.birdsEye != null) {
             birdsEyeEnabled = data.birdsEye;
             smoothPanGeneration++;

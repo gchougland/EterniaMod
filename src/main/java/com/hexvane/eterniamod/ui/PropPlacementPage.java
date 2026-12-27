@@ -93,7 +93,7 @@ public final class PropPlacementPage extends EterniaInteractiveCustomUIPage<Prop
     }
 
     @Override
-    public void build(
+    public void draw(
         @Nonnull Ref<EntityStore> ref,
         @Nonnull UICommandBuilder commandBuilder,
         @Nonnull UIEventBuilder eventBuilder,
@@ -179,6 +179,8 @@ public final class PropPlacementPage extends EterniaInteractiveCustomUIPage<Prop
     }
     private void handleOnWorld(Ref<EntityStore> ref,Store<EntityStore> store,PageData data){
         if(isDismissed()||!ref.isValid())return;
+        // The page setting its own controls is not a change by the player.
+        if(data.birdsEye!=null&&data.birdsEye==birdsEyeEnabled||data.birdsEyeDistance!=null&&data.birdsEyeDistance==birdsEyeDistance)return;
         if(data.birdsEye!=null){
             birdsEyeEnabled=data.birdsEye;panX=panZ=0;captureFocus();
             if(!birdsEyeEnabled)BuildingPlacementCameraUtil.resetToPlayerCamera(playerRef);

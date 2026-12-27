@@ -50,7 +50,8 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
         var component=store.getComponent(ref,Player.getComponentType());
         if(component!=null)component.getPageManager().openCustomPage(ref,store,new PremiumShopPage(plugin,player));
     }
-    @Override public void build(Ref<EntityStore> ref,UICommandBuilder c,UIEventBuilder e,Store<EntityStore> store){
+    @Override protected Object shownPart() { return java.util.List.of(category, search); }
+    @Override public void draw(Ref<EntityStore> ref,UICommandBuilder c,UIEventBuilder e,Store<EntityStore> store){
         c.append("EterniaMod/PremiumShopPage.ui");bindHome(e);showWallet(c,ref,store);routes.clear();com.hexvane.eterniamod.socialui.SocialUiBootstrap.journalTabs(c,"STORE",busy,(tab,route)->bind(e,tab,route));var balance=snapshot.balance();
 
         c.set("#Notice.Text",busy?"Working…":balance.owed()>0?"A refunded Crown purchase left "+balance.owed()+" Crowns to restore before further purchases.":notice);

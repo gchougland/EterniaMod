@@ -56,7 +56,7 @@ public final class BetaNoticePage extends EterniaInteractiveCustomUIPage<BetaNot
     public static void forget(UUID player) { SHOWN.remove(player); }
 
     @Override
-    public void build(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder c, @Nonnull UIEventBuilder e, @Nonnull Store<EntityStore> store) {
+    public void draw(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder c, @Nonnull UIEventBuilder e, @Nonnull Store<EntityStore> store) {
         c.append("EterniaMod/BetaNotice.ui");
         c.set("#NoticeTitle.TextSpans", Message.translation("eternia_services.beta.title"));
         c.set("#NoticeText.TextSpans", Message.translation("eternia_services.beta.text"));

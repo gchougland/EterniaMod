@@ -150,7 +150,7 @@ public final class ClaimMapPage extends EterniaInteractiveCustomUIPage<ClaimMapP
     }
 
     @Override
-    public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
+    public void draw(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         ClaimMapScreen.open(c, wanted);
         showLayoutButton(c);
         bindHome(e);

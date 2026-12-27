@@ -45,6 +45,8 @@ class SeasonHallPageTest {
                 states.put("level100-all-done", page(screen(70000, true, claimed(100, true), List.of()), true));
                 states.put("ways", page(screen(47 * 700 + 350, false, claimed(40, false), daily(30, 500, 1000, 12, 95, 2, 6200, 0, 1, 0, 41)), false));
                 for (var state : states.entrySet()) write(state.getKey(), state.getValue());
+                var redrawn = com.hexvane.eterniamod.ui.PageChanges.redrawn(states);
+                check(redrawn.isEmpty(), "claiming a reward would scroll the track back: " + redrawn);
 
                 var start = texts(states.get("level0"));
                 check("Aqua Lamp".equals(start.get("#SpotName.Text")), "the free reward comes first " + start.get("#SpotName.Text"));

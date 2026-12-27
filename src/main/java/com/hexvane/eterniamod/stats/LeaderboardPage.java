@@ -52,7 +52,8 @@ public final class LeaderboardPage extends EterniaInteractiveCustomUIPage<Choice
         page.load(ref, store);
     }
 
-    @Override public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
+    @Override protected Object shownPart() { return index; }
+    @Override public void draw(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         c.append("EterniaMod/ChoicePage.ui");
         bindHome(e);
         showWallet(c, ref, store);

@@ -38,8 +38,9 @@ final class ProductionLeadersPage extends EterniaInteractiveCustomUIPage<Product
         if (component != null) component.getPageManager().openCustomPage(ref, store, new ProductionLeadersPage(runtime, player));
     }
 
+    @Override protected Object shownPart() { return board; }
     @Override
-    public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
+    public void draw(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         c.append("EterniaMod/ProductionLeaders.ui");
         bindHome(e);
         showWallet(c, ref, store);

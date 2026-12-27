@@ -102,6 +102,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     private boolean busy;
     private boolean initialLoad = true;
     private boolean trackerVisible = true;
+    /** What a tick box does while it is ticked. */
+    private static final Set<String> TICKED_ROUTES = Set.of("quest_unpin:", "town_untrack:", "quest_hud_hide");
     private String status = "Loading your account…";
     private View view = View.empty("Loading", "Retrieving current account records.");
     private Pending pending;
@@ -125,7 +127,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     boolean isJournal() { return desk == Desk.JOURNAL; }
     void closeJournal() { close(); }
 
-    @Override public void build(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder commands,
+    @Override protected Object shownPart() { return List.of(section, deskHome, mode, focus, commandGroup, petFilter, collectionSearch, page); }
+    @Override public void draw(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder commands,
         @Nonnull UIEventBuilder events, @Nonnull Store<EntityStore> store) {
         commands.append("EterniaMod/ServicesPage.ui");bindHome(events);showWallet(commands,ref,store);
         allowedActions.clear();
@@ -193,6 +196,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         commands.set("#SectionTitle.TextSpans", Message.raw(pending == null ? view.title : "Confirm action"));
         commands.set("#Description.TextSpans", Message.raw(pending == null ? view.description : pending.explanation));
         commands.setObject("#Description.Anchor",UiAnchors.heightWithBottom(Math.max(50,UiPresentation.wrappedHeight(pending==null?view.description:pending.explanation,section==Section.COLLECTION&&!previewContent.isEmpty()?820:1400,24)),8));
+        // Hidden while a choice is confirmed, so the list comes back where it was.
+        if (Set.of("ServicesCollection", "ServicesDirectory", "ServicesOverview", "ServicesRoster").contains(layout()))
+            commands.set("#Rows.Visible", pending == null);
         int start = Math.min(page * pageSize, rows.size());
         int end = Math.min(start + pageSize, rows.size());
         String footer = busy ? "Working…" : status;
@@ -710,7 +716,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (route.equals("collection_search")) data.append("@Search","#SearchText.Value");
         // The desk home has no text fields; asking the client for their values disconnects the player.
         if (!deskHome) data.append("@One", "#FieldOne.Value").append("@Two", "#FieldTwo.Value").append("@Three", "#FieldThree.Value");
-        events.addEventBinding((selector.endsWith(" #QuestPin") || selector.equals("#ShowQuests")) ? CustomUIEventBindingType.ValueChanged : CustomUIEventBindingType.Activating, selector, data, false);
+        boolean tick = selector.endsWith(" #QuestPin") || selector.equals("#ShowQuests");
+        if (tick) data.append("@Ticked", selector + ".Value");
+        events.addEventBinding(tick ? CustomUIEventBindingType.ValueChanged : CustomUIEventBindingType.Activating, selector, data, false);
     }
 
     @Override public void handleDataEvent(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store, @Nonnull Data data) {
@@ -724,6 +732,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         if (route == null) return;
         if (route.equals("close")) { close(); return; }
         if (busy) return;
+        // The page itself just drew this tick, for example after "Pin all"; only a press by the player changes it.
+        if (data.ticked != null && data.ticked == TICKED_ROUTES.stream().anyMatch(route::startsWith)) return;
         if(!allowed(route))return;
         if (route.equals("news_website") || route.equals("news_discord")) {
             boolean discord = route.equals("news_discord");
@@ -868,7 +878,8 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         // The Commands category is built from the game's command list in memory; it never reads storage.
         if (commandsMode()) { if (!busy) showCommands(notice); return; }
         Request request = request(input(), store);
-        view = View.empty(section.title, "Loading your latest information…");
+        // The same list stays up while it reloads, so its scroll bar keeps its place.
+        if (!samePart()) view = View.empty(section.title, "Loading your latest information…");
         work(ref, store, () -> loaded(request, notice), false);
     }
 
@@ -1629,7 +1640,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
             .append(new KeyedCodec<>("@Search", Codec.STRING), (data, value) -> data.search = value, data -> data.search).add()
             .append(new KeyedCodec<>("@One", Codec.STRING), (data, value) -> data.one = value, data -> data.one).add()
             .append(new KeyedCodec<>("@Two", Codec.STRING), (data, value) -> data.two = value, data -> data.two).add()
-            .append(new KeyedCodec<>("@Three", Codec.STRING), (data, value) -> data.three = value, data -> data.three).add().build();
+            .append(new KeyedCodec<>("@Three", Codec.STRING), (data, value) -> data.three = value, data -> data.three).add()
+            .append(new KeyedCodec<>("@Ticked", Codec.BOOLEAN), (data, value) -> data.ticked = value, data -> data.ticked).add().build();
         public String action, one, two, three, search;
+        public Boolean ticked;
     }
 }

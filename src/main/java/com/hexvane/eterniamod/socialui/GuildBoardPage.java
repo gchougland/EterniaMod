@@ -39,7 +39,8 @@ public final class GuildBoardPage extends EterniaInteractiveCustomUIPage<GuildBo
         super(player,CustomPageLifetime.CanDismissOrCloseThroughInteraction,Data.CODEC);
         this.registration=registration;services=registration.services;actor=player.getUuid();
     }
-    @Override public void build(@Nonnull Ref<EntityStore> ref,@Nonnull UICommandBuilder ui,@Nonnull UIEventBuilder events,@Nonnull Store<EntityStore> store){
+    @Override protected Object shownPart() { return page; }
+    @Override public void draw(@Nonnull Ref<EntityStore> ref,@Nonnull UICommandBuilder ui,@Nonnull UIEventBuilder events,@Nonnull Store<EntityStore> store){
         ui.append("EterniaMod/GuildBoardPage.ui");bindHome(events);routes.clear();
         SocialUiBootstrap.journalTabs(ui,"GUILD",busy,(tab,route)->bind(events,tab,route));bind(events,"#Close","close");
         int side=0;
@@ -60,6 +61,7 @@ public final class GuildBoardPage extends EterniaInteractiveCustomUIPage<GuildBo
         button(ui,events,"#Previous","Earlier","previous",page>0);
         button(ui,events,"#Next","More","next",(page+1)*PAGE_SIZE<snapshot.posts.size());
         var post=current();boolean confirming=pending!=null;
+        contents("#Reader",pending!=null?"confirm":String.valueOf(selected));
         ui.set("#Editor.Visible",editing&&!confirming);ui.set("#Reader.Visible",!editing||confirming);
         ui.set("#DraftTitle.Value",title);ui.set("#DraftBody.Value",body);
         String heading,byline,text;

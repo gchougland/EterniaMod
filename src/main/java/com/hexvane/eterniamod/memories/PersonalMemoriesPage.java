@@ -45,7 +45,7 @@ import org.joml.Vector3d;
 final class PersonalMemoriesPage extends InteractiveCustomUIPage<MemoriesPage.PageEventData> {
     private final PersonalMemories memories;private final BlockPosition block;private final Vector3d effects;
     @Nullable private String category;@Nullable private String selected;
-    private boolean recording;
+    private boolean recording;private boolean inPlace;
 
     PersonalMemoriesPage(PlayerRef player,BlockPosition block,PersonalMemories memories) {
         super(player,CustomPageLifetime.CanDismissOrCloseThroughInteraction,MemoriesPage.PageEventData.CODEC);
@@ -61,8 +61,16 @@ final class PersonalMemoriesPage extends InteractiveCustomUIPage<MemoriesPage.Pa
         var own=recorded();
         if(category==null)buildCategories(ref,ui,events,store,own);else buildCategory(ui,events,own);
     }
+    /** Recording refreshes the open list where it is, so its scroll bar does not jump back to the top. */
+    private void refresh(Ref<EntityStore> ref,Store<EntityStore> store) {
+        if(category!=null){rebuild();return;}
+        var ui=new UICommandBuilder();var events=new UIEventBuilder();
+        inPlace=true;
+        try{build(ref,ui,events,store);}finally{inPlace=false;}
+        sendUpdate(ui,events,false);
+    }
     private void buildCategories(Ref<EntityStore> ref,UICommandBuilder ui,UIEventBuilder events,Store<EntityStore> store,Map<String,MemoryService.Entry> own) {
-        ui.append("Pages/Memories/MemoriesCategoryPanel.ui");
+        if(inPlace){ui.clear("#IconList");ui.clear("#ChestMarkers");}else ui.append("Pages/Memories/MemoriesCategoryPanel.ui");
         var all=MemoriesPlugin.get().getAllMemories();
         int total=0;for(var set:all.values())total+=set.size();
         float progress=total==0?0:Math.min(1f,own.size()/(float)total);
@@ -91,7 +99,7 @@ final class PersonalMemoriesPage extends InteractiveCustomUIPage<MemoriesPage.Pa
         boolean canRecord=!recording&&carried!=null&&carried.hasMemories();
         ui.set("#RecordButton.Visible",true);ui.set("#RecordButton.Disabled",!canRecord);
         chestMarkers(ui,store.getExternalData().getWorld().getGameplayConfig(),total,own.size());
-        if(canRecord)ui.set("#RecordButton.Text",Message.translation("server.memories.general.recordNum").param("count",carried.getRecordedMemories().size()));
+        ui.set("#RecordButton.Text",canRecord?Message.translation("server.memories.general.recordNum").param("count",carried.getRecordedMemories().size()):Message.translation("server.memories.general.noMemories"));
         events.addEventBinding(CustomUIEventBindingType.Activating,"#RecordButton",new EventData().append(MemoriesPage.PageEventData.KEY_ACTION,MemoriesPage.PageAction.Record));
     }
     private void buildCategory(UICommandBuilder ui,UIEventBuilder events,Map<String,MemoryService.Entry> own) {
@@ -173,14 +181,14 @@ final class PersonalMemoriesPage extends InteractiveCustomUIPage<MemoriesPage.Pa
     private void record(Ref<EntityStore> ref,Store<EntityStore> store) {
         if(recording||!isOpen(ref,store))return;
         var carried=store.getComponent(ref,PlayerMemories.getComponentType());
-        if(carried==null||!carried.hasMemories()){rebuild();return;}
+        if(carried==null||!carried.hasMemories()){refresh(ref,store);return;}
         var submitted=java.util.Set.copyOf(carried.getRecordedMemories());
         var entries=submitted.stream().map(PersonalMemories::entry).toList();
         var actor=playerRef.getUuid();
         String group=com.hexvane.eterniamod.inventory.WorldInventories.currentGroup(actor);
         var world=store.getExternalData().getWorld();
         recording=true;
-        rebuild();
+        refresh(ref,store);
         memories.save(actor,group,entries).whenComplete((unused,error)->{
             if(error!=null)MemoriesPlugin.get().getLogger().atWarning().withCause(error).log("Memories could not be recorded for %s",actor);
             if(!world.isAlive())return;
@@ -190,7 +198,7 @@ final class PersonalMemoriesPage extends InteractiveCustomUIPage<MemoriesPage.Pa
                     ||!group.equals(com.hexvane.eterniamod.inventory.WorldInventories.currentGroup(actor)))return;
                 if(error!=null){
                     playerRef.sendMessage(Message.raw("Your memories could not be saved. Use the bench to try again."));
-                    if(isOpen(ref,store))rebuild();
+                    if(isOpen(ref,store))refresh(ref,store);
                     return;
                 }
                 // Memories from content that is no longer installed cannot be handed back, so they go with this save.

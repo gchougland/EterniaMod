@@ -4,7 +4,7 @@ Group { FlexWeight: 1; LayoutMode: Top; Background: $T.@JournalPanelSurface; Pad
 Label #SectionTitle { Anchor: (Height: 34, Bottom: 6); Style: $T.@TitleStyle; }
 Label #Description { Anchor: (Height: 50, Bottom: 8); Style: $T.@DefaultLabelStyle; }
 Group { FlexWeight: 1; LayoutMode: Left;
-Group #Rows { FlexWeight: 1; LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle; }
+Group { FlexWeight: 1; LayoutMode: Top; Group #Rows { FlexWeight: 1; LayoutMode: TopScrolling; KeepScrollPosition: true; ScrollbarStyle: $C.@DefaultScrollbarStyle; } }
 Group #Fields { Anchor: (Width: 252, Left: 16); LayoutMode: Top;
 Group #FieldOneGroup { LayoutMode: Top; Anchor: (Height: 82, Bottom: 6); Label #FieldOneLabel { Anchor: (Height: 30); Style: (...$T.@DefaultLabelStyle, VerticalAlignment: Center); } $T.@TextField #FieldOne { Anchor: (Height: 44); } }
 Group #FieldTwoGroup { LayoutMode: Top; Anchor: (Height: 82, Bottom: 6); Label #FieldTwoLabel { Anchor: (Height: 30); Style: (...$T.@DefaultLabelStyle, VerticalAlignment: Center); } $T.@TextField #FieldTwo { Anchor: (Height: 44); } }

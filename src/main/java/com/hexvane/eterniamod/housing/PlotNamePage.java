@@ -35,7 +35,7 @@ final class PlotNamePage extends EterniaInteractiveCustomUIPage<PlotNamePage.Dat
         if (component != null) component.getPageManager().openCustomPage(ref,store,new PlotNamePage(plugin,player,plot,original));
     }
 
-    @Override public void build(Ref<EntityStore> ref, UICommandBuilder ui, UIEventBuilder events, Store<EntityStore> store) {
+    @Override public void draw(Ref<EntityStore> ref, UICommandBuilder ui, UIEventBuilder events, Store<EntityStore> store) {
         ui.append("EterniaMod/PlotName.ui");
         ui.set("#Name.Value",draft);
         boolean refused = !saving && !status.isEmpty();

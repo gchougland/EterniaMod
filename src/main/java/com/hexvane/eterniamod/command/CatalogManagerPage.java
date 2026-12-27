@@ -79,8 +79,9 @@ final class CatalogManagerPage extends EterniaInteractiveCustomUIPage<CatalogMan
 
     private static String name(String given, String content) { return given == null || given.isBlank() ? UiPresentation.contentName(content) : given; }
 
+    @Override protected Object shownPart() { return category; }
     @Override
-    public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
+    public void draw(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         c.append("EterniaMod/CatalogManagerPage.ui");
         c.set("#CatalogStatus.TextSpans", Message.raw(status));
         List<CatalogListing.Entry> entries = entries();

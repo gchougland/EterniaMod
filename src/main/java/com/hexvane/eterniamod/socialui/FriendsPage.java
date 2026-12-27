@@ -62,7 +62,7 @@ public final class FriendsPage extends EterniaInteractiveCustomUIPage<FriendsPag
 
     // ------------------------------------------------------------------------------------------------ drawing
 
-    @Override public void build(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder ui, @Nonnull UIEventBuilder events, @Nonnull Store<EntityStore> store) {
+    @Override public void draw(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder ui, @Nonnull UIEventBuilder events, @Nonnull Store<EntityStore> store) {
         ui.append("EterniaMod/FriendsPage.ui"); bindHome(events); routes.clear(); chips.clear();
         journalTabs(ui, events, EterniaServicesPage.Section.FRIENDS);
         long online = snapshot.friends.stream().filter(Person::online).count();

@@ -57,7 +57,7 @@ public final class MailboxPage extends EterniaInteractiveCustomUIPage<MailboxPag
 
     // ------------------------------------------------------------------------------------------------ drawing
 
-    @Override public void build(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder ui, @Nonnull UIEventBuilder events, @Nonnull Store<EntityStore> store) {
+    @Override public void draw(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder ui, @Nonnull UIEventBuilder events, @Nonnull Store<EntityStore> store) {
         ui.append("EterniaMod/MailboxPage.ui"); bindHome(events); routes.clear();
         ui.set("#LettersView.Visible", view == View.LETTERS);
         ui.set("#LetterView.Visible", view == View.LETTER);

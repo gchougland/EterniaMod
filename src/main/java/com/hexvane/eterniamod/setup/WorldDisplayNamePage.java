@@ -44,7 +44,7 @@ final class WorldDisplayNamePage extends EterniaInteractiveCustomUIPage<WorldDis
             new WorldDisplayNamePage(plugin, player, store.getExternalData().getWorld()));
     }
 
-    @Override public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
+    @Override public void draw(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         c.append("EterniaMod/WorldDisplayName.ui");
         c.set("#World.Text", "Current world: " + WorldDisplayNames.name(world.getName()));
         c.set("#DisplayName.Value", value);

@@ -32,7 +32,7 @@ public final class BuildingPickupPage extends EterniaInteractiveCustomUIPage<Bui
     }
 
     @Override
-    public void build(
+    public void draw(
         @Nonnull Ref<EntityStore> ref,
         @Nonnull UICommandBuilder commandBuilder,
         @Nonnull UIEventBuilder eventBuilder,

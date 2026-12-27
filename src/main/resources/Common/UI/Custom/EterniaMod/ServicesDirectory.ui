@@ -8,7 +8,7 @@ Group #FieldOneGroup { LayoutMode: Left; Anchor: (Height: 44, Bottom: 6); Label 
 Group #FieldTwoGroup { LayoutMode: Left; Anchor: (Height: 44, Bottom: 6); Label #FieldTwoLabel { Anchor: (Width: 160, Right: 12); Style: (...$T.@DefaultLabelStyle, VerticalAlignment: Center); } $T.@TextField #FieldTwo { FlexWeight: 1; } }
 Group #FieldThreeGroup { LayoutMode: Left; Anchor: (Height: 44, Bottom: 6); Label #FieldThreeLabel { Anchor: (Width: 160, Right: 12); Style: (...$T.@DefaultLabelStyle, VerticalAlignment: Center); } $T.@TextField #FieldThree { FlexWeight: 1; } }
 }
-Group #Rows { FlexWeight: 1; LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle; }
+Group { FlexWeight: 1; LayoutMode: Top; Group #Rows { FlexWeight: 1; LayoutMode: TopScrolling; KeepScrollPosition: true; ScrollbarStyle: $C.@DefaultScrollbarStyle; } }
 Label #Status { Anchor: (Height: 34, Top: 8, Bottom: 8); Style: $T.@MutedStyle; }
 Group #Actions { LayoutMode: Left; Anchor: (Height: 48);
 $T.@TextButton #Primary { FlexWeight: 1; Anchor: (Height: 48, Right: 10); }

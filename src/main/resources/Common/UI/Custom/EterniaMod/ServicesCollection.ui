@@ -11,7 +11,7 @@ Group #FieldThreeGroup { LayoutMode: Left; Anchor: (Height: 44, Bottom: 6); Labe
 }
 Group #CollectionSearch { Visible: false; Anchor: (Height: 56); LayoutMode: Top; }
 Group #CollectionBanner { Anchor: (Height: 112, Bottom: 12); LayoutMode: Left; Background: $T.@HeaderSurface; Padding: (Full: 12); Group { Anchor: (Width: 88, Right: 16); Background: "Icons/collection.png"; } Label #CollectionSummary { FlexWeight: 1; Style: (...$T.@DefaultLabelStyle); } }
-Group #Rows { FlexWeight: 1; LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle; }
+Group { FlexWeight: 1; LayoutMode: Top; Group #Rows { FlexWeight: 1; LayoutMode: TopScrolling; KeepScrollPosition: true; ScrollbarStyle: $C.@DefaultScrollbarStyle; } }
 Label #Status { Anchor: (Height: 34, Top: 8, Bottom: 8); Style: $T.@MutedStyle; }
 Group #Actions { LayoutMode: Left; Anchor: (Height: 48);
 $T.@TextButton #Primary { FlexWeight: 1; Anchor: (Height: 48, Right: 10); }

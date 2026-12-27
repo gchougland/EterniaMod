@@ -74,7 +74,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
     }
 
     @Override
-    public void build(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
+    public void draw(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         c.append("EterniaMod/ProductionJournal.ui");
         c.set("#TrackerPreference.Text", "Station tracker: " + StationTrackerPreference.current(ref, store).label);
         e.addEventBinding(CustomUIEventBindingType.Activating, "#TrackerPreference", new EventData().append("Action", "tracker"), false);

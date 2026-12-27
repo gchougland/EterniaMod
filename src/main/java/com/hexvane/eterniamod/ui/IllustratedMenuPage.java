@@ -32,7 +32,8 @@ public final class IllustratedMenuPage extends EterniaInteractiveCustomUIPage<Ch
         var next=new IllustratedMenuPage(playerRef,title,subtitle,description,cards);next.back=back;next.page=page;
         component.getPageManager().openCustomPage(ref,store,next);
     }
-    @Override public void build(Ref<EntityStore> ref,UICommandBuilder c,UIEventBuilder e,Store<EntityStore> store){
+    @Override protected Object shownPart() { return page; }
+    @Override public void draw(Ref<EntityStore> ref,UICommandBuilder c,UIEventBuilder e,Store<EntityStore> store){
         c.append("EterniaMod/IllustratedMenuPage.ui");bindHome(e);showWallet(c,ref,store);
         c.set("#Title.Text",title);JournalChrome.icon(c,"#PageIcon",title.equals("Travel")?"worlds":"storage");c.set("#Subtitle.Text",subtitle);c.set("#Description.Text",description);
         c.set("#Notice.Text",cards.isEmpty()?"No destinations or items are available yet.":"");

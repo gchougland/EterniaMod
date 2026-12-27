@@ -6,6 +6,7 @@
 - Teleporters can only be placed in adventure worlds.
 - Each adventure world now keeps its own goblin progress and Forgotten Temple for you. Progress you already made moves to the first adventure world you enter.
 - Prowl and the house placement hints now tell you the right key for your Journal, which is J.
+- Lists now stay where you scrolled to when you press a button, such as buying an upgrade at a production station.
 
 ## [1.2.7] - 12/23/2026
 

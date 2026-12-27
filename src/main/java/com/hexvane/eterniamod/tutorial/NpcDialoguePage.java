@@ -76,7 +76,7 @@ public final class NpcDialoguePage extends EterniaInteractiveCustomUIPage<NpcDia
     }
 
     @Override
-    public void build(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder c, @Nonnull UIEventBuilder e, @Nonnull Store<EntityStore> store) {
+    public void draw(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder c, @Nonnull UIEventBuilder e, @Nonnull Store<EntityStore> store) {
         c.append("EterniaMod/NpcDialogue.ui");
         c.set("#Speaker.Text", HubDialogue.name(npc));
         c.set("#Profession.Text", HubDialogue.profession(npc));

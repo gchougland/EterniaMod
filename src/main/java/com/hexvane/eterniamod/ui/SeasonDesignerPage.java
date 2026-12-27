@@ -27,12 +27,12 @@ public final class SeasonDesignerPage extends EterniaInteractiveCustomUIPage<Sea
 
     public SeasonDesignerPage(PlayerRef player){super(player,CustomPageLifetime.CanDismiss,Data.CODEC);}
 
-    @Override public void build(Ref<EntityStore> ref,UICommandBuilder c,UIEventBuilder e,Store<EntityStore> store){
+    @Override public void draw(Ref<EntityStore> ref,UICommandBuilder c,UIEventBuilder e,Store<EntityStore> store){
         c.append("EterniaMod/SeasonDesignerPage.ui");
         for(int i=0;i<passes.size();i++){var p=passes.get(i);String row="#PassList["+i+"]";c.append("#PassList","EterniaMod/AuthoringRow.ui");
             c.set(row+" #RowText.Text",p.name.isBlank()?p.id:p.name+(p.live?" (live)":" (draft)"));c.set(row+" #RowAction.Text",selected!=null&&p.id.equals(selected.id)?"Open":"Edit");bind(e,row+" #RowAction","Pick:"+i);}
         if(passes.isEmpty()&&selected==null&&!loaded)message="Loading passes...";
-        boolean has=selected!=null,live=has&&selected.live;
+        boolean has=selected!=null,live=has&&selected.live;contents("#RewardList",has?selected.id:"");
         c.set("#PassId.Value",has?selected.id:"");c.set("#PassId.IsReadOnly",!has||!unsaved);
         c.set("#PassName.Value",has?selected.name:"");c.set("#PassName.IsReadOnly",!has||live);
         c.set("#PassDescription.Value",has?selected.description:"");c.set("#PassDescription.IsReadOnly",!has);

@@ -49,7 +49,7 @@ public final class ContentEntryPage extends EterniaInteractiveCustomUIPage<Conte
     }
     static Path dataDirectory(EterniaModPlugin plugin){return plugin.getPropCatalog().getDataDirectory().getParent();}
 
-    @Override public void build(Ref<EntityStore> ref,UICommandBuilder c,UIEventBuilder e,Store<EntityStore> store){
+    @Override public void draw(Ref<EntityStore> ref,UICommandBuilder c,UIEventBuilder e,Store<EntityStore> store){
         c.append("EterniaMod/ContentEntryPage.ui");
         c.set("#Prefab.Text","Prefab: "+prefabKey);
         c.set("#Kind.Text","Type: "+ContentAuthoring.kindLabel(draft.kind));
