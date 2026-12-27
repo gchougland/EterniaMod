@@ -1,0 +1,5 @@
+$T = "Theme/Citadel.ui";
+Group #HHint { Anchor: (Height: 70, Bottom: 12); Background: $T.@JournalInsetSurface; Padding: (Full: 12); LayoutMode: Left;
+  Group #HHintPic { Anchor: (Width: 40, Height: 44, Right: 14); }
+  Label #HHintText { FlexWeight: 1; Text: ""; Style: (FontSize: 16, TextColor: $T.@Text, Wrap: true, VerticalAlignment: Center); }
+}

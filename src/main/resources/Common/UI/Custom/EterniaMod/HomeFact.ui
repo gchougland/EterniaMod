@@ -1,0 +1,5 @@
+$T = "Theme/Citadel.ui";
+Group #HFact { Anchor: (Height: 40, Bottom: 4); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 16); LayoutMode: Left;
+  Label #HFactLabel { Anchor: (Width: 170); Text: ""; Style: (FontSize: 15, TextColor: $T.@Muted, VerticalAlignment: Center); }
+  Label #HFactValue { FlexWeight: 1; Text: ""; Style: (FontSize: 16, TextColor: $T.@Text, RenderBold: true, VerticalAlignment: Center); }
+}

@@ -1,0 +1,7 @@
+$T = "Theme/Citadel.ui";
+Group #HStep { Anchor: (Height: 78, Bottom: 12); Background: $T.@JournalInsetSurface; Padding: (Full: 14); LayoutMode: Left;
+  Label { FlexWeight: 1; Text: "How many?"; Style: (FontSize: 17, TextColor: $T.@Text, RenderBold: true, VerticalAlignment: Center); }
+  Button #HLess { Anchor: (Width: 50, Height: 50); Style: $T.@IconButtonStyle; Label { Anchor: (Full: 0); Text: "-"; HitTestVisible: false; Style: (FontSize: 26, TextColor: $T.@Text, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center); } }
+  Label #HMany { Anchor: (Width: 76, Height: 50); Text: ""; Style: (FontName: "Secondary", FontSize: 28, TextColor: $T.@Primary, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center); }
+  Button #HMore { Anchor: (Width: 50, Height: 50); Style: $T.@IconButtonStyle; Label { Anchor: (Full: 0); Text: "+"; HitTestVisible: false; Style: (FontSize: 26, TextColor: $T.@Text, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center); } }
+}

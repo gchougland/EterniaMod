@@ -16,7 +16,7 @@ import java.util.UUID;
 
 /**
  * The guild's own Crowns: how many it has, the latest gifts and spending, and giving some of your own. Members whose
- * role may spend guild Crowns use them on more guild plots and hexagons from the Claim Map.
+ * role may spend guild Crowns use them on more guild plots and hexagons from Home.
  */
 public final class GuildCrownsMenu {
     private static final long[] AMOUNTS = {100, 500, 1000, 2500};
@@ -50,7 +50,7 @@ public final class GuildCrownsMenu {
                         new ChoicePage.Choice("Keep your Crowns", "Back", (rr, ss) -> open(plugin, rr, ss, player))))));
         }
         StringBuilder text = new StringBuilder(snap.guildName() + " has " + crowns(snap.guildCrowns()) + ". You have " + crowns(snap.myCrowns()) + ".\n");
-        text.append(snap.maySpend() ? "Your role may spend them on more guild plots and hexagons from the Claim Map." : "Members with the Spend guild Crowns permission use them on more guild plots and hexagons.");
+        text.append(snap.maySpend() ? "Your role may spend them on more guild plots and hexes from Home." : "Members with the Spend guild Crowns permission use them on more guild plots and hexes.");
         int shown = 0;
         for (var entry : snap.history()) {
             if (shown++ == 4) break;
@@ -60,7 +60,7 @@ public final class GuildCrownsMenu {
                 case "purchase" -> who + " bought " + crowns(entry.delta()) + " for the guild";
                 case "spend" -> who + " spent " + crowns(-entry.delta());
                 case "reversed" -> "A store refund took back " + crowns(-entry.delta());
-                default -> crowns(entry.delta()) + " came back from a sold hexagon";
+                default -> crowns(entry.delta()) + " came back from a sold hex";
             });
         }
         if (choices.isEmpty()) choices.add(new ChoicePage.Choice("You need at least " + crowns(AMOUNTS[0]) + " to give. Crowns can also be bought for the guild in the store.", "Close", (r, s) -> {}));

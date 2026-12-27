@@ -1,0 +1,8 @@
+$T = "Theme/Citadel.ui";
+Group #HHead { LayoutMode: Top;
+  Label #HHeadKicker { Anchor: (Height: 22, Bottom: 2); Text: ""; Style: $T.@CodexKickerStyle; }
+  Group { Anchor: (Height: 44, Bottom: 12); LayoutMode: Left;
+    Label #HHeadTitle { FlexWeight: 1; Text: ""; Style: (FontName: "Secondary", FontSize: 26, TextColor: $T.@Text, RenderBold: true, VerticalAlignment: Center); }
+    $T.@SecondaryTextButton #HHeadButton { Anchor: (Width: 110, Height: 40); Text: ""; Visible: false; }
+  }
+}

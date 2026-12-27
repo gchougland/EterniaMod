@@ -40,7 +40,7 @@ public final class QuickAccessBlocks {
                     player.sendMessage(Message.raw("Production is not available right now."));
             }
             case "QA_TREASURY" -> ChoicePage.open(ref, store, player, "Guild Treasury", "Give your own Coins or Crowns to your guild. Gifts stay with the guild.",
-                List.of(new ChoicePage.Choice("See and give the guild's Crowns, spent on more guild plots and hexagons", "Guild Crowns",
+                List.of(new ChoicePage.Choice("See and give the guild's Crowns, spent on more guild plots and hexes", "Guild Crowns",
                         (r, s) -> com.hexvane.eterniamod.runtime.GuildCrownsMenu.open(plugin, r, s, player)),
                     new ChoicePage.Choice("See and give the guild's Coins, spent on guild land in adventure worlds", "Guild Coins",
                         (r, s) -> com.hexvane.eterniamod.wildland.GuildCoinsMenu.open(plugin, r, s, player))));

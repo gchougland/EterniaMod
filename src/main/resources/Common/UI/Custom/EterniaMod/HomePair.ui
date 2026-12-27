@@ -1,0 +1,17 @@
+$T = "Theme/Citadel.ui";
+Group #HPair { Anchor: (Height: 84, Bottom: 12); LayoutMode: Left;
+  Group { FlexWeight: 1; Anchor: (Height: 84, Right: 10); Background: $T.@JournalInsetSurface; Padding: (Full: 12); LayoutMode: Left;
+    Group { Anchor: (Width: 50, Height: 60, Right: 12); Group #HPairPic0 { Anchor: (Left: 0, Top: 2, Width: 50, Height: 55); } }
+    Group { FlexWeight: 1; LayoutMode: Top;
+      Label #HPairName0 { Anchor: (Height: 30); Text: ""; HitTestVisible: false; Style: (FontSize: 16, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); }
+      Label #HPairSub0 { Anchor: (Height: 24); Text: ""; HitTestVisible: false; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); }
+    }
+  }
+  Group { FlexWeight: 1; Anchor: (Height: 84); Background: $T.@JournalInsetSurface; Padding: (Full: 12); LayoutMode: Left;
+    Group { Anchor: (Width: 50, Height: 60, Right: 12); Group #HPairPic1 { Anchor: (Left: 0, Top: 2, Width: 50, Height: 55); } }
+    Group { FlexWeight: 1; LayoutMode: Top;
+      Label #HPairName1 { Anchor: (Height: 30); Text: ""; HitTestVisible: false; Style: (FontSize: 16, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); }
+      Label #HPairSub1 { Anchor: (Height: 24); Text: ""; HitTestVisible: false; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); }
+    }
+  }
+}

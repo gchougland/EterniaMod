@@ -1,0 +1,13 @@
+$T = "Theme/Citadel.ui";
+// One plot, or the row that starts a new one.
+Button #HRow { Anchor: (Height: 66, Bottom: 8); Padding: (Horizontal: 10, Vertical: 10); LayoutMode: Left; Style: $T.@DeskTileStyle;
+  Group { Anchor: (Width: 46, Height: 46, Right: 12); Background: $T.@IconTileSurface; HitTestVisible: false; Group #HRowPic { Anchor: (Left: 3, Top: 3, Width: 40, Height: 40); } }
+  Group { FlexWeight: 1; LayoutMode: Top; HitTestVisible: false; 
+    Group { Anchor: (Height: 24); LayoutMode: Left;
+      Label #HRowName { FlexWeight: 1; Text: ""; HitTestVisible: false; Style: (FontSize: 16, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); }
+      Group #HRowHome { Anchor: (Width: 58, Height: 20, Top: 2); Background: #d8b66b; Visible: false;
+        Label { Anchor: (Full: 0); Text: "HOME"; Style: (FontSize: 12, TextColor: #142528, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center); } }
+    }
+    Label #HRowSub { Anchor: (Height: 22); Text: ""; HitTestVisible: false; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); }
+  }
+}

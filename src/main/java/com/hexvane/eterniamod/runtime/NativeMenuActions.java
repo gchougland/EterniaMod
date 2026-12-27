@@ -20,27 +20,12 @@ public final class NativeMenuActions implements SocialUiActions {
             case ARCHITECT_LEDGER -> com.hexvane.eterniamod.customization.CustomizationTools.ledger(plugin,ref,store,player);
             case HOUSING_INVENTORY -> HousingInventory.open(plugin,ref,store,player);
             case HOUSING_CLAIM -> {
-                // Hex worlds: no walking the deed around. The Claim Map opens right here (the toolkit is still topped up).
-                if(com.hexvane.eterniamod.claimmap.ClaimMapRoutes.inHexWorld(store)){com.hexvane.eterniamod.customization.CustomizationTools.reissue(ref,store,player,true);com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claim(plugin,ref,store,player);return Result.openedPage();}
-                var notice=com.hexvane.eterniamod.customization.CustomizationTools.reissue(ref,store,player,true)+" To claim your free house hexagon, travel to the housing world and type /e claim.";player.sendMessage(Message.raw(notice));return Result.notice(notice);}
-            case HOUSING_MANAGE -> {player.sendMessage(Message.raw(com.hexvane.eterniamod.customization.CustomizationTools.reissue(ref,store,player,true)));HousingInventory.open(plugin,ref,store,player);}
-            case GUILD_HOUSING -> {
-                boolean hexWorld = com.hexvane.eterniamod.claimmap.ClaimMapRoutes.inHexWorld(store);
-                var choices = new ArrayList<ChoicePage.Choice>();
-                if (hexWorld) choices.add(new ChoicePage.Choice("Choose guild land on the hexagon map", "Open map",
-                    (r,s) -> com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin,r,s,player,true)));
-                choices.addAll(List.of(
-                new ChoicePage.Choice("Furnish the estate","Inventory",(r,s)->HousingInventory.open(plugin,r,s,player)),
-                new ChoicePage.Choice("Stand on the estate, then choose Guild decorations to place your unlocked Waygate portal","Place Waygate",(r,s)->HousingInventory.open(plugin,r,s,player),"eternia:prop/guild_waygate"),
-                new ChoicePage.Choice("Plan or remove a community road","Roads",(r,s)->com.hexvane.eterniamod.guildroads.GuildRoads.open(r,s,player)),
-                new ChoicePage.Choice("See and give the guild's own Crowns, spent on more guild plots and hexagons","Guild Crowns",(r,s)->GuildCrownsMenu.open(plugin,r,s,player)),
-                new ChoicePage.Choice("See and give the guild's Coins, spent on guild land in adventure worlds","Guild Coins",(r,s)->com.hexvane.eterniamod.wildland.GuildCoinsMenu.open(plugin,r,s,player)),
-                new ChoicePage.Choice("Redeem a purchased guild upgrade","Review vouchers",(r,s)->GuildBenefitsMenu.open(plugin,r,s,player))));
-                String guidance = com.hexvane.eterniamod.hexplots.HexPlotSettings.current().guildEstateGuidance(plugin.getRuntimeConfig().local());
-                ChoicePage.open(ref,store,player,"Guild estate", guidance + (hexWorld
-                    ? " You can buy more guild plots and hexagons with guild Crowns."
-                    : " Visit a housing world and open Guild estate to choose land on the hexagon map."), choices);
+                // Home shows the map wherever the player stands. The toolkit is still topped up.
+                com.hexvane.eterniamod.customization.CustomizationTools.reissue(ref,store,player,true);
+                com.hexvane.eterniamod.claimmap.HomePage.open(plugin,ref,store,player);
             }
+            case HOUSING_MANAGE -> {player.sendMessage(Message.raw(com.hexvane.eterniamod.customization.CustomizationTools.reissue(ref,store,player,true)));HousingInventory.open(plugin,ref,store,player);}
+            case GUILD_HOUSING -> com.hexvane.eterniamod.claimmap.HomePage.open(plugin,ref,store,player,com.hexvane.eterniamod.claimmap.HomePage.Focus.GUILD);
             case WORLD_SELECT -> {
                 WorldDestinationsMenu.open(plugin,ref,store,player);
             }

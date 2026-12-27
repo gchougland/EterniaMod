@@ -80,9 +80,13 @@ public final class SocialUiBootstrap {
         switch (tab) {
             case "RECORDS" -> com.hexvane.eterniamod.stats.StatsPage.open(ref,store,player,player.getUuid(),player.getUsername());
             case "PRODUCTION" -> com.hexvane.eterniamod.production.ProductionJournalPage.open(ref,store,player);
+            case "HOUSING" -> com.hexvane.eterniamod.claimmap.HomePage.open(EterniaModPlugin.get(),ref,store,player);
             default -> openJournal(ref,store,player,EterniaServicesPage.Section.valueOf(tab));
         }
     }
+
+    /** The houses in the player's Collection, to place on the plot they stand on. */
+    public static void openHouses(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) { openJournalTab(ref,store,player,"COLLECTION"); }
 
     static record Location(String tab,String mode,String focus,int page,String search) {
         Location(String tab) { this(tab,"","",0,""); }
@@ -131,6 +135,7 @@ public final class SocialUiBootstrap {
         if (component != null && placement != null && placement.isWalkingPreview() && placement.getWorld() == store.getExternalData().getWorld()
                 && com.hexvane.eterniamod.housing.HousingInventory.resume(EterniaModPlugin.get(), ref, store, player)) return;
         if (component != null && component.getPageManager().getCustomPage() instanceof EterniaServicesPage page && page.isJournal()) { page.closeJournal(); return; }
+        if (component != null && component.getPageManager().getCustomPage() instanceof com.hexvane.eterniamod.claimmap.HomePage home) { home.closeHome(); return; }
         openJournal(ref, store, player);
     }
 
@@ -139,7 +144,7 @@ public final class SocialUiBootstrap {
         Registration registration = active;
         if (registration == null || registration.closed) return;
         var location=registration.locations.getOrDefault(player.getUuid(),new Location("COLLECTION"));
-        if(location.tab().equals("RECORDS") || location.tab().equals("PRODUCTION")) {
+        if(java.util.Set.of("RECORDS","PRODUCTION","HOUSING").contains(location.tab())) {
             openJournalTab(ref,store,player,location.tab());
         } else registration.show(ref,store,player,EterniaServicesPage.Desk.JOURNAL,EterniaServicesPage.Section.valueOf(location.tab()),false,false,location);
     }
@@ -188,6 +193,7 @@ public final class SocialUiBootstrap {
         void show(Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player, EterniaServicesPage.Desk desk, EterniaServicesPage.Section section, boolean deskHome, boolean returnable,Location location) {
             if(desk==EterniaServicesPage.Desk.JOURNAL && location==null) rememberTab(player,section.name());
             if (closed || !ref.isValid()) return;
+            if (section == EterniaServicesPage.Section.HOUSING && desk == EterniaServicesPage.Desk.JOURNAL) { com.hexvane.eterniamod.claimmap.HomePage.open(EterniaModPlugin.get(), ref, store, player); return; }
             if (section == EterniaServicesPage.Section.GUILD) { openGuild(ref, store, player); return; }
             if (section == EterniaServicesPage.Section.FRIENDS) { openFriends(ref, store, player, false); return; }
             if (section == EterniaServicesPage.Section.PARTY) { openParty(ref, store, player); return; }

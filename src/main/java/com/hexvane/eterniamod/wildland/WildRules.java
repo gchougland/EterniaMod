@@ -20,7 +20,7 @@ public final class WildRules {
         TAKEN("Someone already owns this land."),
         TOO_CLOSE("This is too close to {name}'s land. Leave a gap between claims."),
         NOT_TOUCHING("New land has to touch your land."),
-        MAX_CELLS("You already have {count} hexagons, the most you can have here."),
+        MAX_CELLS("You already have {count} hexes, the most you can have here."),
         COINS("You need {count} Coins for this."),
         GUILD_COINS("Your guild needs {count} Coins for this."),
         SPLITS("Giving this up would split your land in two."),

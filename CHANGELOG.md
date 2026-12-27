@@ -7,6 +7,13 @@
 - Each adventure world now keeps its own goblin progress and Forgotten Temple for you. Progress you already made moves to the first adventure world you enter.
 - Prowl and the house placement hints now tell you the right key for your Journal, which is J.
 - Lists now stay where you scrolled to when you press a button, such as buying an upgrade at a production station.
+- Everything for your plots is now on one Home screen with the map. The Journal's Home tab, the housing deed and /e claim all open it, for your own plots, your guild's plots and your land in adventure worlds.
+- Hexes are now yours to collect. Home shows how many house and production hexes you have, and you can place them on any of your plots.
+- Pick up a hex from a plot and place it somewhere else. Stations on it go back to your collection.
+- Hex vouchers you already have are now hexes, ready to place. Guilds have their own shared hexes.
+- Buy several hexes at once, and swap a hex on your plot for the other kind.
+- Hexes can no longer be sold for Crowns. Picking one up gives you the hex back.
+- Decorations, stations and house styles are now only in your Collection.
 
 ## [1.2.7] - 12/23/2026
 

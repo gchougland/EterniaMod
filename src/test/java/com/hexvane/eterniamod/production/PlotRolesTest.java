@@ -27,29 +27,32 @@ class PlotRolesTest {
     }
 
     @Test
-    void aHouseAndAProductionHexagonSwapForFreeAndKeepTheirCounts() {
-        var before = mixed();
-        assertEquals(Role.HOUSE, before.of(WEST));
-        assertEquals(Role.PRODUCTION, before.of(EAST));
-        assertNull(before.canSwap(WEST, EAST));
-        var after = before.swapped(WEST, EAST);
+    void aHexChangesKindWhileThereIsRoomAndTheHouseHexesStayTogether() {
+        var plot = mixed();
+        assertNull(plot.canChange(WEST, MAX_HOUSE));
+        var after = plot.changed(WEST);
         assertEquals(Role.PRODUCTION, after.of(WEST));
-        assertEquals(Role.HOUSE, after.of(EAST));
-        assertEquals(before.count(Role.HOUSE), after.count(Role.HOUSE));
-        assertEquals(before.count(Role.PRODUCTION), after.count(Role.PRODUCTION));
-        assertEquals(after.all(), PlotRoles.resolve(cells(HOME, EAST, WEST), after.text(), Set.of(), null).all(), "the swap is saved");
-        assertEquals(after.all(), before.swapped(EAST, WEST).all(), "either order");
+        assertEquals(after.all(), PlotRoles.resolve(cells(HOME, EAST, WEST), after.text(), Set.of(), null).all(), "the kinds are saved");
+        assertEquals(plot.all(), after.changed(WEST).all(), "and back again");
+        assertEquals("roleLastHouse", after.canChange(HOME, MAX_HOUSE));
+        assertEquals("swapNotOwn", plot.canChange(FAR, MAX_HOUSE));
+        assertEquals("swapNotOwn", plot.canChange(null, MAX_HOUSE));
+        assertEquals("roleHouseFull", plot.canChange(EAST, 2));
+        var line = plot.changed(EAST);
+        assertEquals("swapHouseTouch", line.canChange(HOME, MAX_HOUSE), "WEST and EAST would no longer touch");
     }
 
     @Test
-    void aSwapNeedsOneOfEachKindOnThePlotAndHouseHexagonsThatStillTouch() {
+    void aHexIsPickedUpUnlessTheHouseHexesWouldComeApart() {
         var plot = mixed();
-        assertEquals("swapSame", plot.canSwap(HOME, WEST));
-        assertEquals("swapNotOwn", plot.canSwap(HOME, FAR));
-        assertEquals("swapNotOwn", plot.canSwap(null, EAST));
-        // HOME to production would leave WEST and EAST as house hexagons that do not touch.
-        assertEquals("swapHouseTouch", plot.canSwap(HOME, EAST));
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> plot.swapped(HOME, WEST));
+        assertNull(plot.canPickUp(EAST));
+        assertNull(plot.canPickUp(WEST));
+        var left = plot.without(WEST);
+        assertEquals(Role.HOUSE, left.of(HOME));
+        assertEquals(Role.PRODUCTION, left.of(EAST));
+        assertEquals("roleLastHouse", left.canPickUp(HOME));
+        assertEquals("houseApart", plot.changed(EAST).canPickUp(HOME));
+        assertEquals("swapNotOwn", plot.canPickUp(FAR));
     }
 
     @Test
@@ -62,10 +65,10 @@ class PlotRolesTest {
     }
 
     @Test
-    void theFirstAddedHexagonIsTheFreeProductionOne() {
+    void aNewHexMayBeEitherKindAndIsProductionUnlessChosen() {
         var plot = fresh(HOME);
         assertNull(plot.canAddAs(EAST, Role.PRODUCTION, MAX_HOUSE));
-        assertEquals("roleProductionFirst", plot.canAddAs(EAST, Role.HOUSE, MAX_HOUSE));
+        assertNull(plot.canAddAs(EAST, Role.HOUSE, MAX_HOUSE));
         assertEquals(Role.PRODUCTION, plot.suggested(EAST, MAX_HOUSE));
         var grown = PlotRoles.resolve(cells(HOME, EAST), plot.text(), Set.of(), null);
         assertEquals(Role.HOUSE, grown.of(HOME));

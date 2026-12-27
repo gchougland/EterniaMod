@@ -207,7 +207,7 @@ public final class ProductionJournalPage extends EterniaInteractiveCustomUIPage<
         c.set("#PjKicker.TextSpans", Message.raw(stations.isEmpty() ? "No stations yet" : stations.size() == 1 ? "1 station at work" : stations.size() + " stations at work"));
         c.set("#PjCount.TextSpans", Message.raw(full > 0 ? full + (full == 1 ? " station is full" : " stations are full") : ""));
         c.set("#PjHint.TextSpans", Message.raw(stations.isEmpty()
-            ? "Claim a production hexagon on the Claim Map. Stand on it, open Home, then choose Production stations to place one."
+            ? "Place a production hex from Home. Stand on it, open Collection, then choose Production stations to place one."
             : "Stations keep earning for three days after your last visit. Visit a station to collect."));
 
         var plot = stations.isEmpty() ? null : runtime.plot(stations.getFirst().row.plot);

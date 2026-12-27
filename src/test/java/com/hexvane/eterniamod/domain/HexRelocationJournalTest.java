@@ -173,11 +173,10 @@ class HexRelocationJournalTest {
         UUID mira = account("Mira");
         Owner owner = Owner.player(mira);
         credit(mira);
-        services.economy().credit(owner, 100_000, "mint:" + mira);
         UUID property = home(mira, List.of(new HexCoord(0, 1)));
         var slot = services.housing().home(owner).orElseThrow();
         UUID grow = UUID.randomUUID();
-        var out = services.housing().expandPlot(owner, property, new HexCoord(1, 1), slot.revision(), grow, HexClaimRules.Kind.PUBLIC, CONTEXT, owner);
+        var out = services.housing().placeHex(new HousingService.HexChange(owner, property, new HexCoord(1, 1), slot.revision(), grow, mira, true, ""), HexClaimRules.Kind.PUBLIC, CONTEXT);
         assertTrue(out.ok(), out.result().message());
         restart();
         assertThrows(DomainException.class, () -> services.housing().beginRelocation(services.housing().slots(owner).getFirst().propertyId(), UUID.randomUUID(), false), "the grown baseline is not captured yet");

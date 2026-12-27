@@ -88,11 +88,7 @@ class PlotCellsTest {
         assertEquals(HexShape.SINGLE, shipped.startShape(HexClaimRules.Kind.PUBLIC, true), "every plot starts with one housing hexagon");
         assertEquals(HexShape.DIAMOND, shipped.startShape(HexClaimRules.Kind.GUILD_ESTATE, false), "a guild plot starts with four housing hexagons");
         assertEquals(10, shipped.maxCells(HexClaimRules.Kind.PUBLIC), "a house hexagon, three extensions and six production hexagons");
-        assertEquals(0, shipped.expansionPrice(1, true), "the first production hexagon is free");
-        assertEquals(0, shipped.expansionPrice(3, true), "also on a plot that started with three hexagons");
-        assertEquals(500, shipped.expansionPrice(1, false), "a house hexagon is paid for");
         assertEquals(22, shipped.maxCells(HexClaimRules.Kind.GUILD_ESTATE), "ten housing and twelve production hexagons");
-        assertEquals(500, shipped.expansionPrice(3), "added hexagons cost 500 Crowns each");
         assertTrue(shipped.crownPriced());
         assertEquals("500 Crowns", shipped.priceText(500));
         var odd = HexPlotSettings.parse(new StringReader("""
@@ -101,7 +97,6 @@ class PlotCellsTest {
         assertEquals(HexShape.TRIANGLE, odd.startShape(HexClaimRules.Kind.PUBLIC, false));
         assertEquals(HexShape.FLOWER, odd.startShape(HexClaimRules.Kind.GUILD_ESTATE, false), "unknown shape falls back");
         assertEquals(3, odd.maxCells(HexClaimRules.Kind.PUBLIC), "a cap never drops below the start shape");
-        assertEquals(50, odd.expansionPrice(10), "negative per cell price clamps to zero");
         assertEquals(44, odd.latticeWidth(), "invalid lattice falls back");
         assertEquals(24, odd.propsPerCell());
         assertEquals(Map.copyOf(HexPlotSettings.DEFAULTS.startShapes()).size(), odd.startShapes().size());

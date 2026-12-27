@@ -1,19 +1,21 @@
 package com.hexvane.eterniamod.claimmap;
 
-import com.hexvane.eterniamod.claimmap.ClaimMapLogic.Account;
-import com.hexvane.eterniamod.claimmap.ClaimMapLogic.Mode;
-import com.hexvane.eterniamod.domain.HousingService;
+import com.hexvane.eterniamod.claimmap.HomeLogic.Step;
+import com.hexvane.eterniamod.domain.*;
 import com.hexvane.eterniamod.hexplots.HexClaimRules;
 import com.hexvane.eterniamod.hexplots.HexCoord;
 import com.hexvane.eterniamod.hexplots.HexLandView;
 import com.hexvane.eterniamod.hexplots.HexLattice;
-import com.hexvane.eterniamod.hexplots.HexPlotSettings;
 import com.hexvane.eterniamod.hexplots.PlotCells;
-import com.hexvane.eterniamod.housing.HousingRules;
 import com.hexvane.eterniamod.housing.PlotRect;
+import com.hexvane.eterniamod.housing.relocation.HexRelocation;
 import com.hexvane.eterniamod.pathtool.SplineGeometry;
+import com.hexvane.eterniamod.production.PlotRoles;
+import com.hexvane.eterniamod.production.PlotRoles.Role;
 import com.hexvane.eterniamod.ui.CurrencyUi;
-import com.hypixel.hytale.server.core.Message;
+import com.hexvane.eterniamod.wildland.WildLandIndex;
+import com.hexvane.eterniamod.wildland.WildLandSettings;
+import com.hexvane.eterniamod.wildland.WildPerm;
 import com.hypixel.hytale.server.core.ui.builder.UICommandBuilder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -26,24 +28,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 
 /**
- * Test worlds for the claim map: a curved high street with a crossing, a plaza, a river, plots of every kind, and an
+ * Test worlds for the Home map: a curved high street with a crossing, a plaza, a river, plots of every kind, and an
  * empty edge of the world. Terrain tiles are painted procedurally in the world map's own format (32 pixels a chunk).
  * {@link #writeAll} writes each scenario's real picture (ClaimMapRenderer) and the exact commands the page sends
- * (ClaimMapScreen through ClaimMapLogic) as a test case for the Hytale MCP {@code ui_render}.
+ * (HomeScreen through HomeLogic) as a test case for the Hytale MCP {@code ui_render}.
  */
-final class ClaimMapScenes {
+final class HomeScenes {
     static final HexLattice L = com.hexvane.eterniamod.hexplots.TestLattices.CLASSIC;
-    static final String PROJECT = "_worktrees/EterniaMod-hex-map";
+    static final String PROJECT = "_worktrees/EterniaMod-claude";
     static final String GUILD_NAME = "The Fellowship of the Northern Wildflower Meadows";
 
     record World(HexLandView view, ClaimMapGeometry window, UUID me, UUID myGuild, UUID myPlot, HexCoord frontage,
                  HexCoord neighbour, HexCoord streetCell, HexCoord far, List<PlotRect> roads, double playerX, double playerZ,
                  Map<UUID, String> names, ClaimMapRenderer.TileSource tiles) {}
 
-    private ClaimMapScenes() {}
+    private HomeScenes() {}
 
     /** A busy high street: every state on screen. */
     static World street() {
@@ -107,47 +108,133 @@ final class ClaimMapScenes {
             terrain(List.of(), 3000 / 32));
     }
 
-    static ClaimMapLogic.Situation situation(World w, Mode mode, HousingRules.Scope scope, UUID plotId, Account account, HexCoord selected, int option) {
-        return new ClaimMapLogic.Situation(mode, scope, plotId, account, w.view(), w.names()::get, w.window(), selected, option,
-            false, false, null, false, picturePath("x"), false, HexPlotSettings.DEFAULTS, false, null, Set.of());
+    // ------------------------------------------------------------------------------------------------------------
+    // What the player owns on that street
+    // ------------------------------------------------------------------------------------------------------------
+
+    static final String CABIN = "eternia:house/starter_cabin";
+
+    static HousingService.Property plot(Owner owner, UUID id, HousingService.State state, PlotCells cells, String name) {
+        return new HousingService.Property(new HousingService.Slot(owner, id, state, null, 1, null, null),
+            HousingService.ClaimLocation.ofCells("hub", cells, HousingService.ClaimScope.PUBLIC, null, true), name);
+    }
+
+    static HomeAccount.Owned owned(Owner owner, List<HousingService.Property> plots, Map<UUID, String> houses, long house, long production, long crowns, boolean larger) {
+        return new HomeAccount.Owned(owner, plots, houses, false, 2, false, new HexCounts.Count(house, production), crowns, 5_000, 0, larger, true, true, true, true, true);
+    }
+
+    static HomeAccount newcomer(World w) {
+        return new HomeAccount(w.me(), owned(Owner.player(w.me()), List.of(), Map.of(), 0, 0, 0, false), null, null, 0, null, Set.of());
+    }
+
+    /** Someone with the teal plot on the street, a packed plot, and a guild with one plot. */
+    static HomeAccount settled(World w, long house, long production) {
+        Owner me = Owner.player(w.me()), guild = Owner.guild(w.myGuild());
+        var here = plot(me, w.myPlot(), HousingService.State.ACTIVE, w.view().plots().get(w.myPlot()).cells(), "Rosewater Cottage");
+        var guildPlot = plot(guild, new UUID(10, 2), HousingService.State.ACTIVE, w.view().plots().get(new UUID(10, 2)).cells(), null);
+        return new HomeAccount(w.me(), owned(me, List.of(here), Map.of(w.myPlot(), CABIN), house, production, 4_250, false),
+            owned(guild, List.of(guildPlot), Map.of(), 1, 2, 8_000, false), "Lanterns", 6, w.myPlot(), Set.of(me.key()));
+    }
+
+    /** {@link #settled} with the plot packed. */
+    static HomeAccount packed(World w, PlotCells cells) {
+        Owner me = Owner.player(w.me());
+        var plot = plot(me, w.myPlot(), HousingService.State.PACKED, cells, "Rosewater Cottage");
+        return new HomeAccount(w.me(), owned(me, List.of(plot), Map.of(w.myPlot(), CABIN), 1, 0, 300, false), null, null, 0, null, Set.of());
+    }
+
+    /** The plot's hexes with the first one a house and the rest production. */
+    static PlotRoles roles(PlotCells cells) {
+        var wanted = new HashMap<HexCoord, Role>();
+        for (HexCoord c : cells.cells()) wanted.put(c, Role.PRODUCTION);
+        var first = PlotCells.of(cells.lattice(), List.of(cells.cells().getFirst()));
+        return PlotRoles.resolve(cells, PlotRoles.resolve(first, "", Set.of(), null).text(), Set.of(), wanted);
+    }
+
+    static HomeLand land(World w, Set<HexCoord> wild, Set<HexCoord> spots) {
+        var plots = new HashMap<UUID, HomeLand.Plot>();
+        for (UUID id : List.of(w.myPlot(), new UUID(10, 2))) {
+            var info = w.view().plots().get(id);
+            if (info == null) continue;
+            var roles = roles(info.cells());
+            var cells = info.cells().cells();
+            plots.put(id, new HomeLand.Plot(roles, Set.of(cells.getFirst()), Map.of(cells.getLast(), Map.of("eternia:prop/station_farmer", 1, "eternia:prop/station_miner", 1))));
+        }
+        return new HomeLand("hub", "Housing Meadows", w.window(), w.view(), plots, wild, spots, false, false, w.roads(), false, Map.of(), Set.of());
+    }
+
+    static HomeLogic.State state(World w, HomeAccount account, boolean guild, HomeLogic.Step step, UUID plot, boolean production, HexCoord selected) {
+        return state(w, land(w, Set.of(), Set.of()), account, guild, step, plot, production, selected, 0, null);
+    }
+
+    static HomeLogic.State state(World w, HomeLand land, HomeAccount account, boolean guild, HomeLogic.Step step, UUID plot, boolean production, HexCoord selected,
+            int option, Set<HexCoord> custom) {
+        return new HomeLogic.State(account, guild, step, plot, production, selected, option, custom, 3, land, "hub", null, false, false, false, null, false,
+            HomeWild.People.NONE, w.names()::get, id -> "Housing Meadows");
+    }
+
+    /** Land around the middle of an adventure world, with a neighbour close by. */
+    static HomeLand wilds(World w) {
+        var g = ClaimMapGeometry.centredOn(WildLandSettings.DEFAULTS.lattice(), w.playerX(), w.playerZ());
+        HexCoord home = g.cellAtPixel(g.pixelWidth() / 2.0, g.pixelHeight() / 2.0);
+        var claims = new HashMap<HexCoord, WildLandIndex.Land>();
+        var mine = new WildLandIndex.Land(new UUID(20, 1), "wilds", Owner.player(w.me()), "Mira", Set.of(home, home.neighbor(0)),
+            Map.of(new UUID(5, 5).toString(), java.util.EnumSet.of(WildPerm.BUILD, WildPerm.USE)), Map.of());
+        var other = new WildLandIndex.Land(new UUID(20, 2), "wilds", Owner.player(new UUID(4, 4)), "Bramble", Set.of(home.plus(new HexCoord(-4, 1))), Map.of(), Map.of());
+        for (var land : List.of(mine, other)) for (var c : land.cells()) claims.put(c, land);
+        return new HomeLand("wilds", "Adventure One", g, null, Map.of(), Set.of(), Set.of(), false, false, List.of(), true, claims, Set.of());
+    }
+
+    static HomeLogic.State wild(World w, HomeLogic.Step step, HexCoord selected) {
+        var people = new HomeWild.People(Map.of(new UUID(5, 5).toString(), "Wren"), Map.of(new UUID(6, 6).toString(), "Thistle"), new UUID(5, 5).toString());
+        return new HomeLogic.State(settled(w, 3, 5), false, step, null, false, selected, 0, null, 1, wilds(w), "wilds", "Adventure One", false, false, false, null, false,
+            people, w.names()::get, id -> "Housing Meadows");
     }
 
     static String picturePath(String scene) { return "Icons/ItemsGenerated/EterniaMod_ClaimMap_preview_" + scene + ".png"; }
 
     // ------------------------------------------------------------------------------------------------------------
 
-    record Scene(String name, String title, ClaimMapLogic.Situation situation) {}
+    record Scene(String name, String title, HomeLogic.State state) {}
 
     static List<Scene> scenes() {
-        World full = street(), e = edge();
-        // Claim scenes: "me" has no plot yet. Expand scenes: "me" owns the teal plot and belongs to the gold guild.
-        World s = withoutMine(full);
-        UUID me = s.me();
-        Account newcomer = Account.newcomer(me);
-        Account inGuild = new Account(me, s.myGuild(), true, 6, false, false, null, null, null, null);
-        Account upgraded = new Account(me, null, false, 0, true, false, null, null, null, null);
-        Account owner = new Account(me, s.myGuild(), false, 6, false, false, HousingService.State.ACTIVE, null, null, null);
-        List<Scene> out = new ArrayList<>();
-        out.add(new Scene("01-first-visit", "first visit, no plot, nothing picked", rename(situation(withoutMine(s), Mode.CLAIM, HousingRules.Scope.PUBLIC, null, newcomer, null, 0), "01-first-visit")));
-        out.add(new Scene("02-busy-street", "busy street, every state, guild member", rename(situation(s, Mode.CLAIM, HousingRules.Scope.PUBLIC, null, inGuild, null, 0), "02-busy-street")));
-        out.add(new Scene("03-claimable", "claimable cell picked", rename(situation(s, Mode.CLAIM, HousingRules.Scope.PUBLIC, null, newcomer, s.frontage(), 0), "03-claimable")));
-        out.add(new Scene("04-confirm", "claimable cell, confirm step", confirming(rename(situation(s, Mode.CLAIM, HousingRules.Scope.PUBLIC, null, newcomer, s.frontage(), 0), "03-claimable"))));
-        out.add(new Scene("05-taken-long-name", "taken cell with a long owner name", rename(situation(s, Mode.CLAIM, HousingRules.Scope.PUBLIC, null, inGuild,
-            s.view().plots().get(new UUID(10, 1)).cells().cells().get(0), 0), "02-busy-street")));
-        out.add(new Scene("06-triangle", "upgraded plot: triangle layout preview", rename(situation(s, Mode.CLAIM, HousingRules.Scope.PUBLIC, null, upgraded, roomy(s, upgraded), 1), "03-claimable")));
-        out.add(new Scene("07-too-far", "free cell too far from a road", rename(situation(s, Mode.CLAIM, HousingRules.Scope.PUBLIC, null, upgraded, s.far(), 0), "03-claimable")));
-        HexCoord grow = ClaimMapLogic.growth(situation(full, Mode.EXPAND, HousingRules.Scope.PUBLIC, s.myPlot(), owner, null, 0)).stream()
-            .min(Comparator.comparing(HexCoord::r).thenComparing(HexCoord::q)).orElseThrow();
-        out.add(new Scene("08-expand", "expand mode, frontier picked, confirm", confirming(rename(situation(full, Mode.EXPAND, HousingRules.Scope.PUBLIC, full.myPlot(), owner, grow, 0), "08-expand"))));
-        out.add(new Scene("09-expand-result", "expand mode, dev commit answer", result(rename(situation(full, Mode.EXPAND, HousingRules.Scope.PUBLIC, full.myPlot(), owner, grow, 0), "08-expand"),
-            Message.translation(HexClaimCommits.Development.FINISHING))));
-        out.add(new Scene("10-edge-of-world", "empty edge of the world", rename(situation(e, Mode.CLAIM, HousingRules.Scope.PUBLIC, null, newcomer, e.far(), 0), "10-edge-of-world")));
-        out.add(new Scene("11-guild-tab", "guild member tab, cell beside guild land", rename(situation(s, Mode.CLAIM, HousingRules.Scope.GUILD_MEMBER, null, inGuild,
-            nearestFree(s, s.view().plots().get(new UUID(10, 2)).cells().cells().get(0)), 0), "11-guild-tab")));
-        var packedHome = PlotCells.of(L, List.of(new HexCoord(40, 40), new HexCoord(41, 40), new HexCoord(40, 41)));
-        Account packed = new Account(me, null, false, 0, true, false, HousingService.State.PACKED, null, packedHome, null);
-        out.add(new Scene("13-packed-home", "packed home: same shape, same turn", rename(situation(s, Mode.PACKED, HousingRules.Scope.PUBLIC, null, packed, roomy(s, upgraded), 0), "03-claimable")));
-        out.add(new Scene("12-loading", "opening, picture still being drawn", loading(situation(withoutMine(s), Mode.CLAIM, HousingRules.Scope.PUBLIC, null, null, null, 0))));
+        World s = street(), e = edge(), fresh = withoutMine(s);
+        var out = new ArrayList<Scene>();
+        var mine = s.myPlot();
+        var rich = settled(s, 3, 5);
+        out.add(new Scene("01-home", "a plot with a house", state(s, rich, false, Step.PLOT, mine, true, null)));
+        HexCoord grow = HomeLogic.growth(state(s, rich, false, Step.PLACE, mine, true, null), Role.PRODUCTION).iterator().next();
+        out.add(new Scene("02-place", "placing a production hex", state(s, rich, false, Step.PLACE, mine, true, grow)));
+        out.add(new Scene("03-pick-up", "a production hex pressed", state(s, rich, false, Step.HEX, mine, true, s.view().plots().get(mine).cells().cells().getLast())));
+        out.add(new Scene("04-buy", "getting more hexes", state(s, rich, false, Step.BUY, mine, true, null)));
+        out.add(new Scene("05-new", "a second plot", state(s, rich, false, Step.NEW, mine, true, s.frontage())));
+        var shape = s.view().plots().get(mine).cells();
+        var spots = HexRelocation.destinations(fresh.view().land(), HexClaimRules.Kind.PUBLIC, shape, Set.of(), L.cellAt((int) s.playerX(), (int) s.playerZ()), 7, 60, c -> true);
+        var all = new HashSet<HexCoord>();
+        spots.forEach(p -> all.addAll(p.cells()));
+        out.add(new Scene("06-set-down", "setting a packed plot down", state(fresh, land(fresh, Set.of(), all), packed(s, shape), false, Step.DOWN, mine, false,
+            spots.getFirst().cells().iterator().next(), 0, null)));
+        var stuck = settled(s, 0, 0);
+        var broken = new HomeAccount(s.me(), new HomeAccount.Owned(stuck.mine().owner(), stuck.mine().plots(), stuck.mine().houses(), true, 0, false,
+            HexCounts.Count.NONE, 0, 0, 0, false, true, true, true, true, true), null, null, 0, null, Set.of());
+        out.add(new Scene("07-fix", "something is out of place", state(s, broken, false, Step.PLOT, mine, false, null)));
+        out.add(new Scene("08-guild", "a guild's plot", state(s, rich, true, Step.PLOT, new UUID(10, 2), true, null)));
+        out.add(new Scene("09-first", "no plot yet", state(fresh, newcomer(s), false, Step.NEW, null, false, s.frontage())));
+        out.add(new Scene("10-neighbour", "a neighbour's land", state(s, rich, false, Step.LOOK, mine, false, s.view().plots().get(new UUID(10, 1)).cells().cells().getFirst())));
+        out.add(new Scene("11-rename", "naming a plot", state(s, rich, false, Step.RENAME, mine, false, null)));
+        out.add(new Scene("12-move", "moving a plot", state(s, rich, false, Step.MOVE, mine, false, null)));
+        out.add(new Scene("13-pack-house", "packing the house", state(s, rich, false, Step.PACK_HOUSE, mine, false, null)));
+        var g = wilds(s).map();
+        HexCoord home = g.cellAtPixel(g.pixelWidth() / 2.0, g.pixelHeight() / 2.0);
+        out.add(new Scene("14-wild", "land in an adventure world", wild(s, Step.LAND, null)));
+        out.add(new Scene("15-wild-add", "adding a hex in an adventure world", wild(s, Step.LAND, home.neighbor(1))));
+        out.add(new Scene("16-wild-release", "giving a hex up", wild(s, Step.LAND, home)));
+        out.add(new Scene("17-friends", "who shares the land", wild(s, Step.FRIENDS, null)));
+        out.add(new Scene("18-friend", "what a friend may do", wild(s, Step.FRIEND, null)));
+        out.add(new Scene("19-add-friend", "sharing with someone new", wild(s, Step.ADD_FRIEND, null)));
+        out.add(new Scene("20-give-up", "giving all the land up", wild(s, Step.GIVE_UP, null)));
+        out.add(new Scene("21-edge", "the edge of the world", state(e, new HomeLand("wilds", "Housing Meadows", e.window(), e.view(), Map.of(), Set.of(), Set.of(), false, false,
+            List.of(), false, Map.of(), Set.of()), newcomer(e), false, Step.NEW, null, false, e.far(), 0, null)));
         return out;
     }
 
@@ -168,26 +255,44 @@ final class ClaimMapScenes {
         System.exit(0);
     }
 
+    static final HomeScreen.Bind NO_BIND = (selector, action, slot) -> {};
+
+    static UICommandBuilder draw(Scene scene, String picture) {
+        var c = new UICommandBuilder();
+        var land = scene.state().land();
+        HomeScreen.open(c, land.map(), NO_BIND);
+        c.append("#CurrencyWallet", "EterniaMod/Wallet.ui");
+        CurrencyUi.wallet(c, 5_000L, 4_250L);
+        HomeScreen.show(c, HomeLogic.view(scene.state()), land.map(), picture, land.worldName(), false, NO_BIND);
+        return c;
+    }
+
     static void checkSelectors() throws Exception {
-        String ui = Files.readString(Path.of("src/main/resources/Common/UI/Custom/EterniaMod/ClaimMapPage.ui"));
+        String ui = Files.readString(Path.of("src/main/resources/Common/UI/Custom/EterniaMod/HomePage.ui"));
         Set<String> ids = new HashSet<>();
         var m = java.util.regex.Pattern.compile("#([A-Za-z0-9]+)").matcher(ui);
         while (m.find()) ids.add(m.group(1));
+        ids.addAll(Set.of("Balance", "WalletCoins", "WalletCrowns"));
         var states = new java.util.LinkedHashMap<String, UICommandBuilder>();
         for (Scene scene : scenes()) {
-            var c = new UICommandBuilder();
-            if (states.size() < 6) states.put(scene.name(), c);
-            ClaimMapScreen.open(c, scene.situation().shown() != null ? scene.situation().shown() : street().window());
-            ClaimMapScreen.show(c, ClaimMapLogic.panel(scene.situation()));
+            var c = draw(scene, picturePath("x"));
+            states.put(scene.name(), c);
             for (var command : c.getCommands()) {
-                if (command.selector == null || command.selector.startsWith("#Cells[")) continue;
+                if (command.selector == null || command.selector.startsWith("#CurrencyWallet")) continue;
                 String first = command.selector.replaceAll("^#([A-Za-z0-9]+).*", "$1");
                 if (!ids.contains(first)) throw new AssertionError(scene.name() + ": page has no #" + first + " for " + command.selector);
             }
         }
+        var opening = new UICommandBuilder();
+        var g = street().window();
+        HomeScreen.open(opening, g, NO_BIND);
+        opening.append("#CurrencyWallet", "EterniaMod/Wallet.ui");
+        CurrencyUi.wallet(opening, 5_000L, 4_250L);
+        HomeScreen.show(opening, HomeLogic.opening(null), g, null, "", true, NO_BIND);
+        states.put("opening", opening);
         var redrawn = com.hexvane.eterniamod.ui.PageChanges.redrawn(states);
-        if (!redrawn.isEmpty()) throw new AssertionError("the claim map would be redrawn: " + redrawn);
-        for (var b : ClaimMapScreen.ACTIONS) if (!ids.contains(b.selector().substring(1))) throw new AssertionError("no " + b.selector());
+        if (!redrawn.isEmpty()) throw new AssertionError("Home would be redrawn: " + redrawn);
+        for (var b : HomeScreen.FIXED) if (!ids.contains(b.getFirst().substring(1))) throw new AssertionError("no " + b.getFirst());
     }
 
     static void writeAll(Path dir) throws Exception {
@@ -195,31 +300,23 @@ final class ClaimMapScenes {
         World s = street(), e = edge();
         StringBuilder json = new StringBuilder("{\n \"cases\": [\n");
         List<Scene> scenes = scenes();
-        Set<String> pictures = new HashSet<>();
         for (int i = 0; i < scenes.size(); i++) {
             Scene scene = scenes.get(i);
-            var sit = scene.situation();
-            World w = sit.view().world().equals("wilds") ? e : s;
-            String pictureName = sit.picture() == null ? null : sit.picture().replaceAll(".*preview_(.*)\\.png", "$1");
-            if (pictureName != null && pictures.add(pictureName)) {
-                List<PlotRect> roads = w.roads();
-                var scenePicture = ClaimMapLogic.scene(sit, sit.shown(), roads, w.playerX(), w.playerZ());
-                Files.write(dir.resolve("EterniaMod_ClaimMap_preview_" + pictureName + ".png"), ClaimMapRenderer.png(ClaimMapRenderer.render(scenePicture, w.tiles())));
-            }
-            var c = new UICommandBuilder();
-            ClaimMapScreen.open(c, sit.shown() != null ? sit.shown() : w.window());
-            c.append("#CurrencyWallet", "EterniaMod/Wallet.ui");
-            CurrencyUi.wallet(c, 4_250L, 120L);
-            ClaimMapScreen.show(c, ClaimMapLogic.panel(sit));
-            json.append("  {\n   \"name\": \"claim map: ").append(scene.title()).append("\",\n   \"steps\": [ {\n    \"tool\": \"ui_render\",\n")
+            var state = scene.state();
+            var land = state.land();
+            World w = scene.name().endsWith("edge") ? e : s;
+            var picture = ClaimMapRenderer.render(land.adventure() ? HomeWild.scene(state, w.playerX(), w.playerZ()) : HomeLogic.scene(state, w.playerX(), w.playerZ()), w.tiles());
+            if (!land.adventure()) ClaimMapRoleArt.paint(picture, land.map(), HomeLogic.kinds(land));
+            Files.write(dir.resolve("EterniaMod_ClaimMap_preview_" + scene.name() + ".png"), ClaimMapRenderer.png(picture));
+            json.append("  {\n   \"name\": \"home: ").append(scene.title()).append("\",\n   \"steps\": [ {\n    \"tool\": \"ui_render\",\n")
                 .append("    \"name\": \"").append(scene.name()).append("\",\n    \"arguments\": {\n")
-                .append("     \"root\": \"projects\",\n     \"path\": \"").append(PROJECT).append("/src/main/resources/Common/UI/Custom/EterniaMod/ClaimMapPage.ui\",\n")
-                .append("     \"crop\": \"page\",\n     \"output\": \"").append(PROJECT).append("/notes/pictures/hex-map/").append(scene.name()).append(".png\",\n")
-                .append("     \"commands\": ").append(commands(c)).append("\n    },\n    \"expect\": { \"valid\": true }\n   } ]\n  }")
+                .append("     \"root\": \"projects\",\n     \"path\": \"").append(PROJECT).append("/src/main/resources/Common/UI/Custom/EterniaMod/HomePage.ui\",\n")
+                .append("     \"crop\": \"page\",\n     \"output\": \"").append(PROJECT).append("/notes/pictures/home/").append(scene.name()).append(".png\",\n")
+                .append("     \"commands\": ").append(commands(draw(scene, picturePath(scene.name())))).append("\n    },\n    \"expect\": { \"valid\": true }\n   } ]\n  }")
                 .append(i + 1 < scenes.size() ? ",\n" : "\n");
         }
         json.append(" ]\n}\n");
-        Files.writeString(dir.resolve("claim-map.test.json"), json.toString(), StandardCharsets.UTF_8);
+        Files.writeString(dir.resolve("home.test.json"), json.toString(), StandardCharsets.UTF_8);
     }
 
     static String commands(UICommandBuilder c) {
@@ -238,48 +335,16 @@ final class ClaimMapScenes {
 
     private static String quote(String s) { return '"' + s.replace("\\", "\\\\").replace("\"", "\\\"") + '"'; }
 
-    // ------------------------------------------------------------------------------------------------------------
-
-    private static ClaimMapLogic.Situation rename(ClaimMapLogic.Situation s, String picture) {
-        return new ClaimMapLogic.Situation(s.mode(), s.scope(), s.plotId(), s.account(), s.view(), s.names(), s.shown(), s.selected(), s.option(),
-            s.confirming(), s.working(), s.result(), s.resultOk(), picturePath(picture), false, s.settings(), s.localTesting(), s.packedRule(), s.packedSpots());
-    }
-
-    private static ClaimMapLogic.Situation confirming(ClaimMapLogic.Situation s) {
-        return new ClaimMapLogic.Situation(s.mode(), s.scope(), s.plotId(), s.account(), s.view(), s.names(), s.shown(), s.selected(), s.option(),
-            true, false, null, false, s.picture(), false, s.settings(), s.localTesting(), s.packedRule(), s.packedSpots());
-    }
-
-    private static ClaimMapLogic.Situation result(ClaimMapLogic.Situation s, Message m) {
-        return new ClaimMapLogic.Situation(s.mode(), s.scope(), s.plotId(), s.account(), s.view(), s.names(), s.shown(), s.selected(), s.option(),
-            false, false, m, false, s.picture(), false, s.settings(), s.localTesting(), s.packedRule(), s.packedSpots());
-    }
-
-    private static ClaimMapLogic.Situation loading(ClaimMapLogic.Situation s) {
-        return new ClaimMapLogic.Situation(s.mode(), s.scope(), s.plotId(), s.account(), s.view(), s.names(), null, null, 0,
-            false, false, null, false, null, true, s.settings(), s.localTesting(), s.packedRule(), s.packedSpots());
-    }
 
     /** The street without "my" plot, for a newcomer's first look. */
-    private static World withoutMine(World w) {
+    static World withoutMine(World w) {
         List<HexLandView.PlotInfo> plots = new ArrayList<>(w.view().plots().values());
         plots.removeIf(p -> p.plotId().equals(w.myPlot()));
         var view = new HexLandView(w.view().world(), L, w.view().streetCells(), w.view().blockedCells(), w.view().reservedCells(), plots);
         return new World(view, w.window(), w.me(), w.myGuild(), w.myPlot(), w.frontage(), w.neighbour(), w.streetCell(), w.far(), w.roads(), w.playerX(), w.playerZ(), w.names(), w.tiles());
     }
 
-    /** A frontage cell with room for an upgraded triangle plot around it. */
-    static HexCoord roomy(World w, Account upgraded) {
-        HexCoord home = L.cellAt((int) w.playerX(), (int) w.playerZ());
-        return nearest(w.window(), home, c -> w.view().isFree(c) && w.view().isFrontage(c)
-            && ClaimMapLogic.options(situation(w, Mode.CLAIM, HousingRules.Scope.PUBLIC, null, upgraded, c, 0)).stream().filter(o -> o.result().valid()).count() >= 2);
-    }
-
-    private static HexCoord nearestFree(World w, HexCoord near) {
-        return nearest(w.window(), near, c -> w.view().isFree(c) && c.neighbors().stream().anyMatch(w.view().guildLand(w.myGuild())::contains));
-    }
-
-    private static HexCoord nearest(ClaimMapGeometry g, HexCoord from, java.util.function.Predicate<HexCoord> ok) {
+    static HexCoord nearest(ClaimMapGeometry g, HexCoord from, java.util.function.Predicate<HexCoord> ok) {
         return g.slots().stream().map(ClaimMapGeometry.Slot::cell).filter(c -> c.r() > g.row0() && c.r() < g.row0() + ClaimMapGeometry.ROWS - 1)
             .filter(ok).min(Comparator.comparingInt((HexCoord c) -> c.distance(from)).thenComparing(HexCoord::r).thenComparing(HexCoord::q)).orElseThrow();
     }

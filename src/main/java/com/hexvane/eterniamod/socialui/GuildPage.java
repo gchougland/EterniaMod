@@ -311,8 +311,8 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
         ui.set("#TCrowns.TextSpans", Message.raw(String.format(Locale.ROOT, "%,d", t.guildCrowns())));
         ui.set("#TCoins.TextSpans", Message.raw(String.format(Locale.ROOT, "%,d", t.guildCoins())));
         ui.set("#TCrownsNote.TextSpans", Message.raw("You have " + crowns(t.myCrowns()) + ". " + (t.maySpendCrowns()
-            ? "Your role may spend guild Crowns on more guild plots and hexagons."
-            : "Guild Crowns pay for more guild plots and hexagons.") + " A gift stays with the guild, even if you leave."));
+            ? "Your role may spend guild Crowns on more guild plots and hexes."
+            : "Guild Crowns pay for more guild plots and hexes.") + " A gift stays with the guild, even if you leave."));
         ui.set("#TCoinsNote.TextSpans", Message.raw("You have " + coins(t.myCoins()) + ". Guild Coins pay for guild land in adventure worlds. A gift stays with the guild, even if you leave."));
         for (long amount : CROWN_GIFTS) if (amount <= t.myCrowns()) {
             String route = "givecrowns:" + amount;
@@ -322,7 +322,7 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
             String route = "givecoins:" + amount;
             chip(ui, events, "#TCoinGifts", "Give " + String.format(Locale.ROOT, "%,d", amount), route, false);
         }
-        if (t.myCrowns() < CROWN_GIFTS[0]) ui.set("#TCrownsNote.TextSpans", Message.raw("You have " + crowns(t.myCrowns()) + ". Crowns from the Crown Store can be given to the guild for more guild plots and hexagons."));
+        if (t.myCrowns() < CROWN_GIFTS[0]) ui.set("#TCrownsNote.TextSpans", Message.raw("You have " + crowns(t.myCrowns()) + ". Crowns from the Crown Store can be given to the guild for more guild plots and hexes."));
         if (t.myCoins() < COIN_GIFTS[0]) ui.set("#TCoinsNote.TextSpans", Message.raw("You have " + coins(t.myCoins()) + ". Earn at least 100 Coins to give some to the guild for guild land."));
         ui.set("#THistory.TextSpans", Message.raw(t.history().isEmpty() ? "No Crowns have been given or spent yet." : String.join("\n", t.history())));
         ui.set("#TreasuryStatus.TextSpans", Message.raw(busy ? "Loading…" : status));
@@ -331,17 +331,14 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
     private void drawLand(UICommandBuilder ui, UIEventBuilder events, Mine mine) {
         var plugin = EterniaModPlugin.get();
         var ref = playerRef.getReference();
-        boolean hexWorld = ref != null && ref.isValid() && com.hexvane.eterniamod.claimmap.ClaimMapRoutes.inHexWorld(ref.getStore());
         boolean adventure = plugin != null && ref != null && ref.isValid() && com.hexvane.eterniamod.wildland.WildProtection.covered(plugin, ref.getStore().getExternalData().getWorld());
         ui.set("#LEstate.TextSpans", Message.raw(mine.estate ? "Your guild has an estate." : "Your guild has no estate yet."));
-        ui.set("#LEstateNote.TextSpans", Message.raw(hexWorld
-            ? "Choose hexagons for the guild estate on the map, or furnish it, place the Waygate and plan roads."
-            : "Go to a housing world to choose guild hexagons. Your Journal's Home tab takes you there."));
-        button(ui, events, "#LEstateMap", "Open hexagon map", "landmap", hexWorld);
-        button(ui, events, "#LEstateTools", "Estate tools", "estate", hexWorld);
+        ui.set("#LEstateNote.TextSpans", Message.raw("See your guild's plots and hexes on the map, place its houses, decorations and Waygate, and plan its roads."));
+        button(ui, events, "#LEstateMap", "Open guild plots", "landmap", true);
+        button(ui, events, "#LEstateTools", "Guild vouchers", "vouchers", true);
         ui.set("#LWild.TextSpans", Message.raw(coins(mine.treasury.guildCoins()) + " for guild land"));
         ui.set("#LWildNote.TextSpans", Message.raw(adventure
-            ? "Claim hexagons for the guild in this world. Guild land keeps your builds and chests safe."
+            ? "Claim hexes for the guild in this world. Guild land keeps your builds and chests safe."
             : "Go to an adventure world to claim guild land there."));
         button(ui, events, "#LWildMap", "Open land map", "wildmap", adventure);
         ui.set("#LandStatus.TextSpans", Message.raw(busy ? "Loading…" : status));
@@ -631,15 +628,12 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
             case "board" -> registration.openBoard(ref, store, playerRef);
             // A Give chip only opens the pop up; giftconfirm pays.
             case "givecrowns", "givecoins" -> { confirm = route; status = ""; redraw(); }
-            case "landmap" -> { var plugin = EterniaModPlugin.get(); if (plugin != null) com.hexvane.eterniamod.claimmap.ClaimMapRoutes.claimNew(plugin, ref, store, playerRef, true); }
+            case "landmap" -> { var plugin = EterniaModPlugin.get(); if (plugin != null) com.hexvane.eterniamod.claimmap.HomePage.open(plugin, ref, store, playerRef, com.hexvane.eterniamod.claimmap.HomePage.Focus.GUILD); }
             case "wildmap" -> {
                 var plugin = EterniaModPlugin.get(); if (plugin == null) return;
-                if (!com.hexvane.eterniamod.wildland.WildMapPage.open(plugin, ref, store, playerRef, true)) { status = "Guild land can only be claimed in adventure worlds."; redraw(); }
+                com.hexvane.eterniamod.claimmap.HomePage.open(plugin, ref, store, playerRef, com.hexvane.eterniamod.claimmap.HomePage.Focus.GUILD_LAND);
             }
-            case "estate" -> {
-                var result = registration.actions.perform(SocialUiActions.Action.GUILD_HOUSING, ref, store, playerRef);
-                if (!result.opened()) { status = result.message(); redraw(); }
-            }
+            case "vouchers" -> { var plugin = EterniaModPlugin.get(); if (plugin != null) com.hexvane.eterniamod.runtime.GuildBenefitsMenu.open(plugin, ref, store, playerRef); }
             case "roles" -> registration.openGuildRoles(ref, store, playerRef);
             default -> { }
         }
@@ -774,7 +768,7 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
                 case "purchase" -> who + " bought " + crowns(entry.delta()) + " for the guild";
                 case "spend" -> who + " spent " + crowns(-entry.delta());
                 case "reversed" -> "A store refund took back " + crowns(-entry.delta());
-                default -> crowns(entry.delta()) + " came back from a sold hexagon";
+                default -> crowns(entry.delta()) + " came back from a sold hex";
             });
         }
         var treasury = new Treasury(crowns, services.premium().balance(actor).available(),

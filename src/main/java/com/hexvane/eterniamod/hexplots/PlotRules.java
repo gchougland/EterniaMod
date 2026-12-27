@@ -19,12 +19,12 @@ public record PlotRules(Tier player, Tier guild, String productionBonus) {
      *
      * @param maxPlots          plots one owner may hold, packed ones included
      * @param extraPlotCrowns   price of every plot after the first
-     * @param houseFree         housing hexagons a plot gets free (the ones it is claimed with)
+     * @param houseFree         housing hexagons a plot is claimed with
      * @param houseMax          most housing hexagons a plot may have
-     * @param houseCrowns       price of each housing hexagon past the free ones
+     * @param houseCrowns       price of one housing hexagon
      * @param productionFree    production hexagons a plot gets free
      * @param productionMax     most production hexagons a plot may have
-     * @param productionCrowns  price of each production hexagon past the free ones
+     * @param productionCrowns  price of one production hexagon
      * @param unitsPerHexagon   production units one production hexagon holds
      * @param samePerPlot       how many of one production unit a plot may have
      */
@@ -74,16 +74,6 @@ public record PlotRules(Tier player, Tier guild, String productionBonus) {
     public int productionFree(boolean guildPlot, boolean bonus) {
         Tier t = tier(guildPlot);
         return Math.min(t.productionMax(), t.productionFree() + (!guildPlot && bonus ? 1 : 0));
-    }
-
-    /**
-     * What one more hexagon of {@code role} costs on a plot that has {@code have} of that role now: nothing while it is
-     * one of the free ones.
-     */
-    public long hexagonPrice(boolean guildPlot, boolean production, int have, boolean bonus) {
-        Tier t = tier(guildPlot);
-        int free = production ? productionFree(guildPlot, bonus) : t.houseFree();
-        return have < free ? 0 : production ? t.productionCrowns() : t.houseCrowns();
     }
 
     /** What claiming one more plot costs an owner who holds {@code plots} already: the first is free. */

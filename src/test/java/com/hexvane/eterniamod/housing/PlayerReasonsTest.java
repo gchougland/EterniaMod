@@ -22,7 +22,7 @@ class PlayerReasonsTest {
     void internalNotesBecomePlainWords() {
         assertEquals("Only the owner can do that here.", PlayerReasons.plain("Owner permission required"));
         assertEquals(PlayerReasons.BUSY, PlayerReasons.plain("Restore locked for recovery; destination snapshot retained"));
-        assertEquals("A guild road crosses these hexagons. Pick other hexagons.",
+        assertEquals("A guild road crosses these hexes. Pick other hexes.",
             PlayerReasons.plain("Packed plot remains safe: Remove the intersecting guild road segment before restoring a plot here; rebuild it after the claim"));
         for (String note : new String[] {
             "Packed snapshot box does not match its hexagons",

@@ -1,0 +1,9 @@
+$T = "Theme/Citadel.ui";
+Group #HWarn { Anchor: (Height: 84, Bottom: 12); Background: $T.@JournalInsetSurface; OutlineSize: 2; OutlineColor: #d8b66b; Padding: (Full: 12); LayoutMode: Left;
+  Group { Anchor: (Width: 44, Height: 44, Top: 8, Left: 8, Right: 22); Background: "Icons/toolkit.png"; }
+  Group { FlexWeight: 1; LayoutMode: Top;
+    Label #HWarnTitle { Anchor: (Height: 30); Text: ""; HitTestVisible: false; Style: (FontSize: 17, TextColor: $T.@Primary, VerticalAlignment: Center, RenderBold: true); }
+    Label #HWarnSub { Anchor: (Height: 24); Text: ""; HitTestVisible: false; Style: (FontSize: 15, TextColor: $T.@Muted, VerticalAlignment: Center); }
+  }
+  $T.@SecondaryTextButton #HWarnButton { Anchor: (Width: 150, Height: 44, Top: 8, Left: 10); Text: ""; }
+}

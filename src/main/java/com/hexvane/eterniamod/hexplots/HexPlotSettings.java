@@ -139,25 +139,6 @@ public record HexPlotSettings(
         return Math.max(cap, Math.max(startCells(kind, false), startCells(kind, true)));
     }
 
-    /** Coins back for selling one cell of a plot with {@code ownedCells}: what its newest cell cost, so growing then selling breaks even. */
-    public long sellRefund(int ownedCells) {
-        return ownedCells <= 1 ? 0 : expansionPrice(ownedCells - 1);
-    }
-
-    /**
-     * The price of adding one cell to a plot: nothing for its first production hexagon, whatever size the plot started
-     * at, else {@link #expansionPrice(int)}.
-     */
-    public long expansionPrice(int ownedCells, boolean firstProduction) {
-        return firstProduction ? 0 : expansionPrice(ownedCells);
-    }
-
-    /** The price of a paid cell for a plot that already has {@code ownedCells}, in Crowns when Crown priced, else coins. */
-    public long expansionPrice(int ownedCells) {
-        if (crownPriced()) return expandCrowns;
-        return Math.addExact(expandCoins, Math.multiplyExact(expandCoinsPerOwnedCell, (long) Math.max(0, ownedCells)));
-    }
-
     /** True when added hexagons cost Crowns. */
     public boolean crownPriced() { return expandCrowns > 0; }
 

@@ -1,0 +1,5 @@
+$T = "Theme/Citadel.ui";
+// A plot's name on the map.
+Group #HChip { Background: PatchStyle(TexturePath: "Theme/Surfaces/Chip.png", Border: 6); HitTestVisible: false;
+  Label #HChipText { Anchor: (Full: 0); Text: ""; HitTestVisible: false; Style: (FontSize: 14, TextColor: $T.@Text, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center); }
+}

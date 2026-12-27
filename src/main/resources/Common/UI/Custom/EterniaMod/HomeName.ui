@@ -1,0 +1,4 @@
+$T = "Theme/Citadel.ui";
+Group #HName { LayoutMode: Top;
+  $T.@TextField #HNameField { Anchor: (Height: 46, Bottom: 12); MaxLength: 16; }
+}

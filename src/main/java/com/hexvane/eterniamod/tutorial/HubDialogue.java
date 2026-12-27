@@ -73,7 +73,7 @@ public final class HubDialogue {
             if (state.met().contains(npc)) continue;
             String[] about = switch (npc) {
                 case "rules" -> new String[] {"Realm Rules", "Learn the rules of the realm.", "Deco_Book_Pile_Small"};
-                case "housing" -> new String[] {"Housing", "Get your free plot of land and a house. Choose a green spot on the Claim Map.", "Furniture_Ancient_Bed"};
+                case "housing" -> new String[] {"Housing", "Get your free plot of land and a house. Open Home and choose a green spot on the map.", "Furniture_Ancient_Bed"};
                 case "gatehouse" -> new String[] {"Season Passes", "Pick up a Season Pass and earn rewards as you play.", "Furniture_Human_Ruins_Banner"};
                 case "store" -> new String[] {"Crown Store", "See the outfits, pets and decorations in the Crown Store.", "Halloween_Basket_Straw"};
                 case "shop" -> new String[] {"Player Market", "Buy from and sell to other players.", "Furniture_Ancient_Sack"};

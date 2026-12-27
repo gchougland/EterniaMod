@@ -66,7 +66,7 @@ class SeasonHallTest {
 
     @Test void crownsAndVouchersReadPlainly() {
         var names = SeasonHall.tiles(SeasonPassFixtures.PASS, SeasonPassFixtures.progress(0, true), Set.of(), SeasonPassFixtures.NAMES).stream().map(SeasonHall.Tile::name).toList();
-        assertTrue(names.containsAll(List.of("100 Crowns", "House hexagon voucher", "Production hexagon voucher")), names.toString());
+        assertTrue(names.containsAll(List.of("100 Crowns", "House hex", "Production hex")), names.toString());
         var banner = SeasonHall.banner(SeasonPassFixtures.PASS, SeasonPassFixtures.progress(35000, true), Set.of(), SeasonPassFixtures.NAMES);
         assertEquals("Next at level 60", banner.nextLabel());
         assertEquals("Stone Hearth", banner.nextName());

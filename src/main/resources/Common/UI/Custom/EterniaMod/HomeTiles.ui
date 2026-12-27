@@ -1,0 +1,18 @@
+$T = "Theme/Citadel.ui";
+// Two things to do, side by side.
+Group #HTiles { Anchor: (Height: 62, Bottom: 10); LayoutMode: Left;
+  Button #HTile0 { FlexWeight: 1; Anchor: (Height: 62, Right: 10); Style: $T.@DeskTileStyle; Padding: (Horizontal: 14, Vertical: 10); LayoutMode: Left;
+    Group #HTilePic0 { Anchor: (Width: 34, Height: 34, Top: 4, Right: 14); HitTestVisible: false; }
+    Group { FlexWeight: 1; LayoutMode: Top; HitTestVisible: false;
+      Label #HTileName0 { Anchor: (Height: 22); Text: ""; HitTestVisible: false; Style: (FontSize: 16, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); }
+      Label #HTileSub0 { Anchor: (Height: 20); Text: ""; HitTestVisible: false; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); }
+    }
+  }
+  Button #HTile1 { FlexWeight: 1; Anchor: (Height: 62); Style: $T.@DeskTileStyle; Padding: (Horizontal: 14, Vertical: 10); LayoutMode: Left;
+    Group #HTilePic1 { Anchor: (Width: 34, Height: 34, Top: 4, Right: 14); HitTestVisible: false; }
+    Group { FlexWeight: 1; LayoutMode: Top; HitTestVisible: false;
+      Label #HTileName1 { Anchor: (Height: 22); Text: ""; HitTestVisible: false; Style: (FontSize: 16, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); }
+      Label #HTileSub1 { Anchor: (Height: 20); Text: ""; HitTestVisible: false; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); }
+    }
+  }
+}

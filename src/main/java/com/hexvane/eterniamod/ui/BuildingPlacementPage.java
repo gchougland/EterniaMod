@@ -530,7 +530,7 @@ public final class BuildingPlacementPage extends EterniaInteractiveCustomUIPage<
                     playerRef.sendMessage(Message.translation("eterniamod_common.eterniamod.common.buildingPlaced"));
                     com.hexvane.eterniamod.hub.HubPlotVisibilityOverlay.refreshIfEnabled(playerRef, world, plugin);
                 } else if (recovery) {
-                    playerRef.sendMessage(Message.raw("House placement was interrupted. Open /e myplots, choose Manage, then Recover placement to finish it."));
+                    playerRef.sendMessage(Message.raw("House placement was interrupted. Open Home in your Journal and press Fix my plot."));
                 } else {
                     sendError(store, ref, Message.translation("eterniamod_common.eterniamod.common.placeFailed"));
                     if (!isDismissed()) rebuild();

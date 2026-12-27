@@ -7,8 +7,10 @@ import com.hexvane.eterniamod.hexplots.HexCoord;
 import com.hexvane.eterniamod.hexplots.HexLattice;
 import com.hexvane.eterniamod.hexplots.HexPlotSettings;
 import com.hexvane.eterniamod.hexplots.PlotCells;
+import com.hexvane.eterniamod.hexplots.PlotRules;
 import com.hexvane.eterniamod.housing.PlotRect;
 import com.hexvane.eterniamod.persistence.InMemoryStore;
+import com.hexvane.eterniamod.production.PlotRoles;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -136,94 +138,148 @@ class HexHousingServiceTest {
         assertEquals(100, broke.result().count());
     }
 
-    @Test void expansionChecksRevisionChargesAndJournals() {
+    private HousingService.HexChange change(Owner owner, HousingService.Slot slot, HexCoord cell, UUID op, boolean production, String roles) {
+        return new HousingService.HexChange(owner, slot.propertyId(), cell, slot.revision(), op, owner.id(), production, roles);
+    }
+
+    /** The saved kinds of a plot: {@code production} hexes are production, the rest house hexes. */
+    private static String kinds(Set<HexCoord> house, Set<HexCoord> production) {
+        var roles = PlotRoles.resolve(PlotCells.of(L, house), "", Set.of(), java.util.Map.of());
+        for (var cell : production) roles = roles.withAddedCell(cell, PlotRoles.Role.PRODUCTION);
+        return roles.text();
+    }
+
+    private HousingService.HexOutcome place(HousingService.HexChange change) { return services.housing().placeHex(change, HexClaimRules.Kind.PUBLIC, CONTEXT); }
+
+    private void give(Owner owner, long house, long production) {
+        if (house > 0) services.ownership().grant(new OwnershipService.GrantRequest("h:" + UUID.randomUUID(), owner, RankRewards.HOUSE_HEX, OwnershipService.Kind.QUANTITY, house, null));
+        if (production > 0) services.ownership().grant(new OwnershipService.GrantRequest("p:" + UUID.randomUUID(), owner, RankRewards.PRODUCTION_HEX, OwnershipService.Kind.QUANTITY, production, null));
+    }
+
+    @Test void placingTakesOneHexFromTheCountOnce() {
         UUID mira = account("Mira");
         Owner owner = Owner.player(mira);
-        services.economy().credit(owner, 1500, "mint");
         var slot = home(mira, Set.of(SOUTH));
         HexCoord next = new HexCoord(0, 2);
-        UUID op = UUID.randomUUID();
-
-        var stale = services.housing().expandPlot(owner, slot.propertyId(), next, slot.revision() - 1, UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CONTEXT, owner);
+        assertEquals(new HexCounts.Count(0, 1), services.hexes().count(owner), "a new plot adds its free production hex to the count");
+        String roles = kinds(Set.of(SOUTH), Set.of(new HexCoord(0, 2)));
+        var stale = place(new HousingService.HexChange(owner, slot.propertyId(), next, slot.revision() - 1, UUID.randomUUID(), mira, true, roles));
         assertEquals(HexClaimRules.Reason.CHANGED, stale.result().reason());
+        assertEquals(HexClaimRules.Reason.NO_HOUSE_HEX, place(change(owner, slot, next, UUID.randomUUID(), false, "")).result().reason());
+        assertThrows(DomainException.class, () -> place(new HousingService.HexChange(owner, slot.propertyId(), next, slot.revision(), UUID.randomUUID(), account("Bo"), true, roles)),
+            "nobody else places hexes on a player's plot");
+        assertEquals(1, services.hexes().count(owner).production(), "nothing taken on a refusal");
 
-        var grown = services.housing().expandPlot(owner, slot.propertyId(), next, slot.revision(), op, HexClaimRules.Kind.PUBLIC, CONTEXT, owner);
+        UUID op = UUID.randomUUID();
+        var grown = place(change(owner, slot, next, op, true, roles));
         assertTrue(grown.ok(), grown.result().message());
-        assertEquals(1000, grown.charged(), "1,000 coins times one owned cell");
         assertEquals(PlotCells.of(L, Set.of(SOUTH, next)), grown.cells());
-        assertEquals(500, services.economy().balance(owner).available());
-        assertEquals(Set.of(next), services.housing().reservedCells("housing"), "paid but not yet applied to the world");
+        assertEquals(HexCounts.Count.NONE, services.hexes().count(owner));
+        assertEquals(Set.of(next), services.housing().reservedCells("housing"), "taken but not yet applied to the world");
         assertEquals(1, services.housing().pendingExpansions("housing").size());
-        assertThrows(DomainException.class, () -> services.housing().beginRelocation(services.housing().slots(owner).getFirst().propertyId(), UUID.randomUUID(), true), "no moving while a hexagon is being added");
-
-        var replay = services.housing().expandPlot(owner, slot.propertyId(), next, slot.revision(), op, HexClaimRules.Kind.PUBLIC, CONTEXT, owner);
+        assertThrows(DomainException.class, () -> services.housing().beginRelocation(slot.propertyId(), UUID.randomUUID(), true), "no moving while a hex is being added");
+        var replay = place(change(owner, slot, next, op, true, roles));
         assertTrue(replay.ok());
-        assertEquals(0, replay.charged());
-        var busy = services.housing().expandPlot(owner, slot.propertyId(), new HexCoord(-1, 2), grown.slot().revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CONTEXT, owner);
-        assertEquals(HexClaimRules.Reason.CHANGED, busy.result().reason(), "one expansion at a time");
+        assertEquals(HexCounts.Count.NONE, services.hexes().count(owner), "a retry takes nothing more");
+        give(owner, 1, 1);
+        assertEquals(HexClaimRules.Reason.CHANGED, place(change(owner, grown.slot(), new HexCoord(-1, 2), UUID.randomUUID(), true, "")).result().reason(), "one change at a time");
 
-        var done = services.housing().completeExpansion(services.housing().slots(owner).getFirst().propertyId(), op);
-        assertEquals(done, services.housing().completeExpansion(services.housing().slots(owner).getFirst().propertyId(), op), "idempotent");
+        var done = services.housing().completeExpansion(slot.propertyId(), op);
+        assertEquals(done, services.housing().completeExpansion(slot.propertyId(), op), "idempotent");
         assertEquals(JournalService.State.COMPLETED, services.journal().find(op).orElseThrow().state());
         assertEquals(Set.of(), services.housing().reservedCells("housing"));
-        assertTrue(services.housing().pendingExpansions("housing").isEmpty());
-
-        var poor = services.housing().expandPlot(owner, slot.propertyId(), new HexCoord(-1, 2), done.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CONTEXT, owner);
-        assertEquals(HexClaimRules.Reason.COINS, poor.result().reason());
-        assertEquals(2000, poor.result().count());
-        assertEquals(500, services.economy().balance(owner).available(), "nothing charged on a refusal");
         assertEquals(2, services.housing().homeLocation(owner).orElseThrow().cells().size());
     }
 
-    @Test void sellingRefundsTheNewestHexagonOnce() {
+    @Test void pickingUpGivesTheHexBackOnceAndItCanGoDownElsewhere() {
         UUID mira = account("Mira");
         Owner owner = Owner.player(mira);
-        services.economy().credit(owner, 1000, "mint");
+        var slot = home(mira, Set.of(SOUTH));
+        HexCoord next = new HexCoord(0, 2), other = new HexCoord(-1, 2);
+        UUID grow = UUID.randomUUID();
+        assertTrue(place(change(owner, slot, next, grow, true, kinds(Set.of(SOUTH), Set.of(new HexCoord(0, 2))))).ok());
+        var ready = services.housing().completeExpansion(slot.propertyId(), grow);
+        var house = Set.of(SOUTH);
+        assertEquals(HexClaimRules.Reason.HOUSE_HERE, services.housing().pickUpHex(change(owner, ready, SOUTH, UUID.randomUUID(), false, ""), house, Set.of()).result().reason());
+        assertEquals(HexClaimRules.Reason.PATH_HERE, services.housing().pickUpHex(change(owner, ready, next, UUID.randomUUID(), true, ""), house, Set.of(next)).result().reason());
+        assertEquals(HexCounts.Count.NONE, services.hexes().count(owner));
+
+        UUID op = UUID.randomUUID();
+        for (int attempt = 0; attempt < 2; attempt++) {
+            var up = services.housing().pickUpHex(change(owner, ready, next, op, true, ""), house, Set.of());
+            assertTrue(up.ok(), up.result().message());
+            assertEquals(PlotCells.of(L, house), up.cells());
+            assertEquals(new HexCounts.Count(0, 1), services.hexes().count(owner), "given back once");
+        }
+        var pending = services.housing().pendingReleases("housing");
+        assertEquals(List.of(next), pending.stream().map(HousingService.PendingRelease::cell).toList(), "the ground is still to be put back");
+        assertThrows(DomainException.class, () -> services.housing().beginRelocation(slot.propertyId(), UUID.randomUUID(), true));
+        UUID bo = account("Bo");
+        assertFalse(claim(bo, Set.of(next)).ok(), "nobody claims ground that is still being put back");
+        var done = services.housing().completeRelease(slot.propertyId(), op);
+        assertEquals(done, services.housing().completeRelease(slot.propertyId(), op), "idempotent");
+        assertTrue(services.housing().pendingReleases("housing").isEmpty());
+        assertTrue(place(change(owner, done, other, UUID.randomUUID(), true, kinds(Set.of(SOUTH), Set.of(other)))).ok(), "it goes down somewhere else");
+        assertEquals(HexCounts.Count.NONE, services.hexes().count(owner));
+        assertEquals(HexClaimRules.Reason.LAST_HOUSE_HEX, HexClaimRules.pickUp(Set.of(SOUTH), SOUTH, Set.of(), Set.of()).reason());
+    }
+
+    @Test void aSwapTradesOneKindForTheOther() {
+        UUID mira = account("Mira");
+        Owner owner = Owner.player(mira);
         var slot = home(mira, Set.of(SOUTH));
         HexCoord next = new HexCoord(0, 2);
         UUID grow = UUID.randomUUID();
-        var grown = services.housing().expandPlot(owner, slot.propertyId(), next, slot.revision(), grow, HexClaimRules.Kind.PUBLIC, CONTEXT, owner);
-        var done = services.housing().completeExpansion(services.housing().slots(owner).getFirst().propertyId(), grow);
-        assertEquals(0, services.economy().balance(owner).available());
-
-        var stale = services.housing().sellCell(owner, slot.propertyId(), next, done.revision() - 1, UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, HexPlotSettings.DEFAULTS, Set.of(), Set.of(), owner);
-        assertEquals(HexClaimRules.Reason.CHANGED, stale.result().reason());
-
+        place(change(owner, slot, next, grow, true, kinds(Set.of(SOUTH), Set.of(new HexCoord(0, 2)))));
+        var ready = services.housing().completeExpansion(slot.propertyId(), grow);
+        assertEquals(HexClaimRules.Reason.NO_HOUSE_HEX, services.housing().swapHex(change(owner, ready, next, UUID.randomUUID(), false, kinds(Set.of(SOUTH, next), Set.of()))).result().reason());
+        give(owner, 1, 0);
         UUID op = UUID.randomUUID();
-        var sold = services.housing().sellCell(owner, slot.propertyId(), next, done.revision(), op, HexClaimRules.Kind.PUBLIC, HexPlotSettings.DEFAULTS, Set.of(), Set.of(), owner);
-        assertTrue(sold.ok(), sold.result().message());
-        assertEquals(grown.charged(), sold.charged(), "adding then selling breaks even");
-        assertEquals(1000, services.economy().balance(owner).available());
-        assertEquals(PlotCells.of(L, Set.of(SOUTH)), sold.cells());
-        assertEquals(1, services.housing().homeLocation(owner).orElseThrow().cells().size());
-        assertEquals(JournalService.State.COMPLETED, services.journal().find(op).orElseThrow().state());
+        for (int attempt = 0; attempt < 2; attempt++) assertTrue(services.housing().swapHex(change(owner, ready, next, op, false, "")).ok());
+        assertEquals(new HexCounts.Count(0, 1), services.hexes().count(owner));
+        assertEquals(2, services.housing().homeLocation(owner).orElseThrow().cells().size());
+        services.housing().completeExpansion(slot.propertyId(), op);
+        assertTrue(services.housing().pendingExpansions("housing").isEmpty());
+    }
 
-        var replay = services.housing().sellCell(owner, slot.propertyId(), next, sold.slot().revision(), op, HexClaimRules.Kind.PUBLIC, HexPlotSettings.DEFAULTS, Set.of(), Set.of(), owner);
-        assertTrue(replay.ok());
-        assertEquals(0, replay.charged());
-        assertEquals(1000, services.economy().balance(owner).available(), "never paid twice");
-
-        UUID finalOp = UUID.randomUUID();
-        var last = services.housing().sellCell(owner, slot.propertyId(), SOUTH, sold.slot().revision(), finalOp, HexClaimRules.Kind.PUBLIC, HexPlotSettings.DEFAULTS, Set.of(), Set.of(), owner);
-        assertTrue(last.ok());
-        assertNull(last.cells());
-        assertTrue(services.housing().slot(slot.propertyId()).isEmpty());
-        assertTrue(services.housing().travelHome(owner.id(), Set.of(last.world())).isEmpty());
-        assertEquals(List.of(new HousingService.FinalSale(slot.propertyId(), finalOp)), services.housing().pendingFinalSales(last.world()));
-        var again = services.housing().sellCell(owner, slot.propertyId(), SOUTH, sold.slot().revision(), finalOp, HexClaimRules.Kind.PUBLIC, HexPlotSettings.DEFAULTS, Set.of(), Set.of(), owner);
-        assertTrue(again.ok());
-        assertEquals(0, again.charged());
-        services.housing().completeFinalSale(finalOp);
-        services.housing().completeFinalSale(finalOp);
-        assertTrue(services.housing().pendingFinalSales(last.world()).isEmpty());
+    @Test void twoOfficersCannotBothPlaceTheLastHex() throws Exception {
+        UUID leader = account("Leader"), officer = account("Officer"), member = account("Member");
+        UUID guild = services.guilds().create(leader, "Hearth", "create").id();
+        for (UUID id : List.of(officer, member)) services.guilds().acceptInvite(id, services.guilds().invite(leader, id));
+        Owner owner = Owner.guild(guild);
+        var claimed = services.housing().claimCells(owner, UUID.randomUUID(), UUID.randomUUID(), null,
+            HousingService.ClaimLocation.ofCells("housing", PlotCells.of(L, HexCoord.disk(new HexCoord(0, 2), 1)), HousingService.ClaimScope.PUBLIC, null, false),
+            new HexClaimRules.Candidate(HexClaimRules.Kind.GUILD_ESTATE, false, 3, false, true), CONTEXT, owner, leader);
+        assertTrue(claimed.ok(), claimed.result().message());
+        var slot = activate(owner, claimed.slot().operationId());
+        long before = services.hexes().count(owner).production();
+        assertEquals(PlotRules.current().guild().productionFree(), before);
+        give(owner, 1, 0);
+        assertThrows(DomainException.class, () -> services.housing().placeHex(new HousingService.HexChange(owner, slot.propertyId(), new HexCoord(2, 1), slot.revision(),
+            UUID.randomUUID(), member, false, ""), HexClaimRules.Kind.GUILD_ESTATE, CONTEXT), "a member without the role");
+        var start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var results = new ArrayList<Future<HousingService.HexOutcome>>();
+            for (HexCoord cell : List.of(new HexCoord(2, 1), new HexCoord(-2, 3))) results.add(pool.submit(() -> {
+                start.await();
+                return services.housing().placeHex(new HousingService.HexChange(owner, slot.propertyId(), cell, slot.revision(), UUID.randomUUID(), leader, false, ""), HexClaimRules.Kind.GUILD_ESTATE, CONTEXT);
+            }));
+            start.countDown();
+            int placed = 0;
+            for (var r : results) if (r.get().ok()) placed++;
+            assertEquals(1, placed);
+        }
+        assertEquals(0, services.hexes().count(owner).house());
+        assertEquals(1, services.housing().pendingExpansions("housing").size());
     }
 
     @Test void neighboursCannotGrowIntoEachOther() {
         UUID mira = account("Mira"), bo = account("Bo");
         var a = home(mira, Set.of(SOUTH));
         home(bo, Set.of(new HexCoord(1, 1)));
-        var outcome = services.housing().expandPlot(Owner.player(mira), a.propertyId(), new HexCoord(1, 1), a.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CONTEXT, Owner.player(mira));
+        var outcome = place(change(Owner.player(mira), a, new HexCoord(1, 1), UUID.randomUUID(), true, kinds(Set.of(SOUTH), Set.of(new HexCoord(1, 1)))));
         assertEquals(HexClaimRules.Reason.TAKEN, outcome.result().reason());
+        assertEquals(1, services.hexes().count(Owner.player(mira)).production());
     }
 
     @Test void guildMembersJoinTheEstate() {

@@ -1,0 +1,2 @@
+$T = "Theme/Citadel.ui";
+Label #HText { Anchor: (Bottom: 12); Text: ""; Style: (...$T.@DefaultLabelStyle, FontSize: 16, TextColor: $T.@Muted); }

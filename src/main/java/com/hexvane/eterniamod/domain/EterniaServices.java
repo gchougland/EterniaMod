@@ -15,6 +15,7 @@ public final class EterniaServices {
     private final EconomyService economy;
     private final JournalService journal;
     private final HousingService housing;
+    private final HexCounts hexes;
     private final GuildService guilds;
     private final EscrowService escrow;
     private final MailService mail;
@@ -57,7 +58,7 @@ public final class EterniaServices {
         creatorCodes=new CreatorCodes(store,clock,ids,ownership);
         creators=new CreatorProfiles(store,clock,ids,ownership);
         economy=new EconomyService(store,clock,ids);journal=new JournalService(batched,clock,ids);
-        guilds=new GuildService(store,clock,ids);housing=new HousingService(batched,clock,ids,ownership,journal,economy);
+        guilds=new GuildService(store,clock,ids);hexes=new HexCounts(store,clock,ids,ownership);housing=new HousingService(batched,clock,ids,ownership,journal,economy,hexes);
         escrow=new EscrowService(store,clock,ids);mail=new MailService(store,clock,ids,escrow);
         market=new MarketService(store,clock,ids,economy,escrow);trades=new TradeService(store,clock,ids,economy,escrow);
         provenance=new ProvenanceService(batched,clock,ids);premium=new PremiumService(store,clock,ids,ownership);commerce=new CommerceService(store,clock,ids,ownership,premium);
@@ -122,6 +123,7 @@ public final class EterniaServices {
         });
     }
     public AccountService accounts(){return accounts;}
+    public HexCounts hexes(){return hexes;}
     public CreatorCodes creatorCodes(){return creatorCodes;}
     public CreatorProfiles creators(){return creators;}
     /** The batched domain store, for feature services outside this package (moderation_ namespaces). */

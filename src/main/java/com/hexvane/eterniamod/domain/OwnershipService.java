@@ -104,6 +104,13 @@ public final class OwnershipService extends DomainSupport {
         }
         return grant(row(tx,"grant",id));
     }
+    /** Adds to one running quantity per owner and content, so counts that go up and down often stay one row. */
+    void addIn(TransactionalStore.Transaction tx,Owner owner,String contentId,long quantity) {
+        positive(quantity);content(contentId);
+        String receipt="count:"+owner.key()+":"+contentId;var row=tx.find("grant",key(receipt));
+        if(row.isEmpty())recordGrant(tx,new GrantRequest(receipt,owner,contentId,Kind.QUANTITY,quantity,null));
+        else save(tx,row.get(),"quantity",Math.addExact(row.get().number("quantity"),quantity),"available",Math.addExact(row.get().number("available"),quantity));
+    }
     public boolean owns(Owner owner,String contentId) { return store.transaction(tx->ownsIn(tx,owner,contentId)); }
     boolean ownsIn(TransactionalStore.Transaction tx,Owner owner,String contentId) {
         return tx.scan("grant").stream().anyMatch(r->matches(r,owner,contentId)&&usable(r));

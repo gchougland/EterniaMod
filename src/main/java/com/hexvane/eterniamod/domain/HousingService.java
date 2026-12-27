@@ -38,14 +38,14 @@ public final class HousingService extends DomainSupport {
         public ClaimLocation withCells(PlotCells next){return ofCells(worldId,next,scope,guildId,buildingPresent);}
     }
     public record Slot(Owner owner,UUID propertyId,State state,UUID operationId,long revision,String snapshotRef,UUID attachedGuild) {}
-    private final OwnershipService ownership;private final JournalService journal;private final EconomyService economy;
+    private final OwnershipService ownership;private final JournalService journal;private final EconomyService economy;private final HexCounts hexes;
     private final Supplier<List<TransactionalStore.Row>> reservedGround;
     private final java.util.function.Function<String,List<TransactionalStore.Row>> plotsByOwner;
     /** Parsed view of {@link #reservedGround}, rebuilt only when a housing row commits (the row list is replaced). */
     private volatile GroundView groundView=new GroundView(null,Map.of(),Map.of(),Map.of());
     private record GroundView(List<TransactionalStore.Row> source,Map<String,List<ClaimLocation>> byWorld,Map<String,Set<HexCoord>> reservedCells, Map<UUID,String> names) {}
-    HousingService(com.hexvane.eterniamod.persistence.BatchedStore s,Clock c,Supplier<UUID> i,OwnershipService ownership,JournalService journal,EconomyService economy) {
-        super(s,c,i);this.ownership=ownership;this.journal=journal;this.economy=Objects.requireNonNull(economy);reservedGround=s.committedRows("housing_slot");
+    HousingService(com.hexvane.eterniamod.persistence.BatchedStore s,Clock c,Supplier<UUID> i,OwnershipService ownership,JournalService journal,EconomyService economy,HexCounts hexes) {
+        super(s,c,i);this.ownership=ownership;this.journal=journal;this.economy=Objects.requireNonNull(economy);this.hexes=Objects.requireNonNull(hexes);reservedGround=s.committedRows("housing_slot");
         plotsByOwner=s.groupCommittedRows("housing_slot", HousingService::ownerKey);
     }
     /** World-thread protection check, including interrupted claims that have no native plot yet. No I/O. Cell exact for hex plots. */
@@ -77,15 +77,6 @@ public final class HousingService extends DomainSupport {
         return Optional.empty();
     }
 
-    /** Check one committed row before touching terrain. The refund transaction checks the revision again. */
-    public HexClaimRules.Reason saleEligibilityNow(String world, UUID propertyId, Owner owner, long quotedRevision) {
-        var row = committedSlotRow(propertyId).orElse(null);
-        if (row == null || !ownerKey(row).equals(owner.key())) return HexClaimRules.Reason.NO_PLOT;
-        if (!row.value("state").equals("ACTIVE") || !row.value("expansion").isEmpty()) return HexClaimRules.Reason.RECOVERY;
-        if (!world.equals(row.value("world"))) return HexClaimRules.Reason.NO_PLOT;
-        if (row.revision() != quotedRevision) return HexClaimRules.Reason.CHANGED;
-        return HexClaimRules.Reason.SELL_ALLOWED;
-    }
     /** Whether the owner holds any plot, packed or placed; the same answer as {@link #home} being present.
      * No I/O: read from the committed housing rows kept in memory. */
     public boolean hasPlot(Owner owner){return !plotsByOwner.apply(owner.key()).isEmpty();}
@@ -101,7 +92,7 @@ public final class HousingService extends DomainSupport {
             byWorld.computeIfAbsent(location.worldId(),k->new ArrayList<>()).add(location);
             if(location.cells()==null)continue;
             if(!row.value("state").equals("ACTIVE"))reserved.computeIfAbsent(location.worldId(),k->new HashSet<>()).addAll(location.cells().asSet());
-            else if(!row.value("expansionCell").isEmpty())reserved.computeIfAbsent(location.worldId(),k->new HashSet<>()).add(HexCoord.parse(row.value("expansionCell")));
+            else for(String held:List.of("expansionCell","releaseCell"))if(!row.value(held).isEmpty())reserved.computeIfAbsent(location.worldId(),k->new HashSet<>()).add(HexCoord.parse(row.value(held)));
         }
         var frozen=new HashMap<String,List<ClaimLocation>>();byWorld.forEach((k,v)->frozen.put(k,List.copyOf(v)));
         var frozenCells=new HashMap<String,Set<HexCoord>>();reserved.forEach((k,v)->frozenCells.put(k,Set.copyOf(v)));
@@ -226,20 +217,6 @@ public final class HousingService extends DomainSupport {
     }
     public static Optional<Slot> packedSlot(List<Slot> slots, UUID operation) {
         return slots.stream().filter(s -> s.state() == State.PACKED && (operation == null || operation.equals(s.operationId()))).findFirst();}
-    /** What one hexagon of a plot was bought for (0 for a free one): what selling it gives back. */
-    /** One read supplies every refund shown while a player explores this plot on the sale map. */
-    public record SaleQuote(long revision, Map<HexCoord,Long> prices) {}
-    public Map<HexCoord,Long> salePrices(UUID propertyId) { return saleQuote(propertyId).prices(); }
-    public SaleQuote saleQuote(UUID propertyId) {
-        return store.transaction(tx -> {
-            var row = tx.find("housing_slot", propertyId.toString()).orElse(null);
-            if (row == null || !row.value("state").equals("ACTIVE") || row.value("cells").isEmpty()) return new SaleQuote(-1,Map.of());
-            var prices = new HashMap<HexCoord,Long>();
-            for (var cell : location(row).cells().cells()) prices.put(cell, paidFor(row.value("paid"), cell));
-            return new SaleQuote(row.revision(),Map.copyOf(prices));
-        });
-    }
-    public long paidPrice(UUID propertyId,HexCoord cell){return store.transaction(tx->tx.find("housing_slot",propertyId.toString()).map(r->paidFor(r.value("paid"),cell)).orElse(0L));}
     /** How many plots the owner holds, packed ones included. */
     public int plotCount(Owner owner){return store.transaction(tx->ownerRowsIn(tx,owner).size());}
 
@@ -332,7 +309,7 @@ public final class HousingService extends DomainSupport {
         return store.transaction(tx->{var r=row(tx,"housing_slot",propertyId.toString());Owner owner=Owner.parse(ownerKey(r));
             if(r.value("operation").equals(operationId.toString())&&Set.of("MOVING","PACKED","RESTORING").contains(r.value("state")))return slot(r);
             require(r.value("state").equals("ACTIVE"),INVALID_STATE,"Property is already in an operation");
-            require(r.value("expansion").isEmpty(),INVALID_STATE,"A new hexagon is still being added to this plot");
+            require(!hexPending(r),INVALID_STATE,"A hexagon of this plot is still being changed");
             String reservation=forced||free?"":ownership.reserveIn(tx,owner,MOVE_CREDIT,1,"move:"+operationId).id();
             journal.prepareIn(tx,operationId,forced?"FORCED_RETURN":"MOVE",owner,r.value("property"));
             return slot(save(tx,r,"state",State.MOVING,"operation",operationId,"moveReservation",reservation));
@@ -411,7 +388,7 @@ public final class HousingService extends DomainSupport {
         for(var other:tx.scan("housing_slot"))if(!other.key().equals(r.key())&&!other.value("state").equals("PACKED")&&other.value("world").equals(destination.worldId())) {
             require(!destination.overlaps(location(other)),CONFLICT,"Destination overlaps another property");
         }
-        var data=changed(r,"attachedGuild",owner.kind()==Owner.Kind.PLAYER?destination.guildId():null,"paid",movedPaid(r,destination));
+        var data=changed(r,"attachedGuild",owner.kind()==Owner.Kind.PLAYER?destination.guildId():null);
         data.putAll(locationFields(destination));
         return data;
     }
@@ -456,7 +433,7 @@ public final class HousingService extends DomainSupport {
         static HexOutcome rejected(HexClaimRules.Result result){return new HexOutcome(result,null,null,0,null);}
         static HexOutcome rejected(HexClaimRules.Reason reason){return rejected(HexClaimRules.Result.of(reason));}
     }
-    /** A paid expansion the world has not applied yet (see {@link #completeExpansion}). */
+    /** A new or swapped hexagon the world has not applied yet (see {@link #completeExpansion}). */
     public record PendingExpansion(Owner owner,UUID propertyId,UUID operationId,HexCoord cell,ClaimLocation location,String roles) {}
 
     /**
@@ -528,171 +505,163 @@ public final class HousingService extends DomainSupport {
             // Which voucher paid for a guild plot: one still on trial (Eternal's) can be owed back later (RankService).
             if(guildPlot&&voucherSpent!=null)data.put(VOUCHER_RESERVATION,voucherSpent);
             data.putAll(locationFields(location));
-            return new HexOutcome(verdict,slot(tx.save("housing_slot",propertyId.toString(),0,data)),location.cells(),Math.max(price,crowns),location.worldId());
+            var saved=slot(tx.save("housing_slot",propertyId.toString(),0,data));
+            hexes.freeIn(tx,owner,propertyId,0);
+            return new HexOutcome(verdict,saved,location.cells(),Math.max(price,crowns),location.worldId());
         });
         if(outcome.ok())HexLandEvents.fire(location.worldId(),location.cells().asSet(),HexLandEvents.Cause.RESERVATION);
         return outcome;
     }
 
     /**
-     * Adds one cell to an ACTIVE hex plot. Checks the row revision ({@code expectedRevision} from {@link Slot#revision()}
-     * when the player looked; a mismatch returns CHANGED), validates with {@link HexClaimRules#expand} against every
-     * row in the world, charges {@code settings.expansionPrice(cells owned)} to {@code payer}, journals an EXPAND
-     * operation and saves the new cells (the durable truth). The native adapter then updates the plot projection
-     * ({@code HubPlotRecord.setFootprint(footprint.withCells(outcome.cells()))}) and calls {@link #completeExpansion}.
-     * Replaying the same operation id returns the saved result without charging again.
+     * What a hexagon change needs besides the plot: who does it, the revision they looked at and the plot's kinds after
+     * it ({@link com.hexvane.eterniamod.production.PlotRoles#text()}), captured on the world thread for that revision.
      */
-    public HexOutcome expandPlot(Owner owner,UUID propertyId,HexCoord cell,long expectedRevision,UUID operationId,HexClaimRules.Kind kind,HexContext context,Owner payer) {
-        return expandPlot(owner,propertyId,cell,expectedRevision,operationId,kind,context,payer,-1);
+    public record HexChange(Owner owner,UUID propertyId,HexCoord cell,long expectedRevision,UUID operationId,UUID actor,boolean production,String roles) {
+        public HexChange{Objects.requireNonNull(owner);Objects.requireNonNull(propertyId);Objects.requireNonNull(cell);Objects.requireNonNull(operationId);Objects.requireNonNull(actor);roles=roles==null?"":roles;}
     }
-
-    /** As above; {@code firstProduction} marks the plot's first production hexagon, which every plot gets for nothing. */
-    public HexOutcome expandPlot(Owner owner,UUID propertyId,HexCoord cell,long expectedRevision,UUID operationId,HexClaimRules.Kind kind,HexContext context,Owner payer,boolean firstProduction) {
-        return expandPlot(owner,propertyId,cell,expectedRevision,operationId,kind,context,payer,firstProduction?0:-1);
-    }
+    /** The guild permission for adding, taking up and swapping hexagons of the guild's plots. */
+    public static final String RESIZE="housing.resize";
 
     /**
-     * As above with the hexagon's price worked out by the caller from its role ({@link PlotRules#hexagonPrice}); a
-     * negative price means the plain flat price. A guild payer spends guild Crowns, which the actor must be allowed to.
+     * Puts one hexagon the owner has in hand on their plot: checks the revision, validates with
+     * {@link HexClaimRules#expand} against every row in the world, takes one hexagon of the kind from the owner's count,
+     * journals an EXPAND operation and saves the new cells (the durable truth). The native adapter then updates the plot
+     * projection and calls {@link #completeExpansion}. Replaying the same operation id takes nothing more.
      */
-    public HexOutcome expandPlot(Owner owner,UUID propertyId,HexCoord cell,long expectedRevision,UUID operationId,HexClaimRules.Kind kind,HexContext context,Owner payer,long hexagonPrice) {
-        return expandPlot(owner,propertyId,cell,expectedRevision,operationId,kind,context,payer,hexagonPrice,payer==null||payer.kind()!=Owner.Kind.PLAYER?null:payer.id());
-    }
-
-    public HexOutcome expandPlot(Owner owner,UUID propertyId,HexCoord cell,long expectedRevision,UUID operationId,HexClaimRules.Kind kind,HexContext context,Owner payer,long hexagonPrice,UUID actor) {
-        return expandPlot(owner,propertyId,cell,expectedRevision,operationId,kind,context,payer,hexagonPrice,actor,null);
-    }
-
-    /** As above; a paid hexagon is free when the paying player holds a {@code voucher} ({@link RankRewards#HOUSE_HEX} or {@link RankRewards#PRODUCTION_HEX}), which is spent. */
-    public HexOutcome expandPlot(Owner owner,UUID propertyId,HexCoord cell,long expectedRevision,UUID operationId,HexClaimRules.Kind kind,HexContext context,Owner payer,long hexagonPrice,UUID actor,String voucher) {
-        return expandPlot(owner,propertyId,cell,expectedRevision,operationId,kind,context,payer,hexagonPrice,actor,voucher,"");
-    }
-
-    public HexOutcome expandPlot(Owner owner,UUID propertyId,HexCoord cell,long expectedRevision,UUID operationId,HexClaimRules.Kind kind,HexContext context,Owner payer,long hexagonPrice,UUID actor,String voucher,String roles) {
-        return expandPlot(owner,propertyId,cell,expectedRevision,operationId,kind,context,payer,hexagonPrice,actor,voucher,roles,Long.MAX_VALUE);
-    }
-
-    public HexOutcome expandPlot(Owner owner,UUID propertyId,HexCoord cell,long expectedRevision,UUID operationId,HexClaimRules.Kind kind,HexContext context,Owner payer,long hexagonPrice,UUID actor,String voucher,String roles,long maxCharge) {
-        require(maxCharge >= 0, INVALID_INPUT, "A confirmed price is required.");
-        Objects.requireNonNull(cell);Objects.requireNonNull(kind);Objects.requireNonNull(context);
+    public HexOutcome placeHex(HexChange change,HexClaimRules.Kind kind,HexContext context) {
+        Objects.requireNonNull(kind);Objects.requireNonNull(context);
+        var cell=change.cell();
         var outcome=store.transaction(tx->{
-            var found=tx.find("housing_slot",propertyId.toString());
-            if(found.isEmpty()||!ownerKey(found.get()).equals(owner.key()))return HexOutcome.rejected(HexClaimRules.Reason.NO_PLOT);
-            var r=found.get();
-            var previous=tx.find("operation",operationId.toString());
-            if(previous.isPresent()) {
-                require(previous.get().value("kind").equals("EXPAND")&&previous.get().value("detail").equals(expansionDetail(propertyId,cell)),CONFLICT,"Operation id reused");
-                var saved=location(r);return new HexOutcome(HexClaimRules.Result.of(HexClaimRules.Reason.EXPAND_ALLOWED),slot(r),saved.cells(),0,saved.worldId());
-            }
-            if(r.revision()!=expectedRevision||!r.value("state").equals("ACTIVE")||!r.value("expansion").isEmpty())return HexOutcome.rejected(HexClaimRules.Reason.CHANGED);
-            var location=location(r);
-            if(location.cells()==null)return HexOutcome.rejected(HexClaimRules.Reason.NO_LATTICE);
+            var found=changing(tx,change,"EXPAND",HexClaimRules.Reason.EXPAND_ALLOWED);
+            if(found.answer()!=null)return found.answer();
+            var r=found.row();var owner=change.owner();var location=location(r);
             if(!location.cells().lattice().equals(context.lattice()))return HexOutcome.rejected(HexClaimRules.Reason.CHANGED);
             var land=land(context,worldRows(tx,location.worldId(),null));
             if(owner.kind()==Owner.Kind.GUILD && !GuildService.enoughForEstate(tx,owner.id(),context.settings().guildEstateMembers())) return HexOutcome.rejected(HexClaimRules.Result.of(HexClaimRules.Reason.MEMBERS,context.settings().guildEstateMembers()));
             var verdict=HexClaimRules.expand(land,kind,location.cells().asSet(),cell,context.settings());
             if(!verdict.valid())return HexOutcome.rejected(verdict);
-            long price=hexagonPrice>=0?hexagonPrice:context.settings().expansionPrice(location.cells().size());
-            if(price>0&&voucher!=null&&payer!=null&&payer.kind()==Owner.Kind.PLAYER&&spendVoucherIn(tx,payer,voucher,"hexplot-expand-voucher:"+operationId)!=null)price=0;
-            if(price>maxCharge)return HexOutcome.rejected(HexClaimRules.Reason.PRICE_CHANGED);
-            if(price>0) {
-                require(payer!=null,INVALID_INPUT,"A paid expansion needs a payer");
-                if(context.settings().crownPriced()) {
-                    GuildCrownService.requireSpenderIn(tx,payer,actor);
-                    if(GuildCrownService.availableIn(tx,payer)<price)return HexOutcome.rejected(HexClaimRules.Result.of(payer.kind()==Owner.Kind.GUILD?HexClaimRules.Reason.GUILD_CROWNS:HexClaimRules.Reason.CROWNS,price));
-                    GuildCrownService.spendIn(tx,payer,actor,price,"hexplot-expand:"+operationId);
-                } else {
-                    if(economy.balanceIn(tx,payer).available()<price)return HexOutcome.rejected(HexClaimRules.Result.of(HexClaimRules.Reason.COINS,price));
-                    economy.spendIn(tx,payer,price,"hexplot-expand:"+operationId);
-                }
-            }
-            journal.prepareIn(tx,operationId,"EXPAND",owner,expansionDetail(propertyId,cell));
+            if(!hexes.takeIn(tx,owner,change.production(),"hex-place:"+change.operationId()))
+                return HexOutcome.rejected(change.production()?HexClaimRules.Reason.NO_PRODUCTION_HEX:HexClaimRules.Reason.NO_HOUSE_HEX);
+            journal.prepareIn(tx,change.operationId(),"EXPAND",owner,expansionDetail(change.propertyId(),cell));
             var next=location.withCells(location.cells().with(cell));
-            var data=changed(r,"expansion",operationId,"expansionCell",cell,"expansionRoles",roles,"paid",paidWith(r.value("paid"),cell,price));data.putAll(locationFields(next));
-            return new HexOutcome(verdict,slot(tx.save(r.namespace(),r.key(),r.revision(),data)),next.cells(),price,next.worldId());
+            var data=changed(r,"expansion",change.operationId(),"expansionCell",cell,"expansionRoles",change.roles());data.putAll(locationFields(next));
+            return new HexOutcome(verdict,slot(tx.save(r.namespace(),r.key(),r.revision(),data)),next.cells(),0,next.worldId());
         });
-        if(outcome.ok())((com.hexvane.eterniamod.persistence.BatchedStore)store).afterCommit(
-            () -> HexLandEvents.fire(outcome.world(),Set.of(cell),HexLandEvents.Cause.RESERVATION));
+        reserved(outcome,cell);
         return outcome;
     }
 
     /**
-     * Gives one cell of an ACTIVE hex plot back. Checks the revision and that no expansion is waiting, validates with
-     * {@link HexClaimRules#sell}, refunds the recorded price to the plot owner once per operation,
-     * saves the smaller set of cells and journals a completed SHRINK. The caller has already restored the cell's
-     * ground and packed what stood on it; it then updates the plot projection. Replaying the operation id returns the
-     * saved cells without paying twice. {@code charged} in the outcome is the refund.
+     * Changes the kind of one hexagon of a plot: one hexagon of the new kind leaves the owner's count and one of the old
+     * kind joins it. {@code change.production()} is the new kind. The kinds are saved by the native adapter from the
+     * pending record, exactly like a new hexagon's, so a stop in between never gives a kind away.
      */
-    public HexOutcome sellCell(Owner owner,UUID propertyId,HexCoord cell,long expectedRevision,UUID operationId,HexClaimRules.Kind kind,HexPlotSettings settings,Set<HexCoord> houseCells,Set<HexCoord> pathCells,Owner payee) {
-        Objects.requireNonNull(cell);Objects.requireNonNull(kind);Objects.requireNonNull(settings);
+    public HexOutcome swapHex(HexChange change) {
+        var cell=change.cell();
         var outcome=store.transaction(tx->{
-            var receipt=tx.find("operation",operationId.toString()).orElse(null);
-            if(receipt!=null && receipt.value("kind").equals("SELL_PLOT")) {
-                require(receipt.value("owner").equals(owner.key()) && receipt.value("detail").equals(expansionDetail(propertyId,cell)),CONFLICT,"Operation id reused");
-                return new HexOutcome(HexClaimRules.Result.of(HexClaimRules.Reason.SELL_ALLOWED),null,null,0,receipt.value("world"));
-            }
-            var found=tx.find("housing_slot",propertyId.toString());
-            if(found.isEmpty()||!ownerKey(found.get()).equals(owner.key()))return HexOutcome.rejected(HexClaimRules.Reason.NO_PLOT);
-            var r=found.get();
-            if(receipt!=null) {
-                require(receipt.value("kind").equals("SHRINK")&&receipt.value("detail").equals(expansionDetail(propertyId,cell)),CONFLICT,"Operation id reused");
-                var saved=location(r);return new HexOutcome(HexClaimRules.Result.of(HexClaimRules.Reason.SELL_ALLOWED),slot(r),saved.cells(),0,saved.worldId());
-            }
-            if(r.revision()!=expectedRevision||!r.value("state").equals("ACTIVE")||!r.value("expansion").isEmpty())return HexOutcome.rejected(HexClaimRules.Reason.CHANGED);
-            var location=location(r);
-            if(location.cells()==null)return HexOutcome.rejected(HexClaimRules.Reason.NO_LATTICE);
-            var verdict=HexClaimRules.sell(location.cells().asSet(),cell,kind,settings,houseCells,pathCells);
-            if(!verdict.valid())return HexOutcome.rejected(verdict);
-            // What this hexagon was bought for; free hexagons (and ones from before prices were kept) give nothing back.
-            long refund=paidFor(r.value("paid"),cell);
-            if(refund>0) {
-                require(payee!=null,INVALID_INPUT,"A paid sale needs a payee");
-                if(settings.crownPriced())GuildCrownService.refundIn(tx,owner,refund,"hexplot-sell:"+operationId);
-                else economy.creditIn(tx,payee,refund,"hexplot-sell:"+operationId);
-            }
-            if(location.cells().size()==1) {
-                var op=journal.prepareIn(tx,operationId,"SELL_PLOT",owner,expansionDetail(propertyId,cell));
-                var record=row(tx,"operation",op.id().toString());
-                save(tx,record,"world",location.worldId(),"property",propertyId.toString());
-                tx.delete(r.namespace(),r.key(),r.revision());
-                return new HexOutcome(verdict,null,null,refund,location.worldId());
-            }
-            var op=journal.prepareIn(tx,operationId,"SHRINK",owner,expansionDetail(propertyId,cell));
-            op=journal.advanceIn(tx,operationId,op.revision(),JournalService.State.WORLD_APPLIED);
-            journal.advanceIn(tx,operationId,op.revision(),JournalService.State.COMPLETED);
-            var next=location.withCells(location.cells().without(cell));
-            var data=changed(r,"paid",paidWith(r.value("paid"),cell,-1));data.putAll(locationFields(next));
-            return new HexOutcome(verdict,slot(tx.save(r.namespace(),r.key(),r.revision(),data)),next.cells(),refund,next.worldId());
+            var found=changing(tx,change,"HEX_SWAP",HexClaimRules.Reason.EXPAND_ALLOWED);
+            if(found.answer()!=null)return found.answer();
+            var r=found.row();var location=location(r);
+            if(!location.cells().contains(cell))return HexOutcome.rejected(HexClaimRules.Reason.NOT_OWNED);
+            if(change.production()&&houses(location.cells(),change.roles())<1)return HexOutcome.rejected(HexClaimRules.Reason.LAST_HOUSE_HEX);
+            if(!hexes.takeIn(tx,change.owner(),change.production(),"hex-swap:"+change.operationId()))
+                return HexOutcome.rejected(change.production()?HexClaimRules.Reason.NO_PRODUCTION_HEX:HexClaimRules.Reason.NO_HOUSE_HEX);
+            hexes.addIn(tx,change.owner(),!change.production(),1);
+            journal.prepareIn(tx,change.operationId(),"HEX_SWAP",change.owner(),expansionDetail(change.propertyId(),cell));
+            var saved=save(tx,r,"expansion",change.operationId(),"expansionCell",cell,"expansionRoles",change.roles());
+            return new HexOutcome(HexClaimRules.Result.of(HexClaimRules.Reason.EXPAND_ALLOWED),slot(saved),location.cells(),0,location.worldId());
         });
-        if(outcome.ok())HexLandEvents.fire(outcome.world(),Set.of(cell),HexLandEvents.Cause.UNCLAIM);
+        reserved(outcome,cell);
         return outcome;
     }
 
-    public record FinalSale(UUID property,UUID operation) {}
-
-    public List<FinalSale> pendingFinalSales(String world) {
-        return store.transaction(tx -> tx.scan("operation").stream()
-            .filter(r -> r.value("kind").equals("SELL_PLOT") && r.value("state").equals("PREPARED") && r.value("world").equals(world))
-            .map(r -> new FinalSale(UUID.fromString(r.value("property")),UUID.fromString(r.key()))).toList());
+    /**
+     * Takes one hexagon off a plot and back into the owner's count. Every plot keeps a house hexagon, and the house and
+     * garden paths must be off the hexagon ({@link HexClaimRules#pickUp}). The smaller plot and the count are saved
+     * together with a pending release: the native adapter then puts the ground back, updates the plot projection and
+     * calls {@link #completeRelease}. {@code change.production()} is the kind picked up and {@code change.roles()} the
+     * kinds of the hexagons that stay.
+     */
+    public HexOutcome pickUpHex(HexChange change,Set<HexCoord> houseCells,Set<HexCoord> pathCells) {
+        var cell=change.cell();
+        var outcome=store.transaction(tx->{
+            var found=changing(tx,change,"PICK_UP_HEX",HexClaimRules.Reason.PICK_UP_ALLOWED);
+            if(found.answer()!=null)return found.answer();
+            var r=found.row();var location=location(r);
+            var verdict=HexClaimRules.pickUp(location.cells().asSet(),cell,houseCells,pathCells);
+            if(!verdict.valid())return HexOutcome.rejected(verdict);
+            var next=location.withCells(location.cells().without(cell));
+            if(houses(next.cells(),change.roles())<1)return HexOutcome.rejected(HexClaimRules.Reason.LAST_HOUSE_HEX);
+            hexes.addIn(tx,change.owner(),change.production(),1);
+            journal.prepareIn(tx,change.operationId(),"PICK_UP_HEX",change.owner(),expansionDetail(change.propertyId(),cell));
+            var data=changed(r,"release",change.operationId(),"releaseCell",cell,"releaseRoles",change.roles());data.putAll(locationFields(next));
+            return new HexOutcome(verdict,slot(tx.save(r.namespace(),r.key(),r.revision(),data)),next.cells(),0,next.worldId());
+        });
+        reserved(outcome,cell);
+        return outcome;
     }
 
-    public void completeFinalSale(UUID operation) {
-        store.transaction(tx -> {
-            var r=row(tx,"operation",operation.toString());
-            require(r.value("kind").equals("SELL_PLOT"),CONFLICT,"Not a final plot sale");
-            if (!r.value("state").equals("COMPLETED")) {
-                var applied=journal.advanceIn(tx,operation,r.revision(),JournalService.State.WORLD_APPLIED);
-                journal.advanceIn(tx,operation,applied.revision(),JournalService.State.COMPLETED);
-            }
-            return null;
+    private record Changing(TransactionalStore.Row row,HexOutcome answer) {}
+
+    /** The plot's row when {@code change} may go ahead, else the answer: a saved replay or the reason it may not. */
+    private Changing changing(TransactionalStore.Transaction tx,HexChange change,String kind,HexClaimRules.Reason done) {
+        var found=tx.find("housing_slot",change.propertyId().toString());
+        if(found.isEmpty()||!ownerKey(found.get()).equals(change.owner().key()))return new Changing(null,HexOutcome.rejected(HexClaimRules.Reason.NO_PLOT));
+        var r=found.get();
+        if(change.owner().kind()==Owner.Kind.GUILD)GuildService.requireCapability(tx,change.actor(),change.owner().id(),RESIZE);
+        else require(change.owner().id().equals(change.actor()),FORBIDDEN,"This goes on your own plot.");
+        var previous=tx.find("operation",change.operationId().toString());
+        if(previous.isPresent()) {
+            require(previous.get().value("kind").equals(kind)&&previous.get().value("detail").equals(expansionDetail(change.propertyId(),change.cell())),CONFLICT,"Operation id reused");
+            var saved=location(r);return new Changing(r,new HexOutcome(HexClaimRules.Result.of(done),slot(r),saved.cells(),0,saved.worldId()));
+        }
+        if(r.revision()!=change.expectedRevision()||!r.value("state").equals("ACTIVE")||hexPending(r))return new Changing(r,HexOutcome.rejected(HexClaimRules.Reason.CHANGED));
+        if(location(r).cells()==null)return new Changing(r,HexOutcome.rejected(HexClaimRules.Reason.NO_LATTICE));
+        return new Changing(r,null);
+    }
+    private void reserved(HexOutcome outcome,HexCoord cell) {
+        if(outcome.ok())((com.hexvane.eterniamod.persistence.BatchedStore)store).afterCommit(
+            () -> HexLandEvents.fire(outcome.world(),Set.of(cell),HexLandEvents.Cause.RESERVATION));
+    }
+    /** A placed, swapped or picked up hexagon the world has not shown yet. */
+    private static boolean hexPending(TransactionalStore.Row r){return !r.value("expansion").isEmpty()||!r.value("release").isEmpty();}
+    private static int houses(PlotCells cells,String roles) {
+        return com.hexvane.eterniamod.production.PlotRoles.resolve(cells,roles,Set.of(),Map.of(),Integer.MAX_VALUE).count(com.hexvane.eterniamod.production.PlotRoles.Role.HOUSE);
+    }
+
+    /** A picked up hexagon whose ground the world has not put back yet (see {@link #completeRelease}). */
+    public record PendingRelease(Owner owner,UUID propertyId,UUID operationId,HexCoord cell,ClaimLocation location,String roles) {}
+
+    public List<PendingRelease> pendingReleases(String world) {
+        return store.transaction(tx->tx.scan("housing_slot").stream().filter(r->!r.value("release").isEmpty()&&r.value("world").equals(world))
+            .map(HousingService::pendingRelease).toList());
+    }
+    public Optional<PendingRelease> pendingRelease(String world,UUID property) {
+        return store.transaction(tx->tx.find("housing_slot",property.toString())
+            .filter(r->!r.value("release").isEmpty()&&r.value("world").equals(world)).map(HousingService::pendingRelease));
+    }
+    private static PendingRelease pendingRelease(TransactionalStore.Row r) {
+        return new PendingRelease(Owner.parse(ownerKey(r)),UUID.fromString(r.value("property")),UUID.fromString(r.value("release")),HexCoord.parse(r.value("releaseCell")),location(r),r.value("releaseRoles"));
+    }
+    /** The world put a picked up hexagon's ground back and saved the smaller plot. Idempotent. */
+    public Slot completeRelease(UUID propertyId,UUID operationId) {
+        return store.transaction(tx->{
+            var r=row(tx,"housing_slot",propertyId.toString());var op=row(tx,"operation",operationId.toString());
+            require(op.value("kind").equals("PICK_UP_HEX")&&op.value("owner").equals(ownerKey(r)),CONFLICT,"Not a hexagon of this property");
+            if(op.value("state").equals("COMPLETED"))return slot(r);
+            require(r.value("release").equals(operationId.toString()),CONFLICT,"Housing operation changed");
+            var applied=journal.advanceIn(tx,operationId,op.revision(),JournalService.State.WORLD_APPLIED);
+            journal.advanceIn(tx,operationId,applied.revision(),JournalService.State.COMPLETED);
+            return slot(save(tx,r,"release","","releaseCell","","releaseRoles",""));
         });
     }
 
-    /** The native adapter applied a paid expansion to the world projection. Idempotent. */
+    /** The native adapter applied a new or swapped hexagon to the world projection. Idempotent. */
     public Slot completeExpansion(UUID propertyId,UUID operationId) {
         return store.transaction(tx->{
             var r=row(tx,"housing_slot",propertyId.toString());var op=row(tx,"operation",operationId.toString());
-            require(op.value("kind").equals("EXPAND")&&op.value("owner").equals(ownerKey(r)),CONFLICT,"Not an expansion of this property");
+            require(Set.of("EXPAND","HEX_SWAP").contains(op.value("kind"))&&op.value("owner").equals(ownerKey(r)),CONFLICT,"Not an expansion of this property");
             if(op.value("state").equals("COMPLETED"))return slot(r);
             require(r.value("expansion").equals(operationId.toString()),CONFLICT,"Housing operation changed");
             var applied=journal.advanceIn(tx,operationId,op.revision(),JournalService.State.WORLD_APPLIED);
@@ -701,7 +670,7 @@ public final class HousingService extends DomainSupport {
         });
     }
 
-    /** Paid expansions not yet applied to the world, for recovery on world load. */
+    /** New and swapped hexagons not yet applied to the world, for recovery on world load. */
     public List<PendingExpansion> pendingExpansions(String world) {
         return store.transaction(tx->tx.scan("housing_slot").stream().filter(r->!r.value("expansion").isEmpty()&&r.value("world").equals(world))
             .map(HousingService::pendingExpansion).toList());
@@ -716,31 +685,6 @@ public final class HousingService extends DomainSupport {
     }
 
     private static String expansionDetail(UUID propertyId,HexCoord cell){return propertyId+" "+cell;}
-    /** Saved prices of bought hexagons, {@code q:r=crowns} joined by semicolons; a negative price removes the hexagon. */
-    static String paidWith(String saved,HexCoord cell,long price){
-        var map=new TreeMap<String,String>();
-        for(String part:saved==null?new String[0]:saved.split(";")){int eq=part.indexOf('=');if(eq>0)map.put(part.substring(0,eq),part.substring(eq+1));}
-        if(price>0)map.put(cell.toString(),Long.toString(price));else map.remove(cell.toString());
-        var out=new StringBuilder();for(var e:map.entrySet()){if(!out.isEmpty())out.append(';');out.append(e.getKey()).append('=').append(e.getValue());}
-        return out.toString();
-    }
-    /** Move each recorded purchase price with the hexagon that earned the refund. */
-    static String movedPaid(TransactionalStore.Row row,ClaimLocation destination) {
-        String saved = row.value("paid");
-        if (row.value("cells").isEmpty() || destination.cells() == null) return saved;
-        var source = PlotCells.parse(row.value("lattice"), row.value("cells"));
-        var mapping = source.destinationsIn(destination.cells());
-        var result = new StringJoiner(";");
-        for (var cell : source.cells()) {
-            long price = paidFor(saved, cell);
-            if (price > 0) result.add(mapping.get(cell) + "=" + price);
-        }
-        return result.toString();
-    }
-    static long paidFor(String saved,HexCoord cell){
-        for(String part:saved==null?new String[0]:saved.split(";")){int eq=part.indexOf('=');if(eq>0&&part.substring(0,eq).equals(cell.toString()))return Long.parseLong(part.substring(eq+1));}
-        return 0;
-    }
     /** Unpacked rows in a world, optionally without one owner. */
     private static List<TransactionalStore.Row> worldRows(TransactionalStore.Transaction tx,String world,Owner except) {
         return tx.scan("housing_slot").stream().filter(r->!r.value("state").equals("PACKED")&&r.value("world").equals(world)&&(except==null||!r.key().equals(except.key()))).toList();
@@ -752,7 +696,7 @@ public final class HousingService extends DomainSupport {
             var location=location(r);UUID property=UUID.fromString(r.value("property"));
             Collection<HexCoord> cells=location.cells()!=null&&location.cells().lattice().equals(context.lattice())?location.cells().asSet():context.lattice().cellsTouching(location.box());
             if(r.value("state").equals("ACTIVE"))for(var c:cells)owners.put(c,property);else reserved.addAll(cells);
-            if(!r.value("expansionCell").isEmpty())reserved.add(HexCoord.parse(r.value("expansionCell")));
+            for(String held:List.of("expansionCell","releaseCell"))if(!r.value(held).isEmpty())reserved.add(HexCoord.parse(r.value(held)));
         }
         return new HexClaimRules.Land(context.lattice(),context.street(),owners,context.blocked(),reserved);
     }

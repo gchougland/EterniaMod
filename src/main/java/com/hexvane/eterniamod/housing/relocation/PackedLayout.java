@@ -46,7 +46,7 @@ final class PackedLayout {
             var next = offsets.get(cell);
             if (next == null) continue;
             if (move != null && !move.equals(next)) throw new IllegalStateException(
-                "This layout would split a building or decoration. Keep its hexagons in their original arrangement.");
+                "This layout would split a building or decoration. Keep its hexes in their original arrangement.");
             move = next;
         }
         if (move == null) throw new IllegalStateException("A packed object lies outside the source plot");
@@ -65,7 +65,7 @@ final class PackedLayout {
                 var move = at(worldX, worldZ);
                 int filler = block.getInt32("filler", new BsonInt32(0)).getValue();
                 if (filler != FillerBlockUtil.NO_FILLER && !move.equals(at(worldX - FillerBlockUtil.unpackX(filler),
-                    worldZ - FillerBlockUtil.unpackZ(filler)))) throw new IllegalStateException("This layout would split a block across two hexagons.");
+                    worldZ - FillerBlockUtil.unpackZ(filler)))) throw new IllegalStateException("This layout would split a block across two hexes.");
                 block.put("x", new BsonInt32(Math.addExact(x, localX + move.dx())));
                 block.put("z", new BsonInt32(Math.addExact(z, localZ + move.dz())));
             }

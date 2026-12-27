@@ -1,0 +1,24 @@
+$T = "Theme/Citadel.ui";
+// Which kind of hex to buy.
+Group #HPick { Anchor: (Height: 76, Bottom: 14); LayoutMode: Left;
+  Group { FlexWeight: 1; Anchor: (Height: 76, Right: 10);
+    Button #HPick0 { Anchor: (Full: 0); Style: $T.@DeskTileStyle; Padding: (Full: 12); LayoutMode: Left;
+      Group #HPickPic0 { Anchor: (Width: 46, Height: 50, Right: 14); HitTestVisible: false; }
+      Group { FlexWeight: 1; LayoutMode: Top; HitTestVisible: false;
+        Label #HPickName0 { Anchor: (Height: 28); Text: ""; HitTestVisible: false; Style: (FontSize: 16, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); }
+        Label #HPickSub0 { Anchor: (Height: 22); Text: ""; HitTestVisible: false; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); }
+      }
+    }
+    Group #HPickOn0 { Anchor: (Full: 0); HitTestVisible: false; OutlineSize: 2; OutlineColor: #d8b66b; Visible: false; }
+  }
+  Group { FlexWeight: 1; Anchor: (Height: 76);
+    Button #HPick1 { Anchor: (Full: 0); Style: $T.@DeskTileStyle; Padding: (Full: 12); LayoutMode: Left;
+      Group #HPickPic1 { Anchor: (Width: 46, Height: 50, Right: 14); HitTestVisible: false; }
+      Group { FlexWeight: 1; LayoutMode: Top; HitTestVisible: false;
+        Label #HPickName1 { Anchor: (Height: 28); Text: ""; HitTestVisible: false; Style: (FontSize: 16, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); }
+        Label #HPickSub1 { Anchor: (Height: 22); Text: ""; HitTestVisible: false; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); }
+      }
+    }
+    Group #HPickOn1 { Anchor: (Full: 0); HitTestVisible: false; OutlineSize: 2; OutlineColor: #d8b66b; Visible: false; }
+  }
+}

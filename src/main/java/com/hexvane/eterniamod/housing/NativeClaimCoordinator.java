@@ -55,7 +55,7 @@ public final class NativeClaimCoordinator {
         return HousingRules.claim(new HousingRules.Candidate(rect,scope,scope==HousingRules.Scope.PUBLIC?null:guild,paid,members),anchors,infra.roads(),infra.portals(),com.hexvane.eterniamod.pathtool.SplineRoadTool.roadNetwork(world.getName(),infra),plugin.getRuntimeConfig().local());
     }
     public synchronized UUID claim(World world,UUID actor,PlotRect rect,int groundY,HousingRules.Scope scope,boolean paid,UUID operation) {
-        if(hexWorld(world)) throw new IllegalStateException("Open the Claim Map to claim a hexagon plot.");
+        if(hexWorld(world)) throw new IllegalStateException("Open Home to claim a plot.");
         var eligibility=ClaimEligibility.load(plugin.getServices(),actor,scope,paid);var result=validate(world,rect,eligibility);
         if(!result.valid())throw new IllegalStateException(result.message());
         var services=plugin.getServices();UUID guild=eligibility.guild();
@@ -83,7 +83,7 @@ public final class NativeClaimCoordinator {
     /** Serializes rectangle submissions without making the world wait for account storage or the plot file. */
     public CompletableFuture<UUID> submitRectangle(World world, UUID actor, PlotRect rect, int groundY,
             HousingRules.Scope scope, boolean paid, UUID operation) {
-        if (hexWorld(world)) return CompletableFuture.failedFuture(new IllegalStateException("Open the Claim Map to claim a hexagon plot."));
+        if (hexWorld(world)) return CompletableFuture.failedFuture(new IllegalStateException("Open Home to claim a plot."));
         try {
             return CompletableFuture.supplyAsync(() -> {
                 var services = plugin.getServices();
@@ -143,7 +143,7 @@ public final class NativeClaimCoordinator {
     }
 
     private void requireRectangle(World world, PlotRect rect, ClaimEligibility account) {
-        if (hexWorld(world)) throw new IllegalStateException("Open the Claim Map to claim a hexagon plot.");
+        if (hexWorld(world)) throw new IllegalStateException("Open Home to claim a plot.");
         var result=validate(world,rect,account);
         if (!result.valid()) throw new IllegalStateException(result.message());
     }
@@ -154,7 +154,7 @@ public final class NativeClaimCoordinator {
         new WorkerPools.Key<>("NativeClaimCoordinator", () -> java.util.concurrent.Executors.newSingleThreadExecutor(
         Thread.ofPlatform().daemon(true).name("eternia-claim-recovery").factory()));
 
-    private record DurableClaims(List<HousingService.Property> properties,List<HousingService.PendingExpansion> expansions,List<HousingService.FinalSale> sales) {}
+    private record DurableClaims(List<HousingService.Property> properties,List<HousingService.PendingExpansion> expansions) {}
     private record RecoveredExpansion(HousingService.PendingExpansion pending, CompletableFuture<Void> saved) {}
     private record ClaimFixes(Set<UUID> guilds,List<UUID[]> claims,List<RecoveredExpansion> expansions) {}
 
@@ -165,10 +165,11 @@ public final class NativeClaimCoordinator {
      */
     public CompletableFuture<Void> recoverClaims(World world) {
         var services=plugin.getServices();String name=world.getName();
-        return CompletableFuture.supplyAsync(()->services.batch(()->new DurableClaims(services.housing().properties(),services.housing().pendingExpansions(name),services.housing().pendingFinalSales(name))),RECOVERY.get())
+        return CompletableFuture.supplyAsync(()->services.batch(()->new DurableClaims(services.housing().properties(),services.housing().pendingExpansions(name))),RECOVERY.get())
             .thenApplyAsync(durable->inspectClaims(world,durable),world)
             .thenAcceptAsync(this::saveClaimFixes,RECOVERY.get())
-            .thenRunAsync(()->endStoppedSetDowns(world),RECOVERY.get());
+            .thenRunAsync(()->endStoppedSetDowns(world),RECOVERY.get())
+            .thenRunAsync(()->finishReleases(world),RECOVERY.get());
     }
 
     /**
@@ -212,7 +213,6 @@ public final class NativeClaimCoordinator {
     private ClaimFixes inspectClaims(World world,DurableClaims durable) {
         if(!world.isAlive())return new ClaimFixes(Set.of(),List.of(),List.of());
         var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
-        if(!durable.sales().isEmpty())finishFinalSales(manager,durable.sales());
         var guilds=new HashSet<UUID>();var claims=new ArrayList<UUID[]>();
         for(var entry:durable.properties()) {
             var slot=entry.slot();var location=entry.location();
@@ -243,15 +243,37 @@ public final class NativeClaimCoordinator {
             saveExpandedPlot(world,pending.propertyId(),pending.owner(),cells,pending.cell(),pending.roles(),null),world);
     }
 
-    /** The receipt remains pending across shutdown until the world file no longer contains the plot. */
-    private void finishFinalSales(HubPlotManager manager,List<HousingService.FinalSale> sales) {
-        for(var sale:sales)manager.removePlot(sale.property());
-        manager.saveAsync().thenRunAsync(()->{
-            for(var sale:sales)plugin.getServices().housing().completeFinalSale(sale.operation());
-        },RECOVERY.get()).exceptionally(failure->{
-            plugin.getLogger().atWarning().withCause(failure).log("Could not finish saving sold plots");
-            return null;
-        });
+    /** Recovery worker. Hexagons that were picked up when the server stopped get their ground back now. */
+    private void finishReleases(World world) {
+        for(var pending:plugin.getServices().housing().pendingReleases(world.getName())) {
+            try{finishRelease(world,pending);}
+            catch(Exception failure){plugin.getLogger().atWarning().withCause(failure).log("Picked up hexagon %s of plot %s is still waiting",pending.cell(),pending.propertyId());}
+        }
+    }
+
+    /** Storage worker. The world's part of a picked up hexagon: its ground, the smaller plot, then the acknowledgement. */
+    private void finishRelease(World world,HousingService.PendingRelease pending) throws java.io.IOException {
+        var cells=pending.location().cells();
+        NativeRelocationCoordinator.restoreReleased(plugin,world,pending.propertyId(),cells,pending.cell());
+        onWorld(world,()->{
+            var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);var plot=manager.getPlot(pending.propertyId());
+            if(plot==null||!pending.owner().equals(HousingAccess.owner(plot)))throw new IllegalStateException("The plot is awaiting recovery");
+            if(!cells.equals(plot.getCells())){plot.setFootprint(plot.getFootprint().withCells(cells));manager.updatePlot(plot);}
+            return CompletableFuture.allOf(saveRoles(pending.propertyId(),pending.roles()),manager.saveAsync());
+        }).thenCompose(saved->saved).join();
+        plugin.getServices().housing().completeRelease(pending.propertyId(),pending.operationId());
+    }
+
+    /** Storage worker. Finishes a hexagon change of this plot that stopped partway. */
+    public void settleHexChange(World world,UUID plotId) throws java.io.IOException {
+        var housing=plugin.getServices().housing();
+        var placed=housing.pendingExpansion(world.getName(),plotId).orElse(null);
+        if(placed!=null) {
+            onWorld(world,()->recoverExpansion(world,placed)).thenCompose(saved->saved).join();
+            housing.completeExpansion(plotId,placed.operationId());
+        }
+        var released=housing.pendingRelease(world.getName(),plotId).orElse(null);
+        if(released!=null)finishRelease(world,released);
     }
 
     /** Recovery worker. Saves what the world check found; each fix is idempotent and on its own, so one failure does
@@ -382,39 +404,50 @@ public final class NativeClaimCoordinator {
     }
 
     /**
-     * Adds {@code cell} to the plot {@code plotId} (the player's own plot, or their guild estate when their guild role
-     * may resize it), charging the price from {@code HexPlots.json} to the player. Validates again at commit; completes
-     * on the world thread with a friendly message. Safe to call from any thread.
+     * Puts one hexagon the player has in hand on the plot {@code plot}: their own, or their guild's when their guild role
+     * may resize it. Validates again at commit; completes on the world thread with a friendly message. Any thread.
      */
-    public CompletableFuture<HexCommitResult> expandPlot(PlayerRef player,World world,String plotId,HexCoord cell) {
-        return expandPlot(player, world, plotId, cell, Long.MAX_VALUE);
-    }
-
-    public CompletableFuture<HexCommitResult> expandPlot(PlayerRef player,World world,String plotId,HexCoord cell,long maxCharge) {
-        return expandPlot(player, world, plotId, cell, maxCharge, null);
-    }
-
-    public CompletableFuture<HexCommitResult> expandPlot(PlayerRef player,World world,String plotId,HexCoord cell,long maxCharge,PlotRoles.Role requestedRole) {
-        Objects.requireNonNull(player);Objects.requireNonNull(world);Objects.requireNonNull(plotId);Objects.requireNonNull(cell);
-        UUID operation=UUID.randomUUID();UUID plot=parse(plotId);
+    public CompletableFuture<HexCommitResult> placeHex(PlayerRef player,World world,UUID plot,HexCoord cell,boolean production) {
+        Objects.requireNonNull(player);Objects.requireNonNull(plot);Objects.requireNonNull(cell);
         var lattice=plugin.getInfrastructure().world(world.getName()).flatMap(HousingInfrastructure.WorldPlan::hexLattice).orElse(null);
-        if (plot == null || lattice == null) return onWorld(world, () -> {
-            var done = HexCommitResult.refused(HexClaimRules.Result.of(plot == null ? HexClaimRules.Reason.NO_PLOT : HexClaimRules.Reason.NO_LATTICE));
-            tell(player, done);
-            return done;
-        });
-        var request = new com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.Request(world.getName(), lattice, Set.of(cell), () -> null, plot);
-        UUID actor = player.getUuid();
-        return terraformer.expand(world, request,
-            () -> HexLand.view(plugin, world).map(v -> v.reservedCells().contains(cell) && v.plotAt(cell) == null
-                && !v.isStreet(cell) && !v.blockedCells().contains(cell) && v.plots().containsKey(plot)).orElse(false),
-            shape -> expandOnWorker(world, actor, plot, cell, operation, maxCharge, requestedRole, shape))
-            .thenApplyAsync(done -> { tell(player, done); return done; }, world)
-            .exceptionallyAsync(error->{
-                plugin.getLogger().atWarning().withCause(error).log("Hex expansion did not finish");
-                var done=HexCommitResult.failed(HexPlotText.plots("expand.retry","Your plot could not grow just now. Type /e myplots to check it, then try again."),plotId);
-                tell(player,done);return done;
-            },world);
+        if(lattice==null)return told(player,world,CompletableFuture.completedFuture(refusedExpansion(HexClaimRules.Reason.NO_LATTICE)),plot,cell);
+        UUID operation=UUID.randomUUID(),actor=player.getUuid();
+        var request=new PlotTerraformer.Request(world.getName(),lattice,Set.of(cell),()->null,plot);
+        return told(player,world,terraformer.expand(world,request,
+            ()->HexLand.view(plugin,world).map(v->v.reservedCells().contains(cell)&&v.plotAt(cell)==null
+                &&!v.isStreet(cell)&&!v.blockedCells().contains(cell)&&v.plots().containsKey(plot)).orElse(false),
+            shape->placeOnWorker(world,actor,plot,cell,operation,production,shape)),plot,cell);
+    }
+
+    /**
+     * Takes {@code cell} off the plot and back into its owner's hexagons: packs what stands on it into the collection,
+     * then puts its ground back. Completes on the world thread with a friendly message. Any thread.
+     */
+    public CompletableFuture<HexCommitResult> pickUpHex(PlayerRef player,World world,UUID plot,HexCoord cell) {
+        return told(player,world,changeHex(world,player.getUuid(),plot,cell,true),plot,cell);
+    }
+
+    /** Changes {@code cell} to the other kind with one of the owner's hexagons in hand; the old one joins them. Any thread. */
+    public CompletableFuture<HexCommitResult> swapHex(PlayerRef player,World world,UUID plot,HexCoord cell) {
+        return told(player,world,changeHex(world,player.getUuid(),plot,cell,false),plot,cell);
+    }
+
+    /** The change behind {@link #pickUpHex} ({@code up}) and {@link #swapHex}, without telling anyone. Any thread. */
+    public CompletableFuture<HexCommitResult> changeHex(World world,UUID actor,UUID plot,HexCoord cell,boolean up) {
+        UUID operation=UUID.randomUUID();
+        return PropWork.submit(actor,plot,()->changeOnWorker(world,actor,plot,cell,operation,up));
+    }
+
+    private CompletableFuture<HexCommitResult> told(PlayerRef player,World world,CompletableFuture<HexCommitResult> work,UUID plot,HexCoord cell) {
+        return work.exceptionally(error->{
+            var cause=error;while(cause instanceof CompletionException&&cause.getCause()!=null)cause=cause.getCause();
+            if(cause instanceof DomainException||cause instanceof IllegalStateException) {
+                String plain=PlayerReasons.plain(cause.getMessage());
+                if(!PlayerReasons.GENERAL.equals(plain))return new HexCommitResult(false,plain,plot.toString(),com.hypixel.hytale.server.core.Message.raw(plain),HexClaimRules.Result.of(HexClaimRules.Reason.CHANGED));
+            }
+            plugin.getLogger().atWarning().withCause(cause).log("Changing hexagon %s of plot %s did not finish",cell,plot);
+            return HexCommitResult.failed(HexPlotText.plots("hex.retry","That did not finish. Open Home in your Journal to see your plot, then try again."),plot.toString());
+        }).thenApplyAsync(done->{tell(player,done);return done;},world);
     }
 
     /**
@@ -472,7 +505,7 @@ public final class NativeClaimCoordinator {
 
     private static HexCommitResult unfinishedClaim(UUID property) {
         return HexCommitResult.failed(HexPlotText.plots("claim.failed",
-            "Your claim could not finish. Type /e myplots to check it before you try again."), property == null ? null : property.toString());
+            "Your claim could not finish. Open Home in your Journal to check it before you try again."), property == null ? null : property.toString());
     }
 
     private CompletableFuture<Void> saveClaimProjection(World world, UUID actor, HousingService.HexOutcome out, int groundY, Integer level) {
@@ -492,23 +525,20 @@ public final class NativeClaimCoordinator {
     private HexCommitResult claimSuccess(HousingService.HexOutcome out) {
         String shape=shapeName(out.cells());
         var line=out.charged()>0
-            ?HexPlotText.plots("claim.paid","Your {shape} is ready! {coins} paid. Next, place your free house: stand on your plot, press J, open Home, then Houses, and press Place.","shape",shape,"coins",HexPlotSettings.current().priceText(out.charged()))
-            :HexPlotText.plots("claim.done","Your {shape} is ready! Next, place your free house: stand on your plot, press J, open Home, then Houses, and press Place.","shape",shape);
+            ?HexPlotText.plots("claim.paid","Your {shape} is ready! {coins} paid. Next, press Choose a house in Home and place one.","shape",shape,"coins",HexPlotSettings.current().priceText(out.charged()))
+            :HexPlotText.plots("claim.done","Your {shape} is ready! Next, press Choose a house in Home and place your free one.","shape",shape);
         return HexCommitResult.success(line,out.slot().propertyId().toString(),out.result());
     }
 
     /** The terraform worker owns the job until the footprint is saved and the journal acknowledges it.
      * No database transaction spans a world callback. */
-    private HexCommitResult expandOnWorker(World world, UUID actor, UUID plotId, HexCoord cell, UUID operation, long maxCharge, PlotRoles.Role requestedRole,
-            java.util.function.Supplier<com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.Outcome> shape) {
-        if (world.isInThread()) throw new IllegalStateException("Expansion storage requires a worker");
+    private HexCommitResult placeOnWorker(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation,boolean production,
+            Supplier<PlotTerraformer.Outcome> shape) {
+        if (world.isInThread()) throw new IllegalStateException("Placing a hexagon needs a storage worker");
         var services = plugin.getServices();
         var housing = services.housing();
-        var pending = housing.pendingExpansion(world.getName(), plotId).orElse(null);
-        if (pending != null) {
-            onWorld(world, () -> recoverExpansion(world,pending)).thenCompose(saved -> saved).join();
-            housing.completeExpansion(plotId, pending.operationId());
-        }
+        try { settleHexChange(world, plotId); }
+        catch (java.io.IOException unreadable) { throw new java.io.UncheckedIOException(unreadable); }
         var property = housing.property(plotId).orElse(null);
         if (property == null) return refusedExpansion(HexClaimRules.Reason.NO_PLOT);
         if (property.slot().state() != HousingService.State.ACTIVE) return refusedExpansion(HexClaimRules.Reason.RECOVERY);
@@ -520,98 +550,197 @@ public final class NativeClaimCoordinator {
             onWorld(world, () -> loadSections(world, lattice.bounds(cell),
                 HousingBiomes.SAMPLE_Y, HousingBiomes.SAMPLE_Y + 1)).thenCompose(loading -> loading).join();
         }
-        var charge = onWorld(world, () -> prepareExpansion(world, actor, property, cell, operation, maxCharge, requestedRole)).join();
-        var payment = services.batch(charge);
-        if (!payment.result().ok()) return payment.result();
+        var commit = onWorld(world, () -> preparePlacing(world, actor, property, cell, operation, production)).join();
+        var placed = services.batch(commit);
+        if (!placed.result().ok()) return placed.result();
         var terrain = shape.get();
-        onWorld(world, () -> saveExpandedPlot(world, plotId, property.slot().owner(), payment.cells(), cell, payment.roles(), terrain)).thenCompose(saved -> saved).join();
+        onWorld(world, () -> saveExpandedPlot(world, plotId, property.slot().owner(), placed.cells(), cell, placed.roles(), terrain)).thenCompose(saved -> saved).join();
         housing.completeExpansion(plotId, operation);
-        return payment.result();
+        return placed.result();
     }
 
-    private record ExpansionPayment(HexCommitResult result, PlotCells cells, String roles) {
-        ExpansionPayment(HexCommitResult refusal, PlotCells cells) { this(refusal, cells, ""); }
+    private record Placed(HexCommitResult result, PlotCells cells, String roles) {
+        Placed(HexCommitResult refusal) { this(refusal, null, ""); }
     }
 
     private static HexCommitResult refusedExpansion(HexClaimRules.Reason reason) {
         return HexCommitResult.refused(HexClaimRules.Result.of(reason));
     }
 
-    /** World thread. Capture role, location and rules. The returned function accesses only storage and these values. */
-    private java.util.function.Supplier<ExpansionPayment> prepareExpansion(World world, UUID actor, HousingService.Property property,
-            HexCoord cell, UUID operation, long maxCharge, PlotRoles.Role requestedRole) {
+    /** Why a plot's kinds do not allow a change, as a player reads it. */
+    private static HexCommitResult refusedKind(String reason, UUID plotId) {
+        return HexCommitResult.failed(HexPlotText.plots("hex." + reason, switch (reason) {
+            case "roleProductionFull" -> "This plot already has all the production hexes it can hold.";
+            case "roleHouseFull" -> "This plot already has all the house hexes it can hold.";
+            case "roleHouseTouch" -> "A house hex has to touch one of your house hexes.";
+            case "roleLastHouse" -> "Every plot keeps one house hex.";
+            case "swapHouseTouch", "houseApart" -> "Your house hexes have to stay joined together.";
+            default -> "This hex is not part of your plot.";
+        }), plotId.toString());
+    }
+
+    private static HexCommitResult guildRefused(UUID plotId) {
+        return HexCommitResult.failed(HexPlotText.plots("hex.guildRole", "Your guild role cannot change the guild's hexes."), plotId.toString());
+    }
+
+    /** World thread. The plot as the world shows it, when it still matches its record and {@code actor} may be asking. */
+    private HubPlotRecord matchingPlot(World world, UUID actor, HousingService.Property property) {
+        var owner = property.slot().owner();
+        var plot = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin).getPlot(property.slot().propertyId());
+        return plot == null || !plot.isHex() || !owner.equals(HousingAccess.owner(plot)) || property.location() == null
+            || !world.getName().equals(property.location().worldId()) || !plot.getCells().equals(property.location().cells())
+            || owner.kind() == Owner.Kind.PLAYER && !actor.equals(owner.id()) ? null : plot;
+    }
+
+    /** World thread. Capture kinds, location and rules. The returned function accesses only storage and these values. */
+    private Supplier<Placed> preparePlacing(World world, UUID actor, HousingService.Property property,
+            HexCoord cell, UUID operation, boolean production) {
         var slot = property.slot();
         UUID plotId = slot.propertyId();
-        var plot = EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(plotId);
         Owner owner = slot.owner();
-        if (plot == null || !plot.isHex() || !owner.equals(HousingAccess.owner(plot)) || property.location() == null
-                || !world.getName().equals(property.location().worldId()) || !plot.getCells().equals(property.location().cells()))
-            return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.CHANGED), null);
-        boolean guildPlot = owner.kind() == Owner.Kind.GUILD;
-        if (!guildPlot && !actor.equals(owner.id()))
-            return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.OUTSIDE), null);
+        var plot = matchingPlot(world, actor, property);
+        if (plot == null) return () -> new Placed(refusedExpansion(HexClaimRules.Reason.CHANGED));
         var context = HexLand.context(plugin, world).orElse(null);
-        if (context == null) return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.NO_LATTICE), null);
+        if (context == null) return () -> new Placed(refusedExpansion(HexClaimRules.Reason.NO_LATTICE));
         if (plugin.getClaimClosures().isClosed(world.getName()))
-            return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.CLAIMS_CLOSED), null);
+            return () -> new Placed(refusedExpansion(HexClaimRules.Reason.CLAIMS_CLOSED));
         var biome = HousingBiomes.refusal(world, context.lattice(), Set.of(cell));
-        if (biome != null) return () -> new ExpansionPayment(refusedExpansion(biome), null);
+        if (biome != null) return () -> new Placed(refusedExpansion(biome));
         if (!com.hexvane.eterniamod.pathtool.SplineRoadTool.pendingRects(world.getName()).isEmpty())
-            return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.ROAD_WORK), null);
+            return () -> new Placed(refusedExpansion(HexClaimRules.Reason.ROAD_WORK));
         var before = com.hexvane.eterniamod.production.HexRoles.of(plugin, plot);
         if (before == null || before.cells().contains(cell))
-            return () -> new ExpansionPayment(refusedExpansion(HexClaimRules.Reason.CHANGED), null);
-        int maxHouse = com.hexvane.eterniamod.production.HexRoles.maxHouse(plot);
-        var chosen = requestedRole == null ? before.suggested(cell, maxHouse) : requestedRole;
-        String role = before.canAddAs(cell, chosen, maxHouse);
-        if (role != null) {
-            var failure = HexCommitResult.failed(HexPlotText.plots("expand."+role,switch(role){
-                case "roleProductionFull" -> "Your plot already has all its production hexagons.";
-                case "roleHouseFull" -> "Your plot already has all its house hexagons.";
-                case "roleHouseTouch" -> "A house hexagon has to touch one of your house hexagons.";
-                default -> "Add your free production hexagon first.";}),plotId.toString());
-            return () -> new ExpansionPayment(failure, null);
-        }
+            return () -> new Placed(refusedExpansion(HexClaimRules.Reason.CHANGED));
+        var chosen = production ? PlotRoles.Role.PRODUCTION : PlotRoles.Role.HOUSE;
+        String refused = before.canAddAs(cell, chosen, com.hexvane.eterniamod.production.HexRoles.maxHouse(plot));
+        if (refused != null) return () -> new Placed(refusedKind(refused, plotId));
         try {
             var band=NativeRelocationCoordinator.bounds(plot);
             NativeSnapshotStore.Bounds.forCells(plot.getCells().with(cell),band.minY(),band.maxY());
         } catch (IllegalArgumentException oversized) {
-            return () -> new ExpansionPayment(HexCommitResult.failed(HexPlotText.plots("expand.tooLarge",
-                "Your plot would be too large to save here."),plotId.toString()),null);
+            return () -> new Placed(HexCommitResult.failed(HexPlotText.plots("expand.tooLarge",
+                "Your plot would be too large to save here."),plotId.toString()));
         }
-        boolean production = chosen == PlotRoles.Role.PRODUCTION;
-        int have = before.count(chosen);
         String roles = before.withAddedCell(cell, chosen).text();
+        boolean guildPlot = owner.kind() == Owner.Kind.GUILD;
         var kind = guildPlot ? HexClaimRules.Kind.GUILD_ESTATE : plot.getAttachedGuildUuid() == null ? HexClaimRules.Kind.PUBLIC : HexClaimRules.Kind.GUILD_MEMBER;
-        var rules = PlotRules.current();
         var services = plugin.getServices();
         return () -> {
-            boolean bonus = !guildPlot && services.ownership().owns(owner, rules.productionBonus());
-            long price = rules.hexagonPrice(guildPlot, production, have, bonus);
-            if (guildPlot && !services.guilds().can(actor, owner.id(), price > 0 ? GuildCrownService.SPEND : "housing.resize")) {
-                var message = price > 0 ? HexPlotText.plots("expand.guildSpend","Your guild role cannot spend the guild's Crowns.")
-                    : HexPlotText.plots("expand.guildRole","Your guild role cannot grow the guild estate.");
-                return new ExpansionPayment(HexCommitResult.failed(message,plotId.toString()), null);
-            }
-            String voucher = guildPlot ? null : production ? RankRewards.PRODUCTION_HEX : RankRewards.HOUSE_HEX;
-            var out = services.housing().expandPlot(owner, plotId, cell, slot.revision(), operation, kind, context, owner, price, actor, voucher, roles, maxCharge);
-            if (!out.ok()) {
-                var reason = out.result().reason();
-                if (reason == HexClaimRules.Reason.CROWNS || reason == HexClaimRules.Reason.GUILD_CROWNS) {
-                    var line = guildPlot
-                        ? HexPlotText.plots("expand.guildBalance", "This hexagon costs {cost} guild Crowns. Your guild has {balance}.",
-                            "cost", out.result().count(), "balance", services.guildCrowns().balance(owner.id()))
-                        : HexPlotText.plots("expand.personalBalance", "This hexagon costs {cost} Crowns. You have {balance}.",
-                            "cost", out.result().count(), "balance", services.premium().balance(owner.id()).available());
-                    return new ExpansionPayment(new HexCommitResult(false, line.english(), null, line.message(), out.result()), null);
-                }
-                return new ExpansionPayment(HexCommitResult.refused(out.result()), null);
-            }
-            var message = out.charged() > 0
-                ? HexPlotText.plots("expand.paid","Your plot grew to {cells} hexagons. {coins} paid.","cells",out.cells().size(),"coins",HexPlotSettings.current().priceText(out.charged()))
-                : HexPlotText.plots("expand.done","Your plot grew to {cells} hexagons.","cells",out.cells().size());
-            return new ExpansionPayment(HexCommitResult.success(message,plotId.toString(),out.result()), out.cells(), roles);
+            if (guildPlot && !services.guilds().can(actor, owner.id(), HousingService.RESIZE)) return new Placed(guildRefused(plotId));
+            var out = services.housing().placeHex(new HousingService.HexChange(owner, plotId, cell, slot.revision(), operation, actor, production, roles), kind, context);
+            if (!out.ok()) return new Placed(HexCommitResult.refused(out.result()));
+            var message = production ? HexPlotText.plots("hex.placedProduction", "You placed a production hex. Your plot now has {cells} hexes.", "cells", out.cells().size())
+                : HexPlotText.plots("hex.placedHouse", "You placed a house hex. Your plot now has {cells} hexes.", "cells", out.cells().size());
+            return new Placed(HexCommitResult.success(message, plotId.toString(), out.result()), out.cells(), roles);
         };
+    }
+
+    /** What picking up or swapping a hexagon would do, read from the world: the new kinds and what gets packed. */
+    private record HexPlan(String refused, HubPlotRecord live, boolean production, String roles, Set<UUID> stations) {}
+
+    /** World thread. {@code up}: picking the hexagon up, else changing it to the other kind. */
+    private HexPlan planChange(World world, UUID actor, HousingService.Property property, HexCoord cell, boolean up) {
+        var plot = matchingPlot(world, actor, property);
+        var before = plot == null ? null : com.hexvane.eterniamod.production.HexRoles.of(plugin, plot);
+        if (before == null) return null;
+        String refused = up ? before.canPickUp(cell) : before.canChange(cell, com.hexvane.eterniamod.production.HexRoles.maxHouse(plot));
+        if (refused != null) return new HexPlan(refused, plot, false, "", Set.of());
+        boolean was = before.of(cell) == PlotRoles.Role.PRODUCTION;
+        var stations = com.hexvane.eterniamod.production.HexStations.on(plugin, plot, cell).stream()
+            .map(HubPlotProp::getInstanceId).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        return new HexPlan(null, plot, up ? was : !was, (up ? before.without(cell) : before.changed(cell)).text(), stations);
+    }
+
+    /** The placement worker owns the plot for the whole change, so nothing can be placed on it meanwhile. */
+    private HexCommitResult changeOnWorker(World world, UUID actor, UUID plotId, HexCoord cell, UUID operation, boolean up) throws Exception {
+        var services = plugin.getServices();
+        settleHexChange(world, plotId);
+        var property = services.housing().property(plotId).orElse(null);
+        if (property == null) return refusedExpansion(HexClaimRules.Reason.NO_PLOT);
+        var owner = property.slot().owner();
+        if (property.slot().state() != HousingService.State.ACTIVE) return refusedExpansion(HexClaimRules.Reason.RECOVERY);
+        if (owner.kind() == Owner.Kind.GUILD && !services.guilds().can(actor, owner.id(), HousingService.RESIZE)) return guildRefused(plotId);
+        var plan = onWorld(world, () -> planChange(world, actor, property, cell, up)).join();
+        if (plan == null) return refusedExpansion(HexClaimRules.Reason.CHANGED);
+        if (plan.refused() != null) return refusedKind(plan.refused(), plotId);
+        // Check the count before packing anything, so a refused swap leaves the hexagon as it was.
+        if (!up && services.hexes().count(owner).of(plan.production()) < 1)
+            return refusedExpansion(plan.production() ? HexClaimRules.Reason.NO_PRODUCTION_HEX : HexClaimRules.Reason.NO_HOUSE_HEX);
+        var lattice = property.location().cells().lattice();
+        var loading = onWorld(world, () -> loadGround(world, lattice.bounds(cell))).thenCompose(ready -> ready);
+        var before = standing(plotId, lattice);
+        if (up) {
+            var verdict = HexClaimRules.pickUp(property.location().cells().asSet(), cell, before.of("HOUSE"), before.of("PATH"));
+            if (!verdict.valid()) return HexCommitResult.refused(verdict);
+        }
+        loading.join();
+        int packed = packFrom(world, actor, plan, before, cell, up);
+        if (up && NativeRelocationCoordinator.holdsItems(plugin, world, plan.live(), cell))
+            return HexCommitResult.failed(HexPlotText.plots("hex.holdsItems", "Something on this hex still has items in it. Empty it first."), plotId.toString());
+        var after = standing(plotId, lattice);
+        var change = new HousingService.HexChange(owner, plotId, cell, property.slot().revision(), operation, actor, plan.production(), plan.roles());
+        var out = services.batch(() -> {
+            // Nothing may have been placed or started on the plot since it was read.
+            if (HousingAccess.locked(services, owner, plotId) || !after.items().equals(services.provenance().instances(plotId)))
+                return new HousingService.HexOutcome(HexClaimRules.Result.of(HexClaimRules.Reason.CHANGED), null, null, 0, world.getName());
+            return up ? services.housing().pickUpHex(change, after.of("HOUSE"), after.of("PATH")) : services.housing().swapHex(change);
+        });
+        if (!out.ok()) return HexCommitResult.refused(out.result());
+        settleHexChange(world, plotId);
+        world.execute(() -> HexLandEvents.fire(world.getName(), Set.of(cell), HexLandEvents.Cause.ROLES));
+        String note = packed == 0 ? "" : packed == 1 ? " 1 decoration went back to the collection." : " " + packed + " decorations went back to the collection.";
+        var line = up
+            ? plan.production() ? HexPlotText.plots("hex.upProduction", "You picked up a production hex.{packed}", "packed", note)
+                : HexPlotText.plots("hex.upHouse", "You picked up a house hex.{packed}", "packed", note)
+            : plan.production() ? HexPlotText.plots("hex.toProduction", "This is a production hex now.{packed}", "packed", note)
+                : HexPlotText.plots("hex.toHouse", "This is a house hex now.{packed}", "packed", note);
+        return HexCommitResult.success(line, plotId.toString(), out.result());
+    }
+
+    /** Packs what stands on {@code cell}: everything when it is picked up, only its stations when it becomes a house hexagon. */
+    private int packFrom(World world, UUID actor, HexPlan plan, Standing standing, HexCoord cell, boolean up) throws Exception {
+        var manager = PropWork.world(world, () -> EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin));
+        var live = plan.live();
+        int packed = 0;
+        var newestFirst = standing.items().stream().filter(item -> item.state().equals("PLACED"))
+            .sorted(Comparator.comparingLong((ProvenanceService.Instance i) -> Long.parseLong(i.nativeData().getOrDefault("placedAt", "0"))).reversed()).toList();
+        for (var item : newestFirst) {
+            String kind = item.nativeData().getOrDefault("kind", "PROP");
+            if (kind.equals("HOUSE") || kind.equals("PATH")) continue;
+            if (up ? !standing.cells().getOrDefault(item.id(), Set.of()).contains(cell) : plan.production() || !plan.stations().contains(item.id())) continue;
+            record Target(HubPlotRecord snapshot, HubPlotProp prop) {}
+            var target = PropWork.world(world, () -> new Target(live.snapshot(),
+                live.getProps().stream().filter(prop -> item.id().equals(prop.getInstanceId())).findFirst().orElse(null)));
+            if (target.prop() == null) throw new IllegalStateException("Something on this hex changed. Try again.");
+            com.hexvane.eterniamod.placement.PropPackageCommit.packNow(plugin, world, manager, live, target.snapshot(), actor, target.prop(), () -> {
+                if (manager.getPlot(live.getPlotId()) != live || !live.getProps().contains(target.prop()))
+                    throw new IllegalStateException("Something on this hex changed. Try again.");
+            }, custody -> false);
+            packed++;
+        }
+        return packed;
+    }
+
+    /** What stands on a plot and which of its hexagons each thing touches. */
+    private record Standing(List<ProvenanceService.Instance> items, Map<UUID, Set<HexCoord>> cells) {
+        Set<HexCoord> of(String kind) {
+            var out = new HashSet<HexCoord>();
+            for (var item : items) if (kind.equals(item.nativeData().get("kind"))) out.addAll(cells.getOrDefault(item.id(), Set.of()));
+            return out;
+        }
+    }
+
+    /** Storage worker. Reads the verified footprint file of everything placed on the plot. */
+    private Standing standing(UUID plot, HexLattice lattice) throws java.io.IOException {
+        var store = NativePlacementTransactions.snapshots(plugin);
+        var items = plugin.getServices().provenance().instances(plot);
+        var cells = new HashMap<UUID, Set<HexCoord>>();
+        for (var item : items) {
+            if (!item.state().equals("PLACED")) continue;
+            var b = store.load(new SnapshotFiles.Saved(item.nativeData().get("before"), item.nativeData().get("beforeHash"))).bounds();
+            cells.put(item.id(), Set.copyOf(lattice.cellsTouching(new PlotRect(b.minX(), b.minZ(), b.maxX() - b.minX(), b.maxZ() - b.minZ()))));
+        }
+        return new Standing(List.copyOf(items), Map.copyOf(cells));
     }
 
     /** World thread. Snapshot the changed footprint and ground, then let the worker wait for both saves. */
@@ -637,175 +766,6 @@ public final class NativeClaimCoordinator {
             com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator.extendBaselineLater(plugin, world, plot, added));
     }
 
-    /**
-     * Sells {@code cell} of the plot {@code plotId} back: loads its ground, packs the decorations standing on it, puts
-     * its ground back as it was before it was claimed, refunds what the newest hexagon cost and shrinks the plot.
-     * Completes on the world thread with a friendly message; never completes exceptionally. Safe from any thread.
-     */
-    public CompletableFuture<HexCommitResult> sellCell(PlayerRef player,World world,String plotId,HexCoord cell,long quotedRevision) {
-        Objects.requireNonNull(player);Objects.requireNonNull(world);Objects.requireNonNull(plotId);Objects.requireNonNull(cell);
-        UUID operation=UUID.randomUUID();UUID plot=parse(plotId);
-        var lattice=plugin.getInfrastructure().world(world.getName()).flatMap(HousingInfrastructure.WorldPlan::hexLattice).orElse(null);
-        if(plot==null||lattice==null)return onWorld(world,()->{var done=HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_PLOT));tell(player,done);return done;});
-        UUID actor=player.getUuid();
-        return PropWork.submit(actor,plot,()->{
-                List<Runnable> checks=new ArrayList<>(1);
-                try{
-                    var property=plugin.getServices().housing().property(plot).orElse(null);
-                    if(property==null)return refusedExpansion(HexClaimRules.Reason.NO_PLOT);
-                    var slot=property.slot();
-                    if(slot.revision()!=quotedRevision)return refusedExpansion(HexClaimRules.Reason.CHANGED);
-                    var owner=slot.owner();
-                    if(owner.kind()==Owner.Kind.GUILD) {
-                        if(!plugin.getServices().guilds().can(actor,owner.id(),"housing.resize"))return guildSaleDenied(plot);
-                    } else if(!actor.equals(owner.id()))return refusedExpansion(HexClaimRules.Reason.OUTSIDE);
-                    var location=property.location();
-                    if(slot.state()!=HousingService.State.ACTIVE)return refusedExpansion(HexClaimRules.Reason.RECOVERY);
-                    if(location==null||!location.isHex()||!world.getName().equals(location.worldId()))
-                        return refusedExpansion(HexClaimRules.Reason.NO_PLOT);
-                    if(!location.cells().contains(cell))return refusedExpansion(HexClaimRules.Reason.OUTSIDE);
-                    var loading=PropWork.world(world,()->loadGround(world,lattice.bounds(cell)));
-                    var ground=NativeRelocationCoordinator.readSaleBaseline(plugin,plot,location.cells(),cell);
-                    loading.join();
-                    for(int attempt=0;attempt<3;attempt++) {
-                        var footprints=readSaleFootprints(plot);
-                        if(footprints==null)return refusedExpansion(HexClaimRules.Reason.RECOVERY);
-                        var result=PropWork.world(world,()->{
-                            if(footprints.version()!=plugin.getServices().provenance().instancesVersion())return null;
-                            return sellCellNow(world,actor,plot,cell,operation,quotedRevision,checks::add,ground,footprints);
-                        });
-                        if(result!=null)return result;
-                    }
-                    return refusedExpansion(HexClaimRules.Reason.CHANGED);
-                }
-                catch(RuntimeException failure){
-                    plugin.getLogger().atWarning().withCause(failure).log("Selling hexagon %s of plot %s did not finish",cell,plotId);
-                    return HexCommitResult.failed(HexPlotText.plots("sell.failed","Your hexagon could not be sold just now. Nothing was charged. Try again in a moment."),plotId);
-                }
-                finally{
-                    for(var check:checks)try{check.run();}
-                    catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Restored ground verification failed for sold hexagon %s of plot %s",cell,plot);}
-                }
-            })
-            .thenApplyAsync(done->{tell(player,done);return done;},world)
-            .exceptionallyAsync(error->{
-                plugin.getLogger().atWarning().withCause(error).log("Could not start sale of hexagon %s on plot %s",cell,plotId);
-                var done=HexCommitResult.failed(HexPlotText.plots("sell.failed","Your hexagon could not be sold just now. Nothing was charged. Try again in a moment."),plotId);
-                tell(player,done);return done;
-            },world);
-    }
-
-    private record SaleFootprints(long version,List<ProvenanceService.Instance> instances,Map<SnapshotFiles.Saved,NativeSnapshotStore.Bounds> bounds) {}
-
-    /** Load verified footprint files on the placement worker. Their content hashes identify the bounds. */
-    private SaleFootprints readSaleFootprints(UUID plot) {
-        var result=new HashMap<SnapshotFiles.Saved,NativeSnapshotStore.Bounds>();
-        var store=NativePlacementTransactions.snapshots(plugin);
-        var provenance=plugin.getServices().provenance();
-        long version=provenance.instancesVersion();
-        var instances=provenance.instances(plot);
-        for(var item:instances) {
-            if(!item.state().equals("PLACED"))continue;
-            var file=beforeFile(item);
-            if(result.containsKey(file))continue;
-            try { result.put(file,store.load(file).bounds()); }
-            catch(java.io.IOException|RuntimeException failure) {
-                plugin.getLogger().atWarning().withCause(failure).log("Could not read where %s stands",item.id());
-                return null;
-            }
-        }
-        return new SaleFootprints(version,instances,Map.copyOf(result));
-    }
-
-    private static SnapshotFiles.Saved beforeFile(ProvenanceService.Instance item) {
-        return new SnapshotFiles.Saved(item.nativeData().get("before"),item.nativeData().get("beforeHash"));
-    }
-    private static HexCommitResult guildSaleDenied(UUID plot) {
-        return HexCommitResult.failed(HexPlotText.plots("sell.guildRole","Only your guild leader can sell hexagons of the guild estate."),plot.toString());
-    }
-
-    /** World thread. The synchronous sale: who may shrink the plot, pack what stands on the hexagon, restore its ground, commit. */
-    public HexCommitResult sellCellNow(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation,long quotedRevision) {
-        return sellCellNow(world,actor,plotId,cell,operation,quotedRevision,Runnable::run,null,null);
-    }
-    private synchronized HexCommitResult sellCellNow(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation,long quotedRevision,java.util.function.Consumer<Runnable> verify,NativeRelocationCoordinator.SaleBaseline ground,SaleFootprints footprints) {
-        long started=System.nanoTime();
-        try{return sellCellNowTimed(world,actor,plotId,cell,operation,quotedRevision,verify,ground,footprints);}
-        finally{long ms=(System.nanoTime()-started)/1_000_000;com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atInfo().log("Housing %s took %d ms","sellCellNow",ms);com.hexvane.eterniamod.perf.PerfLog.task("Housing sellCellNow",ms);}
-    }
-    private HexCommitResult sellCellNowTimed(World world,UUID actor,UUID plotId,HexCoord cell,UUID operation,long quotedRevision,java.util.function.Consumer<Runnable> verify,NativeRelocationCoordinator.SaleBaseline ground,SaleFootprints footprints) {
-        var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
-        var plot=plotId==null?null:manager.getPlot(plotId);
-        if(plot==null||!plot.isHex())return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_PLOT));
-        var services=plugin.getServices();var owner=HousingAccess.owner(plot);
-        if(owner==null)return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.NO_PLOT));
-        HexClaimRules.Kind kind;
-        if(owner.kind()==Owner.Kind.GUILD) {
-            if(!services.guilds().can(actor,owner.id(),"housing.resize"))
-                return guildSaleDenied(plotId);
-            kind=HexClaimRules.Kind.GUILD_ESTATE;
-        } else {
-            if(!actor.equals(plot.getOwnerUuid()))return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.OUTSIDE));
-            kind=plot.getAttachedGuildUuid()!=null?HexClaimRules.Kind.GUILD_MEMBER:HexClaimRules.Kind.PUBLIC;
-        }
-        var eligibility=services.housing().saleEligibilityNow(world.getName(),plotId,owner,quotedRevision);
-        if(eligibility!=HexClaimRules.Reason.SELL_ALLOWED)return refusedExpansion(eligibility);
-        var settings=HexPlotSettings.current();var lattice=plot.getCells().lattice();
-        // What stands where: the house and a garden path block the sale; decorations on the hexagon are packed first.
-        Set<HexCoord> houseCells=new HashSet<>(),pathCells=new HashSet<>();var onCell=new ArrayList<ProvenanceService.Instance>();
-        var snapshots=com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.snapshots(plugin);
-        var items=footprints!=null?footprints.instances():services.provenance().instances(plotId);
-        for(var item:items) {
-            if(!item.state().equals("PLACED"))continue;
-            com.hexvane.eterniamod.housing.relocation.NativeSnapshotStore.Bounds b;
-            try{b=footprints==null?snapshots.load(beforeFile(item)).bounds():footprints.bounds().get(beforeFile(item));}
-            catch(java.io.IOException|RuntimeException unreadable){plugin.getLogger().atWarning().withCause(unreadable).log("Could not read where %s stands",item.id());return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.RECOVERY));}
-            if(b==null)return refusedExpansion(HexClaimRules.Reason.CHANGED);
-            var touched=lattice.cellsTouching(new PlotRect(b.minX(),b.minZ(),b.maxX()-b.minX(),b.maxZ()-b.minZ()));
-            if(plot.getCells().size()==1 && !touched.contains(cell))return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.RECOVERY));
-            String what=item.nativeData().getOrDefault("kind","PROP");
-            if(what.equals("HOUSE"))houseCells.addAll(touched);
-            else if(what.equals("PATH"))pathCells.addAll(touched);
-            else if(touched.contains(cell))onCell.add(item);
-        }
-        var verdict=HexClaimRules.sell(plot.getCells().asSet(),cell,kind,settings,houseCells,pathCells);
-        if(!verdict.valid())return HexCommitResult.refused(verdict);
-        onCell.sort(Comparator.comparingLong((ProvenanceService.Instance i)->Long.parseLong(i.nativeData().getOrDefault("placedAt","0"))).reversed());
-        int packed=0;
-        for(var item:onCell) {
-            UUID op;
-            try{op=com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.pickup(plugin,world,plot,actor,item.id());}
-            catch(Exception failure){
-                plugin.getLogger().atWarning().withCause(failure).log("Selling %s of plot %s: could not pack %s (%s)",cell,plotId,item.id(),item.contentId());
-                return HexCommitResult.failed(HexPlotText.plots("sell.packFailed","{name} on this hexagon could not be packed: {reason}","name",com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.name(plugin,item),"reason",PlayerReasons.plain(failure)),plotId.toString());
-            }
-            try{manager.removeProp(plot,item.id());manager.saveIfDirty();com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.complete(plugin,op);packed++;}
-            catch(RuntimeException failure){com.hexvane.eterniamod.housing.relocation.NativePlacementTransactions.lock(plugin,op);throw failure;}
-        }
-        boolean last=plot.getCells().size()==1;
-        if(last && (plot.hasBuilding() || !plot.getProps().isEmpty()))return HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.RECOVERY));
-        NativeRelocationCoordinator.releaseCell(plugin,world,plot,cell,verify,ground);
-        var out=services.housing().sellCell(owner,plotId,cell,quotedRevision,operation,kind,settings,houseCells,pathCells,owner);
-        if(!out.ok())return HexCommitResult.refused(out.result());
-        if(out.cells()==null) {
-            finishFinalSales(manager,List.of(new HousingService.FinalSale(plotId,operation)));
-            var message=HexPlotText.plots("sell.final","You sold your last hexagon for {amount}. The plot is now free.","amount",settings.priceText(out.charged()));
-            return HexCommitResult.success(message,plotId.toString(),out.result());
-        }
-        applyCells(manager,plot,out.cells());
-        String packedNote=packed==0?"":packed==1?" 1 decoration from it went back to your inventory.":" "+packed+" decorations from it went back to your inventory.";
-        var line=out.charged()>0
-            ?HexPlotText.plots("sell.paid","You sold a hexagon for {coins}. Your plot now has {cells} hexagons.{packed}","coins",HexPlotSettings.current().priceText(out.charged()),"cells",out.cells().size(),"packed",packedNote)
-            :HexPlotText.plots("sell.done","You gave back a hexagon. Your plot now has {cells} hexagons.{packed}","cells",out.cells().size(),"packed",packedNote);
-        return HexCommitResult.success(line,plotId.toString(),out.result());
-    }
-
-    /** Coins back for selling one hexagon of a plot with {@code cellsOwned} cells. */
-    public static long sellRefund(int cellsOwned){return HexPlotSettings.current().sellRefund(cellsOwned);}
-
-    /** What the next hexagon costs for a plot of {@code cellsOwned} cells (pages show it before the player confirms). */
-    public static long expansionPrice(int cellsOwned){return HexPlotSettings.current().expansionPrice(cellsOwned);}
-
     /** Applies durable cells to the world record. Storage is acknowledged separately after saving. */
     static boolean showExpansion(HousingService.PendingExpansion pending,java.util.function.Function<UUID,HubPlotRecord> plots,java.util.function.Consumer<HubPlotRecord> updated) {
         var plot=plots.apply(pending.propertyId());
@@ -813,11 +773,6 @@ public final class NativeClaimCoordinator {
         var cells=pending.location().cells();boolean changed=!cells.equals(plot.getCells());
         if(changed){plot.setFootprint(plot.getFootprint().withCells(cells));updated.accept(plot);}
         return changed;
-    }
-
-    private static void applyCells(HubPlotManager manager,HubPlotRecord plot,PlotCells cells) {
-        if(!cells.equals(plot.getCells())){plot.setFootprint(plot.getFootprint().withCells(cells));manager.updatePlot(plot);}
-        manager.saveIfDirty();
     }
 
     private void finishClaimJournal(UUID property,UUID operation) {
@@ -910,7 +865,7 @@ public final class NativeClaimCoordinator {
 
 
     private static HexCommitResult restored(UUID property, HexClaimRules.Result verdict) {
-        return HexCommitResult.success(HexPlotText.plots("claim.restored","Your home is back! It stands on its new hexagons."),property.toString(),verdict);
+        return HexCommitResult.success(HexPlotText.plots("claim.restored","Your home is back! It stands on its new hexes."),property.toString(),verdict);
     }
 
     private static <T> CompletableFuture<T> onWorld(World world,java.util.function.Supplier<T> work) {

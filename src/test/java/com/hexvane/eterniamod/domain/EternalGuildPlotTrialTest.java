@@ -76,7 +76,7 @@ class EternalGuildPlotTrialTest {
         return s.housing().acknowledgePacked(slot.propertyId(), op);
     }
     private long owedOnClaimMap(HousingService.Slot packed) {
-        return com.hexvane.eterniamod.claimmap.ClaimMapAccountLoader.load(s, leader, packed.operationId()).owedEstateCrowns();
+        return com.hexvane.eterniamod.claimmap.HomeAccount.load(s, leader, java.util.Set.of("housing")).guild().owed();
     }
     private List<UUID> owed() { return s.housing().owedToPack().stream().map(HousingService.Slot::propertyId).toList(); }
 

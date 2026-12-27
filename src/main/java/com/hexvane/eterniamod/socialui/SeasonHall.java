@@ -80,7 +80,7 @@ public final class SeasonHall {
         };
     }
 
-    /** "100 Crowns", "House hexagon voucher x2", "Aqua Lamp". */
+    /** "100 Crowns", "House hex x2", "Aqua Lamp". */
     static String rewardName(SeasonService.Reward reward, Function<String, String> names) {
         if (PremiumService.CROWNS.equals(reward.contentId())) return CurrencyUi.amount(reward.quantity()) + (reward.quantity() == 1 ? " Crown" : " Crowns");
         return names.apply(reward.contentId()) + (reward.quantity() > 1 ? " x" + reward.quantity() : "");
@@ -221,8 +221,8 @@ public final class SeasonHall {
     private static String claimNote(String contentId) {
         return switch (contentId) {
             case PremiumService.CROWNS -> "The Crowns go straight to your balance.";
-            case RankRewards.HOUSE_HEX -> "It makes your next house hexagon free.";
-            case RankRewards.PRODUCTION_HEX -> "It makes your next production hexagon free.";
+            case RankRewards.HOUSE_HEX -> "It is added to your house hexes. Place it from Home.";
+            case RankRewards.PRODUCTION_HEX -> "It is added to your production hexes. Place it from Home.";
             default -> "It goes straight to your collection.";
         };
     }

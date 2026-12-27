@@ -1,0 +1,2 @@
+$T = "Theme/Citadel.ui";
+Label #HKicker { Anchor: (Height: 22, Bottom: 8); Text: ""; Style: $T.@CodexKickerStyle; }

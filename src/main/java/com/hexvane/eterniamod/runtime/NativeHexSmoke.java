@@ -139,7 +139,7 @@ final class NativeHexSmoke {
                     } catch (IllegalStateException refused) { result.complete(refused.getMessage()); }
                     catch (Throwable failure) { result.completeExceptionally(failure); }
                 });
-                if (!"Open the Claim Map to claim a hexagon plot.".equals(result.orTimeout(5,java.util.concurrent.TimeUnit.SECONDS).join()))
+                if (!"Open Home to claim a plot.".equals(result.orTimeout(5,java.util.concurrent.TimeUnit.SECONDS).join()))
                     throw new AssertionError("The old preview did not direct the player to the Claim Map");
                 return null;
             });
@@ -732,8 +732,10 @@ final class NativeHexSmoke {
         var operation = UUID.randomUUID();
         var context = PropWork.world(world, () -> HexLand.context(plugin, world).orElseThrow());
         var roles = PropWork.world(world, () -> HexRoles.of(plugin, manager.getPlot(id)).withAddedCell(production, PlotRoles.Role.PRODUCTION).text());
-        var out = services.housing().expandPlot(owner, id, production, services.housing().home(owner).orElseThrow().revision(),
-            operation, kind, context, owner, 0L, MIRA, null, roles, 0);
+        services.ownership().grant(new OwnershipService.GrantRequest("smoke-hex:" + operation, owner, com.hexvane.eterniamod.domain.RankRewards.PRODUCTION_HEX,
+            OwnershipService.Kind.QUANTITY, 1, null));
+        var out = services.housing().placeHex(new HousingService.HexChange(owner, id, production, services.housing().slot(id).orElseThrow().revision(),
+            operation, MIRA, true, roles), kind, context);
         if (!out.ok()) throw new IllegalStateException(out.result().message());
         ProductionRuntime.get().saveExpansionRoles(id, roles).join();
         var plot = PropWork.world(world, () -> {
@@ -841,21 +843,27 @@ final class NativeHexSmoke {
             return PropPlacementCommit.placeOnPlot(plugin,world,manager,plot,plot.snapshot(),MIRA,farm,
                 farm.resolvePrefabAnchorWorld(farmSign,Rotation.None),Rotation.None,buffer,owner,null,() -> {});
         }).join();
-        // The house hexagon to swap with the farm's: the first one that keeps the house hexagons together.
+        services.ownership().grant(new OwnershipService.GrantRequest("swap-house-hex", owner, com.hexvane.eterniamod.domain.RankRewards.HOUSE_HEX, OwnershipService.Kind.QUANTITY, 1, null));
+        var before = services.hexes().count(owner);
+        var claims = plugin.getClaims();
+        if (claims.changeHex(world, UUID.randomUUID(), id, first, false).orTimeout(30, java.util.concurrent.TimeUnit.SECONDS).join().ok())
+            throw new IllegalStateException("A stranger changed a guild home's hexagon");
+        var swapped = claims.changeHex(world, MIRA, id, first, false).orTimeout(30, java.util.concurrent.TimeUnit.SECONDS).join();
+        if (!swapped.ok()) throw new IllegalStateException("The farm's hexagon did not change: " + swapped.playerMessage());
         HexCoord house = PropWork.world(world, () -> {
-            var roles = com.hexvane.eterniamod.production.HexRoles.of(plugin, plot);
-            if (roles.of(first) != com.hexvane.eterniamod.production.PlotRoles.Role.PRODUCTION) throw new IllegalStateException("Fixture farm hexagon is not production");
-            if (!"swapSame".equals(roles.canSwap(first, second))) throw new IllegalStateException("Two production hexagons were allowed to swap");
-            if (com.hexvane.eterniamod.production.HexSwap.mayChange(plugin, plot, UUID.randomUUID())) throw new IllegalStateException("A stranger may swap a guild home's hexagons");
-            for (var cell : plot.getCells().cells()) if (roles.of(cell) == com.hexvane.eterniamod.production.PlotRoles.Role.HOUSE && roles.canSwap(cell, first) == null) return cell;
-            throw new IllegalStateException("No house hexagon may swap with the farm's hexagon");
+            var roles = HexRoles.of(plugin, plot);
+            for (var cell : plot.getCells().cells()) if (!cell.equals(first) && roles.of(cell) == PlotRoles.Role.HOUSE && roles.canChange(cell, HexRoles.maxHouse(plot)) == null) return cell;
+            throw new IllegalStateException("No house hexagon may become production");
         });
-        var plan = PropWork.world(world, () -> com.hexvane.eterniamod.production.HexSwap.plan(plugin, plot, house, first));
-        if (plan.refused() != null || plan.stations().size() != 1 || !farmId.equals(plan.stations().getFirst().getInstanceId()))
-            throw new IllegalStateException("The swap plan did not name the farm: " + plan);
-        var done = PropWork.world(world, () -> com.hexvane.eterniamod.production.HexSwap.run(plugin, world, MIRA, id, house, first))
-            .orTimeout(30, java.util.concurrent.TimeUnit.SECONDS).join();
-        if (done.packed() != 1) throw new IllegalStateException("Expected one station packed, got " + done.packed());
+        var back = claims.changeHex(world, MIRA, id, house, false).orTimeout(30, java.util.concurrent.TimeUnit.SECONDS).join();
+        if (!back.ok()) throw new IllegalStateException("The house hexagon did not change: " + back.playerMessage());
+        if (!services.hexes().count(owner).equals(before)) throw new IllegalStateException("Two opposite swaps changed the counts: " + services.hexes().count(owner));
+        int cellsBefore = plot.getCells().size();
+        var up = claims.changeHex(world, MIRA, id, second, true).orTimeout(30, java.util.concurrent.TimeUnit.SECONDS).join();
+        if (!up.ok()) throw new IllegalStateException("The hexagon was not picked up: " + up.playerMessage());
+        if (services.hexes().count(owner).production() != before.production() + 1 || PropWork.world(world, () -> plot.getCells().contains(second) || plot.getCells().size() != cellsBefore - 1)
+                || services.journal().hasHousingLockNow(owner))
+            throw new IllegalStateException("The picked up hexagon was not given back cleanly");
         var farmRecord = services.provenance().find(farmId).orElseThrow();
         if ("PLACED".equals(farmRecord.state()) || !farmRecord.owner().equals(owner))
             throw new IllegalStateException("The farm was not packed back to the guild: " + farmRecord.state());
@@ -1150,8 +1158,11 @@ final class NativeHexSmoke {
         var housing = plugin.getServices().housing();
         var slot = housing.slot(plot.getPlotId()).orElseThrow();
         var operation = UUID.randomUUID();
-        var out = housing.expandPlot(owner, plot.getPlotId(), added, slot.revision(), operation,
-            HexClaimRules.Kind.PUBLIC, HexLand.context(plugin, world).orElseThrow(), owner);
+        plugin.getServices().ownership().grant(new OwnershipService.GrantRequest("smoke-hex:" + operation, owner, com.hexvane.eterniamod.domain.RankRewards.HOUSE_HEX,
+            OwnershipService.Kind.QUANTITY, 1, null));
+        String roles = HexRoles.of(plugin, plot).withAddedCell(added, PlotRoles.Role.HOUSE).text();
+        var out = housing.placeHex(new HousingService.HexChange(owner, plot.getPlotId(), added, slot.revision(), operation, owner.id(), false, roles),
+            HexClaimRules.Kind.PUBLIC, HexLand.context(plugin, world).orElseThrow());
         if (!out.ok()) throw new IllegalStateException("Expansion refused: " + out.result().message());
         plot.setFootprint(plot.getFootprint().withCells(out.cells()));
         NativeRelocationCoordinator.extendBaseline(plugin, world, plot);

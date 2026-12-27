@@ -1,0 +1,39 @@
+$T = "Theme/Citadel.ui";
+// How many hexes of each kind the plot has, and how many it can hold.
+Group #HSize { Anchor: (Height: 120, Bottom: 12); Background: $T.@JournalInsetSurface; Padding: (Full: 14); LayoutMode: Top;
+  Label #HSizeTitle { Anchor: (Height: 22, Bottom: 2); Text: ""; Style: $T.@CodexKickerStyle; }
+  Group { Anchor: (Height: 34, Bottom: 4); LayoutMode: Left;
+    Label { Anchor: (Width: 100); Text: "House"; Style: (FontSize: 15, TextColor: $T.@Text, RenderBold: true, VerticalAlignment: Center); }
+    Group #HPipH0 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipH1 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipH2 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipH3 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipH4 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipH5 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipH6 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipH7 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipH8 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipH9 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipH10 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipH11 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group { FlexWeight: 1; }
+    Label #HPipHNote { Text: ""; Style: (FontSize: 15, TextColor: $T.@Muted, VerticalAlignment: Center); }
+  }
+  Group { Anchor: (Height: 34, Bottom: 4); LayoutMode: Left;
+    Label { Anchor: (Width: 100); Text: "Production"; Style: (FontSize: 15, TextColor: $T.@Text, RenderBold: true, VerticalAlignment: Center); }
+    Group #HPipP0 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipP1 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipP2 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipP3 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipP4 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipP5 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipP6 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipP7 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipP8 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipP9 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipP10 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group #HPipP11 { Anchor: (Width: 26, Height: 28, Top: 3, Right: 5); Visible: false; }
+    Group { FlexWeight: 1; }
+    Label #HPipPNote { Text: ""; Style: (FontSize: 15, TextColor: $T.@Muted, VerticalAlignment: Center); }
+  }
+}

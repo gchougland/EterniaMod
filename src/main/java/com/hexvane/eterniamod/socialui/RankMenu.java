@@ -55,9 +55,9 @@ final class RankMenu {
         return List.copyOf(out);
     }
 
-    /** Short enough for a card; the line under it says "hexagon". */
+    /** Short enough for a card; the line under it says "hex". */
     private static String voucherName(String id, Function<String, String> names) {
-        return id.equals(RankRewards.HOUSE_HEX) ? "House voucher" : id.equals(RankRewards.PRODUCTION_HEX) ? "Production voucher" : names.apply(id);
+        return id.equals(RankRewards.HOUSE_HEX) ? "House hex" : id.equals(RankRewards.PRODUCTION_HEX) ? "Production hex" : names.apply(id);
     }
 
     private static String detail(String id, CollectionService.Definition definition) {
@@ -70,8 +70,8 @@ final class RankMenu {
         };
         return switch (id) {
             case RankRewards.PLOT -> "Makes your next plot free";
-            case RankRewards.HOUSE_HEX -> "Makes a house hexagon free";
-            case RankRewards.PRODUCTION_HEX -> "Makes a production hexagon free";
+            case RankRewards.HOUSE_HEX -> "Yours to place on a plot";
+            case RankRewards.PRODUCTION_HEX -> "Yours to place on a plot";
             case RankRewards.GUILD_PLOT -> "Makes a new guild plot free";
             default -> id.startsWith("eternia:house/") ? "House for your plot" : id.startsWith("eternia:prop/") ? "Decoration" : "Reward";
         };

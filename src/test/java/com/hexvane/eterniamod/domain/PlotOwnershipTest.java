@@ -185,24 +185,6 @@ class PlotOwnershipTest {
         assertEquals(first, housing.travelHome(mira, worlds).orElseThrow().slot().propertyId());
     }
 
-    @Test void sellingTheDefaultPlotsFinalHexagonLeavesTheOtherHomeAvailable() {
-        UUID player = account("Builder", 2000);
-        Owner owner = Owner.player(player);
-        var firstCell = freeCell();
-        var first = activate(claim(owner, firstCell, owner, player));
-        var second = activate(claim(owner, freeCell(), owner, player));
-        var worlds = Set.of("housing");
-        assertTrue(services.housing().setTravelHome(player, first.propertyId(), worlds));
-        var quote = services.housing().saleQuote(first.propertyId());
-        var sale = services.housing().sellCell(owner, first.propertyId(), firstCell, quote.revision(), UUID.randomUUID(),
-            HexClaimRules.Kind.PUBLIC, CROWNS, Set.of(), Set.of(), owner);
-        assertTrue(sale.ok(), sale.result().message());
-        assertTrue(services.housing().propertyNow(first.propertyId()).isEmpty());
-        assertEquals(List.of(second.propertyId()), services.housing().propertiesNow(owner).stream().map(p -> p.slot().propertyId()).toList());
-        assertEquals(second.propertyId(), services.housing().travelHome(player, worlds).orElseThrow().slot().propertyId());
-        assertEquals(1, services.housing().plotCount(owner));
-    }
-
     @Test void reopenedPlotDirectoryCanReadTwoOwnersWhileStorageIsBusy() throws Exception {
         var first = Owner.player(account("Fern", 0));
         var second = Owner.player(account("Ash", 0));
@@ -246,110 +228,68 @@ class PlotOwnershipTest {
         assertEquals(100, services.premium().balance(poor).available(), "nothing taken when refused");
     }
 
-    @Test void alphaCrownsPayForASecondProductionHexWithoutCoins() {
-        UUID player = account("AlphaTester", 0);
-        Owner owner = Owner.player(player);
-        assertTrue(services.playtest().grantStartingAllowance(player, 4900, 0));
-        var start = freeCell();
-        var slot = activate(claim(owner, start, owner, player));
-        var cells = services.housing().property(slot.propertyId()).orElseThrow().location().cells();
-        var roles = PlotRoles.resolve(cells, "", Set.of(start), java.util.Map.of());
-        var candidates = start.neighbors().stream().filter(cell -> cell.r() != 0).toList();
-        for (int count = 0; count < 2; count++) {
-            var cell = candidates.get(count);
-            var operation = UUID.randomUUID();
-            roles = roles.withAddedCell(cell, PlotRoles.Role.PRODUCTION);
-            long price = PlotRules.current().hexagonPrice(false, true, count, false);
-            assertEquals(count == 0 ? 0 : 500, price);
-            var result = services.housing().expandPlot(owner, slot.propertyId(), cell, slot.revision(), operation,
-                HexClaimRules.Kind.PUBLIC, CONTEXT, owner, price, player, RankRewards.PRODUCTION_HEX, roles.text(), price);
-            assertTrue(result.ok(), result.result().message());
-            assertEquals(price, result.charged());
-            var replay = services.housing().expandPlot(owner, slot.propertyId(), cell, slot.revision(), operation,
-                HexClaimRules.Kind.PUBLIC, CONTEXT, owner, price, player, RankRewards.PRODUCTION_HEX, roles.text(), price);
-            assertTrue(replay.ok());
-            slot = services.housing().completeExpansion(slot.propertyId(), operation);
-        }
-        assertEquals(4400, services.premium().balance(player).available());
-        assertEquals(0, services.economy().balance(owner).available());
-    }
-
-    @Test void aSoldHexagonGivesBackOnlyWhatItCost() {
-        UUID mira = account("Mira", 2000);
+    @Test void hexesAreBoughtOnceAtTheConfirmedPrice() {
+        UUID mira = account("Mira", 1700);
         Owner me = Owner.player(mira);
-        var home = activate(claim(me, freeCell(), me, mira));
-        var location = services.housing().property(home.propertyId()).orElseThrow().location();
-        HexCoord start = location.cells().cells().getFirst();
-        var neighbours = start.neighbors().stream().filter(c -> c.r() != 0).toList();
-        // A free hexagon (price 0) and a bought one (500).
-        var free = services.housing().expandPlot(me, home.propertyId(), neighbours.get(0), home.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CONTEXT, me, 0L, mira);
-        assertTrue(free.ok(), free.result().message());
-        services.housing().completeExpansion(home.propertyId(), services.journal().unfinished().stream().filter(o -> o.kind().equals("EXPAND")).findFirst().orElseThrow().id());
-        var slot = services.housing().slot(home.propertyId()).orElseThrow();
-        var paid = services.housing().expandPlot(me, home.propertyId(), neighbours.get(1), slot.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CONTEXT, me, 500L, mira);
-        assertTrue(paid.ok(), paid.result().message());
-        assertEquals(1500, services.premium().balance(mira).available());
-        services.housing().completeExpansion(home.propertyId(), services.journal().unfinished().stream().filter(o -> o.kind().equals("EXPAND")).findFirst().orElseThrow().id());
-        assertEquals(0, services.housing().paidPrice(home.propertyId(), neighbours.get(0)));
-        assertEquals(500, services.housing().paidPrice(home.propertyId(), neighbours.get(1)));
-        slot = services.housing().slot(home.propertyId()).orElseThrow();
-        assertEquals(java.util.Map.of(start, 0L, neighbours.get(0), 0L, neighbours.get(1), 500L),
-            services.housing().salePrices(home.propertyId()));
-        var soldFree = services.housing().sellCell(me, home.propertyId(), neighbours.get(0), slot.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CROWNS, Set.of(), Set.of(), me);
-        assertTrue(soldFree.ok(), soldFree.result().message());
-        assertEquals(0, soldFree.charged(), "a free hexagon gives nothing back");
-        slot = services.housing().slot(home.propertyId()).orElseThrow();
-        var soldPaid = services.housing().sellCell(me, home.propertyId(), neighbours.get(1), slot.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CROWNS, Set.of(), Set.of(), me);
-        assertEquals(500, soldPaid.charged());
-        assertEquals(2000, services.premium().balance(mira).available());
+        UUID receipt = UUID.randomUUID();
+        for (int press = 0; press < 2; press++) assertEquals(new HexCounts.Count(0, 3), services.hexes().buy(me, mira, true, 3, 1500, receipt), "a double press buys once");
+        assertEquals(200, services.premium().balance(mira).available());
+        assertThrows(DomainException.class, () -> services.hexes().buy(me, mira, false, 1, 400, UUID.randomUUID()), "a price they did not agree to");
+        assertThrows(DomainException.class, () -> services.hexes().buy(me, mira, false, 1, 500, UUID.randomUUID()), "too few Crowns");
+        assertThrows(DomainException.class, () -> services.hexes().buy(me, mira, false, 0, 0, UUID.randomUUID()));
+        assertThrows(DomainException.class, () -> services.hexes().buy(me, account("Bo", 900), false, 1, 500, UUID.randomUUID()), "for someone else");
+        assertEquals(200, services.premium().balance(mira).available());
+        assertEquals(new HexCounts.Count(0, 3), services.hexes().count(me));
     }
 
-    @Test void sellingTheConnectingHexagonRetainsBothEndsOfTheSameProperty() {
-        UUID player = account("Builder", 1000);
-        Owner owner = Owner.player(player);
-        var start = freeCell();
-        var middle = new HexCoord(start.q() + 1, start.r());
-        var end = new HexCoord(start.q() + 2, start.r());
-        var slot = activate(claim(owner, start, owner, player));
-        for (var cell : List.of(middle, end)) {
-            UUID op = UUID.randomUUID();
-            var grew = services.housing().expandPlot(owner, slot.propertyId(), cell, slot.revision(), op,
-                HexClaimRules.Kind.PUBLIC, CONTEXT, owner, 500, player);
-            assertTrue(grew.ok(), grew.result().message());
-            slot = services.housing().completeExpansion(slot.propertyId(), op);
-        }
-        var sold = services.housing().sellCell(owner, slot.propertyId(), middle, slot.revision(), UUID.randomUUID(),
-            HexClaimRules.Kind.PUBLIC, CROWNS, Set.of(), Set.of(), owner);
-        assertTrue(sold.ok(), sold.result().message());
-        var saved = services.housing().property(slot.propertyId()).orElseThrow();
-        assertEquals(Set.of(start, end), saved.location().cells().asSet());
-        assertEquals(1, services.housing().plotCount(owner));
-        assertEquals(500, services.premium().balance(player).available());
-        assertEquals(java.util.Map.of(start, 0L, end, 500L), services.housing().salePrices(slot.propertyId()));
-    }
-
-    @Test void guildHexSaleReturnsCrownsToTheGuildOnce() {
-        UUID leader = account("Leader", 1500);
-        var guild = services.guilds().create(leader, "Builders", "create");
-        for(int n=0;n<2;n++){UUID id=account("GuildMember"+n,0);services.guilds().acceptInvite(id,services.guilds().invite(leader,id));}
-        services.guildCrowns().give(leader, 1000, "deposit");
+    @Test void guildHexesArePaidWithGuildCrownsByThoseWhoMaySpendThem() {
+        UUID leader = account("Leader", 5000), member = account("Member", 5000);
+        var guild = services.guilds().create(leader, "Builders", "create-hexes");
+        services.guilds().acceptInvite(member, services.guilds().invite(leader, member));
+        services.guildCrowns().give(leader, 2500, "gift-hexes");
         Owner estate = Owner.guild(guild.id());
-        HexCoord start = freeCell();
-        var plot = activate(claim(estate, start, estate, leader));
-        var added = start.neighbors().stream().filter(c -> c.r() == start.r()).findFirst().orElseThrow();
-        UUID expand = UUID.randomUUID();
-        var purchase = services.housing().expandPlot(estate, plot.propertyId(), added, plot.revision(), expand,
-            HexClaimRules.Kind.GUILD_ESTATE, CONTEXT, estate, 1000, leader);
-        assertTrue(purchase.ok(), purchase.result().message());
-        var grown = services.housing().completeExpansion(plot.propertyId(), expand);
-        UUID sale = UUID.randomUUID();
-        for (int attempt = 0; attempt < 2; attempt++) {
-            var sold = services.housing().sellCell(estate, plot.propertyId(), added, grown.revision(), sale,
-                HexClaimRules.Kind.GUILD_ESTATE, CROWNS, Set.of(), Set.of(), Owner.player(leader));
-            assertTrue(sold.ok(), sold.result().message());
-            assertEquals(1000, services.guildCrowns().balance(guild.id()));
-            assertEquals(500, services.premium().balance(leader).available());
-        }
+        assertThrows(DomainException.class, () -> services.hexes().buy(estate, member, false, 1, 1000, UUID.randomUUID()));
+        assertEquals(new HexCounts.Count(2, 0), services.hexes().buy(estate, leader, false, 2, 2000, UUID.randomUUID()));
+        assertEquals(500, services.guildCrowns().balance(guild.id()));
+        assertEquals(HexCounts.Count.NONE, services.hexes().count(Owner.player(leader)), "guild hexes belong to the guild");
+    }
+
+    @Test void vouchersPlayersAlreadyHoldAreHexesNow() {
+        UUID mira = account("Mira", 0);
+        voucher(mira, RankRewards.HOUSE_HEX, 2);
+        voucher(mira, RankRewards.PRODUCTION_HEX, 1);
+        assertEquals(new HexCounts.Count(2, 1), services.hexes().count(Owner.player(mira)));
+    }
+
+    @Test void freeHexesAreGivenOncePerPlot() {
+        UUID mira = account("Mira", 0);
+        Owner me = Owner.player(mira);
+        var plot = activate(claim(me, freeCell(), me, mira));
+        for (int look = 0; look < 3; look++) services.hexes().settleFree(me);
+        assertEquals(new HexCounts.Count(0, 1), services.hexes().count(me));
+        // The season's bonus adds one more to every plot, once.
+        services.ownership().grant(new OwnershipService.GrantRequest("bonus", me, PlotRules.current().productionBonus(), OwnershipService.Kind.UNLOCK, 1, null));
+        for (int look = 0; look < 3; look++) services.hexes().settleFree(me);
+        assertEquals(new HexCounts.Count(0, 2), services.hexes().count(me));
+        // Plots from before counting: one that never took its free hex is owed it, one that placed it is not.
+        backing.transaction(tx -> { tx.delete(HexCounts.FREE, plot.propertyId().toString(), tx.find(HexCounts.FREE, plot.propertyId().toString()).orElseThrow().revision()); return null; });
+        services.hexes().settleFree(me);
+        assertEquals(new HexCounts.Count(0, 4), services.hexes().count(me), "nothing is placed on it, so both are owed");
+        var cells = services.housing().property(plot.propertyId()).orElseThrow().location().cells();
+        var side = cells.cells().getFirst().neighbors().stream().filter(c -> c.r() != 0).findFirst().orElseThrow();
+        var roles = PlotRoles.resolve(cells, "", Set.of(), java.util.Map.of()).withAddedCell(side, PlotRoles.Role.PRODUCTION).text();
+        UUID op = UUID.randomUUID();
+        var placed = services.housing().placeHex(new HousingService.HexChange(me, plot.propertyId(), side, services.housing().slot(plot.propertyId()).orElseThrow().revision(), op, mira, true, roles),
+            HexClaimRules.Kind.PUBLIC, CONTEXT);
+        assertTrue(placed.ok(), placed.result().message());
+        services.housing().completeExpansion(plot.propertyId(), op);
+        backing.transaction(tx -> {
+            tx.save("production_plot", plot.propertyId().toString(), 0, java.util.Map.of("roles", roles));
+            tx.delete(HexCounts.FREE, plot.propertyId().toString(), tx.find(HexCounts.FREE, plot.propertyId().toString()).orElseThrow().revision());
+            return null;
+        });
+        services.hexes().settleFree(me);
+        assertEquals(new HexCounts.Count(0, 4), services.hexes().count(me), "three left in hand, and the plot still owed one of its two");
     }
 
     @Test void guildCrownsGoOneWayAndOnlyTheSpendPermissionSpendsThem() {
@@ -384,45 +324,17 @@ class PlotOwnershipTest {
         assertEquals(6, rules.player().productionMax());
         assertEquals(2, rules.productionFree(false, true), "the season bonus adds a free production hexagon");
         assertEquals(1, rules.productionFree(false, false));
-        assertEquals(0, rules.hexagonPrice(false, true, 0, false), "the first production hexagon is free");
-        assertEquals(500, rules.hexagonPrice(false, true, 1, false));
-        assertEquals(0, rules.hexagonPrice(false, true, 1, true), "with the bonus, the second is free too");
-        assertEquals(500, rules.hexagonPrice(false, false, 1, false), "a second housing hexagon costs 500");
+        assertEquals(500, rules.player().houseCrowns());
+        assertEquals(500, rules.player().productionCrowns());
+        assertEquals(1000, rules.guild().houseCrowns());
+        assertEquals(1000, rules.guild().productionCrowns());
+        assertEquals(2, rules.productionFree(true, true), "the season bonus is for player plots");
         assertEquals(2, rules.guild().maxPlots());
         assertEquals(2500, rules.guild().extraPlotCrowns());
         assertEquals(10, rules.guild().houseMax());
         assertEquals(12, rules.guild().productionMax());
-        assertEquals(0, rules.hexagonPrice(true, false, 3, false), "a guild's first four housing hexagons are free");
-        assertEquals(1000, rules.hexagonPrice(true, false, 4, false));
-        assertEquals(0, rules.hexagonPrice(true, true, 1, false));
-        assertEquals(1000, rules.hexagonPrice(true, true, 2, false));
         assertEquals(1, rules.player().samePerPlot());
         assertEquals(2, rules.guild().samePerPlot());
-    }
-
-    @Test void boughtHexagonPricesMoveWithARestoredPlot() {
-        var from = PlotCells.of(L, List.of(new HexCoord(0, 1), new HexCoord(1, 1)));
-        var to = PlotCells.of(L, List.of(new HexCoord(5, 3), new HexCoord(6, 3)));
-        var row = new com.hexvane.eterniamod.persistence.TransactionalStore.Row("housing_slot", "p", 3, java.util.Map.of(
-            "lattice", from.latticeId(), "cells", from.text(), "paid", "1:1=500"));
-        var destination = HousingService.ClaimLocation.ofCells("housing", to, HousingService.ClaimScope.PUBLIC, null, false);
-        String moved = HousingService.movedPaid(row, destination);
-        assertEquals(500, HousingService.paidFor(moved, new HexCoord(6, 3)), "the bought hexagon keeps its price after the move");
-        assertEquals(0, HousingService.paidFor(moved, new HexCoord(5, 3)), "the free one still gives nothing back");
-    }
-
-    @Test void reshapedHexagonsKeepTheirIndividualRefunds() {
-        var from = PlotCells.of(L, List.of(new HexCoord(0,0), new HexCoord(1,0), new HexCoord(2,0)));
-        var third = new HexCoord(0,1);
-        var destination = HousingService.ClaimLocation.ofCells("housing",
-            PlotCells.of(L, List.of(new HexCoord(0,0), new HexCoord(1,0), third)), HousingService.ClaimScope.PUBLIC, null, false);
-        var row = new com.hexvane.eterniamod.persistence.TransactionalStore.Row("housing_slot", "p", 3, java.util.Map.of(
-            "lattice", from.latticeId(), "cells", from.text(), "paid", "1:0=200;2:0=500"));
-        var moved = HousingService.movedPaid(row, destination);
-        assertEquals(0, HousingService.paidFor(moved, new HexCoord(0,0)));
-        assertEquals(200, HousingService.paidFor(moved, new HexCoord(1,0)));
-        assertEquals(500, HousingService.paidFor(moved, third));
-        assertEquals(0, HousingService.paidFor(moved, new HexCoord(2,0)));
     }
 
     private void voucher(UUID player, String content, long count) {
@@ -440,42 +352,6 @@ class PlotOwnershipTest {
         assertEquals(0, services.ownership().available(me, RankRewards.PLOT), "and is spent");
         activate(second);
         assertEquals(HexClaimRules.Reason.PLOT_CROWNS, claim(me, freeCell(), me, mira).result().reason(), "with no voucher left, Crowns again");
-    }
-
-    @Test void aHexagonVoucherPaysForAHexagonOfItsKindOnly() {
-        UUID mira = account("Mira", 0);
-        Owner me = Owner.player(mira);
-        voucher(mira, RankRewards.HOUSE_HEX, 1);
-        var home = activate(claim(me, freeCell(), me, mira));
-        var start = services.housing().property(home.propertyId()).orElseThrow().location().cells().cells().getFirst();
-        var neighbours = start.neighbors().stream().filter(c -> c.r() != 0).toList();
-        var wrongKind = services.housing().expandPlot(me, home.propertyId(), neighbours.get(0), home.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CONTEXT, me, 500L, mira, RankRewards.PRODUCTION_HEX);
-        assertEquals(HexClaimRules.Reason.CROWNS, wrongKind.result().reason(), "a house hexagon voucher does not pay for a production hexagon");
-        var house = services.housing().expandPlot(me, home.propertyId(), neighbours.get(0), home.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CONTEXT, me, 500L, mira, RankRewards.HOUSE_HEX, "", 0);
-        assertTrue(house.ok(), house.result().message());
-        assertEquals(0, house.charged());
-        assertEquals(0, services.ownership().available(me, RankRewards.HOUSE_HEX));
-        services.housing().completeExpansion(home.propertyId(), services.journal().unfinished().stream().filter(o -> o.kind().equals("EXPAND")).findFirst().orElseThrow().id());
-        assertEquals(0, services.housing().paidPrice(home.propertyId(), neighbours.get(0)), "selling it later gives no Crowns back");
-    }
-
-    @Test void aMissingVoucherCannotTurnAConfirmedFreeExpansionIntoAPaidPurchase() {
-        UUID player = account("Mira", 1000);
-        Owner owner = Owner.player(player);
-        var home = activate(claim(owner, freeCell(), owner, player));
-        var cells = services.housing().property(home.propertyId()).orElseThrow().location().cells();
-        var next = cells.cells().getFirst().neighbors().stream().filter(c -> c.r() != 0).findFirst().orElseThrow();
-        UUID operation = UUID.randomUUID();
-        var denied = services.housing().expandPlot(owner, home.propertyId(), next, home.revision(), operation,
-            HexClaimRules.Kind.PUBLIC, CONTEXT, owner, 500, player, RankRewards.HOUSE_HEX, "", 0);
-        assertEquals(HexClaimRules.Reason.PRICE_CHANGED, denied.result().reason());
-        assertEquals(1000, services.premium().balance(player).available());
-        assertEquals(cells, services.housing().property(home.propertyId()).orElseThrow().location().cells());
-        assertTrue(services.journal().find(operation).isEmpty());
-        var approved = services.housing().expandPlot(owner, home.propertyId(), next, home.revision(), operation,
-            HexClaimRules.Kind.PUBLIC, CONTEXT, owner, 500, player, RankRewards.HOUSE_HEX, "", 500);
-        assertTrue(approved.ok());
-        assertEquals(500, services.premium().balance(player).available());
     }
 
     @Test void aGuildPlotVoucherComesFromTheSpender() {

@@ -65,15 +65,10 @@ class HexCommitTest {
         assertFalse(NativeClaimCoordinator.paidFor(HexClaimRules.Kind.GUILD_ESTATE, 7), "estates start with seven either way, so no upgrade is needed");
     }
 
-    @Test void expansionPriceComesFromTheData() {
-        assertEquals(HexPlotSettings.current().expansionPrice(1), NativeClaimCoordinator.expansionPrice(1));
-        assertEquals(HexPlotSettings.current().expansionPrice(6), NativeClaimCoordinator.expansionPrice(6));
-    }
-
     @Test void refusalsCarryFriendlyTextAndTheReason() {
         var r = HexCommitResult.refused(HexClaimRules.Result.of(HexClaimRules.Reason.COINS, 2000));
         assertFalse(r.ok());
-        assertEquals("You need 2,000 coins for this hexagon.", r.playerMessage());
+        assertEquals("You need 2,000 coins for this hex.", r.playerMessage());
         assertEquals("eternia_hexplots.reason.coins", r.message().getMessageId());
         assertNull(r.plotId());
         var ok = HexCommitResult.success(HexPlotText.plots("expand.paid", "Your plot grew to {cells} hexagons. {coins} coins paid.", "cells", 2, "coins", 1000L), "p", HexClaimRules.Result.of(HexClaimRules.Reason.EXPAND_ALLOWED));
@@ -82,11 +77,10 @@ class HexCommitTest {
         assertFalse(ok.playerMessage().contains("-") || ok.playerMessage().contains("—"), "no dashes in player text");
     }
 
-    @Test void aPaidHexagonLostInACrashArrivesOnWorldLoad() {
+    @Test void aPlacedHexLostInACrashArrivesOnWorldLoad() {
         UUID mira = UUID.randomUUID();
         services.accounts().recordAuthenticatedLogin(mira, "Mira");
         Owner owner = Owner.player(mira);
-        services.economy().credit(owner, 1500, "mint");
         var claimed = services.housing().claimCells(owner, UUID.randomUUID(), UUID.randomUUID(), null,
             HousingService.ClaimLocation.ofCells("housing", PlotCells.of(L, Set.of(HOME)), HousingService.ClaimScope.PUBLIC, null, false),
             HexClaimRules.Candidate.of(HexClaimRules.Kind.PUBLIC, false), CONTEXT, owner);
@@ -100,13 +94,13 @@ class HexCommitTest {
         Map<UUID, HubPlotRecord> world = new HashMap<>(Map.of(plot.getPlotId(), plot));
         List<HubPlotRecord> saved = new ArrayList<>();
 
-        // Paid, then the server stops before the world shows the new hexagon.
+        // Placed, then the server stops before the world shows the new hexagon.
         HexCoord added = new HexCoord(0, 2);
         var layout = PlotRoles.resolve(claimed.cells(), "", Set.of(), null).withAddedCell(added, PlotRoles.Role.PRODUCTION);
-        var paid = services.housing().expandPlot(owner, slot.propertyId(), added, slot.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CONTEXT, owner,
-            -1, mira, null, layout.text());
+        var paid = services.housing().placeHex(new HousingService.HexChange(owner, slot.propertyId(), added, slot.revision(), UUID.randomUUID(), mira, true, layout.text()),
+            HexClaimRules.Kind.PUBLIC, CONTEXT);
         assertTrue(paid.ok());
-        assertEquals(500, services.economy().balance(owner).available());
+        assertEquals(0, services.hexes().count(owner).production());
         assertFalse(plot.containsColumn((int) L.centerX(added), (int) L.centerZ(added)), "not on the world record yet");
 
         var pending = services.housing().pendingExpansions("housing");
@@ -115,37 +109,31 @@ class HexCommitTest {
         assertTrue(NativeClaimCoordinator.showExpansion(pending.getFirst(), world::get, saved::add));
         assertEquals(pending.getFirst(), services.housing().pendingExpansion("housing", plot.getPlotId()).orElseThrow());
         assertTrue(services.housing().pendingExpansion("anotherWorld", plot.getPlotId()).isEmpty());
-        assertEquals(HexClaimRules.Reason.RECOVERY, services.housing().saleEligibilityNow("housing", plot.getPlotId(), owner, paid.slot().revision()));
         services.housing().completeExpansion(plot.getPlotId(), pending.getFirst().operationId());
-        var revision = services.housing().slotNow(plot.getPlotId()).orElseThrow().revision();
-        assertEquals(HexClaimRules.Reason.CHANGED, services.housing().saleEligibilityNow("housing", plot.getPlotId(), owner, paid.slot().revision()));
-        assertEquals(HexClaimRules.Reason.NO_PLOT, services.housing().saleEligibilityNow("anotherWorld", plot.getPlotId(), owner, revision));
-        assertEquals(HexClaimRules.Reason.SELL_ALLOWED, services.housing().saleEligibilityNow("housing", plot.getPlotId(), owner, revision));
         assertEquals(PlotCells.of(L, Set.of(HOME, added)), plot.getCells());
         assertTrue(plot.containsColumn((int) L.centerX(added), (int) L.centerZ(added)), "protected and shown now");
         assertEquals(70, plot.getFootprint().resolveVisualCenterY(), "same glow height");
         assertEquals(List.of(plot), saved);
         assertTrue(services.housing().pendingExpansions("housing").isEmpty());
         assertEquals(Set.of(), services.housing().reservedCells("housing"));
-        assertEquals(500, services.economy().balance(owner).available(), "charged exactly once");
+        assertEquals(0, services.hexes().count(owner).production(), "taken exactly once");
 
         // A second load finds nothing to do.
         assertFalse(NativeClaimCoordinator.showExpansion(pending.getFirst(), world::get, saved::add));
         assertEquals(1, saved.size());
     }
 
-    @Test void aPaidHexagonWaitsWhenThePlotIsNotInThisWorld() {
+    @Test void aPlacedHexWaitsWhenThePlotIsNotInThisWorld() {
         UUID bo = UUID.randomUUID();
         services.accounts().recordAuthenticatedLogin(bo, "Bo");
         Owner owner = Owner.player(bo);
-        services.economy().credit(owner, 1500, "mint");
         var claimed = services.housing().claimCells(owner, UUID.randomUUID(), UUID.randomUUID(), null,
             HousingService.ClaimLocation.ofCells("housing", PlotCells.of(L, Set.of(HOME)), HousingService.ClaimScope.PUBLIC, null, false),
             HexClaimRules.Candidate.of(HexClaimRules.Kind.PUBLIC, false), CONTEXT, owner);
         var op = services.journal().find(claimed.slot().operationId()).orElseThrow();
         services.journal().advance(op.id(), op.revision(), JournalService.State.WORLD_APPLIED);
         var slot = services.housing().activate(services.housing().slots(owner).getFirst().propertyId(), op.id());
-        services.housing().expandPlot(owner, slot.propertyId(), new HexCoord(0, 2), slot.revision(), UUID.randomUUID(), HexClaimRules.Kind.PUBLIC, CONTEXT, owner);
+        assertTrue(services.housing().placeHex(new HousingService.HexChange(owner, slot.propertyId(), new HexCoord(0, 2), slot.revision(), UUID.randomUUID(), bo, true, ""), HexClaimRules.Kind.PUBLIC, CONTEXT).ok());
         var pending = services.housing().pendingExpansions("housing").getFirst();
         assertFalse(NativeClaimCoordinator.showExpansion(pending, id -> null, p -> fail("nothing to save")));
         assertEquals(1, services.housing().pendingExpansions("housing").size(), "kept for the next load");

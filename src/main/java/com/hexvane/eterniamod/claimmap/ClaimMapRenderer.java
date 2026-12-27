@@ -49,10 +49,13 @@ public final class ClaimMapRenderer {
     /**
      * Everything one picture shows. {@code states} and {@code plots} cover {@link ClaimMapGeometry#visibleCells()};
      * a missing state paints as plain open land. {@code roads} are road and plaza surfaces (block rectangles).
-     * {@code playerX/Z} are null when the player is not in this world.
+     * {@code playerX/Z} are null when the player is not in this world. {@code chosen} is the plot outlined in white, or null.
      */
     public record Scene(ClaimMapGeometry geometry, Map<HexCoord, CellState> states, Map<HexCoord, UUID> plots,
-                        List<PlotRect> roads, Double playerX, Double playerZ) {
+                        List<PlotRect> roads, Double playerX, Double playerZ, UUID chosen) {
+        public Scene(ClaimMapGeometry geometry, Map<HexCoord, CellState> states, Map<HexCoord, UUID> plots, List<PlotRect> roads, Double playerX, Double playerZ) {
+            this(geometry, states, plots, roads, playerX, playerZ, null);
+        }
         public Scene {
             Objects.requireNonNull(geometry);
             states = Map.copyOf(states);
@@ -202,7 +205,7 @@ public final class ClaimMapRenderer {
                 UUID otherPlot = scene.plots().get(other);
                 boolean same = plot != null ? plot.equals(otherPlot) : scene.states().getOrDefault(other, CellState.FREE) == state && otherPlot == null;
                 if (same) continue;
-                gfx.setColor(withAlpha(brighter(ClaimMapPalette.color(state)), 1f));
+                gfx.setColor(plot != null && plot.equals(scene.chosen()) ? Color.WHITE : withAlpha(brighter(ClaimMapPalette.color(state)), 1f));
                 gfx.draw(new Line2D.Double(p[i][0], p[i][1], p[j][0], p[j][1]));
             }
         }

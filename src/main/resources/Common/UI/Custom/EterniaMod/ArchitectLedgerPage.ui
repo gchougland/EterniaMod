@@ -34,14 +34,14 @@ $T.@CodexScreen {
         @Card #Plots { Anchor: (Right: 14);
           #Art { Background: "Icons/plot.png"; }
           #Name { Text: "Your land"; }
-          #Detail { Text: "Find your personal plot or guild estate. Review a move when you need a new view."; }
-          #Open { Text: "My plots"; }
+          #Detail { Text: "See your plots, your hexes and the map. Claim, grow or move a plot, all in one place."; }
+          #Open { Text: "Open Home"; }
         }
         @Card #Place {
           #Art { Background: "Catalog/prop/potion_shelf/icon.png"; }
           #Name { Text: "Build and furnish"; }
-          #Detail { Text: "Browse your house styles and decorations anywhere. Stand on your plot to place them."; }
-          #Open { Text: "Housing inventory"; }
+          #Detail { Text: "Browse your houses, stations and decorations. Stand on your plot to place them."; }
+          #Open { Text: "Open Collection"; }
         }
       }
       Group { FlexWeight: 1; Anchor: (Bottom: 14); LayoutMode: Left;
@@ -51,19 +51,11 @@ $T.@CodexScreen {
           #Detail { Text: "Choose palettes and additions. Lay a garden path that welcomes visitors."; }
           #Open { Text: "Customize home"; }
         }
-        @Card #Claim {
-          #Art { Background: "Icons/housing.png"; }
-          #Name { Text: "Your first foundation"; }
-          #Detail { Text: "Open the land map to choose your claim."; }
-          #Open { Text: "Choose a plot"; }
-        }
-      }
-      Group { FlexWeight: 1; LayoutMode: Left;
         @Card #Guild { Anchor: (Right: 14);
           #Art { Background: "Icons/guild.png"; }
           #Name { Text: "Room for your people"; }
-          #Detail { Text: "Claim a guild estate, furnish the hall, and plan your community roads."; }
-          #Open { Text: "Guild estate"; }
+          #Detail { Text: "See the guild plots, furnish the hall, and plan your community roads."; }
+          #Open { Text: "Guild plots"; }
         }
         @Card #Waygate {
           #Art { Background: "Icons/worlds.png"; }

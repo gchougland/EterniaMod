@@ -33,56 +33,58 @@ public final class HexClaimRules {
     /** Why a claim, expansion or placement was allowed or refused. {@link #message()} is the English fallback. */
     public enum Reason {
         ALLOWED("allowed", "This plot can be claimed."),
-        EXPAND_ALLOWED("expandAllowed", "This hexagon can join your plot."),
+        EXPAND_ALLOWED("expandAllowed", "This hex can join your plot."),
         PLACE_ALLOWED("placeAllowed", "There is room here."),
-        NO_LATTICE("lattice", "This world does not use hexagon plots."),
+        NO_LATTICE("lattice", "This world does not use hex plots."),
         WORLD("world", "Use your plot deed in a world with housing."),
         CLAIMS_CLOSED("claimsClosed", "Plots cannot be claimed in this world. Visit a housing world to choose your land."),
-        WILDERNESS("wilderness", "This hexagon is wild land. Homes can only go on the open meadows."),
+        WILDERNESS("wilderness", "This hex is wild land. Homes can only go on the open meadows."),
         BIOME_LOADING("biomeLoading", "This land is still loading. Try again in a moment."),
-        HAS_PLOT("hasPlot", "You already have a plot. Type /e myplots to find it or move it."),
+        HAS_PLOT("hasPlot", "You already have a plot. Open Home in your Journal to find it or move it."),
         PLOT_LIMIT("plotLimit", "You already have {count} plots, the most you can have."),
         GUILD_PLOT_LIMIT("guildPlotLimit", "Your guild already has {count} plots, the most it can have."),
         PLOT_CROWNS("plotCrowns", "Another plot costs {count} Crowns."),
         GUILD_CROWNS("guildCrowns", "Your guild needs {count} Crowns for this."),
-        RECOVERY("recovery", "Your plot needs a moment to recover. Type /e myplots to see how it is doing."),
-        PERMISSION("permission", "Your guild role cannot claim the guild estate."),
+        RECOVERY("recovery", "Your plot needs a moment to recover. Open Home in your Journal to see how it is doing."),
+        PERMISSION("permission", "Your guild role cannot claim guild plots."),
         UPGRADE("upgrade", "Unlock the larger plot before claiming it."),
-        PACKED("packed", "Your packed plot is waiting. Type /e myplots to set it down again."),
+        PACKED("packed", "Your packed plot is waiting. Open Home in your Journal to set it down again."),
         LEGACY("legacy", "Your old house needs to move before you can claim another plot."),
         ROAD_WORK("roadWork", "Builders are still finishing a road here. Try again soon."),
-        SIZE_ONE("sizeOne", "Choose one hexagon for your plot."),
-        SIZE("size", "Choose {count} hexagons that touch each other."),
-        SHAPE("shape", "Your hexagons need to make the shape your plot allows."),
-        RESTORE_SHAPE("restoreShape", "Choose the same number of hexagons as your packed plot on a matching grid."),
-        CONTIGUOUS("contiguous", "Your hexagons must all touch each other."),
-        STREET("street", "Streets and plazas stay open to everyone. Pick a hexagon beside the road."),
-        TAKEN("taken", "Someone already lives on this hexagon."),
-        RESERVED("reserved", "Someone is claiming this hexagon right now. Pick another one."),
-        BLOCKED("blocked", "Builders are working on this ground. Pick another hexagon for now."),
-        ROAD("road", "Your plot needs a hexagon right beside a public road."),
-        ANCHOR("anchor", "Pick a hexagon touching your guild's land."),
-        MEMBERS("members", "A guild needs at least {count} members to claim its estate."),
-        GUILD_SLOT("guildSlot", "Your guild already has an estate."),
+        SIZE_ONE("sizeOne", "Choose one hex for your plot."),
+        SIZE("size", "Choose {count} hexes that touch each other."),
+        SHAPE("shape", "Your hexes need to make the shape your plot allows."),
+        RESTORE_SHAPE("restoreShape", "Choose the same number of hexes as your packed plot on a matching grid."),
+        CONTIGUOUS("contiguous", "Your hexes must all touch each other."),
+        STREET("street", "Streets and plazas stay open to everyone. Pick a hex beside the road."),
+        TAKEN("taken", "Someone already lives on this hex."),
+        RESERVED("reserved", "Someone is claiming this hex right now. Pick another one."),
+        BLOCKED("blocked", "Builders are working on this ground. Pick another hex for now."),
+        ROAD("road", "Your plot needs a hex right beside a public road."),
+        ANCHOR("anchor", "Pick a hex touching your guild's land."),
+        MEMBERS("members", "A guild needs at least {count} members to claim a plot."),
+        GUILD_SLOT("guildSlot", "Your guild already has a plot."),
         NO_PLOT("noPlot", "You need a plot before you can grow it."),
         LIMIT("limit", "Your plot is as large as it can grow."),
-        OWNED("owned", "This hexagon is already part of your plot."),
-        TOUCH("touch", "New hexagons must share a side with your plot."),
+        OWNED("owned", "This hex is already part of your plot."),
+        TOUCH("touch", "New hexes must share a side with your plot."),
         CHANGED("changed", "Your plot changed a moment ago. Look again and try once more."),
         PRICE_CHANGED("priceChanged", "The price changed. Check the new price and confirm again."),
-        COINS("coins", "You need {count} coins for this hexagon."),
-        CROWNS("crowns", "You need {count} Crowns for this hexagon."),
+        COINS("coins", "You need {count} coins for this hex."),
+        CROWNS("crowns", "You need {count} Crowns for this hex."),
         OUTSIDE("outside", "This goes on your own plot."),
-        CELL_FULL("cellFull", "This hexagon is full. Try another part of your plot, or grow your plot."),
-        GENERATORS_FULL("generatorsFull", "This hexagon has all the generators it can hold. Try another part of your plot."),
+        CELL_FULL("cellFull", "This hex is full. Try another part of your plot, or add a hex."),
+        GENERATORS_FULL("generatorsFull", "This hex has all the generators it can hold. Try another part of your plot."),
         SETBACK("setback", "Houses need {count} clear blocks inside the plot border."),
         ROAD_SETBACK("roadSetback", "Houses need five clear blocks from roads."),
-        SELL_ALLOWED("sellAllowed", "You can sell this hexagon."),
-        NOT_OWNED("notOwned", "This hexagon is not part of your plot."),
-        SMALLEST("smallest", "Your plot is already as small as it can be."),
-        SPAN("span", "This hexagon is too far from the other side of your plot."),
-        HOUSE_HERE("houseHere", "Your house stands on this hexagon. Pack it first or sell another one."),
-        PATH_HERE("pathHere", "Your garden path crosses this hexagon. Remove it first in Palettes and paths.");
+        PICK_UP_ALLOWED("pickUpAllowed", "You can pick up this hex."),
+        NOT_OWNED("notOwned", "This hex is not part of your plot."),
+        LAST_HOUSE_HEX("lastHouseHex", "Every plot keeps one house hex."),
+        NO_HOUSE_HEX("noHouseHex", "You have no house hexes left. Get more first."),
+        NO_PRODUCTION_HEX("noProductionHex", "You have no production hexes left. Get more first."),
+        SPAN("span", "This hex is too far from the other side of your plot."),
+        HOUSE_HERE("houseHere", "Your house stands on this hex. Pack your house first."),
+        PATH_HERE("pathHere", "Your garden path crosses this hex. Remove the path first from your Collection.");
 
         private final String id;
         private final String message;
@@ -101,7 +103,7 @@ public final class HexClaimRules {
         /** English fallback, with {@code {count}} still in place. */
         public String message() { return message; }
 
-        public boolean allowed() { return this == ALLOWED || this == EXPAND_ALLOWED || this == PLACE_ALLOWED || this == SELL_ALLOWED; }
+        public boolean allowed() { return this == ALLOWED || this == EXPAND_ALLOWED || this == PLACE_ALLOWED || this == PICK_UP_ALLOWED; }
     }
 
     /** Outcome of a rule check. {@code count} fills {@code {count}} in the message (cells, members, coins, blocks). */
@@ -243,14 +245,15 @@ public final class HexClaimRules {
     public static Result expand(Land land, Kind kind, UUID plot, HexCoord cell) { return expand(land, kind, plot, cell, HexPlotSettings.DEFAULTS); }
 
     /**
-     * Gives one cell back. The other cells keep their plot identity even if separated.
-     * The cell must not hold the house ({@code houseCells}) or a garden path ({@code pathCells}).
+     * Takes one cell off the plot. The other cells keep their plot identity even if separated.
+     * The cell must not hold the house ({@code houseCells}) or a garden path ({@code pathCells}), and a plot keeps one.
      */
-    public static Result sell(Set<HexCoord> current, HexCoord cell, Kind kind, HexPlotSettings settings, Set<HexCoord> houseCells, Set<HexCoord> pathCells) {
+    public static Result pickUp(Set<HexCoord> current, HexCoord cell, Set<HexCoord> houseCells, Set<HexCoord> pathCells) {
         if (!current.contains(cell)) return Result.of(Reason.NOT_OWNED);
+        if (current.size() == 1) return Result.of(Reason.LAST_HOUSE_HEX);
         if (houseCells.contains(cell)) return Result.of(Reason.HOUSE_HERE);
         if (pathCells.contains(cell)) return Result.of(Reason.PATH_HERE);
-        return Result.of(Reason.SELL_ALLOWED);
+        return Result.of(Reason.PICK_UP_ALLOWED);
     }
 
     /** Every cell the plot could grow into right now, in reading order. Empty at the cap. */

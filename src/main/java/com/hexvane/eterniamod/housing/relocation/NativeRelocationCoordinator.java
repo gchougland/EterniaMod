@@ -224,32 +224,6 @@ public final class NativeRelocationCoordinator {
             writePointer(pointer,baseline.file());
         } catch(IOException e){throw new UncheckedIOException(e);}
     }
-    /**
-     * Before a hex plot gives up {@code cell}: puts that hexagon's ground back the way the plot's saved ground has it
-     * (anything built there is removed), then saves the plot's ground without that hexagon. Columns a road protects
-     * now are left alone. Returns false when no saved ground covers the hexagon; its ground is then left as it is.
-     * World thread; the hexagon's chunks must be loaded.
-     */
-    public static boolean releaseCell(EterniaModPlugin plugin,World world,HubPlotRecord plot,HexCoord cell) {
-        return releaseCell(plugin,world,plot,cell,Runnable::run);
-    }
-    public static boolean releaseCell(EterniaModPlugin plugin,World world,HubPlotRecord plot,HexCoord cell,java.util.function.Consumer<Runnable> verify) {
-        return releaseCell(plugin,world,plot,cell,verify,null);
-    }
-
-    public record SaleBaseline(NativeSnapshotStore.Snapshot original,PlotCells remaining,byte[] encodedRemaining) {}
-
-    /** Prepares the remaining plot's file without changing the live pointer or writing speculative files. */
-    public static SaleBaseline readSaleBaseline(EterniaModPlugin plugin,UUID plot,PlotCells cells,HexCoord cell) throws IOException {
-        groundReady(plot).join();
-        var store=NativePlacementTransactions.snapshots(plugin);
-        Path pointer=store.files().resolve("baseline-"+plot+".pointer");
-        if(!Files.exists(pointer)||cells==null||!cells.contains(cell))return null;
-        var original=loadPointer(store,pointer);
-        var remaining=cells.size()==1?null:cells.without(cell);
-        return new SaleBaseline(original,remaining,remaining==null?null:encodeRemainingGround(original,remaining));
-    }
-
     private static byte[] encodeRemainingGround(NativeSnapshotStore.Snapshot original,PlotCells remaining) {
         var old=original.bounds();
         var box=remaining.bounds();
@@ -273,48 +247,63 @@ public final class NativeRelocationCoordinator {
         return NativeSnapshotStore.encodeSnapshot(bounds,remaining,doc).bytes();
     }
 
-    public static boolean releaseCell(EterniaModPlugin plugin,World world,HubPlotRecord plot,HexCoord cell,
-            java.util.function.Consumer<Runnable> verify,SaleBaseline prepared) {
-        groundReady(plot.getPlotId()).join();
-        var cells=plot.getCells();if(cells==null||!cells.contains(cell))throw new IllegalStateException("This hexagon is not part of the plot");
-        try {
-            var store=NativePlacementTransactions.snapshots(plugin);Path pointer=store.files().resolve("baseline-"+plot.getPlotId()+".pointer");
-            if(!Files.exists(pointer)){plugin.getLogger().atInfo().log("Plot %s sells %s with no saved ground; ground left as it is",plot.getPlotId(),cell);return false;}
-            var current=parseReference(Files.readString(pointer));
-            boolean sameFile=prepared!=null&&current.equals(prepared.original().file());
-            var old=sameFile?prepared.original():store.load(current);
-            var ob=old.bounds();var lattice=cells.lattice();
-            var rest=cells.size()==1?null:cells.without(cell);
-            BsonDocument back=new BsonDocument();back.putAll(old.document());back.remove("entities");
-            for(String type:List.of("blocks","fluids")){
-                var toBack=new BsonArray();
-                for(var value:old.document().getArray(type,new BsonArray())){
-                    var d=value.asDocument();int x=ob.minX()+d.getInt32("x").getValue(),z=ob.minZ()+d.getInt32("z").getValue();
-                    var at=lattice.cellAt(x,z);
-                    if(at.equals(cell)){if(!plugin.getInfrastructure().protectedColumn(world.getName(),x,z))toBack.add(d);}
-                }
-                back.put(type,toBack);
+    /**
+     * Storage worker. Puts the ground of a picked up hexagon back the way the plot's saved ground has it (anything left
+     * there is removed), then saves the plot's ground without it. Players standing there are moved up first, and columns
+     * a road protects now are left alone. Safe to repeat: once the saved ground no longer has the hexagon there is
+     * nothing left to do. {@code remaining} is the plot without the hexagon.
+     */
+    public static void restoreReleased(EterniaModPlugin plugin,World world,UUID plot,PlotCells remaining,HexCoord cell) throws IOException {
+        if(world.isInThread())throw new IllegalStateException("Putting ground back needs a storage worker");
+        groundReady(plot).join();
+        var store=NativePlacementTransactions.snapshots(plugin);Path pointer=store.files().resolve("baseline-"+plot+".pointer");
+        if(!Files.exists(pointer)){plugin.getLogger().atInfo().log("Plot %s gives up %s with no saved ground; ground left as it is",plot,cell);return;}
+        var old=loadPointer(store,pointer);
+        if(old.cells()==null||!old.cells().contains(cell))return;
+        var ob=old.bounds();var only=PlotCells.of(remaining.lattice(),List.of(cell));var mask=ColumnMask.of(only);
+        var saved=new BsonDocument();saved.putAll(old.document());saved.remove("entities");
+        for(String type:List.of("blocks","fluids")){
+            var own=new BsonArray();
+            for(var value:old.document().getArray(type,new BsonArray())){
+                var d=value.asDocument();
+                if(mask.contains(ob.minX()+d.getInt32("x").getValue(),ob.minZ()+d.getInt32("z").getValue()))own.add(d);
             }
-            boolean restored=!back.getArray("blocks").isEmpty();
-            if(restored){
-                var only=PlotCells.of(lattice,List.of(cell));
-                // The original file already holds these exact blocks. Apply its masked subset in memory.
-                HexRelocation.requireInside(back,ColumnMask.of(only),ob.minX(),ob.minZ());
-                var ground=new NativeSnapshotStore.Snapshot(null,ob,back,only);
-                store.apply(world,ground,ob.origin());
-                try {
-                    verify.accept(store.readForVerification(world,ground,ob.origin(),Set.of(),false));
-                } catch(RuntimeException failure) {
-                    plugin.getLogger().atWarning().withCause(failure).log("Could not verify restored ground for %s",cell);
-                }
-                var box=only.bounds();NativePlacementTransactions.flush(world,new NativeSnapshotStore.Bounds(box.x(),ob.minY(),box.z(),box.endX(),ob.maxY(),box.endZ()));
-            }else plugin.getLogger().atInfo().log("Plot %s sells %s but its saved ground does not cover it; ground left as it is",plot.getPlotId(),cell);
-            if(rest==null)return restored; // Retain the original baseline until the sale commits, including on retries.
-            byte[] bytes=sameFile&&rest.equals(prepared.remaining())?prepared.encodedRemaining():encodeRemainingGround(old,rest);
-            var shrunk=store.files().write(plot.getPlotId()+"-baseline-"+rest.size()+"-"+UUID.randomUUID()+".json",bytes);
-            writePointer(pointer,shrunk);
-            return restored;
-        } catch(IOException e){throw new UncheckedIOException(e);}
+            saved.put(type,own);
+        }
+        if(!saved.getArray("blocks").isEmpty()){
+            var box=only.bounds();var area=new NativeSnapshotStore.Bounds(box.x(),ob.minY(),box.z(),box.endX(),ob.maxY(),box.endZ());
+            var lease=holdPlotChunks(world,box,area);
+            try{
+                loadPlotSections(world,box,area);
+                clearOfPlayers(world,area,mask);
+                var check=com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,()->{
+                    var back=new BsonDocument();back.putAll(saved);
+                    for(String type:List.of("blocks","fluids")){
+                        var kept=new BsonArray();
+                        for(var value:saved.getArray(type)){
+                            var d=value.asDocument();
+                            if(!plugin.getInfrastructure().protectedColumn(world.getName(),ob.minX()+d.getInt32("x").getValue(),ob.minZ()+d.getInt32("z").getValue()))kept.add(value);
+                        }
+                        back.put(type,kept);
+                    }
+                    var ground=new NativeSnapshotStore.Snapshot(null,ob,back,only);
+                    store.apply(world,ground,ob.origin());
+                    return store.readForVerification(world,ground,ob.origin(),Set.of(),false);
+                });
+                try{check.run();}catch(RuntimeException failure){plugin.getLogger().atWarning().withCause(failure).log("Could not verify restored ground for %s",cell);}
+                NativePlacementTransactions.flush(world,area);
+            }finally{lease.release();}
+        }
+        var rest=old.cells().without(cell);
+        writePointer(pointer,store.files().write(plot+"-baseline-"+rest.size()+"-"+UUID.randomUUID()+".json",encodeRemainingGround(old,rest)));
+    }
+
+    /** Storage worker. Whether anything on one hexagon of a plot still holds items (a chest somebody filled). */
+    public static boolean holdsItems(EterniaModPlugin plugin,World world,HubPlotRecord plot,HexCoord cell) {
+        var only=PlotCells.of(plot.getCells().lattice(),List.of(cell));var box=only.bounds();var band=bounds(plot);
+        var area=new NativeSnapshotStore.Bounds(box.x(),band.minY(),box.z(),box.endX(),band.maxY(),box.endZ());
+        var store=NativePlacementTransactions.snapshots(plugin);
+        return NativePlacementTransactions.holdsItems(com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,()->store.readGround(world,area,ColumnMask.of(only))).get());
     }
     /** Load the original ground on the maintenance worker. Keep the pointer available for a retry. */
     public static NativeSnapshotStore.Snapshot resetBaseline(EterniaModPlugin plugin, UUID plot) throws IOException {
@@ -709,13 +698,13 @@ public final class NativeRelocationCoordinator {
             var instances=services.provenance().findAll(ids);
             if(instances.size()!=ids.size() || instances.stream().anyMatch(item -> !"PACKED".equals(item.state())
                 || !owner.equals(item.owner()) || !slot.propertyId().equals(item.propertyId())))
-                throw new IllegalStateException("Your packed items changed. Type /e myplots to check them.");
+                throw new IllegalStateException("Your packed items changed. Open Home in your Journal to check them.");
             var manifestRef=op.snapshotRef();var manifestHash=op.snapshotHash();
             var writes=NativeSnapshotStore.restoreBlocks(afterImage.document(),movedPersonal);
             String attempt=operation+"-"+UUID.randomUUID();
             try(var groundFile=store.files().stage(attempt+"-destination-baseline.json",baselineImage.bytes());
                 var afterFile=store.files().stage(attempt+"-destination.json",afterImage.bytes())) {
-                if(!placing.add(operation))throw new IllegalStateException("Your packed plot changed. Type /e myplots to check it.");
+                if(!placing.add(operation))throw new IllegalStateException("Your packed plot changed. Open Home in your Journal to check it.");
                 mine=true;
                 newBaseline=new NativeSnapshotStore.Snapshot(groundFile.publishForAttempt(),movedBounds,baselineImage.document());
                 after=new NativeSnapshotStore.Snapshot(afterFile.publishForAttempt(),movedBounds,afterImage.document());
@@ -1005,7 +994,7 @@ public final class NativeRelocationCoordinator {
         var packedItems = plugin.getServices().provenance().findAll(ids);
         if (packedItems.size()!=ids.size() || packedItems.stream().anyMatch(item ->
             !propertyId.equals(item.propertyId()) || !"PACKED".equals(item.state())))
-            throw new IllegalStateException("Your packed items changed. Type /e myplots to check them.");
+            throw new IllegalStateException("Your packed items changed. Open Home in your Journal to check them.");
         String attempt = operation + "-" + UUID.randomUUID();
         var stagedBaseline = store.files().stage(attempt+"-destination-baseline.json", baseline.bytes());
         try {
@@ -1139,7 +1128,7 @@ public final class NativeRelocationCoordinator {
         try {
             var images = prepared == null ? readPackedImages(operation) : prepared.images();
             if (!images.operation().equals(operation))
-                throw new IllegalStateException("Your packed plot changed. Type /e myplots to try again.");
+                throw new IllegalStateException("Your packed plot changed. Open Home in your Journal to try again.");
             var manifest = images.manifest();
             var oldPlot=JSON.fromJson(manifest.getDocument("plot").toJson(),HubPlotRecord.class);
             var packed=oldPlot.getCells();if(packed==null)throw new IllegalStateException("This packed plot is a rectangle; set it down in a world with rectangle plots");
@@ -1192,7 +1181,7 @@ public final class NativeRelocationCoordinator {
             var instances = prepared == null ? services.provenance().findAll(ids) : prepared.objects().keySet();
             if (instances.size()!=ids.size() || instances.stream().anyMatch(item -> !"PACKED".equals(item.state())
                 || !owner.equals(item.owner()) || !slot.propertyId().equals(item.propertyId()) || !ids.contains(item.id())))
-                throw new IllegalStateException("Your packed items changed. Type /e myplots to check them.");
+                throw new IllegalStateException("Your packed items changed. Open Home in your Journal to check them.");
             for(var item:instances) {
                 var object = prepared == null ? null : prepared.objects().get(item);
                 SnapshotFiles.Saved before, afterInstance;
@@ -1216,15 +1205,15 @@ public final class NativeRelocationCoordinator {
             var location = HousingService.ClaimLocation.ofCells(world.getName(),destination,guild==null?HousingService.ClaimScope.PUBLIC:HousingService.ClaimScope.GUILD,guild,oldPlot.hasBuilding());
             return () -> {
                 if (prepared != null && world.isInThread()) throw new IllegalStateException("Restore reservation requires a worker");
-                if (!placing.add(operation)) throw new IllegalStateException("Your packed plot changed. Type /e myplots to check it.");
+                if (!placing.add(operation)) throw new IllegalStateException("Your packed plot changed. Open Home in your Journal to check it.");
                 JournalService.Operation op;
                 try { op = services.batch(() -> {
                     var journal = services.journal().find(operation).orElseThrow();
                     if (journal.state()!=JournalService.State.PACKED || !owner.equals(journal.owner())
                         || !images.manifestFile().equals(new SnapshotFiles.Saved(journal.snapshotRef(),journal.snapshotHash())))
-                        throw new IllegalStateException("Your packed plot changed. Type /e myplots to check it.");
+                        throw new IllegalStateException("Your packed plot changed. Open Home in your Journal to check it.");
                     if (!services.provenance().findAll(ids).equals(instances))
-                        throw new IllegalStateException("Your packed items changed. Type /e myplots to check them.");
+                        throw new IllegalStateException("Your packed items changed. Open Home in your Journal to check them.");
                     services.housing().reserveRestore(slot.propertyId(),operation,actor,location);
                     // A lost commit reply can leave the reservation durable. Keep the verified files
                     // once all checks and writes have succeeded, before the database attempts commit.

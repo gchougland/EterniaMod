@@ -1,0 +1,10 @@
+$T = "Theme/Citadel.ui";
+// Something on the plot: its picture, its name and what can be done with it.
+Group #HThing { Anchor: (Height: 84, Bottom: 12); Background: $T.@JournalInsetSurface; Padding: (Full: 12); LayoutMode: Left;
+  Group { Anchor: (Width: 60, Height: 60, Right: 14); Background: $T.@IconTileSurface; Group #HThingPic { Anchor: (Left: 3, Top: 3, Width: 54, Height: 54); } }
+  Group { FlexWeight: 1; LayoutMode: Top;
+    Label #HThingName { Anchor: (Height: 30); Text: ""; HitTestVisible: false; Style: (FontSize: 17, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); }
+    Label #HThingSub { Anchor: (Height: 24); Text: ""; HitTestVisible: false; Style: (FontSize: 15, TextColor: $T.@Muted, VerticalAlignment: Center); }
+  }
+  $T.@SecondaryTextButton #HThingButton { Anchor: (Width: 150, Height: 44, Top: 8, Left: 10); Text: ""; Visible: false; }
+}

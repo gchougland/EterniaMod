@@ -22,11 +22,11 @@ public final class UiPresentation {
     }
     public static String contentName(String id){
         if("eternia:convenience/teleporter".equals(id))return "Home Waygate";
-        if("eternia:plot/production_bonus".equals(id))return "Extra free production hexagon";
+        if("eternia:plot/production_bonus".equals(id))return "Extra free production hex";
         if(id!=null)switch(id){
             case com.hexvane.eterniamod.domain.PremiumService.CROWNS:return "Crowns";
-            case com.hexvane.eterniamod.domain.RankRewards.HOUSE_HEX:return "House hexagon voucher";
-            case com.hexvane.eterniamod.domain.RankRewards.PRODUCTION_HEX:return "Production hexagon voucher";
+            case com.hexvane.eterniamod.domain.RankRewards.HOUSE_HEX:return "House hex";
+            case com.hexvane.eterniamod.domain.RankRewards.PRODUCTION_HEX:return "Production hex";
             case com.hexvane.eterniamod.domain.RankRewards.PLOT:return "Plot voucher";
             case com.hexvane.eterniamod.domain.RankRewards.GUILD_PLOT:return "Guild plot voucher";
             default:

@@ -101,56 +101,63 @@ public final class PropPackageCommit {
     public static java.util.concurrent.CompletableFuture<Message> packOnPlot(EterniaModPlugin plugin, World world,
             HubPlotManager plotManager, HubPlotRecord live, HubPlotRecord snapshot, UUID playerUuid,
             com.hexvane.eterniamod.hub.HubPlotProp prop, Runnable validate, java.util.function.Predicate<com.hexvane.eterniamod.domain.Owner> startMoving) {
-        return PropWork.submit(playerUuid, snapshot.getPlotId(), () -> {
+        return PropWork.submit(playerUuid, snapshot.getPlotId(), () ->
+            packNow(plugin, world, plotManager, live, snapshot, playerUuid, prop, validate, startMoving));
+    }
+
+    /** The pickup itself, for a storage worker that already holds the plot ({@link PropWork#submit}). */
+    public static Message packNow(EterniaModPlugin plugin, World world,
+            HubPlotManager plotManager, HubPlotRecord live, HubPlotRecord snapshot, UUID playerUuid,
+            com.hexvane.eterniamod.hub.HubPlotProp prop, Runnable validate,
+            java.util.function.Predicate<com.hexvane.eterniamod.domain.Owner> startMoving) throws Exception {
+        if (com.hexvane.eterniamod.housing.HousingAccess.locked(plugin,snapshot)) {
+            NativePlacementTransactions.healPickups(plugin,world,snapshot);
             if (com.hexvane.eterniamod.housing.HousingAccess.locked(plugin,snapshot)) {
-                NativePlacementTransactions.healPickups(plugin,world,snapshot);
-                if (com.hexvane.eterniamod.housing.HousingAccess.locked(plugin,snapshot)) {
-                    if (com.hexvane.eterniamod.housing.relocation.FailedPropRecovery.recover(plugin,world,snapshot,playerUuid)>0)
-                        return Message.raw("Your interrupted decoration was returned to your build inventory.");
-                    throw new IllegalStateException("Open My Plots and press Fix my plot.");
-                }
+                if (com.hexvane.eterniamod.housing.relocation.FailedPropRecovery.recover(plugin,world,snapshot,playerUuid)>0)
+                    return Message.raw("Your interrupted decoration was returned to your build inventory.");
+                throw new IllegalStateException("Open Home in your Journal and press Fix my plot.");
             }
-            if (prop == null) return Message.translation("eterniamod_common.eterniamod.common.noPropHere");
-            UUID id = prop.getInstanceId();
-            if (com.hexvane.eterniamod.production.ProductionRuntime.professionOf(prop.getPropId()) != null) {
-                var alreadyPacked = plugin.getServices().provenance().find(id)
-                    .filter(item -> item.state().equals("PACKED") && item.propertyId().equals(snapshot.getPlotId())
-                        && item.contentId().equals("eternia:prop/" + prop.getPropId()));
-                if (alreadyPacked.isPresent()) {
-                    // An older failed tier upgrade could leave only the plot entry after a completed pickup.
-                    com.hexvane.eterniamod.housing.HousingCustody.require(plugin,snapshot,playerUuid,alreadyPacked.get().owner(),
-                        com.hexvane.eterniamod.housing.HousingCustody.PACK);
-                    PropWork.world(world, () -> {
-                        validate.run();
-                        if (plotManager.getPlot(snapshot.getPlotId()) != live || !live.getProps().contains(prop))
-                            throw new IllegalStateException("The station has moved.");
-                        plotManager.removeProp(live,id);
-                        return plotManager.saveAsync();
-                    }).join();
-                    return Message.raw("Your station is already packed. You can place it again from your Collection.");
-                }
-            }
-            var operation = NativePlacementTransactions.pickup(plugin,world,snapshot,playerUuid,id,validate);
-            try {
+        }
+        if (prop == null) return Message.translation("eterniamod_common.eterniamod.common.noPropHere");
+        UUID id = prop.getInstanceId();
+        if (com.hexvane.eterniamod.production.ProductionRuntime.professionOf(prop.getPropId()) != null) {
+            var alreadyPacked = plugin.getServices().provenance().find(id)
+                .filter(item -> item.state().equals("PACKED") && item.propertyId().equals(snapshot.getPlotId())
+                    && item.contentId().equals("eternia:prop/" + prop.getPropId()));
+            if (alreadyPacked.isPresent()) {
+                // An older failed tier upgrade could leave only the plot entry after a completed pickup.
+                com.hexvane.eterniamod.housing.HousingCustody.require(plugin,snapshot,playerUuid,alreadyPacked.get().owner(),
+                    com.hexvane.eterniamod.housing.HousingCustody.PACK);
                 PropWork.world(world, () -> {
-                    if (plotManager.getPlot(snapshot.getPlotId()) != live) throw new IllegalStateException("The plot changed while saving.");
+                    validate.run();
+                    if (plotManager.getPlot(snapshot.getPlotId()) != live || !live.getProps().contains(prop))
+                        throw new IllegalStateException("The station has moved.");
                     plotManager.removeProp(live,id);
                     return plotManager.saveAsync();
                 }).join();
-                NativePlacementTransactions.complete(plugin,operation);
-            } catch (RuntimeException failure) {
-                NativePlacementTransactions.lock(plugin,operation);
-                throw failure;
+                return Message.raw("Your station is already packed. You can place it again from your Collection.");
             }
-            var custody = plugin.getServices().provenance().find(id).orElseThrow().owner();
-            boolean moving = PropWork.world(world, () -> {
-                return startMoving.test(custody);
-            });
-            if (moving) return Message.raw("Choose a spot for your decoration.");
-            return custody.kind()==com.hexvane.eterniamod.domain.Owner.Kind.GUILD
-                ? Message.raw("Decoration returned to the guild build inventory.")
-                : Message.translation("eterniamod_common.eterniamod.common.propPackaged");
+        }
+        var operation = NativePlacementTransactions.pickup(plugin,world,snapshot,playerUuid,id,validate);
+        try {
+            PropWork.world(world, () -> {
+                if (plotManager.getPlot(snapshot.getPlotId()) != live) throw new IllegalStateException("The plot changed while saving.");
+                plotManager.removeProp(live,id);
+                return plotManager.saveAsync();
+            }).join();
+            NativePlacementTransactions.complete(plugin,operation);
+        } catch (RuntimeException failure) {
+            NativePlacementTransactions.lock(plugin,operation);
+            throw failure;
+        }
+        var custody = plugin.getServices().provenance().find(id).orElseThrow().owner();
+        boolean moving = PropWork.world(world, () -> {
+            return startMoving.test(custody);
         });
+        if (moving) return Message.raw("Choose a spot for your decoration.");
+        return custody.kind()==com.hexvane.eterniamod.domain.Owner.Kind.GUILD
+            ? Message.raw("Decoration returned to the guild build inventory.")
+            : Message.translation("eterniamod_common.eterniamod.common.propPackaged");
     }
 
     /** A swirl of sparkles where the packed decoration stood. */

@@ -1,6 +1,7 @@
 package com.hexvane.eterniamod.wildland;
 
 import com.hexvane.eterniamod.EterniaModPlugin;
+import com.hexvane.eterniamod.claimmap.HomePage;
 import com.hexvane.eterniamod.domain.Owner;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
@@ -40,7 +41,8 @@ public final class WildLandCommand extends AbstractCommandCollection {
         @Override protected void execute(CommandContext context, Store<EntityStore> store, Ref<EntityStore> ref, PlayerRef player, World world) {
             EterniaModPlugin plugin = EterniaModPlugin.get();
             if (plugin == null) return;
-            if (!WildMapPage.open(plugin, ref, store, player, guild)) player.sendMessage(Message.raw("Land can only be claimed in adventure worlds."));
+            if (!WildProtection.covered(plugin, world)) { player.sendMessage(Message.raw("Land can only be claimed in adventure worlds.")); return; }
+            HomePage.open(plugin, ref, store, player, new HomePage.Focus(guild, false, null, null));
         }
     }
 
@@ -65,7 +67,7 @@ public final class WildLandCommand extends AbstractCommandCollection {
             if (plugin == null) return;
             var land = landFor(plugin, store, ref, player, world);
             if (land == null) { player.sendMessage(Message.raw("You have no land in this world. Use /e land map to claim some.")); return; }
-            WildFriendsMenu.open(plugin, ref, store, player, land.id());
+            HomePage.open(plugin, ref, store, player, new HomePage.Focus(land.owner().kind() == Owner.Kind.GUILD, false, com.hexvane.eterniamod.claimmap.HomeLogic.Step.FRIENDS, null));
         }
     }
 
@@ -112,7 +114,7 @@ public final class WildLandCommand extends AbstractCommandCollection {
             if (plugin == null) return;
             com.hexvane.eterniamod.socialui.SocialUiBootstrap.supply(plugin.getServices(), () -> WildLand.reloadSettings(plugin)).whenComplete((s, failure) -> world.execute(() ->
                 player.sendMessage(Message.raw(failure != null ? "WildLand.json could not be read: " + failure.getMessage()
-                    : "Land settings read. Player land: up to " + s.player().maxCells() + " hexagons, " + s.player().freeCells() + " free. Guild land: up to " + s.guild().maxCells() + ", " + s.guild().freeCells() + " free. Gap: " + s.bufferRings() + "."))));
+                    : "Land settings read. Player land: up to " + s.player().maxCells() + " hexes, " + s.player().freeCells() + " free. Guild land: up to " + s.guild().maxCells() + ", " + s.guild().freeCells() + " free. Gap: " + s.bufferRings() + "."))));
         }
     }
 

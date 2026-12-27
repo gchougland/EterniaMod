@@ -18,7 +18,7 @@ class WildMapLogicTest {
     private final WildLandSettings settings = WildLandSettings.DEFAULTS;
 
     private WildMapLogic.View view(Map<HexCoord, WildLandIndex.Land> land, HexCoord selected, long balance) {
-        return new WildMapLogic.View(me, null, null, false, false, Set.of(), land, settings, balance, c -> false, selected, false, false, null, false);
+        return new WildMapLogic.View(me, null, false, false, Set.of(), land, settings, balance, c -> false, selected);
     }
 
     private static Map<HexCoord, WildLandIndex.Land> land(WildLandIndex.Land... claims) {
@@ -54,7 +54,6 @@ class WildMapLogicTest {
         assertEquals(350, WildMapLogic.price(add), "a third hexagon");
         assertEquals(WildRules.Reason.COINS, WildMapLogic.addReason(view(all, HexCoord.ORIGIN.neighbor(3), 10)));
         assertEquals(WildRules.Reason.NOT_TOUCHING, WildMapLogic.addReason(view(all, new HexCoord(-5, -5), 1000)));
-        assertTrue(WildMapLogic.panel(add, null, null, false).claimEnabled());
     }
 
     @Test void guildLandMayBorderAMembersClaimWithoutChangingPersonalClaimRules() {
@@ -65,35 +64,10 @@ class WildMapLogicTest {
         for (boolean guildTab : List.of(false, true)) {
             for (boolean activeMember : List.of(false, true)) {
                 var members = activeMember ? Set.of(Owner.player(other).key()) : Set.<String>of();
-                var v = new WildMapLogic.View(me, guild, "Guild", guildTab, true, members, patch, settings,
-                    Long.MAX_VALUE, c -> false, cell, false, false, null, false);
+                var v = new WildMapLogic.View(me, guild, guildTab, true, members, patch, settings, Long.MAX_VALUE, c -> false, cell);
                 boolean allowed = guildTab && activeMember;
                 assertEquals(allowed ? CellState.FREE : CellState.RESERVED, WildMapLogic.states(v, window).get(cell));
                 assertEquals(allowed ? null : WildRules.Reason.TOO_CLOSE, WildMapLogic.addReason(v));
-                assertEquals(allowed, WildMapLogic.panel(v, window, null, false).claimEnabled());
-            }
-        }
-    }
-
-    @Test void refusalsStandOutAndClearWhenTheNextActionStartsOrSucceeds() {
-        var mine = claim(me, "Me", HexCoord.ORIGIN);
-        var lands = land(mine);
-        var cell = HexCoord.ORIGIN.neighbor(0);
-        var window = ClaimMapGeometry.centredOn(settings.lattice(), 0, 0);
-        assertTrue(WildMapLogic.panel(view(lands, cell, 0), window, null, false).statusError());
-        assertFalse(WildMapLogic.panel(view(lands, cell, Long.MAX_VALUE), window, null, false).statusError());
-        var split = claim(me, "Me", HexCoord.ORIGIN, HexCoord.ORIGIN.neighbor(0), HexCoord.ORIGIN.neighbor(3));
-        var release = WildMapLogic.panel(view(land(split), HexCoord.ORIGIN, 0), window, null, false);
-        assertFalse(release.claimEnabled());
-        assertTrue(release.statusError());
-        var reply = com.hypixel.hytale.server.core.Message.raw("Claim response");
-        for (boolean success : List.of(true, false)) {
-            for (boolean working : List.of(true, false)) {
-                var v = new WildMapLogic.View(me, null, null, false, false, Set.of(), lands, settings,
-                    0, c -> false, cell, false, working, reply, success);
-                var p = WildMapLogic.panel(v, window, null, false);
-                assertEquals(!working && !success, p.statusError());
-                if (!working) assertSame(reply, p.status());
             }
         }
     }

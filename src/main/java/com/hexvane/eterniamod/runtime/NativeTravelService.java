@@ -254,18 +254,14 @@ public final class NativeTravelService {
         return Set.copyOf(worlds);
     }
 
-    public void setTravelHome(PlayerRef player, UUID propertyId) {
+    /** Makes a plot the one /home goes to. False when it is not theirs to choose. */
+    public CompletableFuture<Boolean> setTravelHome(PlayerRef player, UUID propertyId) {
         var worlds = housingWorlds();
         var id = player.getUuid();
         try {
-            CompletableFuture.supplyAsync(() -> plugin.getServices().housing().setTravelHome(id, propertyId, worlds), HOME_LOOKUPS.get())
-                .whenComplete((ok, error) -> {
-                    if (error != null) plugin.getLogger().atWarning().withCause(error).log("Could not save home plot");
-                    if (player.getReference() != null) player.sendMessage(Message.raw(Boolean.TRUE.equals(ok)
-                        ? "Your home plot is set. Type /home to return here." : "Your home plot could not be set."));
-                });
+            return CompletableFuture.supplyAsync(() -> plugin.getServices().housing().setTravelHome(id, propertyId, worlds), HOME_LOOKUPS.get());
         } catch (RejectedExecutionException busy) {
-            player.sendMessage(Message.raw("Plot travel is busy. Try again in a moment."));
+            return CompletableFuture.failedFuture(new IllegalStateException("Plot travel is busy. Try again in a moment."));
         }
     }
 
