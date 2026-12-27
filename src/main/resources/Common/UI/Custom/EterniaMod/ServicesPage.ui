@@ -49,7 +49,7 @@ Group { Anchor: (Height: 30, Top: 13, Right: 10); Background: $T.@KeycapSurface;
 Label #HintCloseText { Anchor: (Height: 56); Style: $T.@HintLabelStyle; Text: "Close"; }
 }
 Group #HintJournal { LayoutMode: Left; Visible: false;
-Group { Anchor: (Height: 30, Top: 13, Right: 10); Background: $T.@KeycapSurface; Padding: (Horizontal: 11); Label { Style: $T.@KeyLabelStyle; Text: "O"; } }
+Group { Anchor: (Height: 30, Top: 13, Right: 10); Background: $T.@KeycapSurface; Padding: (Horizontal: 11); Label { Style: $T.@KeyLabelStyle; Text: "J"; } }
 Label { Anchor: (Height: 56); Style: $T.@HintLabelStyle; Text: "Your Journal: mail, guild, quests and collection"; }
 }
 }

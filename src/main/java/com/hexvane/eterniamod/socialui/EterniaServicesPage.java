@@ -1016,7 +1016,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 Row.info("You can choose from several free houses and props. Open your Journal to browse your Collection."),
                 Row.info("Take the World Portal to the housing world and type /e claim. Pick a green house hexagon near another player's house or beside a road. Choose Claim this plot, then Yes, claim it."),
                 Row.info("Type /home to reach your plot. Stand inside your house hexagon and open your Journal. Choose Home, then Houses. Choose Place on a starter house to see its preview."),
-                Row.info("Use the arrows to position your house and rotate it to face the road. Choose Place when you are happy with the preview. If you choose Walk around, press your Journal key (default O) or type /e housing to reopen the placement controls."),
+                Row.info("Use the arrows to position your house and rotate it to face the road. Choose Place when you are happy with the preview. If you choose Walk around, press your Journal key (default J) or type /e housing to reopen the placement controls."),
                 Row.info("For your free production hexagon, open Home and choose Add a hexagon. Pick a green hexagon beside your plot. Choose Add production hexagon, then Yes, add it."),
                 Row.info("Stand on your production hexagon. Open Home, choose Production stations, then choose Place on the Crop Plot to pick it up. Aim at the ground so the whole preview fits inside the hexagon. Use the control marked Place it to set it down."),
                 Row.info("Your personal plot is yours. Talk to Torren Ironbough about claiming a separate estate for your guild."),

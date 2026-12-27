@@ -2,6 +2,7 @@
 
 ## [1.2.7] - Unreleased
 
+- Prowl and the house placement hints now tell you the right key for your Journal, which is J.
 - Chat names now start with your rank, like [Admin]Name, in your rank's colour. Earned titles still show above your head.
 - Fixed a crash that could close a whole world when someone rode a mount into land that was still loading. If your mount falls behind, summon it again.
 - A packed plot that gets stuck while you place it is packed again by itself, with everything in it.
