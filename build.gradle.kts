@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.hexvane"
-version = "1.2.7"
+version = "1.3.0"
 val javaVersion = 25
 val embeddedLibraries by configurations.creating
 configurations.implementation { extendsFrom(embeddedLibraries) }

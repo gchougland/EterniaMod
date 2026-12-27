@@ -1,10 +1,14 @@
 # Changelog
 
-## [1.2.7] - Unreleased
+## [1.3.0] - Unreleased
 
 - Your teleporter limit now counts only the teleporters you placed in that adventure world, not everyone else's. Break one to free its place.
 - Teleporters can only be placed in adventure worlds.
+- Each adventure world now keeps its own goblin progress and Forgotten Temple for you. Progress you already made moves to the first adventure world you enter.
 - Prowl and the house placement hints now tell you the right key for your Journal, which is J.
+
+## [1.2.7] - 12/23/2026
+
 - Chat names now start with your rank, like [Admin]Name, in your rank's colour. Earned titles still show above your head.
 - Fixed a crash that could close a whole world when someone rode a mount into land that was still loading. If your mount falls behind, summon it again.
 - A packed plot that gets stuck while you place it is packed again by itself, with everything in it.
@@ -75,7 +79,7 @@
 - You now earn pass XP from more of what you do, not just fighting, mining and farming. Each activity has a daily limit, and quests give extra on top.
 - Six new titles to earn in the Beta Season: Beta, Critical, Meticulous, Tester, Lab Rat and Researcher.
 - Nameplates are redone. Your highest rank shows as a badge above your name, your guild's banner sits beside your name, and your other titles sit on one line underneath in their colour.
-- Each party now explores its own Forgotten Temple. Your goblin lab progress is your own, so nobody misses a repair because someone else got there first. Each adventure world keeps its own goblin progress for you.
+- Each party now explores its own Forgotten Temple. Your goblin lab progress is your own, so nobody misses a repair because someone else got there first.
 - A lab repair counts for everyone in your party who needs it next, even friends who are somewhere else.
 - A portal opened with a key only lets in the party of the first player through it.
 - Goblin breaches no longer appear on or right next to anyone's land.
