@@ -365,6 +365,10 @@ public final class NativeSmoke {
                 plugin.getLogger().atInfo().log("ETERNIA_TEMPLE_GATE_PASS");
                 return;
             }
+            if ("portal-limit".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+                com.hexvane.eterniamod.portals.NativePortalLimitSmoke.run(plugin);
+                return;
+            }
             if ("goblin-temples".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
                 com.hexvane.eterniamod.goblins.NativeGoblinTempleSmoke.run(plugin);
                 return;

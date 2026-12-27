@@ -47,6 +47,23 @@ class PersonalMapTest {
         assertEquals(4, reads.size());
     }
 
+    @Test void padsCountForTheirOwnerInTheirWorldOnly() {
+        var index = new PortalIndex(null, id -> new java.util.concurrent.CompletableFuture<>(), () -> 1000L);
+        UUID aria = UUID.randomUUID(), bram = UUID.randomUUID();
+        var saved = new PortalService.Portal("Orbis@1,64,0", "Orbis", 1, 64, 0, aria, "Aria", "P", false, Set.of(), Instant.EPOCH);
+        var broken = new PortalService.Portal("Orbis@2,64,0", "Orbis", 2, 64, 0, aria, "Aria", "P", false, Set.of(), Instant.EPOCH);
+        var old = new PortalService.Portal("Orbis@3,64,0", "Orbis", 3, 64, 0, null, "", "Old portal", false, Set.of(), Instant.EPOCH);
+        index.removed(broken.id());
+        index.placed("Orbis@9,64,0", aria);
+        index.loaded(List.of(saved, broken, old));
+        assertTrue(index.ownersReady());
+        assertEquals(2, index.count(aria, "Orbis"), "one saved, one just placed; the broken one stays gone");
+        assertEquals(0, index.count(aria, "Orbis Two"));
+        assertEquals(0, index.count(bram, "Orbis"));
+        index.removed(saved.id());
+        assertEquals(1, index.count(aria, "Orbis"));
+    }
+
     @Test void sharedMarkersShowToTheirMakerOnly() {
         UUID me = UUID.randomUUID(), them = UUID.randomUUID();
         assertTrue(PersonalMapMarkers.sharedVisibleTo(me, me));

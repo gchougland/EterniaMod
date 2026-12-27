@@ -2,6 +2,8 @@
 
 ## [1.2.7] - Unreleased
 
+- Your teleporter limit now counts only the teleporters you placed in that adventure world, not everyone else's. Break one to free its place.
+- Teleporters can only be placed in adventure worlds.
 - Prowl and the house placement hints now tell you the right key for your Journal, which is J.
 - Chat names now start with your rank, like [Admin]Name, in your rank's colour. Earned titles still show above your head.
 - Fixed a crash that could close a whole world when someone rode a mount into land that was still loading. If your mount falls behind, summon it again.

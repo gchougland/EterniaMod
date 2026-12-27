@@ -38,6 +38,9 @@ public final class PortalIndex {
     private final AtomicLong version = new AtomicLong();
     /** Who owns each pad, for the break guard. Filled at start and kept as pads come and go. */
     private final Map<String, Optional<UUID>> owners = new ConcurrentHashMap<>();
+    private final Set<String> removedEarly = new HashSet<>();
+    private volatile boolean ownersReady;
+    private volatile long ownersRetryAt;
 
     PortalIndex(EterniaServices services) {
         this(services, player -> CompletableFuture.supplyAsync(() -> services.portals().known(player), workers.get()),
@@ -91,20 +94,49 @@ public final class PortalIndex {
     /** Something about portals changed: every list reloads when next read. */
     public void changed() { version.incrementAndGet(); }
 
-    /** A pad was placed, adopted or changed hands. */
+    /** A pad was adopted, saved or changed hands. */
     public void put(PortalService.Portal portal) { owners.put(portal.id(), Optional.ofNullable(portal.owner())); changed(); }
-    public void removed(String id) { owners.remove(id); changed(); }
+    /** World thread, as a pad goes down and before it is saved, so two quick placements cannot both pass the limit. */
+    void placed(String id, UUID owner) { owners.put(id, Optional.of(owner)); }
+    public void removed(String id) {
+        synchronized (removedEarly) { if (!ownersReady) removedEarly.add(id); }
+        owners.remove(id); changed();
+    }
 
     /** The pad's owner when it has one and it is known here; empty for ownerless and not yet known pads. */
     public Optional<UUID> owner(String id) { return owners.getOrDefault(id, Optional.empty()); }
 
-    /** Loads every pad's owner, once at start. */
+    /** How many pads this player owns in one world. Memory only; trust it once {@link #ownersReady}. */
+    int count(UUID player, String world) {
+        int count = 0;
+        for (var pad : owners.entrySet())
+            if (pad.getValue().filter(player::equals).isPresent() && pad.getKey().substring(0, pad.getKey().lastIndexOf('@')).equals(world)) count++;
+        return count;
+    }
+
+    /** Whether every saved pad is in memory. Asks for them again, at most every few seconds, when an earlier read failed. */
+    boolean ownersReady() {
+        if (!ownersReady && clock.getAsLong() >= ownersRetryAt) loadOwners();
+        return ownersReady;
+    }
+
+    /** Loads every pad's owner, at start. */
     void loadOwners() {
+        ownersRetryAt = clock.getAsLong() + RETRY_MILLIS;
         SocialUiBootstrap.supply(services, () -> services.portals().all()).whenComplete((all, error) -> {
-            // Until this loads, the break guard knows no owners and lets anyone break a pad.
-            if (error != null) { com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atWarning().withCause(error).log("Could not load portal owners; portals are unprotected until they are next used"); return; }
-            all.forEach(p -> owners.putIfAbsent(p.id(), Optional.ofNullable(p.owner())));
+            // Until this loads, the break guard knows no owners and lets anyone break a pad, and nobody can place one.
+            if (error != null) { com.hexvane.eterniamod.EterniaModPlugin.get().getLogger().atWarning().withCause(error).log("Could not load portal owners; portals are unprotected until they load"); return; }
+            loaded(all);
         });
+    }
+
+    void loaded(List<PortalService.Portal> all) {
+        synchronized (removedEarly) {
+            // A pad broken while the list was on its way must not come back.
+            for (var p : all) if (!removedEarly.contains(p.id())) owners.putIfAbsent(p.id(), Optional.ofNullable(p.owner()));
+            ownersReady = true;
+            removedEarly.clear();
+        }
     }
 
     public void forget(UUID player) { lists.remove(player); }

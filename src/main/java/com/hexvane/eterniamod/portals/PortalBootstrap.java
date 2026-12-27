@@ -64,7 +64,9 @@ public final class PortalBootstrap {
         EterniaPortalBlock.register(owner.getChunkStoreRegistry());
         owner.getChunkStoreRegistry().registerSystem(new Placed());
         owner.getChunkStoreRegistry().registerSystem(new Removed());
-        owner.getCodecRegistry(Interaction.CODEC).register("EterniaPortal", EterniaPortalUse.class, EterniaPortalUse.CODEC);
+        owner.getCodecRegistry(Interaction.CODEC).register("EterniaPortal", EterniaPortalUse.class, EterniaPortalUse.CODEC)
+            .register("EterniaAdventureOnly", PortalPlacement.AdventureOnly.class, PortalPlacement.AdventureOnly.CODEC)
+            .register("EterniaPortalLimit", PortalPlacement.Limit.class, PortalPlacement.Limit.CODEC);
         owner.getEntityStoreRegistry().registerSystem(new BreakGuard());
         owner.getEntityStoreRegistry().registerSystem(new DamageGuard());
         // Vanilla adds its own providers on AddWorldEvent; StartWorldEvent comes after, so ours replace theirs either way.
@@ -208,6 +210,7 @@ public final class PortalBootstrap {
             if (p == null || owner == null) return;
             String world = store.getExternalData().getWorld().getName();
             var services = plugin.getServices();
+            index.placed(PortalService.id(world, p.x, p.y, p.z), owner);
             SocialUiBootstrap.supply(services, () -> {
                 String name = services.accounts().find(owner).map(AccountService.Account::displayName).orElse(null);
                 return services.portals().place(owner, name, world, p.x, p.y, p.z);
@@ -234,8 +237,10 @@ public final class PortalBootstrap {
             if (p == null) return;
             String id = PortalService.id(store.getExternalData().getWorld().getName(), p.x, p.y, p.z);
             var services = plugin.getServices();
+            // Gone from memory at once, which frees the owner's slot. A pad placed here next must not be undone by this save.
+            index.removed(id);
             SocialUiBootstrap.supply(services, () -> { services.portals().remove(id); return null; })
-                .whenComplete((v, error) -> { if (error == null) index.removed(id); else plugin.getLogger().atWarning().withCause(error).log("Could not remove a broken portal"); });
+                .whenComplete((v, error) -> { if (error == null) index.changed(); else plugin.getLogger().atWarning().withCause(error).log("Could not remove a broken portal"); });
         }
     }
 

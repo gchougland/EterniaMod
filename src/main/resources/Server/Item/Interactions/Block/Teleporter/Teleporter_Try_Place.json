@@ -1,0 +1,12 @@
+{
+  "Type": "EterniaPortalLimit",
+  "Value": 2,
+  "Next": {
+    "Type": "PlaceBlock",
+    "RunTime": 0.125
+  },
+  "Failed": {
+    "Type": "SendMessage",
+    "Key": "eternia_portals.limitReached"
+  }
+}
