@@ -119,6 +119,8 @@ class HomeTest {
 
     @Test void aSwapUsesAHexOfTheOtherKind() {
         HexCoord farm = cells().getLast();
+        for (boolean up : new boolean[] {true, false})
+            assertEquals("Press one of your hexes first.", HomeLogic.hexRefusal(at(HomeScenes.settled(street, 1, 1), Step.PLOT, true, null), up), "a late press");
         assertTrue(HomeLogic.hexRefusal(at(HomeScenes.settled(street, 0, 4), Step.HEX, true, farm), false).contains("house hex"));
         boolean joins = cells().getFirst().adjacent(farm);
         assertEquals(joins, HomeLogic.hexRefusal(at(HomeScenes.settled(street, 1, 0), Step.HEX, true, farm), false) == null);

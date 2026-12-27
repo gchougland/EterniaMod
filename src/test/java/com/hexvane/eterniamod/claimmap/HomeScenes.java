@@ -34,6 +34,11 @@ import java.util.UUID;
  * empty edge of the world. Terrain tiles are painted procedurally in the world map's own format (32 pixels a chunk).
  * {@link #writeAll} writes each scenario's real picture (ClaimMapRenderer) and the exact commands the page sends
  * (HomeScreen through HomeLogic) as a test case for the Hytale MCP {@code ui_render}.
+ *
+ * <p>To redraw {@code notes/pictures/home}: run the unit tests, copy {@code build/home-scenes/home.test.json} to
+ * {@code tests/hytale/} and {@code build/home-scenes/*.png} to {@code Common/Icons/ItemsGenerated/}, delete the old
+ * pictures (the renderer keeps ones that exist), run the {@code home} test file with the Hytale MCP, then remove the
+ * {@code EterniaMod_ClaimMap_preview_*.png} copies again so they never ship.
  */
 final class HomeScenes {
     static final HexLattice L = com.hexvane.eterniamod.hexplots.TestLattices.CLASSIC;

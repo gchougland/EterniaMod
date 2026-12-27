@@ -147,6 +147,7 @@ public final class HomeLogic {
 
     /** Why the pressed hex of the player's plot cannot be picked up or changed to the other kind, or null. */
     static String hexRefusal(State s, boolean up) {
+        if (s.selected() == null) return "Press one of your hexes first.";
         var plot = s.standing();
         if (plot == null || !plot.roles().cells().contains(s.selected())) return "This hex is not part of your plot.";
         if (!s.owned().mayResize()) return "Your guild role cannot change the guild's hexes.";
@@ -526,7 +527,7 @@ public final class HomeLogic {
             int free = PlotRules.current().productionFree(own.isGuild(), false);
             side.add(new Kicker("Comes with"));
             int houses = HexPlotSettings.current().startShape(kind(s), own.larger()).size();
-            side.add(new Pair(HomeScreen.HOUSE_HEX, hexes(houses, "house "), "Placed on this spot", HomeScreen.PRODUCTION_HEX, hexes(free, "production "), "Added to your hexes"));
+            side.add(new Pair(HomeScreen.HOUSE_HEX, hexes(houses, "house "), "Placed on this spot", HomeScreen.PRODUCTION_HEX, hexes(free, "production "), own.isGuild() ? "Added to your guild's hexes" : "Added to your hexes"));
         }
         var option = option(s);
         boolean ready = option != null && option.result().valid();
