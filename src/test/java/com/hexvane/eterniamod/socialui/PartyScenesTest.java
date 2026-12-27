@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PartyScenesTest {
     /** Writes build/party-scenes/party.test.json with the real commands. Child JVM, as ClaimMapTest. */
     @Test void sceneCommands(@org.junit.jupiter.api.io.TempDir java.nio.file.Path temp) throws Exception {
-        String cp = String.join(java.io.File.pathSeparator,
+        String cp = String.join(java.io.File.pathSeparator, "src/main/resources",
             java.nio.file.Path.of(getClass().getProtectionDomain().getCodeSource().getLocation().toURI()).toString(),
             java.nio.file.Path.of(PartyPage.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString(),
             java.nio.file.Path.of(UICommandBuilder.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString(),

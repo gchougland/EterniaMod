@@ -311,7 +311,7 @@ class ClaimMapTest {
      * manager, which the shared test JVM cannot take (same approach as GatehouseDeskTest).
      */
     @Test void scenarioCommandsAndPictures(@org.junit.jupiter.api.io.TempDir java.nio.file.Path temp) throws Exception {
-        String cp = String.join(java.io.File.pathSeparator,
+        String cp = String.join(java.io.File.pathSeparator, "src/main/resources",
             java.nio.file.Path.of(getClass().getProtectionDomain().getCodeSource().getLocation().toURI()).toString(),
             java.nio.file.Path.of(ClaimMapScreen.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString(),
             java.nio.file.Path.of(UICommandBuilder.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString(),

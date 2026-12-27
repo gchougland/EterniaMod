@@ -41,7 +41,6 @@ final class ChatDockPage extends EterniaInteractiveCustomUIPage<ChatDockPage.Dat
         this.channel = channel;
     }
 
-    @Override protected Object shownPart() { return java.util.List.of(channel, emotes, settingsOpen); }
     @Override
     public void draw(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder c, @Nonnull UIEventBuilder e, @Nonnull Store<EntityStore> store) {
         var history = dock.history(playerRef.getUuid());

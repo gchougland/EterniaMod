@@ -50,7 +50,8 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
         var component=store.getComponent(ref,Player.getComponentType());
         if(component!=null)component.getPageManager().openCustomPage(ref,store,new PremiumShopPage(plugin,player));
     }
-    @Override protected Object shownPart() { return java.util.List.of(category, search); }
+    @Override protected String listArea() { return "#CardList"; }
+    @Override protected Object shownList() { return java.util.Arrays.asList(category, search); }
     @Override public void draw(Ref<EntityStore> ref,UICommandBuilder c,UIEventBuilder e,Store<EntityStore> store){
         c.append("EterniaMod/PremiumShopPage.ui");bindHome(e);showWallet(c,ref,store);routes.clear();com.hexvane.eterniamod.socialui.SocialUiBootstrap.journalTabs(c,"STORE",busy,(tab,route)->bind(e,tab,route));var balance=snapshot.balance();
 
@@ -60,6 +61,7 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
             String name=categories.get(n);
             bind(e,com.hexvane.eterniamod.ui.JournalChrome.sideTab(c,"#Categories",n,PremiumService.categoryLabel(name),categoryIcon(name),category.equals(name),busy),"Category:"+n);
         }
+        c.append("#CardList","EterniaMod/PremiumCards.ui");
         c.set("#Catalog.Visible",selected==null);c.set("#ConfirmView.Visible",selected!=null);
         if(selected==null){
             c.append("#SearchBar","EterniaMod/CatalogSearch.ui");

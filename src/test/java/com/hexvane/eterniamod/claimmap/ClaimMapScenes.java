@@ -173,8 +173,10 @@ final class ClaimMapScenes {
         Set<String> ids = new HashSet<>();
         var m = java.util.regex.Pattern.compile("#([A-Za-z0-9]+)").matcher(ui);
         while (m.find()) ids.add(m.group(1));
+        var states = new java.util.LinkedHashMap<String, UICommandBuilder>();
         for (Scene scene : scenes()) {
             var c = new UICommandBuilder();
+            if (states.size() < 6) states.put(scene.name(), c);
             ClaimMapScreen.open(c, scene.situation().shown() != null ? scene.situation().shown() : street().window());
             ClaimMapScreen.show(c, ClaimMapLogic.panel(scene.situation()));
             for (var command : c.getCommands()) {
@@ -183,6 +185,8 @@ final class ClaimMapScenes {
                 if (!ids.contains(first)) throw new AssertionError(scene.name() + ": page has no #" + first + " for " + command.selector);
             }
         }
+        var redrawn = com.hexvane.eterniamod.ui.PageChanges.redrawn(states);
+        if (!redrawn.isEmpty()) throw new AssertionError("the claim map would be redrawn: " + redrawn);
         for (var b : ClaimMapScreen.ACTIONS) if (!ids.contains(b.selector().substring(1))) throw new AssertionError("no " + b.selector());
     }
 

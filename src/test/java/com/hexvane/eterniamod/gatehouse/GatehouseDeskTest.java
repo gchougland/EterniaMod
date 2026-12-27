@@ -18,7 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class GatehouseDeskTest {
     @Test void deskCommandsInEveryState(@TempDir Path temp) throws Exception {
-        String cp = String.join(java.io.File.pathSeparator,
+        String cp = String.join(java.io.File.pathSeparator, "src/main/resources",
             Path.of(getClass().getProtectionDomain().getCodeSource().getLocation().toURI()).toString(),
             Path.of(GatehouseDesk.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString(),
             Path.of(UICommandBuilder.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString());
@@ -47,6 +47,13 @@ class GatehouseDeskTest {
                 write("premium-upcoming", deskHome(premiumUpcoming(), "", false));
                 routesInEachState();
                 emptyDeskShowsTheClosedGate();
+                var states = new LinkedHashMap<String, UICommandBuilder>();
+                states.put("empty", deskHome(empty(), "", false));
+                states.put("several", deskHome(severalActive(), "", false));
+                states.put("busy", deskHome(severalActive(), "", true));
+                states.put("overfull", deskHome(overfull(), "Done.", false));
+                var redrawn = com.hexvane.eterniamod.ui.PageChanges.redrawn(states);
+                check(redrawn.isEmpty(), "a button would scroll the desk back: " + redrawn);
                 everyAddressedIdExists();
             } catch (Throwable failure) {
                 var text = new java.io.StringWriter(); failure.printStackTrace(new java.io.PrintWriter(text));

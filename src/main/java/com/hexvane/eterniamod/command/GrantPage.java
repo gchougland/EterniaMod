@@ -80,7 +80,7 @@ final class GrantPage extends EterniaInteractiveCustomUIPage<GrantPage.Data> {
         }));
     }
 
-    @Override protected Object shownPart() { return java.util.List.of(category, search, page); }
+    @Override protected Object shownPart() { return java.util.Arrays.asList(category, search, page); }
     @Override
     public void draw(Ref<EntityStore> ref, UICommandBuilder c, UIEventBuilder e, Store<EntityStore> store) {
         c.append("EterniaMod/GrantPage.ui");

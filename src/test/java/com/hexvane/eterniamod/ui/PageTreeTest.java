@@ -34,6 +34,7 @@ class PageTreeTest {
         try {
             assertTrue(child.waitFor(60, TimeUnit.SECONDS));
             assertEquals(0, child.exitValue(), Files.readString(log));
+            System.out.print(Files.readString(log));
         } finally { if (child.isAlive()) child.destroyForcibly(); }
     }
     private static String location(Class<?> type) throws Exception {
@@ -48,7 +49,7 @@ class PageTreeTest {
                 try { method.invoke(new Cases()); }
                 catch (Throwable failure) { failed++; System.out.println(method.getName()); (failure.getCause() == null ? failure : failure.getCause()).printStackTrace(System.out); }
             }
-            System.exit(failed == 0 && run == 10 ? 0 : 1);
+            System.exit(failed == 0 && run == 14 ? 0 : 1);
         }
     }
 
@@ -166,6 +167,60 @@ class PageTreeTest {
         assertEquals(3, change(open, tree((c, e) -> shop.accept(c, false))).commands().length);
         // Shown again without a picture of its own, the old one would be wrong.
         assertNull(open.update(tree((c, e) -> { c.append("EterniaMod/PremiumShopPage.ui"); c.set("#ConfirmView.Visible", true); c.set("#SelectedPreview.Visible", true); })));
+    }
+
+    void checkAListThatIsClearedAndFilledAgain() {
+        BiConsumer<UICommandBuilder, Integer> board = (c, rows) -> {
+            c.append("EterniaMod/GuildBoardPage.ui");
+            c.append("#PostList", "EterniaMod/GuildPostNav.ui");
+            c.clear("#PostList");
+            for (int i = 0; i < rows; i++) c.append("#PostList", "EterniaMod/GuildPostNav.ui");
+        };
+        assertEquals(0, change(tree((c, e) -> board.accept(c, 3)), tree((c, e) -> board.accept(c, 3))).commands().length);
+        assertEquals(List.of("#PostList"), of(change(tree((c, e) -> board.accept(c, 3)), tree((c, e) -> board.accept(c, 4))), CustomUICommandType.Append));
+        // The same when only the list is refreshed while the page is open.
+        var open = tree((c, e) -> board.accept(c, 3));
+        var refill = new UICommandBuilder().clear("#PostList").append("#PostList", "EterniaMod/GuildPostNav.ui");
+        open.apply(refill.getCommands(), new UIEventBuilder().getEvents());
+        assertTrue(open.follows(), open.reason);
+        assertEquals(0, change(open, tree((c, e) -> board.accept(c, 1))).commands().length);
+    }
+
+    void checkANewCategoryKeepsTheStripBesideTheList() {
+        BiConsumer<UICommandBuilder, String> shop = (c, title) -> {
+            c.append("EterniaMod/PremiumShopPage.ui").append("#CardList", "EterniaMod/PremiumCards.ui");
+            c.set("#Notice.Text", title);
+        };
+        var open = tree((c, e) -> shop.accept(c, "Pets"));
+        var next = tree((c, e) -> shop.accept(c, "Titles"));
+        next.replace("#CardList");
+        var change = change(open, next);
+        assertEquals(List.of("#CardList[0]"), of(change, CustomUICommandType.InsertBefore));
+        assertEquals(List.of("#CardList[1]"), of(change, CustomUICommandType.Remove));
+        assertEquals(3, change.commands().length);
+    }
+
+    /** Drawn on the world thread after each press, so a long list has to stay well inside one tick. */
+    void checkALongListIsQuick() {
+        var rows = new String[200];
+        for (int i = 0; i < rows.length; i++) rows[i] = "Upgrade " + i + "/" + i + "/" + i;
+        long best = Long.MAX_VALUE;
+        for (int round = 0; round < 60; round++) {
+            var open = station(rows);
+            rows[round] = "Bought/1/" + round;
+            long start = System.nanoTime();
+            change(open, station(rows));
+            best = Math.min(best, System.nanoTime() - start);
+        }
+        System.out.println("200 rows: " + best / 1000 + " microseconds");
+        assertTrue(best < 15_000_000, "200 rows took " + best / 1000 + " microseconds");
+    }
+
+    /** Worlds draw pages at the same time and share the documents. */
+    void checkWorldsCanDrawTogether() {
+        var expected = change(station("One/1/0"), station("Two/2/0")).commands().length;
+        assertTrue(java.util.stream.IntStream.range(0, 400).parallel()
+            .allMatch(i -> change(station("One/1/0"), station("Two/2/0")).commands().length == expected));
     }
 
     void checkWhatCannotBeFollowedIsRedrawn() {

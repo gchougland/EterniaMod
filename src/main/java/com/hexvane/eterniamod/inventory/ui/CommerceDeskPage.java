@@ -31,7 +31,7 @@ public final class CommerceDeskPage extends EterniaInteractiveCustomUIPage<Comme
     public static void open(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,Mode mode,String focus,String one,String two,String three){
         if(!SocialUiBootstrap.isOpen(plugin.getServices())||!ref.isValid())return;var component=store.getComponent(ref,Player.getComponentType());if(component!=null)component.getPageManager().openCustomPage(ref,store,new CommerceDeskPage(plugin,player,mode,focus,one,two,three));
     }
-    @Override protected Object shownPart() { return java.util.List.of(mode, focus, page, pending != null); }
+    @Override protected Object shownPart() { return java.util.Arrays.asList(mode, focus, page, pending != null); }
     @Override public void draw(Ref<EntityStore> ref,UICommandBuilder commands,UIEventBuilder events,Store<EntityStore> store){
         commands.append("EterniaMod/ServicesPage.ui");bindHome(events);showWallet(commands,ref,store);commands.append("#ServicesBody","EterniaMod/"+(mode==Mode.MAIL?"ServicesMail":mode==Mode.TRADE?"ServicesTrade":"ServicesDirectory")+".ui");String desk=mode==Mode.MAIL?"Post office":mode==Mode.TRADE||mode==Mode.TRADES?"Trading table":"Market vault";routes.clear();
         com.hexvane.eterniamod.ui.JournalChrome.header(commands,desk,"Eternia Market",mode==Mode.MAIL?"mail":mode==Mode.TRADE||mode==Mode.TRADES?"trade":"market");

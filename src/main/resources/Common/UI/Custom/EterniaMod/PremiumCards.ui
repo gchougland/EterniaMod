@@ -1,0 +1,3 @@
+$C = "../Common.ui";
+
+Group #Cards { FlexWeight: 1; LayoutMode: TopScrolling; KeepScrollPosition: true; ScrollbarStyle: $C.@DefaultScrollbarStyle; }

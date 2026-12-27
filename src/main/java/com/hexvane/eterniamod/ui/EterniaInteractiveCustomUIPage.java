@@ -30,6 +30,7 @@ public abstract class EterniaInteractiveCustomUIPage<T> extends InteractiveCusto
     /** What the player's screen holds, so a change can be sent without redrawing it. Owned by the world thread. */
     private PageTree screen;
     private Object lastPart;
+    private Object lastList;
     /** What each part of the page with its own scroll bar showed last, by selector. */
     private final java.util.Map<String, Object> lastContents = new java.util.HashMap<>();
     private final java.util.List<String> startAtTop = new java.util.ArrayList<>();
@@ -132,6 +133,9 @@ public abstract class EterniaInteractiveCustomUIPage<T> extends InteractiveCusto
         // A redraw throws every element away and scroll bars jump to the top, so change the open screen instead.
         // Another tab or page of a list is a new view and starts at the top.
         if (!startAtTop.isEmpty()) wanted.startAtTop(startAtTop);
+        var list = shownList();
+        if (listArea() != null && !java.util.Objects.equals(list, lastList)) wanted.replace(listArea());
+        lastList = list;
         var change = screen != null && java.util.Objects.equals(part, lastPart) ? screen.update(wanted) : null;
         if (change == null) {
             if (screen != null && java.util.Objects.equals(part, lastPart))
@@ -149,8 +153,14 @@ public abstract class EterniaInteractiveCustomUIPage<T> extends InteractiveCusto
     /** Which tab, section or list page is open. Scroll bars stay put while this is equal and start at the top when it changes. */
     protected Object shownPart() { return null; }
 
-    /** True while the page still shows the part it was last drawn with. */
-    protected final boolean samePart() { return java.util.Objects.equals(shownPart(), lastPart); }
+    /** The area whose list starts at the top when {@link #shownList()} changes, while a category strip beside it stays put. */
+    protected String listArea() { return null; }
+    protected Object shownList() { return null; }
+
+    /** True while the page still shows the part and list it was last drawn with. */
+    protected final boolean samePart() {
+        return java.util.Objects.equals(shownPart(), lastPart) && java.util.Objects.equals(shownList(), lastList);
+    }
 
     /**
      * Call while drawing for an area that shows one thing at a time, such as a notice being read. Its scroll bar starts
@@ -166,6 +176,7 @@ public abstract class EterniaInteractiveCustomUIPage<T> extends InteractiveCusto
         draw(ref, commands, events, store);
         screen = PageTree.of(commands.getCommands(), events.getEvents());
         lastPart = shownPart();
+        lastList = shownList();
     }
 
     @Override

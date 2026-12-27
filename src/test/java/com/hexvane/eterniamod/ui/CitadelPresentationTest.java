@@ -130,7 +130,7 @@ class CitadelPresentationTest {
     }
 
     @Test void crownStoreKeepsLongCatalogsAndConfirmationDetailsScrollable() throws Exception {
-        String page=Files.readString(UI.resolve("PremiumShopPage.ui"));
+        String page=Files.readString(UI.resolve("PremiumShopPage.ui"))+Files.readString(UI.resolve("PremiumCards.ui"));
         for(String id:List.of("Cards","Categories","PurchaseDetails"))assertTrue(Pattern.compile("Group #"+id+"\\s*\\{[^}]*LayoutMode: TopScrolling",Pattern.DOTALL).matcher(page).find(),id+" must scroll");
         for(String id:List.of("CurrencyWallet","Notice","Catalog","ConfirmView","SelectedName","SelectedDescription","SelectedPrice","Back","Purchase","GetCrowns","Close"))assertTrue(page.contains("#"+id+" "),id);
         String card=Files.readString(UI.resolve("PremiumCard.ui"));

@@ -38,6 +38,8 @@ final class PageTree {
         /** Holds elements from the game's own templates that cannot be listed here. */
         boolean opaque;
         boolean cleared;
+        /** Its scroll bars start over, so the element on the screen is replaced by a new one. */
+        boolean fresh;
         /** The document or markup this was appended from, or null for a fixed part of its document. */
         String origin;
         /** The selector the page uses for this list. */
@@ -94,6 +96,12 @@ final class PageTree {
 
     /** Areas whose scroll bar goes back to the top. The game forgets the position of anything it hides. */
     void startAtTop(List<String> selectors) { startAtTop = List.copyOf(selectors); }
+
+    /** Puts new elements on the screen for everything the page added to this area, and leaves the rest alone. */
+    void replace(String selector) {
+        var area = resolve(selector);
+        if (area != null) for (var child : area.children) if (child.origin != null) child.fresh = true;
+    }
 
     void apply(CustomUICommand[] commands, CustomUIEventBinding[] bindings) {
         for (var command : commands) if (!lost && !apply(command)) { lost = true; reason = command.type + " " + command.selector; }
@@ -337,7 +345,7 @@ final class PageTree {
             for (int i = fixed; i < Math.min(have, want); i++) {
                 var row = wanted.children.get(i);
                 int[] mark = {structure.size(), resets.size(), last.size(), unbound.size()};
-                if (shown.children.get(i).origin.equals(row.origin) && match(shown.children.get(i), row, unseen)) continue;
+                if (!row.fresh && shown.children.get(i).origin.equals(row.origin) && match(shown.children.get(i), row, unseen)) continue;
                 cut(structure, mark[0]); cut(resets, mark[1]); cut(last, mark[2]); cut(unbound, mark[3]);
                 structure.add(new CustomUICommand(row.origin.startsWith("=") ? CustomUICommandType.InsertBeforeInline
                     : CustomUICommandType.InsertBefore, list + "[" + i + "]", null, text(row)));

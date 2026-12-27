@@ -83,7 +83,7 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
 
     // ------------------------------------------------------------------------------------------------ drawing
 
-    @Override protected Object shownPart() { return java.util.List.of(view, tab); }
+    @Override protected Object shownPart() { return java.util.Arrays.asList(view, tab); }
     @Override public void draw(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder ui, @Nonnull UIEventBuilder events, @Nonnull Store<EntityStore> store) {
         ui.append("EterniaMod/GuildPage.ui"); bindHome(events); routes.clear(); chipCounts.clear();
         journalTabs(ui, events, EterniaServicesPage.Section.GUILD);

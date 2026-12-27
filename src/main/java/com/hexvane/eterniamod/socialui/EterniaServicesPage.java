@@ -127,7 +127,9 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
     boolean isJournal() { return desk == Desk.JOURNAL; }
     void closeJournal() { close(); }
 
-    @Override protected Object shownPart() { return List.of(section, deskHome, mode, focus, commandGroup, petFilter, collectionSearch, page); }
+    @Override protected Object shownPart() { return java.util.Arrays.asList(section, deskHome); }
+    @Override protected String listArea() { return "#ServicesBody"; }
+    @Override protected Object shownList() { return java.util.Arrays.asList(mode, focus, commandGroup, petFilter, collectionSearch, page); }
     @Override public void draw(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder commands,
         @Nonnull UIEventBuilder events, @Nonnull Store<EntityStore> store) {
         commands.append("EterniaMod/ServicesPage.ui");bindHome(events);showWallet(commands,ref,store);

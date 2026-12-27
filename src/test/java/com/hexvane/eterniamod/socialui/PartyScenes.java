@@ -73,7 +73,24 @@ public final class PartyScenes {
         return c;
     }
 
+    /** Every state of the party page can become every other without its lists jumping back to the top. */
+    static void checkChanges() {
+        var states = new java.util.LinkedHashMap<String, UICommandBuilder>();
+        for (var scene : scenes()) if (scene.document().equals("PartyPage.ui")) {
+            var c = new UICommandBuilder();
+            c.append("EterniaMod/PartyPage.ui");
+            var all = new ArrayList<>(List.of(c.getCommands()));
+            all.addAll(List.of(scene.commands().getCommands()));
+            states.put(scene.name(), new UICommandBuilder() {
+                @Override public com.hypixel.hytale.protocol.packets.interface_.CustomUICommand[] getCommands() { return all.toArray(com.hypixel.hytale.protocol.packets.interface_.CustomUICommand[]::new); }
+            });
+        }
+        var redrawn = com.hexvane.eterniamod.ui.PageChanges.redrawn(states);
+        if (states.size() != 3 || !redrawn.isEmpty()) throw new AssertionError("the party lists would scroll back: " + redrawn);
+    }
+
     static void write(Path dir) throws Exception {
+        checkChanges();
         Files.createDirectories(dir);
         var scenes = scenes();
         StringBuilder json = new StringBuilder("{\n \"cases\": [\n");
