@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.goblins;
 
+import com.hexvane.eterniamod.inventory.WorldInventories;
 import com.hypixel.hytale.builtin.instances.InstancesPlugin;
 import com.hypixel.hytale.builtin.instances.config.InstanceWorldConfig;
 import com.hypixel.hytale.codec.ExtraInfo;
@@ -48,18 +49,20 @@ public final class TempleEntry extends SimpleInstantInteraction {
         if(uuid==null||playerRef==null||ledgers==null)return;
         UUID me=uuid.getUuid();
         var party=GoblinCampaign.partyNow(me);
-        UUID host=TempleCopies.chooseHost(me,party,TempleCopies::busy);
-        var open=TempleCopies.of(host);var opening=open==null?TempleCopies.opening(host):null;
+        // The adventure world the player's own things are in: each world has its own temples and progress.
+        String set=WorldInventories.currentGroup(me);
+        UUID host=TempleCopies.chooseHost(me,party,id->TempleCopies.busy(id,set));
+        String name=TempleCopies.worldName(host,set);
+        var open=TempleCopies.of(host,set);var opening=open==null?TempleCopies.opening(name):null;
         var transform=buffer.getComponent(ref,TransformComponent.getComponentType());if(transform==null)return;
         var returnPoint=new Transform(transform.getTransform());
         if(open!=null){InstancesPlugin.teleportPlayerToInstance(ref,buffer,open,returnPoint);return;}
         if(opening!=null){InstancesPlugin.teleportPlayerToLoadingInstance(ref,buffer,opening,returnPoint);return;}
         if(TempleCopies.count()>=TempleCopies.CAP){playerRef.sendMessage(Message.raw("The temple is full of adventurers right now. Try again in a little while."));context.getState().state=InteractionState.Failed;return;}
-        if(!ledgers.known(host)){playerRef.sendMessage(Message.raw("The temple is getting ready for you. Step in again in a moment."));context.getState().state=InteractionState.Failed;return;}
-        String name=TempleCopies.worldName(host);
+        if(!ledgers.known(host,set)){playerRef.sendMessage(Message.raw("The temple is getting ready for you. Step in again in a moment."));context.getState().state=InteractionState.Failed;return;}
         var world=buffer.getExternalData().getWorld();
         var spawning=InstancesPlugin.get().spawnInstance(TempleCopies.INSTANCE,name,world,returnPoint,config->keyTo(config,name));
-        TempleCopies.opening(host,spawning);
+        TempleCopies.opening(name,spawning);
         InstancesPlugin.teleportPlayerToLoadingInstance(ref,buffer,spawning,returnPoint);
     }
 

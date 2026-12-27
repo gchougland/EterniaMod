@@ -7,55 +7,68 @@ import java.util.*;
 import java.util.function.Supplier;
 import static com.hexvane.eterniamod.domain.DomainException.Code.*;
 
-/** Each player's own goblin campaign steps. Levels only rise, except by an administrator. */
+/**
+ * Each player's own goblin campaign steps, one record per adventure world: the lab repaired in one world is still broken
+ * in the next. {@code set} is the world group, as memories and inventories use. Levels only rise, except by an
+ * administrator.
+ */
 public final class GoblinLedgerService extends DomainSupport {
     static final String NAMESPACE="goblin_ledger";
     GoblinLedgerService(TransactionalStore store,Clock clock,Supplier<UUID> ids){super(store,clock,ids);}
 
-    public Map<String,Integer> levels(UUID player){Objects.requireNonNull(player);return store.transaction(tx->tx.find(NAMESPACE,player.toString()).map(GoblinLedgerService::levels).orElseGet(Map::of));}
+    static String rowKey(UUID player,String set){return Objects.requireNonNull(player)+"@"+text(set,"world set",200);}
 
-    /** Several players' steps in one read. Players with nothing recorded map to an empty ledger. */
-    public Map<UUID,Map<String,Integer>> levels(Collection<UUID> players) {
-        var keys=players.stream().map(UUID::toString).distinct().toList();
-        return store.transaction(tx->{var rows=tx.findAll(NAMESPACE,keys);var out=new HashMap<UUID,Map<String,Integer>>();
-            for(String key:keys)out.put(UUID.fromString(key),rows.containsKey(key)?levels(rows.get(key)):Map.of());return Map.copyOf(out);});
+    /** A player's steps in one set. */
+    public Map<String,Integer> levels(UUID player,String set) {
+        return store.transaction(tx->row(tx,player,set).map(GoblinLedgerService::levels).orElseGet(Map::of));
     }
 
     /**
-     * A step was made in a temple. Each of these players gets it if it is their next step, and keeps what they had
-     * otherwise. Returns every player's ledger afterwards. Repeating a credit changes nothing.
+     * The player's record for a set. Steps made before each world had its own were kept once per player, with no note of
+     * the world: the first adventure world that asks takes them, once, and every other world starts from nothing.
      */
-    public Map<UUID,Map<String,Integer>> credit(Collection<UUID> players,String key,int level) {
+    private static Optional<TransactionalStore.Row> row(TransactionalStore.Transaction tx,UUID player,String set) {
+        String key=rowKey(player,set);var own=tx.find(NAMESPACE,key);
+        if(own.isPresent()||!set.startsWith("world:"))return own;
+        var old=tx.find(NAMESPACE,player.toString()).filter(r->!r.fields().isEmpty());
+        if(old.isEmpty())return own;
+        tx.save(NAMESPACE,old.get().key(),old.get().revision(),Map.of());
+        return Optional.of(tx.save(NAMESPACE,key,0,old.get().fields()));
+    }
+
+    /**
+     * A step was made in a temple. Each of these players gets it in that temple's set if it is their next step there, and
+     * keeps what they had otherwise. Returns every player's steps in the set afterwards. Repeating a credit changes nothing.
+     */
+    public Map<UUID,Map<String,Integer>> credit(Collection<UUID> players,String set,String key,int level) {
         require(GoblinProgress.campaignKey(key),INVALID_INPUT,"Not a goblin campaign step");
-        var keys=players.stream().map(UUID::toString).distinct().toList();
         return store.transaction(tx->{
-            var rows=tx.findAll(NAMESPACE,keys);var out=new HashMap<UUID,Map<String,Integer>>();
-            for(String id:keys) {
-                var row=rows.get(id);var current=row==null?Map.<String,Integer>of():levels(row);
+            var out=new HashMap<UUID,Map<String,Integer>>();
+            for(UUID player:new LinkedHashSet<>(players)) {
+                var row=row(tx,player,set);var current=row.map(GoblinLedgerService::levels).orElseGet(Map::of);
                 if(GoblinProgress.nextStep(current,key,level)) {
-                    var fields=new TreeMap<>(row==null?Map.<String,String>of():row.fields());fields.put(key,Integer.toString(level));
-                    current=levels(tx.save(NAMESPACE,id,row==null?0:row.revision(),fields));
+                    var fields=new TreeMap<>(row.map(TransactionalStore.Row::fields).orElseGet(Map::of));fields.put(key,Integer.toString(level));
+                    current=levels(tx.save(NAMESPACE,rowKey(player,set),row.map(TransactionalStore.Row::revision).orElse(0L),fields));
                 }
-                out.put(UUID.fromString(id),current);
+                out.put(player,current);
             }
             return Map.copyOf(out);
         });
     }
 
     /** Administrator correction: sets one step exactly. Zero or less removes it. */
-    public Map<String,Integer> set(UUID player,String key,int level) {
+    public Map<String,Integer> set(UUID player,String set,String key,int level) {
         require(GoblinProgress.campaignKey(key),INVALID_INPUT,"Not a goblin campaign step");
         return store.transaction(tx->{
-            var row=tx.find(NAMESPACE,player.toString());var fields=new TreeMap<>(row.map(TransactionalStore.Row::fields).orElseGet(Map::of));
+            var row=row(tx,player,set);var fields=new TreeMap<>(row.map(TransactionalStore.Row::fields).orElseGet(Map::of));
             if(level>0)fields.put(key,Integer.toString(level));else fields.remove(key);
-            return levels(tx.save(NAMESPACE,player.toString(),row.map(TransactionalStore.Row::revision).orElse(0L),fields));
+            return levels(tx.save(NAMESPACE,rowKey(player,set),row.map(TransactionalStore.Row::revision).orElse(0L),fields));
         });
     }
 
-    /** Administrator correction: clears every step. */
-    public void reset(UUID player) {
-        store.transaction(tx->{var row=tx.find(NAMESPACE,player.toString());
-            row.ifPresent(r->tx.save(NAMESPACE,r.key(),r.revision(),Map.of()));return null;});
+    /** Administrator correction: clears every step in one set. */
+    public void reset(UUID player,String set) {
+        store.transaction(tx->{row(tx,player,set).ifPresent(r->tx.save(NAMESPACE,r.key(),r.revision(),Map.of()));return null;});
     }
 
     private static Map<String,Integer> levels(TransactionalStore.Row row) {

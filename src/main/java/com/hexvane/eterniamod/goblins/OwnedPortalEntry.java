@@ -50,7 +50,7 @@ public final class OwnedPortalEntry extends EnterPortalInteraction {
         // Only a player who really went through becomes the owner, not one refused by vanilla's own checks.
         if(owner==null&&destination!=null&&me!=null&&context.getState().state!=InteractionState.Failed
             &&OWNERS.putIfAbsent(destination.getWorldConfig().getUuid(),me)==null)
-            destination.execute(()->addOwnersTime(destination,me));
+            {String set=com.hexvane.eterniamod.inventory.WorldInventories.currentGroup(me);destination.execute(()->addOwnersTime(destination,me,set));}
     }
 
     static void forget(World world){OWNERS.remove(world.getWorldConfig().getUuid());}
@@ -60,14 +60,14 @@ public final class OwnedPortalEntry extends EnterPortalInteraction {
         return ref==null||!ref.isValid()?null:world.getChunkStore().getStore().getComponent(ref,PortalDevice.getComponentType());
     }
 
-    /** The owner's own console level picks the extra time, as vanilla's server wide level did. */
-    private static void addOwnersTime(World world,UUID owner) {
+    /** The owner's own console level, in the adventure world they came from, picks the extra time, as vanilla's server wide level did. */
+    private static void addOwnersTime(World world,UUID owner,String set) {
         var portal=world.getEntityStore().getStore().getResource(PortalWorld.getResourceType());
         if(portal==null||!portal.exists()||!portal.hasTimeLimit()||portal.getPortalType()==null)return;
         var gameplay=portal.getPortalType().getGameplayConfig();
         var upgrades=gameplay==null?null:gameplay.getPluginConfig().get(PortalUpgradesConfig.class);
         if(upgrades==null||upgrades.getUpgradeFlagKey()==null||!GoblinProgress.campaignKey(upgrades.getUpgradeFlagKey()))return;
-        var ledgers=GoblinCampaign.ledgers();var levels=ledgers==null?null:ledgers.now(owner);
+        var ledgers=GoblinCampaign.ledgers();var levels=ledgers==null?null:ledgers.now(owner,set);
         int level=levels==null?0:levels.getOrDefault(upgrades.getUpgradeFlagKey(),0);
         var upgrade=upgrades.getUpgrade(level);int extra=upgrade==null?0:upgrade.getExtraTimeLimitSeconds();
         if(extra>0)PortalWorld.setRemainingSeconds(world,portal.getRemainingSeconds(world)+extra,false);

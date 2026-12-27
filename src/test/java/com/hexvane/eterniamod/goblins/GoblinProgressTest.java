@@ -9,6 +9,7 @@ import static com.hexvane.eterniamod.goblins.GoblinProgress.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GoblinProgressTest {
+    private static final String ORBIS="world:Orbis",OTHER="world:Orbis Two";
     @Test void onlyTheVeryNextStepCounts() {
         assertTrue(nextStep(Map.of(),POWER,1),"the generator comes first");
         assertFalse(nextStep(Map.of(),RECIPE_A,1),"no recipes before the lab has power");
@@ -26,29 +27,54 @@ class GoblinProgressTest {
 
     @Test void creditGoesToEachMemberForWhomItIsNext() {
         var services=new EterniaServices(new InMemoryStore());UUID host=UUID.randomUUID(),ahead=UUID.randomUUID(),behind=UUID.randomUUID();
-        services.goblins().set(ahead,POWER,1);services.goblins().set(ahead,RECIPE_A,1);
-        var after=services.goblins().credit(List.of(host,ahead,behind),POWER,1);
+        services.goblins().set(ahead,ORBIS,POWER,1);services.goblins().set(ahead,ORBIS,RECIPE_A,1);
+        var after=services.goblins().credit(List.of(host,ahead,behind),ORBIS,POWER,1);
         assertEquals(1,after.get(host).get(POWER));assertEquals(1,after.get(behind).get(POWER));
         assertEquals(Map.of(POWER,1,RECIPE_A,1),after.get(ahead),"a member ahead keeps what they had");
-        after=services.goblins().credit(List.of(host,behind),RECIPE_A,1);
+        after=services.goblins().credit(List.of(host,behind),ORBIS,RECIPE_A,1);
         assertEquals(1,after.get(host).get(RECIPE_A));
-        assertEquals(after,services.goblins().credit(List.of(host,behind),RECIPE_A,1),"repeating a credit changes nothing");
+        assertEquals(after,services.goblins().credit(List.of(host,behind),ORBIS,RECIPE_A,1),"repeating a credit changes nothing");
         var other=UUID.randomUUID();
-        assertTrue(services.goblins().credit(List.of(other),RECIPE_A,1).get(other).isEmpty(),"a player with no power skips nothing");
+        assertTrue(services.goblins().credit(List.of(other),ORBIS,RECIPE_A,1).get(other).isEmpty(),"a player with no power skips nothing");
     }
     @Test void staffCanSetAndClearSteps() {
         var services=new EterniaServices(new InMemoryStore());UUID p=UUID.randomUUID();
-        services.goblins().set(p,BREACH_DURATION,3);services.goblins().set(p,POWER,1);
-        assertEquals(Map.of(POWER,1,BREACH_DURATION,3),services.goblins().levels(p));
-        services.goblins().set(p,BREACH_DURATION,0);assertEquals(Map.of(POWER,1),services.goblins().levels(p));
-        services.goblins().reset(p);assertTrue(services.goblins().levels(p).isEmpty());
-        assertThrows(RuntimeException.class,()->services.goblins().set(p,"housing_plot",1));
-        var both=services.goblins().levels(List.of(p,UUID.randomUUID()));assertEquals(2,both.size());
+        services.goblins().set(p,ORBIS,BREACH_DURATION,3);services.goblins().set(p,ORBIS,POWER,1);
+        assertEquals(Map.of(POWER,1,BREACH_DURATION,3),services.goblins().levels(p,ORBIS));
+        services.goblins().set(p,ORBIS,BREACH_DURATION,0);assertEquals(Map.of(POWER,1),services.goblins().levels(p,ORBIS));
+        services.goblins().reset(p,ORBIS);assertTrue(services.goblins().levels(p,ORBIS).isEmpty());
+        assertThrows(RuntimeException.class,()->services.goblins().set(p,ORBIS,"housing_plot",1));
+    }
+
+    @Test void eachAdventureWorldKeepsItsOwnSteps() {
+        var services=new EterniaServices(new InMemoryStore());UUID p=UUID.randomUUID();
+        services.goblins().credit(List.of(p),ORBIS,POWER,1);
+        assertEquals(Map.of(POWER,1),services.goblins().levels(p,ORBIS));
+        assertTrue(services.goblins().levels(p,OTHER).isEmpty());
+        assertTrue(services.goblins().credit(List.of(p),OTHER,RECIPE_A,1).get(p).isEmpty(),"power in one world does not count in another");
+        services.goblins().credit(List.of(p),OTHER,POWER,1);services.goblins().reset(p,ORBIS);
+        assertEquals(Map.of(POWER,1),services.goblins().levels(p,OTHER));
+    }
+    @Test void stepsFromBeforeWorldsWereSeparateGoToTheFirstAdventureWorldOnce() {
+        var store=new InMemoryStore();var services=new EterniaServices(store);UUID p=UUID.randomUUID();
+        store.transaction(tx->tx.save("goblin_ledger",p.toString(),0,Map.of(POWER,"1",RECIPE_A,"1")));
+        assertTrue(services.goblins().levels(p,"shared").isEmpty(),"the Hub does not take them");
+        assertEquals(Map.of(POWER,1,RECIPE_A,1),services.goblins().levels(p,ORBIS));
+        assertTrue(services.goblins().levels(p,OTHER).isEmpty());
+        assertEquals(Map.of(POWER,1,RECIPE_A,1),services.goblins().levels(p,ORBIS),"kept on the next read");
+        services.goblins().reset(p,ORBIS);assertTrue(services.goblins().levels(p,ORBIS).isEmpty(),"a cleared record does not come back");
     }
 
     @Test void templeCopiesKnowTheirHost() {
         UUID host=UUID.randomUUID();
-        assertEquals(host,TempleCopies.host(TempleCopies.worldName(host)));
+        for(String set:List.of(ORBIS,OTHER,"world:west-side@2")) {
+            String name=TempleCopies.worldName(host,set);
+            assertEquals(host,TempleCopies.host(name));assertEquals(set,TempleCopies.set(name));
+        }
+        String old="eternia-temple-"+host;
+        assertEquals(host,TempleCopies.host(old),"a copy named before worlds were part of the name");assertNull(TempleCopies.set(old));
+        assertEquals(old,TempleCopies.worldName(host,"shared"));
+        assertNull(TempleCopies.host(old+"x"));
         assertNull(TempleCopies.host("instance-forgotten-temple-goblins"));
         assertNull(TempleCopies.host("eternia-temple-not-a-player"));
         assertNull(TempleCopies.host((String)null));

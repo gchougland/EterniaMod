@@ -16,11 +16,12 @@ import java.util.*;
 
 /**
  * Real server check for per party temples: two hosts get two copies with their own keys, a repair in one reaches the
- * host's whole party and nobody else, the other copy stays unrepaired, the server's shared flags stay empty, and a
+ * host's whole party and nobody else, the same host's temple from another adventure world stays unrepaired, the other copy stays unrepaired, the server's shared flags stay empty, and a
  * copy opened again by name (as a return does) keeps its key and restores its host's lab.
  */
 public final class NativeGoblinTempleSmoke {
     private static final int GATE_X=4975,GATE_Y=163,GATE_Z=5036;
+    private static final String ONE="world:Smoke Orbis",TWO="world:Smoke Orbis Two";
     private NativeGoblinTempleSmoke(){}
 
     public static void run(EterniaModPlugin plugin) throws Exception {
@@ -35,27 +36,31 @@ public final class NativeGoblinTempleSmoke {
         UUID hostA=UUID.randomUUID(),partner=UUID.randomUUID(),hostB=UUID.randomUUID();
         for(UUID id:List.of(hostA,partner,hostB))services.accounts().recordAuthenticatedLogin(id,"temple-"+id.toString().substring(0,8));
         services.parties().create(hostA);services.parties().invite(hostA,partner);services.parties().accept(partner,hostA);
-        for(UUID id:List.of(hostA,partner,hostB))ledgers.ensure(id).join();
+        for(UUID id:List.of(hostA,partner,hostB))ledgers.ensure(id,ONE).join();
+        ledgers.ensure(hostA,TWO).join();
         var hub=Universe.get().getDefaultWorld();
-        World a=open(hub,hostA),b=open(hub,hostB);
+        World a=open(hub,hostA,ONE),b=open(hub,hostB,ONE),elsewhere=open(hub,hostA,TWO);
         check(a!=b&&!a.getName().equals(b.getName()),"two hosts share one temple");
-        for(World w:List.of(a,b))check(w.getName().equals(InstanceWorldConfig.get(w.getWorldConfig()).getInstanceKey()),"temple "+w.getName()+" kept the shared key");
-        check(TempleCopies.count()>=2,"temples are not counted");
-        loadGate(a);loadGate(b);
+        check(a!=elsewhere&&new TempleCopies.Copy(hostA,ONE).equals(TempleCopies.copy(a))&&new TempleCopies.Copy(hostA,TWO).equals(TempleCopies.copy(elsewhere)),"one host has one temple for two adventure worlds");
+        for(World w:List.of(a,b,elsewhere))check(w.getName().equals(InstanceWorldConfig.get(w.getWorldConfig()).getInstanceKey()),"temple "+w.getName()+" kept the shared key");
+        check(TempleCopies.count()>=3,"temples are not counted");
+        loadGate(a);loadGate(b);loadGate(elsewhere);
         Thread.sleep(2500);
         check("Spawn_Temple_Goblin_Fence".equals(gate(a))&&"Spawn_Temple_Goblin_Fence".equals(gate(b)),"a new temple's gate is already open");
 
         PropWork.world(a,()->{GoblinCampaign.credit(a,null,GoblinProgress.POWER,1);return null;});
-        waitFor(()->Integer.valueOf(1).equals(ledgers.now(partner).get(GoblinProgress.POWER)),"the absent party member did not get the repair");
-        check(Integer.valueOf(1).equals(ledgers.now(hostA).get(GoblinProgress.POWER)),"the host did not get the repair");
-        check(services.goblins().levels(hostB).isEmpty(),"another party got the repair");
+        waitFor(()->Integer.valueOf(1).equals(ledgers.now(partner,ONE).get(GoblinProgress.POWER)),"the absent party member did not get the repair");
+        check(Integer.valueOf(1).equals(ledgers.now(hostA,ONE).get(GoblinProgress.POWER)),"the host did not get the repair");
+        check(services.goblins().levels(hostB,ONE).isEmpty(),"another party got the repair");
+        check(services.goblins().levels(hostA,TWO).isEmpty()&&services.goblins().levels(partner,TWO).isEmpty(),"the repair counted in another adventure world");
         PropWork.world(a,()->{GoblinCampaign.credit(a,null,GoblinProgress.BREACH_DURATION,3);return null;});
         waitFor(()->"Empty".equals(gate(a)),"the powered temple's gate stayed shut");
         Thread.sleep(2500);
         check("Spawn_Temple_Goblin_Fence".equals(gate(b)),"the other party's gate opened");
+        check("Spawn_Temple_Goblin_Fence".equals(gate(elsewhere)),"the host's gate opened in another adventure world");
         var shared=GameFlagsResource.get().snapshot().keySet().stream().filter(GoblinProgress::campaignKey).toList();
         check(shared.isEmpty(),"server wide goblin steps were written: "+shared);
-        check(!services.goblins().levels(hostA).containsKey(GoblinProgress.BREACH_DURATION),"a console step skipped ahead");
+        check(!services.goblins().levels(hostA,ONE).containsKey(GoblinProgress.BREACH_DURATION),"a console step skipped ahead");
 
         // Reopen A by name only, the way a return into a closed temple does, and check its key and its lab.
         String name=a.getName();
@@ -76,8 +81,8 @@ public final class NativeGoblinTempleSmoke {
         plugin.getLogger().atInfo().log("ETERNIA_GOBLIN_TEMPLES_PASS generators found %d, owned portals %d",levels.size(),portals);
     }
 
-    private static World open(World hub,UUID host) {
-        String name=TempleCopies.worldName(host);
+    private static World open(World hub,UUID host,String set) {
+        String name=TempleCopies.worldName(host,set);
         return InstancesPlugin.get().spawnInstance(TempleCopies.INSTANCE,name,hub,new Transform(),c->TempleEntry.keyTo(c,name)).join();
     }
     private static void loadGate(World w) {

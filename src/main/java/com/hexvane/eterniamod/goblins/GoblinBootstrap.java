@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.goblins;
 
+import com.hexvane.eterniamod.inventory.WorldInventories;
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hypixel.hytale.builtin.augmentblocks.AugmentBlock;
 import com.hypixel.hytale.builtin.augmentblocks.progression.AugmentProgressionRestoreSystem;
@@ -54,15 +55,15 @@ public final class GoblinBootstrap {
         plugin.getEventRegistry().registerGlobal(PlayerReadyEvent.class,event->{
             var ref=event.getPlayerRef();if(ref==null||!ref.isValid())return;
             var player=ref.getStore().getComponent(ref,com.hypixel.hytale.server.core.universe.PlayerRef.getComponentType());
-            if(player!=null)ledgers.ensure(player.getUuid());
+            if(player!=null)ledgers.ensure(player.getUuid(),WorldInventories.currentGroup(player.getUuid()));
         });
         plugin.getEventRegistry().registerGlobal(PlayerDisconnectEvent.class,event->{
-            var player=event.getPlayerRef().getUuid();if(TempleCopies.of(player)==null)ledgers.forget(player);
+            var player=event.getPlayerRef().getUuid();ledgers.forget(player,set->TempleCopies.of(player,set)!=null);
         });
         // A copy the game opens again on a player's return keeps its host and its own key.
         plugin.getEventRegistry().registerGlobal(AddWorldEvent.class,event->{
-            var world=event.getWorld();var host=TempleCopies.host(world);if(host==null)return;
-            TempleEntry.keyTo(world.getWorldConfig(),world.getName());ledgers.ensure(host);
+            var world=event.getWorld();var copy=TempleCopies.copy(world);if(copy==null)return;
+            TempleEntry.keyTo(world.getWorldConfig(),world.getName());ledgers.ensure(copy.host(),copy.set());
         });
         // Nobody uses vanilla's generator any more, so the ongoing breaches it used to start are started here, once,
         // when an adventure world opens. The id is saved with the server's events, so later starts need nothing.

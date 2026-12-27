@@ -28,10 +28,10 @@ public final class TempleRestoreSystem extends RefSystem<ChunkStore> {
 
     @Override public void onEntityAdded(Ref<ChunkStore> ref,AddReason reason,Store<ChunkStore> store,CommandBuffer<ChunkStore> commands) {
         if(reason!=AddReason.LOAD)return;
-        World world=store.getExternalData().getWorld();UUID host=TempleCopies.host(world);if(host==null)return;
+        World world=store.getExternalData().getWorld();var copy=TempleCopies.copy(world);if(copy==null)return;
         var block=commands.getComponent(ref,AugmentBlock.getComponentType());
         if(block==null||block.getProgressionKey()==null)return;
-        ledgers.ensure(host).thenAccept(levels->world.execute(()->restore(world,store,ref,levels,0)));
+        ledgers.ensure(copy.host(),copy.set()).thenAccept(levels->world.execute(()->restore(world,store,ref,levels,0)));
     }
     @Override public void onEntityRemove(Ref<ChunkStore> ref,RemoveReason reason,Store<ChunkStore> store,CommandBuffer<ChunkStore> commands){}
 

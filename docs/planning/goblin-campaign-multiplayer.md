@@ -167,6 +167,11 @@ joining a host who is ahead, a party breaking up mid run, a slow database, and a
 4. **Temple cap:** 8 open temples at once for launch.
 5. **Prelude breaches:** everyone keeps meeting them to start. The personal prelude director stays a later option.
 
+6. **Per adventure world (2026-12-27):** goblin steps, like memories and teleporter limits, are kept per player in each
+   adventure world. A temple copy belongs to a host and the world it was entered from
+   (`eternia-temple-<host>-<world>`). Steps saved before this move once to the first adventure world the player is in.
+   Admin commands use the player's current adventure world, or `--world=<name>`.
+
 ## Build status (2026-12-17)
 
 Steps 1 to 6 of the build order are built. Step 7 (guild permission, prelude director) stays a later option.
