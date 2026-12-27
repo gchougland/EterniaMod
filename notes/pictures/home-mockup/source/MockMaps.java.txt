@@ -1,0 +1,50 @@
+package com.hexvane.eterniamod.claimmap;
+import com.hexvane.eterniamod.hexplots.*;
+import com.hexvane.eterniamod.hexplots.HexLandView.CellState;
+import java.awt.*; import java.awt.geom.*; import java.awt.image.BufferedImage; import java.util.*; import java.util.List;
+import java.nio.file.*; import javax.imageio.ImageIO;
+public final class MockMaps {
+  static ClaimMapScenes.World w; static ClaimMapGeometry g; static BufferedImage house, prod;
+  static HexCoord at(int x,int y){return g.cellAtPixel(x,y);}
+  public static void main(String[] a) throws Exception {
+    w=ClaimMapScenes.street(); g=w.window(); Path out=Path.of(a[0]), ui=Path.of(a[1]);
+    house=ImageIO.read(ui.resolve("SwatchHouse.png").toFile()); prod=ImageIO.read(ui.resolve("SwatchProduction.png").toFile());
+    var mine=new LinkedHashMap<HexCoord,Boolean>(); mine.put(at(560,523),false); mine.put(at(639,523),false); mine.put(at(599,593),true);
+    var other=new LinkedHashMap<HexCoord,Boolean>(); other.put(at(320,385),false); other.put(at(240,385),true);
+    var guild=new LinkedHashMap<HexCoord,Boolean>(); int n=0;
+    UUID gid=new UUID(10,2); for(var c:w.view().plots().get(gid).cells().cells()) guild.put(c,(n++)>3);
+    HexCoord pick=at(680,593), fresh=at(560,593-140+280);
+    for(String s:List.of("overview","placing","pickup","newplot","first","guild","packed","other")){
+      boolean newcomer=s.equals("first");
+      var me=newcomer?new UUID(77,77):w.me();
+      var viewer=new HexLandView.Viewer(me,newcomer?null:w.myGuild(),s.equals("newplot")||s.equals("packed")||newcomer?HexClaimRules.Kind.PUBLIC:null);
+      var states=new HashMap<HexCoord,CellState>(); var plots=new HashMap<HexCoord,UUID>();
+      for(var c:g.visibleCells()){ states.put(c,w.view().cell(c,viewer,null).state()); }
+      for(var p:w.view().plots().entrySet()) for(var c:p.getValue().cells().cells()) plots.put(c,p.getKey());
+      if(newcomer) for(var c:mine.keySet()){plots.remove(c);states.put(c,CellState.FREE);}
+      else for(var c:other.keySet()){states.put(c,CellState.MINE);plots.put(c,new UUID(10,9));}
+      if(s.equals("placing")) for(var c:HexContiguity.frontier(new HashSet<>(mine.keySet()))) if(states.get(c)==CellState.FREE) states.put(c,CellState.FRONTAGE_FREE);
+      var im=ClaimMapRenderer.render(new ClaimMapRenderer.Scene(g,states,plots,w.roads(),w.playerX(),w.playerZ()),w.tiles());
+      Graphics2D x=im.createGraphics(); x.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON); x.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+      if(!newcomer){icons(x,mine);icons(x,other);icons(x,guild);}
+      if(s.equals("overview")||s.equals("placing")||s.equals("pickup")) outline(x,mine.keySet(),3.4f);
+      if(s.equals("guild")) outline(x,guild.keySet(),3.4f);
+      if(s.equals("placing")){ glow(x,pick); x.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,.95f)); icon(x,pick,true,46);}
+      if(s.equals("pickup")) glow(x,at(599,593));
+      if(s.equals("other")) outline(x,other.keySet(),3.4f);
+      if(s.equals("newplot")||s.equals("packed")||newcomer){ HexCoord c=newcomer?at(520,455):at(320,245); System.out.println("spot "+states.get(c)+" "+g.centre(c)); glow(x,c); icon(x,c,false,46); if(s.equals("packed")){glow(x,at(240,245));icon(x,at(240,245),true,46);} }
+      if(s.equals("pickup")||s.equals("placing")) System.out.println(s+" "+g.centre(pick)+" "+states.get(pick));
+      x.dispose(); ImageIO.write(im,"png",out.resolve(s+".png").toFile()); System.out.println(s+" "+im.getWidth()+"x"+im.getHeight());
+    }
+    for(var e:Map.of("mine",mine,"other",other,"guild",guild).entrySet()) for(var c:e.getValue().keySet()) System.out.println(e.getKey()+" "+g.centre(c)+" "+e.getValue().get(c));
+  }
+  static void icons(Graphics2D x,Map<HexCoord,Boolean> m){m.forEach((c,p)->icon(x,c,p,38));}
+  static void icon(Graphics2D x,HexCoord c,boolean p,int wide){var o=g.centre(c);int h=wide*44/40;x.drawImage(p?prod:house,(int)(o.x()-wide/2.0),(int)(o.y()-h/2.0),wide,h,null);}
+  static void glow(Graphics2D x,HexCoord c){var h=ClaimMapRenderer.hexPath(g,c,2);x.setColor(new Color(255,255,255,46));x.fill(h);x.setColor(new Color(11,20,22,200));x.setStroke(new BasicStroke(8f,1,1));x.draw(h);x.setColor(new Color(0xF0,0xD0,0x86));x.setStroke(new BasicStroke(4.4f,1,1));x.draw(h);}
+  static void outline(Graphics2D x,Set<HexCoord> cells,float wide){
+    for(int pass=0;pass<2;pass++) for(var c:cells){double[][] k=ClaimMapRenderer.corners(g,c,0);var mid=g.centre(c);
+      for(int i=0;i<6;i++){int j=(i+1)%6;double mx=(k[i][0]+k[j][0])/2,my=(k[i][1]+k[j][1])/2;
+        if(cells.contains(g.cellAtPixel(mx+(mx-mid.x())*.15,my+(my-mid.y())*.15)))continue;
+        x.setColor(pass==0?new Color(11,20,22,190):Color.WHITE);x.setStroke(new BasicStroke(pass==0?wide+4:wide,1,1));x.draw(new Line2D.Double(k[i][0],k[i][1],k[j][0],k[j][1]));}}
+  }
+}
