@@ -14,6 +14,11 @@
 - Buy several hexes at once, and swap a hex on your plot for the other kind.
 - Hexes can no longer be sold for Crowns. Picking one up gives you the hex back.
 - Decorations, stations and house styles are now only in your Collection.
+- Teleporters have a new screen with pictures, search and filters. Sort them, save your favourites, and see how far each one is and how many people visit.
+- A map on the teleporter screen shows where each teleporter is. The land fills in as players explore.
+- Teleporters owned by your friends and guild show up by themselves. For any other, step onto it once to add it to your list.
+- Give your teleporter a name, a note, a picture and a type, and choose who can use it: anyone who finds it, friends and guild, or only people you choose.
+- You can report a teleporter to the staff.
 
 ## [1.2.7] - 12/23/2026
 

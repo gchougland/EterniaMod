@@ -1,7 +1,7 @@
 {
  "cases": [
   {
-   "name": "portal menu: travel list with own, private and other world portals",
+   "name": "teleporters: travel",
    "steps": [
     {
      "tool": "ui_render",
@@ -13,277 +13,1901 @@
       "commands": [
        {
         "type": "Set",
-        "selector": "#HereIcon.ItemId",
-        "data": "Teleporter"
-       },
-       {
-        "type": "Set",
-        "selector": "#HereName.TextSpans",
-        "data": "Lake Dock"
-       },
-       {
-        "type": "Set",
-        "selector": "#HereOwner.TextSpans",
-        "data": "Your portal"
-       },
-       {
-        "type": "Set",
-        "selector": "#HereState.TextSpans",
-        "data": "Anyone can use it"
-       },
-       {
-        "type": "Set",
-        "selector": "#HereState.Style.TextColor",
-        "data": "#85c5b3"
-       },
-       {
-        "type": "Append",
-        "selector": "#Tabs",
-        "text": "EterniaMod/SideTabSelected.ui"
-       },
-       {
-        "type": "Set",
-        "selector": "#Tabs[0] #SideTabLabel.TextSpans",
-        "data": "Travel (3)"
-       },
-       {
-        "type": "Set",
-        "selector": "#Tabs[0] #SideTabIcon.Background",
+        "selector": "#Here.TextSpans",
         "data": {
-         "TexturePath": "EterniaMod/Icons/worlds.png"
+         "0": {
+          "RawText": "You are at Lake Dock in Wildlands"
+         }
         }
        },
        {
-        "type": "Append",
-        "selector": "#Tabs",
-        "text": "EterniaMod/SideTab.ui"
-       },
-       {
         "type": "Set",
-        "selector": "#Tabs[1] #SideTabLabel.TextSpans",
-        "data": "Settings"
-       },
-       {
-        "type": "Set",
-        "selector": "#Tabs[1] #SideTabIcon.Background",
+        "selector": "#Tab0On.Visible",
         "data": {
-         "TexturePath": "EterniaMod/Icons/ledger.png"
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab0Text.Style.TextColor",
+        "data": {
+         "0": "#d8b66b"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab1On.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab1Text.Style.TextColor",
+        "data": {
+         "0": "#b5c3b8"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab2On.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab2Text.Style.TextColor",
+        "data": {
+         "0": "#b5c3b8"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab2.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab2Text.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "This teleporter"
+         }
         }
        },
        {
         "type": "Set",
         "selector": "#TravelPane.Visible",
-        "data": true
+        "data": {
+         "0": true
+        }
        },
        {
         "type": "Set",
-        "selector": "#SettingsPane.Visible",
-        "data": false
+        "selector": "#MinePane.Visible",
+        "data": {
+         "0": false
+        }
        },
        {
         "type": "Set",
-        "selector": "#TravelTitle.TextSpans",
-        "data": "Where to?"
+        "selector": "#HerePane.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Placed.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Yours: 2 of 4 placed"
+         }
+        }
        },
        {
         "type": "Append",
-        "selector": "#Portals",
-        "text": "EterniaMod/PortalRow.ui"
+        "selector": "#Pips",
+        "text": "EterniaMod/PortalPip.ui"
        },
        {
         "type": "Set",
-        "selector": "#Portals[0] #PIcon.ItemId",
-        "data": "Teleporter"
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[0] #PName.TextSpans",
-        "data": "Copper Mine"
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[0] #PLine.TextSpans",
-        "data": "Your portal  ·  412 blocks away"
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[0] #PTag.TextSpans",
-        "data": "Yours"
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[0] #PGo.TextSpans",
-        "data": "Travel"
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[0] #PGo.Visible",
-        "data": true
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[0] #PGo.Disabled",
-        "data": false
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[0] #PForget.TextSpans",
-        "data": "Forget"
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[0] #PForget.Visible",
-        "data": false
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[0] #PForget.Disabled",
-        "data": true
+        "selector": "#Pips[0].Background",
+        "data": {
+         "0": {
+          "Color": "#d8b66b"
+         }
+        }
        },
        {
         "type": "Append",
-        "selector": "#Portals",
-        "text": "EterniaMod/PortalRow.ui"
+        "selector": "#Pips",
+        "text": "EterniaMod/PortalPip.ui"
        },
        {
         "type": "Set",
-        "selector": "#Portals[1] #PIcon.ItemId",
-        "data": "Teleporter"
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[1] #PName.TextSpans",
-        "data": "Bram's Farm"
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[1] #PLine.TextSpans",
-        "data": "Bram's  ·  1.2k blocks away"
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[1] #PTag.TextSpans",
-        "data": "Private"
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[1] #PGo.TextSpans",
-        "data": "Travel"
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[1] #PGo.Visible",
-        "data": true
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[1] #PGo.Disabled",
-        "data": false
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[1] #PForget.TextSpans",
-        "data": "Forget"
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[1] #PForget.Visible",
-        "data": true
-       },
-       {
-        "type": "Set",
-        "selector": "#Portals[1] #PForget.Disabled",
-        "data": false
+        "selector": "#Pips[1].Background",
+        "data": {
+         "0": {
+          "Color": "#d8b66b"
+         }
+        }
        },
        {
         "type": "Append",
-        "selector": "#Portals",
-        "text": "EterniaMod/PortalRow.ui"
+        "selector": "#Pips",
+        "text": "EterniaMod/PortalPip.ui"
        },
        {
         "type": "Set",
-        "selector": "#Portals[2] #PIcon.ItemId",
-        "data": "Teleporter"
+        "selector": "#Pips[2].Background",
+        "data": {
+         "0": {
+          "Color": "#2c4548"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pips",
+        "text": "EterniaMod/PortalPip.ui"
        },
        {
         "type": "Set",
-        "selector": "#Portals[2] #PName.TextSpans",
-        "data": "Desert Camp"
+        "selector": "#Pips[3].Background",
+        "data": {
+         "0": {
+          "Color": "#2c4548"
+         }
+        }
        },
        {
         "type": "Set",
-        "selector": "#Portals[2] #PLine.TextSpans",
-        "data": "Cass's  ·  In Wildlands"
+        "selector": "#Notice.Visible",
+        "data": {
+         "0": false
+        }
        },
        {
         "type": "Set",
-        "selector": "#Portals[2] #PTag.TextSpans",
-        "data": ""
+        "selector": "#NoticeText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": ""
+         }
+        }
        },
        {
         "type": "Set",
-        "selector": "#Portals[2] #PGo.TextSpans",
-        "data": "Other world"
+        "selector": "#SortText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Most visited"
+         }
+        }
        },
        {
         "type": "Set",
-        "selector": "#Portals[2] #PGo.Visible",
-        "data": true
+        "selector": "#Views.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Views",
+        "text": "EterniaMod/PortalChipOn.ui"
        },
        {
         "type": "Set",
-        "selector": "#Portals[2] #PGo.Disabled",
-        "data": true
+        "selector": "#Views[0].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Height": 46,
+          "Width": 130
+         }
+        }
        },
        {
         "type": "Set",
-        "selector": "#Portals[2] #PForget.TextSpans",
-        "data": "Forget"
+        "selector": "#Views[0] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
        },
        {
         "type": "Set",
-        "selector": "#Portals[2] #PForget.Visible",
-        "data": true
+        "selector": "#Views[0] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/board.png"
+         }
+        }
        },
        {
         "type": "Set",
-        "selector": "#Portals[2] #PForget.Disabled",
-        "data": false
+        "selector": "#Views[0] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Pictures"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Views",
+        "text": "EterniaMod/PortalChip.ui"
        },
        {
         "type": "Set",
-        "selector": "#ListStatus.TextSpans",
-        "data": "Lake Dock is now on your portal list and your map."
+        "selector": "#Views[1].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Height": 46,
+          "Width": 114
+         }
+        }
        },
        {
         "type": "Set",
-        "selector": "#ListPrev.TextSpans",
-        "data": "Earlier"
+        "selector": "#Views[1] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
        },
        {
         "type": "Set",
-        "selector": "#ListPrev.Visible",
-        "data": false
+        "selector": "#Views[1] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/worlds.png"
+         }
+        }
        },
        {
         "type": "Set",
-        "selector": "#ListPrev.Disabled",
-        "data": true
+        "selector": "#Views[1] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Map"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChipOn.ui"
        },
        {
         "type": "Set",
-        "selector": "#ListNext.TextSpans",
-        "data": "More"
+        "selector": "#Filters[0].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 96
+         }
+        }
        },
        {
         "type": "Set",
-        "selector": "#ListNext.Visible",
-        "data": false
+        "selector": "#Filters[0] #PChipIcon.Visible",
+        "data": {
+         "0": false
+        }
        },
        {
         "type": "Set",
-        "selector": "#ListNext.Disabled",
-        "data": true
+        "selector": "#Filters[0] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "All 8"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[1].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 118
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[1] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[1] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/market.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[1] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Shops"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[2].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 118
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[2] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[2] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/plot.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[2] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Farms"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[3].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 118
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[3] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[3] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/housing.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[3] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Towns"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[4].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 118
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[4] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[4] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/palette.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[4] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Builds"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[5].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 118
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[5] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[5] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/StatsCreature.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[5] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Hunting"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[6].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 118
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[6] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[6] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/toolkit.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[6] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Mines"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[7].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 104
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[7] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[7] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/path.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[7] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Found"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[8].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 110
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[8] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[8] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/party.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[8] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Friends"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[9].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 100
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[9] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[9] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/guild.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[9] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Guild"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#CardScroll.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#NoCards.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#MapStage.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#NoCardsTitle.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Nothing here matches"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#NoCardsText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Try another filter or search."
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Cards",
+        "text": "EterniaMod/PortalCard.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[0] #CLand.AssetPath",
+        "data": {
+         "0": "EterniaMod/Teleporters/autumn.png"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[0] #CItem.ItemId",
+        "data": {
+         "0": "Rail_Kart"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[0] #CKind.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[0] #CKindIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/housing.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[0] #CName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Minecart Station"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[0] #CName.Style.TextColor",
+        "data": {
+         "0": "#d8b66b"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[0] #COwner.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "by Pip"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[0] #CAway.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "742 blocks"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[0] #CVisits.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "48 visits this week"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[0] #CLink.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Friend"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[0] #CLink.Style.TextColor",
+        "data": {
+         "0": "#8fb8e8"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[0] #COn.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[0] #CStar.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[0] #CStarIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Teleporters/Star.png"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Cards",
+        "text": "EterniaMod/PortalCard.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[1] #CLand.AssetPath",
+        "data": {
+         "0": "EterniaMod/Teleporters/desert.png"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[1] #CItem.ItemId",
+        "data": {
+         "0": "Tool_Pickaxe_Thorium"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[1] #CKind.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[1] #CKindIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/toolkit.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[1] #CName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Thorium Pit With A Name"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[1] #CName.Style.TextColor",
+        "data": {
+         "0": "#f0e8d5"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[1] #COwner.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "by DustyPick"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[1] #CAway.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "1.5k blocks"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[1] #CVisits.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "31 visits this week"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[1] #CLink.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Guild"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[1] #CLink.Style.TextColor",
+        "data": {
+         "0": "#a9d18e"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[1] #COn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[1] #CStar.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[1] #CStarIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Teleporters/StarOff.png"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Cards",
+        "text": "EterniaMod/PortalCard.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[2] #CLand.AssetPath",
+        "data": {
+         "0": "EterniaMod/Teleporters/river.png"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[2] #CItem.ItemId",
+        "data": {
+         "0": "Rock_Gem_Diamond"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[2] #CKind.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[2] #CKindIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/palette.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[2] #CName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Glass Garden"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[2] #CName.Style.TextColor",
+        "data": {
+         "0": "#f0e8d5"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[2] #COwner.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "by Tamsin"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[2] #CAway.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "1.5k blocks"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[2] #CVisits.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "9 visits this week"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[2] #CLink.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Found"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[2] #CLink.Style.TextColor",
+        "data": {
+         "0": "#d8b66b"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[2] #COn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[2] #CStar.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[2] #CStarIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Teleporters/StarOff.png"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Cards",
+        "text": "EterniaMod/PortalCard.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[3] #CLand.AssetPath",
+        "data": {
+         "0": "EterniaMod/Teleporters/forest.png"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[3] #CItem.ItemId",
+        "data": {
+         "0": "Weapon_Sword_Iron"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[3] #CKind.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[3] #CKindIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/StatsCreature.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[3] #CName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Bowyer's Blind"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[3] #CName.Style.TextColor",
+        "data": {
+         "0": "#f0e8d5"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[3] #COwner.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "by Tamsin"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[3] #CAway.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "800 blocks"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[3] #CVisits.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "7 visits this week"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[3] #CLink.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Invited"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[3] #CLink.Style.TextColor",
+        "data": {
+         "0": "#8fb8e8"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[3] #COn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[3] #CStar.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[3] #CStarIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Teleporters/StarOff.png"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Cards",
+        "text": "EterniaMod/PortalCard.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[4] #CLand.AssetPath",
+        "data": {
+         "0": "EterniaMod/Teleporters/mountain.png"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[4] #CItem.ItemId",
+        "data": {
+         "0": "Ore_Copper"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[4] #CKind.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[4] #CKindIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/toolkit.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[4] #CName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Copper Hill"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[4] #CName.Style.TextColor",
+        "data": {
+         "0": "#f0e8d5"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[4] #COwner.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Your teleporter"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[4] #CAway.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "1.6k blocks"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[4] #CVisits.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "3 visits this week"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[4] #CLink.TextSpans",
+        "data": {
+         "0": {
+          "RawText": ""
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[4] #CLink.Style.TextColor",
+        "data": {
+         "0": "#e69085"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[4] #COn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[4] #CStar.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[4] #CStarIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Teleporters/StarOff.png"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Cards",
+        "text": "EterniaMod/PortalCard.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[5] #CLand.AssetPath",
+        "data": {
+         "0": "EterniaMod/Teleporters/snow.png"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[5] #CItem.ItemId",
+        "data": {
+         "0": "Food_Bread"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[5] #CKind.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[5] #CKindIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/market.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[5] #CName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Frost Bakery"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[5] #CName.Style.TextColor",
+        "data": {
+         "0": "#f0e8d5"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[5] #COwner.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "by Wren"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[5] #CAway.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "1.6k blocks"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[5] #CVisits.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "1 visit this week"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[5] #CLink.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Found"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[5] #CLink.Style.TextColor",
+        "data": {
+         "0": "#d8b66b"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[5] #COn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[5] #CStar.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[5] #CStarIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Teleporters/Star.png"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Cards",
+        "text": "EterniaMod/PortalCard.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[6] #CLand.AssetPath",
+        "data": {
+         "0": "EterniaMod/Teleporters/plains.png"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[6] #CItem.ItemId",
+        "data": {
+         "0": "Teleporter"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[6] #CKind.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[6] #CKindIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/plot.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[6] #CName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Far Farm"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[6] #CName.Style.TextColor",
+        "data": {
+         "0": "#f0e8d5"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[6] #COwner.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "by Wren"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[6] #CAway.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "3.3k blocks"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[6] #CVisits.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "No visits this week"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[6] #CLink.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Found"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[6] #CLink.Style.TextColor",
+        "data": {
+         "0": "#d8b66b"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[6] #COn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[6] #CStar.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[6] #CStarIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Teleporters/StarOff.png"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Cards",
+        "text": "EterniaMod/PortalCard.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[7] #CLand.AssetPath",
+        "data": {
+         "0": "EterniaMod/Teleporters/plains.png"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[7] #CItem.ItemId",
+        "data": {
+         "0": "Teleporter"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[7] #CKind.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[7] #CName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Old teleporter"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[7] #CName.Style.TextColor",
+        "data": {
+         "0": "#f0e8d5"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[7] #COwner.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "No owner"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[7] #CAway.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "966 blocks"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[7] #CVisits.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "No visits this week"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[7] #CLink.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Found"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[7] #CLink.Style.TextColor",
+        "data": {
+         "0": "#d8b66b"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[7] #COn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[7] #CStar.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Cards[7] #CStarIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Teleporters/StarOff.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#MoreRow.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Detail.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#NoDetail.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DLand.AssetPath",
+        "data": {
+         "0": "EterniaMod/Teleporters/autumnBig.png"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DItem.ItemId",
+        "data": {
+         "0": "Rail_Kart"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Minecart Station"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DOwner.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "by Pip"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DKindIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DKindIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/housing.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DKind.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Towns"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DLink.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Your friend"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DLink.Style.TextColor",
+        "data": {
+         "0": "#8fb8e8"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DNote.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Take a cart to the river towns. Bring your own rails!"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DAway.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "742 blocks"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DVisits.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "48"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DPlaced.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Dec 7"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DThere.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Pip, Wren and 1 more are there now"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DGo.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Travel to Minecart Station"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DGo.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DGo.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DSave.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Saved"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DSave.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DSave.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DMap.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Show on map"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DMap.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DMap.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DForget.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Forget"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DForget.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DForget.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DReport.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Report"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DReport.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DReport.Disabled",
+        "data": {
+         "0": false
+        }
        }
       ]
      },
@@ -295,7 +1919,2663 @@
    ]
   },
   {
-   "name": "portal menu: owner settings, private with two allowed players",
+   "name": "teleporters: map",
+   "steps": [
+    {
+     "tool": "ui_render",
+     "name": "portal-map",
+     "arguments": {
+      "root": "projects",
+      "path": "EterniaMod/src/main/resources/Common/UI/Custom/EterniaMod/PortalPage.ui",
+      "crop": "page",
+      "commands": [
+       {
+        "type": "Set",
+        "selector": "#Here.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "You are at Lake Dock in Wildlands"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab0On.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab0Text.Style.TextColor",
+        "data": {
+         "0": "#d8b66b"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab1On.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab1Text.Style.TextColor",
+        "data": {
+         "0": "#b5c3b8"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab2On.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab2Text.Style.TextColor",
+        "data": {
+         "0": "#b5c3b8"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab2.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab2Text.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "This teleporter"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#TravelPane.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#MinePane.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#HerePane.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Placed.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Yours: 2 of 4 placed"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pips",
+        "text": "EterniaMod/PortalPip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pips[0].Background",
+        "data": {
+         "0": {
+          "Color": "#d8b66b"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pips",
+        "text": "EterniaMod/PortalPip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pips[1].Background",
+        "data": {
+         "0": {
+          "Color": "#d8b66b"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pips",
+        "text": "EterniaMod/PortalPip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pips[2].Background",
+        "data": {
+         "0": {
+          "Color": "#2c4548"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pips",
+        "text": "EterniaMod/PortalPip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pips[3].Background",
+        "data": {
+         "0": {
+          "Color": "#2c4548"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Notice.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#NoticeText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": ""
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#SortText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Most visited"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Views.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Views",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Views[0].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Height": 46,
+          "Width": 130
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Views[0] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Views[0] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/board.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Views[0] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Pictures"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Views",
+        "text": "EterniaMod/PortalChipOn.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Views[1].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Height": 46,
+          "Width": 114
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Views[1] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Views[1] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/worlds.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Views[1] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Map"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChipOn.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[0].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 96
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[0] #PChipIcon.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[0] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "All 8"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[1].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 118
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[1] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[1] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/market.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[1] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Shops"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[2].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 118
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[2] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[2] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/plot.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[2] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Farms"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[3].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 118
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[3] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[3] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/housing.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[3] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Towns"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[4].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 118
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[4] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[4] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/palette.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[4] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Builds"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[5].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 118
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[5] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[5] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/StatsCreature.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[5] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Hunting"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[6].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 118
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[6] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[6] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/toolkit.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[6] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Mines"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[7].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 104
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[7] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[7] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/path.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[7] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Found"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[8].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 110
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[8] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[8] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/party.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[8] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Friends"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Filters",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[9].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 42,
+          "Width": 100
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[9] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[9] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/guild.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Filters[9] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Guild"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#CardScroll.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#NoCards.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#MapStage.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#NoCardsTitle.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Nothing here matches"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#NoCardsText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Try another filter or search."
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#MapImage.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#MapImage.AssetPath",
+        "data": {
+         "0": "EterniaMod/ClaimMap/MapLoading.png"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#MapNote.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pins",
+        "text": "EterniaMod/PortalPin.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[0].Anchor",
+        "data": {
+         "0": {
+          "Left": 641,
+          "Top": 373,
+          "Height": 74,
+          "Width": 180
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[0] #NEdge.Anchor",
+        "data": {
+         "0": {
+          "Left": 67,
+          "Top": 0,
+          "Height": 46,
+          "Width": 46
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[0] #NEdge.Background",
+        "data": {
+         "0": {
+          "Color": "#8fb8e8"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[0] #NItem.ItemId",
+        "data": {
+         "0": "Rail_Kart"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[0] #NPlate.Anchor",
+        "data": {
+         "0": {
+          "Left": 17,
+          "Top": 49,
+          "Height": 22,
+          "Width": 146
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[0] #NName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Minecart Station"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[0] #NName.Style.TextColor",
+        "data": {
+         "0": "#8fb8e8"
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pins",
+        "text": "EterniaMod/PortalPin.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[1].Anchor",
+        "data": {
+         "0": {
+          "Left": 604,
+          "Top": 278,
+          "Height": 74,
+          "Width": 180
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[1] #NEdge.Anchor",
+        "data": {
+         "0": {
+          "Left": 67,
+          "Top": 0,
+          "Height": 46,
+          "Width": 46
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[1] #NEdge.Background",
+        "data": {
+         "0": {
+          "Color": "#8fb8e8"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[1] #NItem.ItemId",
+        "data": {
+         "0": "Weapon_Sword_Iron"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[1] #NPlate.Anchor",
+        "data": {
+         "0": {
+          "Left": 25,
+          "Top": 49,
+          "Height": 22,
+          "Width": 130
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[1] #NName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Bowyer's Blind"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[1] #NName.Style.TextColor",
+        "data": {
+         "0": "#8fb8e8"
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pins",
+        "text": "EterniaMod/PortalPin.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[2].Anchor",
+        "data": {
+         "0": {
+          "Left": 341,
+          "Top": 628,
+          "Height": 74,
+          "Width": 180
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[2] #NEdge.Anchor",
+        "data": {
+         "0": {
+          "Left": 67,
+          "Top": 0,
+          "Height": 46,
+          "Width": 46
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[2] #NEdge.Background",
+        "data": {
+         "0": {
+          "Color": "#d8b66b"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[2] #NItem.ItemId",
+        "data": {
+         "0": "Teleporter"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[2] #NPlate.Anchor",
+        "data": {
+         "0": {
+          "Left": 25,
+          "Top": 49,
+          "Height": 22,
+          "Width": 130
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[2] #NName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Old teleporter"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[2] #NName.Style.TextColor",
+        "data": {
+         "0": "#d8b66b"
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pins",
+        "text": "EterniaMod/PortalPin.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[3].Anchor",
+        "data": {
+         "0": {
+          "Left": 529,
+          "Top": 41,
+          "Height": 74,
+          "Width": 180
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[3] #NEdge.Anchor",
+        "data": {
+         "0": {
+          "Left": 67,
+          "Top": 0,
+          "Height": 46,
+          "Width": 46
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[3] #NEdge.Background",
+        "data": {
+         "0": {
+          "Color": "#d8b66b"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[3] #NItem.ItemId",
+        "data": {
+         "0": "Rock_Gem_Diamond"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[3] #NPlate.Anchor",
+        "data": {
+         "0": {
+          "Left": 33,
+          "Top": 49,
+          "Height": 22,
+          "Width": 114
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[3] #NName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Glass Garden"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[3] #NName.Style.TextColor",
+        "data": {
+         "0": "#d8b66b"
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pins",
+        "text": "EterniaMod/PortalPin.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[4].Anchor",
+        "data": {
+         "0": {
+          "Left": 191,
+          "Top": 128,
+          "Height": 74,
+          "Width": 180
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[4] #NEdge.Anchor",
+        "data": {
+         "0": {
+          "Left": 67,
+          "Top": 0,
+          "Height": 46,
+          "Width": 46
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[4] #NEdge.Background",
+        "data": {
+         "0": {
+          "Color": "#d8b66b"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[4] #NItem.ItemId",
+        "data": {
+         "0": "Food_Bread"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[4] #NPlate.Anchor",
+        "data": {
+         "0": {
+          "Left": 33,
+          "Top": 49,
+          "Height": 22,
+          "Width": 114
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[4] #NName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Frost Bakery"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[4] #NName.Style.TextColor",
+        "data": {
+         "0": "#d8b66b"
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pins",
+        "text": "EterniaMod/PortalPin.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[5].Anchor",
+        "data": {
+         "0": {
+          "Left": 791,
+          "Top": 178,
+          "Height": 74,
+          "Width": 180
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[5] #NEdge.Anchor",
+        "data": {
+         "0": {
+          "Left": 67,
+          "Top": 0,
+          "Height": 46,
+          "Width": 46
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[5] #NEdge.Background",
+        "data": {
+         "0": {
+          "Color": "#e69085"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[5] #NItem.ItemId",
+        "data": {
+         "0": "Ore_Copper"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[5] #NPlate.Anchor",
+        "data": {
+         "0": {
+          "Left": 37,
+          "Top": 49,
+          "Height": 22,
+          "Width": 106
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[5] #NName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Copper Hill"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[5] #NName.Style.TextColor",
+        "data": {
+         "0": "#e69085"
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pins",
+        "text": "EterniaMod/PortalPin.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[6].Anchor",
+        "data": {
+         "0": {
+          "Left": 1132,
+          "Top": 378,
+          "Height": 74,
+          "Width": 180
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[6] #NEdge.Anchor",
+        "data": {
+         "0": {
+          "Left": 134,
+          "Top": 0,
+          "Height": 46,
+          "Width": 46
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[6] #NEdge.Background",
+        "data": {
+         "0": {
+          "Color": "#d8b66b"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[6] #NItem.ItemId",
+        "data": {
+         "0": "Teleporter"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[6] #NPlate.Anchor",
+        "data": {
+         "0": {
+          "Left": 50,
+          "Top": 49,
+          "Height": 22,
+          "Width": 130
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[6] #NName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Far Farm  3.3k"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[6] #NName.Style.TextColor",
+        "data": {
+         "0": "#d8b66b"
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pins",
+        "text": "EterniaMod/PortalPin.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[7].Anchor",
+        "data": {
+         "0": {
+          "Left": 841,
+          "Top": 478,
+          "Height": 74,
+          "Width": 180
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[7] #NEdge.Anchor",
+        "data": {
+         "0": {
+          "Left": 67,
+          "Top": 0,
+          "Height": 46,
+          "Width": 46
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[7] #NEdge.Background",
+        "data": {
+         "0": {
+          "Color": "#ffffff"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[7] #NItem.ItemId",
+        "data": {
+         "0": "Tool_Pickaxe_Thorium"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[7] #NPlate.Anchor",
+        "data": {
+         "0": {
+          "Left": 0,
+          "Top": 49,
+          "Height": 22,
+          "Width": 180
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[7] #NName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Thorium Pit With A Name"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Pins[7] #NName.Style.TextColor",
+        "data": {
+         "0": "#f0e8d5"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#You.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#You.Anchor",
+        "data": {
+         "0": {
+          "Left": 538,
+          "Top": 429,
+          "Height": 26,
+          "Width": 26
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Detail.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#NoDetail.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DLand.AssetPath",
+        "data": {
+         "0": "EterniaMod/Teleporters/desertBig.png"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DItem.ItemId",
+        "data": {
+         "0": "Tool_Pickaxe_Thorium"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Thorium Pit With A Name"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DOwner.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "by DustyPick"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DKindIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DKindIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/toolkit.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DKind.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Mines"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DLink.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Guild mate"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DLink.Style.TextColor",
+        "data": {
+         "0": "#a9d18e"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DNote.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Deep. Bring torches."
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DAway.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "1.5k blocks"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DVisits.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "31"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DPlaced.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Dec 19"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DThere.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Pip, Wren and 1 more are there now"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DGo.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Travel to Thorium Pit With A Name"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DGo.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DGo.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DSave.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Save"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DSave.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DSave.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DMap.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Show on map"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DMap.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DMap.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DForget.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Forget"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DForget.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DForget.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DReport.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Report"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DReport.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#DReport.Disabled",
+        "data": {
+         "0": false
+        }
+       }
+      ]
+     },
+     "expect": {
+      "valid": true
+     },
+     "golden": "tests/hytale/golden/portal-map.png"
+    }
+   ]
+  },
+  {
+   "name": "teleporters: mine",
+   "steps": [
+    {
+     "tool": "ui_render",
+     "name": "portal-mine",
+     "arguments": {
+      "root": "projects",
+      "path": "EterniaMod/src/main/resources/Common/UI/Custom/EterniaMod/PortalPage.ui",
+      "crop": "page",
+      "commands": [
+       {
+        "type": "Set",
+        "selector": "#Here.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "You are at Lake Dock in Wildlands"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab0On.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab0Text.Style.TextColor",
+        "data": {
+         "0": "#b5c3b8"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab1On.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab1Text.Style.TextColor",
+        "data": {
+         "0": "#d8b66b"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab2On.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab2Text.Style.TextColor",
+        "data": {
+         "0": "#b5c3b8"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab2.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab2Text.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "This teleporter"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#TravelPane.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#MinePane.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#HerePane.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Placed.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Yours: 2 of 4 placed"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pips",
+        "text": "EterniaMod/PortalPip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pips[0].Background",
+        "data": {
+         "0": {
+          "Color": "#d8b66b"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pips",
+        "text": "EterniaMod/PortalPip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pips[1].Background",
+        "data": {
+         "0": {
+          "Color": "#d8b66b"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pips",
+        "text": "EterniaMod/PortalPip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pips[2].Background",
+        "data": {
+         "0": {
+          "Color": "#2c4548"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pips",
+        "text": "EterniaMod/PortalPip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pips[3].Background",
+        "data": {
+         "0": {
+          "Color": "#2c4548"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Notice.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#NoticeText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": ""
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#MineTitle.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Your teleporters in Wildlands"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#MineCount.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "2 of 4 placed"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Mine",
+        "text": "EterniaMod/PortalMineCard.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CLand.AssetPath",
+        "data": {
+         "0": "EterniaMod/Teleporters/coast.png"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CItem.ItemId",
+        "data": {
+         "0": "Deco_Lantern"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CKind.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CKindIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/housing.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Lake Dock"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CName.Style.TextColor",
+        "data": {
+         "0": "#f0e8d5"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #COwner.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Your teleporter"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CAway.TextSpans",
+        "data": {
+         "0": {
+          "RawText": ""
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CVisits.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "12 visits this week"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CLink.TextSpans",
+        "data": {
+         "0": {
+          "RawText": ""
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CLink.Style.TextColor",
+        "data": {
+         "0": "#e69085"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #COn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CStar.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CStarIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Teleporters/StarOff.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CHere.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CGo.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Travel"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CGo.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CGo.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CMore.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Settings"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CMore.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[0] #CMore.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Mine",
+        "text": "EterniaMod/PortalMineCard.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CLand.AssetPath",
+        "data": {
+         "0": "EterniaMod/Teleporters/mountain.png"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CItem.ItemId",
+        "data": {
+         "0": "Ore_Copper"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CKind.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CKindIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/toolkit.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Copper Hill"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CName.Style.TextColor",
+        "data": {
+         "0": "#f0e8d5"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #COwner.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Your teleporter"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CAway.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "1.6k blocks"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CVisits.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "3 visits this week"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CLink.TextSpans",
+        "data": {
+         "0": {
+          "RawText": ""
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CLink.Style.TextColor",
+        "data": {
+         "0": "#e69085"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #COn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CStar.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CStarIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Teleporters/StarOff.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CHere.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CGo.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Travel"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CGo.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CGo.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CMore.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Settings"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CMore.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[1] #CMore.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Mine",
+        "text": "EterniaMod/PortalSlot.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[2] #SItem.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[2] #SItem.ItemId",
+        "data": {
+         "0": "Teleporter"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[2] #SIcon.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[2] #STitle.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Room for 2 more"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[2] #SText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Craft a Teleporter and place it anywhere in this world."
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Mine",
+        "text": "EterniaMod/PortalSlot.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[3] #SItem.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[3] #SIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[3] #SIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/lock.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[3] #STitle.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Want even more?"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Mine[3] #SText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Record more memories in this world to raise your limit."
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#SavedCount.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "2 teleporters"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Saved",
+        "text": "EterniaMod/PortalMineCard.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CLand.AssetPath",
+        "data": {
+         "0": "EterniaMod/Teleporters/autumn.png"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CItem.ItemId",
+        "data": {
+         "0": "Rail_Kart"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CKind.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CKindIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/housing.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Minecart Station"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CName.Style.TextColor",
+        "data": {
+         "0": "#f0e8d5"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #COwner.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "by Pip"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CAway.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "742 blocks"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CVisits.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "48 visits this week"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CLink.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Friend"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CLink.Style.TextColor",
+        "data": {
+         "0": "#8fb8e8"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #COn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CStar.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CStarIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Teleporters/Star.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CHere.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CGo.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Travel"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CGo.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CGo.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CMore.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Remove"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CMore.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[0] #CMore.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Saved",
+        "text": "EterniaMod/PortalMineCard.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CLand.AssetPath",
+        "data": {
+         "0": "EterniaMod/Teleporters/snow.png"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CItem.ItemId",
+        "data": {
+         "0": "Food_Bread"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CKind.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CKindIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/market.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Frost Bakery"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CName.Style.TextColor",
+        "data": {
+         "0": "#f0e8d5"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #COwner.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "by Wren"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CAway.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "1.6k blocks"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CVisits.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "1 visit this week"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CLink.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Found"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CLink.Style.TextColor",
+        "data": {
+         "0": "#d8b66b"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #COn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CStar.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CStarIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Teleporters/Star.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CHere.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CGo.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Travel"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CGo.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CGo.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CMore.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Remove"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CMore.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[1] #CMore.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Saved",
+        "text": "EterniaMod/PortalSlot.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[2] #SItem.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[2] #SIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[2] #SIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Teleporters/Star.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[2] #STitle.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Save the ones you like"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Saved[2] #SText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Press the star on any teleporter to keep it here, close at hand."
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Elsewhere.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#ElsewhereText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "You can also use 6 teleporters in Frostreach. Go to that world to use them."
+         }
+        }
+       }
+      ]
+     },
+     "expect": {
+      "valid": true
+     },
+     "golden": "tests/hytale/golden/portal-mine.png"
+    }
+   ]
+  },
+  {
+   "name": "teleporters: settings",
    "steps": [
     {
      "tool": "ui_render",
@@ -307,237 +4587,1604 @@
       "commands": [
        {
         "type": "Set",
-        "selector": "#HereIcon.ItemId",
-        "data": "Teleporter"
-       },
-       {
-        "type": "Set",
-        "selector": "#HereName.TextSpans",
-        "data": "Lake Dock"
-       },
-       {
-        "type": "Set",
-        "selector": "#HereOwner.TextSpans",
-        "data": "Your portal"
-       },
-       {
-        "type": "Set",
-        "selector": "#HereState.TextSpans",
-        "data": "Private"
-       },
-       {
-        "type": "Set",
-        "selector": "#HereState.Style.TextColor",
-        "data": "#e69085"
-       },
-       {
-        "type": "Append",
-        "selector": "#Tabs",
-        "text": "EterniaMod/SideTab.ui"
-       },
-       {
-        "type": "Set",
-        "selector": "#Tabs[0] #SideTabLabel.TextSpans",
-        "data": "Travel (3)"
-       },
-       {
-        "type": "Set",
-        "selector": "#Tabs[0] #SideTabIcon.Background",
+        "selector": "#Here.TextSpans",
         "data": {
-         "TexturePath": "EterniaMod/Icons/worlds.png"
+         "0": {
+          "RawText": "You are at Lake Dock in Wildlands"
+         }
         }
        },
        {
-        "type": "Append",
-        "selector": "#Tabs",
-        "text": "EterniaMod/SideTabSelected.ui"
-       },
-       {
         "type": "Set",
-        "selector": "#Tabs[1] #SideTabLabel.TextSpans",
-        "data": "Settings"
-       },
-       {
-        "type": "Set",
-        "selector": "#Tabs[1] #SideTabIcon.Background",
+        "selector": "#Tab0On.Visible",
         "data": {
-         "TexturePath": "EterniaMod/Icons/ledger.png"
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab0Text.Style.TextColor",
+        "data": {
+         "0": "#b5c3b8"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab1On.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab1Text.Style.TextColor",
+        "data": {
+         "0": "#b5c3b8"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab2On.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab2Text.Style.TextColor",
+        "data": {
+         "0": "#d8b66b"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab2.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Tab2Text.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "This teleporter"
+         }
         }
        },
        {
         "type": "Set",
         "selector": "#TravelPane.Visible",
-        "data": false
+        "data": {
+         "0": false
+        }
        },
        {
         "type": "Set",
-        "selector": "#SettingsPane.Visible",
-        "data": true
+        "selector": "#MinePane.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#HerePane.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Placed.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Yours: 2 of 4 placed"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pips",
+        "text": "EterniaMod/PortalPip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pips[0].Background",
+        "data": {
+         "0": {
+          "Color": "#d8b66b"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pips",
+        "text": "EterniaMod/PortalPip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pips[1].Background",
+        "data": {
+         "0": {
+          "Color": "#d8b66b"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pips",
+        "text": "EterniaMod/PortalPip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pips[2].Background",
+        "data": {
+         "0": {
+          "Color": "#2c4548"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Pips",
+        "text": "EterniaMod/PortalPip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Pips[3].Background",
+        "data": {
+         "0": {
+          "Color": "#2c4548"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Notice.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#NoticeText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": ""
+         }
+        }
        },
        {
         "type": "Set",
         "selector": "#NameField.Value",
-        "data": "Lake Dock"
+        "data": {
+         "0": "Lake Dock"
+        }
        },
        {
         "type": "Set",
-        "selector": "#NameSave.TextSpans",
-        "data": "Save name"
+        "selector": "#NoteField.Value",
+        "data": {
+         "0": "Fishing spot and a small inn."
+        }
        },
        {
         "type": "Set",
-        "selector": "#NameSave.Visible",
-        "data": true
+        "selector": "#NameCount.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Up to 24 letters"
+         }
+        }
        },
        {
         "type": "Set",
-        "selector": "#NameSave.Disabled",
-        "data": false
+        "selector": "#NoteCount.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Up to 80 letters"
+         }
+        }
        },
        {
         "type": "Append",
-        "selector": "#Privacy",
-        "text": "EterniaMod/GuildChip.ui"
+        "selector": "#Kinds",
+        "text": "EterniaMod/PortalChip.ui"
        },
        {
         "type": "Set",
-        "selector": "#Privacy[0].TextSpans",
-        "data": "Anyone"
+        "selector": "#Kinds[0].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 46,
+          "Width": 160
+         }
+        }
        },
        {
         "type": "Set",
-        "selector": "#Privacy[0].Disabled",
-        "data": false
+        "selector": "#Kinds[0] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[0] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/market.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[0] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Shops"
+         }
+        }
        },
        {
         "type": "Append",
-        "selector": "#Privacy",
-        "text": "EterniaMod/GuildChipOn.ui"
+        "selector": "#Kinds",
+        "text": "EterniaMod/PortalChip.ui"
        },
        {
         "type": "Set",
-        "selector": "#Privacy[1].TextSpans",
-        "data": "Only people I choose"
+        "selector": "#Kinds[1].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 46,
+          "Width": 160
+         }
+        }
        },
        {
         "type": "Set",
-        "selector": "#Privacy[1].Disabled",
-        "data": false
+        "selector": "#Kinds[1] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
        },
        {
         "type": "Set",
-        "selector": "#PrivacyNote.TextSpans",
-        "data": "Only you and the players on the right can use this portal or add it to their list."
+        "selector": "#Kinds[1] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/plot.png"
+         }
+        }
        },
        {
         "type": "Set",
-        "selector": "#SetStatus.TextSpans",
-        "data": ""
+        "selector": "#Kinds[1] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Farms"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Kinds",
+        "text": "EterniaMod/PortalChipOn.ui"
        },
        {
         "type": "Set",
-        "selector": "#AllowName.Value",
-        "data": ""
+        "selector": "#Kinds[2].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 46,
+          "Width": 160
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[2] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[2] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/housing.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[2] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Towns"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Kinds",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[3].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 46,
+          "Width": 160
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[3] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[3] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/palette.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[3] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Builds"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Kinds",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[4].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 46,
+          "Width": 160
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[4] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[4] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/StatsCreature.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[4] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Hunting"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Kinds",
+        "text": "EterniaMod/PortalChip.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[5].Anchor",
+        "data": {
+         "0": {
+          "Right": 8,
+          "Bottom": 8,
+          "Height": 46,
+          "Width": 160
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[5] #PChipIcon.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[5] #PChipIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/toolkit.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Kinds[5] #PChipText.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Mines"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[0] #IItem.ItemId",
+        "data": {
+         "0": "Rail_Kart"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[0] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[1] #IItem.ItemId",
+        "data": {
+         "0": "Tool_Pickaxe_Thorium"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[1] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[2] #IItem.ItemId",
+        "data": {
+         "0": "Ore_Copper"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[2] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[3] #IItem.ItemId",
+        "data": {
+         "0": "Ingredient_Bar_Gold"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[3] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[4] #IItem.ItemId",
+        "data": {
+         "0": "Food_Bread"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[4] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[5] #IItem.ItemId",
+        "data": {
+         "0": "Rock_Gem_Diamond"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[5] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[6] #IItem.ItemId",
+        "data": {
+         "0": "Deco_Lantern"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[6] #IOn.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[7] #IItem.ItemId",
+        "data": {
+         "0": "Bench_Furnace"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[7] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[8] #IItem.ItemId",
+        "data": {
+         "0": "Weapon_Sword_Iron"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[8] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[9] #IItem.ItemId",
+        "data": {
+         "0": "Wood_Fir_Trunk"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[9] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[10] #IItem.ItemId",
+        "data": {
+         "0": "Ore_Gold"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[10] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[11] #IItem.ItemId",
+        "data": {
+         "0": "Potion_Regen_Stamina"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[11] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[12] #IItem.ItemId",
+        "data": {
+         "0": "Teleporter"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[12] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[13] #IItem.ItemId",
+        "data": {
+         "0": "Bench_Alchemy"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[13] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[14] #IItem.ItemId",
+        "data": {
+         "0": "Ingredient_Bar_Silver"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[14] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[15] #IItem.ItemId",
+        "data": {
+         "0": "Ingredient_Bar_Thorium"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[15] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[16] #IItem.ItemId",
+        "data": {
+         "0": "Ore_Iron"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[16] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[17] #IItem.ItemId",
+        "data": {
+         "0": "Ore_Cobalt"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[17] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[18] #IItem.ItemId",
+        "data": {
+         "0": "Rail"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[18] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[19] #IItem.ItemId",
+        "data": {
+         "0": "Tool_Pickaxe_Iron"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[19] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Items",
+        "text": "EterniaMod/PortalItem.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[20] #IItem.ItemId",
+        "data": {
+         "0": "Deco_Bucket"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Items[20] #IOn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#UseHand.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Use the item in my hand"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#UseHand.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#UseHand.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#SaveLooks.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Save changes"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#SaveLooks.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#SaveLooks.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Who0On.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Who0Chosen.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Who0Name.Style.TextColor",
+        "data": {
+         "0": "#d8b66b"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Who0.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Who1On.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Who1Chosen.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Who1Name.Style.TextColor",
+        "data": {
+         "0": "#f0e8d5"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Who1.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Who2On.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Who2Chosen.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Who2Name.Style.TextColor",
+        "data": {
+         "0": "#f0e8d5"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Who2.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#AllowCount.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "2 players"
+         }
+        }
        },
        {
         "type": "Set",
         "selector": "#AllowAdd.TextSpans",
-        "data": "Allow"
+        "data": {
+         "0": {
+          "RawText": "Allow"
+         }
+        }
        },
        {
         "type": "Set",
         "selector": "#AllowAdd.Visible",
-        "data": true
+        "data": {
+         "0": true
+        }
        },
        {
         "type": "Set",
         "selector": "#AllowAdd.Disabled",
-        "data": false
+        "data": {
+         "0": false
+        }
        },
        {
         "type": "Append",
         "selector": "#Allowed",
-        "text": "EterniaMod/FriendRequest.ui"
+        "text": "EterniaMod/PortalPerson.ui"
        },
        {
         "type": "Set",
-        "selector": "#Allowed[0] #QInitial.TextSpans",
-        "data": "B"
+        "selector": "#Allowed[0] #QLetter.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "P"
+         }
+        }
        },
        {
         "type": "Set",
         "selector": "#Allowed[0] #QName.TextSpans",
-        "data": "Bram"
+        "data": {
+         "0": {
+          "RawText": "Pip"
+         }
+        }
        },
        {
         "type": "Set",
-        "selector": "#Allowed[0] #QLine.TextSpans",
-        "data": "Can use this portal"
+        "selector": "#Allowed[0] #QRemove.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Remove"
+         }
+        }
        },
        {
         "type": "Set",
-        "selector": "#Allowed[0] #QYes.Visible",
-        "data": false
+        "selector": "#Allowed[0] #QRemove.Visible",
+        "data": {
+         "0": true
+        }
        },
        {
         "type": "Set",
-        "selector": "#Allowed[0] #QNo.TextSpans",
-        "data": "Remove"
-       },
-       {
-        "type": "Set",
-        "selector": "#Allowed[0] #QNo.Visible",
-        "data": true
-       },
-       {
-        "type": "Set",
-        "selector": "#Allowed[0] #QNo.Disabled",
-        "data": false
+        "selector": "#Allowed[0] #QRemove.Disabled",
+        "data": {
+         "0": false
+        }
        },
        {
         "type": "Append",
         "selector": "#Allowed",
-        "text": "EterniaMod/FriendRequest.ui"
+        "text": "EterniaMod/PortalPerson.ui"
        },
        {
         "type": "Set",
-        "selector": "#Allowed[1] #QInitial.TextSpans",
-        "data": "C"
+        "selector": "#Allowed[1] #QLetter.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "W"
+         }
+        }
        },
        {
         "type": "Set",
         "selector": "#Allowed[1] #QName.TextSpans",
-        "data": "Cass"
+        "data": {
+         "0": {
+          "RawText": "Wren"
+         }
+        }
        },
        {
         "type": "Set",
-        "selector": "#Allowed[1] #QLine.TextSpans",
-        "data": "Can use this portal"
+        "selector": "#Allowed[1] #QRemove.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Remove"
+         }
+        }
        },
        {
         "type": "Set",
-        "selector": "#Allowed[1] #QYes.Visible",
-        "data": false
+        "selector": "#Allowed[1] #QRemove.Visible",
+        "data": {
+         "0": true
+        }
        },
        {
         "type": "Set",
-        "selector": "#Allowed[1] #QNo.TextSpans",
-        "data": "Remove"
+        "selector": "#Allowed[1] #QRemove.Disabled",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Preview",
+        "text": "EterniaMod/PortalCard.ui"
        },
        {
         "type": "Set",
-        "selector": "#Allowed[1] #QNo.Visible",
-        "data": true
+        "selector": "#Preview[0] #CLand.AssetPath",
+        "data": {
+         "0": "EterniaMod/Teleporters/coast.png"
+        }
        },
        {
         "type": "Set",
-        "selector": "#Allowed[1] #QNo.Disabled",
-        "data": false
+        "selector": "#Preview[0] #CItem.ItemId",
+        "data": {
+         "0": "Deco_Lantern"
+        }
        },
        {
         "type": "Set",
-        "selector": "#AllowStatus.TextSpans",
-        "data": ""
+        "selector": "#Preview[0] #CKind.Visible",
+        "data": {
+         "0": true
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Preview[0] #CKindIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Icons/housing.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Preview[0] #CName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Lake Dock"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Preview[0] #CName.Style.TextColor",
+        "data": {
+         "0": "#f0e8d5"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Preview[0] #COwner.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "by Mira"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Preview[0] #CAway.TextSpans",
+        "data": {
+         "0": {
+          "RawText": ""
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Preview[0] #CVisits.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "48 visits this week"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Preview[0] #CLink.TextSpans",
+        "data": {
+         "0": {
+          "RawText": ""
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Preview[0] #CLink.Style.TextColor",
+        "data": {
+         "0": "#d8b66b"
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Preview[0] #COn.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Preview[0] #CStar.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Preview[0] #CStarIcon.Background",
+        "data": {
+         "0": {
+          "TexturePath": "EterniaMod/Teleporters/StarOff.png"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#WeekTotal.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "48"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarGap0.Anchor",
+        "data": {
+         "0": {
+          "Height": 60
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Bar0.Anchor",
+        "data": {
+         "0": {
+          "Left": 10,
+          "Right": 10,
+          "Height": 22
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarCount0.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "4"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarDay0.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Mon"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarGap1.Anchor",
+        "data": {
+         "0": {
+          "Height": 71
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Bar1.Anchor",
+        "data": {
+         "0": {
+          "Left": 10,
+          "Right": 10,
+          "Height": 11
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarCount1.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "2"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarDay1.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Tue"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarGap2.Anchor",
+        "data": {
+         "0": {
+          "Height": 82
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Bar2.Anchor",
+        "data": {
+         "0": {
+          "Left": 10,
+          "Right": 10,
+          "Height": 1
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarCount2.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "0"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarDay2.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Wed"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarGap3.Anchor",
+        "data": {
+         "0": {
+          "Height": 31
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Bar3.Anchor",
+        "data": {
+         "0": {
+          "Left": 10,
+          "Right": 10,
+          "Height": 51
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarCount3.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "9"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarDay3.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Thu"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarGap4.Anchor",
+        "data": {
+         "0": {
+          "Height": 2
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Bar4.Anchor",
+        "data": {
+         "0": {
+          "Left": 10,
+          "Right": 10,
+          "Height": 80
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarCount4.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "14"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarDay4.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Fri"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarGap5.Anchor",
+        "data": {
+         "0": {
+          "Height": 48
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Bar5.Anchor",
+        "data": {
+         "0": {
+          "Left": 10,
+          "Right": 10,
+          "Height": 34
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarCount5.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "6"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarDay5.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Sat"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarGap6.Anchor",
+        "data": {
+         "0": {
+          "Height": 8
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Bar6.Anchor",
+        "data": {
+         "0": {
+          "Left": 10,
+          "Right": 10,
+          "Height": 74
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarCount6.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "13"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#BarDay6.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Sun"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#NoVisitors.Visible",
+        "data": {
+         "0": false
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Visitors",
+        "text": "EterniaMod/PortalVisitor.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Visitors[0] #VLetter.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "P"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Visitors[0] #VName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Pip"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Visitors[0] #VWhen.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "4 minutes ago"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Visitors",
+        "text": "EterniaMod/PortalVisitor.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Visitors[1] #VLetter.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "D"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Visitors[1] #VName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "DustyPick"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Visitors[1] #VWhen.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "2 hours ago"
+         }
+        }
+       },
+       {
+        "type": "Append",
+        "selector": "#Visitors",
+        "text": "EterniaMod/PortalVisitor.ui"
+       },
+       {
+        "type": "Set",
+        "selector": "#Visitors[2] #VLetter.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "W"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Visitors[2] #VName.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Wren"
+         }
+        }
+       },
+       {
+        "type": "Set",
+        "selector": "#Visitors[2] #VWhen.TextSpans",
+        "data": {
+         "0": {
+          "RawText": "Yesterday"
+         }
+        }
        }
       ]
      },

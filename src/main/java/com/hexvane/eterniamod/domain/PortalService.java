@@ -112,6 +112,12 @@ public final class PortalService extends DomainSupport {
 
     // ------------------------------------------------------------------------------------------------ pads
 
+    /** When a pad goes down. Always later than the one it replaces, because the time is what tells the two apart. */
+    private Instant after(Portal old) {
+        var now = clock.instant();
+        return old == null || now.isAfter(old.placed()) ? now : old.placed().plusMillis(1);
+    }
+
     /** Records a newly placed pad, replacing anything left at that spot. The owner learns it at once. */
     public Portal place(UUID owner, String ownerName, String world, int x, int y, int z) {
         Objects.requireNonNull(owner); text(world, "world", 200);
@@ -120,7 +126,7 @@ public final class PortalService extends DomainSupport {
             String name = defaultName(tx, owner, ownerName);
             var old = tx.find(PORTAL, id);
             var saved = tx.save(PORTAL, id, old.map(TransactionalStore.Row::revision).orElse(0L), fields("world", world, "x", x, "y", y, "z", z,
-                "owner", owner, "ownerName", ownerName == null ? "" : ownerName, "name", name, "private", false, "who", Who.FOUND, "allowed", "", "placed", clock.instant(), "state", "ACTIVE"));
+                "owner", owner, "ownerName", ownerName == null ? "" : ownerName, "name", name, "private", false, "who", Who.FOUND, "allowed", "", "placed", after(old.map(PortalService::portal).orElse(null)), "state", "ACTIVE"));
             var made = portal(saved);
             learn(tx, owner, made);
             return made;
