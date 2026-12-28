@@ -24,7 +24,7 @@ public final class GuildBenefitsMenu {
     public static void open(EterniaModPlugin plugin, Ref<EntityStore> ref, Store<EntityStore> store, PlayerRef player) {
         var services = plugin.getServices();
         UUID actor = player.getUuid();
-        ChoicePage.openLoading(ref, store, player, "Guild vouchers", "Use a purchased guild upgrade for your guild. Only the guild leader can use them.",
+        ChoicePage.openLoading(ref, store, player, "Guild upgrades", "Give an upgrade you bought to your guild. Only the guild leader can do this.",
             () -> SocialUiBootstrap.supply(services, () -> services.batch(() -> {
                 var member = services.guilds().membership(actor).orElse(null);
                 var guild = member == null ? null : services.guilds().find(member.guildId()).orElse(null);
@@ -39,9 +39,9 @@ public final class GuildBenefitsMenu {
             String name = voucher.benefit().name(), guild = loaded.guild().name();
             UUID receipt = UUID.randomUUID();
             choices.add(new ChoicePage.Choice(name + " · " + voucher.available() + " available", "Review", (r, s) ->
-                ChoicePage.open(r, s, player, "Upgrade " + guild, "Use one purchased charter to give " + guild + " the " + name + ".", List.of(
+                ChoicePage.open(r, s, player, "Upgrade " + guild, "Give " + guild + " the " + name + " you bought. This cannot be undone.", List.of(
                     new ChoicePage.Choice("Give this to " + guild, "Confirm", (rr, ss) -> redeem(plugin, rr, ss, player, loaded.guild(), voucher, receipt)),
-                    new ChoicePage.Choice("Keep this voucher", "Back", (rr, ss) -> open(plugin, rr, ss, player))))));
+                    new ChoicePage.Choice("Not now", "Back", (rr, ss) -> open(plugin, rr, ss, player))))));
         }
         return choices;
     }
@@ -54,7 +54,7 @@ public final class GuildBenefitsMenu {
             .whenCompleteAsync((done, failure) -> {
                 if (failure != null) {
                     Throwable cause = failure.getCause() != null ? failure.getCause() : failure;
-                    player.sendMessage(Message.raw(cause instanceof DomainException && cause.getMessage() != null ? cause.getMessage() : "That voucher could not be used. Try again."));
+                    player.sendMessage(Message.raw(cause instanceof DomainException && cause.getMessage() != null ? cause.getMessage() : "That upgrade could not be given. Try again."));
                 } else {
                     player.sendMessage(Message.raw(done.active() ? voucher.benefit().name() + " is available to " + guild.name() + "."
                         : "This gift is no longer active because its purchase was reversed."));

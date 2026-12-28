@@ -45,7 +45,7 @@ final class RankMenu {
                 if (!reward.decided()) continue;
                 String id = reward.content();
                 var definition = catalog.get(id);
-                String name = (definition == null ? voucherName(id, names) : definition.name()) + (reward.quantity() > 1 ? " x" + reward.quantity() : "");
+                String name = definition != null ? definition.name() + (reward.quantity() > 1 ? " x" + reward.quantity() : "") : added(id, reward.quantity(), names);
                 String note = reward.whileActive() ? "\nWhile you are subscribed"
                     : reward.keepAfter() > 0 ? "\nYours to keep after " + reward.keepAfter() + " months"
                     : reward.months() > 1 ? "\nAfter " + reward.months() + " months" : origin;
@@ -55,9 +55,16 @@ final class RankMenu {
         return List.copyOf(out);
     }
 
-    /** Short enough for a card; the line under it says "hex". */
-    private static String voucherName(String id, Function<String, String> names) {
-        return id.equals(RankRewards.HOUSE_HEX) ? "House hex" : id.equals(RankRewards.PRODUCTION_HEX) ? "Production hex" : names.apply(id);
+    /** Plots and hexes simply raise a number the player has: "+1 housing plot", "+2 house hexes". Short enough for a card. */
+    private static String added(String id, long count, Function<String, String> names) {
+        String many = count == 1 ? "" : "s", hexes = count == 1 ? " hex" : " hexes";
+        return switch (id) {
+            case RankRewards.PLOT -> "+" + count + " housing plot" + many;
+            case RankRewards.GUILD_PLOT -> "+" + count + " guild plot" + many;
+            case RankRewards.HOUSE_HEX -> "+" + count + " house" + hexes;
+            case RankRewards.PRODUCTION_HEX -> "+" + count + " production" + hexes;
+            default -> names.apply(id) + (count > 1 ? " x" + count : "");
+        };
     }
 
     private static String detail(String id, CollectionService.Definition definition) {
@@ -69,10 +76,10 @@ final class RankMenu {
             case MOUNT -> "Mount to ride";
         };
         return switch (id) {
-            case RankRewards.PLOT -> "A free plot in another housing world";
+            case RankRewards.PLOT -> "Raises how many plots you can have";
             case RankRewards.HOUSE_HEX -> "Yours to place on a plot";
             case RankRewards.PRODUCTION_HEX -> "Yours to place on a plot";
-            case RankRewards.GUILD_PLOT -> "A free guild plot in another housing world";
+            case RankRewards.GUILD_PLOT -> "Raises how many plots your guild can have";
             default -> id.startsWith("eternia:house/") ? "House for your plot" : id.startsWith("eternia:prop/") ? "Decoration" : "Reward";
         };
     }

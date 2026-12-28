@@ -24,7 +24,7 @@ class RankMenuTest {
         assertEquals(List.of("eternia:title/rank_starborn", "eternia:voucher/plot", "eternia:title/rank_wanderer", "eternia:pet/moss_hedgehog"),
             entries.stream().map(RankMenu.Entry::contentId).toList());
         assertEquals("Settler", entries.getFirst().name());
-        assertTrue(entries.get(1).name().endsWith(" x2"));
+        assertEquals("+2 housing plots", entries.get(1).name());
         assertFalse(entries.get(1).detail().contains("From"));
         assertTrue(entries.getLast().detail().endsWith("From Wanderer"));
         assertEquals("2 titles, 1 decoration and 1 house", RankMenu.coming("starborn", rewards));

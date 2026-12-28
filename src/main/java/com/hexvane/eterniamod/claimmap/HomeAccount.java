@@ -21,7 +21,7 @@ public record HomeAccount(UUID player, Owned mine, Owned guild, String guildName
      * {@code owed} is what setting the packed guild plot down costs; the {@code may} flags are the player's guild role.
      */
     public record Owned(Owner owner, List<HousingService.Property> plots, Map<UUID, String> houses, boolean unfinished, long moves,
-                        boolean plotVoucher, HexCounts.Count hexes, long crowns, long coins, long owed, boolean larger,
+                        long extraPlots, HexCounts.Count hexes, long crowns, long coins, long owed, boolean larger,
                         boolean mayClaim, boolean mayResize, boolean mayBuy, boolean mayMove, boolean mayWild) {
         public Owned {
             plots = List.copyOf(plots);
@@ -44,8 +44,11 @@ public record HomeAccount(UUID player, Owned mine, Owned guild, String guildName
             return plot.name() == null || plot.name().isBlank() ? (isGuild() ? "Guild plot " : "Plot ") + number(plot.slot().propertyId()) : plot.name();
         }
 
-        /** Crowns the next plot costs, 0 when it is the first or a plot voucher pays for it. */
-        public long plotPrice() { return plotVoucher ? 0 : PlotRules.current().plotPrice(isGuild(), plots.size()); }
+        /** How many plots they can have without paying: those they have, their free first one, and any more from ranks. */
+        public long canHave() { return Math.max(1, plots.size()) + extraPlots; }
+
+        /** Crowns the next plot costs, 0 while they have fewer than they can have. */
+        public long plotPrice() { return extraPlots > 0 ? 0 : PlotRules.current().plotPrice(isGuild(), plots.size()); }
 
         public boolean packed() { return plots.stream().anyMatch(p -> p.slot().state() == HousingService.State.PACKED); }
     }
@@ -78,12 +81,12 @@ public record HomeAccount(UUID player, Owned mine, Owned guild, String guildName
         }
         var packed = new ArrayList<HousingService.Property>();
         for (var p : plots) if (p.slot().state() == HousingService.State.PACKED) packed.add(p);
-        boolean voucher = services.ownership().available(me, guild ? RankRewards.GUILD_PLOT : RankRewards.PLOT) > 0;
-        long owed = guild && !voucher && packed.stream().anyMatch(p -> services.housing().owed(p.slot().propertyId()))
+        long extra = services.ownership().available(me, guild ? RankRewards.GUILD_PLOT : RankRewards.PLOT);
+        long owed = guild && extra < 1 && packed.stream().anyMatch(p -> services.housing().owed(p.slot().propertyId()))
             ? Math.max(0, PlotRules.current().tier(true).extraPlotCrowns()) : 0;
         boolean spend = !guild || role.contains(GuildCrownService.SPEND);
         return new Owned(owner, plots, houses, services.journal().hasHousingLockNow(owner),
-            services.ownership().available(owner, HousingService.MOVE_CREDIT), voucher, services.hexes().count(owner),
+            services.ownership().available(owner, HousingService.MOVE_CREDIT), extra, services.hexes().count(owner),
             guild ? services.guildCrowns().balance(owner.id()) : services.premium().balance(owner.id()).available(),
             services.economy().balance(owner).available(), owed,
             services.ownership().owns(owner, guild ? "eternia:plot/guild_64" : "eternia:plot/personal_32"),

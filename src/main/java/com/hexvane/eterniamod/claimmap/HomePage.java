@@ -460,7 +460,9 @@ public final class HomePage extends EterniaInteractiveCustomUIPage<HomePage.Data
         if (world == null) {
             step = Step.PLOT;
             var refused = HomeLogic.newPlotReason(state().withLand(null));
-            say(refused == null ? "No new plots can be claimed right now. Try again later." : HomeLogic.plain(refused), false);
+            say(refused == null ? "No new plots can be claimed right now. Try again later."
+                : HomeLogic.inWorld(refused) ? (account.owned(guildTab).isGuild() ? "Your guild has" : "You have") + " a plot in every housing world. You can add another when a new world opens."
+                : HomeLogic.plain(refused), false);
             return;
         }
         if (!world.equals(viewed) || wanted == null) viewSomewhere(world);

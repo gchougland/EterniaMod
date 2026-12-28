@@ -366,7 +366,7 @@ public final class HousingService extends DomainSupport {
                     long crowns=PlotRules.current().tier(owner.kind()==Owner.Kind.GUILD).extraPlotCrowns();
                     if(crowns>0) {
                         GuildCrownService.requireSpenderIn(tx,owner,actor);
-                        require(GuildCrownService.availableIn(tx,owner)>=crowns,INSUFFICIENT_BALANCE,"This guild plot was free with an Eternal rank that ended before three months. Setting it down again costs a guild plot voucher or "+crowns+" guild Crowns.");
+                        require(GuildCrownService.availableIn(tx,owner)>=crowns,INSUFFICIENT_BALANCE,"This guild plot was free with an Eternal rank that ended before three months. Setting it down again costs "+crowns+" guild Crowns.");
                         GuildCrownService.spendIn(tx,owner,actor,crowns,"owed-restore:"+operationId);
                     }
                 }
@@ -489,7 +489,9 @@ public final class HousingService extends DomainSupport {
             if(!verdict.valid())return HexOutcome.rejected(verdict);
             boolean guildPlot=owner.kind()==Owner.Kind.GUILD;var rules=PlotRules.current();var heldRows=ownerRowsIn(tx,owner);int held=heldRows.size();
             if(heldRows.stream().anyMatch(h->h.value("state").equals("PACKED")))return HexOutcome.rejected(HexClaimRules.Reason.PACKED);
-            if(held>=rules.tier(guildPlot).maxPlots())return HexOutcome.rejected(HexClaimRules.Result.of(guildPlot?HexClaimRules.Reason.GUILD_PLOT_LIMIT:HexClaimRules.Reason.PLOT_LIMIT,rules.tier(guildPlot).maxPlots()));
+            // More plots from a supporter rank are used before Crowns: the owner's own for a player plot, the spender's for a guild plot.
+            Owner holder=guildPlot?(actor==null?null:Owner.player(actor)):owner;String extraPlot=guildPlot?RankRewards.GUILD_PLOT:RankRewards.PLOT;
+            if(held>=rules.tier(guildPlot).maxPlots()&&(holder==null||ownership.availableIn(tx,holder,extraPlot)<1))return HexOutcome.rejected(HexClaimRules.Result.of(guildPlot?HexClaimRules.Reason.GUILD_PLOT_LIMIT:HexClaimRules.Reason.PLOT_LIMIT,rules.tier(guildPlot).maxPlots()));
             if(!rules.roomForNew(guildPlot,standingIn(heldRows,location.worldId(),"")))return HexOutcome.rejected(HexClaimRules.Result.inWorld(guildPlot));
             long price=context.settings().claimCoins();
             if(price>0) {
@@ -500,9 +502,7 @@ public final class HousingService extends DomainSupport {
             if(crowns>0) {
                 Owner wallet=payer==null?owner:payer;
                 GuildCrownService.requireSpenderIn(tx,wallet,actor);
-                // A plot voucher from a supporter rank pays instead: the owner's own for a player plot, the spender's guild plot voucher for a guild plot.
-                Owner holder=guildPlot?(actor==null?null:Owner.player(actor)):owner;
-                voucherSpent=spendVoucherIn(tx,holder,guildPlot?RankRewards.GUILD_PLOT:RankRewards.PLOT,"hexplot-claim-voucher:"+operationId);
+                voucherSpent=spendVoucherIn(tx,holder,extraPlot,"hexplot-claim-voucher:"+operationId);
                 if(voucherSpent!=null)crowns=0;
             }
             if(crowns>0) {

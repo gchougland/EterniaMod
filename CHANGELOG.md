@@ -9,6 +9,7 @@
 - Lists now stay where you scrolled to when you press a button, such as buying an upgrade at a production station.
 - Everything for your plots is now on one Home screen with the map. The Journal's Home tab, the housing deed and /e claim all open it, for your own plots, your guild's plots and your land in adventure worlds.
 - You can now have one plot in each housing world, and so can your guild. If you already have more than one in the same world, you keep them all.
+- Plot vouchers are gone. Extra plots from your rank now simply raise the number of plots you can have, which Home shows beside your plots.
 - Hexes are now yours to collect. Home shows how many house and production hexes you have, and you can place them on any of your plots.
 - Pick up a hex from a plot and place it somewhere else. Stations on it go back to your collection.
 - Hex vouchers you already have are now hexes, ready to place. Guilds have their own shared hexes.

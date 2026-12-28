@@ -27,8 +27,8 @@ public final class UiPresentation {
             case com.hexvane.eterniamod.domain.PremiumService.CROWNS:return "Crowns";
             case com.hexvane.eterniamod.domain.RankRewards.HOUSE_HEX:return "House hex";
             case com.hexvane.eterniamod.domain.RankRewards.PRODUCTION_HEX:return "Production hex";
-            case com.hexvane.eterniamod.domain.RankRewards.PLOT:return "Plot voucher";
-            case com.hexvane.eterniamod.domain.RankRewards.GUILD_PLOT:return "Guild plot voucher";
+            case com.hexvane.eterniamod.domain.RankRewards.PLOT:return "Housing plot";
+            case com.hexvane.eterniamod.domain.RankRewards.GUILD_PLOT:return "Guild plot";
             default:
         }
         var plugin=EterniaModPlugin.get();String key=id==null?"":id.substring(id.lastIndexOf('/')+1);

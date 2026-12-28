@@ -835,7 +835,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 var rules = com.hexvane.eterniamod.hexplots.PlotRules.current();
                 var personal = rules.player();
                 rows.add(Row.info(String.format(java.util.Locale.US,
-                    "You can have one plot in each housing world. Your first is free. A plot in another housing world costs %,d Crowns, or you can use a plot voucher.",
+                    "You can have one plot in each housing world. Your first is free. Supporter ranks raise the number of plots you can have, and any more cost %,d Crowns each.",
                     personal.extraPlotCrowns())));
                 rows.add(Row.info(String.format(java.util.Locale.US,
                     "Each plot has room for %d house hexes and %d production hexes. More house hexes cost %,d Crowns each and production hexes cost %,d. They are yours to keep, and you can pick them up and place them again.",

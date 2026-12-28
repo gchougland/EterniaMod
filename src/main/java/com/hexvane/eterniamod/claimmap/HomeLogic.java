@@ -68,6 +68,8 @@ public final class HomeLogic {
 
     static PlotRules.Tier tier(State s) { return PlotRules.current().tier(s.guildPlots()); }
 
+    static boolean inWorld(HexClaimRules.Result reason) { return reason.reason() == Reason.PLOT_IN_WORLD || reason.reason() == Reason.GUILD_PLOT_IN_WORLD; }
+
     /** Whether a new plot, or {@code packed} when it is set down, may stand in {@code world} beside the owner's others. */
     static boolean roomIn(Owned own, HousingService.Property packed, String world, Set<String> openWorlds) {
         int there = 0;
@@ -85,7 +87,7 @@ public final class HomeLogic {
         for (var p : own.plots())
             if (p.slot().state() != HousingService.State.ACTIVE && p.slot().state() != HousingService.State.PACKED) return HexClaimRules.Result.of(Reason.RECOVERY);
         if (own.packed()) return HexClaimRules.Result.of(Reason.PACKED);
-        if (own.plots().size() >= tier(s).maxPlots()) return HexClaimRules.Result.of(own.isGuild() ? Reason.GUILD_PLOT_LIMIT : Reason.PLOT_LIMIT, tier(s).maxPlots());
+        if (own.extraPlots() < 1 && own.plots().size() >= tier(s).maxPlots()) return HexClaimRules.Result.of(own.isGuild() ? Reason.GUILD_PLOT_LIMIT : Reason.PLOT_LIMIT, tier(s).maxPlots());
         // With a world on screen it is about that world, otherwise about every world that takes plots.
         String shown = s.land() == null || s.land().adventure() ? null : s.land().world();
         if (shown != null ? !roomIn(own, null, shown, s.openWorlds())
@@ -326,10 +328,13 @@ public final class HomeLogic {
             boolean first = own.plots().isEmpty();
             long price = own.plotPrice();
             rows.add(new Row(HomeScreen.GREEN_HEX, first ? guild ? "Your guild's first plot" : "Your first plot" : guild ? "New guild plot" : "New plot",
-                price == 0 ? first ? "Free. Pick a spot." : "Free with your plot voucher" : "In another world, " + crowns(price, guild), false, !wild && s.step() == Step.NEW, "New"));
+                price == 0 ? first ? "Free. Pick a spot." : "Free, in another world" : "In another world, " + crowns(price, guild), false, !wild && s.step() == Step.NEW, "New"));
+        } else if (own.extraPlots() > 0 && inWorld(reason)) {
+            // They can have more, but every world open now has their plot: say so instead of hiding it.
+            rows.add(new Row(HomeScreen.EMPTY_HEX, "+" + own.extraPlots() + (guild ? " guild plot" : " housing plot") + (own.extraPlots() == 1 ? "" : "s"), own.extraPlots() == 1 ? "For another housing world" : "For other housing worlds", false, false, ""));
         }
         boolean placing = !wild && s.step() == Step.PLACE;
-        return new HomeView(rows, guild ? "Guild plots" : "Your plots", own.plots().size() < 2 ? "" : own.plots().size() + " plots", s.account().guild() != null, s.guildPlots(),
+        return new HomeView(rows, guild ? "Guild plots" : "Your plots", own.plots().size() + " of " + own.canHave(), s.account().guild() != null, s.guildPlots(),
             guild ? "Your guild's hexes" : "Your hexes", card(s, false, placing), card(s, true, placing), side.parts, side.main, side.more,
             s.notice(), s.noticeGood(), marks, side.green, wild, wild ? HomeWild.mine(s) != null : !own.plots().isEmpty());
     }
@@ -529,9 +534,9 @@ public final class HomeLogic {
         side.add(new Head(first && !own.isGuild() ? "Welcome home" : own.isGuild() ? "Guild plots" : "Your plots",
             first ? own.isGuild() ? "Pick your guild's first plot" : "Pick your first plot" : "New plot", null));
         if (reason != null) { side.add(new Text(plain(reason))); side.more("Not now", "Back"); return; }
-        if (!first) side.add(new Text((own.isGuild() ? "Your guild" : "You") + " can have one plot in each housing world. This one goes in " + (s.land() == null ? "another world" : s.land().worldName()) + "."));
+        if (!first) side.add(new Text((own.isGuild() ? "Your guild" : "You") + " can have " + Math.max(own.canHave(), own.plots().size() + 1) + " plots, one in each housing world. This one goes in " + (s.land() == null ? "another world" : s.land().worldName()) + "."));
         side.add(new Text(first && !own.isGuild() ? "Press a green spot beside a road. Your first plot is free, and you can move it later." : "Press a green spot beside a road to choose where it starts."));
-        side.add(new Fact("Cost", price > 0 ? crowns(price, own.isGuild()) : own.plotVoucher() && !first ? "Free with your plot voucher" : "Free", HomeScreen.GOLD));
+        side.add(new Fact("Cost", price > 0 ? crowns(price, own.isGuild()) : "Free", HomeScreen.GOLD));
         boolean enough = own.crowns() >= price;
         if (price > 0) side.add(new Fact(own.isGuild() ? "Guild Crowns" : "Your Crowns", enough ? number(own.crowns()) + " now, " + number(own.crowns() - price) + " after this"
             : number(own.crowns()) + ". You need " + number(price - own.crowns()) + " more.", enough ? HomeScreen.TEXT : HomeScreen.ALERT));

@@ -52,8 +52,8 @@ public final class GuildBenefitService extends DomainSupport {
             }
             GuildService.requireCapability(tx,actor,confirmedGuild,"commerce.purchase_for_guild");
             var source=row(tx,"grant",sourceGrantId);
-            require(source.value("owner").equals(Owner.player(actor).key()),FORBIDDEN,"This voucher belongs to another player");
-            require(usable(tx,source),INVALID_STATE,"This voucher has no available verified purchase unit");
+            require(source.value("owner").equals(Owner.player(actor).key()),FORBIDDEN,"This guild upgrade belongs to another player");
+            require(usable(tx,source),INVALID_STATE,"This guild upgrade has already been used");
             Benefit benefit=benefit(source.value("content"));
             require(!ownership.ownsIn(tx,Owner.guild(confirmedGuild),benefit.entitlementId),CONFLICT,"This guild already has that benefit");
             save(tx,source,"available",source.number("available")-1);

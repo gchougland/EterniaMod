@@ -66,7 +66,7 @@ public final class HomeScreen {
             text(c, at + " #HRowName", row.name());
             text(c, at + " #HRowSub", row.sub());
             c.set(at + " #HRowHome.Visible", row.home());
-            bind.on(at, row.action(), null);
+            if (!row.action().isEmpty()) bind.on(at, row.action(), null);
         }
         text(c, "#HexTitle", v.hexTitle());
         card(c, 0, v.house());

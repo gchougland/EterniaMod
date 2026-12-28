@@ -111,13 +111,15 @@ class PlotOwnershipTest {
         }
         assertEquals(10_000 - 4 * 1500, services.premium().balance(mira).available());
         assertEquals(5, services.housing().plotCount(me));
-        voucher(mira, RankRewards.PLOT, 1);
         var sixth = claim(me, freeCell(), me, mira);
         assertEquals(HexClaimRules.Reason.PLOT_LIMIT, sixth.result().reason());
-        assertEquals(1, services.ownership().available(me, RankRewards.PLOT), "a refused claim keeps the rank voucher");
+        voucher(mira, RankRewards.PLOT, 1);
+        var extra = claim(me, freeCell(), me, mira);
+        assertTrue(extra.ok(), "an extra plot goes past the number Crowns can buy: " + extra.result().message());
+        assertEquals(0, extra.charged());
         assertEquals(10_000 - 4 * 1500, services.premium().balance(mira).available());
         assertEquals(plots.getFirst().propertyId(), services.housing().home(me).orElseThrow().propertyId(), "the oldest plot is home");
-        assertEquals(5, services.housing().properties(me).size());
+        assertEquals(6, services.housing().properties(me).size());
     }
 
     @Test void anotherPlotCannotChargeMoreCrownsThanConfirmedOrKeepCoinsForARefusal() {

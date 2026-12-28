@@ -335,7 +335,7 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
         ui.set("#LEstate.TextSpans", Message.raw(mine.estate ? "Your guild has an estate." : "Your guild has no estate yet."));
         ui.set("#LEstateNote.TextSpans", Message.raw("See your guild's plots and hexes on the map, place its houses, decorations and Waygate, and plan its roads."));
         button(ui, events, "#LEstateMap", "Open guild plots", "landmap", true);
-        button(ui, events, "#LEstateTools", "Guild vouchers", "vouchers", true);
+        button(ui, events, "#LEstateTools", "Guild upgrades", "vouchers", true);
         ui.set("#LWild.TextSpans", Message.raw(coins(mine.treasury.guildCoins()) + " for guild land"));
         ui.set("#LWildNote.TextSpans", Message.raw(adventure
             ? "Claim hexes for the guild in this world. Guild land keeps your builds and chests safe."

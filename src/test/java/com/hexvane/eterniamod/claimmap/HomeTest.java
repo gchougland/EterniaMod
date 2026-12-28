@@ -36,8 +36,8 @@ class HomeTest {
 
     private static String text(HomeView view) { return view.side().toString(); }
 
-    private static HomeAccount.Owned with(HomeAccount.Owned o, boolean voucher, boolean role, long crowns) {
-        return new HomeAccount.Owned(o.owner(), o.plots(), o.houses(), o.unfinished(), o.moves(), voucher, o.hexes(), crowns, o.coins(), o.owed(), o.larger(), role, role, role, role, role);
+    private static HomeAccount.Owned with(HomeAccount.Owned o, boolean extra, boolean role, long crowns) {
+        return new HomeAccount.Owned(o.owner(), o.plots(), o.houses(), o.unfinished(), o.moves(), extra ? 1 : 0, o.hexes(), crowns, o.coins(), o.owed(), o.larger(), role, role, role, role, role);
     }
 
     private static HomeAccount only(HomeAccount a, HomeAccount.Owned mine) { return new HomeAccount(a.player(), mine, null, null, 0, null, Set.of()); }
@@ -136,7 +136,7 @@ class HomeTest {
         assertFalse(HomeLogic.view(at(only(rich, with(rich.mine(), false, true, each * 3 - 1)), Step.BUY, true, null)).main().enabled());
     }
 
-    @Test void plotLimitsAndVouchersDecideTheNewPlotRow() {
+    @Test void plotNumbersAndLimitsDecideTheNewPlotRow() {
         var one = HomeScenes.settled(street, 0, 0);
         var free = only(one, with(one.mine(), true, true, 0));
         assertEquals(Reason.PLOT_IN_WORLD, HomeLogic.newPlotReason(at(free, Step.PLOT, false, null)).reason(), "this world has their plot");
@@ -145,6 +145,8 @@ class HomeTest {
         var single = new State(s.account(), s.guildTab(), s.step(), s.plot(), s.production(), s.selected(), s.option(), s.custom(), s.count(), s.land(), s.here(),
             s.adventure(), s.freeMoves(), s.localTesting(), false, null, false, s.people(), s.names(), s.worldOf(), Set.of("hub"));
         assertTrue(HomeLogic.view(single).rows().stream().noneMatch(r -> r.action().equals("New")), "no second plot is offered with one housing world");
+        assertEquals("+1 housing plot", HomeLogic.view(single).rows().getLast().name(), "but the extra plot they can have is shown");
+        assertEquals("1 of 2", HomeLogic.view(single).plotsCount());
         assertTrue(HomeLogic.view(at(free, Step.PLOT, false, null)).rows().getLast().sub().startsWith("Free"));
         var plots = new ArrayList<HousingService.Property>();
         int most = PlotRules.current().tier(false).maxPlots();

@@ -36,7 +36,7 @@ class ContentImagesTest {
     }
 
     @Test void vouchersAndCrownsHaveTheirOwnPictures() {
-        for(var expected:java.util.Map.of("voucher/house_hex","voucherHouse","voucher/production_hex","voucherProduction","voucher/plot","charter","currency/crowns","crown").entrySet()) {
+        for(var expected:java.util.Map.of("voucher/house_hex","voucherHouse","voucher/production_hex","voucherProduction","voucher/plot","plot","currency/crowns","crown").entrySet()) {
             String image=ContentImages.path("eternia:"+expected.getKey(),false);
             assertEquals("EterniaMod/Icons/"+expected.getValue()+".png",image);
             assertNotNull(getClass().getClassLoader().getResource("Common/UI/Custom/"+image),image);

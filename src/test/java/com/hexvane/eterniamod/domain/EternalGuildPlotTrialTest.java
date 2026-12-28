@@ -114,7 +114,7 @@ class EternalGuildPlotTrialTest {
         assertEquals(com.hexvane.eterniamod.hexplots.PlotRules.current().tier(true).extraPlotCrowns(), owedOnClaimMap(packed),
             "the Claim Map warns that setting it down costs guild Crowns");
         var refused = assertThrows(DomainException.class, () -> s.housing().beginRestore(packed.propertyId(), packed.operationId(), leader));
-        assertTrue(refused.getMessage().contains("guild plot voucher"), refused.getMessage());
+        assertTrue(refused.getMessage().contains("guild Crowns"), refused.getMessage());
         s.ownership().grant(new OwnershipService.GrantRequest("test-voucher", me, RankRewards.GUILD_PLOT, OwnershipService.Kind.QUANTITY, 1, null));
         assertEquals(0, owedOnClaimMap(packed), "a guild plot voucher pays instead, so no Crowns warning");
         var occupied=s.housing().property(first.propertyId()).orElseThrow().location();

@@ -125,7 +125,7 @@ final class HomeScenes {
     }
 
     static HomeAccount.Owned owned(Owner owner, List<HousingService.Property> plots, Map<UUID, String> houses, long house, long production, long crowns, boolean larger) {
-        return new HomeAccount.Owned(owner, plots, houses, false, 2, false, new HexCounts.Count(house, production), crowns, 5_000, 0, larger, true, true, true, true, true);
+        return new HomeAccount.Owned(owner, plots, houses, false, 2, 0, new HexCounts.Count(house, production), crowns, 5_000, 0, larger, true, true, true, true, true);
     }
 
     static HomeAccount newcomer(World w) {
@@ -220,7 +220,7 @@ final class HomeScenes {
         out.add(new Scene("06-set-down", "setting a packed plot down", state(fresh, land(fresh, Set.of(), all), packed(s, shape), false, Step.DOWN, mine, false,
             spots.getFirst().cells().iterator().next(), 0, null)));
         var stuck = settled(s, 0, 0);
-        var broken = new HomeAccount(s.me(), new HomeAccount.Owned(stuck.mine().owner(), stuck.mine().plots(), stuck.mine().houses(), true, 0, false,
+        var broken = new HomeAccount(s.me(), new HomeAccount.Owned(stuck.mine().owner(), stuck.mine().plots(), stuck.mine().houses(), true, 0, 0,
             HexCounts.Count.NONE, 0, 0, 0, false, true, true, true, true, true), null, null, 0, null, Set.of());
         out.add(new Scene("07-fix", "something is out of place", state(s, broken, false, Step.PLOT, mine, false, null)));
         out.add(new Scene("08-guild", "a guild's plot", state(s, rich, true, Step.PLOT, new UUID(10, 2), true, null)));
