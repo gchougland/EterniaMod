@@ -36,6 +36,27 @@ class PersonalMemoriesTest {
         assertEquals(Set.of("Feran"),memories.recorded(player,MemoryService.SHARED_SET).keySet(),"memories recorded before sets existed are the Hub and housing set");
         assertEquals(com.hexvane.eterniamod.inventory.WorldInventoryBook.SHARED,MemoryService.SHARED_SET,"inventories and memories name the shared group the same way");
     }
+    @Test void staffCanSetTheNumberWithoutLosingWhatThePlayerRecorded() {
+        var memories=new EterniaServices(new InMemoryStore()).memories();UUID player=UUID.randomUUID();String set="world:Orbis";
+        var pool=List.of(entry("A"),entry("B"),entry("C"),entry("D"));
+        memories.record(player,set,List.of(entry("B")));
+        var raised=memories.setCount(player,set,3,pool,false);
+        assertEquals(Set.of("A","B","C"),raised.entries().keySet());assertEquals(2,raised.added());
+        assertEquals(raised,memories.counted(player,set));
+        assertTrue(memories.recorded(player).isEmpty(),"other worlds are untouched");
+        assertThrows(IllegalArgumentException.class,()->memories.setCount(player,set,5,pool,false),"there are only four");
+        assertThrows(IllegalArgumentException.class,()->memories.setCount(player,set,0,pool,false),"B was recorded by the player");
+        assertEquals(3,memories.recorded(player,set).size(),"a refused change saves nothing");
+        assertEquals(new MemoryService.Set(java.util.Map.of("B",entry("B")),0),memories.setCount(player,set,1,pool,false));
+        assertTrue(memories.setCount(player,set,0,pool,true).entries().isEmpty());
+        assertThrows(IllegalArgumentException.class,()->memories.setCount(player,set,-1,pool,true));
+    }
+    @Test void theStaffReplyNamesTheNextTeleporterStep() {
+        int[] amounts={10,25,50};
+        assertEquals("Aria has 12 memories in Orbis (2 added by staff), which gives 3 teleporters. 25 memories gives 4.",PersonalMemories.describe("Aria","Orbis",12,2,amounts));
+        assertEquals("Aria has 0 memories in Orbis, which gives 2 teleporters. 10 memories gives 3.",PersonalMemories.describe("Aria","Orbis",0,0,amounts));
+        assertTrue(PersonalMemories.describe("Aria","Orbis",60,0,amounts).endsWith("which gives 6 teleporters. That is the most there is."));
+    }
     @Test void recordingAgainKeepsTheFirstMemory() {
         var memories=new EterniaServices(new InMemoryStore()).memories();UUID player=UUID.randomUUID();
         memories.record(player,List.of(entry("Kweebec")));

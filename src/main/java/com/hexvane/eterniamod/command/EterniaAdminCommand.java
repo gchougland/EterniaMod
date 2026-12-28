@@ -38,6 +38,7 @@ public final class EterniaAdminCommand extends AbstractCommandCollection {
         addSubCommand(new com.hexvane.eterniamod.perf.PerfCommand());
         addSubCommand(new PregenCommand());
         addSubCommand(new com.hexvane.eterniamod.goblins.GoblinAdminCommand());
+        addSubCommand(new com.hexvane.eterniamod.memories.MemoryAdminCommand());
     }
     /** Opens the give screen: pick a player by name and press Give. The typed form is {@code grant}. */
     private static final class Give extends AbstractPlayerCommand {

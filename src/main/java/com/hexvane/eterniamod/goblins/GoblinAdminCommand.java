@@ -2,7 +2,6 @@ package com.hexvane.eterniamod.goblins;
 
 import com.hexvane.eterniamod.EterniaModPlugin;
 import com.hexvane.eterniamod.inventory.WorldInventories;
-import com.hexvane.eterniamod.inventory.WorldInventoryBook;
 import com.hexvane.eterniamod.socialui.SocialUiBootstrap;
 import com.hypixel.hytale.builtin.gameflags.GameFlagsResource;
 import com.hypixel.hytale.component.Store;
@@ -42,15 +41,7 @@ public final class GoblinAdminCommand extends AbstractCommandCollection {
         private record Done(UUID player,String set,Map<String,Integer> levels) {}
         /** The named adventure world's set, else the one the player's own things are in now. */
         private String set(UUID player,CommandContext context) {
-            if(world.provided(context)) {
-                String name=world.get(context);
-                return EterniaModPlugin.get().getInfrastructure().world(name).filter(plan->plan.role().equals("adventure"))
-                    .flatMap(plan->WorldInventoryBook.groupFor(name,java.util.Optional.of(plan.role())))
-                    .orElseThrow(()->new IllegalArgumentException(name+" is not an adventure world."));
-            }
-            String now=WorldInventories.currentGroup(player);
-            if(!now.startsWith("world:"))throw new IllegalArgumentException("Each adventure world keeps its own progress. That player is not in one now, so add --world=name.");
-            return now;
+            return WorldInventories.adventureGroup(player,world.provided(context)?world.get(context):null);
         }
         @Override protected CompletableFuture<Void> executeAsync(CommandContext context) {
             var plugin=EterniaModPlugin.get();String name=username.get(context);var services=plugin.getServices();

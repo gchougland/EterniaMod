@@ -12,7 +12,7 @@ public final class MemoryService extends DomainSupport {
         public Entry {text(id,"memory id",200);title=title==null?"":title;location=location==null?"":location;}
     }
     private static final String NAMESPACE="player_memory";
-    private static final String TITLE="title:",LOCATION="location:",AT="at:";
+    private static final String TITLE="title:",LOCATION="location:",AT="at:",ADDED="added:";
     MemoryService(TransactionalStore store,Clock clock,Supplier<UUID> ids){super(store,clock,ids);}
 
     /** The set of memories every Hub and housing world shares; each adventure world keeps its own set. */
@@ -41,6 +41,41 @@ public final class MemoryService extends DomainSupport {
             return entries(tx.save(NAMESPACE,key,existing.map(TransactionalStore.Row::revision).orElse(0L),fields));
         });
     }
+    /** How many memories a player has after staff set the number, how many of them staff added, and the full list. */
+    public record Set(Map<String,Entry> entries,int added) {}
+    /** A set of memories, and how many of them staff added. */
+    public Set counted(UUID player,String set) {
+        String key=rowKey(player,set);
+        return store.transaction(tx->tx.find(NAMESPACE,key).map(row->new Set(entries(row),added(row.fields()))).orElseGet(()->new Set(Map.of(),0)));
+    }
+    /**
+     * Staff tool: gives the player exactly {@code count} memories in one set. New ones come from {@code pool} in order and
+     * are marked as added, and added ones are the first to go when the number drops. Memories the player recorded are
+     * removed, newest first, only when {@code removeRecorded} is set.
+     */
+    public Set setCount(UUID player,String set,int count,List<Entry> pool,boolean removeRecorded) {
+        String key=rowKey(player,set);
+        if(count<0)throw new IllegalArgumentException("The number of memories cannot be below 0.");
+        return store.transaction(tx->{
+            var existing=tx.find(NAMESPACE,key);
+            var fields=new TreeMap<>(existing.map(TransactionalStore.Row::fields).orElseGet(Map::of));
+            var own=new ArrayList<>(existing.map(MemoryService::entries).orElseGet(Map::of).values());
+            // Added ones first, then the newest.
+            own.sort(Comparator.comparing((Entry e)->!fields.containsKey(ADDED+e.id)).thenComparing(Comparator.comparingLong(Entry::capturedAt).reversed()).thenComparing(Entry::id));
+            int size=own.size(),recorded=size-added(fields);
+            if(count<recorded&&!removeRecorded)throw new IllegalArgumentException("That player recorded "+recorded+" memories themselves. Add --confirm=confirm to delete some of those for good.");
+            for(int i=0;size>count;i++,size--){String id=own.get(i).id;for(String part:List.of(TITLE,LOCATION,AT,ADDED))fields.remove(part+id);}
+            for(Entry memory:pool) {
+                if(size>=count)break;
+                if(fields.containsKey(AT+memory.id))continue;
+                fields.put(TITLE+memory.id,memory.title);fields.put(LOCATION+memory.id,memory.location);fields.put(AT+memory.id,Long.toString(memory.capturedAt));fields.put(ADDED+memory.id,"1");size++;
+            }
+            if(size<count)throw new IllegalArgumentException("There are only "+size+" memories in the game.");
+            var row=tx.save(NAMESPACE,key,existing.map(TransactionalStore.Row::revision).orElse(0L),fields);
+            return new Set(entries(row),added(row.fields()));
+        });
+    }
+    private static int added(Map<String,String> fields){return (int)fields.keySet().stream().filter(field->field.startsWith(ADDED)).count();}
     private static Map<String,Entry> entries(TransactionalStore.Row row) {
         var entries=new HashMap<String,Entry>();
         for(var field:row.fields().entrySet()) {

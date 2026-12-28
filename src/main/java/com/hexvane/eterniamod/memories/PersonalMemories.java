@@ -3,6 +3,7 @@ package com.hexvane.eterniamod.memories;
 import com.hexvane.eterniamod.domain.EterniaServices;
 import com.hexvane.eterniamod.domain.MemoryService;
 import com.hypixel.hytale.builtin.adventure.memories.MemoriesGameplayConfig;
+import com.hexvane.eterniamod.portals.PortalPlacement;
 import com.hexvane.eterniamod.socialui.SocialUiBootstrap;
 import com.hypixel.hytale.builtin.adventure.memories.memories.Memory;
 import com.hypixel.hytale.builtin.adventure.memories.memories.npc.NPCMemory;
@@ -54,7 +55,24 @@ public final class PersonalMemories {
             loaded.computeIfPresent(key,(unused,current)->current==previous?CompletableFuture.completedFuture(saved):null);
         });
     }
+    /** After staff changed a set: whoever has it loaded sees the new memories at once. */
+    void replace(UUID player,String group,Map<String,MemoryService.Entry> entries) {
+        loaded.computeIfPresent(key(player,group),(unused,current)->CompletableFuture.completedFuture(entries));
+    }
     void forget(UUID player){String prefix=player+"|";loaded.keySet().removeIf(key->key.startsWith(prefix));}
+
+    /** What staff read: how many memories, the teleporters they give, and what the next step takes. */
+    static String describe(String name,String world,int count,int added,int[] amounts) {
+        int level=MemoryService.level(count,amounts),places=PortalPlacement.limit(level);
+        var out=new StringBuilder(name).append(" has ").append(count).append(" memories in ").append(world);
+        if(added>0)out.append(" (").append(added).append(" added by staff)");
+        out.append(", which gives ").append(places).append(" teleporters.");
+        if(amounts!=null)for(int amount:amounts) {
+            int more=PortalPlacement.limit(MemoryService.level(amount,amounts));
+            if(amount>count&&more>places)return out.append(" ").append(amount).append(" memories gives ").append(more).append(".").toString();
+        }
+        return out.append(" That is the most there is.").toString();
+    }
 
     /** Vanilla keeps the location private, so it is read and written through the memory's own saved form. */
     static MemoryService.Entry entry(Memory memory) {

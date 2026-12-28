@@ -100,6 +100,16 @@ public final class WorldInventories implements Component<EntityStore> {
     /** The world group whose inventory and memories an online player has now: {@link WorldInventoryBook#SHARED} until known. */
     public static String currentGroup(UUID player) { return CURRENT.getOrDefault(player, WorldInventoryBook.SHARED); }
 
+    /** For staff commands: the named adventure world's group, or the one the player is in now when {@code world} is null. */
+    public static String adventureGroup(UUID player, String world) {
+        if (world != null) return EterniaModPlugin.get().getInfrastructure().world(world).filter(plan -> plan.role().equals("adventure"))
+            .flatMap(plan -> WorldInventoryBook.groupFor(world, java.util.Optional.of(plan.role())))
+            .orElseThrow(() -> new IllegalArgumentException(world + " is not an adventure world."));
+        String now = currentGroup(player);
+        if (!now.startsWith("world:")) throw new IllegalArgumentException("Each adventure world keeps its own progress. That player is not in one now, so add --world=name.");
+        return now;
+    }
+
     /**
      * Makes the player carry {@code group}'s inventory and memories. Changes nothing unless every part encodes and
      * decodes. Returns true when a swap happened.
