@@ -685,11 +685,12 @@ public final class HomePage extends EterniaInteractiveCustomUIPage<HomePage.Data
         on(target, () -> {
             var view = wild ? null : HexLand.view(plugin, target).orElse(null);
             if (!wild && (view == null || !view.lattice().equals(g.lattice()))) { back(failed); return; }
-            var next = wild ? HomeLand.adventure(plugin, target, g) : HomeLand.housing(plugin, target, view, g, me, guild, allowed(target, view.lattice()), packed);
+            var read = wild ? HomeLand.adventure(plugin, target, g) : HomeLand.housing(plugin, target, view, g, me, guild, allowed(target, view.lattice()), packed);
             var maps = target.getWorldMapManager();
             var tiles = ClaimMapTiles.inMemory(maps, g);
             PAINTERS.get().execute(() -> {
                 byte[] png = null;
+                var next = wild ? read.withTemples(target) : read;
                 try {
                     var s = asked.withLand(next);
                     Double x = at == null ? null : at[0], z = at == null ? null : at[1];

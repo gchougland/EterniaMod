@@ -98,7 +98,7 @@ public final class HomeScreen {
         text(c, "#LegendGreen", v.legendGreen());
         text(c, "#LegendPlayer", "A neighbor");
         text(c, "#LegendGuild", "Another guild");
-        text(c, "#LegendStreet", v.wild() ? "Too close" : "Street");
+        text(c, "#LegendStreet", v.wild() ? "Can't claim" : "Street");
         c.set("#LegendGreenPic.Background", v.wild() ? EMPTY_HEX : GREEN_HEX);
         c.set("#LegendStreetPic.Background", v.wild() ? "EterniaMod/ClaimMap/SwatchReserved.png" : "EterniaMod/ClaimMap/SwatchStreet.png");
     }

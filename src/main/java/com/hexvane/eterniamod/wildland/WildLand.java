@@ -6,6 +6,7 @@ import com.hexvane.eterniamod.domain.WildLandService;
 import com.hexvane.eterniamod.hexplots.HexCoord;
 import com.hexvane.eterniamod.hexplots.HexLattice;
 import com.hexvane.eterniamod.housing.PlotRect;
+import com.hypixel.hytale.server.core.universe.Universe;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -40,7 +41,7 @@ public final class WildLand {
         return settings;
     }
 
-    /** Land kept free for everyone in {@code world}: portals and roads, the arrival point, and anything past the border. */
+    /** Land kept free for everyone in {@code world}: portals and roads, the arrival point, and anything past the border. {@link TempleLand} adds the temples. */
     public static Predicate<HexCoord> blocked(EterniaModPlugin plugin, String world) {
         HexLattice lattice = WildLandSettings.current().lattice();
         var plan = plugin.getInfrastructure().world(world).orElse(null);
@@ -64,7 +65,11 @@ public final class WildLand {
     public static CompletableFuture<WildLandService.Outcome> add(EterniaModPlugin plugin, String world, Owner owner, UUID actor, HexCoord cell) {
         var settings = WildLandSettings.current();
         Predicate<HexCoord> blocked = blocked(plugin, world);
-        return change(plugin, world, () -> plugin.getServices().wildLand().add(world, owner, actor, cell, settings, blocked));
+        return change(plugin, world, () -> {
+            // Looked up before the claim is saved, so the save itself stays short.
+            boolean temple = !TempleLand.among(Universe.get().getWorld(world), settings.lattice(), Set.of(cell)).isEmpty();
+            return plugin.getServices().wildLand().add(world, owner, actor, cell, settings, temple ? any -> true : blocked);
+        });
     }
 
     public static CompletableFuture<WildLandService.Outcome> release(EterniaModPlugin plugin, String world, UUID claim, UUID actor, HexCoord cell) {
