@@ -71,43 +71,52 @@ public final class BoundaryFogSystem extends EntityTickingSystem<EntityStore> im
         World world = store.getExternalData().getWorld();
         var position = transform.getPosition();
         if (!Double.isFinite(position.x) || !Double.isFinite(position.y) || !Double.isFinite(position.z)) return;
+        BorderVisibility.Mode mode = BorderVisibility.of(ref, store);
         HexBorderWorlds.Snapshot hex = hexWorlds.get(world);
         if (hex != null) {
-            tickHex(hex, ref, store, viewer.getUuid(), world, position.x, position.y, position.z, schedule, commandBuffer);
+            tickHex(hex, ref, store, viewer.getUuid(), world, position.x, position.y, position.z, mode, schedule, commandBuffer);
             return;
         }
+        if (mode == BorderVisibility.Mode.OFF) return;
+        boolean strong = mode == BorderVisibility.Mode.STRONG;
         List<BoundaryGeometry.Rectangle> rectangles = nearbyRectangles(world, position.x, position.z);
         for (BoundaryGeometry.Sample sample : BoundaryGeometry.nearby(rectangles, position.x, position.z)) {
             double strength = BoundaryGeometry.intensity(sample.distance());
-            String particle = strength > .66 ? PARTICLE_SYSTEM : strength > .25 ? PARTICLE_SYSTEM + "_Soft" : PARTICLE_SYSTEM + "_Faint";
-            emit(world, ref, position.y, sample, strength, particle, schedule, commandBuffer);
+            String particle = strong || strength > .66 ? PARTICLE_SYSTEM : strength > .25 ? PARTICLE_SYSTEM + "_Soft" : PARTICLE_SYSTEM + "_Faint";
+            emit(world, ref, position.y, sample, sample.groundY(), BoundaryGroundSampler.LEVEL, 3, strength, particle, schedule, commandBuffer);
         }
     }
 
     /** Hex plots: staircase borders coloured by relation, plus faint claimable outlines while choosing land. */
     private void tickHex(HexBorderWorlds.Snapshot hex, Ref<EntityStore> ref, Store<EntityStore> store, UUID player, World world,
-                         double x, double y, double z, BoundaryEmissionSchedule schedule, CommandBuffer<EntityStore> commandBuffer) {
+                         double x, double y, double z, BorderVisibility.Mode mode, BoundaryEmissionSchedule schedule, CommandBuffer<EntityStore> commandBuffer) {
         HexLandView.Viewer viewer = HexViewers.viewer(player);
-        List<BoundaryGeometry.Sample> plotSamples = HexBorderPlanner.plotSamples(hex.view(), hex.index(), viewer, x, z);
+        List<BoundaryGeometry.Sample> plotSamples = HexBorderPlanner.plotSamples(hex.view(), hex.index(), viewer, x, z, mode);
+        boolean strong = mode == BorderVisibility.Mode.STRONG;
+        int ground = (int) Math.floor(y) - 1;
+        double step = hex.wild() || strong ? BoundaryGroundSampler.UNEVEN : BoundaryGroundSampler.LEVEL;
         HexBorderRelation[] relations = HexBorderRelation.values();
         for (BoundaryGeometry.Sample sample : plotSamples) {
-            double strength = BoundaryGeometry.intensity(sample.distance());
-            emit(world, ref, y, sample, strength, relations[sample.style()].particle(strength), schedule, commandBuffer);
+            double strength = strong ? 1 : BoundaryGeometry.intensity(sample.distance());
+            var relation = relations[sample.style()];
+            // Adventure land follows hills, so the ground is looked for near the viewer instead of at one plot height.
+            emit(world, ref, y, sample, hex.wild() ? ground : sample.groundY(), step, mode.height, strength,
+                strong ? relation.wall(sample.distance()) : relation.particle(strength), schedule, commandBuffer);
         }
         Set<HexCoord> focus = HexBorderFocus.cells(player, world.getName());
         boolean deed = focus == null && holdingDeed(ref, store);
         if (focus == null && !deed) return;
         Set<HexCoord> cells = HexBorderPlanner.claimableCells(hex.view(), viewer, x, z, focus, deed);
-        int ground = (int) Math.floor(y) - 1;
         for (BoundaryGeometry.Sample sample : HexBorderPlanner.claimableSamples(hex.view(), cells, ground, plotSamples, x, z))
-            emit(world, ref, y, sample, 1, HexBorderRelation.CLAIMABLE.particle(1), schedule, commandBuffer);
+            emit(world, ref, y, sample, ground, step, 3, 1, HexBorderRelation.CLAIMABLE.particle(1), schedule, commandBuffer);
     }
 
-    private void emit(World world, Ref<EntityStore> ref, double viewerY, BoundaryGeometry.Sample sample, double strength, String particle,
+    private void emit(World world, Ref<EntityStore> ref, double viewerY, BoundaryGeometry.Sample sample, int baseline, double step,
+                      double height, double strength, String particle,
                       BoundaryEmissionSchedule schedule, CommandBuffer<EntityStore> commandBuffer) {
         if (strength <= 0 || !schedule.ready(world.getName(), sample.x(), sample.z())) return;
-        double ground = sampler.sample(world, sample);
-        if (!Double.isFinite(ground) || Math.abs(viewerY - ground) > 3) return;
+        double ground = sampler.sample(world, sample, baseline, step);
+        if (!Double.isFinite(ground) || Math.abs(viewerY - ground) > height) { schedule.missed(world.getName(), sample.x(), sample.z()); return; }
         // Immediate ground ribbon plus drifting lights, with bounded overlapping lifetimes.
         ParticleUtil.spawnParticleEffect(particle, sample.x(), ground + EMITTER_HEIGHT, sample.z(),
             sample.horizontal()?0:(float)(Math.PI/2), 0, 0, 1, null, null, List.of(ref), commandBuffer, MAX_EFFECT_SECONDS);

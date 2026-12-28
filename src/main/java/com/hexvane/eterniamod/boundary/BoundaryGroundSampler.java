@@ -13,7 +13,10 @@ final class BoundaryGroundSampler {
 
     BoundaryGroundSampler(BoundarySurfacePolicy policy) { this.policy = policy; }
 
-    double sample(World world, BoundaryGeometry.Sample sample) {
+    /** How uneven the ground under one emitter may be: flat plots next to a step, or wild land and tall walls. */
+    static final double LEVEL = 1, UNEVEN = 4;
+
+    double sample(World world, BoundaryGeometry.Sample sample, int baseline, double step) {
         double[] grounds = new double[4];
         int i = 0;
         // Include the full horizontal sprite envelope, not just the emitter's central column.
@@ -23,10 +26,10 @@ final class BoundaryGroundSampler {
                 int z = (int) Math.floor(sample.z() + dz);
                 // This is a visual marker, not a placed block. Roads must not erase a plot side.
                 if (!ChunkSectionBlockUtil.isChunkInMemory(world, x, z)) return Double.NaN;
-                grounds[i++] = surface(world, x, z, sample.groundY());
+                grounds[i++] = surface(world, x, z, baseline);
             }
         }
-        return combine(grounds);
+        return combine(grounds, step);
     }
 
     /**
@@ -34,7 +37,9 @@ final class BoundaryGroundSampler {
      * corner). Columns without ground are skipped, so a fence on one side does not hide the line. A one block step
      * (a levelled plot beside natural land) glows along its top edge; only a taller cliff is left out.
      */
-    static double combine(double[] grounds) {
+    static double combine(double[] grounds) { return combine(grounds, LEVEL); }
+
+    static double combine(double[] grounds, double step) {
         double lowest = Double.POSITIVE_INFINITY, highest = Double.NEGATIVE_INFINITY;
         for (double ground : grounds) {
             if (!Double.isFinite(ground)) continue;
@@ -42,7 +47,7 @@ final class BoundaryGroundSampler {
             highest = Math.max(highest, ground);
         }
         if (!Double.isFinite(highest)) return Double.NaN;
-        return highest - lowest > 1.0 ? Double.NaN : highest;
+        return highest - lowest > step ? Double.NaN : highest;
     }
 
     private double surface(World world, int x, int z, int baseline) {

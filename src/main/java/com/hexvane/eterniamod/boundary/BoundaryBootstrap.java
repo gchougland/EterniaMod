@@ -25,6 +25,7 @@ public final class BoundaryBootstrap {
 
     /** Retain the result and close it on plugin shutdown; no static viewer or world state is retained. */
     public static BoundaryFogSystem register(EterniaModPlugin plugin, BoundarySurfacePolicy policy) {
+        BorderVisibility.type = plugin.getEntityStoreRegistry().registerComponent(BorderVisibility.class, "EterniaBorderVisibility", BorderVisibility.CODEC);
         BoundaryFogSystem system = new BoundaryFogSystem(plugin, policy);
         plugin.getEntityStoreRegistry().registerSystem(system);
         // Border colours depend on the viewer's guild (a domain read, cached off the world thread).

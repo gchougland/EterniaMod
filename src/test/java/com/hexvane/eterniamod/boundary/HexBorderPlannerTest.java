@@ -84,6 +84,26 @@ class HexBorderPlannerTest {
         assertTrue(HexBorderPlanner.plotSamples(view, index, VIEWER, L.centerX(new HexCoord(5, 0)), L.centerZ(new HexCoord(5, 0))).isEmpty());
     }
 
+    @Test void theChosenVisibilityDecidesHowFarAndHowManyBordersShow() {
+        var view = street();
+        var index = new HexBorderIndex(view.plots().values().stream().map(p -> new HexBorderIndex.PlotEntry(p.plotId(), p.cells(), 70)).toList());
+        double x = L.minX(new HexCoord(2, 1)), z = L.centerZ(new HexCoord(2, 1));
+        assertTrue(HexBorderPlanner.plotSamples(view, index, VIEWER, x, z, BorderVisibility.Mode.OFF).isEmpty());
+        var low = HexBorderPlanner.plotSamples(view, index, VIEWER, x, z, BorderVisibility.Mode.LOW);
+        assertEquals(HexBorderPlanner.plotSamples(view, index, VIEWER, x, z), low, "Low is how borders always looked");
+        var strong = HexBorderPlanner.plotSamples(view, index, VIEWER, x, z, BorderVisibility.Mode.STRONG);
+        assertTrue(strong.size() > low.size() && strong.size() <= BorderVisibility.Mode.STRONG.budget);
+        assertTrue(strong.getLast().distance() > BoundaryGeometry.FAR_DISTANCE && strong.getLast().distance() < BorderVisibility.Mode.STRONG.reach);
+        assertEquals("Eternia_Hex_Border_Mine_Wall", HexBorderRelation.MINE.wall(2));
+        assertEquals("Eternia_Hex_Border_Rival_Wall_Far", HexBorderRelation.OTHER_GUILD.wall(15));
+    }
+
+    @Test void visibilityIsReadByNameInAnyCase() {
+        for (var mode : BorderVisibility.Mode.values()) assertEquals(mode, BorderVisibility.Mode.parse(mode.label));
+        assertNull(BorderVisibility.Mode.parse("loud"));
+        assertNull(BorderVisibility.Mode.parse(null));
+    }
+
     @Test void claimableCellsAreFreeFrontageOnlyWithTheDeedAndNeverStreets() {
         var view = street();
         HexCoord free = new HexCoord(3, 1);

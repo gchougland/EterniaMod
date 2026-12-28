@@ -19,6 +19,15 @@ class BoundaryEmissionScheduleTest {
         schedule.advance(.3);
         assertTrue(schedule.ready("hub", 10, 20));
     }
+    @Test void aSpotWithNowhereToGlowIsTriedAgainSoonButNotOnEveryScan() {
+        var schedule = new BoundaryEmissionSchedule();
+        schedule.advance(.1);
+        schedule.missed("hub", 1, 1);
+        schedule.advance(.2);
+        assertFalse(schedule.ready("hub", 1, 1));
+        schedule.advance(.4);
+        assertTrue(schedule.ready("hub", 1, 1));
+    }
     @Test void stalledTicksDoNotAccumulateCatchupBursts() {
         var schedule = new BoundaryEmissionSchedule();
         assertTrue(schedule.advance(30));

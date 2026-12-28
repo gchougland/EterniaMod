@@ -75,6 +75,23 @@ class BoundaryParticleAssetTest {
             }
         }
     }
+    @Test void strongWallsStandOnTheBorderAndHandOverWithoutBlinking() throws Exception {
+        for(var r:HexBorderRelation.values()) if(r!=HexBorderRelation.CLAIMABLE) for(double distance:new double[]{0,HexBorderRelation.WALL_FULL+1}) {
+            String id=r.wall(distance);var system=resource(id+".particlesystem");var panel=resource(id+"_Panel.particlespawner");
+            for(var s:system.getAsJsonArray("Spawners")) resource(s.getAsJsonObject().get("SpawnerId").getAsString()+".particlespawner");
+            assertTrue(system.get("CullDistance").getAsDouble()>BorderVisibility.Mode.STRONG.reach,"seen as far as they are sent");
+            assertEquals(1,panel.getAsJsonObject("TotalParticles").get("Max").getAsInt());
+            assertTrue(panel.get("ParticleRotateWithSpawner").getAsBoolean());
+            var particle=panel.getAsJsonObject("Particle");var size=particle.getAsJsonObject("FrameSize");
+            double scale=particle.getAsJsonObject("InitialAnimationFrame").getAsJsonObject("Scale").getAsJsonObject("X").get("Max").getAsDouble();
+            assertEquals(1,size.get("Width").getAsDouble()*scale/32,.0001,"panels meet edge to edge");
+            assertEquals(size.get("Height").getAsDouble()*scale/64,panel.getAsJsonObject("EmitOffset").getAsJsonObject("Y").get("Min").getAsDouble(),.0001,"the foot is on the ground");
+            // The next panel starts as this one begins to fade.
+            double life=panel.getAsJsonObject("ParticleLifeSpan").get("Min").getAsDouble();
+            assertEquals(BoundaryFogSystem.REFRESH_SECONDS,life*.75,.0001);
+            assertNotNull(particle.getAsJsonObject("Animation").get("75"));
+        }
+    }
     private JsonObject resource(String name) throws Exception {
         try(var stream=getClass().getClassLoader().getResourceAsStream("Server/Particles/Eternia/"+name)) {
             assertNotNull(stream,name);return JsonParser.parseString(new String(stream.readAllBytes(),StandardCharsets.UTF_8)).getAsJsonObject();

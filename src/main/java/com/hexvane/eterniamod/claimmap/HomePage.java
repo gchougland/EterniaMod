@@ -1,6 +1,7 @@
 package com.hexvane.eterniamod.claimmap;
 
 import com.hexvane.eterniamod.EterniaModPlugin;
+import com.hexvane.eterniamod.boundary.BorderVisibility;
 import com.hexvane.eterniamod.boundary.HexBorderFocus;
 import com.hexvane.eterniamod.claimmap.HomeLogic.State;
 import com.hexvane.eterniamod.claimmap.HomeLogic.Step;
@@ -148,7 +149,7 @@ public final class HomePage extends EterniaInteractiveCustomUIPage<HomePage.Data
         contents(HomeScreen.SIDE, Arrays.asList(step, guildTab, plot, people.editing()));
         contents(HomeScreen.ROWS, guildTab);
         boolean waiting = account == null || wanted != null && (land == null || !land.map().equals(wanted) || !land.world().equals(viewed));
-        HomeScreen.show(c, view, land == null ? null : land.map(), picture, viewed == null ? "" : WorldDisplayNames.name(viewed), waiting, bind);
+        HomeScreen.show(c, view, land == null ? null : land.map(), picture, viewed == null ? "" : WorldDisplayNames.name(viewed), waiting, BorderVisibility.of(ref, store), bind);
         // The spot being chosen also glows in the world when the player is there to see it.
         if (here.getName().equals(viewed) && view.marks().good() && !view.marks().picks().isEmpty())
             HexBorderFocus.show(playerRef.getUuid(), viewed, Set.copyOf(view.marks().picks()), GLOW_MILLIS);
@@ -226,6 +227,12 @@ public final class HomePage extends EterniaInteractiveCustomUIPage<HomePage.Data
         int colon = action.indexOf(':');
         if (colon > 0) { arg = action.substring(colon + 1); action = action.substring(0, colon); }
         if (action.equals("Close")) { close(); return false; }
+        if (action.equals("Borders")) {
+            var mode = BorderVisibility.Mode.parse(arg);
+            if (mode == null || mode == BorderVisibility.of(ref, store)) return false;
+            BorderVisibility.set(ref, store, mode);
+            return true;
+        }
         if (account == null) return false;
         switch (action) {
             case "PanNorth" -> { return pan(0, -ClaimMapGeometry.PAN_ROWS); }

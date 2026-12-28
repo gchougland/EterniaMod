@@ -62,6 +62,7 @@ public final class CommandCatalog {
         e(Group.HOUSING, "/e myplots", "Open Home to see your plots and hexes.", "eternia", "myplots"),
         e(Group.HOUSING, "/e housing", "Open Home, just like the Home tab in your Journal.", "eternia", "housing"),
         e(Group.HOUSING, "/e shopreturn", "Go back after visiting a player shop.", "eternia", "shopreturn"),
+        e(Group.HOUSING, "/e borders", "See plot borders as Off, Low or Strong, like /e borders strong.", "eternia", "borders"),
         e(Group.HOUSING, "/e land map", "Open the map to claim personal land in an adventure world.", "eternia", "land", "map"),
         e(Group.HOUSING, "/e land guild", "Open the map to claim guild land in an adventure world.", "eternia", "land", "guild"),
         e(Group.HOUSING, "/e land friends", "Choose who can use your adventure land.", "eternia", "land", "friends"),

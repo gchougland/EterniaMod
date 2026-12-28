@@ -20,6 +20,8 @@
 - Give your teleporter a name, a note, a picture and a type, and choose who can use it: anyone who finds it, friends and guild, or only people you choose.
 - You can report a teleporter to the staff.
 - Fixed guild members being disconnected when they opened Land in this world from the Home tab.
+- Plot borders now show on claimed land in adventure worlds too.
+- Choose how clearly you see plot borders: Off, Low or Strong. Strong puts up tall bright walls you can see from further away, which helps when building. Set it on the Home map or with /e borders.
 
 ## [1.2.7] - 12/23/2026
 

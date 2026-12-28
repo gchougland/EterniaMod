@@ -1,0 +1,14 @@
+{
+  "Spawners": [
+    {
+      "SpawnerId": "Eternia_Hex_Border_Rival_Soft_Rune"
+    },
+    {
+      "SpawnerId": "Eternia_Hex_Border_Rival_Wall_Far_Panel"
+    }
+  ],
+  "LifeSpan": 3.7,
+  "CullDistance": 26,
+  "BoundingRadius": 3,
+  "IsImportant": false
+}

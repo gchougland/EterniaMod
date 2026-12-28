@@ -23,6 +23,12 @@ class BoundaryGroundRuleTest {
     }
 
     @Test
+    void wildHillsKeepTheirBorderButTallCliffsDoNot() {
+        assertEquals(68.0, BoundaryGroundSampler.combine(new double[] {65, 68, 65, 68}, BoundaryGroundSampler.UNEVEN));
+        assertTrue(Double.isNaN(BoundaryGroundSampler.combine(new double[] {65, 72, 65, 72}, BoundaryGroundSampler.UNEVEN)));
+    }
+
+    @Test
     void fenceOnOneSideDoesNotHideTheLine() {
         assertEquals(65.0, BoundaryGroundSampler.combine(new double[] {65, NONE, 65, NONE}));
     }

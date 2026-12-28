@@ -268,7 +268,7 @@ final class HomeScenes {
         HomeScreen.open(c, land.map(), NO_BIND);
         c.append("#CurrencyWallet", "EterniaMod/Wallet.ui");
         CurrencyUi.wallet(c, 5_000L, 4_250L);
-        HomeScreen.show(c, HomeLogic.view(scene.state()), land.map(), picture, land.worldName(), false, NO_BIND);
+        HomeScreen.show(c, HomeLogic.view(scene.state()), land.map(), picture, land.worldName(), false, com.hexvane.eterniamod.boundary.BorderVisibility.Mode.LOW, NO_BIND);
         return c;
     }
 
@@ -293,7 +293,7 @@ final class HomeScenes {
         HomeScreen.open(opening, g, NO_BIND);
         opening.append("#CurrencyWallet", "EterniaMod/Wallet.ui");
         CurrencyUi.wallet(opening, 5_000L, 4_250L);
-        HomeScreen.show(opening, HomeLogic.opening(null), g, null, "", true, NO_BIND);
+        HomeScreen.show(opening, HomeLogic.opening(null), g, null, "", true, com.hexvane.eterniamod.boundary.BorderVisibility.Mode.LOW, NO_BIND);
         states.put("opening", opening);
         var redrawn = com.hexvane.eterniamod.ui.PageChanges.redrawn(states);
         if (!redrawn.isEmpty()) throw new AssertionError("Home would be redrawn: " + redrawn);

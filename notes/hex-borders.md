@@ -35,6 +35,17 @@ Done, nobody has seen it in the client yet (see the last section).
   Neighbor_Soft, Rival_Faint, Claimable); all 13 are generated from one template and `BoundaryParticleAssetTest` now
   checks every one structurally plus each rune's colour.
 
+## Adventure land and visibility (2026-12-28)
+
+- Claimed land in adventure worlds glows too (`HexBorderWorlds.wild`, from the in memory `WildLandIndex`). The ground is
+  looked for near the viewer's feet, and steps of up to 4 blocks keep their border (`BoundaryGroundSampler.UNEVEN`).
+- `BorderVisibility` is saved on the player: Off, Low (the old look, the default) or Strong. Set on the Home map or with
+  `/e borders`. Hexagons being chosen, and the deed's claimable hint, show on Off as well.
+- Strong: a wall 1 block wide and 2.5 tall on every unit edge (`_Wall`, and `_Wall_Far` past 10 blocks), out to 20 blocks,
+  at most 72 emitters per 1.2 s refresh. Measured on a test server at one claimed hexagon: about 42 effects a second, against 17 on Low.
+- A spot with nowhere to glow is tried again after half a second instead of on every scan.
+- Not seen in the client yet.
+
 ## Budget numbers (measured by tests and the picture tool)
 
 | Shape | Unit edges | Staircase debug lines | Straight debug lines |

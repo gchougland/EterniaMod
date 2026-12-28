@@ -29,13 +29,19 @@ public final class HexBorderPlanner {
      * {@link BoundaryGeometry#FAR_DISTANCE}, coloured by relation, at most {@link BoundaryGeometry#MAX_EMITTERS_PER_VIEWER}.
      */
     public static List<BoundaryGeometry.Sample> plotSamples(HexLandView view, HexBorderIndex index, HexLandView.Viewer viewer, double x, double z) {
+        return plotSamples(view, index, viewer, x, z, BorderVisibility.Mode.LOW);
+    }
+
+    /** As above, out to where {@code mode} shows borders. Nothing when they are off. */
+    static List<BoundaryGeometry.Sample> plotSamples(HexLandView view, HexBorderIndex index, HexLandView.Viewer viewer, double x, double z, BorderVisibility.Mode mode) {
+        if (mode == BorderVisibility.Mode.OFF) return List.of();
         List<BoundaryGeometry.StyledBorder> borders = new ArrayList<>();
-        for (HexBorderIndex.Nearby near : index.near(x, z, BoundaryGeometry.FAR_DISTANCE)) {
+        for (HexBorderIndex.Nearby near : index.near(x, z, mode.reach)) {
             HexLandView.PlotInfo plot = view.plots().get(near.plot().plotId());
             if (plot == null) continue;
             borders.add(new BoundaryGeometry.StyledBorder(near.edges(), near.plot().groundY(), relation(view, plot, viewer).ordinal()));
         }
-        return BoundaryGeometry.nearbyEdges(borders, x, z, BoundaryGeometry.FAR_DISTANCE, 1, BoundaryGeometry.MAX_EMITTERS_PER_VIEWER);
+        return BoundaryGeometry.nearbyEdges(borders, x, z, mode.reach, 1, mode.budget);
     }
 
     /**

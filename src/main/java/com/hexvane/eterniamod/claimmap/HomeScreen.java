@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.claimmap;
 
+import com.hexvane.eterniamod.boundary.BorderVisibility;
 import com.hexvane.eterniamod.hexplots.HexCoord;
 import com.hexvane.eterniamod.production.PlotRoles.Role;
 import com.hexvane.eterniamod.ui.UiPresentation;
@@ -29,7 +30,8 @@ public final class HomeScreen {
     static final List<List<String>> FIXED = List.of(List.of("#PanNorth", "PanNorth"), List.of("#PanSouth", "PanSouth"),
         List.of("#PanWest", "PanWest"), List.of("#PanEast", "PanEast"), List.of("#Recentre", "Recentre"), List.of("#FindPlot", "FindPlot"),
         List.of("#TabMine", "Mine"), List.of("#TabGuild", "Guild"), List.of("#HexPlace0", "Place:house"), List.of("#HexPlace1", "Place:production"),
-        List.of("#HexGet0", "Get:house"), List.of("#HexGet1", "Get:production"), List.of("#Close", "Close"));
+        List.of("#HexGet0", "Get:house"), List.of("#HexGet1", "Get:production"), List.of("#Close", "Close"),
+        List.of("#BordersOff", "Borders:OFF"), List.of("#BordersLow", "Borders:LOW"), List.of("#BordersStrong", "Borders:STRONG"));
 
     /** The page with its map cells, before {@link #show}. */
     public static void open(UICommandBuilder c, ClaimMapGeometry g, Bind bind) {
@@ -50,7 +52,7 @@ public final class HomeScreen {
     }
 
     /** Fills the whole page. Sends every field each time, so whatever was there before is replaced. */
-    public static void show(UICommandBuilder c, HomeView v, ClaimMapGeometry shown, String picture, String world, boolean loading, Bind bind) {
+    public static void show(UICommandBuilder c, HomeView v, ClaimMapGeometry shown, String picture, String world, boolean loading, BorderVisibility.Mode borders, Bind bind) {
         text(c, "#PlotsTitle", v.plotsTitle());
         text(c, "#PlotsCount", v.plotsCount());
         c.set("#OwnerTabs.Visible", v.ownerTabs());
@@ -82,6 +84,10 @@ public final class HomeScreen {
         text(c, "#WorldName", world);
         c.set("#WorldChip.Visible", !world.isBlank());
         c.set("#FindPlot.Visible", v.canFind());
+        // The one in use is pressed in, like the plot tabs.
+        c.set("#BordersOff.Disabled", borders == BorderVisibility.Mode.OFF);
+        c.set("#BordersLow.Disabled", borders == BorderVisibility.Mode.LOW);
+        c.set("#BordersStrong.Disabled", borders == BorderVisibility.Mode.STRONG);
         legend(c, v);
         marks(c, shown, v.marks());
     }

@@ -6,10 +6,13 @@ import com.hexvane.eterniamod.hexplots.HexLandEvents;
 import com.hexvane.eterniamod.hexplots.HexLandView;
 import com.hexvane.eterniamod.hub.EterniaWorldRegistries;
 import com.hexvane.eterniamod.hub.HubPlotRecord;
+import com.hexvane.eterniamod.wildland.WildLandIndex;
+import com.hexvane.eterniamod.wildland.WildProtection;
 import com.hypixel.hytale.server.core.universe.world.World;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -23,8 +26,8 @@ public final class HexBorderWorlds {
     private final Map<String, State> worlds = new ConcurrentHashMap<>();
     private final Runnable stopListening;
 
-    /** A world's land and its border index, both immutable. */
-    public record Snapshot(HexLandView view, HexBorderIndex index) {}
+    /** A world's land and its border index, both immutable. {@code wild} is land claimed in an adventure world, where the ground is uneven. */
+    public record Snapshot(HexLandView view, HexBorderIndex index, boolean wild) {}
 
     private static final class State {
         volatile boolean dirty = true;
@@ -40,10 +43,14 @@ public final class HexBorderWorlds {
         });
     }
 
-    /** The hex land of {@code world}, or null when it is not a hex plot world. World thread. */
+    /** The hex land of {@code world}, or null when no hexes are claimed there in any way. World thread. */
     public Snapshot get(World world) {
         String name = world.getName();
-        if (!HexLand.isHexWorld(name)) { worlds.remove(name); return null; }
+        if (!HexLand.isHexWorld(name)) {
+            if (WildProtection.covered(plugin, world)) return wild(name);
+            worlds.remove(name);
+            return null;
+        }
         State state = worlds.computeIfAbsent(name, ignored -> new State());
         long now = System.nanoTime();
         if (state.snapshot != null && !state.dirty && now - state.fetchedAt < REFRESH_NANOS) return state.snapshot;
@@ -59,8 +66,21 @@ public final class HexBorderWorlds {
             int ground = record == null || record.getFootprint() == null ? 64 : record.getFootprint().resolveVisualCenterY();
             entries.add(new HexBorderIndex.PlotEntry(plot.plotId(), plot.cells(), ground));
         }
-        state.snapshot = new Snapshot(view, new HexBorderIndex(entries));
+        state.snapshot = new Snapshot(view, new HexBorderIndex(entries), false);
         return state.snapshot;
+    }
+
+    /** Adventure land is already in memory and replaced whole on every change, so a new view is the only sign needed. */
+    private Snapshot wild(String name) {
+        State state = worlds.computeIfAbsent(name, ignored -> new State());
+        HexLandView view = WildLandIndex.mapView(name);
+        // Nothing claimed yet: still a view, so the hex being chosen on the Home map glows.
+        if (view == null) view = state.snapshot != null && state.snapshot.wild() && state.snapshot.view().plots().isEmpty()
+            && state.snapshot.view().lattice() == WildLandIndex.lattice() ? state.snapshot.view()
+            : new HexLandView(name, WildLandIndex.lattice(), Set.of(), Set.of(), Set.of(), List.of());
+        if (state.snapshot != null && state.snapshot.view() == view) return state.snapshot;
+        var entries = view.plots().values().stream().map(plot -> new HexBorderIndex.PlotEntry(plot.plotId(), plot.cells(), 0)).toList();
+        return state.snapshot = new Snapshot(view, new HexBorderIndex(entries), true);
     }
 
     public void forget(World world) { worlds.remove(world.getName()); }

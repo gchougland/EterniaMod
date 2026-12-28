@@ -61,6 +61,10 @@ public enum HexBorderRelation {
         return PARTICLE_PREFIX + assetName + suffix;
     }
 
+    /** A tall glowing wall for players who chose strong borders, softer from {@link #WALL_FULL} blocks away. */
+    public String wall(double distance) { return PARTICLE_PREFIX + assetName + (distance <= WALL_FULL ? "_Wall" : "_Wall_Far"); }
+    static final double WALL_FULL = 10;
+
     /** Lower case name for logs and notes. */
     public String key() { return name().toLowerCase(Locale.ROOT); }
 }

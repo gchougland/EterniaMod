@@ -104,6 +104,41 @@ def motes(color, opacity):
     }
 
 
+def wall_picture(name):
+    """One block of a tall wall, white so each border tints it: bright at the ground, thinning out towards the top."""
+    width, height = 64, 160
+    img = Image.new('RGBA', (width, height))
+    px = img.load()
+    for y in range(height):
+        up = 1 - y / (height - 1)                       # 0 at the ground, 1 at the top
+        glow = .42 + .55 * (1 - up) ** 2.2
+        glow *= min(1, (1 - up) / .30)                  # the top dissolves
+        rail = max(0, 1 - abs(up - .62) / .018)         # one thin line at eye height keeps it readable at a distance
+        for x in range(width):
+            a = min(1, glow + .55 * rail)
+            px[x, y] = (255, 255, 255, round(255 * a))
+    img.save(textures / name)
+
+
+def wall(color, opacity):
+    """A standing panel one block wide and two and a half tall. Each fades out as the next fades in."""
+    tint = mix(color, (255, 255, 255), .12)
+    return {
+        'Shape': 'Cube', 'RenderMode': 'BlendLinear', 'ParticleRotationInfluence': 'None',
+        'ParticleRotateWithSpawner': True, 'LinearFiltering': True, 'LightInfluence': 0,
+        'EmitOffset': {'X': span(0), 'Y': span(1.25), 'Z': span(0)},
+        'LifeSpan': .2, 'MaxConcurrentParticles': 1, 'ParticleLifeSpan': span(1.6),
+        'SpawnBurst': True, 'SpawnRate': span(1), 'TotalParticles': span(1),
+        'InitialVelocity': {'Speed': span(0), 'Yaw': span(0), 'Pitch': span(0)},
+        'Particle': {
+            'Texture': 'Particles/Eternia/HexWall.png', 'FrameSize': {'Width': 64, 'Height': 160},
+            'ScaleRatioConstraint': 'OneToOne', 'SoftParticles': 'Disable',
+            'InitialAnimationFrame': {'Scale': {'X': span(.5)}, 'Rotation': {'X': span(0)}, 'Opacity': 1, 'Color': hexcolor(tint)},
+            'Animation': {'0': {'Opacity': 0}, '25': {'Opacity': opacity}, '75': {'Opacity': opacity}, '100': {'Opacity': 0}},
+        },
+    }
+
+
 def write(name, data):
     (particles / name).write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8', newline='\n')
 
@@ -118,6 +153,16 @@ for relation, color in RELATIONS.items():
         write(name + '.particlesystem', {
             'Spawners': [{'SpawnerId': name + '_Rune'}, {'SpawnerId': name + '_Spawner'}],
             'LifeSpan': 3.7, 'CullDistance': 8, 'BoundingRadius': 1, 'IsImportant': False})
+
+# Strong borders: the brightest ground line with a wall standing on it, and a softer pair for the ones further away.
+wall_picture('HexWall.png')
+for relation, color in RELATIONS.items():
+    for suffix, opacity in [('_Wall', .9), ('_Wall_Far', .5)]:
+        name = 'Eternia_Hex_Border_' + relation + suffix
+        write(name + '_Panel.particlespawner', wall(color, opacity))
+        write(name + '.particlesystem', {
+            'Spawners': [{'SpawnerId': 'Eternia_Hex_Border_' + relation + ('_Rune' if suffix == '_Wall' else '_Soft_Rune')}, {'SpawnerId': name + '_Panel'}],
+            'LifeSpan': 3.7, 'CullDistance': 26, 'BoundingRadius': 3, 'IsImportant': False})
 
 dash(CLAIMABLE, 'HexRuneClaimable.png')
 name = 'Eternia_Hex_Border_Claimable'
