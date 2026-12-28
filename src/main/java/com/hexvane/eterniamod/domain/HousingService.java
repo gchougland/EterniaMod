@@ -11,6 +11,13 @@ import static com.hexvane.eterniamod.domain.DomainException.Code.*;
 public final class HousingService extends DomainSupport {
     public static final String MOVE_CREDIT="eternia:plot_move_credit";
     public enum State { CLAIMING, ACTIVE, MOVING, PACKED, RESTORING }
+    /** Whether a world takes plots now. Memory only: it is asked inside a transaction. */
+    private volatile java.util.function.Predicate<String> openWorlds = world -> true;
+    public void openWorlds(java.util.function.Predicate<String> open) { openWorlds = Objects.requireNonNull(open); }
+    public boolean takesPlots(String world) { return openWorlds.test(world); }
+    private static int standingIn(List<TransactionalStore.Row> held,String world,String except) {
+        return (int)held.stream().filter(r->!r.value("state").equals("PACKED")&&r.value("world").equals(world)&&!r.key().equals(except)).count();
+    }
     public enum ClaimScope { PUBLIC, GUILD }
     /**
      * Where a property stands. Rectangle plots use the box; hex plots also carry {@code cells} (lattice id and cells,
@@ -279,6 +286,7 @@ public final class HousingService extends DomainSupport {
             require(held.size()<tier.maxPlots(),CONFLICT,"Owner already holds the most plots allowed");
             if(attachedGuild!=null) { require(owner.kind()==Owner.Kind.PLAYER,INVALID_INPUT,"Only player homes attach to guilds");GuildService.requireMember(tx,owner.id(),attachedGuild); }
             if(location!=null) {
+                require(PlotRules.current().roomForNew(owner.kind()==Owner.Kind.GUILD,standingIn(held,location.worldId(),"")),CONFLICT,"Owner already has a plot in this world");
                 require(Objects.equals(attachedGuild,location.guildId())||owner.kind()==Owner.Kind.GUILD&&owner.id().equals(location.guildId()),INVALID_INPUT,"Claim guild differs from housing owner/attachment");
                 for(var other:tx.scan("housing_slot"))if(!other.value("state").equals("PACKED")&&other.value("world").equals(location.worldId())) {
                     require(!location.overlaps(location(other)),CONFLICT,"Another claim occupies the location");
@@ -382,9 +390,12 @@ public final class HousingService extends DomainSupport {
         Objects.requireNonNull(destination);return store.transaction(tx->{var r=matching(tx,propertyId,operationId);require(r.value("state").equals("RESTORING"),INVALID_STATE,"Restore must be started before destination reservation");
             return slot(tx.save(r.namespace(),r.key(),r.revision(),restoreLocationFields(tx,r,destination)));});
     }
-    private static Map<String,String> restoreLocationFields(TransactionalStore.Transaction tx,TransactionalStore.Row r,ClaimLocation destination) {
+    private Map<String,String> restoreLocationFields(TransactionalStore.Transaction tx,TransactionalStore.Row r,ClaimLocation destination) {
         Owner owner=Owner.parse(ownerKey(r));
         if(destination.guildId()!=null&&owner.kind()==Owner.Kind.PLAYER)GuildService.requireMember(tx,owner.id(),destination.guildId());
+        boolean guildPlot=owner.kind()==Owner.Kind.GUILD;String from=r.value("world");
+        require(PlotRules.current().roomForPacked(guildPlot,standingIn(ownerRowsIn(tx,owner),destination.worldId(),r.key()),destination.worldId(),from,openWorlds.test(from)),
+            CONFLICT,HexClaimRules.Result.inWorld(guildPlot).message());
         for(var other:tx.scan("housing_slot"))if(!other.key().equals(r.key())&&!other.value("state").equals("PACKED")&&other.value("world").equals(destination.worldId())) {
             require(!destination.overlaps(location(other)),CONFLICT,"Destination overlaps another property");
         }
@@ -479,6 +490,7 @@ public final class HousingService extends DomainSupport {
             boolean guildPlot=owner.kind()==Owner.Kind.GUILD;var rules=PlotRules.current();var heldRows=ownerRowsIn(tx,owner);int held=heldRows.size();
             if(heldRows.stream().anyMatch(h->h.value("state").equals("PACKED")))return HexOutcome.rejected(HexClaimRules.Reason.PACKED);
             if(held>=rules.tier(guildPlot).maxPlots())return HexOutcome.rejected(HexClaimRules.Result.of(guildPlot?HexClaimRules.Reason.GUILD_PLOT_LIMIT:HexClaimRules.Reason.PLOT_LIMIT,rules.tier(guildPlot).maxPlots()));
+            if(!rules.roomForNew(guildPlot,standingIn(heldRows,location.worldId(),"")))return HexOutcome.rejected(HexClaimRules.Result.inWorld(guildPlot));
             long price=context.settings().claimCoins();
             if(price>0) {
                 require(payer!=null,INVALID_INPUT,"A paid claim needs a payer");

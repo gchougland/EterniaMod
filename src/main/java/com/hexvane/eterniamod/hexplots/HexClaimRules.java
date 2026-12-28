@@ -43,6 +43,8 @@ public final class HexClaimRules {
         HAS_PLOT("hasPlot", "You already have a plot. Open Home in your Journal to find it or move it."),
         PLOT_LIMIT("plotLimit", "You already have {count} plots, the most you can have."),
         GUILD_PLOT_LIMIT("guildPlotLimit", "Your guild already has {count} plots, the most it can have."),
+        PLOT_IN_WORLD("plotInWorld", "You already have a plot in this world. You can have one in each housing world."),
+        GUILD_PLOT_IN_WORLD("guildPlotInWorld", "Your guild already has a plot in this world. It can have one in each housing world."),
         PLOT_CROWNS("plotCrowns", "Another plot costs {count} Crowns."),
         GUILD_CROWNS("guildCrowns", "Your guild needs {count} Crowns for this."),
         RECOVERY("recovery", "Your plot needs a moment to recover. Open Home in your Journal to see how it is doing."),
@@ -115,6 +117,9 @@ public final class HexClaimRules {
         public static Result of(Reason reason) { return new Result(reason, 0); }
 
         public static Result of(Reason reason, long count) { return new Result(reason, count); }
+
+        /** An owner who already has their plot in the world. */
+        public static Result inWorld(boolean guildPlot) { return of(guildPlot ? Reason.GUILD_PLOT_IN_WORLD : Reason.PLOT_IN_WORLD); }
 
         public boolean valid() { return reason.allowed(); }
 

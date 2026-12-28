@@ -58,7 +58,7 @@ public final class HexClaimCheck {
         HexLandView view = HexLand.view(plugin, world).orElse(null);
         if (view == null || cells.isEmpty()) return HexClaimRules.Result.of(HexClaimRules.Reason.NO_LATTICE);
         PlotCells plotCells = PlotCells.of(view.lattice(), cells);
-        HexClaimRules.Result denied = eligibility.checkCells(plotCells);
+        HexClaimRules.Result denied = eligibility.checkCells(plotCells, world.getName());
         if (denied != null) return denied;
         var biome = HousingBiomes.refusal(world, view.lattice(), cells);
         if (biome != null) return HexClaimRules.Result.of(biome);

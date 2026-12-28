@@ -175,7 +175,7 @@ final class HomeScenes {
     static HomeLogic.State state(World w, HomeLand land, HomeAccount account, boolean guild, HomeLogic.Step step, UUID plot, boolean production, HexCoord selected,
             int option, Set<HexCoord> custom) {
         return new HomeLogic.State(account, guild, step, plot, production, selected, option, custom, 3, land, "hub", null, false, false, false, null, false,
-            HomeWild.People.NONE, w.names()::get, id -> "Housing Meadows");
+            HomeWild.People.NONE, w.names()::get, id -> "Housing Meadows", Set.of("hub", "meadows2"));
     }
 
     /** Land around the middle of an adventure world, with a neighbour close by. */
@@ -193,7 +193,7 @@ final class HomeScenes {
     static HomeLogic.State wild(World w, HomeLogic.Step step, HexCoord selected) {
         var people = new HomeWild.People(Map.of(new UUID(5, 5).toString(), "Wren"), Map.of(new UUID(6, 6).toString(), "Thistle"), new UUID(5, 5).toString());
         return new HomeLogic.State(settled(w, 3, 5), false, step, null, false, selected, 0, null, 1, wilds(w), "wilds", "Adventure One", false, false, false, null, false,
-            people, w.names()::get, id -> "Housing Meadows");
+            people, w.names()::get, id -> "Housing Meadows", Set.of("hub", "meadows2"));
     }
 
     static String picturePath(String scene) { return "Icons/ItemsGenerated/EterniaMod_ClaimMap_preview_" + scene + ".png"; }

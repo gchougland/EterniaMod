@@ -254,6 +254,16 @@ public final class NativeTravelService {
         return Set.copyOf(worlds);
     }
 
+    /** Whether plots can be claimed and set down in a world now. Memory only. */
+    public boolean takesPlots(String world) {
+        return !plugin.getClaimClosures().isClosed(world) && plugin.getInfrastructure().world(world).map(plan -> plan.supportsHousing()).orElse(false);
+    }
+
+    /** The housing worlds that take plots now. */
+    public Set<String> openHousingWorlds() {
+        return housingWorlds().stream().filter(world -> !plugin.getClaimClosures().isClosed(world)).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
     /** Makes a plot the one /home goes to. False when it is not theirs to choose. */
     public CompletableFuture<Boolean> setTravelHome(PlayerRef player, UUID propertyId) {
         var worlds = housingWorlds();

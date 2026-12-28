@@ -163,7 +163,7 @@ public final class HomePage extends EterniaInteractiveCustomUIPage<HomePage.Data
 
     private State state() {
         return new State(account, guildTab, step, plot, production, selected, option, custom == null ? null : Set.copyOf(custom), count, land, here.getName(), adventure,
-            plugin.getFreeMoves().on(), plugin.getRuntimeConfig().local(), working, notice, good, people, HexLand.names(), this::worldOf);
+            plugin.getFreeMoves().on(), plugin.getRuntimeConfig().local(), working, notice, good, people, HexLand.names(), this::worldOf, plugin.getTravel().openHousingWorlds());
     }
 
     private String worldOf(UUID id) {
@@ -424,7 +424,7 @@ public final class HomePage extends EterniaInteractiveCustomUIPage<HomePage.Data
         option = 0;
         if (p.slot().state() == HousingService.State.PACKED) {
             step = Step.DOWN;
-            String world = housingWorld(p.location() == null ? null : p.location().worldId());
+            String world = housingWorld(p.location() == null ? null : p.location().worldId(), p);
             if (world == null || !world.equals(viewed) || wanted == null) { viewSomewhere(world); seek(); }
         } else {
             step = Step.PLOT;
@@ -456,20 +456,33 @@ public final class HomePage extends EterniaInteractiveCustomUIPage<HomePage.Data
         step = Step.NEW;
         selected = null;
         option = 0;
-        String world = housingWorld(viewed);
-        if (world == null) { step = Step.PLOT; say("No new plots can be claimed right now. Try again later.", false); return; }
+        String world = housingWorld(viewed, null);
+        if (world == null) {
+            step = Step.PLOT;
+            var refused = HomeLogic.newPlotReason(state().withLand(null));
+            say(refused == null ? "No new plots can be claimed right now. Try again later." : HomeLogic.plain(refused), false);
+            return;
+        }
         if (!world.equals(viewed) || wanted == null) viewSomewhere(world);
         seek();
     }
 
-    /** {@code first} when plots of hexes go there, else the world the player is in, else home's, else any. Null without one. */
-    private String housingWorld(String first) {
+    /**
+     * The world the player is in, else {@code first}, else home's, else any, where a new plot (or {@code packed}) has room
+     * beside the owner's others. Null without one.
+     */
+    private String housingWorld(String first, HousingService.Property packed) {
         var worlds = new LinkedHashSet<String>();
         if (HexLand.isHexWorld(here.getName())) worlds.add(here.getName());
         if (first != null) worlds.add(first);
         for (var p : account.mine().plots()) if (p.location() != null) worlds.add(p.location().worldId());
         worlds.addAll(new TreeSet<>(plugin.getTravel().housingWorlds()));
-        for (String world : worlds) if (HexLand.isHexWorld(world) && HexLand.lattice(world).isPresent() && Universe.get().getWorld(world) != null) return world;
+        var open = plugin.getTravel().openHousingWorlds();
+        var own = account.owned(guildTab);
+        // Closed worlds come last: they are only shown when nothing else is left, and say so themselves.
+        var ordered = new ArrayList<>(worlds);
+        ordered.sort(Comparator.comparing(world -> !open.contains(world)));
+        for (String world : ordered) if (HomeLogic.roomIn(own, packed, world, open) && HexLand.isHexWorld(world) && HexLand.lattice(world).isPresent() && Universe.get().getWorld(world) != null) return world;
         return null;
     }
 
@@ -496,6 +509,8 @@ public final class HomePage extends EterniaInteractiveCustomUIPage<HomePage.Data
     private void viewAt(String world, HexLattice lattice, HexCoord cell) { view(world, lattice, lattice.centerX(cell), lattice.centerZ(cell)); }
 
     private void view(String world, HexLattice lattice, double x, double z) {
+        // Land from another world must not answer for this one while its map loads.
+        if (!world.equals(viewed)) { land = null; picture = null; }
         viewed = world;
         wanted = ClaimMapGeometry.centredOn(lattice, x, z);
     }
@@ -525,7 +540,11 @@ public final class HomePage extends EterniaInteractiveCustomUIPage<HomePage.Data
         if (viewed == null || wanted == null) return;
         var worlds = new LinkedHashSet<String>();
         worlds.add(viewed);
-        if (step == Step.NEW) worlds.addAll(new TreeSet<>(plugin.getTravel().housingWorlds()));
+        if (step == Step.NEW) {
+            var open = plugin.getTravel().openHousingWorlds();
+            worlds.addAll(new TreeSet<>(open));
+            worlds.removeIf(world -> !HomeLogic.roomIn(account.owned(guildTab), null, world, open));
+        }
         var lattice = wanted.lattice();
         var middle = wanted.cellAtPixel(wanted.pixelWidth() / 2.0, wanted.pixelHeight() / 2.0);
         seek(new ArrayDeque<>(worlds), step, lattice.centerX(middle), lattice.centerZ(middle), Set.copyOf(seen));

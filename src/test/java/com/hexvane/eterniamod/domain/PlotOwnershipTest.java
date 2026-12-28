@@ -75,8 +75,16 @@ class PlotOwnershipTest {
         return new HexCoord(q - (1 >> 1), 1);
     }
 
+    /** The first housing world where this owner has nothing standing: an owner has one plot in each. */
+    private String freeWorld(Owner owner) {
+        var used = services.housing().properties(owner).stream().filter(p -> p.location() != null).map(p -> p.location().worldId()).toList();
+        for (int i = 1; ; i++) { String world = i == 1 ? "housing" : "housing" + i; if (!used.contains(world)) return world; }
+    }
     private HousingService.HexOutcome claim(Owner owner, HexCoord cell, Owner payer, UUID actor) {
-        var location = HousingService.ClaimLocation.ofCells("housing", PlotCells.of(L, List.of(cell)),
+        return claim(owner, cell, payer, actor, freeWorld(owner));
+    }
+    private HousingService.HexOutcome claim(Owner owner, HexCoord cell, Owner payer, UUID actor, String world) {
+        var location = HousingService.ClaimLocation.ofCells(world, PlotCells.of(L, List.of(cell)),
             owner.kind() == Owner.Kind.GUILD ? HousingService.ClaimScope.GUILD : HousingService.ClaimScope.PUBLIC,
             owner.kind() == Owner.Kind.GUILD ? owner.id() : null, false);
         var kind = owner.kind() == Owner.Kind.GUILD ? HexClaimRules.Kind.GUILD_ESTATE : HexClaimRules.Kind.PUBLIC;
@@ -118,7 +126,7 @@ class PlotOwnershipTest {
         activate(claim(owner,freeCell(),owner,player));
         var settings=new HexPlotSettings(44,28,singles(),10,22,75,0,0,24,2,5,3,500);
         var context=new HousingService.HexContext(L,STREET,Set.of(),settings);
-        var destination=HousingService.ClaimLocation.ofCells("housing",PlotCells.of(L,List.of(freeCell())),HousingService.ClaimScope.PUBLIC,null,false);
+        var destination=HousingService.ClaimLocation.ofCells("housing2",PlotCells.of(L,List.of(freeCell())),HousingService.ClaimScope.PUBLIC,null,false);
         var candidate=HexClaimRules.Candidate.of(HexClaimRules.Kind.PUBLIC,false);
         UUID property=UUID.randomUUID(),operation=UUID.randomUUID();
         services.economy().credit(owner,100,"plot-coins");
@@ -162,7 +170,7 @@ class PlotOwnershipTest {
         var first = activate(claim(owner, freeCell(), owner, mira)).propertyId();
         var second = activate(claim(owner, freeCell(), owner, mira)).propertyId();
         var housing = services.housing();
-        var worlds = Set.of("housing");
+        var worlds = Set.of("housing", "housing2");
         assertEquals(first, housing.travelHome(mira, worlds).orElseThrow().slot().propertyId());
         assertEquals(List.of(first, second), housing.propertiesNow(owner).stream().map(p -> p.slot().propertyId()).toList());
         assertTrue(housing.propertiesNow(Owner.player(lee)).isEmpty());
@@ -316,9 +324,59 @@ class PlotOwnershipTest {
         assertEquals(HexClaimRules.Reason.GUILD_PLOT_LIMIT, claim(estate, freeCell(), estate, leader).result().reason());
     }
 
+    @Test void anOwnerHasOnePlotInEachHousingWorld() {
+        UUID mira = account("Mira", 10_000);
+        Owner me = Owner.player(mira);
+        voucher(mira, RankRewards.PLOT, 1);
+        activate(claim(me, freeCell(), me, mira, "meadows"));
+        assertEquals(HexClaimRules.Reason.PLOT_IN_WORLD, claim(me, freeCell(), me, mira, "meadows").result().reason());
+        assertEquals(1, services.ownership().available(me, RankRewards.PLOT), "a refused claim keeps the voucher");
+        assertEquals(10_000, services.premium().balance(mira).available());
+        var frost = claim(me, freeCell(), me, mira, "frost");
+        assertTrue(frost.ok());
+        assertEquals(0, frost.charged(), "the voucher pays in the other world");
+        UUID wren = account("Wren", 0);
+        assertTrue(claim(Owner.player(wren), freeCell(), Owner.player(wren), wren, "meadows").ok(), "the limit is for each owner");
+    }
+
+    @Test void packedPlotsNeverJoinAnotherPlotOfTheirOwnerButAreNeverStuck() {
+        UUID mira = account("Mira", 10_000);
+        Owner me = Owner.player(mira);
+        activate(claim(me, freeCell(), me, mira, "meadows"));
+        var frost = activate(claim(me, freeCell(), me, mira, "frost"));
+        UUID op = UUID.randomUUID();
+        // Packed: only the row matters here, so it is written straight into the store.
+        backing.transaction(tx -> {
+            var row = tx.find("housing_slot", frost.propertyId().toString()).orElseThrow();
+            var data = new java.util.HashMap<>(row.fields());
+            data.put("state", "PACKED");
+            data.put("operation", op.toString());
+            return tx.save("housing_slot", row.key(), row.revision(), data);
+        });
+        var housing = services.housing();
+        java.util.function.Function<String, HousingService.ClaimLocation> at = world -> HousingService.ClaimLocation.ofCells(world,
+            PlotCells.of(L, List.of(freeCell())), HousingService.ClaimScope.PUBLIC, null, false);
+        var refused = assertThrows(DomainException.class, () -> housing.reserveRestore(frost.propertyId(), op, mira, at.apply("meadows")));
+        assertEquals(HexClaimRules.Reason.PLOT_IN_WORLD.message(), refused.getMessage());
+        assertEquals(HousingService.State.PACKED, housing.slot(frost.propertyId()).orElseThrow().state());
+        // The world it came from takes no plots any more, so it may stand beside the other one.
+        housing.openWorlds(world -> !world.equals("frost"));
+        assertEquals(HousingService.State.RESTORING, housing.reserveRestore(frost.propertyId(), op, mira, at.apply("meadows")).state());
+    }
+
+    @Test void twoPlotsFromBeforeTheLimitStayAndCanBePackedAndSetDownThere() {
+        var rules = PlotRules.current();
+        assertTrue(rules.roomForPacked(false, 1, "meadows", "meadows", true));
+        assertFalse(rules.roomForPacked(false, 1, "meadows", "frost", true));
+        assertTrue(rules.roomForPacked(false, 0, "meadows", "frost", true));
+        assertTrue(rules.roomForPacked(false, 1, "meadows", "frost", false));
+    }
+
     @Test void theDesignNumbersAreShipped() {
         var rules = PlotRules.load(PlotRules.class.getClassLoader());
         assertEquals(5, rules.player().maxPlots());
+        assertEquals(1, rules.player().plotsPerWorld());
+        assertEquals(1, rules.guild().plotsPerWorld());
         assertEquals(1500, rules.player().extraPlotCrowns());
         assertEquals(4, rules.player().houseMax());
         assertEquals(6, rules.player().productionMax());

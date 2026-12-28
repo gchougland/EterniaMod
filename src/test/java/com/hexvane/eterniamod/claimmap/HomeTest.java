@@ -101,7 +101,8 @@ class HomeTest {
     @Test void greenSpotsOnlyShowWhileOneIsBeingChosen() {
         var a = HomeScenes.settled(street, 1, 1);
         assertFalse(HomeLogic.scene(at(a, Step.PLOT, false, null), null, null).states().containsValue(CellState.FRONTAGE_FREE));
-        assertTrue(HomeLogic.scene(at(a, Step.NEW, false, null), null, null).states().containsValue(CellState.FRONTAGE_FREE));
+        assertFalse(HomeLogic.scene(at(a, Step.NEW, false, null), null, null).states().containsValue(CellState.FRONTAGE_FREE), "their plot is in this world already");
+        assertTrue(HomeLogic.scene(HomeScenes.state(street, only(a, HomeScenes.newcomer(street).mine()), false, Step.NEW, null, false, null), null, null).states().containsValue(CellState.FRONTAGE_FREE));
         assertEquals(mine, HomeLogic.scene(at(a, Step.PLOT, false, null), null, null).chosen(), "the plot on the right is outlined");
         assertNull(HomeLogic.scene(at(a, Step.NEW, false, null), null, null).chosen());
     }
@@ -138,7 +139,12 @@ class HomeTest {
     @Test void plotLimitsAndVouchersDecideTheNewPlotRow() {
         var one = HomeScenes.settled(street, 0, 0);
         var free = only(one, with(one.mine(), true, true, 0));
-        assertNull(HomeLogic.newPlotReason(at(free, Step.PLOT, false, null)));
+        assertEquals(Reason.PLOT_IN_WORLD, HomeLogic.newPlotReason(at(free, Step.PLOT, false, null)).reason(), "this world has their plot");
+        assertNull(HomeLogic.newPlotReason(at(free, Step.PLOT, false, null).withLand(null)), "another housing world has room");
+        var s = at(free, Step.PLOT, false, null);
+        var single = new State(s.account(), s.guildTab(), s.step(), s.plot(), s.production(), s.selected(), s.option(), s.custom(), s.count(), s.land(), s.here(),
+            s.adventure(), s.freeMoves(), s.localTesting(), false, null, false, s.people(), s.names(), s.worldOf(), Set.of("hub"));
+        assertTrue(HomeLogic.view(single).rows().stream().noneMatch(r -> r.action().equals("New")), "no second plot is offered with one housing world");
         assertTrue(HomeLogic.view(at(free, Step.PLOT, false, null)).rows().getLast().sub().startsWith("Free"));
         var plots = new ArrayList<HousingService.Property>();
         int most = PlotRules.current().tier(false).maxPlots();
@@ -147,9 +153,10 @@ class HomeTest {
         assertEquals(Reason.PLOT_LIMIT, HomeLogic.newPlotReason(at(full, Step.PLOT, false, null)).reason());
         assertEquals(most, HomeLogic.view(at(full, Step.PLOT, false, null)).rows().size());
         var guildless = HomeScenes.state(street, one, true, Step.NEW, null, false, null);
-        assertNull(HomeLogic.newPlotReason(guildless), "a guild may start its next plot");
+        assertEquals(Reason.GUILD_PLOT_IN_WORLD, HomeLogic.newPlotReason(guildless).reason());
+        assertNull(HomeLogic.newPlotReason(guildless.withLand(null)), "a guild may start its next plot in another world");
         var member = new HomeAccount(one.player(), one.mine(), with(one.guild(), false, false, 0), one.guildName(), 6, null, Set.of());
-        assertEquals(Reason.PERMISSION, HomeLogic.newPlotReason(HomeScenes.state(street, member, true, Step.NEW, null, false, null)).reason());
+        assertEquals(Reason.PERMISSION, HomeLogic.newPlotReason(HomeScenes.state(street, member, true, Step.NEW, null, false, null).withLand(null)).reason());
     }
 
     @Test void largerPlotsOfferEveryTurnThatFitsFirst() {
@@ -184,7 +191,7 @@ class HomeTest {
     @Test void nothingCanBePressedTwiceWhileItWorks() {
         var s = at(HomeScenes.settled(street, 2, 2), Step.HEX, true, cells().getLast());
         var busy = HomeLogic.view(new State(s.account(), s.guildTab(), s.step(), s.plot(), s.production(), s.selected(), s.option(), s.custom(), s.count(), s.land(), s.here(),
-            s.adventure(), s.freeMoves(), s.localTesting(), true, null, false, s.people(), s.names(), s.worldOf()));
+            s.adventure(), s.freeMoves(), s.localTesting(), true, null, false, s.people(), s.names(), s.worldOf(), s.openWorlds()));
         assertFalse(busy.main().enabled());
         assertTrue(busy.more().stream().noneMatch(HomeView.Button::enabled));
         assertFalse(busy.production().canPlace());

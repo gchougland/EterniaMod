@@ -18,12 +18,14 @@
     "ProductionBonus": "eternia:plot/production_bonus",
     "Player": {
       "MaxPlots": 5,
+      "PlotsPerWorld": 1,
       "ExtraPlotCrowns": 1500,
       "Housing": { "Free": 1, "Max": 4, "Crowns": 500 },
       "Production": { "Free": 1, "Max": 6, "Crowns": 500, "UnitsPerHexagon": 2, "SameUnitPerPlot": 1 }
     },
     "Guild": {
       "MaxPlots": 2,
+      "PlotsPerWorld": 1,
       "ExtraPlotCrowns": 2500,
       "Housing": { "Free": 4, "Max": 10, "Crowns": 1000 },
       "Production": { "Free": 2, "Max": 12, "Crowns": 1000, "UnitsPerHexagon": 2, "SameUnitPerPlot": 2 }

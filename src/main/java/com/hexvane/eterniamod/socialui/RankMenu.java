@@ -69,10 +69,10 @@ final class RankMenu {
             case MOUNT -> "Mount to ride";
         };
         return switch (id) {
-            case RankRewards.PLOT -> "Makes your next plot free";
+            case RankRewards.PLOT -> "A free plot in another housing world";
             case RankRewards.HOUSE_HEX -> "Yours to place on a plot";
             case RankRewards.PRODUCTION_HEX -> "Yours to place on a plot";
-            case RankRewards.GUILD_PLOT -> "Makes a new guild plot free";
+            case RankRewards.GUILD_PLOT -> "A free guild plot in another housing world";
             default -> id.startsWith("eternia:house/") ? "House for your plot" : id.startsWith("eternia:prop/") ? "Decoration" : "Reward";
         };
     }

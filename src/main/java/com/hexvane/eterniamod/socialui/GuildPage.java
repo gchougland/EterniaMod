@@ -311,8 +311,8 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
         ui.set("#TCrowns.TextSpans", Message.raw(String.format(Locale.ROOT, "%,d", t.guildCrowns())));
         ui.set("#TCoins.TextSpans", Message.raw(String.format(Locale.ROOT, "%,d", t.guildCoins())));
         ui.set("#TCrownsNote.TextSpans", Message.raw("You have " + crowns(t.myCrowns()) + ". " + (t.maySpendCrowns()
-            ? "Your role may spend guild Crowns on more guild plots and hexes."
-            : "Guild Crowns pay for more guild plots and hexes.") + " A gift stays with the guild, even if you leave."));
+            ? "Your role may spend guild Crowns on guild hexes and on guild plots in other housing worlds."
+            : "Guild Crowns pay for guild hexes and for guild plots in other housing worlds.") + " A gift stays with the guild, even if you leave."));
         ui.set("#TCoinsNote.TextSpans", Message.raw("You have " + coins(t.myCoins()) + ". Guild Coins pay for guild land in adventure worlds. A gift stays with the guild, even if you leave."));
         for (long amount : CROWN_GIFTS) if (amount <= t.myCrowns()) {
             String route = "givecrowns:" + amount;
@@ -322,7 +322,7 @@ public final class GuildPage extends EterniaInteractiveCustomUIPage<GuildPage.Da
             String route = "givecoins:" + amount;
             chip(ui, events, "#TCoinGifts", "Give " + String.format(Locale.ROOT, "%,d", amount), route, false);
         }
-        if (t.myCrowns() < CROWN_GIFTS[0]) ui.set("#TCrownsNote.TextSpans", Message.raw("You have " + crowns(t.myCrowns()) + ". Crowns from the Crown Store can be given to the guild for more guild plots and hexes."));
+        if (t.myCrowns() < CROWN_GIFTS[0]) ui.set("#TCrownsNote.TextSpans", Message.raw("You have " + crowns(t.myCrowns()) + ". Crowns from the Crown Store can be given to the guild for guild hexes and for guild plots in other housing worlds."));
         if (t.myCoins() < COIN_GIFTS[0]) ui.set("#TCoinsNote.TextSpans", Message.raw("You have " + coins(t.myCoins()) + ". Earn at least 100 Coins to give some to the guild for guild land."));
         ui.set("#THistory.TextSpans", Message.raw(t.history().isEmpty() ? "No Crowns have been given or spent yet." : String.join("\n", t.history())));
         ui.set("#TreasuryStatus.TextSpans", Message.raw(busy ? "Loading…" : status));

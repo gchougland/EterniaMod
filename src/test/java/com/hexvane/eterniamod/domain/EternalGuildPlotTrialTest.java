@@ -60,7 +60,7 @@ class EternalGuildPlotTrialTest {
     private long vouchers() { return s.ownership().available(me, RankRewards.GUILD_PLOT); }
 
     private HousingService.Slot claim() {
-        var location = HousingService.ClaimLocation.ofCells("housing", PlotCells.of(L, List.of(new HexCoord((next++) * 3, 1))), HousingService.ClaimScope.GUILD, estate.id(), false);
+        var location = HousingService.ClaimLocation.ofCells(next == 0 ? "housing" : "housing2", PlotCells.of(L, List.of(new HexCoord((next++) * 3, 1))), HousingService.ClaimScope.GUILD, estate.id(), false);
         var out = s.housing().claimCells(estate, UUID.randomUUID(), UUID.randomUUID(), null, location, new HexClaimRules.Candidate(HexClaimRules.Kind.GUILD_ESTATE, false, 3, false, true), CONTEXT, estate, leader);
         assertTrue(out.ok(), out.result().message());
         var op = out.slot().operationId();
@@ -123,7 +123,7 @@ class EternalGuildPlotTrialTest {
         assertEquals(packed,s.housing().slot(packed.propertyId()).orElseThrow());
         assertEquals(1,vouchers());
         assertTrue(s.housing().owed(second.propertyId()));
-        var destination=HousingService.ClaimLocation.ofCells("housing",PlotCells.of(L,List.of(new HexCoord(9,1))),
+        var destination=HousingService.ClaimLocation.ofCells("housing2",PlotCells.of(L,List.of(new HexCoord(9,1))),
             HousingService.ClaimScope.GUILD,estate.id(),false);
         s.housing().reserveRestore(packed.propertyId(),packed.operationId(),leader,destination);
         assertEquals(destination,s.housing().property(packed.propertyId()).orElseThrow().location());
@@ -144,7 +144,7 @@ class EternalGuildPlotTrialTest {
         assertThrows(DomainException.class,()->s.housing().reserveRestore(packed.propertyId(),packed.operationId(),leader,occupied));
         assertEquals(price,s.guildCrowns().balance(estate.id()));
         assertEquals(packed,s.housing().slot(packed.propertyId()).orElseThrow());
-        var destination=HousingService.ClaimLocation.ofCells("housing",PlotCells.of(L,List.of(new HexCoord(9,1))),
+        var destination=HousingService.ClaimLocation.ofCells("housing2",PlotCells.of(L,List.of(new HexCoord(9,1))),
             HousingService.ClaimScope.GUILD,estate.id(),false);
         s.housing().reserveRestore(packed.propertyId(),packed.operationId(),leader,destination);
         assertEquals(0,s.guildCrowns().balance(estate.id()));

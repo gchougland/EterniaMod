@@ -148,6 +148,7 @@ public final class EterniaModPlugin extends JavaPlugin {
         claimClosures = new com.hexvane.eterniamod.housing.ClaimClosures(dataDirectory.resolve("closed-claims.json"));
         try { claimClosures.load(); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
         travel = new com.hexvane.eterniamod.runtime.NativeTravelService(this);
+        getServices().housing().openWorlds(travel::takesPlots);
         relocation = new com.hexvane.eterniamod.housing.relocation.NativeRelocationCoordinator(this);
         getEntityStoreRegistry().registerSystem(new com.hexvane.eterniamod.portals.ForgottenTempleGate());
         plotMover = new com.hexvane.eterniamod.housing.VoluntaryPlotMover(this);
