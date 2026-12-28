@@ -30,11 +30,14 @@ Q={'market':("Bram's Market",'Bram','Ingredient_Bar_Gold','Shops','Food, ore and
 'copper':('Copper Hill','You','Ore_Copper','Mines','',700,640,4),
 'home':("Tamsin's Garden",'Tamsin','Ore_Gold','Farms','',860,190,9)}
 KIND={'Shops':'market','Farms':'plot','Towns':'housing','Builds':'palette','Hunting':'StatsCreature','Mines':'toolkit'}
+# land picture: a few shared ones shipped with the mod, picked by the land the teleporter stands in
+LAND={'plains':(760,330),'forest':(980,250),'desert':(520,60),'autumn':(790,400),'snow':(290,560),'mountain':(720,170),'coast':(560,300),'river':(640,250)}
+WHERE={'market':'plains','farm':'river','port':'coast','oasis':'desert','forge':'snow','watch':'mountain','mine':'mountain','grove':'autumn','bay':'coast','rest':'forest','acre':'autumn','spring':'river','dock':'coast','copper':'forest','home':'snow'}
 def dist(k): a,b=Q[k],Q['dock']; d=math.hypot(a[5]-b[5],a[6]-b[6])*4; return f'{d/1000:.1f}k blocks' if d>=1000 else f'{round(d,-1):.0f} blocks'
 def cover(k,w,h):
-    f=f'PortalMock/{k}{w}x{h}.png'
+    k=WHERE[k]; f=f'PortalMock/{k}{w}x{h}.png'
     if not os.path.exists(D+f):
-        x,y=Q[k][5]*2,Q[k][6]*2; x=min(max(x,w//2),MAP.width-w//2); y=min(max(y,h//2),MAP.height-h//2)
+        x,y=LAND[k][0]*2,LAND[k][1]*2; x=min(max(x,w//2),MAP.width-w//2); y=min(max(y,h//2),MAP.height-h//2)
         MAP.crop((x-w//2,y-h//2,x-w//2+w,y-h//2+h)).save(D+f)
     return f
 def lab(t,h=22,size=15,col=T,bold=False,al='',b=0,sec=False,wrap=False,w=0,flex=False,top=False):
@@ -59,6 +62,8 @@ def field(t,h=46,w=0,r=0,ph=True): return f'Group {{ {"" if w else "FlexWeight: 
 def chip(t,icon,on=False,w=118,h=42,r=8): return f'Button {{ Anchor: (Width: {w}, Height: {h}, Right: {r}); LayoutMode: Center; Style: $T.@{"SideTabSelectedStyle" if on else "DeskTileStyle"}; {pic("Icons/"+icon+".png",22,8,h//2-11) if icon else ""}{lab(t,h,15,P if on else T,True)} }}\n'
 def star(on,s=34): # saved mark
     return f'Group {{ Anchor: (Full: 0); Background: #101e22(0.85); OutlineSize: 1; OutlineColor: {"#d8b66b" if on else "#5b746f"}; LayoutMode: Center; Group {{ Anchor: (Width: {s-14}, Height: {s-14}, Top: 7); Background: "PortalMock/star{"" if on else "Off"}.png"; }} }}'
+HOW={'market':'Found','farm':'Friend','port':'Guild','oasis':'Found','forge':'Found','watch':'Guild','mine':'Friend','grove':'Found','bay':'Found','rest':'Guild','acre':'Friend','spring':'Found','home':'Friend'}
+HC={'Found':'#d8b66b','Friend':'#8fb8e8','Guild':'#a9d18e'}
 SAVED={'market','oasis','home'}
 def scene(k,w,h,icon=76):
     q=Q[k]; s=f'Group {{ Anchor: (Full: 0); Background: "{cover(k,w,h)}"; }}\nGroup {{ Anchor: (Full: 0); Background: #101e22(0.18); }}\n'
@@ -73,7 +78,7 @@ def card(k,w=315,h=238,sel=False,action=False):
     s+=place(12,12,30,30,f'Group {{ Anchor: (Full: 0); Background: #101e22(0.85); Group {{ Anchor: (Width: 20, Height: 20, Left: 5, Top: 5); Background: "Icons/{KIND[q[3]]}.png"; }} }}')
     s+=place(16,ih+10,w-32,28,'LayoutMode: Left; '+flex(q[0],size=18,bold=True,col=P if sel else T))
     s+=place(16,ih+38,w-32,22,'LayoutMode: Left; '+flex(('by you' if w==408 else 'Your teleporter') if q[1]=='You' else 'by '+q[1],size=14,col=M)+lab('' if k=='dock' else dist(k),22,14,A,True))
-    s+=place(16,ih+64,w-32,24,'LayoutMode: Left; '+pic('Icons/members.png',18,8,3)+lab(f'{q[7]} visits this week',24,14,M))
+    s+=place(16,ih+64,w-32,24,'LayoutMode: Left; '+pic('Icons/members.png',18,8,3)+flex(f'{q[7]} visits this week',size=14,col=M)+(lab(HOW[k],24,14,HC[HOW[k]],True) if k in HOW else ''))
     if action: s+=place(12,h-50,w-24,40,'LayoutMode: Left; '+action)
     if sel: s+=f'Group {{ Anchor: (Left: 0, Top: 0, Width: {w}, Height: {h}); OutlineSize: 2; OutlineColor: #d8b66b; }}\n'
     return f'Group {{ Anchor: (Width: {w}, Height: {h});\n{s}}}\n'
@@ -82,7 +87,7 @@ def detail(k,W=500,onmap=False):
     q=Q[k]; w=W-36
     s=f'Group {{ Anchor: (Height: 278, Bottom: 14);\n{scene(k,w,278,120)}Group {{ Anchor: (Full: 0); OutlineSize: 1; OutlineColor: #3d5c5c; }}\n}}\n'
     s+=lab(q[0],38,27,T,True,sec=True)
-    s+=row(26,lab(f'by {q[1]}',26,16,A,True)+lab('  ·  ',26,16,M)+pic(f'Icons/{KIND[q[3]]}.png',20,6,3)+lab(q[3],26,16,M),10)
+    s+=row(26,lab(f'by {q[1]}',26,16,A,True)+lab('  ·  ',26,16,M)+pic(f'Icons/{KIND[q[3]]}.png',20,6,3)+lab(q[3],26,16,M)+SP+lab({'Found':'You found this','Friend':'Your friend','Guild':'Guild mate'}[HOW[k]],26,15,HC[HOW[k]],True),10)
     s+=lab(q[4],52,16,T,wrap=True,b=12,top=True)
     s+=f'Group {{ Anchor: (Height: 98, Bottom: 14); Background: $T.@JournalInsetSurface; Padding: (Full: 11); LayoutMode: Left; {fact("StatsTravel",dist(k),"away")}{fact("members",str(q[7]),"visits this week")}{fact("season","Dec 9","placed")} }}\n'
     who=[('Tamsin','#8fb8e8'),('Mossy','#d8b66b')]
@@ -93,26 +98,26 @@ def filters(mapmode):
     r=row(46,f'Group {{ FlexWeight: 1; Anchor: (Height: 46, Right: 12); Background: $T.@InsetSurface; Padding: (Horizontal: 14); LayoutMode: Left; {flex("Search by name or owner",size=16,col=M)} }}\n'
         +f'Button {{ Anchor: (Width: 210, Height: 46, Right: 12); LayoutMode: Center; Style: $T.@DeskTileStyle; {lab("Sort:  ",46,15,M)}{lab("Most visited",46,15,T,True)} }}\n'
         +chip('Pictures','board',not mapmode,130,46,6)+chip('Map','worlds',mapmode,106,46,0),12)
-    r+=row(42,chip('All 38','',True,84)+''.join(chip(k,i) for k,i in KIND.items())+chip('Friends','party',w=118)+chip('Guild','guild',w=110,r=0),14)
+    r+=row(42,chip('All 13','',True,84)+''.join(chip(k,i) for k,i in KIND.items())+chip('Found','path',w=104)+chip('Friends','party',w=110)+chip('Guild','guild',w=100,r=0),14)
     return r
 def explore():
     ks=['market','farm','port','oasis','forge','watch','mine','grove','bay','rest','acre','spring']
     g=''.join(row(238,''.join(card(k,sel=k=='market')+(gap(12) if j<3 else '') for j,k in enumerate(ks[i:i+4])),12 if i<8 else 0) for i in(0,4,8))
-    left=filters(False)+f'Group {{ FlexWeight: 1; LayoutMode: Left; Group {{ Anchor: (Width: 1296); LayoutMode: Top; {g} }} {gap(12)}Group {{ Anchor: (Width: 8, Height: 738); Background: #0b1518; Group {{ Anchor: (Left: 0, Top: 0, Width: 8, Height: 236); Background: #85c5b3; }} }} }}\n'
+    left=filters(False)+f'Group {{ FlexWeight: 1; LayoutMode: Left; Group {{ Anchor: (Width: 1296); LayoutMode: Top; {g} }} {gap(12)}Group {{ Anchor: (Width: 8, Height: 738); Background: #0b1518; Group {{ Anchor: (Left: 0, Top: 0, Width: 8, Height: 560); Background: #85c5b3; }} }} }}\n'
     return col(left)+gap(24)+detail('market')
 def mapview():
     w,h=1316,752
     MAP.resize((w,h),Image.LANCZOS).save(D+'PortalMock/map.png'); Image.open(S+'/Player.png').save(D+'PortalMock/player.png')
     s=f'Group {{ Anchor: (Full: 0); Background: "PortalMock/map.png"; }}\n'
     for k,q in Q.items():
-        own=q[1]=='You'; sel=k=='watch'; z=52 if sel else 42; c='#d8b66b' if own else PINK if k in SAVED else '#85c5b3'
+        own=q[1]=='You'; sel=k=='watch'; z=52 if sel else 42; c='#e69085' if own else HC[HOW[k]]
         x,y=int(q[5]*w/1296),int(q[6]*h/740)
         s+=place(x-z//2,y-z//2,z,z,f'Background: #101e22(0.92); OutlineSize: {3 if sel else 2}; OutlineColor: {"#f0e8d5" if sel else c}; ItemIcon {{ Anchor: (Full: 5); ItemId: "{q[2]}"; }}')
         tw=len(q[0])*8+18
         s+=place(x-tw//2,y+z//2+3,tw,22,f'Background: #101e22(0.82); Label {{ Anchor: (Full: 0); Text: "{q[0]}"; Style: (FontSize: 13, TextColor: {"#f0e8d5" if sel or k=="dock" else c}, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center); }}')
     def key(c,t,w): return f'Group {{ Anchor: (Width: 14, Height: 14, Right: 8, Top: 13); Background: {c}; }}\n'+lab(t,40,14,T,True,w=w)
-    s+=place(14,h-54,356,40,'Background: #101e22(0.9); Padding: (Horizontal: 14); LayoutMode: Left; '+key('#85c5b3','Everyone',88)+key(PINK,'Saved',68)+key('#d8b66b','Yours',62))
-    s+=place(w-58,h-150,44,136,'LayoutMode: Top; '+btn('+',False,42)+gap(h=4)+btn('-',False,42)+gap(h=4)+f'$T.@SecondaryTextButton {{ Anchor: (Height: 42); Padding: (Horizontal: 0); Text: ""; Group {{ Anchor: (Width: 26, Height: 26); Background: "PortalMock/player.png"; }} }}\n')
+    s+=place(14,h-54,392,40,'Background: #101e22(0.9); Padding: (Horizontal: 14); LayoutMode: Left; '+key(HC['Found'],'Found',62)+key(HC['Friend'],'Friends',72)+key(HC['Guild'],'Guild',56)+key('#e69085','Yours',56))
+    s+=place(w-58,h-58,44,44,'LayoutMode: Top; '+f'$T.@SecondaryTextButton {{ Anchor: (Height: 42); Padding: (Horizontal: 0); Text: ""; Group {{ Anchor: (Width: 26, Height: 26); Background: "PortalMock/player.png"; }} }}\n')
     s+=f'Group {{ Anchor: (Full: 0); OutlineSize: 2; OutlineColor: #3d5c5c; }}\n'
     return col(filters(True)+f'Group {{ Anchor: (Width: {w}, Height: {h});\n{s}}}\n')+gap(24)+detail('watch',onmap=True)
 def mine():
@@ -123,7 +128,7 @@ def mine():
         +slot('Room for 2 more','Craft a Teleporter and place it anywhere in this world.',True)+gap(14)+slot('Want even more?','Record more memories in this world to raise your limit.',False,True),22)
     s+=kick('Saved','3 teleporters',12,28)
     s+=row(h,''.join(card(k,w,h,action=btn('Travel',True,40,fw=True,r=8)+btn('Remove',False,40,w=130))+gap(14) for k in('market','oasis','home'))
-        +f'Group {{ Anchor: (Width: {w}, Height: {h}); Background: $T.@JournalInsetSurface; LayoutMode: Middle; Padding: (Horizontal: 40); Group {{ Anchor: (Height: 60); LayoutMode: Center; {pic("PortalMock/star.png",40,0,10)} }}\n{gap(h=10)}{lab("Save the ones you like",30,18,T,True,"Center")}{lab("Private teleporters show up here too, once you have stepped onto them.",46,14,M,al="Center",wrap=True)} }}\n',18)
+        +f'Group {{ Anchor: (Width: {w}, Height: {h}); Background: $T.@JournalInsetSurface; LayoutMode: Middle; Padding: (Horizontal: 40); Group {{ Anchor: (Height: 60); LayoutMode: Center; {pic("PortalMock/star.png",40,0,10)} }}\n{gap(h=10)}{lab("Save the ones you like",30,18,T,True,"Center")}{lab("Press the star on any teleporter to keep it here, close at hand.",46,14,M,al="Center",wrap=True)} }}\n',18)
     s+=row(76,f'Group {{ FlexWeight: 1; Background: $T.@JournalInsetSurface; Padding: (Horizontal: 18); LayoutMode: Left; {tile("Teleporter",48,16,False,14)}{flex("You also have 1 teleporter and 5 saved in Frostreach. Go to that world to use them.",size=16)} }}\n')
     return col(s)
 def settings():
@@ -139,9 +144,9 @@ def settings():
     A1=f'$T.@CodexPanel {{ Anchor: (Width: 552); Padding: (Full: 22);\n{a}}}\n'
     def opt(icon,t,d,on): return f'Button {{ Anchor: (Height: 88, Bottom: 10); Style: $T.@{"SideTabSelectedStyle" if on else "DeskTileStyle"}; Padding: (Full: 14); LayoutMode: Left; {tile(f"Icons/{icon}.png",56,16,on,2,True)}{col(lab(t,28,18,P if on else T,True)+lab(d,26,14,M))}{lab("Chosen",60,15,P,True) if on else ""} }}\n'
     b=lab('Who can use it',34,22,T,True,b=8,sec=True)
-    b+=opt('worlds','Everyone','Shown to all players under Explore.',True)+opt('path','Anyone who finds it','Not shown under Explore. Players must step onto it first.',False)+opt('party','Friends and guild','Only your friends and guild members.',False)+opt('lock','Only people I choose','Only you and the players below.',False)
-    b+=gap(h=6)+h2('People you always allow','3 players')+row(46,field("Type a player's name",r=8)+btn('Allow',True,46,w=110),10)
-    for n,c in(('Tamsin','#8fb8e8'),('Orrin','#a9d18e'),('Juniper','#e6a0b8')): b+=f'Group {{ Anchor: (Height: 54, Bottom: 8); Background: $T.@JournalInsetSurface; Padding: (Full: 8); LayoutMode: Left; Group {{ Anchor: (Width: 38, Height: 38, Right: 12); Background: {c}; {lab(n[0],38,18,"#142528",True,"Center")} }}{flex(n,size=16,bold=True)}{btn("Remove",False,38,w=106)} }}\n'
+    b+=opt('path','Anyone who finds it','Players step onto it once to add it. Friends and guild see it right away.',True)+opt('party','Friends and guild','Only your friends and guild members can use it.',False)+opt('lock','Only people I choose','Only you and the players below.',False)
+    b+=gap(h=6)+h2('People you always allow','4 players')+row(46,field("Type a player's name",r=8)+btn('Allow',True,46,w=110),10)
+    for n,c in(('Tamsin','#8fb8e8'),('Orrin','#a9d18e'),('Juniper','#e6a0b8'),('Pell','#d8b66b')): b+=f'Group {{ Anchor: (Height: 54, Bottom: 8); Background: $T.@JournalInsetSurface; Padding: (Full: 8); LayoutMode: Left; Group {{ Anchor: (Width: 38, Height: 38, Right: 12); Background: {c}; {lab(n[0],38,18,"#142528",True,"Center")} }}{flex(n,size=16,bold=True)}{btn("Remove",False,38,w=106)} }}\n'
     B1=f'$T.@CodexPanel {{ FlexWeight: 1; Padding: (Full: 22);\n{b}}}\n'
     c=kick('How others see it','',10)+row(276,SP+card('dock',408,276)+SP,18)
     c+=kick('Visitors this week','18',10)
@@ -151,7 +156,7 @@ def settings():
     for n,t,q in(('Wren','12 minutes ago','#e6a0b8'),('Mossy','1 hour ago','#d8b66b'),('Bracken','Yesterday','#85c5b3')): c+=row(44,f'Group {{ Anchor: (Width: 34, Height: 34, Right: 12, Top: 5); Background: {q}; {lab(n[0],34,16,"#142528",True,"Center")} }}{flex(n,size=16,bold=True)}{lab(t,44,14,M)}',4)
     C1=f'$T.@CodexPanel {{ Anchor: (Width: 452); Padding: (Full: 22);\n{c}}}\n'
     return A1+gap(20)+B1+gap(20)+C1
-TABS=[('Explore','worlds'),('My teleporters','StatsTravel'),('This teleporter','ledger')]
+TABS=[('Travel','worlds'),('My teleporters','StatsTravel'),('This teleporter','ledger')]
 def page(sel,body):
     tabs=''.join(f'Button {{ Anchor: (Width: 224, Height: 104); LayoutMode: Center; Style: $T.@NavTab{"Active" if i==sel else ""}Style; {pic("Icons/"+ic+".png",28,10,38)}{lab(t,102,18,P if i==sel else M,True)} }}\n' for i,(t,ic) in enumerate(TABS))
     pips=''.join(f'Group {{ Anchor: (Width: 26, Height: 10, Right: 5, Top: 8); Background: {"#d8b66b" if i<2 else "#2c4548"}; }}\n' for i in range(4))
