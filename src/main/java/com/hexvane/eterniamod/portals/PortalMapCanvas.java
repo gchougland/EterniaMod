@@ -14,6 +14,8 @@ import javax.imageio.ImageIO;
 final class PortalMapCanvas {
     /** One colour of the 256 is kept for land nobody has mapped, which stays see through. */
     private static final int COLOURS = 255, BINS = 1 << 15;
+    /** How far a chunk's colours may sit from the last picture, on average, before a new picture is worth sending. */
+    private static final int CLEARLY_DIFFERENT = 8;
 
     final PortalMapArea area;
     private final int[] pixels = new int[PortalMapArea.WIDTH * PortalMapArea.HEIGHT];
@@ -27,22 +29,27 @@ final class PortalMapCanvas {
     int chunkX(int i) { return area.chunkX0() + i % area.chunksWide(); }
     int chunkZ(int i) { return area.chunkZ0() + i / area.chunksWide(); }
 
-    /** Shrinks one chunk of the world map onto the picture. */
+    /**
+     * Shrinks one chunk of the world map onto the picture. The colours are always kept, but only new land or a clear
+     * difference asks for a new picture: a saved one has fewer colours, so after a restart the same land is slightly off.
+     */
     void copy(int i, Tile tile) {
-        int size = area.chunkPixels(), left = i % area.chunksWide() * size, top = i / area.chunksWide() * size;
+        int size = area.chunkPixels(), moved = 0, left = i % area.chunksWide() * size, top = i / area.chunksWide() * size;
         for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
             int x0 = x * tile.width() / size, x1 = Math.max(x0 + 1, (x + 1) * tile.width() / size), y0 = y * tile.height() / size, y1 = Math.max(y0 + 1, (y + 1) * tile.height() / size);
             int r = 0, g = 0, b = 0, n = 0;
             for (int ty = y0; ty < y1; ty++) for (int tx = x0; tx < x1; tx++) { int c = tile.argb()[ty * tile.width() + tx]; r += c >> 16 & 255; g += c >> 8 & 255; b += c & 255; n++; }
             int at = (top + y) * PortalMapArea.WIDTH + left + x, colour = 0xFF000000 | r / n << 16 | g / n << 8 | b / n;
-            if (!close(pixels[at], colour)) { pixels[at] = colour; changed = true; }
+            if (pixels[at] == 0) changed = true;
+            else moved += difference(pixels[at], colour);
+            pixels[at] = colour;
         }
+        if (moved > CLEARLY_DIFFERENT * size * size) changed = true;
         copied.set(i);
     }
 
-    /** A saved picture has fewer colours than the land, so a small difference is no reason to send a new one. */
-    private static boolean close(int a, int b) {
-        return a >>> 24 != 0 && Math.abs((a >> 16 & 255) - (b >> 16 & 255)) <= 10 && Math.abs((a >> 8 & 255) - (b >> 8 & 255)) <= 10 && Math.abs((a & 255) - (b & 255)) <= 10;
+    private static int difference(int a, int b) {
+        return (Math.abs((a >> 16 & 255) - (b >> 16 & 255)) + Math.abs((a >> 8 & 255) - (b >> 8 & 255)) + Math.abs((a & 255) - (b & 255))) / 3;
     }
 
     boolean changed() { return changed; }

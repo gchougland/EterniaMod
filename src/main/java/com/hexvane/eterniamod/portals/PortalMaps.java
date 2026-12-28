@@ -43,8 +43,9 @@ public final class PortalMaps {
     private final Path folder;
     /** Worker only, and the thread that closes this once the worker has stopped. */
     private final Map<UUID, Land> lands = new HashMap<>();
+    private final Set<UUID> offered = new HashSet<>();
     private final Map<UUID, Picture> pictures = new ConcurrentHashMap<>();
-    /** The picture each online player has of each world. */
+    /** The picture each online player has of each world. A player is here once they have arrived somewhere. */
     private final Map<UUID, Map<UUID, Held>> held = new ConcurrentHashMap<>();
 
     PortalMaps(EterniaModPlugin plugin) { this.plugin = plugin; this.folder = plugin.getDataDirectory().resolve("teleporter-maps"); }
@@ -54,7 +55,7 @@ public final class PortalMaps {
         return !Set.of("off", "false", "no").contains(settings.getOrDefault("ETERNIA_TELEPORTER_MAP", "on").strip().toLowerCase(Locale.ROOT));
     }
 
-    void start() { WORK.get().scheduleWithFixedDelay(this::pass, 5, PASS_SECONDS, TimeUnit.SECONDS); }
+    void start() { WORK.get().scheduleWithFixedDelay(this::pass, 0, PASS_SECONDS, TimeUnit.SECONDS); }
 
     /** After the worker has stopped: keeps what was copied since the last picture. */
     void close() { for (var e : lands.entrySet()) if (e.getValue().canvas.changed()) finish(e.getKey(), e.getValue()); }
@@ -74,6 +75,7 @@ public final class PortalMaps {
                 if (land == null || !land.canvas.area.equals(area)) lands.put(id, land = open(id, area));
                 if (world.getPlayerCount() > 0) copy(world, land.canvas);
                 if (land.canvas.changed() && System.currentTimeMillis() >= land.buildAt) finish(id, land);
+                if (!offered.contains(id)) offer(world, id);
             } catch (RuntimeException | IOException failure) {
                 plugin.getLogger().atWarning().withCause(failure).log("Could not update the teleporter map of %s", world.getName());
             }
@@ -81,8 +83,23 @@ public final class PortalMaps {
         // A world that closed keeps its file, not its memory.
         for (var gone : lands.entrySet().stream().filter(e -> !seen.contains(e.getKey())).toList()) {
             if (gone.getValue().canvas.changed()) finish(gone.getKey(), gone.getValue());
-            lands.remove(gone.getKey()); pictures.remove(gone.getKey());
+            lands.remove(gone.getKey()); pictures.remove(gone.getKey()); offered.remove(gone.getKey());
         }
+    }
+
+    /**
+     * The first picture since the server started can be ready after players are, as when everyone rejoins at once. Those
+     * who have none get it now. Later ones wait for the next time a player enters, so nobody is sent a picture mid game.
+     */
+    private void offer(World world, UUID id) {
+        if (pictures.get(id) == null) return;
+        offered.add(id);
+        world.execute(() -> {
+            for (var player : world.getPlayerRefs()) {
+                var mine = held.get(player.getUuid());
+                if (mine != null && !mine.containsKey(id)) entered(world, player);
+            }
+        });
     }
 
     private static void copy(World world, PortalMapCanvas canvas) {
@@ -138,9 +155,10 @@ public final class PortalMaps {
     /** World thread: a player has arrived in this world. */
     void entered(World world, PlayerRef player) {
         if (!PortalPlacement.allowedIn(world)) return;
+        var mine = held.computeIfAbsent(player.getUuid(), k -> new ConcurrentHashMap<>());
         UUID id = key(world); var picture = pictures.get(id);
         if (picture == null) return;
-        var mine = held.computeIfAbsent(player.getUuid(), k -> new ConcurrentHashMap<>()); var old = mine.get(id);
+        var old = mine.get(id);
         if (old != null && old.name().equals(picture.name())) return;
         ClaimMapAssets.send(player, picture.name(), picture.png());
         mine.put(id, new Held(picture.name(), picture.area()));

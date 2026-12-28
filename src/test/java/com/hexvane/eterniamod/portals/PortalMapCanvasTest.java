@@ -32,8 +32,13 @@ class PortalMapCanvasTest {
     @Test void aSavedPictureComesBackAndOnlyRealChangesMakeANewOne() throws Exception {
         var random = new Random(4); var c = canvas(); var tiles = new HashMap<Integer, Tile>();
         for (int i = 0; i < 15000; i++) {
-            int[] px = new int[1024]; int base = random.nextInt(60);
-            for (int p = 0; p < px.length; p++) px[p] = 0xFF000000 | 60 + base + random.nextInt(9) << 16 | 100 + base + random.nextInt(9) << 8 | 40 + random.nextInt(30);
+            // Grass, sand, snow, water and rock, with bright flowers and dark trees scattered over them.
+            int[] lands = {0x4F8A2B, 0xD9C48A, 0xE8EEF2, 0x3B78C4, 0x77736C}, specks = {0xC8432E, 0x1D4A24, 0xE3B22F, 0x6E3FA0};
+            int[] px = new int[1024]; int land = lands[random.nextInt(lands.length)];
+            for (int p = 0; p < px.length; p++) {
+                int tone = p / 4 % 7 == 0 && random.nextInt(3) == 0 ? specks[random.nextInt(specks.length)] : land, shade = random.nextInt(24) - 12;
+                px[p] = 0xFF000000 | Math.clamp((tone >> 16 & 255) + shade, 0, 255) << 16 | Math.clamp((tone >> 8 & 255) + shade, 0, 255) << 8 | Math.clamp((tone & 255) + shade, 0, 255);
+            }
             tiles.put(i, new Tile(32, 32, px)); c.copy(i, tiles.get(i));
         }
         assertTrue(c.changed());
