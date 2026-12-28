@@ -54,6 +54,11 @@ final class PortalMapCanvas {
 
     boolean changed() { return changed; }
 
+    /** Every chunk is to be copied again, over what is there now. */
+    void recopy() { copied.clear(); }
+    /** Whether any chunk was copied since the server started or since {@link #recopy}. */
+    boolean copiedAny() { return !copied.isEmpty(); }
+
     /** Puts an earlier picture back. False when it does not fit. */
     boolean restore(byte[] png) throws IOException {
         var image = ImageIO.read(new ByteArrayInputStream(png));

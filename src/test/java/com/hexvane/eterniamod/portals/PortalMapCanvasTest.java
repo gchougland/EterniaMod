@@ -52,6 +52,15 @@ class PortalMapCanvasTest {
         assertFalse(canvas().restore(new byte[] {1, 2, 3}));
     }
 
+    @Test void askingForANewMapCopiesTheLandAgain() throws Exception {
+        var c = canvas(); assertFalse(c.copiedAny());
+        c.copy(0, flat(0xFF102030)); assertTrue(c.copiedAny()); assertEquals(1, c.nextMissing(0));
+        c.recopy(); assertFalse(c.copiedAny()); assertEquals(0, c.nextMissing(0));
+        assertEquals(0xFF102030, ImageIO.read(new ByteArrayInputStream(c.png())).getRGB(0, 0), "land not in memory now keeps its old picture");
+        c.copy(0, flat(0xFF405060));
+        assertEquals(0xFF405060, ImageIO.read(new ByteArrayInputStream(c.png())).getRGB(0, 0));
+    }
+
     @Test void anEmptyMapAndTheSetting() throws Exception {
         assertNotNull(ImageIO.read(new ByteArrayInputStream(canvas().png())));
         assertTrue(PortalMaps.enabled(Map.of())); assertFalse(PortalMaps.enabled(Map.of("ETERNIA_TELEPORTER_MAP", "Off"))); assertTrue(PortalMaps.enabled(Map.of("ETERNIA_TELEPORTER_MAP", "on")));

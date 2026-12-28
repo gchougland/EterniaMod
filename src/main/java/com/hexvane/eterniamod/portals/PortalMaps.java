@@ -5,6 +5,7 @@ import com.hexvane.eterniamod.claimmap.ClaimMapAssets;
 import com.hexvane.eterniamod.claimmap.ClaimMapTiles;
 import com.hexvane.eterniamod.runtime.RandomTeleport;
 import com.hexvane.eterniamod.runtime.WorkerPools;
+import com.hexvane.eterniamod.runtime.WorldDisplayNames;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
@@ -13,6 +14,7 @@ import java.nio.file.*;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -94,12 +96,43 @@ public final class PortalMaps {
     private void offer(World world, UUID id) {
         if (pictures.get(id) == null) return;
         offered.add(id);
+        hand(world, id, false);
+    }
+
+    private void hand(World world, UUID id, boolean newer) {
         world.execute(() -> {
             for (var player : world.getPlayerRefs()) {
                 var mine = held.get(player.getUuid());
-                if (mine != null && !mine.containsKey(id)) entered(world, player);
+                if (mine != null && (newer || !mine.containsKey(id))) entered(world, player);
             }
         });
+    }
+
+    /**
+     * Staff asked for new maps now: copies the land again in every adventure world with players, and gives the result to
+     * the players there. Any thread. The answer is for whoever asked.
+     */
+    CompletableFuture<String> refresh() { return CompletableFuture.supplyAsync(this::refreshNow, WORK.get()); }
+
+    private String refreshNow() {
+        var lines = new ArrayList<String>();
+        for (World world : Universe.get().getWorlds().values()) {
+            if (!PortalPlacement.allowedIn(world) || world.getPlayerCount() == 0) continue;
+            String name = WorldDisplayNames.name(world.getName());
+            try {
+                UUID id = key(world); var area = area(world); var land = lands.get(id);
+                if (land == null || !land.canvas.area.equals(area)) lands.put(id, land = open(id, area));
+                land.canvas.recopy(); copy(world, land.canvas);
+                if (!land.canvas.copiedAny()) { lines.add(name + " has no map yet. Walk around for a moment, then try again."); continue; }
+                if (!finish(id, land)) { lines.add("The map of " + name + " could not be saved. The server log says why."); continue; }
+                offered.add(id); hand(world, id, true);
+                lines.add("The teleporter map of " + name + " is up to date. Open the teleporter again to see it.");
+            } catch (RuntimeException | IOException failure) {
+                plugin.getLogger().atWarning().withCause(failure).log("Could not refresh the teleporter map of %s", world.getName());
+                lines.add("The map of " + name + " could not be made. The server log says why.");
+            }
+        }
+        return lines.isEmpty() ? "Nobody is in an adventure world. Go to one and try again." : String.join("\n", lines);
     }
 
     private static void copy(World world, PortalMapCanvas canvas) {
@@ -127,7 +160,7 @@ public final class PortalMaps {
         return new Land(canvas, System.currentTimeMillis() + (restored ? NEXT_MILLIS : FIRST_MILLIS));
     }
 
-    private void finish(UUID world, Land land) {
+    private boolean finish(UUID world, Land land) {
         try {
             byte[] png = land.canvas.png();
             land.buildAt = System.currentTimeMillis() + NEXT_MILLIS;
@@ -137,8 +170,10 @@ public final class PortalMaps {
             Files.write(draft, png);
             Files.move(draft, file, StandardCopyOption.REPLACE_EXISTING);
             plugin.getLogger().atInfo().log("Teleporter map saved: %s, %s KB", file.getFileName(), png.length / 1024);
+            return true;
         } catch (IOException | RuntimeException failure) {
             plugin.getLogger().atWarning().withCause(failure).log("Could not save the teleporter map of world %s", world);
+            return false;
         }
     }
 

@@ -35,6 +35,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.util.FillerBlockUtil;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import org.joml.Vector3i;
 
@@ -112,6 +113,12 @@ public final class PortalBootstrap {
     static EterniaModPlugin plugin() { return plugin; }
     /** The teleporter map of a world as this player has it. Null when the map is turned off. World thread. */
     static PortalScreen.MapView map(World world, UUID player) { var pictures = maps; return pictures == null ? null : pictures.view(world, player); }
+
+    /** Staff: makes the teleporter maps again now. The answer is ready to show. Any thread. */
+    public static CompletableFuture<String> refreshMaps() {
+        var pictures = maps;
+        return pictures == null ? CompletableFuture.completedFuture("The teleporter map is turned off on this server.") : pictures.refresh();
+    }
 
     public static boolean isPortalBlock(String blockId) {
         return blockId != null && (blockId.equals(BLOCK) || blockId.startsWith("*" + BLOCK + "_State_"));
