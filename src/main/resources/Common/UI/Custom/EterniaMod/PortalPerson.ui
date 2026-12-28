@@ -1,0 +1,7 @@
+$T = "Theme/Citadel.ui";
+
+Group #PortalPerson { Anchor: (Height: 54, Bottom: 8); Background: $T.@JournalInsetSurface; Padding: (Full: 8); LayoutMode: Left;
+  Group { Anchor: (Width: 38, Height: 38, Right: 12); Background: #8fb8e8; Label #QLetter { Anchor: (Height: 38); Text: ""; Style: (FontSize: 18, TextColor: #142528, VerticalAlignment: Center, RenderBold: true, HorizontalAlignment: Center); } }
+  Label #QName { FlexWeight: 1; Anchor: (Height: 38); Text: ""; Style: (FontSize: 16, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); }
+  $T.@SecondaryTextButton #QRemove { Anchor: (Width: 106, Height: 38); Text: "Remove"; }
+}

@@ -200,7 +200,7 @@ public final class EterniaModPlugin extends JavaPlugin {
         getEntityStoreRegistry().registerSystem(new com.hexvane.eterniamod.sleep.HalfSleepSystem(name->infrastructure==null||infrastructure.world(name).filter(w->w.role().equals("hub")).isEmpty()));
         memories = com.hexvane.eterniamod.memories.MemoryBootstrap.register(this);
         com.hexvane.eterniamod.goblins.GoblinBootstrap.register(this);
-        com.hexvane.eterniamod.portals.PortalBootstrap.register(this);
+        com.hexvane.eterniamod.portals.PortalBootstrap.register(this, com.hexvane.eterniamod.portals.PortalMaps.enabled(serverEnvironment));
         com.hexvane.eterniamod.moderation.ModerationBootstrap.register(this);
         com.hexvane.eterniamod.runtime.NativeSmoke.register(this);
         departures = new com.hexvane.eterniamod.housing.relocation.GuildDepartureWorker(this,

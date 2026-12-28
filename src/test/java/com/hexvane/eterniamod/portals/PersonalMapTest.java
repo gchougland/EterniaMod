@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PersonalMapTest {
     private static PortalService.Portal portal(String world, int x) {
-        return new PortalService.Portal(PortalService.id(world, x, 64, 0), world, x, 64, 0, UUID.randomUUID(), "Aria", "P" + x, false, Set.of(), Instant.EPOCH);
+        return new PortalService.Portal(PortalService.id(world, x, 64, 0), world, x, 64, 0, UUID.randomUUID(), "Aria", "P" + x, PortalService.Who.FOUND, Set.of(), Instant.EPOCH, "", null, "", "");
     }
 
     @Test void mapShowsOnlyThisWorldsPortalsFromTheViewersOwnList() {
@@ -50,9 +50,9 @@ class PersonalMapTest {
     @Test void padsCountForTheirOwnerInTheirWorldOnly() {
         var index = new PortalIndex(null, id -> new java.util.concurrent.CompletableFuture<>(), () -> 1000L);
         UUID aria = UUID.randomUUID(), bram = UUID.randomUUID();
-        var saved = new PortalService.Portal("Orbis@1,64,0", "Orbis", 1, 64, 0, aria, "Aria", "P", false, Set.of(), Instant.EPOCH);
-        var broken = new PortalService.Portal("Orbis@2,64,0", "Orbis", 2, 64, 0, aria, "Aria", "P", false, Set.of(), Instant.EPOCH);
-        var old = new PortalService.Portal("Orbis@3,64,0", "Orbis", 3, 64, 0, null, "", "Old portal", false, Set.of(), Instant.EPOCH);
+        var saved = new PortalService.Portal("Orbis@1,64,0", "Orbis", 1, 64, 0, aria, "Aria", "P", PortalService.Who.FOUND, Set.of(), Instant.EPOCH, "", null, "", "");
+        var broken = new PortalService.Portal("Orbis@2,64,0", "Orbis", 2, 64, 0, aria, "Aria", "P", PortalService.Who.FOUND, Set.of(), Instant.EPOCH, "", null, "", "");
+        var old = new PortalService.Portal("Orbis@3,64,0", "Orbis", 3, 64, 0, null, "", "Old portal", PortalService.Who.FOUND, Set.of(), Instant.EPOCH, "", null, "", "");
         index.removed(broken.id());
         index.placed("Orbis@9,64,0", aria);
         index.loaded(List.of(saved, broken, old));
@@ -110,7 +110,7 @@ class PersonalMapTest {
     }
 
     @Test void distanceText() {
-        assertEquals("12 blocks away", PortalText.blocks(12.2));
-        assertEquals("1.5k blocks away", PortalText.blocks(1499.6));
+        assertEquals("12 blocks", PortalText.blocks(12.2));
+        assertEquals("1.5k blocks", PortalText.blocks(1499.6));
     }
 }

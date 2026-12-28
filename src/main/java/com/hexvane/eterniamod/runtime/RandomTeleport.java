@@ -45,7 +45,7 @@ public final class RandomTeleport {
     }
 
     /** The area searched: the world border, or a square around the world's arrival when no border is set. */
-    static WorldBorders.Border area(EterniaModPlugin plugin, String worldId) {
+    public static WorldBorders.Border area(EterniaModPlugin plugin, String worldId) {
         var set = plugin.getWorldBorders() == null ? null : plugin.getWorldBorders().get(worldId).orElse(null);
         if (set != null) return set;
         var arrival = plugin.getInfrastructure().world(worldId).map(p -> p.arrival()).orElse(null);

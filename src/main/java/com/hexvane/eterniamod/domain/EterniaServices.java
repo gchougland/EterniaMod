@@ -83,7 +83,7 @@ public final class EterniaServices {
         friends=new FriendService(store,clock,ids);
         // Small social tables read on every menu open and panel refresh are kept in memory, updated on commit.
         friends.keepInMemory(batched);parties.keepInMemory(batched);guilds.keepInMemory(batched);
-        portals=new PortalService(store,clock,ids);
+        portals=new PortalService(batched,clock,ids,friends,guilds);
         travel=new TravelService(store,clock,ids,economy);
         telemetry=new TelemetryService(store,clock,ids);
         lootChests=new LootChestService(store,clock,ids);

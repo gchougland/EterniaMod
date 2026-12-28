@@ -1,0 +1,6 @@
+$T = "Theme/Citadel.ui";
+
+Button #PortalItem { Anchor: (Width: 64, Height: 64, Right: 9, Bottom: 9); Style: $T.@DeskTileStyle;
+  ItemIcon #IItem { Anchor: (Full: 8); ItemId: "Teleporter"; HitTestVisible: false; }
+  Group #IOn { Anchor: (Full: 0); OutlineSize: 2; OutlineColor: #d8b66b; HitTestVisible: false; Visible: false; }
+}

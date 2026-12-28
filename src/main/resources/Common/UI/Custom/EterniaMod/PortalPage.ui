@@ -1,79 +1,173 @@
 $T = "Theme/Citadel.ui";
-@PanelTitle = LabelStyle(FontName: "Secondary", FontSize: 20, TextColor: #d8b66b, RenderBold: true, VerticalAlignment: Center);
-@FieldLabel = LabelStyle(FontSize: 14, TextColor: #b5c3b8, RenderBold: true, VerticalAlignment: Center);
-@Field = TextField { Anchor: (Height: 46); Padding: (Horizontal: 12); Background: $T.@InsetSurface; Style: (FontSize: 17, TextColor: #f0e8d5, RenderBold: true); PlaceholderStyle: (FontSize: 17, TextColor: #7f8f88); };
+$C = "../Common.ui";
+
+// Teleporters. PortalScreen fills every part of this page: the pads a player can travel to as pictures or on a map, their
+// own and saved ones, and the settings of a pad they own. The map's size follows PortalMapArea.
+
+@Field = TextField { Anchor: (Height: 46); Padding: (Horizontal: 12); Background: $T.@InsetSurface; Style: (FontSize: 16, TextColor: $T.@Text, RenderBold: true); PlaceholderStyle: (FontSize: 16, TextColor: $T.@Muted); };
+@View = Button { Anchor: (Width: 130, Height: 46, Right: 6); Style: $T.@DeskTileStyle; };
+@Bar = Group { FlexWeight: 1; LayoutMode: Top; };
 $T.@CodexScreen {
   $T.@CodexTopBar {
-    Group { Anchor: (Width: 200, Height: 104); LayoutMode: Middle;
-      Group { Anchor: (Width: 180, Height: 40, Left: 0); Background: "Theme/Surfaces/EterniaWordmark.png"; }
+    Group { Anchor: (Width: 68, Height: 68, Right: 16, Top: 18); Background: $T.@IconTilePrimarySurface; ItemIcon { Anchor: (Full: 6); ItemId: "Teleporter"; } }
+    Group { Anchor: (Width: 500); LayoutMode: Middle;
+      Label { Anchor: (Height: 38); Text: "Teleporters"; Style: (FontName: "Secondary", FontSize: 28, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); }
+      Group { Anchor: (Height: 24); LayoutMode: Left; Group { Anchor: (Width: 18, Height: 18, Right: 8, Top: 3); Background: "Icons/path.png"; } Label #Here { FlexWeight: 1; Anchor: (Height: 24); Text: ""; Style: (FontSize: 15, TextColor: $T.@Accent, VerticalAlignment: Center, RenderBold: true); } }
     }
-    Group { FlexWeight: 1; LayoutMode: Middle;
-      Label { Anchor: (Height: 40); Text: "Portals"; Style: (FontName: "Secondary", FontSize: 30, TextColor: #f0e8d5, RenderBold: true, HorizontalAlignment: Center, VerticalAlignment: Center); }
+    Button #Tab0 { Anchor: (Width: 224, Height: 104); Style: $T.@NavTabStyle;
+      Group #Tab0On { Anchor: (Full: 0); Background: "Theme/Surfaces/TabActive.png"; HitTestVisible: false; Visible: false; }
+      Group { Anchor: (Full: 0); LayoutMode: Center; HitTestVisible: false; Group { Anchor: (Width: 28, Height: 28, Right: 10); Background: "Icons/worlds.png"; } Label #Tab0Text { Text: "Travel"; Style: (FontSize: 18, TextColor: $T.@Muted, VerticalAlignment: Center, RenderBold: true); } }
+    }
+    Button #Tab1 { Anchor: (Width: 224, Height: 104); Style: $T.@NavTabStyle;
+      Group #Tab1On { Anchor: (Full: 0); Background: "Theme/Surfaces/TabActive.png"; HitTestVisible: false; Visible: false; }
+      Group { Anchor: (Full: 0); LayoutMode: Center; HitTestVisible: false; Group { Anchor: (Width: 28, Height: 28, Right: 10); Background: "Icons/StatsTravel.png"; } Label #Tab1Text { Text: "My teleporters"; Style: (FontSize: 18, TextColor: $T.@Muted, VerticalAlignment: Center, RenderBold: true); } }
+    }
+    Button #Tab2 { Anchor: (Width: 224, Height: 104); Style: $T.@NavTabStyle;
+      Group #Tab2On { Anchor: (Full: 0); Background: "Theme/Surfaces/TabActive.png"; HitTestVisible: false; Visible: false; }
+      Group { Anchor: (Full: 0); LayoutMode: Center; HitTestVisible: false; Group { Anchor: (Width: 28, Height: 28, Right: 10); Background: "Icons/ledger.png"; } Label #Tab2Text { Text: "This teleporter"; Style: (FontSize: 18, TextColor: $T.@Muted, VerticalAlignment: Center, RenderBold: true); } }
+    }
+    Group { FlexWeight: 1; }
+    Group { Anchor: (Width: 216); LayoutMode: Middle;
+      Label #Placed { Anchor: (Height: 24); Text: ""; Style: (FontSize: 15, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); }
+      Group #Pips { Anchor: (Height: 26); LayoutMode: Left; }
     }
     Group { Anchor: (Width: 54, Height: 104); Padding: (Top: 30, Right: 10); LayoutMode: Top; $T.@HomeButton #MenuHome { TooltipText: "Open your Journal"; } }
     $T.@CodexClose #Close {}
   }
-  $T.@CodexBody {
-    $T.@CodexPanel { Anchor: (Width: 320, Right: 24); Padding: (Full: 18);
-      Label { Anchor: (Height: 22, Bottom: 8); Text: "You are at"; Style: $T.@CodexKickerStyle; }
-      Group { LayoutMode: Left; Anchor: (Height: 76, Bottom: 14);
-        Group { Anchor: (Width: 72, Height: 72, Right: 14); Background: $T.@IconTilePrimarySurface;
-          ItemIcon #HereIcon { Anchor: (Width: 52, Height: 52, Top: 10, Left: 10); }
+  Group { FlexWeight: 1; Padding: (Horizontal: 40, Top: 28, Bottom: 24);
+
+    Group #TravelPane { Anchor: (Full: 0); LayoutMode: Left;
+      Group { Anchor: (Width: 1316, Right: 24); LayoutMode: Top;
+        Group { Anchor: (Height: 46, Bottom: 12); LayoutMode: Left;
+          @Field #Search { FlexWeight: 1; Anchor: (Height: 46, Right: 12); PlaceholderText: "Search by name or owner"; MaxLength: 40; }
+          Button #Sort { Anchor: (Width: 210, Height: 46, Right: 12); LayoutMode: Center; Style: $T.@DeskTileStyle; Label { Anchor: (Height: 46, Right: 8); Text: "Sort:"; Style: (FontSize: 15, TextColor: $T.@Muted, VerticalAlignment: Center); } Label #SortText { Anchor: (Height: 46); Text: ""; Style: (FontSize: 15, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); } }
+          Group #Views { Anchor: (Width: 260, Height: 46); LayoutMode: Left; }
         }
-        Group { FlexWeight: 1; LayoutMode: Middle;
-          Label #HereName { Anchor: (Height: 30); Style: (FontName: "Secondary", FontSize: 21, TextColor: #f0e8d5, RenderBold: true, VerticalAlignment: Center); }
-          Label #HereOwner { Anchor: (Height: 22); Style: (FontSize: 14, TextColor: #b5c3b8, VerticalAlignment: Center); }
-          Label #HereState { Anchor: (Height: 22); Style: (FontSize: 14, TextColor: #85c5b3, RenderBold: true, VerticalAlignment: Center); }
+        Group #Filters { Anchor: (Height: 50, Bottom: 6); LayoutMode: Left; }
+        Group { FlexWeight: 1;
+          Group #CardScroll { Anchor: (Full: 0); LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle;
+            Group #Cards { LayoutMode: LeftWrap; }
+            Group #MoreRow { Anchor: (Height: 50, Bottom: 10); LayoutMode: Center; Visible: false; $T.@SecondaryTextButton #ShowMore { Anchor: (Width: 260, Height: 46); Text: "Show more"; } }
+          }
+          Group #NoCards { Anchor: (Full: 0); LayoutMode: Middle; Visible: false;
+            Group { Anchor: (Height: 84, Bottom: 14); LayoutMode: Center; Group { Anchor: (Width: 84, Height: 84); Background: $T.@IconTileSurface; ItemIcon { Anchor: (Full: 8); ItemId: "Teleporter"; } } }
+            Label #NoCardsTitle { Anchor: (Height: 32); Text: ""; Style: (FontSize: 20, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true, HorizontalAlignment: Center); }
+            Label #NoCardsText { Anchor: (Height: 28); Text: ""; Style: (FontSize: 15, TextColor: $T.@Muted, VerticalAlignment: Center, HorizontalAlignment: Center); }
+          }
+          Group #MapStage { Anchor: (Left: 0, Top: 0, Width: 1312, Height: 752); Visible: false;
+            AssetImage #MapBlank { Anchor: (Full: 0); AssetPath: "EterniaMod/Teleporters/Unmapped.png"; HitTestVisible: false; }
+            AssetImage #MapImage { Anchor: (Full: 0); AssetPath: ""; HitTestVisible: false; Visible: false; }
+            Group #MapNote { Anchor: (Top: 14, Width: 560, Height: 44); Background: #101e22(0.9); HitTestVisible: false; Visible: false; Label { Anchor: (Full: 0); Text: "The map fills in as players explore. New land shows up later."; Style: (FontSize: 15, TextColor: $T.@Text, VerticalAlignment: Center, HorizontalAlignment: Center); } }
+            Group #Pins { Anchor: (Full: 0); }
+            Group #You { Anchor: (Left: 0, Top: 0, Width: 26, Height: 26); Background: "Teleporters/You.png"; HitTestVisible: false; Visible: false; }
+            Group { Anchor: (Left: 14, Bottom: 14, Width: 408, Height: 40); Background: #101e22(0.9); Padding: (Horizontal: 14); LayoutMode: Left; HitTestVisible: false; Group { Anchor: (Width: 14, Height: 14, Right: 8, Top: 13); Background: #d8b66b; } Label { Anchor: (Height: 40, Right: 16); Text: "Found"; Style: (FontSize: 14, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); } Group { Anchor: (Width: 14, Height: 14, Right: 8, Top: 13); Background: #8fb8e8; } Label { Anchor: (Height: 40, Right: 16); Text: "Friends"; Style: (FontSize: 14, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); } Group { Anchor: (Width: 14, Height: 14, Right: 8, Top: 13); Background: #a9d18e; } Label { Anchor: (Height: 40, Right: 16); Text: "Guild"; Style: (FontSize: 14, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); } Group { Anchor: (Width: 14, Height: 14, Right: 8, Top: 13); Background: #e69085; } Label { Anchor: (Height: 40, Right: 16); Text: "Yours"; Style: (FontSize: 14, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); } }
+            Group { Anchor: (Full: 0); OutlineSize: 2; OutlineColor: #3d5c5c; HitTestVisible: false; }
+          }
         }
       }
-      Group #Tabs { LayoutMode: Top; }
-      Group { FlexWeight: 1; }
-      Group { LayoutMode: Top; Background: $T.@InsetSurface; Padding: (Full: 14);
-        Label { Anchor: (Height: 24); Text: "Your own portal list"; Style: (FontSize: 15, TextColor: #f0e8d5, RenderBold: true, VerticalAlignment: Center); }
-        Label { Anchor: (Height: 88); Text: "Step onto someone's portal once to add it here. Only portals on your list show on your map."; Style: (...$T.@MutedStyle, FontSize: 13, Wrap: true); }
+      $T.@CodexPanel { FlexWeight: 1; Padding: (Full: 18);
+        Group #NoDetail { FlexWeight: 1; LayoutMode: Middle; Label { Anchor: (Height: 60); Text: "Pick a teleporter to see more about it."; Style: (FontSize: 16, TextColor: $T.@Muted, VerticalAlignment: Center, HorizontalAlignment: Center, Wrap: true); } }
+        Group #Detail { FlexWeight: 1; LayoutMode: Top; Visible: false;
+          Group { Anchor: (Height: 278, Bottom: 14);
+            AssetImage #DLand { Anchor: (Full: 0); AssetPath: "EterniaMod/Teleporters/plainsBig.png"; HitTestVisible: false; }
+            Group { Anchor: (Full: 0); Background: #101e22(0.18); }
+            Group { Anchor: (Width: 120, Height: 120); Background: $T.@IconTilePrimarySurface; ItemIcon #DItem { Anchor: (Full: 12); ItemId: "Teleporter"; } }
+            Group { Anchor: (Full: 0); OutlineSize: 1; OutlineColor: #3d5c5c; }
+          }
+          Label #DName { Anchor: (Height: 38); Text: ""; Style: (FontName: "Secondary", FontSize: 27, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); }
+          Group { Anchor: (Height: 26, Bottom: 10); LayoutMode: Left; Label #DOwner { Anchor: (Height: 26, Right: 14); Text: ""; Style: (FontSize: 16, TextColor: $T.@Accent, VerticalAlignment: Center, RenderBold: true); } Group #DKindIcon { Anchor: (Width: 20, Height: 20, Right: 6, Top: 3); } Label #DKind { FlexWeight: 1; Anchor: (Height: 26); Text: ""; Style: (FontSize: 16, TextColor: $T.@Muted, VerticalAlignment: Center); } Label #DLink { Anchor: (Height: 26); Text: ""; Style: (FontSize: 15, TextColor: $T.@Primary, VerticalAlignment: Center, RenderBold: true); } }
+          Label #DNote { Anchor: (Height: 52, Bottom: 12); Text: ""; Style: (FontSize: 16, TextColor: $T.@Text, VerticalAlignment: Start, Wrap: true); }
+          Group { Anchor: (Height: 98, Bottom: 14); Background: $T.@JournalInsetSurface; Padding: (Full: 11); LayoutMode: Left; Group { FlexWeight: 1; LayoutMode: Top; Group { Anchor: (Height: 26); LayoutMode: Center; Group { Anchor: (Width: 22, Height: 22); Background: "Icons/StatsTravel.png"; } } Label #DAway { Anchor: (Height: 28); Text: ""; Style: (FontSize: 18, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true, HorizontalAlignment: Center); } Label { Anchor: (Height: 20); Text: "away"; Style: (FontSize: 13, TextColor: $T.@Muted, VerticalAlignment: Center, HorizontalAlignment: Center); } } Group { FlexWeight: 1; LayoutMode: Top; Group { Anchor: (Height: 26); LayoutMode: Center; Group { Anchor: (Width: 22, Height: 22); Background: "Icons/members.png"; } } Label #DVisits { Anchor: (Height: 28); Text: ""; Style: (FontSize: 18, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true, HorizontalAlignment: Center); } Label { Anchor: (Height: 20); Text: "visits this week"; Style: (FontSize: 13, TextColor: $T.@Muted, VerticalAlignment: Center, HorizontalAlignment: Center); } } Group { FlexWeight: 1; LayoutMode: Top; Group { Anchor: (Height: 26); LayoutMode: Center; Group { Anchor: (Width: 22, Height: 22); Background: "Icons/season.png"; } } Label #DPlaced { Anchor: (Height: 28); Text: ""; Style: (FontSize: 18, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true, HorizontalAlignment: Center); } Label { Anchor: (Height: 20); Text: "placed"; Style: (FontSize: 13, TextColor: $T.@Muted, VerticalAlignment: Center, HorizontalAlignment: Center); } } }
+          Label #DThere { Anchor: (Height: 38); Text: ""; Style: (FontSize: 15, TextColor: $T.@Muted, VerticalAlignment: Center); }
+          Group { FlexWeight: 1; }
+          $T.@TextButton #DGo { Anchor: (Height: 58, Bottom: 10); Text: "Travel"; }
+          Group { Anchor: (Height: 44); LayoutMode: Left;
+            $T.@SecondaryTextButton #DSave { FlexWeight: 1; Anchor: (Height: 44, Right: 8); Text: "Save"; }
+            $T.@SecondaryTextButton #DMap { FlexWeight: 1; Anchor: (Height: 44, Right: 8); Text: "Show on map"; }
+            $T.@SecondaryTextButton #DForget { Anchor: (Width: 92, Height: 44, Right: 8); Text: "Forget"; }
+            $T.@SecondaryTextButton #DReport { Anchor: (Width: 92, Height: 44); Text: "Report"; }
+          }
+        }
       }
     }
-    Group { FlexWeight: 1; LayoutMode: Top;
 
-      Group #TravelPane { FlexWeight: 1; LayoutMode: Top;
-        $T.@CodexPanel { FlexWeight: 1; Padding: (Full: 18);
-          Group { LayoutMode: Left; Anchor: (Height: 36, Bottom: 6);
-            Label #TravelTitle { FlexWeight: 1; Style: @PanelTitle; }
-          }
-          Group #Portals { FlexWeight: 1; LayoutMode: Top; }
-          Group { LayoutMode: Left; Anchor: (Height: 44, Top: 6);
-            Label #ListStatus { FlexWeight: 1; Anchor: (Height: 44, Left: 8); Style: (...$T.@MutedStyle, FontSize: 14, VerticalAlignment: Center, Wrap: true); }
-            $T.@SecondaryTextButton #ListPrev { Anchor: (Width: 120, Height: 40, Right: 8); }
-            $T.@SecondaryTextButton #ListNext { Anchor: (Width: 120, Height: 40); }
-          }
-        }
+    Group #MinePane { Anchor: (Full: 0); LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle; Visible: false;
+      Group { Anchor: (Height: 28, Bottom: 12); LayoutMode: Left; Label #MineTitle { FlexWeight: 1; Text: ""; Style: $T.@CodexKickerStyle; } Label #MineCount { Anchor: (Height: 28, Right: 16); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); } }
+      Group #Mine { LayoutMode: LeftWrap; }
+      Group { Anchor: (Height: 28, Top: 8, Bottom: 12); LayoutMode: Left; Label { FlexWeight: 1; Text: "Saved"; Style: $T.@CodexKickerStyle; } Label #SavedCount { Anchor: (Height: 28, Right: 16); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); } }
+      Group #Saved { LayoutMode: LeftWrap; }
+      Group #Elsewhere { Anchor: (Height: 76, Right: 16); Background: $T.@JournalInsetSurface; Padding: (Horizontal: 18); LayoutMode: Left; Visible: false;
+        Group { Anchor: (Width: 48, Height: 48, Right: 14, Top: 14); Background: $T.@IconTileSurface; ItemIcon { Anchor: (Full: 5); ItemId: "Teleporter"; } }
+        Label #ElsewhereText { FlexWeight: 1; Anchor: (Height: 76); Text: ""; Style: (FontSize: 16, TextColor: $T.@Text, VerticalAlignment: Center, Wrap: true); }
       }
+    }
 
-      Group #SettingsPane { FlexWeight: 1; LayoutMode: Left;
-        $T.@CodexPanel { FlexWeight: 1; Anchor: (Right: 24); Padding: (Full: 22);
-          Label { Anchor: (Height: 32, Bottom: 10); Text: "This portal"; Style: @PanelTitle; }
-          Label { Anchor: (Height: 24); Text: "Name"; Style: @FieldLabel; }
-          Group { LayoutMode: Left; Anchor: (Height: 46, Top: 4, Bottom: 18);
-            @Field #NameField { FlexWeight: 1; Anchor: (Height: 46, Right: 8); PlaceholderText: "Give it a name"; MaxLength: 24; }
-            $T.@TextButton #NameSave { Anchor: (Width: 150, Height: 46); }
-          }
-          Label { Anchor: (Height: 24); Text: "Who can use it"; Style: @FieldLabel; }
-          Group #Privacy { LayoutMode: Left; Anchor: (Height: 44, Top: 4, Bottom: 10); }
-          Label #PrivacyNote { Anchor: (Height: 60); Style: (...$T.@MutedStyle, FontSize: 13, Wrap: true, VerticalAlignment: Center); }
-          Group { FlexWeight: 1; }
-          Label #SetStatus { Anchor: (Height: 40, Bottom: 6); Style: (...$T.@DefaultLabelStyle, FontSize: 14, HorizontalAlignment: Center, VerticalAlignment: Center, Wrap: true); }
-        }
-        $T.@CodexPanel #AllowPanel { Anchor: (Width: 560); Padding: (Full: 22);
-          Label { Anchor: (Height: 32, Bottom: 4); Text: "Players you allow"; Style: @PanelTitle; }
-          Label { Anchor: (Height: 40, Bottom: 8); Text: "While the portal is private, only you and these players can use it."; Style: (...$T.@MutedStyle, FontSize: 13, Wrap: true, VerticalAlignment: Center); }
-          Group { LayoutMode: Left; Anchor: (Height: 46, Bottom: 12);
-            @Field #AllowName { FlexWeight: 1; Anchor: (Height: 46, Right: 8); PlaceholderText: "Type a player's name"; MaxLength: 32; }
-            $T.@TextButton #AllowAdd { Anchor: (Width: 130, Height: 46); }
-          }
-          Group #Allowed { FlexWeight: 1; LayoutMode: Top; }
-          Label #AllowStatus { Anchor: (Height: 30); Style: (...$T.@MutedStyle, FontSize: 13, VerticalAlignment: Center); }
-        }
+    Group #HerePane { Anchor: (Full: 0); LayoutMode: Left; Visible: false;
+      $T.@CodexPanel { Anchor: (Width: 552, Right: 20); Padding: (Full: 22);
+        Label { Anchor: (Height: 34, Bottom: 8); Text: "How it looks"; Style: (FontName: "Secondary", FontSize: 22, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); }
+        Group { Anchor: (Height: 26, Bottom: 6); LayoutMode: Left; Label { FlexWeight: 1; Anchor: (Height: 26); Text: "Name"; Style: (FontSize: 15, TextColor: $T.@Primary, VerticalAlignment: Center, RenderBold: true); } Label #NameCount { Anchor: (Height: 26); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); } }
+        @Field #NameField { Anchor: (Height: 46, Bottom: 14); MaxLength: 24; }
+        Group { Anchor: (Height: 26, Bottom: 6); LayoutMode: Left; Label { FlexWeight: 1; Anchor: (Height: 26); Text: "A short note"; Style: (FontSize: 15, TextColor: $T.@Primary, VerticalAlignment: Center, RenderBold: true); } Label #NoteCount { Anchor: (Height: 26); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); } }
+        @Field #NoteField { Anchor: (Height: 46, Bottom: 14); PlaceholderText: "Tell players what is here"; MaxLength: 80; }
+        Group { Anchor: (Height: 26, Bottom: 6); LayoutMode: Left; Label { FlexWeight: 1; Anchor: (Height: 26); Text: "What is it?"; Style: (FontSize: 15, TextColor: $T.@Primary, VerticalAlignment: Center, RenderBold: true); }  }
+        Group #Kinds { Anchor: (Height: 108, Bottom: 8); LayoutMode: LeftWrap; }
+        Group { Anchor: (Height: 34, Bottom: 6); LayoutMode: Left; Label { FlexWeight: 1; Anchor: (Height: 34); Text: "Picture"; Style: (FontSize: 15, TextColor: $T.@Primary, VerticalAlignment: Center, RenderBold: true); } $T.@SecondaryTextButton #UseHand { Anchor: (Width: 224, Height: 34); Text: "Use the item in my hand"; } }
+        Group #Items { Anchor: (Height: 219); LayoutMode: LeftWrap; }
+        Group { FlexWeight: 1; }
+        $T.@TextButton #SaveLooks { Anchor: (Height: 50); Text: "Save changes"; }
       }
+      $T.@CodexPanel { FlexWeight: 1; Anchor: (Right: 20); Padding: (Full: 22);
+        Label { Anchor: (Height: 34, Bottom: 8); Text: "Who can use it"; Style: (FontName: "Secondary", FontSize: 22, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); }
+        Button #Who0 { Anchor: (Height: 88, Bottom: 10); Style: $T.@DeskTileStyle;
+          Group #Who0On { Anchor: (Full: 0); Background: PatchStyle(TexturePath: "Theme/Surfaces/SideItemSelected.png", Border: 12); HitTestVisible: false; Visible: false; }
+          Group { Anchor: (Full: 0); Padding: (Full: 14); LayoutMode: Left; HitTestVisible: false;
+            Group { Anchor: (Width: 56, Height: 56, Right: 16, Top: 2); Background: $T.@IconTileSurface; Group { Anchor: (Full: 6); Background: "Icons/path.png"; } }
+            Group { FlexWeight: 1; LayoutMode: Top; Label #Who0Name { Anchor: (Height: 28); Text: "Anyone who finds it"; Style: (FontSize: 18, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); } Label { Anchor: (Height: 26); Text: "Players step onto it once to add it. Friends and guild see it right away."; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); } }
+            Label #Who0Chosen { Anchor: (Height: 60); Text: "Chosen"; Style: (FontSize: 15, TextColor: $T.@Primary, VerticalAlignment: Center, RenderBold: true); }
+          }
+        }
+        Button #Who1 { Anchor: (Height: 88, Bottom: 10); Style: $T.@DeskTileStyle;
+          Group #Who1On { Anchor: (Full: 0); Background: PatchStyle(TexturePath: "Theme/Surfaces/SideItemSelected.png", Border: 12); HitTestVisible: false; Visible: false; }
+          Group { Anchor: (Full: 0); Padding: (Full: 14); LayoutMode: Left; HitTestVisible: false;
+            Group { Anchor: (Width: 56, Height: 56, Right: 16, Top: 2); Background: $T.@IconTileSurface; Group { Anchor: (Full: 6); Background: "Icons/party.png"; } }
+            Group { FlexWeight: 1; LayoutMode: Top; Label #Who1Name { Anchor: (Height: 28); Text: "Friends and guild"; Style: (FontSize: 18, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); } Label { Anchor: (Height: 26); Text: "Only your friends and guild members can use it."; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); } }
+            Label #Who1Chosen { Anchor: (Height: 60); Text: "Chosen"; Style: (FontSize: 15, TextColor: $T.@Primary, VerticalAlignment: Center, RenderBold: true); }
+          }
+        }
+        Button #Who2 { Anchor: (Height: 88, Bottom: 10); Style: $T.@DeskTileStyle;
+          Group #Who2On { Anchor: (Full: 0); Background: PatchStyle(TexturePath: "Theme/Surfaces/SideItemSelected.png", Border: 12); HitTestVisible: false; Visible: false; }
+          Group { Anchor: (Full: 0); Padding: (Full: 14); LayoutMode: Left; HitTestVisible: false;
+            Group { Anchor: (Width: 56, Height: 56, Right: 16, Top: 2); Background: $T.@IconTileSurface; Group { Anchor: (Full: 6); Background: "Icons/lock.png"; } }
+            Group { FlexWeight: 1; LayoutMode: Top; Label #Who2Name { Anchor: (Height: 28); Text: "Only people I choose"; Style: (FontSize: 18, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); } Label { Anchor: (Height: 26); Text: "Only you and the players below."; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); } }
+            Label #Who2Chosen { Anchor: (Height: 60); Text: "Chosen"; Style: (FontSize: 15, TextColor: $T.@Primary, VerticalAlignment: Center, RenderBold: true); }
+          }
+        }
+        Group { Anchor: (Height: 26, Bottom: 6); LayoutMode: Left; Label { FlexWeight: 1; Anchor: (Height: 26); Text: "People you always allow"; Style: (FontSize: 15, TextColor: $T.@Primary, VerticalAlignment: Center, RenderBold: true); } Label #AllowCount { Anchor: (Height: 26); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); } }
+        Group { Anchor: (Height: 46, Bottom: 10); LayoutMode: Left; @Field #AllowName { FlexWeight: 1; Anchor: (Height: 46, Right: 8); PlaceholderText: "Type a player's name"; MaxLength: 32; } $T.@TextButton #AllowAdd { Anchor: (Width: 110, Height: 46); Text: "Allow"; } }
+        Group #Allowed { FlexWeight: 1; LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle; }
+      }
+      $T.@CodexPanel { Anchor: (Width: 452); Padding: (Full: 22);
+        Label { Anchor: (Height: 24, Bottom: 10); Text: "How others see it"; Style: $T.@CodexKickerStyle; }
+        Group { Anchor: (Height: 250, Bottom: 18); LayoutMode: Center; Group #Preview { Anchor: (Width: 313, Height: 238); } }
+        Group { Anchor: (Height: 24, Bottom: 10); LayoutMode: Left; Label { FlexWeight: 1; Text: "Visitors this week"; Style: $T.@CodexKickerStyle; } Label #WeekTotal { Anchor: (Height: 24); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); } }
+        Group { Anchor: (Height: 160, Bottom: 18); Background: $T.@JournalInsetSurface; Padding: (Full: 14); LayoutMode: Left;
+          @Bar { Group #BarGap0 { Anchor: (Height: 82); } Label #BarCount0 { Anchor: (Height: 20); Text: ""; Style: (FontSize: 13, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true, HorizontalAlignment: Center); } Group #Bar0 { Anchor: (Height: 1, Left: 10, Right: 10); Background: #85c5b3; } Label #BarDay0 { Anchor: (Height: 22); Text: ""; Style: (FontSize: 13, TextColor: $T.@Muted, VerticalAlignment: Center, HorizontalAlignment: Center); } }
+          @Bar { Group #BarGap1 { Anchor: (Height: 82); } Label #BarCount1 { Anchor: (Height: 20); Text: ""; Style: (FontSize: 13, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true, HorizontalAlignment: Center); } Group #Bar1 { Anchor: (Height: 1, Left: 10, Right: 10); Background: #85c5b3; } Label #BarDay1 { Anchor: (Height: 22); Text: ""; Style: (FontSize: 13, TextColor: $T.@Muted, VerticalAlignment: Center, HorizontalAlignment: Center); } }
+          @Bar { Group #BarGap2 { Anchor: (Height: 82); } Label #BarCount2 { Anchor: (Height: 20); Text: ""; Style: (FontSize: 13, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true, HorizontalAlignment: Center); } Group #Bar2 { Anchor: (Height: 1, Left: 10, Right: 10); Background: #85c5b3; } Label #BarDay2 { Anchor: (Height: 22); Text: ""; Style: (FontSize: 13, TextColor: $T.@Muted, VerticalAlignment: Center, HorizontalAlignment: Center); } }
+          @Bar { Group #BarGap3 { Anchor: (Height: 82); } Label #BarCount3 { Anchor: (Height: 20); Text: ""; Style: (FontSize: 13, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true, HorizontalAlignment: Center); } Group #Bar3 { Anchor: (Height: 1, Left: 10, Right: 10); Background: #85c5b3; } Label #BarDay3 { Anchor: (Height: 22); Text: ""; Style: (FontSize: 13, TextColor: $T.@Muted, VerticalAlignment: Center, HorizontalAlignment: Center); } }
+          @Bar { Group #BarGap4 { Anchor: (Height: 82); } Label #BarCount4 { Anchor: (Height: 20); Text: ""; Style: (FontSize: 13, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true, HorizontalAlignment: Center); } Group #Bar4 { Anchor: (Height: 1, Left: 10, Right: 10); Background: #85c5b3; } Label #BarDay4 { Anchor: (Height: 22); Text: ""; Style: (FontSize: 13, TextColor: $T.@Muted, VerticalAlignment: Center, HorizontalAlignment: Center); } }
+          @Bar { Group #BarGap5 { Anchor: (Height: 82); } Label #BarCount5 { Anchor: (Height: 20); Text: ""; Style: (FontSize: 13, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true, HorizontalAlignment: Center); } Group #Bar5 { Anchor: (Height: 1, Left: 10, Right: 10); Background: #85c5b3; } Label #BarDay5 { Anchor: (Height: 22); Text: ""; Style: (FontSize: 13, TextColor: $T.@Muted, VerticalAlignment: Center, HorizontalAlignment: Center); } }
+          @Bar { Group #BarGap6 { Anchor: (Height: 82); } Label #BarCount6 { Anchor: (Height: 20); Text: ""; Style: (FontSize: 13, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true, HorizontalAlignment: Center); } Group #Bar6 { Anchor: (Height: 1, Left: 10, Right: 10); Background: #85c5b3; } Label #BarDay6 { Anchor: (Height: 22); Text: ""; Style: (FontSize: 13, TextColor: $T.@Muted, VerticalAlignment: Center, HorizontalAlignment: Center); } }
+        }
+        Label { Anchor: (Height: 24, Bottom: 10); Text: "Last visitors"; Style: $T.@CodexKickerStyle; }
+        Label #NoVisitors { Anchor: (Height: 30); Text: "Nobody yet."; Style: (FontSize: 15, TextColor: $T.@Muted, VerticalAlignment: Center); }
+        Group #Visitors { FlexWeight: 1; LayoutMode: Top; }
+      }
+    }
+
+    Group #Notice { Anchor: (Bottom: 6, Width: 760, Height: 52); Background: #101e22; HitTestVisible: false; Visible: false;
+      Group { Anchor: (Full: 0); OutlineSize: 1; OutlineColor: #d8b66b; }
+      Label #NoticeText { Anchor: (Full: 0); Text: ""; Style: (FontSize: 16, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true, HorizontalAlignment: Center); }
     }
   }
   $T.@CodexFooter { $T.@KeyHint { @Key = "Esc"; @Hint = "Close"; } }

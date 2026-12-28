@@ -1,0 +1,9 @@
+$T = "Theme/Citadel.ui";
+
+Group #PortalSlot { Anchor: (Width: 456, Height: 332);
+  Group { Anchor: (Left: 0, Top: 0, Width: 442, Height: 318); Background: $T.@JournalInsetSurface; LayoutMode: Middle; Padding: (Horizontal: 40);
+    Group { Anchor: (Height: 76, Bottom: 10); LayoutMode: Center; Group #STile { Anchor: (Width: 76, Height: 76); Background: $T.@IconTileSurface; ItemIcon #SItem { Anchor: (Full: 7); ItemId: "Teleporter"; } Group #SIcon { Anchor: (Width: 46, Height: 46); } } }
+    Label #STitle { Anchor: (Height: 30); Text: ""; Style: (FontSize: 18, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true, HorizontalAlignment: Center); }
+    Label #SText { Anchor: (Height: 46); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center, HorizontalAlignment: Center, Wrap: true); }
+  }
+}

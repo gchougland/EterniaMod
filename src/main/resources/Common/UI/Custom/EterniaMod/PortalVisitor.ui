@@ -1,0 +1,7 @@
+$T = "Theme/Citadel.ui";
+
+Group #PortalVisitor { Anchor: (Height: 48); LayoutMode: Left;
+  Group { Anchor: (Width: 34, Height: 34, Right: 12, Top: 5); Background: #85c5b3; Label #VLetter { Anchor: (Height: 34); Text: ""; Style: (FontSize: 16, TextColor: #142528, VerticalAlignment: Center, RenderBold: true, HorizontalAlignment: Center); } }
+  Label #VName { FlexWeight: 1; Anchor: (Height: 44); Text: ""; Style: (FontSize: 16, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true); }
+  Label #VWhen { Anchor: (Height: 44); Text: ""; Style: (FontSize: 14, TextColor: $T.@Muted, VerticalAlignment: Center); }
+}

@@ -33,8 +33,16 @@ public final class ClaimMapAssets {
 
     /** Registers and sends the picture to this player only. Call on the player's world thread. */
     public static void push(String packId, PlayerRef player, String assetPath, byte[] png) {
+        CommonAssetRegistry.addCommonAsset(packId, new BytesAsset(assetPath, png));
+        send(player, assetPath, png);
+    }
+
+    /**
+     * Sends a picture to this player without adding it to the server's asset list. Anyone who joins is handed that list
+     * and disconnected if they ask for a picture replaced meanwhile, so pictures that change are kept off it.
+     */
+    public static void send(PlayerRef player, String assetPath, byte[] png) {
         CommonAsset asset = new BytesAsset(assetPath, png);
-        CommonAssetRegistry.addCommonAsset(packId, asset);
         PacketHandler handler = player.getPacketHandler();
         byte[][] parts = ArrayUtil.split(png, CommonAssetModule.MAX_FRAME);
         ToClientPacket[] packets = new ToClientPacket[2 + parts.length];

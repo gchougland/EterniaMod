@@ -22,6 +22,11 @@ import javax.annotation.Nonnull;
 public final class PortalPlacement {
     private PortalPlacement() {}
 
+    /** Pads allowed per world at memories level 0 and up, matching Teleporter_Place.json. Levels past the end get the last. */
+    private static final int[] LIMITS = {2, 2, 3, 4, 6, 8};
+
+    static int limit(int level) { return LIMITS[Math.max(0, Math.min(LIMITS.length - 1, level))]; }
+
     /** Pads belong in adventure worlds only: not the Hub, housing worlds, or copies such as temples and dungeons. */
     static boolean allowedIn(World world) {
         var plugin = PortalBootstrap.plugin();

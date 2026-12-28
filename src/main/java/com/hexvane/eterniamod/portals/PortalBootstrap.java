@@ -52,14 +52,17 @@ public final class PortalBootstrap {
     private static volatile EterniaModPlugin plugin;
     private static volatile PortalIndex index;
     private static volatile PortalArrivals arrivals;
+    /** Null when the map is turned off. */
+    private static volatile PortalMaps maps;
     private static volatile PacketFilter inbound;
     private static final Map<UUID, Long> notices = new ConcurrentHashMap<>();
 
     private PortalBootstrap() {}
 
-    public static void register(EterniaModPlugin owner) {
+    public static void register(EterniaModPlugin owner, boolean mapOn) {
         plugin = owner;
         index = new PortalIndex(owner.getServices());
+        maps = mapOn ? new PortalMaps(owner) : null;
         arrivals = new PortalArrivals(System::currentTimeMillis);
         EterniaPortalBlock.register(owner.getChunkStoreRegistry());
         owner.getChunkStoreRegistry().registerSystem(new Placed());
@@ -74,12 +77,16 @@ public final class PortalBootstrap {
         owner.getEventRegistry().registerGlobal(StartWorldEvent.class, e -> PersonalMapMarkers.install(e.getWorld(), index));
         owner.getEventRegistry().registerGlobal(PlayerDisconnectEvent.class, e -> {
             UUID id = e.getPlayerRef().getUuid(); index.forget(id); arrivals.forget(id); notices.remove(id); PersonalMapMarkers.forget(id);
+            var pictures = maps; if (pictures != null) pictures.forget(id);
         });
         owner.getEventRegistry().registerGlobal(PlayerReadyEvent.class, e -> {
             var ref = e.getPlayerRef();
             if (ref == null || !ref.isValid()) return;
             var id = ref.getStore().getComponent(ref, PlayerRef.getComponentType());
-            if (id != null) PersonalMapMarkers.remember(e.getPlayer(), id.getUuid());
+            if (id == null) return;
+            PersonalMapMarkers.remember(e.getPlayer(), id.getUuid());
+            // While the world is still loading in, so opening the teleporter screen later has nothing left to fetch.
+            var pictures = maps; if (pictures != null) pictures.entered(ref.getStore().getExternalData().getWorld(), id);
         });
         inbound = PacketAdapters.registerInbound((PlayerPacketFilter) PersonalMapMarkers::personalOnly);
     }
@@ -87,12 +94,15 @@ public final class PortalBootstrap {
     /** After every plugin's setup: worlds already running get the personal map, and pad owners are loaded. */
     public static void start() {
         index.loadOwners();
+        if (maps != null) maps.start();
         for (World world : Universe.get().getWorlds().values()) world.execute(() -> PersonalMapMarkers.install(world, index));
     }
 
     public static void close() {
         var filter = inbound; inbound = null;
         if (filter != null) PacketAdapters.deregisterInbound(filter);
+        var pictures = maps; maps = null;
+        if (pictures != null) pictures.close();
     }
 
     static PortalIndex index() { return index; }
@@ -100,6 +110,8 @@ public final class PortalBootstrap {
     public static void removed(java.util.Collection<String> ids) { var current = index; if (current != null) ids.forEach(current::removed); }
     static PortalArrivals arrivals() { return arrivals; }
     static EterniaModPlugin plugin() { return plugin; }
+    /** The teleporter map of a world as this player has it. Null when the map is turned off. World thread. */
+    static PortalScreen.MapView map(World world, UUID player) { var pictures = maps; return pictures == null ? null : pictures.view(world, player); }
 
     public static boolean isPortalBlock(String blockId) {
         return blockId != null && (blockId.equals(BLOCK) || blockId.startsWith("*" + BLOCK + "_State_"));
@@ -145,6 +157,8 @@ public final class PortalBootstrap {
         String worldName = world.getName();
         UUID actor = player.getUuid(), placer = placedBy;
         String id = PortalService.id(worldName, pad.x, pad.y, pad.z);
+        String land = PortalLand.at(world, pad);
+        boolean staff = staff(actor);
         SocialUiBootstrap.supply(services, () -> {
             var portal = services.portals().find(id).orElse(null);
             if (portal == null) {
@@ -154,21 +168,25 @@ public final class PortalBootstrap {
             }
             var visit = services.portals().visit(actor, id);
             if (visit == PortalService.Visit.ADDED) index.changed();
-            return new Object[] {portal, visit};
+            if (portal.land().isEmpty()) portal = services.portals().noticeLand(id, land);
+            return new Opened(portal, visit, visit == PortalService.Visit.PRIVATE ? null : PortalPage.load(services, actor, staff, id, id));
         }).whenComplete((result, error) -> world.execute(() -> {
             if (!ref.isValid()) return;
-            if (error != null) { player.sendMessage(Message.raw("This portal is not working right now. Try again in a moment.")); return; }
-            var portal = (PortalService.Portal) result[0]; var visit = (PortalService.Visit) result[1];
-            if (visit == PortalService.Visit.PRIVATE) {
-                notice(player, "This portal is private. Ask " + (portal.ownerName().isBlank() ? "its owner" : portal.ownerName()) + " to let you use it.");
+            if (error != null) { player.sendMessage(Message.raw("This teleporter is not working right now. Try again in a moment.")); return; }
+            var portal = result.portal();
+            if (result.visit() == PortalService.Visit.PRIVATE) {
+                notice(player, "This teleporter is private. Ask " + (portal.ownerName().isBlank() ? "its owner" : portal.ownerName()) + " to let you use it.");
                 return;
             }
+            if (result.loaded() == null) return;
             var store = ref.getStore();
             var component = store.getComponent(ref, Player.getComponentType());
             if (component == null) return;
-            component.getPageManager().openCustomPage(ref, store, new PortalPage(player, portal, visit, staff(actor)));
+            component.getPageManager().openCustomPage(ref, store, new PortalPage(player, result.loaded(), result.visit(), staff));
         }));
     }
+
+    private record Opened(PortalService.Portal portal, PortalService.Visit visit, PortalPage.Loaded loaded) {}
 
     /**
      * A pad placed before portals carries vanilla's Teleporter component and no {@link EterniaPortalBlock}. Swap them so
@@ -217,12 +235,25 @@ public final class PortalBootstrap {
             }).whenComplete((portal, error) -> {
                 if (error != null) { plugin.getLogger().atWarning().withCause(error).log("Could not record a new portal"); return; }
                 index.put(portal);
+                noticeLand(portal);
                 var online = Universe.get().getPlayer(owner);
-                if (online != null) online.sendMessage(Message.raw(portal.name() + " is ready. Walk onto it to travel or to change its settings."));
+                if (online != null) online.sendMessage(Message.raw(portal.name() + " is ready. Walk onto it to travel, or to name it and choose who can use it."));
             });
         }
         @Override public void onComponentSet(Ref<ChunkStore> ref, PlacedByInteractionComponent old, PlacedByInteractionComponent now, Store<ChunkStore> store, CommandBuffer<ChunkStore> commands) {}
         @Override public void onComponentRemoved(Ref<ChunkStore> ref, PlacedByInteractionComponent component, Store<ChunkStore> store, CommandBuffer<ChunkStore> commands) {}
+    }
+
+    /** Remembers what a new pad's surroundings look like, for its picture. */
+    private static void noticeLand(PortalService.Portal portal) {
+        var world = Universe.get().getWorld(portal.world());
+        if (world == null) return;
+        world.execute(() -> {
+            String land = PortalLand.at(world, new Vector3i(portal.x(), portal.y(), portal.z()));
+            var services = plugin.getServices();
+            // Opening the pad tries again, so a failure here costs nothing.
+            if (!land.isEmpty()) SocialUiBootstrap.supply(services, () -> services.portals().noticeLand(portal.id(), land));
+        });
     }
 
     /** A pad is gone (broken, replaced, blown up). Unloading a chunk does not count. */
@@ -256,7 +287,7 @@ public final class PortalBootstrap {
         if (owner.get().equals(player.getUuid())) return false;
         var component = chunk.getComponent(i, Player.getComponentType());
         if (component != null && component.getGameMode() == GameMode.Creative && staff(player.getUuid())) return false;
-        notice(player, "This portal belongs to someone else. Only its owner can break it.");
+        notice(player, "This teleporter belongs to someone else. Only its owner can break it.");
         return true;
     }
 

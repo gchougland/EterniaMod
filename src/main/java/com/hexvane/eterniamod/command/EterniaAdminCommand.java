@@ -31,6 +31,7 @@ public final class EterniaAdminCommand extends AbstractCommandCollection {
         addSubCommand(new PlaytestCommand());
         addSubCommand(new PackPlotsCommand());
         addSubCommand(new ClaimsCommand());
+        addSubCommand(new TeleporterReportsCommand());
         addSubCommand(new FreeMovesCommand());
         addSubCommand(new ResetPlayerCommand());
         addSubCommand(new com.hexvane.eterniamod.perf.PerfCommand());

@@ -13,7 +13,8 @@ public final class ServerSettings {
         "ETERNIA_MODE", "ETERNIA_DATABASE_URL", "ETERNIA_DATABASE_USER", "ETERNIA_DATABASE_PASSWORD",
         "ETERNIA_WEBSITE_URL", "ETERNIA_DISCORD_URL", "ETERNIA_BRIDGE_ADDRESS", "ETERNIA_BRIDGE_PORT", "ETERNIA_BRIDGE_TOKEN",
         "ETERNIA_TEBEX_WEBHOOK_SECRET", "ETERNIA_ALPHA", "ETERNIA_STARTING_CROWNS", "ETERNIA_STARTING_COINS",
-        "ETERNIA_BETA_CREATORS", "ETERNIA_BETA_CREATOR_ALLOWANCE", "ETERNIA_BETA_CREATOR_BONUS");
+        "ETERNIA_BETA_CREATORS", "ETERNIA_BETA_CREATOR_ALLOWANCE", "ETERNIA_BETA_CREATOR_BONUS",
+        "ETERNIA_TELEPORTER_MAP");
     private static final String TEMPLATE = """
         # Eternia server settings. Keep this file private and outside source control.
         # Fill in values after = without surrounding quotes, then stop and start the server.
@@ -46,6 +47,10 @@ public final class ServerSettings {
         ETERNIA_BETA_CREATORS=
         ETERNIA_BETA_CREATOR_ALLOWANCE=off
         ETERNIA_BETA_CREATOR_BONUS=0
+
+        # The map on the teleporter screen. Players download a picture of each adventure world as they enter it.
+        # Use off to leave the map out. The rest of the screen works the same.
+        ETERNIA_TELEPORTER_MAP=on
         """;
 
     private ServerSettings() {}

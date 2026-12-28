@@ -1,0 +1,8 @@
+$T = "Theme/Citadel.ui";
+
+Button #PortalPin { Anchor: (Left: 0, Top: 0, Width: 180, Height: 74);
+  Group #NEdge { Anchor: (Top: 0, Width: 46, Height: 46); Background: #d8b66b; HitTestVisible: false;
+    Group { Anchor: (Full: 2); Background: #101e22; ItemIcon #NItem { Anchor: (Full: 4); ItemId: "Teleporter"; HitTestVisible: false; } }
+  }
+  Group #NPlate { Anchor: (Top: 49, Width: 120, Height: 22); Background: #101e22(0.82); HitTestVisible: false; Label #NName { Anchor: (Full: 0); Text: ""; Style: (FontSize: 13, TextColor: $T.@Text, VerticalAlignment: Center, RenderBold: true, HorizontalAlignment: Center); } }
+}
