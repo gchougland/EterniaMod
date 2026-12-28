@@ -13,6 +13,8 @@
   "Dependencies": {
     "Hytale:NPC": "*",
     "Hytale:Mounts": "*",
+    "Hytale:Shop": "*",
+    "Hytale:NPCShop": "*",
     "Hytale:Beds": "*",
     "Hytale:Memories": "*",
     "Hytale:WorldEvents": "*",
