@@ -43,7 +43,7 @@ public final class PremiumShopPage extends EterniaInteractiveCustomUIPage<Premiu
 
     private static final int CARDS_PER_ROW=3;
     private static String imageId(PremiumService.Item item){return item.bundlePrices().isEmpty()?item.benefits().getFirst().contentId():item.id();}
-    private static String categoryIcon(String category){return switch(category){case "All"->"crown";case "Companions"->"pet";case "Furnishings"->"furnishing";case "Guild charters"->"charter";case "Housing"->"housing";case "Season passes"->"season";case "Titles"->"title";case "Wardrobe"->"wardrobe";default->"collection";};}
+    private static String categoryIcon(String category){return switch(category){case "All"->"crown";case "Companions"->"pet";case "Furnishings"->"furnishing";case "Guild charters"->"charter";case "Housing"->"housing";case "Mounts"->"mount";case "Season passes"->"season";case "Titles"->"title";case "Wardrobe"->"wardrobe";default->"collection";};}
     private PremiumShopPage(EterniaModPlugin plugin,PlayerRef player){super(player,CustomPageLifetime.CanDismissOrCloseThroughInteraction,Data.CODEC);this.plugin=plugin;actor=player.getUuid();preview=new com.hexvane.eterniamod.ui.PrefabCardPreview(player);}
     public static void open(EterniaModPlugin plugin,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
         if(!SocialUiBootstrap.isOpen(plugin.getServices())||!ref.isValid())return;

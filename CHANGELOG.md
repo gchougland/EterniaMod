@@ -22,6 +22,7 @@
 - Fixed guild members being disconnected when they opened Land in this world from the Home tab.
 - Plot borders now show on claimed land in adventure worlds too.
 - Choose how clearly you see plot borders: Off, Low or Strong. Strong puts up tall bright walls you can see from further away, which helps when building. Set it on the Home map or with /e borders.
+- New in the Crown Store: the Baby Crystal Golem and Raccoon pets, and the Royal Palanquin mount, for 750 Crowns each.
 
 ## [1.2.7] - 12/23/2026
 

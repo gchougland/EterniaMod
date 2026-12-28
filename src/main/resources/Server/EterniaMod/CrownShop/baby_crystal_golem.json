@@ -1,0 +1,1 @@
+{"id":"eternia:store/baby_crystal_golem","revision":1,"name":"Baby Crystal Golem","description":"A little stone golem with green crystals growing on its back. It stomps along beside you. Equip it in your Collection.","category":"Companions","price":750,"benefits":[{"contentId":"eternia:pet/baby_crystal_golem","kind":"QUANTITY","quantity":1,"expiresWithSubscription":false}]}

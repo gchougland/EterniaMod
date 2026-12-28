@@ -9,7 +9,7 @@ import java.util.*;
 /** Checks admin input and turns drafts into game definitions and website uploads. No I/O. */
 public final class ContentAuthoring {
     public static final List<String> KINDS=List.of("prop","addition","house");
-    public static final List<String> STORE_CATEGORIES=List.of("Furnishings","Housing","Companions","Wardrobe","Titles","Season passes","Guild charters");
+    public static final List<String> STORE_CATEGORIES=List.of("Furnishings","Housing","Companions","Mounts","Wardrobe","Titles","Season passes","Guild charters");
     private static final String SLUG="[a-z0-9][a-z0-9_-]{0,63}";
     private ContentAuthoring(){}
 

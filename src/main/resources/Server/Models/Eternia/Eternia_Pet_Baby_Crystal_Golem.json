@@ -1,0 +1,101 @@
+{
+  "Model": "NPC/Eternia/Pets/Baby_Crystal_Golem/Model.blockymodel",
+  "Texture": "NPC/Eternia/Pets/Baby_Crystal_Golem/Texture.png",
+  "EyeHeight": 0.9,
+  "HitBox": {
+    "Min": {
+      "X": -0.5,
+      "Y": 0,
+      "Z": -0.5
+    },
+    "Max": {
+      "X": 0.5,
+      "Y": 1.5,
+      "Z": 0.5
+    }
+  },
+  "MinScale": 0.5,
+  "MaxScale": 0.5,
+  "AnimationSets": {
+    "Idle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Baby_Crystal_Golem/Animations/Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Walk": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Baby_Crystal_Golem/Animations/Walk.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Run": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Baby_Crystal_Golem/Animations/Run.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Sleep": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Baby_Crystal_Golem/Animations/Sleep.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Happy": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Baby_Crystal_Golem/Animations/Alerted.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "LookAround": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Baby_Crystal_Golem/Animations/Alerted.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Wiggle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Baby_Crystal_Golem/Animations/Crouch_Walk.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Surprised": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Baby_Crystal_Golem/Animations/Alerted.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Wake": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Baby_Crystal_Golem/Animations/Wake.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Pet": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Baby_Crystal_Golem/Animations/Crouch.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    }
+  }
+}

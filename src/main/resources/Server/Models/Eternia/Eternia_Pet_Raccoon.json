@@ -1,0 +1,101 @@
+{
+  "Model": "NPC/Eternia/Pets/Raccoon/Model.blockymodel",
+  "Texture": "NPC/Eternia/Pets/Raccoon/Texture.png",
+  "EyeHeight": 0.75,
+  "HitBox": {
+    "Min": {
+      "X": -0.5,
+      "Y": 0,
+      "Z": -0.5
+    },
+    "Max": {
+      "X": 0.5,
+      "Y": 1.1,
+      "Z": 0.5
+    }
+  },
+  "MinScale": 0.5,
+  "MaxScale": 0.5,
+  "AnimationSets": {
+    "Idle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Raccoon/Animations/Idle.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Walk": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Raccoon/Animations/Walk.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Run": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Raccoon/Animations/Run.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Sleep": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Raccoon/Animations/Sleep.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Happy": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Raccoon/Animations/Alerted.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "LookAround": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Raccoon/Animations/Tilt_Head.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Wiggle": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Raccoon/Animations/Crouch_Walk.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Surprised": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Raccoon/Animations/Alerted.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Wake": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Raccoon/Animations/Wake.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    },
+    "Pet": {
+      "Animations": [
+        {
+          "Animation": "NPC/Eternia/Pets/Raccoon/Animations/Crouch.blockyanim",
+          "BlendingDuration": 0.2
+        }
+      ]
+    }
+  }
+}

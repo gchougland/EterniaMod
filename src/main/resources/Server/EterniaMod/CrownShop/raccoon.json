@@ -1,0 +1,1 @@
+{"id":"eternia:store/raccoon","revision":1,"name":"Raccoon","description":"A curious raccoon with a backpack full of treasures. It scurries along beside you. Equip it in your Collection.","category":"Companions","price":750,"benefits":[{"contentId":"eternia:pet/raccoon","kind":"QUANTITY","quantity":1,"expiresWithSubscription":false}]}

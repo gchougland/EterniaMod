@@ -37,6 +37,12 @@
     { "id": "eternia:pet/black_pig", "rewardSource": "Beta Season", "moves": "Trots",
       "description": "A little black pig with a golden heart on its forehead. It trots after you and naps when you stop.",
       "moods": ["Happy", "Curious", "Wiggly", "Sleepy"] },
+    { "id": "eternia:pet/baby_crystal_golem", "moves": "Stomps",
+      "description": "A little stone golem with green crystals growing on its back. It stomps after you and curls up like a boulder to nap.",
+      "moods": ["Happy", "Curious", "Wiggly", "Sleepy"] },
+    { "id": "eternia:pet/raccoon", "moves": "Scurries",
+      "description": "A curious raccoon with a backpack full of treasures. It scurries after you and curls up in its striped tail to nap.",
+      "moods": ["Happy", "Curious", "Wiggly", "Sleepy"] },
     { "id": "eternia:pet/rootling", "moves": "Floats",
       "description": "A little woodland sprout that drifts along beside you.",
       "moods": [] }
