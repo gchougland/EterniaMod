@@ -27,6 +27,7 @@
 - New in the Crown Store: the Baby Crystal Golem and Raccoon pets, and the Royal Palanquin mount, for 750 Crowns each.
 - Merchants now keep separate stock for every player, so you no longer have to wait for a restock because someone else bought everything.
 - Land with a Forgotten Temple entrance on it can no longer be claimed in adventure worlds, so everyone can use it.
+- Ore quests now count only real ore. The cracked rock around a vein no longer counts or gives XP.
 
 ## [1.2.7] - 12/23/2026
 

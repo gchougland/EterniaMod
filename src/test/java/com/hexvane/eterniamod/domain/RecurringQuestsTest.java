@@ -79,6 +79,26 @@ class RecurringQuestsTest {
         assertEquals(12,progress.count());
         assertTrue(progress.completed());
     }
+    @Test void crackedRockAroundAVeinIsNotOre(){
+        for(String rock:List.of("Ore_Iron_Basalt_Cracked","Ore_Cobalt_Slate_Cracked","Ore_Adamantite_Magma_Cracked","Ore_Thorium_Mud_Cracked")){
+            assertNull(QuestTargets.defaultXp(SeasonService.ActivityKind.MINE,rock),rock+" gives nothing");
+            for(var quest:bundled().quests())if(quest.activity()==SeasonService.ActivityKind.MINE)
+                assertFalse(QuestTargets.matches(quest.targets(),rock),rock+" counts for "+quest.id());
+        }
+        for(String ore:List.of("Ore_Iron_Basalt","Ore_Cobalt_Slate","Ore_Adamantite_Magma","Ore_Thorium_Mud","Ore_Copper_Stone","Ore_Silver_Shale","Ore_Gold_Calcite","Ore_Mithril_Stone")){
+            assertEquals(40L,QuestTargets.defaultXp(SeasonService.ActivityKind.MINE,ore),ore);
+            assertTrue(QuestTargets.matches("ore:"+ore.split("_")[1].toLowerCase(Locale.ROOT),ore),ore);
+        }
+    }
+    @Test void onlyTheOreInAVeinFillsAnOreQuest(){
+        var s=new EterniaServices(new InMemoryStore());var actor=UUID.randomUUID();s.accounts().recordAuthenticatedLogin(actor,"Miner");
+        var quest=bundled().quests().stream().filter(q->q.id().endsWith("/daily_iron")).findFirst().orElseThrow();
+        var pass=new SeasonService.Definition("eternia:test","Test",List.of(1000L),List.of(),List.of(quest));
+        s.seasons().register(pass);s.seasons().select(actor,pass.id());
+        for(String block:List.of("Ore_Iron_Basalt_Cracked","Ore_Iron_Basalt","Ore_Iron_Basalt_Cracked","Ore_Iron_Stone"))
+            s.seasons().recordActivity(new SeasonService.Activity(UUID.randomUUID(),actor,SeasonService.ActivityKind.MINE,block,1,40,"mine:"+UUID.randomUUID(),true));
+        assertEquals(2,s.seasons().quests(actor,pass.id()).getFirst().count());
+    }
     @Test void cropCyclesSurviveGenerationResetAndRejectDuplicateCallbacks(){
         var s=new EterniaServices(new InMemoryStore());UUID actor=UUID.randomUUID();s.accounts().recordAuthenticatedLogin(actor,"Tester");var block=new ActivitySourceService.Block(UUID.randomUUID(),10,1,20);
         assertTrue(s.activitySources().verifiedHarvestCycle(actor,block,"Plant_Crop_Wheat_Block","1:2026-09-27T12:00:00Z",30));
