@@ -217,15 +217,17 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
         int offset = 0;
         if (pending == null && mode.equals("commands") && section == Section.COLLECTION) { commandGroups(commands, events); offset = 1; }
         if (pending == null && ranksMode()) { RankMenu.tabs(commands, RankMenu.open(focus), busy, (selector, route) -> bind(events, selector, route)); offset = 1; }
+        var spots = ListSpots.of(rows.subList(start, end).stream().map(row -> collectionGrid() && !row.contentId.isEmpty()).toList(), cardsPerRow(), offset);
         for (int i = start; i < end; i++) {
             Row row = rows.get(i);
-            if(titleList()&&row.goal.startsWith("title")){titleRow(commands,events,"#Rows["+(i-start)+"]",row);continue;}
+            var spot = spots.get(i - start);
+            if(titleList()&&row.goal.startsWith("title")){titleRow(commands,events,"#Rows["+spot.line()+"]",row);continue;}
             if(collectionGrid()&&!row.contentId.isEmpty()) {
-                int perRow=cardsPerRow();int card=(i-start)%perRow;String grid="#Rows["+((i-start)/perRow+offset)+"]";
+                int card=spot.column();String grid="#Rows["+spot.line()+"]";
                 if(card==0){
                     commands.append("#Rows","EterniaMod/CollectionCardRow.ui");
                     for(int slot=0;slot<CARDS_PER_ROW;slot++){
-                        commands.set(grid+" #Slot"+slot+".Visible",slot<perRow&&i+slot<rows.size());
+                        commands.set(grid+" #Slot"+slot+".Visible",slot<spot.cards());
                     }
                 }
                 String tile=grid+" #Card"+card;ContentImages.row(commands,tile,row.contentId);
@@ -235,7 +237,7 @@ public final class EterniaServicesPage extends EterniaInteractiveCustomUIPage<Et
                 if(cardAction&&!row.route.isEmpty())bind(events,tile+" #RowAction",row.route);
                 continue;
             }
-            String selector = "#Rows[" + (i - start + offset) + "]";
+            String selector = "#Rows[" + spot.line() + "]";
             if(!row.cells.isEmpty()) {commands.append("#Rows","EterniaMod/RewardLevel.ui");commands.set(selector+" #Level.Text",row.text);
                 for(int index=0;index<2;index++){Row cell=row.cells.get(index);String track=index==0?"Free":"Paid";ContentImages.row(commands,selector+" #"+track+"Reward",cell.contentId);commands.set(selector+" #"+track+"Name.Text",cell.text);commands.set(selector+" #"+track+"Action.Text",cell.label);commands.set(selector+" #"+track+"Action.Visible",!cell.label.isEmpty());commands.set(selector+" #"+track+"Action.Disabled",busy||cell.route.isEmpty());if(!cell.route.isEmpty())bind(events,selector+" #"+track+"Action",cell.route);}continue;}
             if (row.route.startsWith("town_track:") || row.route.startsWith("town_untrack:")) {

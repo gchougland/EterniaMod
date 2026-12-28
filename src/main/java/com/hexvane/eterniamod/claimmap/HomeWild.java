@@ -82,7 +82,8 @@ final class HomeWild {
                     break;
                 }
                 side.add(new Head(s.land().worldName(), mine == null ? "Claim some land" : owner, null));
-                side.add(new Text(mine == null ? "Press an open hex to make it yours. Only you and the friends you choose can build, open chests or use things there."
+                side.add(new Text(mine == null ? guild ? "Press an open hex to claim it for your guild. Only guild members and the friends you add can build, open chests or use things there."
+                    : "Press an open hex to make it yours. Only you and the friends you choose can build, open chests or use things there."
                     : "Press an open hex beside your land to add it, or one of yours to give it up."));
                 side.add(new Fact("Your hexes here", have + " of " + tier.maxCells()));
                 side.add(new Fact("Next hex", price == 0 ? "Free" : WildMapLogic.coins(price), HomeScreen.GOLD));

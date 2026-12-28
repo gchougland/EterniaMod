@@ -19,6 +19,7 @@
 - Teleporters owned by your friends and guild show up by themselves. For any other, step onto it once to add it to your list.
 - Give your teleporter a name, a note, a picture and a type, and choose who can use it: anyone who finds it, friends and guild, or only people you choose.
 - You can report a teleporter to the staff.
+- Fixed guild members being disconnected when they opened Land in this world from the Home tab.
 
 ## [1.2.7] - 12/23/2026
 
