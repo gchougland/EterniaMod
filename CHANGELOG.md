@@ -2,115 +2,164 @@
 
 ## [1.3.0] - Unreleased
 
-- Your teleporter limit now counts only the teleporters you placed in that adventure world, not everyone else's. Break one to free its place.
-- Teleporters can only be placed in adventure worlds.
-- Each adventure world now keeps its own goblin progress and Forgotten Temple for you. Progress you already made moves to the first adventure world you enter.
-- Prowl and the house placement hints now tell you the right key for your Journal, which is J.
-- Lists now stay where you scrolled to when you press a button, such as buying an upgrade at a production station.
+### Plots and housing
+
 - Everything for your plots is now on one Home screen with the map. The Journal's Home tab, the housing deed and /e claim all open it, for your own plots, your guild's plots and your land in adventure worlds.
 - You can now have one plot in each housing world, and so can your guild. If you already have more than one in the same world, you keep them all.
 - Plot vouchers are gone. Extra plots from your rank now simply raise the number of plots you can have, which Home shows beside your plots.
+- You can now place as many houses on a plot as you have room for, even the same style more than once. Pack each one on its own from the Home screen.
+- Houses, additions and palette blocks can now go right up to the border of your plot, and right beside a road.
+- Plot borders now show on claimed land in adventure worlds too.
+- Choose how clearly you see plot borders: Off, Low or Strong. Strong puts up tall bright walls you can see from further away, which helps when building. Set it on the Home map or with /e borders.
+- Decorations, stations and house styles are now only in your Collection.
+- Fixed guild members being disconnected when they opened Land in this world from the Home tab.
+
+### Hexes
+
 - Hexes are now yours to collect. Home shows how many house and production hexes you have, and you can place them on any of your plots.
 - Pick up a hex from a plot and place it somewhere else. Stations on it go back to your collection.
-- Hex vouchers you already have are now hexes, ready to place. Guilds have their own shared hexes.
 - Buy several hexes at once, and swap a hex on your plot for the other kind.
+- Hex vouchers you already have are now hexes, ready to place. Guilds have their own shared hexes.
 - Hexes can no longer be sold for Crowns. Picking one up gives you the hex back.
-- Decorations, stations and house styles are now only in your Collection.
+
+### Teleporters
+
 - Teleporters have a new screen with pictures, search and filters. Sort them, save your favourites, and see how far each one is and how many people visit.
 - A map on the teleporter screen shows where each teleporter is. The land fills in as players explore.
 - Teleporters owned by your friends and guild show up by themselves. For any other, step onto it once to add it to your list.
 - Give your teleporter a name, a note, a picture and a type, and choose who can use it: anyone who finds it, friends and guild, or only people you choose.
+- Your teleporter limit now counts only the teleporters you placed in that adventure world, not everyone else's. Break one to free its place.
+- Teleporters can only be placed in adventure worlds.
 - You can report a teleporter to the staff.
-- Fixed guild members being disconnected when they opened Land in this world from the Home tab.
-- Plot borders now show on claimed land in adventure worlds too.
-- Choose how clearly you see plot borders: Off, Low or Strong. Strong puts up tall bright walls you can see from further away, which helps when building. Set it on the Home map or with /e borders.
-- New in the Crown Store: the Baby Crystal Golem and Raccoon pets, and the Royal Palanquin mount, for 750 Crowns each.
+
+### Adventure worlds
+
+- Each adventure world now keeps its own goblin progress and Forgotten Temple for you. Progress you already made moves to the first adventure world you enter.
 - Merchants now keep separate stock for every player, so you no longer have to wait for a restock because someone else bought everything.
 - Land with a Forgotten Temple entrance or an Outlander mine on it can no longer be claimed in adventure worlds, so everyone can use it.
-- Ore quests now count only real ore. The cracked rock around a vein no longer counts or gives XP.
 - Your extra health from armor is no longer lost when you travel from the Hub to an adventure world.
-- Houses, additions and palette blocks can now go right up to the border of your plot, and right beside a road.
-- You can now place as many houses on a plot as you have room for, even the same style more than once. Pack each one on its own from the Home screen.
+
+### Quests and Journal
+
 - Skeleton quests now count every kind of skeleton, including the ones in dungeons and skeleton horses.
 - The daily iron quests that asked for iron in stone or sandstone could not be finished. They now count iron from any rock, and Desert iron is now called Iron run.
+- Ore quests now count only real ore. The cracked rock around a vein no longer counts or gives XP.
+- Prowl and the house placement hints now tell you the right key for your Journal, which is J.
+- Lists now stay where you scrolled to when you press a button, such as buying an upgrade at a production station.
+
+### Crown Store
+
+- New in the Crown Store: the Baby Crystal Golem and Raccoon pets, and the Royal Palanquin mount, for 750 Crowns each.
 
 ## [1.2.7] - 12/23/2026
 
-- Chat names now start with your rank, like [Admin]Name, in your rank's colour. Earned titles still show above your head.
-- Fixed a crash that could close a whole world when someone rode a mount into land that was still loading. If your mount falls behind, summon it again.
-- A packed plot that gets stuck while you place it is packed again by itself, with everything in it.
+### Plots and land
+
+- You can now swap a house hexagon with a production hexagon for free on the claim map. Stations on the hexagon that becomes a house are packed up first, after you confirm.
+- Pointing at a hexagon on the claim and guild maps now lights up the one under your pointer.
+- After claiming your first hexagon you can choose what the next one will be right away, without closing the map.
+- Setting down a packed home on the claim map now shows which hexagons will be house and which will be production.
+- In an adventure world, the Journal's Home tab has Land in this world to claim land for yourself or your guild without typing a command.
+- Staff can now close a world to new plots. If you try to claim in one, you are pointed to a housing world.
+- The claim map no longer shows wild land as green, so the hexagons it offers are ones you can really claim.
 - A new claim no longer makes everyone's hexagon map draw again from the start.
+- Plot outlines on the world map are drawn all the way round again, instead of only on some patches.
+- Animals and other peaceful creatures can no longer be hurt by other players on your claim or your plot.
+- Loot chests on land you claimed can now be broken by you and anyone you let build there. Empty yours first, because loot left inside is lost. Loot chests on open land still cannot be broken.
+- Closing and reopening the claim map while your home is being set down no longer shows an error saying it could not be set down.
+
+### Packing and moving homes
+
+- Setting down a packed home while standing on the land now moves you to the edge, instead of asking you to step off and try again.
+- Setting down a packed home now explains in plain words why it could not go somewhere, instead of showing a code.
+- A packed plot that gets stuck while you place it is packed again by itself, with everything in it.
+- When staff pack your plot for you, you get a free move credit.
 - Fixed packing or placing a plot stopping partway when nobody stood near it.
 - Packing a plot no longer stops because grass on the land turned to dirt by itself.
-- When staff pack your plot for you, you get a free move credit.
-- Staff can now close a world to new plots. If you try to claim in one, you are pointed to a housing world.
-- The night now skips when half the players in a world are asleep. Nobody has to wait for everyone to find a bed.
-- Creators can show a YouTube or Twitch picture beside their name in chat with /e creator youtube or /e creator twitch, and type /e live to add a LIVE mark while they stream.
+- Packing a house or a plot with decorations works again. Since Update 8 it stopped with an error and left everything in place.
+- An unlit campfire or furnace no longer stops a house or plot from being packed.
+- The packaging wand no longer gets stuck when two decorations ended up in the same spot.
+
+### Housing and decorating
+
+- Three new free houses for everyone: Autumn's Nook, Ember Cottage and Gray's Cottage.
+- Guild houses you buy in the Crown Shop can now be placed on your guild's plot.
+- The Journal's Home tab and Collection only offer placing, decorating and painting while you are in a housing world.
+- Beds and other decorations bigger than one block can no longer be placed partly inside a wall.
+- Grass and flowers no longer poke up through the floor inside a house you place.
+- Nightshade Manor has been updated, and now comes with its own grass and soil.
+- The Housing Deed has its own look, and you now hold it up in front of you so you can read it.
+
+### Guilds
+
+- Every guild screen now keeps the Journal tabs and the same guild sidebar, including the notice board and roles.
+- The guild screen has a Treasury page to see and give Crowns and Coins, and a Guild land page to open the hexagon maps.
+- Giving Crowns or Coins to your guild now asks in a pop up first, and setting down a guild home that costs guild Crowns warns you before it charges.
+- Shadow Weave Keep is a new free guild house. Guilds that already have the old Guild Hall keep it, now named Furnished Guild Hall.
+
+### Production stations
+
 - Production stations keep earning for up to 3 days after you leave, and tell you what they made when you return. They have a new screen, new level prices, and upgrades now take time to build.
 - Going away for longer? Buy a Vacation with Coins to keep your stations working for 7 days.
 - Visit other players' stations to spy on them and give your own a small boost for a day.
 - New production leaderboards rank players and guilds by their best station. Get any station to level 100 in a season to earn the title the Tireless.
 - The Fishing Pond and the Lumber Yard are taking a short break while we polish them. New players no longer receive them, and their leaderboards are hidden until they return.
-- A rank bought while the server was restarting for Update 8 now shows up, with its title, the next time you log in.
-- Packing a house or a plot with decorations works again. Since Update 8 it stopped with an error and left everything in place.
-- Plot outlines on the world map are drawn all the way round again, instead of only on some patches.
-- Setting down a packed home while standing on the land now moves you to the edge, instead of asking you to step off and try again.
-- Admins with building turned on can now edit town roads by hand.
-- Town roads are spaced further apart, leaving more room for bigger plots and guild land between them.
-- Animals and other peaceful creatures can no longer be hurt by other players on your claim or your plot.
-- Setting down a packed home now explains in plain words why it could not go somewhere, instead of showing a code.
-- The packaging wand no longer gets stuck when two decorations ended up in the same spot.
-- The claim map no longer shows wild land as green, so the hexagons it offers are ones you can really claim.
-- Every guild screen now keeps the Journal tabs and the same guild sidebar, including the notice board and roles.
-- The guild screen has a Treasury page to see and give Crowns and Coins, and a Guild land page to open the hexagon maps.
-- In an adventure world, the Journal's Home tab has Land in this world to claim land for yourself or your guild without typing a command.
-- The Journal's Home tab and Collection only offer placing, decorating and painting while you are in a housing world.
-- Friends has an Online now list of everyone playing, by world, with an Add friend button.
-- Goblin breaches no longer appear in housing worlds or the Hub. They stay in adventure worlds.
-- Beds and other decorations bigger than one block can no longer be placed partly inside a wall.
-- Grass and flowers no longer poke up through the floor inside a house you place.
-- Loot chests on land you claimed can now be broken by you and anyone you let build there. Empty yours first, because loot left inside is lost. Loot chests on open land still cannot be broken.
-- Crowns can now be bought on the website in five packs, with bonus Crowns on the larger ones.
-- Every rank can now be bought on the website, not only Founder.
-- The Wanderer rank now gives the Wanderers Cape, a hooded cape to wear from your Wardrobe. If you already have the rank or a higher one, you receive it the next time you log in.
-- See what each rank gives you, with pictures and 3D views, under Ranks in your Journal's Collection. The website store shows the pictures too.
-- The website checkout should no longer ask for a Canadian postal code when you do not live in Canada.
-- You can now enter a creator code when buying on the website, to give that creator a share of your purchase.
-- Giving Crowns or Coins to your guild now asks in a pop up first, and setting down a guild home that costs guild Crowns warns you before it charges.
-- Closing and reopening the claim map while your home is being set down no longer shows an error saying it could not be set down.
-- Setting down a packed home on the claim map now shows which hexagons will be house and which will be production.
-- Portals list the portal towns only while you are in the housing world. From anywhere else, choosing the housing world takes you to your plot there, or to the first town if you have none.
-- Adventure worlds can now have several portal platforms. Each portal lists the others in that world by name, so you can travel between them.
-- A short notice about the beta now greets you the first time you join. Read it again any time from About the beta in your Journal's Collection tab.
-- Town roads no longer leave a deep trench in the land beside a town.
-- You can now swap a house hexagon with a production hexagon for free on the claim map. Stations on the hexagon that becomes a house are packed up first, after you confirm.
-- Press H to summon and ride your mount, and again to send it away. You can change the key in Controls.
-- You can now ride your Collection mounts in adventure worlds too. They still stay outside dungeons.
-- If you have not picked a mount, you now ride your horse.
-- Founders can now ride Fafnir, a dragon that glides just above the ground.
-- Founders also receive the Founder's House, a stone keep with Fafnir perched on the roof.
-- Three new free houses for everyone: Autumn's Nook, Ember Cottage and Gray's Cottage.
-- Seven new houses in the Crown Shop: The Sunset Cottage, Golden Eaves Pagoda, Dark Lodge Cabin, Bluebird's Keep, Black Top Tavern, Winter's Cottage and Mage's Rest.
-- Shadow Weave Keep is a new free guild house. Guilds that already have the old Guild Hall keep it, now named Furnished Guild Hall.
-- A new Guild Hall is in the Crown Shop, with empty rooms ready for your guild to furnish.
-- Guild houses you buy in the Crown Shop can now be placed on your guild's plot.
-- Pointing at a hexagon on the claim and guild maps now lights up the one under your pointer.
-- After claiming your first hexagon you can choose what the next one will be right away, without closing the map.
-- The banners around the Eternia towns now carry the Eternia crest.
-- Nightshade Manor has been updated, and now comes with its own grass and soil.
-- An unlit campfire or furnace no longer stops a house or plot from being packed.
-- The Housing Deed has its own look, and you now hold it up in front of you so you can read it.
-- The Market Stall, Production Ledger and Season Board now show their own picture in the Crown Shop.
-- The Citadel Traveler, Citadel Jacket, Garden Well, Birdbath, Cacti and Rootling have left the Crown Shop. Anyone who owns one keeps it.
+
+### Beta Season
+
 - The Beta Season pass is here, with 100 levels and free and premium rewards every 10 levels. It replaces the Foundations pass.
 - You now earn pass XP from more of what you do, not just fighting, mining and farming. Each activity has a daily limit, and quests give extra on top.
 - Six new titles to earn in the Beta Season: Beta, Critical, Meticulous, Tester, Lab Rat and Researcher.
-- Nameplates are redone. Your highest rank shows as a badge above your name, your guild's banner sits beside your name, and your other titles sit on one line underneath in their colour.
+
+### Crown Store, ranks and collections
+
+- Crowns can now be bought on the website in five packs, with bonus Crowns on the larger ones.
+- Every rank can now be bought on the website, not only Founder.
+- See what each rank gives you, with pictures and 3D views, under Ranks in your Journal's Collection. The website store shows the pictures too.
+- The Wanderer rank now gives the Wanderers Cape, a hooded cape to wear from your Wardrobe. If you already have the rank or a higher one, you receive it the next time you log in.
+- Founders can now ride Fafnir, a dragon that glides just above the ground.
+- Founders also receive the Founder's House, a stone keep with Fafnir perched on the roof.
+- Seven new houses in the Crown Shop: The Sunset Cottage, Golden Eaves Pagoda, Dark Lodge Cabin, Bluebird's Keep, Black Top Tavern, Winter's Cottage and Mage's Rest.
+- A new Guild Hall is in the Crown Shop, with empty rooms ready for your guild to furnish.
+- The Citadel Traveler, Citadel Jacket, Garden Well, Birdbath, Cacti and Rootling have left the Crown Shop. Anyone who owns one keeps it.
+- You can now enter a creator code when buying on the website, to give that creator a share of your purchase.
+- The website checkout should no longer ask for a Canadian postal code when you do not live in Canada.
+- The Market Stall, Production Ledger and Season Board now show their own picture in the Crown Shop.
+- A rank bought while the server was restarting for Update 8 now shows up, with its title, the next time you log in.
+
+### Mounts
+
+- Press H to summon and ride your mount, and again to send it away. You can change the key in Controls.
+- You can now ride your Collection mounts in adventure worlds too. They still stay outside dungeons.
+- If you have not picked a mount, you now ride your horse.
+- Fixed a crash that could close a whole world when someone rode a mount into land that was still loading. If your mount falls behind, summon it again.
+
+### Dungeons and goblin breaches
+
 - Each party now explores its own Forgotten Temple. Your goblin lab progress is your own, so nobody misses a repair because someone else got there first.
 - A lab repair counts for everyone in your party who needs it next, even friends who are somewhere else.
 - A portal opened with a key only lets in the party of the first player through it.
-- Goblin breaches no longer appear on or right next to anyone's land.
 - Everyone inside a dungeon gets credit when its boss falls.
+- Goblin breaches no longer appear on or right next to anyone's land.
+- Goblin breaches no longer appear in housing worlds or the Hub. They stay in adventure worlds.
+
+### Chat, names and friends
+
+- Nameplates are redone. Your highest rank shows as a badge above your name, your guild's banner sits beside your name, and your other titles sit on one line underneath in their colour.
+- Chat names now start with your rank, like [Admin]Name, in your rank's colour. Earned titles still show above your head.
+- Creators can show a YouTube or Twitch picture beside their name in chat with /e creator youtube or /e creator twitch, and type /e live to add a LIVE mark while they stream.
+- Friends has an Online now list of everyone playing, by world, with an Add friend button.
+
+### Around Eternia
+
+- A short notice about the beta now greets you the first time you join. Read it again any time from About the beta in your Journal's Collection tab.
+- Adventure worlds can now have several portal platforms. Each portal lists the others in that world by name, so you can travel between them.
+- Portals list the portal towns only while you are in the housing world. From anywhere else, choosing the housing world takes you to your plot there, or to the first town if you have none.
+- The night now skips when half the players in a world are asleep. Nobody has to wait for everyone to find a bed.
+- Town roads are spaced further apart, leaving more room for bigger plots and guild land between them.
+- Town roads no longer leave a deep trench in the land beside a town.
+- Admins with building turned on can now edit town roads by hand.
+- The banners around the Eternia towns now carry the Eternia crest.
 
 ## [1.2.6] - 12/10/2026
 

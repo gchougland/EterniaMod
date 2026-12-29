@@ -20,5 +20,6 @@
 - Record completed changes in the latest version marked `Unreleased` in `CHANGELOG.md`.
 - If no version is marked `Unreleased`, add a new version section above the latest release, using the next patch version unless a different version is requested.
 - Keep entries non-technical, player-facing, short, and to the point.
+- Put each entry under a `###` heading for its subject, such as Teleporters or Quests and Journal. Add a heading if none fits.
 - Do not add changelog entries for fixes or changes to features first added in the current unreleased version.
 - Include only changes actually made; do not claim unverified performance gains.
