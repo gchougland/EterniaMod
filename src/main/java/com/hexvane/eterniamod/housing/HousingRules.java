@@ -60,7 +60,7 @@ public final class HousingRules {
         return Set.copyOf(reached);
     }
     public static Result structure(PlotRect plot, PlotRect building, List<PlotRect> roads) {
-        if (!plot.containsWithSetback(building, 5)) return Result.no("setback", "Houses and additions need five clear blocks inside every plot border.");
+        if (!plot.contains(building)) return Result.no("outsidePlot", "Houses and additions must stay inside your plot.");
         if (roads.stream().anyMatch(r -> r.overlaps(building) || r.gap(building) < 5)) return Result.no("roadSetback", "Houses and additions need five clear blocks from roads.");
         return Result.yes();
     }

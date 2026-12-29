@@ -29,7 +29,7 @@ public record HexLattice(int cellWidth, int bodyDepth, int originX, int originZ)
      * were planned with.
      */
     public static final HexLattice DEFAULT = new HexLattice(44, 28, 0, 0);
-    /** Today's border setback for houses, kept unchanged and measured from the plot's outer border only. */
+    /** The border gap the cell and house shape sizes were planned with. Houses no longer need one: the live rule is {@link HexPlotSettings#houseSetback()}. */
     public static final int HOUSE_SETBACK = 5;
 
     public HexLattice {

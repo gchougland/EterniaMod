@@ -84,7 +84,7 @@ class PlotCellsTest {
         HexPlotSettings shipped = HexPlotSettings.load(getClass().getClassLoader());
         var shapes = new java.util.EnumMap<HexPlotSettings.StartKey, HexShape>(HexPlotSettings.StartKey.class);
         for (var key : HexPlotSettings.StartKey.values()) shapes.put(key, key.name().startsWith("GUILD_ESTATE") ? HexShape.DIAMOND : HexShape.SINGLE);
-        assertEquals(new HexPlotSettings(44, 28, shapes, 10, 22, 0, 0, 0, 24, 2, 5, 3, 500), shipped, "the shipped JSON matches Prowl's plan (2026-11-19)");
+        assertEquals(new HexPlotSettings(44, 28, shapes, 10, 22, 0, 0, 0, 24, 2, 0, 3, 500), shipped, "the shipped JSON matches Prowl's plan (2026-11-19), with no border gap for houses (2026-12-29)");
         assertEquals(HexShape.SINGLE, shipped.startShape(HexClaimRules.Kind.PUBLIC, true), "every plot starts with one housing hexagon");
         assertEquals(HexShape.DIAMOND, shipped.startShape(HexClaimRules.Kind.GUILD_ESTATE, false), "a guild plot starts with four housing hexagons");
         assertEquals(10, shipped.maxCells(HexClaimRules.Kind.PUBLIC), "a house hexagon, three extensions and six production hexagons");

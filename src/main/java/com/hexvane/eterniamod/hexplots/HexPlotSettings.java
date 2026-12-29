@@ -27,7 +27,7 @@ import java.util.Map;
  * @param expandCoinsPerOwnedCell coins per added cell for every cell the plot already has
  * @param propsPerCell            placed props allowed per cell, counted where each prop stands
  * @param generatorsPerCell       generators allowed per cell
- * @param houseSetback            clear blocks between a house and the plot's outer border
+ * @param houseSetback            clear blocks between a house and the plot's outer border (0 = houses may touch it)
  * @param guildEstateMembers      members a guild needs before it can claim its estate
  * @param expandCrowns            Crowns per added cell; when above zero, added cells cost Crowns instead of coins
  */
@@ -86,7 +86,7 @@ public record HexPlotSettings(
     }
 
     /** Fallback when the data file is missing or unreadable (coin priced); the shipped HexPlots.json prices hexagons in Crowns. */
-    public static final HexPlotSettings DEFAULTS = new HexPlotSettings(44, 28, defaultShapes(), 7, 19, 0, 0, 1000, 24, 2, 5, 3);
+    public static final HexPlotSettings DEFAULTS = new HexPlotSettings(44, 28, defaultShapes(), 7, 19, 0, 0, 1000, 24, 2, 0, 3);
 
     private static volatile HexPlotSettings current = DEFAULTS;
 

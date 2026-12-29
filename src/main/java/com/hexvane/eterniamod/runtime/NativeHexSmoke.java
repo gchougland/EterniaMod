@@ -631,6 +631,31 @@ final class NativeHexSmoke {
         // Stations that are coming soon cannot be placed, so their checks wait until they open.
         if (com.hexvane.eterniamod.production.Professions.offered("fisher")) verifyFishingPonds(plugin, world, manager, plot, sign);
         if (com.hexvane.eterniamod.production.Professions.offered("lumberjack")) verifyLumberYard(plugin, world, manager, plot, sign);
+        houseOnTheBorder(plugin, world, manager, plot, house);
+    }
+
+    /** A house stands flat against its plot's border and is refused one block further, then really gets built there. */
+    private static void houseOnTheBorder(EterniaModPlugin plugin, World world, com.hexvane.eterniamod.hub.HubPlotManager manager, HubPlotRecord plot, HexCoord cell) {
+        var cottage = plugin.getBuildingCatalog().get("garden_cottage");
+        var buffer = PrefabResolveUtil.resolvePrefabBuffer(cottage.getPrefabPath());
+        var box = plot.getCells().lattice().bounds(cell);
+        var sign = HexFixtures.centre(plot.getCells().lattice(), cell, 2);
+        var centred = com.hexvane.eterniamod.placement.PlotFootprintUtil.computeFootprint(cottage.resolvePrefabAnchorWorld(sign, Rotation.None), Rotation.None, buffer);
+        plugin.getServices().ownership().grant(new OwnershipService.GrantRequest("border-house", Owner.player(MIRA), "eternia:house/garden_cottage", OwnershipService.Kind.UNLOCK, 1, null));
+        boolean west = !plot.getCells().contains(cell.neighbor(3));
+        var edge = new Vector3i(sign).add(west ? box.x() - centred.getMinX() : box.endX() - 1 - centred.getMaxX(), 0, 0);
+        PropWork.world(world, () -> {
+            String refusal = com.hexvane.eterniamod.placement.BuildingPlacementValidator.preview(world, manager, plot, MIRA, edge, Rotation.None, cottage, plugin);
+            if (refusal != null) throw new IllegalStateException("A house on the border was refused: " + refusal);
+            String over = com.hexvane.eterniamod.placement.BuildingPlacementValidator.preview(world, manager, plot, MIRA, new Vector3i(edge).add(west ? -1 : 1, 0, 0), Rotation.None, cottage, plugin);
+            if (!"outsidePlot".equals(over)) throw new IllegalStateException("A house over the border was not refused: " + over);
+            try { NativeGuildSmoke.placeHouse(plugin, world, plot, MIRA, "garden_cottage", cottage.resolvePrefabAnchorWorld(edge, Rotation.None)); }
+            catch (Exception failure) { throw new IllegalStateException("Could not build a house on the border", failure); }
+            int x = west ? box.x() : box.endX() - 1, blocks = 0;
+            for (int z = box.z(); z < box.endZ(); z++) for (int y = edge.y - 2; y < edge.y + 14; y++) if (ChunkSectionBlockUtil.blockId(world, x, y, z) != 0) blocks++;
+            plugin.getLogger().atInfo().log("ETERNIA_NATIVE_BORDER_HOUSE_PASS: house built on the border, %d blocks in the last column", blocks);
+            return null;
+        });
     }
 
     private static void verifyLumberYard(EterniaModPlugin plugin, World world,

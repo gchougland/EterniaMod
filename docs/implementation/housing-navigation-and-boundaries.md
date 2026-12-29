@@ -8,7 +8,7 @@ The sample road in newly created playgrounds starts at X=3.5 so its existing sam
 
 ## House placement
 
-The entire house still needs five clear blocks inside each plot border and five clear blocks from the **road edge**. A free 24×24 plot has a 14×14 interior before road overlaps are subtracted. The starter house is 9×9. A deeply overlapping road can narrow the available placement range.
+The entire house must stay inside the plot, and may touch its border (since 1.3.0; `HouseSetback` in `HexPlots.json` can bring a gap back for hex plots). It still needs five clear blocks from the **road edge**. The starter house is 9×9. A deeply overlapping road can narrow the available placement range.
 
 Opening a house preview selects a valid position nearest the plot center when possible, accounting for the catalog's rotated anchor offset. **Find valid spot** repeats this search for the current orientation; **Snap to me** still follows the player's feet. Neither action changes world blocks. The menu displays the current validator result, and native translations cover setbacks, protected roads, unloaded terrain and house type. Confirmation repeats validation before placing anything.
 

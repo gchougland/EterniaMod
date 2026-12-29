@@ -292,10 +292,11 @@ public final class HexClaimRules {
     }
 
     /**
-     * A house or addition footprint: inside the cells with the setback from the outer border, and five blocks clear of
+     * A house or addition footprint: inside the cells with any setback from the outer border, and five blocks clear of
      * roads (the hex form of {@code HousingRules.structure}).
      */
     public static Result structure(PlotCells plot, PlotRect building, List<PlotRect> roads, HexPlotSettings settings) {
+        if (!HexFit.fits(plot.lattice(), plot.cells(), building, 0)) return Result.of(Reason.OUTSIDE);
         if (!HexFit.fits(plot.lattice(), plot.cells(), building, settings.houseSetback())) return Result.of(Reason.SETBACK, settings.houseSetback());
         if (roads.stream().anyMatch(r -> r.overlaps(building) || r.gap(building) < 5)) return Result.of(Reason.ROAD_SETBACK);
         return Result.of(Reason.PLACE_ALLOWED);

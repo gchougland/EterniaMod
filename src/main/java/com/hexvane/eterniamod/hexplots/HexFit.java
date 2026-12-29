@@ -6,9 +6,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Rectangular house footprints against a set of cells. The setback is measured from the plot's outer
+ * Rectangular house footprints against a set of cells. A setback, if any, is measured from the plot's outer
  * border only: the footprint grown by {@code setback} blocks on every side must stay inside the cells.
- * That is exactly today's {@code PlotRect.containsWithSetback}, generalised to any cell outline.
+ * With no setback the footprint may touch the border.
  */
 public final class HexFit {
     private HexFit() {}

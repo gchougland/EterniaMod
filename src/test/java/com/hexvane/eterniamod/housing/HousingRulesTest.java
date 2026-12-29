@@ -22,8 +22,8 @@ class HousingRulesTest {
         PlotRect a = new PlotRect(0,0,24,24), b = new PlotRect(29,0,24,24);
         assertEquals(5,a.gap(b)); assertFalse(a.contains(24,0)); assertFalse(a.overlaps(b));
         assertEquals(Math.sqrt(50), a.gap(new PlotRect(29,29,24,24)));
-        assertTrue(a.containsWithSetback(new PlotRect(5,5,14,14),5));
-        assertFalse(a.containsWithSetback(new PlotRect(5,5,15,14),5));
+        assertTrue(structure(a,new PlotRect(0,0,24,24),List.of()).valid());
+        assertEquals("outsidePlot",structure(a,new PlotRect(1,0,24,24),List.of()).code());
     }
     @Test void guildMemberChainCannotBeUsedByPublicOrDifferentGuild() {
         UUID guild=UUID.randomUUID();

@@ -514,7 +514,7 @@ public final class CustomizationService implements AutoCloseable {
         op=journal.find(operation).orElseThrow();journal.advance(operation,op.revision(),JournalService.State.CANCELLED);
     }
     private static SnapshotFiles.Saved pointer(Map<String,String> data,String key){return new SnapshotFiles.Saved(data.get(key),data.get(key+"Hash"));}
-    /** Palette blocks keep the house setback from the plot's outer edges (cell edges on hex plots) and five blocks from roads. */
+    /** Palette blocks follow the house rules: inside the plot, with any setback set for hex plots, and five blocks from roads. */
     private static boolean clearOfEdges(HubPlotRecord plot,int x,int z,java.util.List<PlotRect> roads){
         if(plot.isHex())return com.hexvane.eterniamod.placement.HexPlacement.structure(plot.getCells(),new PlotRect(x,z,1,1),roads,com.hexvane.eterniamod.hexplots.HexPlotSettings.current().houseSetback())==null;
         return HousingRules.structure(rect(plot),new PlotRect(x,z,1,1),roads).valid();

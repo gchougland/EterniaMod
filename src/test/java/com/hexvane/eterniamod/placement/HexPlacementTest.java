@@ -54,6 +54,20 @@ class HexPlacementTest {
         assertNull(HexPlacement.structure(MANOR, manor, List.of(), SETBACK));
     }
 
+    @Test void housesMayTouchThePlotBorder() {
+        int gap = HexPlotSettings.load(HexPlacementTest.class.getClassLoader()).houseSetback();
+        assertEquals(0, gap);
+        assertEquals(gap, HexPlotSettings.DEFAULTS.houseSetback());
+        var box = ONE.bounds();
+        // Flat against the west side, along the straight part of the border.
+        PlotRect west = new PlotRect(box.x(), box.z() + L.tipDepth(), 24, 24);
+        assertNull(HexPlacement.house(ONE, west, List.of(), gap));
+        PlotRect east = new PlotRect(box.endX() - 24, box.z() + L.tipDepth(), 24, 24);
+        assertNull(HexPlacement.house(ONE, east, List.of(), gap));
+        assertEquals("outsidePlot", HexPlacement.house(ONE, new PlotRect(west.x() - 1, west.z(), 24, 24), List.of(), gap), "one block over the border");
+        assertEquals("outsidePlot", HexPlacement.house(ONE, new PlotRect(west.x(), box.z(), 24, 24), List.of(), gap), "corners may not poke out of the slanted sides");
+    }
+
     @Test void housesKeepFiveBlocksFromRoads() {
         PlotRect house = fit(ONE, 14);
         var road = new PlotRect(house.endX() + 2, house.z() - 10, 2, 40);
