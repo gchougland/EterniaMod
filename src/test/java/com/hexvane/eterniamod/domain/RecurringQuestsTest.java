@@ -77,6 +77,20 @@ class RecurringQuestsTest {
         assertFalse(QuestTargets.matches("npc:Skeleton_Pirate_Captain","Skeleton_Fighter"),"titles still name one kind");
         assertFalse(QuestTargets.countsForQuest(Set.of("npc:Ghoul"),"Skeleton"));
     }
+    @Test void everyIronQuestCanBeFinishedWithTheIronTheWorldHas(){
+        var pass=new Gson().fromJson(new InputStreamReader(Objects.requireNonNull(RecurringQuestsTest.class.getResourceAsStream("/Server/EterniaMod/Seasons/beta_season.json"))),SeasonService.Definition.class);
+        for(String id:List.of("daily_iron","daily_iron_stone","daily_iron_sandstone")){
+            var quest=pass.quests().stream().filter(q->q.id().endsWith("/"+id)).findFirst().orElseThrow();
+            var s=new EterniaServices(new InMemoryStore());UUID actor=UUID.randomUUID();s.accounts().recordAuthenticatedLogin(actor,"Miner");
+            var one=new SeasonService.Definition("eternia:test","Test",List.of(1000L),List.of(),List.of(quest));
+            s.seasons().register(one);s.seasons().select(actor,one.id());
+            for(String rock:List.of("Ore_Iron_Basalt_Cracked","Ore_Copper_Sandstone"))s.seasons().recordActivity(new SeasonService.Activity(UUID.randomUUID(),actor,SeasonService.ActivityKind.MINE,rock,1,0,"mine:"+rock,true));
+            assertEquals(0,s.seasons().quests(actor,one.id()).getFirst().count(),id);
+            for(int n=0;n<quest.required();n++)s.seasons().recordActivity(new SeasonService.Activity(UUID.randomUUID(),actor,SeasonService.ActivityKind.MINE,"Ore_Iron_Basalt",1,0,"mine:"+n,true));
+            assertTrue(s.seasons().quests(actor,one.id()).getFirst().completed(),id);
+        }
+        assertFalse(QuestTargets.countsForQuest(Set.of("Ore_Copper_Stone"),"Ore_Copper_Sandstone"));
+    }
     @Test void twelveRipePumpkinsCompleteThePublishedQuestOnce(){
         var s=new EterniaServices(new InMemoryStore());
         var actor=UUID.randomUUID();

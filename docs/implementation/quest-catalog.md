@@ -35,9 +35,9 @@ Daily reset: 00:00 UTC. Weekly reset: Monday at 00:00 UTC.
 | Green glimmer | Mine 6 thorium ore. |
 | Blue veins | Mine 6 cobalt ore. |
 | Deep red riches | Mine 4 adamantite ore. |
-| Stonebound iron | Mine 8 iron ore in stone. |
+| Stonebound iron | Mine 8 iron ore in any rock. |
 | Copper in the rock | Mine 8 copper ore in stone. |
-| Desert iron | Mine 8 iron ore in sandstone. |
+| Iron run | Mine 8 iron ore in any rock. |
 
 ## Weekly quests
 

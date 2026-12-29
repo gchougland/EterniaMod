@@ -642,7 +642,7 @@
       "coins": 80,
       "cadence": "DAILY",
       "name": "Stonebound iron",
-      "goal": "Mine 8 iron ore in stone."
+      "goal": "Mine 8 iron ore in any rock."
     },
     {
       "id": "eternia:quest/daily_copper_stone",
@@ -669,8 +669,8 @@
       "bonusXp": 200,
       "coins": 80,
       "cadence": "DAILY",
-      "name": "Desert iron",
-      "goal": "Mine 8 iron ore in sandstone."
+      "name": "Iron run",
+      "goal": "Mine 8 iron ore in any rock."
     },
     {
       "id": "eternia:quest/weekly_patrol",

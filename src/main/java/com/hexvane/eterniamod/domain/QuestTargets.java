@@ -7,11 +7,12 @@ public final class QuestTargets {
     private QuestTargets(){}
     public static boolean matches(Set<String> selectors,String id){return selectors.isEmpty()||selectors.stream().anyMatch(s->matches(s,id));}
     /**
-     * What counts for a quest. One that asks for any kind of skeleton takes every kind: released targets cannot be
-     * edited (SeasonService.register), so npc:Skeleton_Archer in a published season is widened here instead.
+     * What counts for a quest. Released targets cannot be edited (SeasonService.register), so a published season is
+     * widened here instead: one kind of skeleton means every kind, and iron in one rock means iron in any rock. The game
+     * places all natural iron in basalt, so Ore_Iron_Sandstone could never be mined.
      */
     public static boolean countsForQuest(Set<String> selectors,String id){
-        return matches(selectors,id)||skeleton(normal(id))&&selectors.stream().anyMatch(s->s.toLowerCase(Locale.ROOT).startsWith("npc:skeleton"));
+        return matches(selectors,id)||skeleton(normal(id))&&names(selectors,"npc:skeleton")||matches("ore:iron",id)&&names(selectors,"ore_iron_");
     }
     public static boolean matches(String selector,String id){
         if(selector.equals(id))return true;
@@ -30,6 +31,7 @@ public final class QuestTargets {
             default -> false;
         };
     }
+    private static boolean names(Set<String> selectors,String start){return selectors.stream().anyMatch(s->s.toLowerCase(Locale.ROOT).startsWith(start));}
     private static String normal(String id){return id.toLowerCase(Locale.ROOT).replaceFirst("^\\*+","");}
     /** The game's own Skeleton group (*Skeleton*: dungeon and horse skeletons too), and the raised ones it shows as skeletons. */
     private static boolean skeleton(String target){return target.contains("skeleton")||target.startsWith("risen_");}
