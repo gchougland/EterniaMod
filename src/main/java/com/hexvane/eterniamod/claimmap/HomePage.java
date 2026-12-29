@@ -690,7 +690,7 @@ public final class HomePage extends EterniaInteractiveCustomUIPage<HomePage.Data
             var tiles = ClaimMapTiles.inMemory(maps, g);
             PAINTERS.get().execute(() -> {
                 byte[] png = null;
-                var next = wild ? read.withTemples(target) : read;
+                var next = wild ? read.withSharedLand(target) : read;
                 try {
                     var s = asked.withLand(next);
                     Double x = at == null ? null : at[0], z = at == null ? null : at[1];

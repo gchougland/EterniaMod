@@ -21,17 +21,18 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The hexagons Forgotten Temple entrances stand on, which nobody may claim. The world generator says where entrances go,
- * so land nobody has seen yet is known too. Temple portals already standing count as well, for land generated before the
- * game changed where entrances go. The first look at an area takes a moment: never call this on a world thread.
+ * The hexagons Forgotten Temple entrances and Outlander mines stand on, which nobody may claim. The world generator says
+ * where both go, so land nobody has seen yet is known too. Temple portals already standing count as well, for land
+ * generated before the game changed where entrances go. The first look at an area takes a moment: never call this on a
+ * world thread.
  */
-public final class TempleLand {
+public final class SharedLand {
     private static final String TEMPLES = "Monuments.Unique.Temple.Portal";
     private static final String PORTAL_NAME = "server.items.Forgotten_Temple_Portal_Enter.name";
-    /** Entrances are looked up one square of land at a time and remembered. */
+    /** Entrances and mines are looked up one square of land at a time and remembered. */
     static final int TILE = 512;
-    /** Further than any entrance reaches from its middle. */
-    private static final int REACH = 64;
+    /** As far as the game lets a mine's tunnels run from its entrance; temple entrances are far smaller. */
+    private static final int REACH = 250;
     /** Blocks from the middle of a portal to its edge. */
     private static final int PORTAL = 2;
     private static final int MOST_PER_SEARCH = 64;
@@ -39,9 +40,9 @@ public final class TempleLand {
     private record Tile(int seed, int x, int z) {}
     private static final Map<ChunkGenerator, Map<Tile, List<PlotRect>>> KNOWN = new WeakHashMap<>();
 
-    private TempleLand() {}
+    private SharedLand() {}
 
-    /** Every hexagon a temple entrance touches among {@code cells}. */
+    /** Every hexagon a temple entrance or a mine touches among {@code cells}. */
     public static Set<HexCoord> among(World world, HexLattice lattice, Collection<HexCoord> cells) {
         if (world == null || cells.isEmpty()) return Set.of();
         var touched = lattice.cellsTouching(near(world, lattice.bounds(cells)));
@@ -49,7 +50,7 @@ public final class TempleLand {
         return touched;
     }
 
-    /** The ground entrances cover in and around {@code area}. */
+    /** The ground entrances and mines cover in and around {@code area}. */
     static List<PlotRect> near(World world, PlotRect area) {
         var found = new ArrayList<PlotRect>();
         BlockMapMarkersResource.get(world).forEach((x, y, z, marker) -> {
@@ -63,12 +64,12 @@ public final class TempleLand {
         try {
             for (Tile tile : tiles(seed, area)) found.addAll(known.computeIfAbsent(tile, t -> generated(generator, t)));
         } catch (RuntimeException | Error failure) { // the generator reports its own failures as an Error
-            EterniaModPlugin.get().getLogger().atWarning().withCause(failure).log("Forgotten Temple entrances could not be looked up in %s", world.getName());
+            EterniaModPlugin.get().getLogger().atWarning().withCause(failure).log("Forgotten Temples and Outlander mines could not be looked up in %s", world.getName());
         }
         return found;
     }
 
-    /** The squares whose entrances may reach into {@code area}. */
+    /** The squares whose entrances and mines may reach into {@code area}. */
     static List<Tile> tiles(int seed, PlotRect area) {
         var out = new ArrayList<Tile>();
         for (int x = Math.floorDiv(area.x() - REACH, TILE); x <= Math.floorDiv(area.endX() + REACH, TILE); x++)
@@ -77,7 +78,7 @@ public final class TempleLand {
     }
 
     private static List<PlotRect> generated(ChunkGenerator generator, Tile tile) {
-        var out = new ArrayList<PlotRect>();
+        var out = new ArrayList<>(OutlanderMines.within(generator, tile.seed(), new PlotRect(tile.x() * TILE, tile.z() * TILE, TILE, TILE)));
         var uniques = generator.getUniquePrefabs(tile.seed());
         if (uniques != null) for (var unique : uniques) {
             var at = unique.getPosition();
@@ -123,7 +124,7 @@ public final class TempleLand {
 
     private static boolean inside(Tile tile, int x, int z) { return Math.floorDiv(x, TILE) == tile.x() && Math.floorDiv(z, TILE) == tile.z(); }
 
-    private static PlotRect rect(int lowX, int lowZ, int highX, int highZ) { return new PlotRect(lowX, lowZ, highX - lowX + 1, highZ - lowZ + 1); }
+    static PlotRect rect(int lowX, int lowZ, int highX, int highZ) { return new PlotRect(lowX, lowZ, highX - lowX + 1, highZ - lowZ + 1); }
 
     static boolean isTemple(String prefab) {
         String key = plain(prefab), temples = TEMPLES.toLowerCase(Locale.ROOT);

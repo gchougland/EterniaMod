@@ -41,7 +41,7 @@ public final class WildLand {
         return settings;
     }
 
-    /** Land kept free for everyone in {@code world}: portals and roads, the arrival point, and anything past the border. {@link TempleLand} adds the temples. */
+    /** Land kept free for everyone in {@code world}: portals and roads, the arrival point, and anything past the border. {@link SharedLand} adds the temples and mines. */
     public static Predicate<HexCoord> blocked(EterniaModPlugin plugin, String world) {
         HexLattice lattice = WildLandSettings.current().lattice();
         var plan = plugin.getInfrastructure().world(world).orElse(null);
@@ -67,8 +67,8 @@ public final class WildLand {
         Predicate<HexCoord> blocked = blocked(plugin, world);
         return change(plugin, world, () -> {
             // Looked up before the claim is saved, so the save itself stays short.
-            boolean temple = !TempleLand.among(Universe.get().getWorld(world), settings.lattice(), Set.of(cell)).isEmpty();
-            return plugin.getServices().wildLand().add(world, owner, actor, cell, settings, temple ? any -> true : blocked);
+            boolean shared = !SharedLand.among(Universe.get().getWorld(world), settings.lattice(), Set.of(cell)).isEmpty();
+            return plugin.getServices().wildLand().add(world, owner, actor, cell, settings, shared ? any -> true : blocked);
         });
     }
 

@@ -12,7 +12,7 @@ import com.hexvane.eterniamod.placement.HexPlacement;
 import com.hexvane.eterniamod.production.HexRoles;
 import com.hexvane.eterniamod.production.PlotRoles;
 import com.hexvane.eterniamod.runtime.WorldDisplayNames;
-import com.hexvane.eterniamod.wildland.TempleLand;
+import com.hexvane.eterniamod.wildland.SharedLand;
 import com.hexvane.eterniamod.wildland.WildLand;
 import com.hexvane.eterniamod.wildland.WildLandIndex;
 import com.hypixel.hytale.server.core.universe.world.World;
@@ -70,9 +70,9 @@ public record HomeLand(String world, String worldName, ClaimMapGeometry map, Hex
             true, WildLandIndex.world(world.getName()), Set.copyOf(kept));
     }
 
-    /** The same land with the Forgotten Temples kept free too. Not on a world thread: finding them can take a moment. */
-    HomeLand withTemples(World in) {
-        var all = new HashSet<>(TempleLand.among(in, map.lattice(), map.visibleCells()));
+    /** The same land with the Forgotten Temples and Outlander mines kept free too. Not on a world thread: finding them can take a moment. */
+    HomeLand withSharedLand(World in) {
+        var all = new HashSet<>(SharedLand.among(in, map.lattice(), map.visibleCells()));
         if (all.isEmpty()) return this;
         all.addAll(kept);
         return new HomeLand(world, worldName, map, view, plots, wild, spots, roadWork, closed, roads, adventure, claims, Set.copyOf(all));
