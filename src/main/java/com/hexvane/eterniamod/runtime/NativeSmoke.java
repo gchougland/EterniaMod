@@ -486,6 +486,7 @@ public final class NativeSmoke {
             plugin.getLogger().atInfo().log("ETERNIA_MOUNT_PARKED_PASS: ridden mounts survive land falling asleep and waking");
             if ("mount-parked".equals(System.getenv("ETERNIA_NATIVE_CASE"))) return;
             com.hexvane.eterniamod.inventory.NativeInventorySmoke.toolsSurviveWorldChanges(world);
+            com.hexvane.eterniamod.inventory.NativeInventorySmoke.healthWaitsForArmor();
             plugin.getLogger().atInfo().log("ETERNIA_WORLD_TOOLS_PASS: worn hotbar tools survive repeated world changes and saves");
             if ("world-tools".equals(System.getenv("ETERNIA_NATIVE_CASE"))) return;
             if ("wardrobe".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {

@@ -28,6 +28,7 @@
 - Merchants now keep separate stock for every player, so you no longer have to wait for a restock because someone else bought everything.
 - Land with a Forgotten Temple entrance on it can no longer be claimed in adventure worlds, so everyone can use it.
 - Ore quests now count only real ore. The cracked rock around a vein no longer counts or gives XP.
+- Your extra health from armor is no longer lost when you travel from the Hub to an adventure world.
 
 ## [1.2.7] - 12/23/2026
 

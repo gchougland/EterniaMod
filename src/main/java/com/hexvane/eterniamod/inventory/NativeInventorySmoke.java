@@ -8,6 +8,10 @@ import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import com.hypixel.hytale.server.core.modules.entitystats.EntityStatMap;
+import com.hypixel.hytale.server.core.modules.entitystats.asset.DefaultEntityStatTypes;
+import com.hypixel.hytale.server.core.modules.entitystats.modifier.Modifier;
+import com.hypixel.hytale.server.core.modules.entitystats.modifier.StaticModifier;
 import java.util.UUID;
 import java.util.concurrent.*;
 import org.bson.BsonString;
@@ -69,6 +73,25 @@ public final class NativeInventorySmoke {
             Universe.get().getPlayerStorage().save(id, holder, true).get(20, TimeUnit.SECONDS);
             holder = Universe.get().getPlayerStorage().load(id).get(20, TimeUnit.SECONDS);
             if (!hotbar(holder).equals(goingHome ? home : adventure)) throw new IllegalStateException("Tools changed on trip " + trip + ": " + hotbar(holder));
+        }
+    }
+    /** Health above the bare maximum waits for the armor that gives it, even when the player moves on before the first tick. */
+    public static void healthWaitsForArmor() {
+        int id = DefaultEntityStatTypes.getHealth();
+        var holder = EntityStore.REGISTRY.newHolder();
+        var stats = holder.ensureAndGetComponent(EntityStatMap.getComponentType());
+        stats.update();
+        WorldInventories.enter(holder, "world:adventure");
+        stats.putModifier(id, "smoke", new StaticModifier(Modifier.ModifierTarget.MAX, StaticModifier.CalculationType.ADDITIVE, 68));
+        float worn = stats.get(id).getMax() - 8;
+        stats.setStatValue(id, worn);
+        WorldInventories.enter(holder, WorldInventoryBook.SHARED);
+        stats.removeModifier(id, "smoke");
+        for (int trip = 0; trip < 3; trip++) {
+            WorldInventories.enter(holder, "world:adventure");
+            var due = ArrivalHealth.carried(holder, stats.get(id).get());
+            if (due == null || due.getValue() != worn) throw new IllegalStateException("Health was lost on trip " + trip + ": " + due + " instead of " + worn);
+            WorldInventories.enter(holder, WorldInventoryBook.SHARED);
         }
     }
     private static InventoryComponent.Hotbar tools(String... ids) {
