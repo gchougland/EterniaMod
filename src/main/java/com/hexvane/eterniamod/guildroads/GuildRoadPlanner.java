@@ -17,7 +17,7 @@ public final class GuildRoadPlanner {
         for(int i=0;i<length;i++){
             int x=start.x()+dx*i,z=start.z()+dz*i;var cell=new PlotRect(x,z,1,1);
             if(forbidden.stream().anyMatch(r->r.contains(x,z)))throw new IllegalArgumentException("The route crosses public infrastructure, another road or an unrelated plot");
-            if(structures.stream().anyMatch(r->r.gap(cell)<5))throw new IllegalArgumentException("Roads must remain five blocks from houses and additions");
+            if(structures.stream().anyMatch(r->r.overlaps(cell)))throw new IllegalArgumentException("Roads cannot cross houses or additions");
             gap=memberZone.stream().anyMatch(r->r.contains(x,z))?0:gap+1;
             if(gap>5)throw new IllegalArgumentException("Roads may bridge at most five unclaimed blocks between guild member plots");
             result.add(new Cell(x,z));

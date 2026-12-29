@@ -35,7 +35,7 @@ class PublicRoadNetworkTest {
         assertEquals(0,PublicRoadNetwork.distance(new PlotRect(20,20,10,10),line));
     }
     @Test void theReportedOverlappingLotHasAValidNineBlockHousePosition(){
-        assertTrue(HousingRules.structure(new PlotRect(-21,40,24,24),new PlotRect(-16,47,9,9),List.of(new PlotRect(-2,22,5,52))).valid());
-        assertEquals("roadSetback",HousingRules.structure(new PlotRect(-21,40,24,24),new PlotRect(-15,47,9,9),List.of(new PlotRect(-2,22,5,52))).code());
+        assertTrue(HousingRules.structure(new PlotRect(-21,40,24,24),new PlotRect(-11,47,9,9),List.of(new PlotRect(-2,22,5,52))).valid());
+        assertEquals("roadSetback",HousingRules.structure(new PlotRect(-21,40,24,24),new PlotRect(-10,47,9,9),List.of(new PlotRect(-2,22,5,52))).code());
     }
 }

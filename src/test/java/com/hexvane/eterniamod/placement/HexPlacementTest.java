@@ -68,12 +68,12 @@ class HexPlacementTest {
         assertEquals("outsidePlot", HexPlacement.house(ONE, new PlotRect(west.x(), box.z(), 24, 24), List.of(), gap), "corners may not poke out of the slanted sides");
     }
 
-    @Test void housesKeepFiveBlocksFromRoads() {
+    @Test void housesMayStandBesideRoadsButNeverOnThem() {
         PlotRect house = fit(ONE, 14);
-        var road = new PlotRect(house.endX() + 2, house.z() - 10, 2, 40);
+        var road = new PlotRect(house.endX() - 1, house.z() - 10, 2, 40);
         assertEquals("roadSetback", HexPlacement.structure(ONE, house, List.of(road), SETBACK));
-        var far = new PlotRect(house.endX() + 5, house.z() - 10, 2, 40);
-        assertNull(HexPlacement.structure(ONE, house, List.of(far), SETBACK));
+        var beside = new PlotRect(house.endX(), house.z() - 10, 2, 40);
+        assertNull(HexPlacement.structure(ONE, house, List.of(beside), SETBACK));
     }
 
     @Test void decorationsAreLimitedPerHexagon() {

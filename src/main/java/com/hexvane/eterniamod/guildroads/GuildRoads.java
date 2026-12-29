@@ -86,7 +86,7 @@ public final class GuildRoads {
             for(var road:current.roads())if(road.world().equals(world)&&(manage&&road.guild().equals(guild)||personal!=null&&road.guild().equals(personal.getAttachedGuildUuid())&&com.hexvane.eterniamod.housing.PlotAreas.overlaps(personal,road.rectangle())))choices.add(new ChoicePage.Choice("Road at "+road.rectangle().x()+", "+road.rectangle().z()+" · "+road.rectangle().area()+" blocks · "+road.state(),road.state()==GuildRoadRegistry.State.ACTIVE?"Remove":"Recover",(r,s)->{
                 try{var preview=current.previewRemoval(s.getExternalData().getWorld(),player.getUuid(),road.id());s.getComponent(r,Player.getComponentType()).getPageManager().openCustomPage(r,s,new GuildRoadPreviewPage(player,preview));}catch(Exception e){error(player,e);}
             }));
-            ChoicePage.open(ref,store,player,"Guild community roads","Straight, level segments up to 128 blocks. Other members must grant an easement before you build on their plot. Roads bridge at most five unclaimed blocks and remain five blocks from houses. Remove a segment before claiming land across it.",choices);
+            ChoicePage.open(ref,store,player,"Guild community roads","Straight, level segments up to 128 blocks. Other members must grant an easement before you build on their plot. Roads bridge at most five unclaimed blocks and cannot cross houses. Remove a segment before claiming land across it.",choices);
         }catch(Exception e){error(player,e);}
     }
     static void error(PlayerRef player,Exception error){player.sendMessage(Message.raw(error.getMessage()==null?"Guild road action could not finish":error.getMessage()));}

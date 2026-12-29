@@ -61,7 +61,7 @@ public final class HousingRules {
     }
     public static Result structure(PlotRect plot, PlotRect building, List<PlotRect> roads) {
         if (!plot.contains(building)) return Result.no("outsidePlot", "Houses and additions must stay inside your plot.");
-        if (roads.stream().anyMatch(r -> r.overlaps(building) || r.gap(building) < 5)) return Result.no("roadSetback", "Houses and additions need five clear blocks from roads.");
+        if (roads.stream().anyMatch(r -> r.overlaps(building))) return Result.no("roadSetback", "Houses and additions must stay off the road.");
         return Result.yes();
     }
     public static boolean allowedSize(PlotRect rect, boolean guild, boolean upgraded) {

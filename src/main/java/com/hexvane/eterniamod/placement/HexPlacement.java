@@ -71,12 +71,12 @@ public final class HexPlacement {
 
     /**
      * A house or addition footprint on a hex plot, or null when it fits. Order matters for the player: outside the
-     * plot, then too close to the edge, then too close to a road.
+     * plot, then too close to the edge, then on a road.
      */
     public static String structure(PlotCells cells, PlotRect building, List<PlotRect> roads, int setback) {
         if (!HexFit.fits(cells.lattice(), cells.cells(), building, 0)) return OUTSIDE;
         if (!HexFit.fits(cells.lattice(), cells.cells(), building, setback)) return EDGE + ":" + setback;
-        if (roads.stream().anyMatch(r -> r.overlaps(building) || r.gap(building) < 5)) return ROAD;
+        if (roads.stream().anyMatch(r -> r.overlaps(building))) return ROAD;
         return null;
     }
 

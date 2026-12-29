@@ -14,10 +14,10 @@ class GuildRoadPlannerTest {
         assertThrows(IllegalArgumentException.class,()->route(new Cell(1,0),new Cell(8,0),List.of(plots.getFirst(),new PlotRect(8,0,2,2)),List.of(),List.of()));
         assertThrows(IllegalArgumentException.class,()->route(new Cell(1,0),new Cell(5,0),plots,List.of(),List.of()));
     }
-    @Test void publicColumnsForeignPlotsAndHouseSetbackAreNeverBridged(){
+    @Test void publicColumnsForeignPlotsAndHousesAreNeverBridged(){
         var zone=List.of(new PlotRect(-10,-10,60,60));var house=List.of(new PlotRect(0,10,10,10));
-        assertEquals(8,route(new Cell(0,4),new Cell(7,4),zone,List.of(),house).size());
-        assertThrows(IllegalArgumentException.class,()->route(new Cell(0,5),new Cell(7,5),zone,List.of(),house));
+        assertEquals(8,route(new Cell(0,9),new Cell(7,9),zone,List.of(),house).size());
+        assertThrows(IllegalArgumentException.class,()->route(new Cell(0,10),new Cell(7,10),zone,List.of(),house));
         assertThrows(IllegalArgumentException.class,()->route(new Cell(0,4),new Cell(7,4),zone,List.of(new PlotRect(4,4,1,1)),house));
     }
     @Test void editMaskIsStraightBoundedAndIndependentOfEndpointDirection(){

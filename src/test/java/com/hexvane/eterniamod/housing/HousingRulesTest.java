@@ -46,8 +46,8 @@ class HousingRulesTest {
     @Test void roadsMayCrossPlotsButNeverStructures() {
         var rect=new PlotRect(0,0,24,24);var road=new PlotRect(20,-20,2,100);
         assertTrue(claim(new Candidate(rect,Scope.PUBLIC,null,false,0),List.of(),List.of(road),List.of(new PlotRect(-5,0,1,1))).valid());
-        assertFalse(structure(rect,new PlotRect(5,5,14,14),List.of(road)).valid());
-        assertTrue(structure(rect,new PlotRect(5,5,10,14),List.of(road)).valid());
+        assertFalse(structure(rect,new PlotRect(5,5,16,14),List.of(road)).valid());
+        assertTrue(structure(rect,new PlotRect(5,5,15,14),List.of(road)).valid());
     }
     @Test void guildRectanglesHaveExactAreaAndRequireApprovalConnector() {
         assertTrue(allowedSize(new PlotRect(0,0,36,64),true,false));

@@ -187,8 +187,10 @@ class HexClaimRulesTest {
         assertTrue(HexClaimRules.structure(plot, house, ROAD, HexPlotSettings.DEFAULTS).valid(), "the 14 block house fits one cell");
         assertTrue(HexClaimRules.structure(plot, new PlotRect(box.x(), box.z() + L.tipDepth(), 14, 15), ROAD, HexPlotSettings.DEFAULTS).valid(), "a house may touch the border");
         assertEquals(HexClaimRules.Reason.OUTSIDE, HexClaimRules.structure(plot, new PlotRect(box.x() - 1, box.z() + L.tipDepth(), 14, 15), ROAD, HexPlotSettings.DEFAULTS).reason());
-        var roadBeside = List.of(new PlotRect(box.x() + 9, house.endZ() + 2, 14, 1));
-        assertEquals(HexClaimRules.Reason.ROAD_SETBACK, HexClaimRules.structure(plot, house, roadBeside, HexPlotSettings.DEFAULTS).reason());
+        var roadBeside = List.of(new PlotRect(box.x() + 9, house.endZ(), 14, 1));
+        assertTrue(HexClaimRules.structure(plot, house, roadBeside, HexPlotSettings.DEFAULTS).valid(), "a house may stand right beside a road");
+        var roadUnder = List.of(new PlotRect(box.x() + 9, house.endZ() - 1, 14, 1));
+        assertEquals(HexClaimRules.Reason.ROAD_SETBACK, HexClaimRules.structure(plot, house, roadUnder, HexPlotSettings.DEFAULTS).reason());
     }
 
     @Test void expansionUsesDataCapsAndReportsCount() {

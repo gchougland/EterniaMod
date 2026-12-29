@@ -78,7 +78,7 @@ public final class HexClaimRules {
         CELL_FULL("cellFull", "This hex is full. Try another part of your plot, or add a hex."),
         GENERATORS_FULL("generatorsFull", "This hex has all the generators it can hold. Try another part of your plot."),
         SETBACK("setback", "Houses need {count} clear blocks inside the plot border."),
-        ROAD_SETBACK("roadSetback", "Houses need five clear blocks from roads."),
+        ROAD_SETBACK("roadSetback", "Houses must stay off the road."),
         PICK_UP_ALLOWED("pickUpAllowed", "You can pick up this hex."),
         NOT_OWNED("notOwned", "This hex is not part of your plot."),
         LAST_HOUSE_HEX("lastHouseHex", "Every plot keeps one house hex."),
@@ -292,13 +292,13 @@ public final class HexClaimRules {
     }
 
     /**
-     * A house or addition footprint: inside the cells with any setback from the outer border, and five blocks clear of
+     * A house or addition footprint: inside the cells with any setback from the outer border, and off the
      * roads (the hex form of {@code HousingRules.structure}).
      */
     public static Result structure(PlotCells plot, PlotRect building, List<PlotRect> roads, HexPlotSettings settings) {
         if (!HexFit.fits(plot.lattice(), plot.cells(), building, 0)) return Result.of(Reason.OUTSIDE);
         if (!HexFit.fits(plot.lattice(), plot.cells(), building, settings.houseSetback())) return Result.of(Reason.SETBACK, settings.houseSetback());
-        if (roads.stream().anyMatch(r -> r.overlaps(building) || r.gap(building) < 5)) return Result.of(Reason.ROAD_SETBACK);
+        if (roads.stream().anyMatch(r -> r.overlaps(building))) return Result.of(Reason.ROAD_SETBACK);
         return Result.of(Reason.PLACE_ALLOWED);
     }
 

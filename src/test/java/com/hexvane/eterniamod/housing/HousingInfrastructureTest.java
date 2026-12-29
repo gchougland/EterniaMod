@@ -138,7 +138,7 @@ class HousingInfrastructureTest {
         var result=new HousingInfrastructure(file,w->w.equals("housing")?List.of(new PlotRect(0,0,10,1),new PlotRect(20,0,5,1)):List.of());
         result.load();return result;
     }
-    @Test void dynamicRoadsProtectColumnsAndStructureSetbacksWithoutCreatingPublicClaimAnchors() throws Exception {
+    @Test void dynamicRoadsProtectColumnsAndKeepStructuresOffWithoutCreatingPublicClaimAnchors() throws Exception {
         var infrastructure=infrastructure();
         assertTrue(infrastructure.protectedColumn("housing",8,0));
         assertTrue(infrastructure.intersectsProtected("housing",new PlotRect(22,-2,1,4)));
@@ -147,7 +147,7 @@ class HousingInfrastructureTest {
         assertEquals(3,infrastructure.structureRoads("housing").size());
         assertFalse(infrastructure.publicProtectedColumn("housing",8,0));
         assertTrue(infrastructure.publicPortalColumn("housing",4,0));
-        var plot=new PlotRect(0,0,32,32);var house=new PlotRect(5,5,14,14);
+        var plot=new PlotRect(0,0,32,32);var house=new PlotRect(5,0,14,14);
         assertTrue(HousingRules.structure(plot,house,infrastructure.world("housing").orElseThrow().roads()).valid());
         assertEquals("roadSetback",HousingRules.structure(plot,house,infrastructure.structureRoads("housing")).code());
     }

@@ -643,6 +643,14 @@ final class NativeHexSmoke {
         var centred = com.hexvane.eterniamod.placement.PlotFootprintUtil.computeFootprint(cottage.resolvePrefabAnchorWorld(sign, Rotation.None), Rotation.None, buffer);
         plugin.getServices().ownership().grant(new OwnershipService.GrantRequest("border-house", Owner.player(MIRA), "eternia:house/garden_cottage", OwnershipService.Kind.UNLOCK, 1, null));
         boolean west = !plot.getCells().contains(cell.neighbor(3));
+        // A public road runs along the outside of that border.
+        var infra = plugin.getInfrastructure();
+        var plan = infra.world(world.getName()).orElseThrow();
+        var areas = new java.util.TreeMap<>(plan.areas());
+        areas.put("border-road", new com.hexvane.eterniamod.housing.HousingInfrastructure.Area(com.hexvane.eterniamod.housing.HousingInfrastructure.AreaKind.ROAD,
+            new com.hexvane.eterniamod.housing.PlotRect(west ? box.x() - 2 : box.endX(), sign.z - 12, 2, 24)));
+        try { infra.saveWorld(infra.snapshot().revision(), world.getName(), plan.withAreas(areas)); }
+        catch (java.io.IOException failure) { throw new IllegalStateException(failure); }
         var edge = new Vector3i(sign).add(west ? box.x() - centred.getMinX() : box.endX() - 1 - centred.getMaxX(), 0, 0);
         PropWork.world(world, () -> {
             String refusal = com.hexvane.eterniamod.placement.BuildingPlacementValidator.preview(world, manager, plot, MIRA, edge, Rotation.None, cottage, plugin);
@@ -653,7 +661,7 @@ final class NativeHexSmoke {
             catch (Exception failure) { throw new IllegalStateException("Could not build a house on the border", failure); }
             int x = west ? box.x() : box.endX() - 1, blocks = 0;
             for (int z = box.z(); z < box.endZ(); z++) for (int y = edge.y - 2; y < edge.y + 14; y++) if (ChunkSectionBlockUtil.blockId(world, x, y, z) != 0) blocks++;
-            plugin.getLogger().atInfo().log("ETERNIA_NATIVE_BORDER_HOUSE_PASS: house built on the border, %d blocks in the last column", blocks);
+            plugin.getLogger().atInfo().log("ETERNIA_NATIVE_BORDER_HOUSE_PASS: house built on the border beside a road, %d blocks in the last column", blocks);
             return null;
         });
     }
