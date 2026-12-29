@@ -37,7 +37,7 @@ These are recommendations that implementation can proceed around, not additional
 
 | Decision | Proposed default |
 | --- | --- |
-| Active ownership | One personal plot per account; one guild membership per account; one plot and one main house per guild |
+| Active ownership | One personal plot per account; one guild membership per account; one plot per guild, with as many houses as fit |
 | Personal plot shapes | 24 × 24 free; 32 × 32 paid. Support footprint definitions; launch additional personal shapes only after checking useful buildable space |
 | Guild plot shapes | 48 × 48 or 36 × 64 free; 64 × 64 or 32 × 128 paid. Rectangles can rotate 90 degrees |
 | Guild eligibility | Five distinct current member accounts to claim; dropping below five later does not automatically evict a guild |

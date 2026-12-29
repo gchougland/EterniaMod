@@ -116,7 +116,7 @@ Keep player UI choices small; content belongs in catalogs. Staff get a prefab au
 
 ### Content placement categories
 
-- **House styles:** primary shells, with player/guild scope, fit bounds, safe spawn and management points. One main house per plot.
+- **House styles:** primary shells, with player/guild scope, fit bounds, safe spawn and management points. A plot holds as many houses as fit without overlapping.
 - **Props:** furniture, paintings, wall decor, counters, beds, rugs, trees, fountains, fences, statues, gazebos and lights. Interior/exterior are useful tags rather than separate ownership systems.
 - **Additions:** porch, deck, side room and basement modules, attached to compatible sockets. They count toward structure setbacks and collision bounds. Basement themes can be treasure rooms or dungeons without adding combat behavior.
 - **Finishes:** block palettes for roof, walls, floors and trim. Use semantic regions and compatibility rules; never blindly replace every matching block type throughout a plot.

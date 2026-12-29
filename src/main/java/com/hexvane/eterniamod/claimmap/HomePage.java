@@ -79,7 +79,7 @@ public final class HomePage extends EterniaInteractiveCustomUIPage<HomePage.Data
     private boolean started, settled, loading, loadAgain, working, finishing, good;
     private boolean guildTab, production = true;
     private Step step = Step.PLOT;
-    private UUID plot, wantedPlot;
+    private UUID plot, wantedPlot, house;
     private HexCoord selected;
     private int option, count = 1;
     private Set<HexCoord> custom;
@@ -163,7 +163,7 @@ public final class HomePage extends EterniaInteractiveCustomUIPage<HomePage.Data
 
     private State state() {
         return new State(account, guildTab, step, plot, production, selected, option, custom == null ? null : Set.copyOf(custom), count, land, here.getName(), adventure,
-            plugin.getFreeMoves().on(), plugin.getRuntimeConfig().local(), working, notice, good, people, HexLand.names(), this::worldOf, plugin.getTravel().openHousingWorlds());
+            plugin.getFreeMoves().on(), plugin.getRuntimeConfig().local(), working, notice, good, people, HexLand.names(), this::worldOf, plugin.getTravel().openHousingWorlds(), house);
     }
 
     private String worldOf(UUID id) {
@@ -294,7 +294,10 @@ public final class HomePage extends EterniaInteractiveCustomUIPage<HomePage.Data
             case "SaveName" -> saveName(data.name);
             case "Move" -> step = Step.MOVE;
             case "Pack" -> step = Step.PACK;
-            case "PackHouse" -> step = Step.PACK_HOUSE;
+            case "PackHouse" -> {
+                try { house = UUID.fromString(arg); } catch (IllegalArgumentException unknown) { return true; }
+                step = Step.PACK_HOUSE;
+            }
             case "MoveNow", "PackNow" -> pack(action.equals("MoveNow"));
             case "PackHouseNow" -> packHouse(ref, store);
             case "Go" -> {
@@ -858,9 +861,9 @@ public final class HomePage extends EterniaInteractiveCustomUIPage<HomePage.Data
     }
 
     private void packHouse(Ref<EntityStore> ref, Store<EntityStore> store) {
-        if (plot == null || !here.getName().equals(viewed)) return;
-        run(BuildingPickupCommit.pickup(ref, store, plot, plugin), packed -> {
-            say("Your house is packed." + (packed == 0 ? "" : packed == 1 ? " 1 decoration inside was packed too." : " " + packed + " decorations inside were packed too."), true);
+        if (plot == null || house == null || !here.getName().equals(viewed)) return;
+        run(BuildingPickupCommit.pickup(ref, store, plot, house, plugin), packed -> {
+            say("That house is packed." + (packed == 0 ? "" : packed == 1 ? " 1 decoration inside was packed too." : " " + packed + " decorations inside were packed too."), true);
             com.hexvane.eterniamod.hub.HubPlotVisibilityOverlay.refreshIfEnabled(playerRef, here, plugin);
             step = Step.PLOT;
         });

@@ -33,7 +33,15 @@ public final class PlotFootprintUtil {
             origin.x + bounds.getMaxX(), origin.y + bounds.getMaxY(), origin.z + bounds.getMaxZ());
     }
 
-    private record Geometry(HubPlotFootprint blocks, HubPlotFootprint decoration, boolean nonempty) {}
+    /** Every cell placing the prefab writes to: its blocks, the air it clears, and its entities. */
+    @Nonnull
+    public static HubPlotFootprint computeWritten(@Nonnull Vector3i origin, @Nonnull Rotation yaw, @Nonnull IPrefabBuffer buffer) {
+        var b = geometry(yaw, buffer).written();
+        return new HubPlotFootprint(origin.x + b.getMinX(), origin.y + b.getMinY(), origin.z + b.getMinZ(),
+            origin.x + b.getMaxX(), origin.y + b.getMaxY(), origin.z + b.getMaxZ());
+    }
+
+    private record Geometry(HubPlotFootprint blocks, HubPlotFootprint decoration, HubPlotFootprint written, boolean nonempty) {}
     // Cached prefab buffers are replaced on reload. World threads never contend on a shared geometry lock.
     private static final ThreadLocal<java.util.WeakHashMap<IPrefabBuffer, Geometry[]>> FOOTPRINTS =
         ThreadLocal.withInitial(java.util.WeakHashMap::new);
@@ -59,9 +67,11 @@ public final class PlotFootprintUtil {
         final int[] e = {
             Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE
         };
+        final int[] w = e.clone();
         buffer.forEach(
             IPrefabBuffer.iterateAllColumns(),
             (x, y, z, blockId, holder, supportValue, blockRotation, filler, t, fluidId, fluidLevel) -> {
+                include(w, x, y, z);
                 if (blockId == 0) {
                     return;
                 }
@@ -97,6 +107,7 @@ public final class PlotFootprintUtil {
                     pr.rotate(at);
                     at.add(0.5, 0, 0.5);
                     int wx = (int) Math.floor(at.x), wy = (int) Math.floor(at.y), wz = (int) Math.floor(at.z);
+                    include(w, wx, wy, wz);
                     e[0] = Math.min(e[0], wx);
                     e[1] = Math.min(e[1], wy);
                     e[2] = Math.min(e[2], wz);
@@ -111,7 +122,16 @@ public final class PlotFootprintUtil {
         boolean hasBlocks = b[0] != Integer.MAX_VALUE;
         var blocks = hasBlocks ? bounds(b) : new HubPlotFootprint(0, 0, 0, 0, 0, 0);
         var decoration = hasBlocks ? bounds(f) : e[0] != Integer.MAX_VALUE ? bounds(e) : blocks;
-        return new Geometry(blocks, decoration, hasBlocks || hasEntities[0]);
+        return new Geometry(blocks, decoration, w[0] == Integer.MAX_VALUE ? blocks : bounds(w), hasBlocks || hasEntities[0]);
+    }
+
+    private static void include(int[] box, int x, int y, int z) {
+        box[0] = Math.min(box[0], x);
+        box[1] = Math.min(box[1], y);
+        box[2] = Math.min(box[2], z);
+        box[3] = Math.max(box[3], x);
+        box[4] = Math.max(box[4], y);
+        box[5] = Math.max(box[5], z);
     }
 
     private static HubPlotFootprint bounds(int[] b) {

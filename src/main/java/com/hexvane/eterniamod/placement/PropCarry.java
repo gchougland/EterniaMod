@@ -204,14 +204,14 @@ public final class PropCarry {
             var anchor = clearOfWall(centred(sign, session, def, buffer), aim, session, def, buffer);
             if ("addition".equals(def.getCategory())) {
                 var plot = plot(session);
-                var house = plot == null ? null : plot.getBuilding();
-                var style = house == null ? null : plugin.getBuildingCatalog().get(house.getBuildingId());
-                if (style != null) {
-                    var origin = def.resolvePrefabAnchorWorld(anchor,session.getPrefabYaw());
-                    var snap = style.nearbySocket(def.getId(),new Vector3i(house.getAnchorX(),house.getAnchorY(),house.getAnchorZ()),
-                        house.resolveRotationYaw(),origin);
-                    if (snap != null) anchor.add(snap.sub(origin));
+                var origin = def.resolvePrefabAnchorWorld(anchor,session.getPrefabYaw());
+                Vector3i nearest = null;
+                if (plot != null) for (var house : plot.getBuildings()) {
+                    var style = plugin.getBuildingCatalog().get(house.getBuildingId());
+                    var snap = style == null ? null : style.nearbySocket(def.getId(),house.anchor(),house.resolveRotationYaw(),origin);
+                    if (snap != null && (nearest == null || snap.distanceSquared(origin) < nearest.distanceSquared(origin))) nearest = snap;
                 }
+                if (nearest != null) anchor.add(new Vector3i(nearest).sub(origin));
             }
             session.setAnchor(anchor);
             if (HexPlacement.isGenerator(def)) {

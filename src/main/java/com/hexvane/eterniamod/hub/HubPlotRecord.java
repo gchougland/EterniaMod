@@ -33,6 +33,11 @@ public final class HubPlotRecord {
     @Nullable
     private HubPlotBuilding building;
 
+    /** Houses after the first. {@code building} is never empty while this holds any. */
+    @SerializedName("moreBuildings")
+    @Nullable
+    private List<HubPlotBuilding> moreBuildings;
+
     @SerializedName("props")
     @Nullable
     private List<HubPlotProp> props;
@@ -56,7 +61,7 @@ public final class HubPlotRecord {
 
     public HubPlotRecord() {}
 
-    /** Footprints, buildings and prop entries are replaced as values. Only the prop list is edited in place. */
+    /** Footprints, buildings and prop entries are replaced as values. Only the prop and house lists are edited in place. */
     public HubPlotRecord snapshot() {
         getCells(); // Initialize the footprint's lazy index before handing it to a worker.
         var copy = new HubPlotRecord(plotId, worldName, footprint, ownerUuid);
@@ -64,6 +69,7 @@ public final class HubPlotRecord {
         copy.attachedGuildUuid = attachedGuildUuid;
         copy.terrainLevel = terrainLevel;
         copy.building = building;
+        copy.moreBuildings = moreBuildings == null ? null : new ArrayList<>(moreBuildings);
         copy.props = props == null ? null : new ArrayList<>(props);
         return copy;
     }
@@ -124,13 +130,58 @@ public final class HubPlotRecord {
         this.ownerUuid = ownerUuid;
     }
 
+    /** The plot's first house: where /home and shop visits land. */
     @Nullable
     public HubPlotBuilding getBuilding() {
         return building;
     }
 
+    /** Replaces the first house, or takes it off the plot with null (the next one is first then). */
     public void setBuilding(@Nullable HubPlotBuilding building) {
-        this.building = building;
+        if (building == null && moreBuildings != null && !moreBuildings.isEmpty()) this.building = moreBuildings.removeFirst();
+        else this.building = building;
+    }
+
+    /** Every house on the plot, the first one first. */
+    @Nonnull
+    public List<HubPlotBuilding> getBuildings() {
+        if (!hasBuilding()) return List.of();
+        var all = new ArrayList<HubPlotBuilding>();
+        all.add(building);
+        if (moreBuildings != null) all.addAll(moreBuildings);
+        return all;
+    }
+
+    /** The house with this ownership record. A house from before records were kept is the only one without its own. */
+    @Nullable
+    public HubPlotBuilding building(@Nonnull UUID instanceId) {
+        HubPlotBuilding unnamed = null;
+        for (var house : getBuildings()) {
+            if (instanceId.equals(house.getInstanceId())) return house;
+            if (house.getInstanceId() == null) unnamed = house;
+        }
+        return unnamed;
+    }
+
+    /** Adds a house. One already recorded for the same placement is replaced, so finishing it twice is harmless. */
+    public void putBuilding(@Nonnull HubPlotBuilding house) {
+        var houses = getBuildings();
+        for (int i = 0; i < houses.size(); i++) {
+            var old = houses.get(i);
+            boolean same = old.getInstanceId() == null ? old.standsAs(house) : old.getInstanceId().equals(house.getInstanceId());
+            if (!same) continue;
+            if (i == 0) building = house; else moreBuildings.set(i - 1, house);
+            return;
+        }
+        if (houses.isEmpty()) { building = house; return; }
+        if (moreBuildings == null) moreBuildings = new ArrayList<>();
+        moreBuildings.add(house);
+    }
+
+    public boolean removeBuilding(@Nullable HubPlotBuilding house) {
+        if (house == null) return false;
+        if (house == building) { setBuilding(null); return true; }
+        return moreBuildings != null && moreBuildings.removeIf(other -> other == house);
     }
 
     public boolean hasBuilding() {

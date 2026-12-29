@@ -78,6 +78,7 @@ public final class BuildingPickupPageSupplier implements OpenCustomUIInteraction
             playerRef.sendMessage(Message.translation("eterniamod_common.eterniamod.common.notYourPlot"));
             return null;
         }
-        return new BuildingPickupPage(playerRef, plotId);
+        var house = com.hexvane.eterniamod.placement.PlotHouses.at(plugin, plot, targetBlock.x, targetBlock.z);
+        return new BuildingPickupPage(playerRef, plotId, house == null ? null : house.getInstanceId());
     }
 }

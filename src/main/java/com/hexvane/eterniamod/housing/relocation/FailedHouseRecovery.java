@@ -45,7 +45,8 @@ public final class FailedHouseRecovery {
         var existing=services.provenance().find(instance).orElse(null);
         if(existing!=null&&(!existing.owner().equals(owner)||!existing.contentId().equals(content)||!existing.sourceReference().equals(source)
             ||!existing.propertyId().equals(plot.getPlotId())||!Set.of("PLACED","PACKED").contains(existing.state())))return false;
-        if(services.provenance().instances(plot.getPlotId()).stream().anyMatch(i->!i.id().equals(instance)&&i.state().equals("PLACED")&&"HOUSE".equals(i.nativeData().get("kind"))))return false;
+        // The plot's other houses must all be accounted for. This one may or may not have been written down yet.
+        var others=services.provenance().instances(plot.getPlotId()).stream().filter(i->!i.id().equals(instance)&&i.state().equals("PLACED")&&"HOUSE".equals(i.nativeData().get("kind"))).toList();
         var before=snapshots.load(new SnapshotFiles.Saved(manifest.getString("before").getValue(),manifest.getString("beforeHash").getValue()));
         var after=snapshots.load(new SnapshotFiles.Saved(manifest.getString("after").getValue(),manifest.getString("afterHash").getValue()));
         if(!before.bounds().equals(after.bounds())||!before.document().getArray("entities",new BsonArray()).isEmpty())return false;
@@ -54,10 +55,9 @@ public final class FailedHouseRecovery {
             if(!plot.getFootprint().containsHorizontal(x,z)||plugin.getInfrastructure().protectedColumn(world.getName(),x,z))return false;
         for(var entity:after.document().getArray("entities",new BsonArray()))if(!NativeDecorativeEntities.instance(entity).equals(instance))return false;
         Pose pose=pose(plugin,catalog,manifest,after);
-        if(plot.hasBuilding()) {
-            var house=plot.getBuilding();
-            if(!catalog.equals(house.getBuildingId())||house.getAnchorX()!=pose.origin.x||house.getAnchorY()!=pose.origin.y||house.getAnchorZ()!=pose.origin.z||house.resolveRotationYaw()!=pose.yaw)return false;
-        }
+        var house=new HubPlotBuilding(instance,catalog,pose.origin,pose.yaw);
+        var known=NativeRelocationCoordinator.houses(plot,others);
+        for(var standing:plot.getBuildings())if(!standing.standsAs(house)&&!known.containsKey(standing))return false;
         if(existing!=null&&existing.state().equals("PLACED")&&(!after.file().reference().equals(existing.nativeData().get("after"))||!after.file().sha256().equals(existing.nativeData().get("afterHash"))))return false;
         // Verify before changing any ownership/plot metadata. Includes entity identity, contents and rotation.
         PropWork.world(world, () -> snapshots.readForVerification(world,after,bounds.origin(),Set.of(instance),true)).run();
@@ -73,7 +73,7 @@ public final class FailedHouseRecovery {
             var live=manager.getPlot(plot.getPlotId());
             if(live==null || !owner.equals(HousingAccess.owner(live)))
                 throw new IllegalStateException("The plot changed during house recovery.");
-            live.setBuilding(new HubPlotBuilding(catalog,pose.origin.x,pose.origin.y,pose.origin.z,pose.yaw,List.of()));
+            live.putBuilding(house);
             manager.updatePlot(live);
             return manager.saveAsync();
         }).join();

@@ -85,7 +85,7 @@ public final class HexClaimRules {
         NO_HOUSE_HEX("noHouseHex", "You have no house hexes left. Get more first."),
         NO_PRODUCTION_HEX("noProductionHex", "You have no production hexes left. Get more first."),
         SPAN("span", "This hex is too far from the other side of your plot."),
-        HOUSE_HERE("houseHere", "Your house stands on this hex. Pack your house first."),
+        HOUSE_HERE("houseHere", "A house stands on this hex. Pack that house first."),
         PATH_HERE("pathHere", "Your garden path crosses this hex. Remove the path first from your Collection.");
 
         private final String id;

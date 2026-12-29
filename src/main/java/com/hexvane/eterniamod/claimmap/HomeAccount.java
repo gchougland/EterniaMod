@@ -16,17 +16,23 @@ public record HomeAccount(UUID player, Owned mine, Owned guild, String guildName
 
     public UUID guildId() { return guild == null ? null : guild.owner().id(); }
 
+    /** A house on a plot: its ownership record and its style. */
+    public record House(UUID instance, String content) {}
+
     /**
-     * One owner's plots, oldest first, and what they have to change them with. {@code houses} is the house on each plot;
+     * One owner's plots, oldest first, and what they have to change them with. {@code houses} are the houses on each plot, first built first;
      * {@code owed} is what setting the packed guild plot down costs; the {@code may} flags are the player's guild role.
      */
-    public record Owned(Owner owner, List<HousingService.Property> plots, Map<UUID, String> houses, boolean unfinished, long moves,
+    public record Owned(Owner owner, List<HousingService.Property> plots, Map<UUID, List<House>> houses, boolean unfinished, long moves,
                         long extraPlots, HexCounts.Count hexes, long crowns, long coins, long owed, boolean larger,
                         boolean mayClaim, boolean mayResize, boolean mayBuy, boolean mayMove, boolean mayWild) {
         public Owned {
             plots = List.copyOf(plots);
             houses = Map.copyOf(houses);
         }
+
+        /** The houses on a plot, or packed with it. */
+        public List<House> houses(UUID plot) { return houses.getOrDefault(plot, List.of()); }
 
         public boolean isGuild() { return owner.kind() == Owner.Kind.GUILD; }
 
@@ -74,11 +80,15 @@ public record HomeAccount(UUID player, Owned mine, Owned guild, String guildName
         var plots = services.housing().properties(owner);
         var states = new HashMap<UUID, HousingService.State>();
         for (var p : plots) states.put(p.slot().propertyId(), p.slot().state());
-        var houses = new HashMap<UUID, String>();
+        var built = new HashMap<UUID, List<ProvenanceService.Instance>>();
         if (!plots.isEmpty()) for (var item : services.provenance().ownedInstances(owner)) {
             if (!"HOUSE".equals(item.nativeData().get("kind")) || !states.containsKey(item.propertyId())) continue;
-            if ("PLACED".equals(item.state()) || states.get(item.propertyId()) == HousingService.State.PACKED) houses.put(item.propertyId(), item.contentId());
+            if ("PLACED".equals(item.state()) || states.get(item.propertyId()) == HousingService.State.PACKED) built.computeIfAbsent(item.propertyId(), id -> new ArrayList<>()).add(item);
         }
+        var houses = new HashMap<UUID, List<House>>();
+        built.forEach((plot, items) -> houses.put(plot, items.stream()
+            .sorted(java.util.Comparator.comparingLong((ProvenanceService.Instance i) -> Long.parseLong(i.nativeData().getOrDefault("placedAt", "0"))))
+            .map(i -> new House(i.id(), i.contentId())).toList()));
         var packed = new ArrayList<HousingService.Property>();
         for (var p : plots) if (p.slot().state() == HousingService.State.PACKED) packed.add(p);
         long extra = services.ownership().available(me, guild ? RankRewards.GUILD_PLOT : RankRewards.PLOT);

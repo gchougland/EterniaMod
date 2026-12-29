@@ -30,6 +30,7 @@
 - Ore quests now count only real ore. The cracked rock around a vein no longer counts or gives XP.
 - Your extra health from armor is no longer lost when you travel from the Hub to an adventure world.
 - Houses, additions and palette blocks can now go right up to the border of your plot, and right beside a road.
+- You can now place as many houses on a plot as you have room for, even the same style more than once. Pack each one on its own from the Home screen.
 
 ## [1.2.7] - 12/23/2026
 

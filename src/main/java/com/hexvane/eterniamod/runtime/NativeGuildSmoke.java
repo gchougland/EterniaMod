@@ -182,7 +182,7 @@ public final class NativeGuildSmoke {
         check(rule.valid(), "Fixture house must follow actual native structure setbacks: " + rule.message());
         var placed = NativePlacementTransactions.place(plugin, world, plot, actor, catalogId,
             origin, Rotation.None, prefab, true);
-        plot.setBuilding(new HubPlotBuilding(catalogId, origin.x, origin.y, origin.z, Rotation.None, List.of()));
+        plot.putBuilding(new HubPlotBuilding(placed.instanceId(), catalogId, origin, Rotation.None));
         var manager = EterniaWorldRegistries.getOrCreateHubPlotManager(world, plugin);
         manager.updatePlot(plot);
         manager.saveIfDirty();

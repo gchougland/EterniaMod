@@ -83,8 +83,7 @@ public final class CustomizationService implements AutoCloseable {
     private record HouseSurfaceKey(SnapshotFiles.Saved before, SnapshotFiles.Saved after, String catalog, int x, int z, int turn) {}
     private final Map<HouseSurfaceKey,List<PlotRect>> houseSurfaces = new LinkedHashMap<>();
 
-    private List<PlotRect> houseSurface(HubPlotRecord plot, ProvenanceService.Instance instance) throws IOException {
-        var building = plot.getBuilding();
+    private List<PlotRect> houseSurface(HubPlotBuilding building, ProvenanceService.Instance instance) throws IOException {
         var before = pointer(instance.nativeData(), "before");
         var after = pointer(instance.nativeData(), "after");
         var key = new HouseSurfaceKey(before, after, building.getBuildingId(), building.getAnchorX(), building.getAnchorZ(), building.resolveRotationYaw().ordinal());
@@ -137,13 +136,14 @@ public final class CustomizationService implements AutoCloseable {
         var protectedAreas=new ArrayList<PlotRect>();
         var instances=plugin.getServices().provenance().instances(plot.getPlotId());
         Set<UUID> verified = new HashSet<>();
-        boolean house = false;
+        var houses = new ArrayList<>(plot.getBuildings());
         for(var placed:instances){
             if(!placed.state().equals("PLACED")) continue;
             verified.add(placed.id());
-            house |= "HOUSE".equals(placed.nativeData().get("kind"));
-            if (plot.hasBuilding() && "HOUSE".equals(placed.nativeData().get("kind"))) {
-                protectedAreas.addAll(houseSurface(plot,placed));
+            var building = "HOUSE".equals(placed.nativeData().get("kind")) ? plot.building(placed.id()) : null;
+            if (building != null) {
+                houses.remove(building);
+                protectedAreas.addAll(houseSurface(building,placed));
                 continue;
             }
             var file=pointer(placed.nativeData(),"after");
@@ -158,8 +158,7 @@ public final class CustomizationService implements AutoCloseable {
             }
             protectedAreas.add(new PlotRect(box.minX(),box.minZ(),box.maxX()-box.minX(),box.maxZ()-box.minZ()));
         }
-        if(plot.hasBuilding() && !house) {
-            var old=plot.getBuilding();
+        for(var old:houses) {
             var def=plugin.getBuildingCatalog().get(old.getBuildingId());
             protectedAreas.add(legacyFootprint(def==null?null:def.getPrefabPath(),old.getAnchorX(),old.getAnchorY(),old.getAnchorZ(),old.resolveRotationYaw(),true));
         }
@@ -206,7 +205,7 @@ public final class CustomizationService implements AutoCloseable {
         return PropWork.world(world,()->{
             var live=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(property);
             if(!current.getAsBoolean() || live==null || !Objects.equals(HousingAccess.owner(live),HousingAccess.owner(plot))
-                || live.getBuilding()!=plot.getBuilding() || !live.getProps().equals(plot.getProps())
+                || !live.getBuildings().equals(plot.getBuildings()) || !live.getProps().equals(plot.getProps())
                 || !HousingAccess.canNow(plugin,live,actor,capability)) return 0;
             var roads=plugin.getInfrastructure().structureRoads(world.getName());
             int changed=0;
@@ -295,16 +294,20 @@ public final class CustomizationService implements AutoCloseable {
     }
 
     public Preview palette(World world,UUID property,UUID actor,CustomizationCatalog.Palette palette)throws IOException {
+        return palette(world,property,actor,palette,null);
+    }
+    /** Repaints the plot's house of the palette's style. With several of them, the one closest to {@code near}. */
+    public Preview palette(World world,UUID property,UUID actor,CustomizationCatalog.Palette palette,org.joml.Vector3i near)throws IOException {
         String content="eternia:palette/"+palette.id();var plot=plotSnapshot(world,property);
         requireAccess(plot,actor,content,"housing.palette");
-        if(!plot.hasBuilding()||!plot.getBuilding().getBuildingId().equals(palette.houseId()))throw new IllegalStateException("This palette requires its matching house style");
-        var instance=plugin.getServices().provenance().instances(property).stream().filter(i->i.state().equals("PLACED")&&"HOUSE".equals(i.nativeData().get("kind"))).findFirst().orElseThrow(()->new IllegalStateException("House provenance is missing"));
+        var house=plot.getBuildings().stream().filter(h->palette.houseId().equals(h.getBuildingId()))
+            .min(Comparator.comparingLong(h->near==null?0:h.anchor().distanceSquared(near))).orElseThrow(()->new IllegalStateException("This palette requires its matching house style"));
+        var instance=plugin.getServices().provenance().instances(property).stream().filter(i->i.state().equals("PLACED")&&"HOUSE".equals(i.nativeData().get("kind"))&&plot.building(i.id())==house).findFirst().orElseThrow(()->new IllegalStateException("House provenance is missing"));
         if(!instance.owner().equals(HousingAccess.owner(plot)))throw new IllegalStateException("House custody does not match plot");
         var files=snapshots();var expected=files.load(pointer(instance.nativeData(),"after"));
         var base=instance.nativeData().containsKey("paletteBase")?files.load(pointer(instance.nativeData(),"paletteBase")):expected;
         var expectedCells=CellEdits.index(expected.document(),"blocks");var mask=new BsonArray();
         var bounds=expected.bounds();var roads=plugin.getInfrastructure().structureRoads(world.getName());
-        var house=plot.getBuilding();
         var definition=plugin.getBuildingCatalog().get(house.getBuildingId());
         var buffer=definition==null?null:PrefabResolveUtil.resolvePrefabBuffer(definition.getPrefabPath());
         if(buffer==null)throw new IllegalStateException("The house style could not be loaded.");

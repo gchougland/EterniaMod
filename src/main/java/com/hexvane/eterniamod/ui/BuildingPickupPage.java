@@ -25,10 +25,14 @@ public final class BuildingPickupPage extends EterniaInteractiveCustomUIPage<Bui
 
     @Nonnull
     private final UUID plotId;
+    /** The house the player used, null for one from before houses had their own record. */
+    @Nullable
+    private final UUID house;
 
-    public BuildingPickupPage(@Nonnull PlayerRef playerRef, @Nonnull UUID plotId) {
+    public BuildingPickupPage(@Nonnull PlayerRef playerRef, @Nonnull UUID plotId, @Nullable UUID house) {
         super(playerRef, CustomPageLifetime.CanDismissOrCloseThroughInteraction, PageData.CODEC);
         this.plotId = plotId;
+        this.house = house;
     }
 
     @Override
@@ -69,7 +73,7 @@ public final class BuildingPickupPage extends EterniaInteractiveCustomUIPage<Bui
         var world = store.getExternalData().getWorld();
         world.execute(() -> {
             if (!ref.isValid()) return;
-            BuildingPickupCommit.pickup(ref, store, plotId, plugin).whenCompleteAsync((count, failure) -> {
+            BuildingPickupCommit.pickup(ref, store, plotId, house, plugin).whenCompleteAsync((count, failure) -> {
                 packing = false;
                 if (failure != null) {
                     plugin.getLogger().atWarning().withCause(failure).log("Could not pack the house on plot %s", plotId);

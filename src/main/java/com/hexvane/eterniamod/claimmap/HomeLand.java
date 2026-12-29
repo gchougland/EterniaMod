@@ -29,8 +29,8 @@ public record HomeLand(String world, String worldName, ClaimMapGeometry map, Hex
                        boolean adventure, Map<HexCoord, WildLandIndex.Land> claims, Set<HexCoord> kept) {
     private static final int PACKED_RADIUS = 7, PACKED_LIMIT = 60, FREE_LOOKUPS = 400;
 
-    /** One of the viewer's plots as it stands: its hexes, where the house is, and the stations on each hex. */
-    public record Plot(PlotRoles roles, Set<HexCoord> houseCells, Map<HexCoord, Map<String, Integer>> stations) {}
+    /** One of the viewer's plots as it stands: its hexes, the houses standing on each hex, and the stations on each hex. */
+    public record Plot(PlotRoles roles, Map<HexCoord, List<String>> houses, Map<HexCoord, Map<String, Integer>> stations) {}
 
     /** The packed plot being set down. */
     public record Packed(PlotCells cells, HexClaimRules.Kind kind) {}
@@ -44,7 +44,7 @@ public record HomeLand(String world, String worldName, ClaimMapGeometry map, Hex
             boolean own = info.ownerKind() == HexLandView.OwnerKind.PLAYER ? player.equals(info.ownerId()) : guild != null && guild.equals(info.ownerId());
             HubPlotRecord record = own ? manager.getPlot(info.plotId()) : null;
             var roles = record == null ? null : HexRoles.of(plugin, record);
-            if (roles != null) plots.put(info.plotId(), new Plot(roles, Set.copyOf(HexRoles.houseCells(plugin, record)), stations(plugin, record)));
+            if (roles != null) plots.put(info.plotId(), new Plot(roles, houses(plugin, record), stations(plugin, record)));
         }
         var wild = new HashSet<HexCoord>();
         for (HexCoord cell : map.visibleCells()) if (!allowed.test(cell)) wild.add(cell);
@@ -59,6 +59,13 @@ public record HomeLand(String world, String worldName, ClaimMapGeometry map, Hex
         plugin.getInfrastructure().world(world.getName()).ifPresent(plan -> { roads.addAll(plan.roads()); roads.addAll(plan.portals()); });
         return new HomeLand(world.getName(), WorldDisplayNames.name(world.getName()), map, view, Map.copyOf(plots), Set.copyOf(wild), Set.copyOf(spots),
             roadWork, plugin.getClaimClosures().isClosed(world.getName()), List.copyOf(roads), false, Map.of(), Set.of());
+    }
+
+    private static Map<HexCoord, List<String>> houses(EterniaModPlugin plugin, HubPlotRecord plot) {
+        var out = new HashMap<HexCoord, List<String>>();
+        for (var house : plot.getBuildings())
+            for (var cell : HexRoles.houseCells(plugin, plot, house)) out.computeIfAbsent(cell, c -> new ArrayList<>()).add("eternia:house/" + house.getBuildingId());
+        return out;
     }
 
     /** The land around {@code map} in an adventure world, where hexes are claimed one by one. */

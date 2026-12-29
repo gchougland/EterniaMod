@@ -72,7 +72,7 @@ public final class PlotWipe {
                 else {
                     UUID op = NativePlacementTransactions.pickup(plugin, world, plot, null, item.id());
                     try {
-                        if (kind.equals("HOUSE")) { plot.setBuilding(null); manager.updatePlot(plot); }
+                        if (kind.equals("HOUSE")) { plot.removeBuilding(plot.building(item.id())); manager.updatePlot(plot); }
                         else manager.removeProp(plot,item.id());
                         manager.saveIfDirty();
                         NativePlacementTransactions.complete(plugin, op);

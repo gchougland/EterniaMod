@@ -101,7 +101,9 @@ public final class CustomizationMenus {
     private static void previewPalette(CustomizationService service,UUID plot,CustomizationCatalog.Palette palette,
                                        Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player){
         var world=store.getExternalData().getWorld();
-        preview(plot,player,ref,store,()->service.palette(world,plot,player.getUuid(),palette));
+        var at=store.getComponent(ref,com.hypixel.hytale.server.core.modules.entity.component.TransformComponent.getComponentType()).getPosition();
+        var near=new org.joml.Vector3i((int)Math.floor(at.x),(int)Math.floor(at.y),(int)Math.floor(at.z));
+        preview(plot,player,ref,store,()->service.palette(world,plot,player.getUuid(),palette,near));
     }
     private static void preview(UUID plot,PlayerRef player,Ref<EntityStore> ref,Store<EntityStore> store,
                                 java.util.concurrent.Callable<CustomizationService.Preview> factory){

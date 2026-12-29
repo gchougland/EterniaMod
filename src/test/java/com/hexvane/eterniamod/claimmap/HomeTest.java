@@ -143,7 +143,7 @@ class HomeTest {
         assertNull(HomeLogic.newPlotReason(at(free, Step.PLOT, false, null).withLand(null)), "another housing world has room");
         var s = at(free, Step.PLOT, false, null);
         var single = new State(s.account(), s.guildTab(), s.step(), s.plot(), s.production(), s.selected(), s.option(), s.custom(), s.count(), s.land(), s.here(),
-            s.adventure(), s.freeMoves(), s.localTesting(), false, null, false, s.people(), s.names(), s.worldOf(), Set.of("hub"));
+            s.adventure(), s.freeMoves(), s.localTesting(), false, null, false, s.people(), s.names(), s.worldOf(), Set.of("hub"), s.house());
         assertTrue(HomeLogic.view(single).rows().stream().noneMatch(r -> r.action().equals("New")), "no second plot is offered with one housing world");
         assertEquals("+1 housing plot", HomeLogic.view(single).rows().getLast().name(), "but the extra plot they can have is shown");
         assertEquals("1 of 2", HomeLogic.view(single).plotsCount());
@@ -190,10 +190,22 @@ class HomeTest {
         }
     }
 
+    @Test void everyHouseOnAPlotIsShownAndPackedOnItsOwn() {
+        var s = at(HomeScenes.withTwoHouses(HomeScenes.settled(street, 2, 2), mine), Step.PLOT, false, null);
+        var things = HomeLogic.view(s).side().stream().filter(p -> p instanceof HomeView.Thing).map(p -> (HomeView.Thing) p).toList();
+        assertEquals(List.of("PackHouse:" + HomeScenes.FIRST.instance(), "PackHouse:" + HomeScenes.SECOND.instance(), "House"),
+            things.stream().map(p -> p.button().action()).toList());
+        var pack = HomeLogic.view(new State(s.account(), s.guildTab(), Step.PACK_HOUSE, s.plot(), s.production(), s.selected(), s.option(), s.custom(), s.count(), s.land(), s.here(),
+            s.adventure(), s.freeMoves(), s.localTesting(), false, null, false, s.people(), s.names(), s.worldOf(), s.openWorlds(), HomeScenes.SECOND.instance()));
+        var shown = pack.side().stream().filter(p -> p instanceof HomeView.Thing).map(p -> ((HomeView.Thing) p).picture()).toList();
+        assertEquals(List.of(com.hexvane.eterniamod.ui.ContentImages.path(HomeScenes.COTTAGE, false)), shown);
+        assertEquals("PackHouseNow", pack.main().action());
+    }
+
     @Test void nothingCanBePressedTwiceWhileItWorks() {
         var s = at(HomeScenes.settled(street, 2, 2), Step.HEX, true, cells().getLast());
         var busy = HomeLogic.view(new State(s.account(), s.guildTab(), s.step(), s.plot(), s.production(), s.selected(), s.option(), s.custom(), s.count(), s.land(), s.here(),
-            s.adventure(), s.freeMoves(), s.localTesting(), true, null, false, s.people(), s.names(), s.worldOf(), s.openWorlds()));
+            s.adventure(), s.freeMoves(), s.localTesting(), true, null, false, s.people(), s.names(), s.worldOf(), s.openWorlds(), s.house()));
         assertFalse(busy.main().enabled());
         assertTrue(busy.more().stream().noneMatch(HomeView.Button::enabled));
         assertFalse(busy.production().canPlace());

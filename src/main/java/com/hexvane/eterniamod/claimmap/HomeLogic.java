@@ -33,13 +33,13 @@ public final class HomeLogic {
     /**
      * Everything on screen now. {@code plot} is the plot the right side is about, {@code selected} the pressed hex,
      * {@code option} which way a plot of several hexes is laid over it, {@code custom} hexes picked one by one for it.
-     * {@code openWorlds} are the housing worlds that take plots now.
+     * {@code openWorlds} are the housing worlds that take plots now. {@code house} is the house being packed.
      * {@code here} is the world the player stands in and {@code adventure} its name when land is claimed there.
      */
     public record State(HomeAccount account, boolean guildTab, Step step, UUID plot, boolean production, HexCoord selected, int option,
                         Set<HexCoord> custom, int count, HomeLand land, String here, String adventure, boolean freeMoves, boolean localTesting,
                         boolean working, Message notice, boolean noticeGood, HomeWild.People people, Function<UUID, String> names,
-                        Function<UUID, String> worldOf, Set<String> openWorlds) {
+                        Function<UUID, String> worldOf, Set<String> openWorlds, UUID house) {
         Owned owned() { return account.owned(guildTab); }
 
         HousingService.Property property() { return plot == null ? null : owned().plot(plot); }
@@ -51,7 +51,7 @@ public final class HomeLogic {
 
         State withLand(HomeLand next) {
             return new State(account, guildTab, step, plot, production, selected, option, custom, count, next, here, adventure, freeMoves, localTesting,
-                working, notice, noticeGood, people, names, worldOf, openWorlds);
+                working, notice, noticeGood, people, names, worldOf, openWorlds, house);
         }
 
         boolean guildPlots() { return guildTab && account.guild() != null; }
@@ -180,7 +180,7 @@ public final class HomeLogic {
             case "roleHouseTouch" -> "A house hex has to touch one of your house hexes.";
             default -> "This hex cannot change right now.";
         };
-        if (up && plot.houseCells().contains(s.selected())) return "Your house stands on this hex. Pack your house first.";
+        if (up && plot.houses().containsKey(s.selected())) return "A house stands on this hex. Pack that house first.";
         boolean makes = plot.roles().of(s.selected()) == Role.HOUSE;
         if (!up && s.owned().hexes().of(makes) < 1) return "You need a " + (makes ? "production" : "house") + " hex to swap it for.";
         return null;
@@ -350,8 +350,8 @@ public final class HomeLogic {
 
     private static String rowPicture(Owned own, HousingService.Property p) {
         if (p.slot().state() == HousingService.State.PACKED) return "EterniaMod/Icons/parcel.png";
-        String house = own.houses().get(p.slot().propertyId());
-        return house == null ? "EterniaMod/Icons/plot.png" : ContentImages.path(house, false);
+        var houses = own.houses(p.slot().propertyId());
+        return houses.isEmpty() ? "EterniaMod/Icons/plot.png" : ContentImages.path(houses.getFirst().content(), false);
     }
 
     private static String rowSub(State s, Owned own, HousingService.Property p) {
@@ -398,11 +398,13 @@ public final class HomeLogic {
         side.add(new Tiles(new Tile("EterniaMod/Icons/move.png", "Move plot", cost, "Move", canMove), new Tile("EterniaMod/Icons/parcel.png", "Pack plot", cost, "Pack", canMove)));
         if (own.unfinished() && !s.working())
             side.add(new Warn("Something is out of place", "Nothing is lost. Fix it to go on.", new Button("Fix my plot", "Fix")));
-        String house = own.houses().get(id);
-        if (house == null) side.add(new Thing("EterniaMod/Icons/housing.png", "No house here yet", own.isGuild() ? "Pick one your guild owns" : "Pick one from your Collection",
+        var houses = own.houses(id);
+        if (houses.isEmpty()) side.add(new Thing("EterniaMod/Icons/housing.png", "No house here yet", own.isGuild() ? "Pick one your guild owns" : "Pick one from your Collection",
             new Button("Choose a house", "House", !s.working())));
-        else side.add(new Thing(ContentImages.path(house, false), naming.apply(house), own.isGuild() ? "Your guild's house on this plot" : "Your house on this plot",
-            new Button("Pack house", "PackHouse", !s.working())));
+        for (var house : houses) side.add(new Thing(ContentImages.path(house.content(), false), naming.apply(house.content()), own.isGuild() ? "Your guild's house on this plot" : "Your house on this plot",
+            new Button("Pack house", "PackHouse:" + house.instance(), !s.working())));
+        if (!houses.isEmpty()) side.add(new Thing("EterniaMod/Icons/housing.png", "Add another house", "As many as fit on your house hexes",
+            new Button("Choose a house", "House", !s.working())));
         if (own.isGuild()) side.add(new Thing("EterniaMod/Icons/furnishing.png", "Guild decorations and stations", "Place them while you stand here", new Button("Browse", "Decorations", !s.working())));
         size(s, side, null);
         if (own.isGuild()) side.add(new Hint("EterniaMod/Icons/guild.png", "Guild hexes are shared. Your guild role decides who can place or pick them up."));
@@ -452,13 +454,9 @@ public final class HomeLogic {
         side.add(new Head(s.owned().name(p), production ? "Production hex" : "House hex", null));
         side.add(new Text("Pick it up to use it somewhere else, on this plot or another one."));
         var stations = plot.stations().getOrDefault(s.selected(), Map.of());
-        boolean house = plot.houseCells().contains(s.selected());
-        if (house || !stations.isEmpty()) side.add(new Kicker("On this hex"));
-        if (house) {
-            String content = s.owned().houses().get(s.plot());
-            side.add(new Thing(content == null ? "EterniaMod/Icons/housing.png" : ContentImages.path(content, false),
-                content == null ? "Your house" : naming.apply(content), "Pack it before you pick this hex up", null));
-        }
+        var houses = plot.houses().getOrDefault(s.selected(), List.of());
+        if (!houses.isEmpty() || !stations.isEmpty()) side.add(new Kicker("On this hex"));
+        for (String house : houses) side.add(new Thing(ContentImages.path(house, false), naming.apply(house), "Pack it before you pick this hex up", null));
         int shown = 0;
         for (var station : stations.entrySet()) {
             if (++shown > 3) { side.add(new Text("And " + (stations.size() - 3) + " more.")); break; }
@@ -577,8 +575,7 @@ public final class HomeLogic {
         side.add(new Fact("Fits here", option == null ? "Press a spot to see" : ready ? packed.size() == 1 ? "Yes" : packed.size() == 2 ? "Yes, both hexes" : "Yes, all " + packed.size() + " hexes" : "Not here",
             option != null && !ready ? HomeScreen.ALERT : HomeScreen.TEXT));
         if (option != null && !ready) side.add(new Text(plain(option.result())));
-        String house = own.houses().get(s.plot());
-        if (house != null) side.add(new Thing(ContentImages.path(house, false), naming.apply(house), "Comes back with the plot", null));
+        for (var house : own.houses(s.plot())) side.add(new Thing(ContentImages.path(house.content(), false), naming.apply(house.content()), "Comes back with the plot", null));
         side.main = new Button(!ready ? "Press a green spot" : own.owed() > 0 ? "Pay " + crowns(own.owed(), false) + " and set it down" : "Set down " + own.name(p) + " here", "SetDown",
             ready && own.mayMove() && own.crowns() >= own.owed());
         if (packed.size() > 1) {
@@ -604,8 +601,8 @@ public final class HomeLogic {
         boolean pack = s.step() == Step.PACK;
         String name = s.owned().name(p);
         side.add(new Head(name, pack ? "Pack this plot" : "Move this plot", null));
-        side.add(new Text(pack ? "Your house and everything on the plot is kept safe. Set it down again from here whenever you like."
-            : "Your house and everything on the plot is packed first. Then you choose the new spot on the map."));
+        side.add(new Text(pack ? "Everything on the plot is kept safe, houses too. Set it down again from here whenever you like."
+            : "Everything on the plot is packed first, houses too. Then you choose the new spot on the map."));
         long moves = s.owned().moves();
         side.add(new Fact("Cost", s.freeMoves() ? "Free right now" : "1 move credit", HomeScreen.GOLD));
         if (!s.freeMoves()) side.add(new Fact("Your moves", moves + " now, " + Math.max(0, moves - 1) + " after this"));
@@ -616,7 +613,8 @@ public final class HomeLogic {
     }
 
     private static void packHouse(State s, Side side) {
-        String house = s.plot() == null ? null : s.owned().houses().get(s.plot());
+        String house = s.plot() == null ? null : s.owned().houses(s.plot()).stream()
+            .filter(h -> h.instance().equals(s.house())).map(HomeAccount.House::content).findFirst().orElse(null);
         if (house == null) { plot(s, side); return; }
         side.add(new Head(s.owned().name(s.property()), "Pack this house", null));
         side.add(new Thing(ContentImages.path(house, false), naming.apply(house), "Goes back to " + (s.owned().isGuild() ? "your guild's houses" : "your Collection"), null));

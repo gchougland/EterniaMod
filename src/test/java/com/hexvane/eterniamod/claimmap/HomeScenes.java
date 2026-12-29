@@ -117,14 +117,15 @@ final class HomeScenes {
     // What the player owns on that street
     // ------------------------------------------------------------------------------------------------------------
 
-    static final String CABIN = "eternia:house/starter_cabin";
+    static final String CABIN = "eternia:house/starter_cabin", COTTAGE = "eternia:house/stone_cottage";
+    static final HomeAccount.House FIRST = new HomeAccount.House(new UUID(70, 1), CABIN), SECOND = new HomeAccount.House(new UUID(70, 2), COTTAGE);
 
     static HousingService.Property plot(Owner owner, UUID id, HousingService.State state, PlotCells cells, String name) {
         return new HousingService.Property(new HousingService.Slot(owner, id, state, null, 1, null, null),
             HousingService.ClaimLocation.ofCells("hub", cells, HousingService.ClaimScope.PUBLIC, null, true), name);
     }
 
-    static HomeAccount.Owned owned(Owner owner, List<HousingService.Property> plots, Map<UUID, String> houses, long house, long production, long crowns, boolean larger) {
+    static HomeAccount.Owned owned(Owner owner, List<HousingService.Property> plots, Map<UUID, List<HomeAccount.House>> houses, long house, long production, long crowns, boolean larger) {
         return new HomeAccount.Owned(owner, plots, houses, false, 2, 0, new HexCounts.Count(house, production), crowns, 5_000, 0, larger, true, true, true, true, true);
     }
 
@@ -137,15 +138,20 @@ final class HomeScenes {
         Owner me = Owner.player(w.me()), guild = Owner.guild(w.myGuild());
         var here = plot(me, w.myPlot(), HousingService.State.ACTIVE, w.view().plots().get(w.myPlot()).cells(), "Rosewater Cottage");
         var guildPlot = plot(guild, new UUID(10, 2), HousingService.State.ACTIVE, w.view().plots().get(new UUID(10, 2)).cells(), null);
-        return new HomeAccount(w.me(), owned(me, List.of(here), Map.of(w.myPlot(), CABIN), house, production, 4_250, false),
+        return new HomeAccount(w.me(), owned(me, List.of(here), Map.of(w.myPlot(), List.of(FIRST)), house, production, 4_250, false),
             owned(guild, List.of(guildPlot), Map.of(), 1, 2, 8_000, false), "Lanterns", 6, w.myPlot(), Set.of(me.key()));
+    }
+
+    static HomeAccount withTwoHouses(HomeAccount a, UUID plot) {
+        var o = a.mine();
+        return new HomeAccount(a.player(), owned(o.owner(), o.plots(), Map.of(plot, List.of(FIRST, SECOND)), 3, 5, o.crowns(), o.larger()), a.guild(), a.guildName(), 6, plot, Set.of());
     }
 
     /** {@link #settled} with the plot packed. */
     static HomeAccount packed(World w, PlotCells cells) {
         Owner me = Owner.player(w.me());
         var plot = plot(me, w.myPlot(), HousingService.State.PACKED, cells, "Rosewater Cottage");
-        return new HomeAccount(w.me(), owned(me, List.of(plot), Map.of(w.myPlot(), CABIN), 1, 0, 300, false), null, null, 0, null, Set.of());
+        return new HomeAccount(w.me(), owned(me, List.of(plot), Map.of(w.myPlot(), List.of(FIRST)), 1, 0, 300, false), null, null, 0, null, Set.of());
     }
 
     /** The plot's hexes with the first one a house and the rest production. */
@@ -163,7 +169,7 @@ final class HomeScenes {
             if (info == null) continue;
             var roles = roles(info.cells());
             var cells = info.cells().cells();
-            plots.put(id, new HomeLand.Plot(roles, Set.of(cells.getFirst()), Map.of(cells.getLast(), Map.of("eternia:prop/station_farmer", 1, "eternia:prop/station_miner", 1))));
+            plots.put(id, new HomeLand.Plot(roles, Map.of(cells.getFirst(), List.of(CABIN)), Map.of(cells.getLast(), Map.of("eternia:prop/station_farmer", 1, "eternia:prop/station_miner", 1))));
         }
         return new HomeLand("hub", "Housing Meadows", w.window(), w.view(), plots, wild, spots, false, false, w.roads(), false, Map.of(), Set.of());
     }
@@ -175,7 +181,7 @@ final class HomeScenes {
     static HomeLogic.State state(World w, HomeLand land, HomeAccount account, boolean guild, HomeLogic.Step step, UUID plot, boolean production, HexCoord selected,
             int option, Set<HexCoord> custom) {
         return new HomeLogic.State(account, guild, step, plot, production, selected, option, custom, 3, land, "hub", null, false, false, false, null, false,
-            HomeWild.People.NONE, w.names()::get, id -> "Housing Meadows", Set.of("hub", "meadows2"));
+            HomeWild.People.NONE, w.names()::get, id -> "Housing Meadows", Set.of("hub", "meadows2"), FIRST.instance());
     }
 
     /** Land around the middle of an adventure world, with a neighbour close by. */
@@ -193,7 +199,7 @@ final class HomeScenes {
     static HomeLogic.State wild(World w, HomeLogic.Step step, HexCoord selected) {
         var people = new HomeWild.People(Map.of(new UUID(5, 5).toString(), "Wren"), Map.of(new UUID(6, 6).toString(), "Thistle"), new UUID(5, 5).toString());
         return new HomeLogic.State(settled(w, 3, 5), false, step, null, false, selected, 0, null, 1, wilds(w), "wilds", "Adventure One", false, false, false, null, false,
-            people, w.names()::get, id -> "Housing Meadows", Set.of("hub", "meadows2"));
+            people, w.names()::get, id -> "Housing Meadows", Set.of("hub", "meadows2"), FIRST.instance());
     }
 
     static String picturePath(String scene) { return "Icons/ItemsGenerated/EterniaMod_ClaimMap_preview_" + scene + ".png"; }
@@ -229,6 +235,7 @@ final class HomeScenes {
         out.add(new Scene("11-rename", "naming a plot", state(s, rich, false, Step.RENAME, mine, false, null)));
         out.add(new Scene("12-move", "moving a plot", state(s, rich, false, Step.MOVE, mine, false, null)));
         out.add(new Scene("13-pack-house", "packing the house", state(s, rich, false, Step.PACK_HOUSE, mine, false, null)));
+        out.add(new Scene("13-two-houses", "a plot with two houses", state(s, withTwoHouses(rich, mine), false, Step.PLOT, mine, true, null)));
         var g = wilds(s).map();
         HexCoord home = g.cellAtPixel(g.pixelWidth() / 2.0, g.pixelHeight() / 2.0);
         out.add(new Scene("14-wild", "land in an adventure world", wild(s, Step.LAND, null)));

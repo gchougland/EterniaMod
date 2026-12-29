@@ -56,7 +56,7 @@ public final class NativePlacementTransactions {
                 if(target!=null){
                     var item=services.provenance().find(target).orElse(null);
                     // Already packed, or no longer on this plot: nothing in the world is waiting on this pickup.
-                    if(item==null||!item.state().equals("PLACED")||!item.propertyId().equals(plot.getPlotId())){services.journal().advance(op.id(),current.revision(),JournalService.State.CANCELLED);resolved++;continue;}
+                    if(item==null||!item.state().equals("PLACED")||!item.propertyId().equals(plot.getPlotId())){if(item!=null&&item.state().equals("PACKED"))takeOffPlot(plugin,world,plot.getPlotId(),item);services.journal().advance(op.id(),current.revision(),JournalService.State.CANCELLED);resolved++;continue;}
                     if(!changed(plugin,world,item)){services.journal().advance(op.id(),current.revision(),JournalService.State.CANCELLED);resolved++;continue;}
                     finishPickup(plugin,world,plot,current,item);resolved++;continue;
                 }
@@ -131,13 +131,30 @@ public final class NativePlacementTransactions {
         world(world, () -> restoreGround(world, store, before, restore, item.id())).finish();
         flush(world,b);
         services.provenance().acknowledgePacked(item.id(),item.revision(),NativeRelocationCoordinator.reference(new SnapshotFiles.Saved(op.snapshotRef(),op.snapshotHash())));
-        world(world, () -> {
-            var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
-            var live=manager.getPlot(plot.getPlotId());
-            manager.removeProp(live,item.id());return manager.saveAsync();
-        }).join();
+        takeOffPlot(plugin,world,plot.getPlotId(),item);
         var applied=services.journal().advance(op.id(),op.revision(),JournalService.State.WORLD_APPLIED);
         services.journal().advance(op.id(),applied.revision(),JournalService.State.COMPLETED);
+    }
+    /** Drops a packed object from the plot's own list, when the pickup stopped before it could. */
+    private static void takeOffPlot(EterniaModPlugin plugin,World world,UUID property,ProvenanceService.Instance item) {
+        boolean house="HOUSE".equals(item.nativeData().get("kind"));
+        // A house without its own record may only be taken for this one when no other placed house could be meant.
+        var others=!house?Set.<UUID>of():plugin.getServices().provenance().instances(property).stream()
+            .filter(i->!i.id().equals(item.id())&&i.state().equals("PLACED")&&"HOUSE".equals(i.nativeData().get("kind"))).map(ProvenanceService.Instance::id).collect(java.util.stream.Collectors.toSet());
+        var stands=new AtomicBoolean();
+        world(world, () -> {
+            var manager=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
+            var live=manager.getPlot(property);
+            if(live==null)return CompletableFuture.<Void>completedFuture(null);
+            if(house){
+                var building=live.building(item.id());
+                boolean certain=building!=null&&(building.getInstanceId()!=null||live.getBuildings().stream().map(HubPlotBuilding::getInstanceId).filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet()).containsAll(others));
+                if(certain&&live.removeBuilding(building))manager.updatePlot(live);
+            }else manager.removeProp(live,item.id());
+            stands.set(live.hasBuilding());
+            return manager.saveAsync();
+        }).join();
+        if(house)plugin.getServices().housing().updateBuildingPresent(property,stands.get());
     }
     /** Whether any block in a saved snapshot carries an item container with something in it. */
     static boolean holdsItems(BsonDocument content){
@@ -181,7 +198,9 @@ public final class NativePlacementTransactions {
             throw new IllegalStateException("You need permission to place additions.");
         if(house&&!custodyOwner.equals(owner))throw new IllegalStateException("House unlock must belong to the property owner");
         if(!house)HousingCustody.require(plugin,plot,actor,custodyOwner,HousingCustody.placementCapability(definition));
-        if(house&&(!com.hexvane.eterniamod.housing.HouseUnlocks.usable(plugin.getServices(),owner,actor,content)||plot.hasBuilding()))throw new IllegalStateException("House unlock required and only one house may be placed");
+        if(house&&(!com.hexvane.eterniamod.housing.HouseUnlocks.usable(plugin.getServices(),owner,actor,content)))throw new IllegalStateException("You do not own this house style yet.");
+        if(house){var taken=com.hexvane.eterniamod.placement.PlotHouses.conflict(com.hexvane.eterniamod.placement.PlotHouses.taken(plugin,plot),origin,yaw,buffer);
+            if(taken!=null)throw new IllegalStateException(com.hexvane.eterniamod.placement.PlotHouses.HOUSE.equals(taken)?"Another house is in the way. Choose open ground.":"A decoration is in the way. Pack it first or choose another spot.");}
         if (packedInstance != null) return plugin.getServices().provenance().find(packedInstance)
             .filter(i -> custodyOwner.equals(i.owner()) && content.equals(i.contentId()) && "PACKED".equals(i.state()))
             .orElseThrow(() -> new IllegalStateException("This decoration is no longer in your build inventory."));
@@ -335,14 +354,18 @@ public final class NativePlacementTransactions {
         // BlockSelection iteration holds its read lock: write after it ends.
         for(var cell:cleared)desired.addBlockAtLocalPos(cell[0],cell[1],cell[2],0,0,0,0);
     }
-    /** The house standing on the plot: the most recently placed house record. */
-    public static UUID house(EterniaModPlugin plugin,HubPlotRecord plot){
-        return plugin.getServices().provenance().instances(plot.getPlotId()).stream().filter(i->i.state().equals("PLACED")&&"HOUSE".equals(i.nativeData().get("kind")))
+    /** The ownership record of the plot's first house. */
+    public static UUID house(EterniaModPlugin plugin,HubPlotRecord plot){return house(plugin,plot,plot.getBuilding());}
+    /** The ownership record of one house. A house from before records were kept is the newest one no other house here claims. */
+    public static UUID house(EterniaModPlugin plugin,HubPlotRecord plot,HubPlotBuilding building){
+        if(building!=null&&building.getInstanceId()!=null)return building.getInstanceId();
+        var others=new HashSet<UUID>();for(var other:plot.getBuildings())if(other.getInstanceId()!=null)others.add(other.getInstanceId());
+        return plugin.getServices().provenance().instances(plot.getPlotId()).stream().filter(i->i.state().equals("PLACED")&&"HOUSE".equals(i.nativeData().get("kind"))&&!others.contains(i.id()))
             .max(Comparator.comparingLong(i->Long.parseLong(i.nativeData().getOrDefault("placedAt","0")))).map(ProvenanceService.Instance::id).orElseThrow(()->new IllegalStateException("House provenance missing"));
     }
     /**
      * Objects placed after {@code instanceId} that would be left floating or buried if it were packed alone: anything
-     * whose space overlaps it, and for a house every house addition. Newest first, the order they must be packed in.
+     * whose space overlaps it, and for a house its own additions. Newest first, the order they must be packed in.
      */
     public static List<ProvenanceService.Instance> inTheWay(EterniaModPlugin plugin,HubPlotRecord plot,UUID instanceId) throws IOException {
         var services=plugin.getServices();var item=services.provenance().find(instanceId).orElseThrow(()->new IllegalStateException("Unproven legacy object cannot be packaged"));
@@ -355,6 +378,10 @@ public final class NativePlacementTransactions {
         UUID instanceId = item.id();
         boolean house="HOUSE".equals(item.nativeData().get("kind"));long since=Long.parseLong(item.nativeData().getOrDefault("placedAt","0"));
         var out=new ArrayList<ProvenanceService.Instance>();
+        // An addition goes with every house it touches. One that touches none (an older one) goes with any.
+        var otherHouses=new ArrayList<NativeSnapshotStore.Bounds>();
+        if(house)for(var other:placed)if(!other.id().equals(instanceId)&&other.state().equals("PLACED")&&"HOUSE".equals(other.nativeData().get("kind")))
+            otherHouses.add(store.load(new SnapshotFiles.Saved(other.nativeData().get("before"),other.nativeData().get("beforeHash"))).bounds());
         for(var other:placed) {
             if(other.id().equals(instanceId)||!other.state().equals("PLACED")||"HOUSE".equals(other.nativeData().get("kind"))||"PATH".equals(other.nativeData().get("kind")))continue;
             if(Long.parseLong(other.nativeData().getOrDefault("placedAt","9223372036854775807"))<since)continue;
@@ -362,10 +389,13 @@ public final class NativePlacementTransactions {
             boolean addition=house&&definition!=null&&"addition".equals(definition.getCategory());
             var o=store.load(new SnapshotFiles.Saved(other.nativeData().get("before"),other.nativeData().get("beforeHash"))).bounds();
             boolean overlaps=b.minX()<o.maxX()&&o.minX()<b.maxX()&&b.minY()<o.maxY()&&o.minY()<b.maxY()&&b.minZ()<o.maxZ()&&o.minZ()<b.maxZ();
-            if(addition||overlaps)out.add(other);
+            if(overlaps||addition&&(touches(b,o)||otherHouses.stream().noneMatch(h->touches(h,o))))out.add(other);
         }
         out.sort(Comparator.comparingLong((ProvenanceService.Instance i)->Long.parseLong(i.nativeData().getOrDefault("placedAt","0"))).reversed());
         return out;
+    }
+    private static boolean touches(NativeSnapshotStore.Bounds a,NativeSnapshotStore.Bounds b) {
+        return a.minX()<=b.maxX()&&b.minX()<=a.maxX()&&a.minY()<=b.maxY()&&b.minY()<=a.maxY()&&a.minZ()<=b.maxZ()&&b.minZ()<=a.maxZ();
     }
     /** Player name of a placed object. */
     public static String name(EterniaModPlugin plugin,ProvenanceService.Instance item){

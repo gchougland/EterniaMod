@@ -46,7 +46,7 @@ final class PathPaintPage extends EterniaInteractiveCustomUIPage<ChoicePage.Data
         super(player,CustomPageLifetime.CanDismissOrCloseThroughInteraction,ChoicePage.Data.CODEC);
         this.service=service; this.plot=plot; this.plotId=plot.getPlotId(); this.style=style; this.width=width;
         this.standing=standing; groundY=y; centerX=standing.x(); centerZ=standing.z(); this.roads=roads; this.land=land;
-        if(plot.hasBuilding())landmarks.add(new Cell(plot.getBuilding().getAnchorX(),plot.getBuilding().getAnchorZ()));
+        for(var house:plot.getBuildings())landmarks.add(new Cell(house.getAnchorX(),house.getAnchorZ()));
         for(var prop:plot.getProps())landmarks.add(new Cell(prop.getAnchorX(),prop.getAnchorZ()));
     }
 

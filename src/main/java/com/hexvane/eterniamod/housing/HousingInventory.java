@@ -31,7 +31,7 @@ public final class HousingInventory {
         var building=BuildingPlacementSessions.get(player.getUuid());
         if(building!=null&&building.getWorld()==store.getExternalData().getWorld()) {
             var plot=plot(plugin,store,building.getPlotId());
-            if(plot!=null&&!plot.hasBuilding()&&HousingAccess.canNow(plugin,plot,player.getUuid(),"housing.structure")) {
+            if(plot!=null&&HousingAccess.canNow(plugin,plot,player.getUuid(),"housing.structure")) {
                 store.getComponent(ref,Player.getComponentType()).getPageManager().openCustomPage(ref,store,new BuildingPlacementPage(player,building));return true;
             }
             BuildingPlacementOpenHelper.cancelActive(player,player.getUuid());
@@ -134,7 +134,6 @@ public final class HousingInventory {
     }
     private static void openHousePreview(EterniaModPlugin p,Ref<EntityStore> ref,Store<EntityStore> store,PlayerRef player,HubPlotRecord current,String id){
         var def=p.getBuildingCatalog().get(id);if(def==null)return;
-        if(current.hasBuilding()){player.sendMessage(Message.raw("Pack the house on this plot before placing another. Open Home and press Pack house."));return;}
         Vector3i anchor=BuildingPlacementSnapUtil.anchorAtPlayerFeet(ref,store);if(anchor==null)return;
         var session=new BuildingPlacementSession(store.getExternalData().getWorld(),current.getPlotId(),anchor,0,id);
         BuildingPlacementValidator.findValidPosition(store.getExternalData().getWorld(),current,player.getUuid(),session,def,p);BuildingPlacementSessions.put(player.getUuid(),session);

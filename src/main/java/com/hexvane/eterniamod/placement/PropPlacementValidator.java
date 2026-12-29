@@ -79,21 +79,14 @@ public final class PropPlacementValidator {
                 plugin.getInfrastructure().structureRoads(world.getName()));
             if (!result.valid()) return result.code();
             }
-            var house = plot.getBuilding();var houseDef = plugin.getBuildingCatalog().get(house.getBuildingId());
-            var houseBuffer = houseDef == null ? null : PrefabResolveUtil.resolvePrefabBuffer(houseDef.getPrefabPath());
-            if (houseBuffer == null) return "prefabMissing";
-            var houseFp = PlotFootprintUtil.computeFootprint(new Vector3i(house.getAnchorX(),house.getAnchorY(),house.getAnchorZ()),house.resolveRotationYaw(),houseBuffer);
-            if (!additionTouches(houseFp, propFp)) return "additionDetached";
-            String socket = houseDef.socketProblem(def.getId(), new Vector3i(house.getAnchorX(),house.getAnchorY(),house.getAnchorZ()),
-                house.resolveRotationYaw(), propAnchor, prefabYaw);
-            if (socket != null) return socket;
-            if (houseDef.hasAdditionSockets()) {
-                for (var placed : plot.getProps()) {
-                    if (placed.getAnchorX() != propAnchor.x || placed.getAnchorY() != propAnchor.y || placed.getAnchorZ() != propAnchor.z) continue;
-                    var other = plugin.getPropCatalog().get(placed.getPropId());
-                    if (other != null && "addition".equals(other.getCategory())) return "additionOccupied";
-                }
+            // It may belong to any house here. The best answer counts: it fits one, or it meets one the wrong way, or it meets none.
+            String problem = "prefabMissing";
+            for (var house : plot.getBuildings()) {
+                String here = houseProblem(plugin, plot, house, def, propFp, propAnchor, prefabYaw);
+                if (here == null) { problem = null; break; }
+                if (problem.equals("prefabMissing") || problem.equals("additionDetached") && !here.equals("prefabMissing")) problem = here;
             }
+            if (problem != null) return problem;
         }
         if (plot.isHex()) {
             if (!def.getCategory().equals("addition")) {
@@ -120,6 +113,25 @@ public final class PropPlacementValidator {
         }
         String mutation = com.hexvane.eterniamod.housing.NativeHousingChecks.mutation(world, plot, propAnchor, prefabYaw, buf, station, ceiling);
         if (mutation != null) return mutation;
+        return null;
+    }
+
+    /** Why an addition does not fit this house, or null when it does. */
+    private static String houseProblem(com.hexvane.eterniamod.EterniaModPlugin plugin, HubPlotRecord plot, com.hexvane.eterniamod.hub.HubPlotBuilding house,
+            PropDefinition def, HubPlotFootprint propFp, Vector3i propAnchor, Rotation prefabYaw) {
+        var houseDef = plugin.getBuildingCatalog().get(house.getBuildingId());
+        var houseFp = PlotHouses.footprint(plugin, house);
+        if (houseFp == null) return "prefabMissing";
+        if (!additionTouches(houseFp, propFp)) return "additionDetached";
+        String socket = houseDef.socketProblem(def.getId(), house.anchor(), house.resolveRotationYaw(), propAnchor, prefabYaw);
+        if (socket != null) return socket;
+        if (houseDef.hasAdditionSockets()) {
+            for (var placed : plot.getProps()) {
+                if (placed.getAnchorX() != propAnchor.x || placed.getAnchorY() != propAnchor.y || placed.getAnchorZ() != propAnchor.z) continue;
+                var other = plugin.getPropCatalog().get(placed.getPropId());
+                if (other != null && "addition".equals(other.getCategory())) return "additionOccupied";
+            }
+        }
         return null;
     }
 }

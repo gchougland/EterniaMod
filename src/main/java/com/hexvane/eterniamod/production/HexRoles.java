@@ -87,20 +87,17 @@ public final class HexRoles {
         return com.hexvane.eterniamod.hexplots.PlotRules.current().tier(plot.getGuildOwnerUuid() != null).productionMax();
     }
 
-    /** The hexagons the plot's house stands on. Empty when there is no house. */
+    /** The hexagons the plot's houses stand on. Empty when there is no house. */
     public static Set<HexCoord> houseCells(EterniaModPlugin plugin, HubPlotRecord plot) {
-        var rect = houseRect(plugin, plot);
-        return rect == null ? Set.of() : new HashSet<>(plot.getCells().lattice().cellsTouching(rect));
+        var out = new HashSet<HexCoord>();
+        for (var house : plot.getBuildings()) out.addAll(houseCells(plugin, plot, house));
+        return out;
     }
 
-    private static com.hexvane.eterniamod.housing.PlotRect houseRect(EterniaModPlugin plugin, HubPlotRecord plot) {
-        if (!plot.hasBuilding()) return null;
-        var house = plot.getBuilding();
-        var def = plugin.getBuildingCatalog().get(house.getBuildingId());
-        var buffer = def == null ? null : PrefabResolveUtil.resolvePrefabBuffer(def.getPrefabPath());
-        if (buffer == null) return null;
-        return HexPlacement.rect(PlotFootprintUtil.computeFootprint(
-            new Vector3i(house.getAnchorX(), house.getAnchorY(), house.getAnchorZ()), house.resolveRotationYaw(), buffer));
+    /** The hexagons one of the plot's houses stands on. */
+    public static Set<HexCoord> houseCells(EterniaModPlugin plugin, HubPlotRecord plot, com.hexvane.eterniamod.hub.HubPlotBuilding house) {
+        var area = com.hexvane.eterniamod.placement.PlotHouses.footprint(plugin, house);
+        return area == null ? Set.of() : new HashSet<>(plot.getCells().lattice().cellsTouching(HexPlacement.rect(area)));
     }
 
     /** The hexagons that hold at least one station. */

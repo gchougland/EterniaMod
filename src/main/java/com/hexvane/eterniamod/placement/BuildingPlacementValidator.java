@@ -22,15 +22,22 @@ public final class BuildingPlacementValidator {
     public static boolean findValidPosition(World world,HubPlotRecord plot,UUID actor,BuildingPlacementSession session,BuildingDefinition def,EterniaModPlugin plugin){
         var buffer=PrefabResolveUtil.resolvePrefabBuffer(def.getPrefabPath());if(buffer==null)return false;
         var relative=PlotFootprintUtil.computeFootprint(def.resolvePrefabAnchorWorld(new Vector3i(),session.getPrefabYaw()),session.getPrefabYaw(),buffer);
-        if(plot.isHex())return findValidHexPosition(world,plot,actor,session,def,plugin,relative);
+        if(plot.isHex())return findValidHexPosition(world,plot,actor,session,def,plugin,relative,free(plugin,plot,session,def,buffer));
         var lot=plot.getFootprint();int minX=lot.getMinX()+5-relative.getMinX(),maxX=lot.getMaxX()-5-relative.getMaxX(),minZ=lot.getMinZ()+5-relative.getMinZ(),maxZ=lot.getMaxZ()-5-relative.getMaxZ();
         if(minX>maxX||minZ>maxZ)return false;
         var candidates=new java.util.ArrayList<Vector3i>();int y=session.getAnchor().y;
         for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++)candidates.add(new Vector3i(x,y,z));
+        var free=free(plugin,plot,session,def,buffer);candidates.removeIf(free.negate());
         double cx=(minX+maxX)/2.0,cz=(minZ+maxZ)/2.0;candidates.sort(java.util.Comparator.comparingDouble(v->Math.pow(v.x-cx,2)+Math.pow(v.z-cz,2)));
         var manager=com.hexvane.eterniamod.hub.EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
         for(var candidate:candidates)if(preview(world,manager,plot,actor,candidate,session.getPrefabYaw(),def,plugin)==null){session.setAnchor(candidate);session.clearBirdsEyeSnapshot();return true;}
         return false;
+    }
+
+    /** Quick test for spots clear of the houses and decorations already there, so only those are checked in full. */
+    private static java.util.function.Predicate<Vector3i> free(EterniaModPlugin plugin,HubPlotRecord plot,BuildingPlacementSession session,BuildingDefinition def,IPrefabBuffer buffer){
+        var taken=PlotHouses.taken(plugin,plot);var yaw=session.getPrefabYaw();
+        return spot->PlotHouses.conflict(taken,def.resolvePrefabAnchorWorld(spot,yaw),yaw,buffer)==null;
     }
 
     /**
@@ -38,22 +45,23 @@ public final class BuildingPlacementValidator {
      * plot with the setback from its outer edges), then any other fitting spot by distance when roads or loading
      * ground rule that one out.
      */
-    private static boolean findValidHexPosition(World world,HubPlotRecord plot,UUID actor,BuildingPlacementSession session,BuildingDefinition def,EterniaModPlugin plugin,HubPlotFootprint relative){
+    private static boolean findValidHexPosition(World world,HubPlotRecord plot,UUID actor,BuildingPlacementSession session,BuildingDefinition def,EterniaModPlugin plugin,HubPlotFootprint relative,java.util.function.Predicate<Vector3i> free){
         var cells=plot.getCells();var lattice=cells.lattice();int setback=com.hexvane.eterniamod.hexplots.HexPlotSettings.current().houseSetback();
         int width=relative.getMaxX()-relative.getMinX()+1,depth=relative.getMaxZ()-relative.getMinZ()+1;int y=session.getAnchor().y;
         var manager=com.hexvane.eterniamod.hub.EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin);
         var best=com.hexvane.eterniamod.hexplots.HexFit.nearestFit(lattice,cells.cells(),width,depth,setback);
         if(best.isEmpty())return false;
         var first=new Vector3i(best.get().x()-relative.getMinX(),y,best.get().z()-relative.getMinZ());
-        if(preview(world,manager,plot,actor,first,session.getPrefabYaw(),def,plugin)==null){session.setAnchor(first);session.clearBirdsEyeSnapshot();return true;}
+        if(free.test(first)&&preview(world,manager,plot,actor,first,session.getPrefabYaw(),def,plugin)==null){session.setAnchor(first);session.clearBirdsEyeSnapshot();return true;}
         var box=cells.bounds();double cx=best.get().x()+width/2.0,cz=best.get().z()+depth/2.0;
         var spots=new java.util.ArrayList<com.hexvane.eterniamod.housing.PlotRect>();
         for(int z=box.z()+setback;z+depth+setback<=box.endZ();z++)for(int x=box.x()+setback;x+width+setback<=box.endX();x++){
-            var spot=new com.hexvane.eterniamod.housing.PlotRect(x,z,width,depth);
-            if(com.hexvane.eterniamod.hexplots.HexFit.fits(lattice,cells.cells(),spot,setback))spots.add(spot);
+            if(free.test(new Vector3i(x-relative.getMinX(),y,z-relative.getMinZ())))spots.add(new com.hexvane.eterniamod.housing.PlotRect(x,z,width,depth));
         }
+        var inside=java.util.Set.copyOf(cells.cells());
         spots.sort(java.util.Comparator.comparingDouble(r->Math.pow(r.x()+width/2.0-cx,2)+Math.pow(r.z()+depth/2.0-cz,2)));
         for(var spot:spots){
+            if(!com.hexvane.eterniamod.hexplots.HexFit.fits(lattice,inside,spot,setback))continue;
             var candidate=new Vector3i(spot.x()-relative.getMinX(),y,spot.z()-relative.getMinZ());
             if(preview(world,manager,plot,actor,candidate,session.getPrefabYaw(),def,plugin)==null){session.setAnchor(candidate);session.clearBirdsEyeSnapshot();return true;}
         }
@@ -82,9 +90,6 @@ public final class BuildingPlacementValidator {
     }
 
     static String geometry(World world, HubPlotRecord plot, Vector3i previewSignAnchor, Rotation prefabYaw, BuildingDefinition def, EterniaModPlugin plugin) {
-        if (plot.hasBuilding()) {
-            return "plotAlreadyHasBuilding";
-        }
         if (!def.getHousingKind().equals(plot.getGuildOwnerUuid() == null ? "personal" : "guild")) return "housingKind";
         Path prefabPath = PrefabResolveUtil.resolvePrefabPath(def.getPrefabPath());
         if (prefabPath == null) {
@@ -98,6 +103,8 @@ public final class BuildingPlacementValidator {
         HubPlotFootprint buildingFp = PlotFootprintUtil.computeFootprint(buildingAnchor, prefabYaw, buf);
         int ceiling = plot.buildingCeilingY();
         if (buildingFp.getMaxY() > ceiling) return "buildingTooHigh";
+        String taken = PlotHouses.conflict(PlotHouses.taken(plugin, plot), buildingAnchor, prefabYaw, buf);
+        if (taken != null) return taken;
         HubPlotFootprint plotFp = plot.getFootprint();
         if (plot.isHex()) {
             String hex = HexPlacement.house(plot.getCells(), HexPlacement.rect(buildingFp), plugin.getInfrastructure().structureRoads(world.getName()), com.hexvane.eterniamod.hexplots.HexPlotSettings.current().houseSetback());

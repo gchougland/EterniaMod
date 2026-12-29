@@ -172,6 +172,10 @@ final class NativeHexSmoke {
             hexSwap(plugin, world);
             return;
         }
+        if ("several-houses".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
+            NativeSeveralHousesSmoke.run(plugin, world, MIRA, NOOR, MANOR);
+            return;
+        }
         if ("crop-hex".equals(System.getenv("ETERNIA_NATIVE_CASE"))) {
             cropOnNeighboringHex(plugin, world);
             return;
@@ -1187,7 +1191,7 @@ final class NativeHexSmoke {
         });
     }
 
-    private static void grow(EterniaModPlugin plugin, World world, Owner owner, HubPlotRecord plot, HexCoord added) {
+    static void grow(EterniaModPlugin plugin, World world, Owner owner, HubPlotRecord plot, HexCoord added) {
         var housing = plugin.getServices().housing();
         var slot = housing.slot(plot.getPlotId()).orElseThrow();
         var operation = UUID.randomUUID();

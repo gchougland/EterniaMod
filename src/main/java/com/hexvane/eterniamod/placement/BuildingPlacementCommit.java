@@ -79,14 +79,22 @@ public final class BuildingPlacementCommit {
                 || BuildingPlacementValidator.geometry(world, plot, anchor, yaw, def, plugin) != null)
                 throw new IllegalStateException("The placement spot changed. Choose a spot again.");
         };
+        return placeOnPlot(plugin, world, plotManager, plot, snapshot, actorId, id, buildingAnchor, yaw, buffer, validate);
+    }
+
+    /** Builds a house and writes it down on the plot, beside any houses already there. {@code validate} runs on the world thread. */
+    public static CompletableFuture<Boolean> placeOnPlot(EterniaModPlugin plugin, World world, HubPlotManager plotManager, HubPlotRecord plot,
+            HubPlotRecord snapshot, java.util.UUID actorId, String id, Vector3i buildingAnchor,
+            com.hypixel.hytale.server.core.asset.type.blocktype.config.Rotation yaw, IPrefabBuffer buffer, Runnable validate) {
+        var owner = NativePlacementTransactions.owner(snapshot);
         return PropWork.submit(actorId, plot.getPlotId(), owner, () -> {
             var placed = NativePlacementTransactions.place(plugin, world, snapshot, actorId, id,
                 buildingAnchor, yaw, buffer, true, owner, true, false, validate);
             try {
                 PropWork.world(world, () -> {
-                    if (plotManager.getPlot(snapshot.getPlotId()) != plot || plot.hasBuilding())
+                    if (plotManager.getPlot(snapshot.getPlotId()) != plot)
                         throw new IllegalStateException("The plot changed while saving the house.");
-                    plot.setBuilding(new HubPlotBuilding(id, buildingAnchor.x, buildingAnchor.y, buildingAnchor.z, yaw, List.of()));
+                    plot.putBuilding(new HubPlotBuilding(placed.instanceId(), id, buildingAnchor, yaw));
                     plotManager.updatePlot(plot);
                     return plotManager.saveAsync();
                 }).join();

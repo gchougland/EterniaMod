@@ -85,10 +85,6 @@ public final class BuildingPlacementOpenHelper {
             playerRef.sendMessage(Message.translation("eterniamod_common.eterniamod.common.notYourPlot"));
             return null;
         }
-        if (plot.hasBuilding()) {
-            playerRef.sendMessage(Message.translation("eterniamod_common.eterniamod.common.plotAlreadyHasBuilding"));
-            return null;
-        }
         if (plot.isHex()) {
             // Say it before the preview opens: a manor never fits a one hexagon plot, whatever the turn.
             var house = HexPlacement.footprint(def.getPrefabPath(), new Vector3i(), def.getDefaultRotationYaw());

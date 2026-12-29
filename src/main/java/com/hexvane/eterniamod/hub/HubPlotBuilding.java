@@ -5,8 +5,10 @@ import com.hypixel.hytale.server.core.asset.type.blocktype.config.Rotation;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import org.joml.Vector3i;
 
 public final class HubPlotBuilding {
     @SerializedName("buildingId")
@@ -28,7 +30,35 @@ public final class HubPlotBuilding {
     @Nullable
     private List<ReplacedBlockCell> replacedBlocks;
 
+    /** The ownership record of this house. Null for a house from before a plot could hold several. */
+    @SerializedName("instanceId")
+    @Nullable
+    private UUID instanceId;
+
     public HubPlotBuilding() {}
+
+    public HubPlotBuilding(@Nullable UUID instanceId, @Nullable String buildingId, @Nonnull Vector3i anchor, @Nullable Rotation rotationYaw) {
+        this(buildingId, anchor.x, anchor.y, anchor.z, rotationYaw, List.of());
+        this.instanceId = instanceId;
+    }
+
+    @Nullable
+    public UUID getInstanceId() { return instanceId; }
+
+    @Nonnull
+    public Vector3i anchor() { return new Vector3i(anchorX, anchorY, anchorZ); }
+
+    /** The same house on a plot that was set down somewhere else. */
+    @Nonnull
+    public HubPlotBuilding movedBy(int dx, int dy, int dz) {
+        return new HubPlotBuilding(instanceId, buildingId, anchor().add(dx, dy, dz), resolveRotationYaw());
+    }
+
+    /** The same style in the same place, turned the same way. */
+    public boolean standsAs(@Nonnull HubPlotBuilding other) {
+        return java.util.Objects.equals(buildingId, other.buildingId) && anchor().equals(other.anchor())
+            && resolveRotationYaw() == other.resolveRotationYaw();
+    }
 
     public HubPlotBuilding(
         @Nullable String buildingId,

@@ -219,7 +219,7 @@ public final class EterniaPlotsCommand extends AbstractCommandCollection {
                     Message.translation("eterniamod_commands.commands.eternia.plots.list.line")
                         .param("plotId", plot.getPlotId().toString())
                         .param("owner", owner)
-                        .param("building", plot.hasBuilding() ? plot.getBuilding().getBuildingId() : "none")
+                        .param("building", plot.hasBuilding() ? String.join(", ", plot.getBuildings().stream().map(house -> house.getBuildingId()).toList()) : "none")
                 );
             }
         }
