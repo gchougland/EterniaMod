@@ -290,7 +290,7 @@ public final class SeasonService extends DomainSupport {
             String seasonId=active.get().value("season");Definition season=definition(row(tx,"season_definition",seasonId));var progress=progressRow(tx,event.actor,seasonId);
             long gained=activityXp(tx,event,seasonId,occurred);
             for(var quest:availableQuests(season,occurred)) {
-                if(quest.activity!=event.kind||!quest.targets.isEmpty()&&!QuestTargets.matches(quest.targets,event.targetId))continue;
+                if(quest.activity!=event.kind||!quest.targets.isEmpty()&&!QuestTargets.countsForQuest(quest.targets,event.targetId))continue;
                 String id=objectiveKey(event.actor,seasonId,quest,occurred);var existing=tx.find("season_objective",id);var state=existing.map(r->new TreeMap<>(r.fields())).orElseGet(()->new TreeMap<>(fields("count",0,"complete",false)));
                 if(state.get("complete").equals("true"))continue;
                 long count=Long.parseLong(state.get("count"));

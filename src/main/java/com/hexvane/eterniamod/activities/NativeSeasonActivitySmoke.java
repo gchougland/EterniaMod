@@ -38,8 +38,8 @@ public final class NativeSeasonActivitySmoke {
         if (activities.enabled(dungeon)) throw new AssertionError("Ore and crops in a dungeon must not count");
         if (activities.dungeon(world)) throw new AssertionError("An ordinary world is not a dungeon");
         var expected = new LinkedHashMap<String, Creature>();
-        for (String role : List.of("Skeleton_Fighter", "Spider", "Wolf_Black", "Scarak_Defender", "Goblin_Scrapper", "Trork_Warrior", "Piranha", "Chicken_Undead", "Void_Tentacle")) expected.put(role, Creature.HOSTILE);
-        for (String role : List.of("Cow", "Chicken", "Tamed_Cow", "Sparrow", "Bat", "Frog_Blue", "Salmon", "Deer_Stag", "Kweebec_Sapling", "Klops_Merchant", "Snail_Frost")) expected.put(role, Creature.PEACEFUL);
+        for (String role : List.of("Skeleton_Fighter", "Spider", "Wolf_Black", "Scarak_Defender", "Goblin_Scrapper", "Trork_Warrior", "Piranha", "Chicken_Undead", "Void_Tentacle", "Dungeon_Skeleton_Sand_Soldier")) expected.put(role, Creature.HOSTILE);
+        for (String role : List.of("Cow", "Chicken", "Tamed_Cow", "Sparrow", "Bat", "Frog_Blue", "Salmon", "Deer_Stag", "Kweebec_Sapling", "Klops_Merchant", "Snail_Frost", "Horse_Skeleton", "Risen_Knight")) expected.put(role, Creature.PEACEFUL);
         for (String role : List.of("Yeti", "Goblin_Glutton", "Trork_Chieftain", "Golem_Firesteel")) expected.put(role, Creature.ELITE);
         expected.put("Dungeon_Scarak_Broodmother", Creature.BOSS); expected.put("Goblin_Gobliterator_Phase1", Creature.PHASE);
         var kinds = CreatureKinds.load(ActivityBootstrap.class.getClassLoader());
@@ -52,6 +52,14 @@ public final class NativeSeasonActivitySmoke {
                 if (kind != entry.getValue()) throw new AssertionError(entry.getKey() + " counted as " + kind + ", expected " + entry.getValue());
                 store.removeEntity(spawned.first(), RemoveReason.REMOVE);
             }
+            // Every skeleton the game can spawn must reach the skeleton quests, whatever it is worth.
+            int skeletons = 0;
+            for (String role : npcs.getRoleTemplateNames(true)) {
+                if (!role.contains("Skeleton") && !role.startsWith("Risen_")) continue;
+                skeletons++;
+                if (ActivityXp.of(SeasonService.ActivityKind.KILL, role, Creature.PEACEFUL, Map.of(), Set.of()) == null) throw new AssertionError(role + " is not reported");
+            }
+            if (skeletons < 100) throw new AssertionError("Only " + skeletons + " skeletons found");
             return null;
         });
 

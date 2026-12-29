@@ -9,14 +9,14 @@ Daily reset: 00:00 UTC. Weekly reset: Monday at 00:00 UTC.
 | Quest | Goal |
 | --- | --- |
 | Keep the peace | Defeat 8 undead. |
-| Rattling bones | Defeat 8 skeletons. |
+| Rattling bones | Defeat 8 skeletons of any kind. |
 | Trork trouble | Defeat 8 Trorks. |
 | Goblin patrol | Defeat 8 goblins. |
 | Watch the frontier | Defeat 6 Outlanders. |
 | Restless wanderers | Defeat 8 zombies. |
 | Ghoul watch | Defeat 5 ghouls. |
-| Silence the arrows | Defeat 6 skeleton archers. |
-| Bone breakers | Defeat 6 skeleton fighters. |
+| Silence the arrows | Defeat 6 skeletons of any kind. |
+| Bone breakers | Defeat 6 skeletons of any kind. |
 | Hold the line | Defeat 6 Trork warriors. |
 | Fresh bread | Harvest 12 wheat. |
 | Fill the pantry | Harvest 12 corn. |
@@ -46,8 +46,8 @@ Daily reset: 00:00 UTC. Weekly reset: Monday at 00:00 UTC.
 | A safer neighborhood | Defeat 75 undead, Trorks, goblins or Outlanders. |
 | Lay them to rest | Defeat 60 undead. |
 | Protect the roads | Defeat 50 Trorks, goblins or Outlanders. |
-| A mountain of bones | Defeat 60 skeletons. |
-| Watch the horizon | Defeat 35 skeleton archers or rangers, Trork hunters or Outlander hunters. |
+| A mountain of bones | Defeat 60 skeletons of any kind. |
+| Watch the horizon | Defeat 35 skeletons of any kind, Trork hunters or Outlander hunters. |
 | Stock the workshop | Mine 150 ore. |
 | Working metal | Mine 120 copper or iron ore. |
 | Treasures below | Mine 50 gold or silver ore. |

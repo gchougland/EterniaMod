@@ -59,6 +59,24 @@ class RecurringQuestsTest {
         assertTrue(QuestTargets.matches("crop:wheat","*Plant_Crop_Wheat_Block_State_StageFinal"));assertFalse(QuestTargets.matches("crop:wheat","Plant_Crop_Corn_Block"));
         assertEquals(QuestTargets.distinctTarget(SeasonService.ActivityKind.HARVEST,"*Plant_Crop_Wheat_Block_State_StageFinal"),QuestTargets.distinctTarget(SeasonService.ActivityKind.HARVEST,"Eternia_Trial_Wheat_State_StageFinal"));
     }
+    @Test void everySkeletonQuestTakesEveryKindOfSkeleton(){
+        var pass=new Gson().fromJson(new InputStreamReader(Objects.requireNonNull(RecurringQuestsTest.class.getResourceAsStream("/Server/EterniaMod/Seasons/beta_season.json"))),SeasonService.Definition.class);
+        var asked=pass.quests().stream().filter(q->q.goal().toLowerCase(Locale.ROOT).contains("skeleton")||q.targets().stream().anyMatch(t->t.startsWith("npc:Skeleton"))).toList();
+        assertEquals(5,asked.size());
+        var kinds=List.of("Skeleton","Skeleton_Archer_Turret","Skeleton_Burnt_Wizard_Patrol","Skeleton_Frost_Ranger","Skeleton_Incandescent_Head","Skeleton_Pirate_Captain",
+            "Dungeon_Skeleton_Sand_Mage","Risen_Knight","Risen_Gunner","Horse_Skeleton","Horse_Skeleton_Armored");
+        for(var quest:asked){
+            var s=new EterniaServices(new InMemoryStore());UUID actor=UUID.randomUUID();s.accounts().recordAuthenticatedLogin(actor,"Tester");
+            var one=new SeasonService.Definition("eternia:test","Test",List.of(1000L),List.of(),List.of(quest));
+            s.seasons().register(one);s.seasons().select(actor,one.id());
+            for(String role:kinds)s.seasons().recordActivity(new SeasonService.Activity(UUID.randomUUID(),actor,SeasonService.ActivityKind.KILL,role,1,0,"kill:"+role,true));
+            for(String role:List.of("Ghoul","Zombie_Sand","Cow"))s.seasons().recordActivity(new SeasonService.Activity(UUID.randomUUID(),actor,SeasonService.ActivityKind.KILL,role,1,0,"kill:"+role,true));
+            assertEquals(Math.min(quest.required(),kinds.size()),s.seasons().quests(actor,one.id()).getFirst().count(),quest.id());
+        }
+        for(String role:kinds)assertNotNull(QuestTargets.defaultXp(SeasonService.ActivityKind.KILL,role),role+" must be reported");
+        assertFalse(QuestTargets.matches("npc:Skeleton_Pirate_Captain","Skeleton_Fighter"),"titles still name one kind");
+        assertFalse(QuestTargets.countsForQuest(Set.of("npc:Ghoul"),"Skeleton"));
+    }
     @Test void twelveRipePumpkinsCompleteThePublishedQuestOnce(){
         var s=new EterniaServices(new InMemoryStore());
         var actor=UUID.randomUUID();

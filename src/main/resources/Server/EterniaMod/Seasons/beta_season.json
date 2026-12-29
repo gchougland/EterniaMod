@@ -292,7 +292,7 @@
       "coins": 80,
       "cadence": "DAILY",
       "name": "Rattling bones",
-      "goal": "Defeat 8 skeletons."
+      "goal": "Defeat 8 skeletons of any kind."
     },
     {
       "id": "eternia:quest/daily_trorks",
@@ -362,7 +362,7 @@
       "coins": 80,
       "cadence": "DAILY",
       "name": "Silence the arrows",
-      "goal": "Defeat 6 skeleton archers."
+      "goal": "Defeat 6 skeletons of any kind."
     },
     {
       "id": "eternia:quest/daily_fighters",
@@ -376,7 +376,7 @@
       "coins": 80,
       "cadence": "DAILY",
       "name": "Bone breakers",
-      "goal": "Defeat 6 skeleton fighters."
+      "goal": "Defeat 6 skeletons of any kind."
     },
     {
       "id": "eternia:quest/daily_warriors",
@@ -728,7 +728,7 @@
       "coins": 300,
       "cadence": "WEEKLY",
       "name": "A mountain of bones",
-      "goal": "Defeat 60 skeletons."
+      "goal": "Defeat 60 skeletons of any kind."
     },
     {
       "id": "eternia:quest/weekly_ranged",
@@ -747,7 +747,7 @@
       "coins": 300,
       "cadence": "WEEKLY",
       "name": "Watch the horizon",
-      "goal": "Defeat 35 skeleton archers or rangers, Trork hunters or Outlander hunters."
+      "goal": "Defeat 35 skeletons of any kind, Trork hunters or Outlander hunters."
     },
     {
       "id": "eternia:quest/weekly_resources",
