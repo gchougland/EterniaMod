@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/treasure_talk",
+  "revision": 1,
+  "name": "Treasure Talk",
+  "description": "A tavern table with a treasure map, drinks and a cutlass, ready for planning.",
+  "category": "Furnishings",
+  "price": 300,
+  "benefits": [
+    {
+      "contentId": "eternia:prop/treasure_talk",
+      "kind": "QUANTITY",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

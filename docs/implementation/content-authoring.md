@@ -61,6 +61,8 @@ Buildings no longer need a Building Records Shelf. Use the Architect's Ledger or
 
 Props use the same `id`, `displayName`, `prefabPath`, and optional anchor/rotation fields; they omit house-specific management/spawn fields. Set `category: "addition"` for a porch, room, or basement; an addition must touch its placed house and obey structure setbacks. Furniture, trees, fountains, paintings, and statues are ordinary props. Package a placed prop to preserve its exact saved native state; the original quantity remains reserved by that instance.
 
+Add `"sunken": true` for a decoration set into the ground, such as the Plushie Hot Spring. It replaces natural ground and loose plants, is refused where anything built, farmed or a tree is in the way, and packing it puts the ground back. Set the prefab's `anchorY` to the first layer that should stand above the ground.
+
 Validate native component shapes before shipping an entity prefab. The viewer can render a model even when the server rejects an unsupported component or unsafe custody shape. Never ship tradable loot inside a reusable house template. Use the native smoke test and [recovery contract](../native-housing-recovery.md) to confirm supported entity/container handling.
 
 ## Palettes and paths

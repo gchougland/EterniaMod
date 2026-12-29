@@ -1,0 +1,11 @@
+{
+  "id": "plushie_adventure",
+  "displayName": "Plushie Adventure",
+  "prefabPath": "EterniaMod/Props/Pack_Plushie_Adventure.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/penguin_plushie_chair",
+  "revision": 1,
+  "name": "Penguin Plushie Chair",
+  "description": "A wooden chair with a round little penguin plushie sitting on it.",
+  "category": "Furnishings",
+  "price": 100,
+  "benefits": [
+    {
+      "contentId": "eternia:prop/penguin_plushie_chair",
+      "kind": "QUANTITY",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

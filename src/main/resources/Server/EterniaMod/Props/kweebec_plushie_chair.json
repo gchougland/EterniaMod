@@ -1,0 +1,11 @@
+{
+  "id": "kweebec_plushie_chair",
+  "displayName": "Kweebec Plushie Chair",
+  "prefabPath": "EterniaMod/Props/Pack_Kweebec_Plushie_Chair.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

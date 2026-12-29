@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/plushie_bookcase",
+  "revision": 1,
+  "name": "Plushie Bookcase",
+  "description": "A tall bookcase filled with books and plushies.",
+  "category": "Furnishings",
+  "price": 200,
+  "benefits": [
+    {
+      "contentId": "eternia:prop/plushie_bookcase",
+      "kind": "QUANTITY",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

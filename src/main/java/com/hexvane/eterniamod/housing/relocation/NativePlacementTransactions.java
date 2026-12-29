@@ -273,7 +273,8 @@ public final class NativePlacementTransactions {
             if(b!=0||f!=0){prefabCells.add(cellKey(x-min[0],y-min[1],z-min[2]));prefabColumns.add(cellKey(x-min[0],0,z-min[2]));}
         },null,null,new PrefabBufferCall(new FastRandom(),PrefabRotation.fromRotation(yaw)));
         // House prefabs leave their rooms unwritten, so grass blades and flowers on the ground would poke up inside.
-        if(house)clearGrowthInside(desired,prefabCells,prefabColumns);
+        // A sunken decoration takes the ground out from under them.
+        if(house||prop!=null&&prop.isSunken())clearGrowthInside(desired,prefabCells,prefabColumns);
         if (!blockHolders.isEmpty()) world(world, () -> {
             for (var holder : blockHolders) NativeSnapshotStore.assertLossless(holder,ChunkStore.REGISTRY);
             return null;
@@ -289,7 +290,8 @@ public final class NativePlacementTransactions {
                 savedContent=GuildWaygateSnapshot.withoutPlinth(savedContent).orElseThrow(()->new IllegalStateException("This saved portal needs review before it can be placed."));
                 sameBounds=bounds.maxX()-bounds.minX()==1&&bounds.maxY()-bounds.minY()==1&&bounds.maxZ()-bounds.minZ()==1;
             }
-            boolean turned=fresh||!yaw.name().equals(packed.nativeData().get("yaw"));
+            // What was packed leaves out any block that matched the old ground, so a sunken one is always built whole.
+            boolean turned=fresh||prop!=null&&prop.isSunken()||!yaw.name().equals(packed.nativeData().get("yaw"));
             if(turned){
                 // Turned since it was packed: its saved copy only fits the old direction. A decoration holding nothing is
                 // the same as a fresh one from the catalog, so place that at the new direction; one holding items keeps them.

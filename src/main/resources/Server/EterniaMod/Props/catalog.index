@@ -78,3 +78,24 @@ village_stool.json
 village_table.json
 village_wardrobe.json
 village_bench.json
+
+# Plushie and treasure pack, sold in the Crown Store
+bat_plushie_chair.json
+goblin_plushie_chair.json
+kweebec_plushie_chair.json
+penguin_plushie_chair.json
+harvest_trophy_chair.json
+bat_plushie_shelf.json
+goblin_plushie_shelf.json
+kweebec_plushie_shelf.json
+penguin_plushie_shelf.json
+harvest_trophy_shelf.json
+plushie_adventure.json
+plushie_bed.json
+plushie_bookcase.json
+plushie_collector.json
+plushie_display_desk_1.json
+plushie_display_desk_2.json
+plushie_picnic.json
+treasure_talk.json
+plushie_hot_spring.json

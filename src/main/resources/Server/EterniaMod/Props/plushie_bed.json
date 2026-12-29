@@ -1,0 +1,11 @@
+{
+  "id": "plushie_bed",
+  "displayName": "Plushie Bed",
+  "prefabPath": "EterniaMod/Props/Pack_Plushie_Bed.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

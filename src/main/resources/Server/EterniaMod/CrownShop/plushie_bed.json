@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/plushie_bed",
+  "revision": 1,
+  "name": "Plushie Bed",
+  "description": "A patchwork bed with two plushies curled up at the foot.",
+  "category": "Furnishings",
+  "price": 200,
+  "benefits": [
+    {
+      "contentId": "eternia:prop/plushie_bed",
+      "kind": "QUANTITY",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

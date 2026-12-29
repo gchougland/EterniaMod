@@ -1,0 +1,11 @@
+{
+  "id": "plushie_collector",
+  "displayName": "Plushie Collector",
+  "prefabPath": "EterniaMod/Props/Pack_Plushie_Collector.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "harvest_trophy_chair",
+  "displayName": "Harvest Trophy Chair",
+  "prefabPath": "EterniaMod/Props/Pack_Harvest_Trophy_Chair.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

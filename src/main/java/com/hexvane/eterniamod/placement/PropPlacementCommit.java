@@ -107,7 +107,7 @@ public final class PropPlacementCommit {
         String id = def.getId();
         return PropWork.submit(actorId, plot.getPlotId(), source, () -> {
             var placed = NativePlacementTransactions.place(plugin,world,snapshot,actorId,id,propAnchor,yaw,buffer,
-                false,source,HexPlacement.isGenerator(def),false,validate,packedInstance);
+                false,source,HexPlacement.digs(def),false,validate,packedInstance);
             try {
                 PropWork.world(world, () -> {
                     if (plotManager.getPlot(snapshot.getPlotId()) != plot) throw new IllegalStateException("The plot changed while saving.");

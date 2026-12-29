@@ -1,0 +1,11 @@
+{
+  "id": "harvest_trophy_shelf",
+  "displayName": "Harvest Trophy Shelf",
+  "prefabPath": "EterniaMod/Props/Pack_Harvest_Trophy_Shelf.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

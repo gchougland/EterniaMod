@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/harvest_trophy_shelf",
+  "revision": 1,
+  "name": "Harvest Trophy Shelf",
+  "description": "A wall shelf with a pink harvest trophy plushie tucked inside.",
+  "category": "Furnishings",
+  "price": 100,
+  "benefits": [
+    {
+      "contentId": "eternia:prop/harvest_trophy_shelf",
+      "kind": "QUANTITY",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

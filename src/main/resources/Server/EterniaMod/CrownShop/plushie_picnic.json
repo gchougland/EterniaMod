@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/plushie_picnic",
+  "revision": 1,
+  "name": "Plushie Picnic",
+  "description": "Four plushies sharing an apple pie.",
+  "category": "Furnishings",
+  "price": 200,
+  "benefits": [
+    {
+      "contentId": "eternia:prop/plushie_picnic",
+      "kind": "QUANTITY",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

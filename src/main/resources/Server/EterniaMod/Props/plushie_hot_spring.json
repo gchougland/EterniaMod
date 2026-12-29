@@ -1,0 +1,12 @@
+{
+  "id": "plushie_hot_spring",
+  "displayName": "Plushie Hot Spring",
+  "prefabPath": "EterniaMod/Props/Pack_Plushie_Hot_Spring.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None",
+  "sunken": true
+}

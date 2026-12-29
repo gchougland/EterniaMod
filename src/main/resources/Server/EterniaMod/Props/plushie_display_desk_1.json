@@ -1,0 +1,11 @@
+{
+  "id": "plushie_display_desk_1",
+  "displayName": "Plushie Display Desk 1",
+  "prefabPath": "EterniaMod/Props/Pack_Plushie_Display_Desk_1.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

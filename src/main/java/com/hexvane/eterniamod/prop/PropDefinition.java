@@ -26,6 +26,9 @@ public final class PropDefinition {
     private String rotationYaw = "None";
     private String category = "prop";
     public String getCategory() { return category == null ? "prop" : category; }
+    private boolean sunken;
+    /** Set into the ground, like a pond: placing it digs out natural ground, and packing it puts that ground back. */
+    public boolean isSunken() { return sunken; }
 
     @Nonnull
     public String getId() {
@@ -69,6 +72,7 @@ public final class PropDefinition {
         def.plotAnchorOffset = plotAnchorOffset == null ? new int[] {0, 0, 0} : plotAnchorOffset.clone();
         def.rotationYaw = rotationYaw;
         def.category = newCategory;
+        def.sunken = sunken;
         return def;
     }
 

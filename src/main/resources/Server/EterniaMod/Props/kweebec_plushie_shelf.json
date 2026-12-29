@@ -1,0 +1,11 @@
+{
+  "id": "kweebec_plushie_shelf",
+  "displayName": "Kweebec Plushie Shelf",
+  "prefabPath": "EterniaMod/Props/Pack_Kweebec_Plushie_Shelf.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

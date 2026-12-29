@@ -1,0 +1,11 @@
+{
+  "id": "goblin_plushie_chair",
+  "displayName": "Goblin Plushie Chair",
+  "prefabPath": "EterniaMod/Props/Pack_Goblin_Plushie_Chair.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

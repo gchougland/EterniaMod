@@ -1,0 +1,11 @@
+{
+  "id": "treasure_talk",
+  "displayName": "Treasure Talk",
+  "prefabPath": "EterniaMod/Props/Pack_Treasure_Talk.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

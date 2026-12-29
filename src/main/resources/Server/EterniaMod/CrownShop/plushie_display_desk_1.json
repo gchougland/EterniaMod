@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/plushie_display_desk_1",
+  "revision": 1,
+  "name": "Plushie Display Desk 1",
+  "description": "A writing desk with a kweebec and a goblin plushie on show.",
+  "category": "Furnishings",
+  "price": 200,
+  "benefits": [
+    {
+      "contentId": "eternia:prop/plushie_display_desk_1",
+      "kind": "QUANTITY",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

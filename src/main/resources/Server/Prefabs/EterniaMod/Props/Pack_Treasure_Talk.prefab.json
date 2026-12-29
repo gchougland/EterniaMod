@@ -1,0 +1,522 @@
+{
+  "version": 8,
+  "blockIdVersion": 11,
+  "anchorX": 1,
+  "anchorY": 0,
+  "anchorZ": 1,
+  "blocks": [],
+  "entities": [
+    {
+      "Components": {
+        "PreventItemMerging": {},
+        "Prop": {},
+        "BlockEntity": {
+          "Version": 1,
+          "BlockTypeKey": "Furniture_Tavern_Chair"
+        },
+        "Transform": {
+          "Position": {
+            "X": 0.40899658203125,
+            "Y": 0.5301666259765625,
+            "Z": 0.7265815734863281
+          },
+          "Rotation": {
+            "Pitch": -0.0,
+            "Yaw": -2.362884283065796,
+            "Roll": 0.0
+          }
+        },
+        "UUID": {
+          "UUID": {
+            "$binary": "sOr4O6GaPSmh0lOtXHnULA==",
+            "$type": "04"
+          }
+        },
+        "PreventPickup": {},
+        "EntityScale": {
+          "Scale": 1.0
+        },
+        "Item": {
+          "Item": {
+            "Id": "Furniture_Tavern_Chair",
+            "Quantity": 1,
+            "Durability": 0.0,
+            "MaxDurability": 0.0,
+            "OverrideDroppedItemAnimation": true
+          },
+          "StackDelay": 1.5,
+          "PickupDelay": 0.5,
+          "PickupThrottle": 0.0,
+          "RemovedByPlayerPickup": false
+        },
+        "PrefabCopyable": {}
+      }
+    },
+    {
+      "Components": {
+        "PreventItemMerging": {},
+        "Prop": {},
+        "BlockEntity": {
+          "Version": 1,
+          "BlockTypeKey": "Furniture_Tavern_Chair"
+        },
+        "Transform": {
+          "Position": {
+            "X": 0.97161865234375,
+            "Y": 0.5553817749023438,
+            "Z": 2.6939029693603516
+          },
+          "Rotation": {
+            "Pitch": -0.0,
+            "Yaw": -1.638414740562439,
+            "Roll": 0.0
+          }
+        },
+        "UUID": {
+          "UUID": {
+            "$binary": "bQuzCBh4PiGgQnIVlJ52SQ==",
+            "$type": "04"
+          }
+        },
+        "PreventPickup": {},
+        "EntityScale": {
+          "Scale": 1.0
+        },
+        "Item": {
+          "Item": {
+            "Id": "Furniture_Tavern_Chair",
+            "Quantity": 1,
+            "Durability": 0.0,
+            "MaxDurability": 0.0,
+            "OverrideDroppedItemAnimation": true
+          },
+          "StackDelay": 1.5,
+          "PickupDelay": 0.5,
+          "PickupThrottle": 0.0,
+          "RemovedByPlayerPickup": false
+        },
+        "PrefabCopyable": {}
+      }
+    },
+    {
+      "Components": {
+        "PreventItemMerging": {},
+        "Prop": {},
+        "BlockEntity": {
+          "Version": 1,
+          "BlockTypeKey": "Deco_Tankard"
+        },
+        "Transform": {
+          "Position": {
+            "X": 1.63629150390625,
+            "Y": 1.4526214599609375,
+            "Z": 0.8234806060791016
+          },
+          "Rotation": {
+            "Pitch": 0.0,
+            "Yaw": -2.9950313568115234,
+            "Roll": 0.0
+          }
+        },
+        "UUID": {
+          "UUID": {
+            "$binary": "JW8BiKhPNWmSwsve2vhNZA==",
+            "$type": "04"
+          }
+        },
+        "PreventPickup": {},
+        "EntityScale": {
+          "Scale": 1.0
+        },
+        "Item": {
+          "Item": {
+            "Id": "Deco_Tankard",
+            "Quantity": 1,
+            "Durability": 0.0,
+            "MaxDurability": 0.0,
+            "OverrideDroppedItemAnimation": true
+          },
+          "StackDelay": 1.5,
+          "PickupDelay": 0.5,
+          "PickupThrottle": 0.0,
+          "RemovedByPlayerPickup": false
+        },
+        "PrefabCopyable": {}
+      }
+    },
+    {
+      "Components": {
+        "PreventItemMerging": {},
+        "Prop": {},
+        "BlockEntity": {
+          "Version": 1,
+          "BlockTypeKey": "Furniture_Tavern_Chair"
+        },
+        "Transform": {
+          "Position": {
+            "X": 2.20831298828125,
+            "Y": 0.53961181640625,
+            "Z": 0.6844253540039062
+          },
+          "Rotation": {
+            "Pitch": 0.0,
+            "Yaw": 2.901759386062622,
+            "Roll": 0.0
+          }
+        },
+        "UUID": {
+          "UUID": {
+            "$binary": "nFg5izZ5PHW0n9+ycjzSCw==",
+            "$type": "04"
+          }
+        },
+        "PreventPickup": {},
+        "EntityScale": {
+          "Scale": 1.0
+        },
+        "Item": {
+          "Item": {
+            "Id": "Furniture_Tavern_Chair",
+            "Quantity": 1,
+            "Durability": 0.0,
+            "MaxDurability": 0.0,
+            "OverrideDroppedItemAnimation": true
+          },
+          "StackDelay": 1.5,
+          "PickupDelay": 0.5,
+          "PickupThrottle": 0.0,
+          "RemovedByPlayerPickup": false
+        },
+        "PrefabCopyable": {}
+      }
+    },
+    {
+      "Components": {
+        "PreventItemMerging": {},
+        "Prop": {},
+        "BlockEntity": {
+          "Version": 1,
+          "BlockTypeKey": "Deco_Tankard"
+        },
+        "Transform": {
+          "Position": {
+            "X": 1.47039794921875,
+            "Y": 1.4777679443359375,
+            "Z": 2.3633832931518555
+          },
+          "Rotation": {
+            "Pitch": 0.0,
+            "Yaw": -1.4709783792495728,
+            "Roll": 0.0
+          }
+        },
+        "UUID": {
+          "UUID": {
+            "$binary": "zqpath81MT6seDe6ho6wFw==",
+            "$type": "04"
+          }
+        },
+        "PreventPickup": {},
+        "EntityScale": {
+          "Scale": 1.0
+        },
+        "Item": {
+          "Item": {
+            "Id": "Deco_Tankard",
+            "Quantity": 1,
+            "Durability": 0.0,
+            "MaxDurability": 0.0,
+            "OverrideDroppedItemAnimation": true
+          },
+          "StackDelay": 1.5,
+          "PickupDelay": 0.5,
+          "PickupThrottle": 0.0,
+          "RemovedByPlayerPickup": false
+        },
+        "PrefabCopyable": {}
+      }
+    },
+    {
+      "Components": {
+        "PreventItemMerging": {},
+        "Prop": {},
+        "BlockEntity": {
+          "Version": 1,
+          "BlockTypeKey": "Deco_Potion"
+        },
+        "Transform": {
+          "Position": {
+            "X": 2.05224609375,
+            "Y": 1.4725723266601562,
+            "Z": 1.702789306640625
+          },
+          "Rotation": {
+            "Pitch": 0.0,
+            "Yaw": -3.067200183868408,
+            "Roll": 0.0
+          }
+        },
+        "UUID": {
+          "UUID": {
+            "$binary": "OY3WFClRNPqh/KqbBq4ATg==",
+            "$type": "04"
+          }
+        },
+        "PreventPickup": {},
+        "EntityScale": {
+          "Scale": 1.0
+        },
+        "Item": {
+          "Item": {
+            "Id": "Deco_Potion",
+            "Quantity": 1,
+            "Durability": 0.0,
+            "MaxDurability": 0.0,
+            "OverrideDroppedItemAnimation": true
+          },
+          "StackDelay": 1.5,
+          "PickupDelay": 0.5,
+          "PickupThrottle": 0.0,
+          "RemovedByPlayerPickup": false
+        },
+        "PrefabCopyable": {}
+      }
+    },
+    {
+      "Components": {
+        "PreventItemMerging": {},
+        "Prop": {},
+        "BlockEntity": {
+          "Version": 1,
+          "BlockTypeKey": "Deco_Map"
+        },
+        "Transform": {
+          "Position": {
+            "X": 1.03607177734375,
+            "Y": 1.525390625,
+            "Z": 1.4570589065551758
+          },
+          "Rotation": {
+            "Pitch": 0.0,
+            "Yaw": 1.6884710788726807,
+            "Roll": 0.0
+          }
+        },
+        "UUID": {
+          "UUID": {
+            "$binary": "yefbYiJtOO2ZUoed1XoJuQ==",
+            "$type": "04"
+          }
+        },
+        "PreventPickup": {},
+        "EntityScale": {
+          "Scale": 1.0
+        },
+        "Item": {
+          "Item": {
+            "Id": "Deco_Map",
+            "Quantity": 1,
+            "Durability": 0.0,
+            "MaxDurability": 0.0,
+            "OverrideDroppedItemAnimation": true
+          },
+          "StackDelay": 1.5,
+          "PickupDelay": 0.5,
+          "PickupThrottle": 0.0,
+          "RemovedByPlayerPickup": false
+        },
+        "PrefabCopyable": {}
+      }
+    },
+    {
+      "Components": {
+        "PreventItemMerging": {},
+        "Prop": {},
+        "BlockEntity": {
+          "Version": 1,
+          "BlockTypeKey": "Furniture_Tavern_Table"
+        },
+        "Transform": {
+          "Position": {
+            "X": 1.44403076171875,
+            "Y": 0.5376663208007812,
+            "Z": 0.7438821792602539
+          },
+          "Rotation": {
+            "Pitch": 0.0,
+            "Yaw": 2.516739845275879,
+            "Roll": -0.0
+          }
+        },
+        "UUID": {
+          "UUID": {
+            "$binary": "dehHERgeON+/32NRlNp/VA==",
+            "$type": "04"
+          }
+        },
+        "PreventPickup": {},
+        "EntityScale": {
+          "Scale": 1.0
+        },
+        "Item": {
+          "Item": {
+            "Id": "Furniture_Tavern_Table",
+            "Quantity": 1,
+            "Durability": 0.0,
+            "MaxDurability": 0.0,
+            "OverrideDroppedItemAnimation": true
+          },
+          "StackDelay": 1.5,
+          "PickupDelay": 0.5,
+          "PickupThrottle": 0.0,
+          "RemovedByPlayerPickup": false
+        },
+        "PrefabCopyable": {}
+      }
+    },
+    {
+      "Components": {
+        "PreventItemMerging": {},
+        "Prop": {},
+        "Transform": {
+          "Position": {
+            "X": 0.80328369140625,
+            "Y": 1.5191650390625,
+            "Z": 1.6948251724243164
+          },
+          "Rotation": {
+            "Pitch": -0.22874107956886292,
+            "Yaw": 1.6752164363861084,
+            "Roll": 3.0991568565368652
+          }
+        },
+        "UUID": {
+          "UUID": {
+            "$binary": "S/+EIIgGOISqY6yYnF/2fQ==",
+            "$type": "04"
+          }
+        },
+        "PreventPickup": {},
+        "EntityScale": {
+          "Scale": 0.6000000238418579
+        },
+        "Item": {
+          "Item": {
+            "Id": "Weapon_Daggers_Iron",
+            "Quantity": 1,
+            "Durability": 250.0,
+            "MaxDurability": 250.0,
+            "OverrideDroppedItemAnimation": true
+          },
+          "StackDelay": 1.5,
+          "PickupDelay": 0.5,
+          "PickupThrottle": 0.0,
+          "RemovedByPlayerPickup": false
+        },
+        "PrefabCopyable": {},
+        "HeadRotation": {
+          "Rotation": {
+            "Pitch": -0.22873778641223907,
+            "Yaw": 1.6752469539642334,
+            "Roll": 3.0991556644439697
+          }
+        }
+      }
+    },
+    {
+      "Components": {
+        "PreventItemMerging": {},
+        "Prop": {},
+        "Transform": {
+          "Position": {
+            "X": 2.25677490234375,
+            "Y": 1.0621414184570312,
+            "Z": 0.9086284637451172
+          },
+          "Rotation": {
+            "Pitch": -0.039369918406009674,
+            "Yaw": -1.3018795251846313,
+            "Roll": -1.5651577711105347
+          }
+        },
+        "UUID": {
+          "UUID": {
+            "$binary": "IiVdejxnPwGzEqCnoOcpoQ==",
+            "$type": "04"
+          }
+        },
+        "PreventPickup": {},
+        "EntityScale": {
+          "Scale": 1.0
+        },
+        "Item": {
+          "Item": {
+            "Id": "Weapon_Sword_Cutlass",
+            "Quantity": 1,
+            "Durability": 120.0,
+            "MaxDurability": 120.0,
+            "OverrideDroppedItemAnimation": true
+          },
+          "StackDelay": 1.5,
+          "PickupDelay": 0.5,
+          "PickupThrottle": 0.0,
+          "RemovedByPlayerPickup": false
+        },
+        "PrefabCopyable": {},
+        "HeadRotation": {
+          "Rotation": {
+            "Pitch": -0.03937618061900139,
+            "Yaw": -1.3018951416015625,
+            "Roll": -1.5651875734329224
+          }
+        }
+      }
+    },
+    {
+      "Components": {
+        "PreventItemMerging": {},
+        "Prop": {},
+        "BlockEntity": {
+          "Version": 1,
+          "BlockTypeKey": "Furniture_Crude_Candle"
+        },
+        "Transform": {
+          "Position": {
+            "X": 1.66278076171875,
+            "Y": 1.248443603515625,
+            "Z": 1.6028318405151367
+          },
+          "Rotation": {
+            "Pitch": 0.0,
+            "Yaw": -2.899995803833008,
+            "Roll": 0.0
+          }
+        },
+        "UUID": {
+          "UUID": {
+            "$binary": "ZD4V/SumOPiK1DsWTRhkBw==",
+            "$type": "04"
+          }
+        },
+        "PreventPickup": {},
+        "EntityScale": {
+          "Scale": 0.4000000059604645
+        },
+        "Item": {
+          "Item": {
+            "Id": "Furniture_Crude_Candle",
+            "Quantity": 1,
+            "Durability": 0.0,
+            "MaxDurability": 0.0,
+            "OverrideDroppedItemAnimation": true
+          },
+          "StackDelay": 1.5,
+          "PickupDelay": 0.5,
+          "PickupThrottle": 0.0,
+          "RemovedByPlayerPickup": false
+        },
+        "PrefabCopyable": {}
+      }
+    }
+  ]
+}

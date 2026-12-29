@@ -1,0 +1,11 @@
+{
+  "id": "plushie_bookcase",
+  "displayName": "Plushie Bookcase",
+  "prefabPath": "EterniaMod/Props/Pack_Plushie_Bookcase.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "plushie_picnic",
+  "displayName": "Plushie Picnic",
+  "prefabPath": "EterniaMod/Props/Pack_Plushie_Picnic.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

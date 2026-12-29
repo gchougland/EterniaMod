@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/harvest_trophy_chair",
+  "revision": 1,
+  "name": "Harvest Trophy Chair",
+  "description": "A wooden chair with a pink harvest trophy plushie sitting on it.",
+  "category": "Furnishings",
+  "price": 100,
+  "benefits": [
+    {
+      "contentId": "eternia:prop/harvest_trophy_chair",
+      "kind": "QUANTITY",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

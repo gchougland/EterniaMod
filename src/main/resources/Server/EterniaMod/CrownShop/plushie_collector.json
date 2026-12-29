@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/plushie_collector",
+  "revision": 1,
+  "name": "Plushie Collector",
+  "description": "A plushie at its desk, admiring a fine row of plushies.",
+  "category": "Furnishings",
+  "price": 200,
+  "benefits": [
+    {
+      "contentId": "eternia:prop/plushie_collector",
+      "kind": "QUANTITY",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

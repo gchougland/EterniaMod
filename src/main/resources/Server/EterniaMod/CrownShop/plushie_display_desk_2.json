@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/plushie_display_desk_2",
+  "revision": 1,
+  "name": "Plushie Display Desk 2",
+  "description": "A writing desk with a bat and a penguin plushie on show.",
+  "category": "Furnishings",
+  "price": 200,
+  "benefits": [
+    {
+      "contentId": "eternia:prop/plushie_display_desk_2",
+      "kind": "QUANTITY",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

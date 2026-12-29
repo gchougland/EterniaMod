@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/bat_plushie_chair",
+  "revision": 1,
+  "name": "Bat Plushie Chair",
+  "description": "A wooden chair, already taken by a sleepy bat plushie.",
+  "category": "Furnishings",
+  "price": 100,
+  "benefits": [
+    {
+      "contentId": "eternia:prop/bat_plushie_chair",
+      "kind": "QUANTITY",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

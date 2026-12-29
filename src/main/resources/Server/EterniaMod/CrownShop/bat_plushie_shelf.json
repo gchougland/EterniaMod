@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/bat_plushie_shelf",
+  "revision": 1,
+  "name": "Bat Plushie Shelf",
+  "description": "A wall shelf with a sleepy bat plushie tucked inside.",
+  "category": "Furnishings",
+  "price": 100,
+  "benefits": [
+    {
+      "contentId": "eternia:prop/bat_plushie_shelf",
+      "kind": "QUANTITY",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

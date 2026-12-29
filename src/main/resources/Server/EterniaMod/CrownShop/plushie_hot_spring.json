@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/plushie_hot_spring",
+  "revision": 1,
+  "name": "Plushie Hot Spring",
+  "description": "A stone pool set into the ground, where plushies come to relax.",
+  "category": "Furnishings",
+  "price": 300,
+  "benefits": [
+    {
+      "contentId": "eternia:prop/plushie_hot_spring",
+      "kind": "QUANTITY",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

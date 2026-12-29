@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/goblin_plushie_shelf",
+  "revision": 1,
+  "name": "Goblin Plushie Shelf",
+  "description": "A wall shelf with a cheeky goblin plushie tucked inside.",
+  "category": "Furnishings",
+  "price": 100,
+  "benefits": [
+    {
+      "contentId": "eternia:prop/goblin_plushie_shelf",
+      "kind": "QUANTITY",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

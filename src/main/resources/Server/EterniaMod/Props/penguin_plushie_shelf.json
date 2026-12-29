@@ -1,0 +1,11 @@
+{
+  "id": "penguin_plushie_shelf",
+  "displayName": "Penguin Plushie Shelf",
+  "prefabPath": "EterniaMod/Props/Pack_Penguin_Plushie_Shelf.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

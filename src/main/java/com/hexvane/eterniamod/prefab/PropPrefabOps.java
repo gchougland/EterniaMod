@@ -1,5 +1,6 @@
 package com.hexvane.eterniamod.prefab;
 
+import com.hexvane.eterniamod.hexplots.terraform.TerraformBlocks;
 import com.hexvane.eterniamod.world.ChunkSectionBlockUtil;
 import com.hypixel.hytale.assetstore.map.BlockTypeAssetMap;
 import com.hypixel.hytale.component.Store;
@@ -102,6 +103,44 @@ public final class PropPrefabOps {
             }
         }
         return true;
+    }
+
+    /**
+     * True when everything this prefab would replace is air, natural ground or loose plants. Anything built, farmed or
+     * growing as a tree is in the way, and so is a plant reaching above the prefab, whose top would be left hanging.
+     */
+    public static boolean canDig(@Nonnull World world, @Nonnull Vector3i origin, @Nonnull Rotation yaw, @Nonnull IPrefabBuffer buffer) {
+        var top = new java.util.HashMap<Long, int[]>();
+        int highest = Integer.MIN_VALUE;
+        for (BuildingPrefabCell cell : BuildingPrefabSequenceBuilder.build(buffer, yaw).cells()) {
+            int wx = origin.x + cell.x(), wy = origin.y + cell.y(), wz = origin.z + cell.z();
+            if (!diggable(world, wx, wy, wz)) return false;
+            highest = Math.max(highest, wy);
+            top.merge(((long) wx << 32) | (wz & 0xFFFFFFFFL), new int[] {wx, wy, wz}, (a, b) -> a[1] >= b[1] ? a : b);
+        }
+        for (int[] column : top.values()) {
+            for (int y = column[1] + 1; y <= highest; y++) if (!diggable(world, column[0], y, column[2])) return false;
+            var above = blockId(world, column[0], highest + 1, column[2]);
+            if (above == null || TerraformBlocks.isGroundCover(above)) return false;
+        }
+        return true;
+    }
+
+    private static boolean diggable(World world, int x, int y, int z) {
+        String id = blockId(world, x, y, z);
+        if (id == null) return false;
+        if (id.isEmpty()) return true;
+        if (TerraformBlocks.isTilled(id) || TerraformBlocks.isCrop(id)) return false;
+        return TerraformBlocks.isGround(id) || TerraformBlocks.isGroundCover(id);
+    }
+
+    /** The block's id, "" for air, or null where the world is not loaded or has no such height. */
+    private static String blockId(World world, int x, int y, int z) {
+        BlockSection section = ChunkSectionBlockUtil.blockSectionAt(world, x, y, z);
+        if (section == null) return null;
+        int block = section.get(x, y, z);
+        BlockType type = block == 0 ? null : BlockType.getAssetMap().getAsset(block);
+        return block == 0 ? "" : type == null ? null : type.getId();
     }
 
     public static boolean isIntact(

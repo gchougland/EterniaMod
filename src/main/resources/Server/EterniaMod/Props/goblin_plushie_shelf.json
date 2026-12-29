@@ -1,0 +1,11 @@
+{
+  "id": "goblin_plushie_shelf",
+  "displayName": "Goblin Plushie Shelf",
+  "prefabPath": "EterniaMod/Props/Pack_Goblin_Plushie_Shelf.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

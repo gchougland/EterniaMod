@@ -1,0 +1,16 @@
+{
+  "id": "eternia:store/plushie_adventure",
+  "revision": 1,
+  "name": "Plushie Adventure",
+  "description": "Two plushies on the floor, planning their next trip over a map.",
+  "category": "Furnishings",
+  "price": 100,
+  "benefits": [
+    {
+      "contentId": "eternia:prop/plushie_adventure",
+      "kind": "QUANTITY",
+      "quantity": 1,
+      "expiresWithSubscription": false
+    }
+  ]
+}

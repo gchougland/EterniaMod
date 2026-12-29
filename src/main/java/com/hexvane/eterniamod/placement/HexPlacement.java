@@ -51,6 +51,9 @@ public final class HexPlacement {
     /** Prop category that counts against the per hexagon generator limit instead of the decoration limit. */
     public static boolean isGenerator(PropDefinition def) { return "generator".equals(def.getCategory()); }
 
+    /** Stations and sunken decorations replace the ground they stand in; everything else stands on top of it. */
+    public static boolean digs(PropDefinition def) { return isGenerator(def) || def.isSunken(); }
+
     /** Additions belong to the house; everything else placed in the yard is a decoration. */
     public static boolean isDecoration(PropDefinition def) { return !"addition".equals(def.getCategory()) && !isGenerator(def) && !com.hexvane.eterniamod.domain.DecorationUnlock.applies("eternia:prop/" + def.getId()); }
 

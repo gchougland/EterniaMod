@@ -1,0 +1,11 @@
+{
+  "id": "penguin_plushie_chair",
+  "displayName": "Penguin Plushie Chair",
+  "prefabPath": "EterniaMod/Props/Pack_Penguin_Plushie_Chair.prefab.json",
+  "plotAnchorOffset": [
+    0,
+    0,
+    0
+  ],
+  "rotationYaw": "None"
+}

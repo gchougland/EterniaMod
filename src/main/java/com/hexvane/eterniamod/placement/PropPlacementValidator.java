@@ -108,10 +108,15 @@ public final class PropPlacementValidator {
         if (station) {
             String refused = com.hexvane.eterniamod.production.StationPlacement.check(plugin, world, plot, def, propFp);
             if (refused != null) return refused;
+        } else if (def.isSunken()) {
+            if (!PropPrefabOps.canDig(world, propAnchor, prefabYaw, buf)) return "blocked";
+            // Decorations made only of entities leave no blocks to find, but would be left hanging over the hole.
+            var written = PlotFootprintUtil.computeWritten(propAnchor, prefabYaw, buf);
+            for (var other : PlotHouses.taken(plugin, plot)) if (!other.wholeColumn() && other.blocks(written)) return "blocked";
         } else if (!PropPrefabOps.canPlaceSolids(world, propAnchor, prefabYaw, buf)) {
             return "blocked";
         }
-        String mutation = com.hexvane.eterniamod.housing.NativeHousingChecks.mutation(world, plot, propAnchor, prefabYaw, buf, station, ceiling);
+        String mutation = com.hexvane.eterniamod.housing.NativeHousingChecks.mutation(world, plot, propAnchor, prefabYaw, buf, HexPlacement.digs(def), ceiling);
         if (mutation != null) return mutation;
         return null;
     }
