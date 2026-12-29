@@ -69,22 +69,40 @@ final class NativeSeveralHousesSmoke {
         services.ownership().grant(new OwnershipService.GrantRequest("several-porch", owner, "eternia:prop/log_cabin_porch", OwnershipService.Kind.QUANTITY, 1, null));
         var porchOne = porch(plugin, world, manager, plot, mira, first.origin());
         var porchTwo = porch(plugin, world, manager, plot, mira, second.origin());
-        var way = NativePlacementTransactions.inTheWay(plugin, plot, first.id()).stream().map(ProvenanceService.Instance::id).toList();
-        check(way.contains(porchOne) && !way.contains(porchTwo), "Packing a cabin must take its own porch only: " + way);
+        var way = NativePlacementTransactions.inTheWay(plugin, plot, second.id()).stream().map(ProvenanceService.Instance::id).toList();
+        check(way.contains(porchTwo) && !way.contains(porchOne), "Packing a cabin must take its own porch only: " + way);
 
-        // Storage stalls while the first cabin is packed: the world keeps answering.
-        var secondImage = image(plugin, world, second.id());
+        // Storage stalls while the second cabin is packed: the world keeps answering.
+        var firstImage = image(plugin, world, first.id());
         var thirdImage = image(plugin, world, third.id());
-        same(plugin, world, second.id(), secondImage);
+        same(plugin, world, first.id(), firstImage);
         same(plugin, world, third.id(), thirdImage);
-        long slowest = whileStorageWaits(plugin, world, plot.getCells().bounds(), () -> pack(plugin, world, manager, plot, mira, first.id()));
+        long slowest = whileStorageWaits(plugin, world, plot.getCells().bounds(), () -> pack(plugin, world, manager, plot, mira, second.id()));
         check(slowest < 1500, "The world waited for storage: " + slowest + " ms");
-        check(plot.getBuildings().size() == 2 && plot.building(first.id()) == null && second.id().equals(plot.getBuilding().getInstanceId()), "Only the first house should be gone");
-        check(plot.getProps().stream().anyMatch(p -> porchTwo.equals(p.getInstanceId())) && plot.getProps().stream().noneMatch(p -> porchOne.equals(p.getInstanceId())), "The other porch must stay");
-        same(plugin, world, second.id(), secondImage);
+        check(plot.getBuildings().size() == 2 && plot.getBuilding().getInstanceId() == null && plot.getBuildings().stream().noneMatch(h -> second.id().equals(h.getInstanceId())), "Only the second house should be gone");
+        check(plot.getProps().stream().anyMatch(p -> porchOne.equals(p.getInstanceId())) && plot.getProps().stream().noneMatch(p -> porchTwo.equals(p.getInstanceId())), "The other porch must stay");
+        same(plugin, world, first.id(), firstImage);
         same(plugin, world, third.id(), thirdImage);
         check(services.housing().property(id).orElseThrow().location().buildingPresent(), "The plot still has houses");
         pass(plugin, "PACKED_ONE worldWaitMs=" + slowest);
+
+        // What the world itself asks while aiming, packing and placing never waits for storage, nor takes long with no room left.
+        for (int i = 0; i < 6; i++) build(plugin, world, manager, plot, mira, "garden_cottage", false);
+        pass(plugin, "FULL houses " + plot.getBuildings().size());
+        whileStorageWaits(plugin, world, plot.getCells().bounds(), () -> PropWork.world(world, () -> {
+            var def = plugin.getBuildingCatalog().get("log_cabin");
+            var porchDef = plugin.getPropCatalog().get("log_cabin_porch");
+            var here = first.sign();
+            timed(plugin, "preview", 150, () -> BuildingPlacementValidator.preview(world, manager, plot, mira, here, Rotation.None, def, plugin));
+            timed(plugin, "houseAt", 150, () -> PlotHouses.at(plugin, plot, here.x, here.z));
+            timed(plugin, "porch", 150, () -> PropPlacementValidator.geometry(world, plot, here, Rotation.None, porchDef));
+            timed(plugin, "roles", 150, () -> com.hexvane.eterniamod.production.HexRoles.of(plugin, plot));
+            timed(plugin, "searchWithoutRoom", 250, () -> BuildingPlacementValidator.findValidPosition(world, plot, mira, new BuildingPlacementSession(world, id, here, 0, "log_cabin"), def, plugin));
+            return CompletableFuture.completedFuture(null);
+        }));
+        for (var extra : plot.getBuildings()) if (extra.getInstanceId() != null && !extra.getInstanceId().equals(third.id()))
+            pack(plugin, world, manager, plot, mira, extra.getInstanceId()).get(60, TimeUnit.SECONDS);
+        check(plot.getBuildings().size() == 2, "Only the first two houses should be left");
 
         // The whole plot moves with everything on it.
         var cells = PropWork.world(world, plot::getCells);
@@ -107,17 +125,18 @@ final class NativeSeveralHousesSmoke {
         for (int i = 0; i < 2; i++) {
             var was = beforeMove.get(i);
             var now = moved.getBuildings().get(i);
-            check(now.standsAs(was.movedBy(dx, 0, dz)) && was.getInstanceId().equals(now.getInstanceId()), "House " + i + " came back in the wrong place");
+            check(now.standsAs(was.movedBy(dx, 0, dz)) && (i == 0 ? first.id() : third.id()).equals(Objects.requireNonNullElse(now.getInstanceId(), first.id())), "House " + i + " came back in the wrong place");
         }
         check(moved.getProps().size() == 1, "The porch must come back");
-        same(plugin, world, second.id(), image(plugin, world, second.id()));
+        same(plugin, world, first.id(), image(plugin, world, first.id()));
         same(plugin, world, third.id(), image(plugin, world, third.id()));
-        pass(plugin, "MOVED");
+        check(NativePlacementTransactions.house(plugin, moved, moved.getBuildings().get(0)).equals(first.id()), "The old house lost its own record");
+        pass(plugin, "MOVED old house id " + moved.getBuildings().get(0).getInstanceId());
 
         // What is on disk is what a restart reads.
         PropWork.world(world, manager::saveAsync).join();
         var restarted = reread(plugin, world, id);
-        check(restarted.getBuildings().size() == 2 && second.id().equals(restarted.getBuildings().get(0).getInstanceId())
+        check(restarted.getBuildings().size() == 2 && restarted.getBuildings().get(0).standsAs(moved.getBuildings().get(0))
             && third.id().equals(restarted.getBuildings().get(1).getInstanceId()), "A restart lost a house");
         pass(plugin, "SAVED");
 
@@ -129,19 +148,41 @@ final class NativeSeveralHousesSmoke {
         NativePlacementTransactions.lock(plugin, stopped.operation());
         check(PlotRepair.fix(plugin, owner, List.of(id), mira).get(60, TimeUnit.SECONDS), "The stopped house did not finish by itself");
         check(moved.getBuildings().size() == 3 && moved.building(stopped.instanceId()) == moved.getBuildings().get(2), "The stopped house is missing");
-        check(first.id().equals(stopped.instanceId()), "The packed cabin should be used again");
+        check(second.id().equals(stopped.instanceId()), "The packed cabin should be used again");
         // And after a house was packed but still listed.
         var packing = NativePlacementTransactions.pickup(plugin, world, PropWork.world(world, moved::snapshot), mira, stopped.instanceId());
         NativePlacementTransactions.lock(plugin, packing);
         check(PlotRepair.fix(plugin, owner, List.of(id), mira).get(60, TimeUnit.SECONDS), "The stopped pack did not finish by itself");
         check(moved.getBuildings().size() == 2 && moved.building(stopped.instanceId()) == null, "The packed house is still listed");
-        same(plugin, world, second.id(), image(plugin, world, second.id()));
+        same(plugin, world, first.id(), image(plugin, world, first.id()));
+        same(plugin, world, third.id(), image(plugin, world, third.id()));
+        // The same for the old house, written the way older versions wrote it, with another house beside it.
+        PropWork.world(world, () -> {
+            var newer = moved.building(third.id());
+            var old = moved.getBuildings().getFirst();
+            check(old != newer && moved.removeBuilding(old) && moved.removeBuilding(newer), "The two houses should be listed");
+            moved.setBuilding(new HubPlotBuilding(old.getBuildingId(), old.getAnchorX(), old.getAnchorY(), old.getAnchorZ(), old.resolveRotationYaw(), List.of()));
+            moved.putBuilding(newer);
+            manager.updatePlot(moved);
+            check(moved.getBuildings().size() == 2 && moved.getBuilding().getInstanceId() == null, "The old house should come first without an id");
+            return null;
+        });
+        for (var addition : NativePlacementTransactions.inTheWay(plugin, moved, first.id())) {
+            var step = NativePlacementTransactions.pickup(plugin, world, PropWork.world(world, moved::snapshot), mira, addition.id());
+            NativePlacementTransactions.lock(plugin, step);
+            check(PlotRepair.fix(plugin, owner, List.of(id), mira).get(60, TimeUnit.SECONDS), "The stopped porch pack did not finish by itself");
+        }
+        NativePlacementTransactions.lock(plugin, NativePlacementTransactions.pickup(plugin, world, PropWork.world(world, moved::snapshot), mira, first.id()));
+        check(PlotRepair.fix(plugin, owner, List.of(id), mira).get(60, TimeUnit.SECONDS), "The stopped pack of the old house did not finish by itself");
+        pass(plugin, "OLD_HOUSE_PACKED left " + moved.getBuildings().stream().map(h -> h.getBuildingId() + " " + h.getInstanceId()).toList() + " props " + moved.getProps().stream().map(p -> p.getPropId()).toList()
+            + " records " + services.provenance().instances(id).stream().map(i -> i.contentId() + " " + i.state()).toList());
+        check(moved.getBuildings().size() == 1 && third.id().equals(moved.getBuilding().getInstanceId()) && moved.getProps().isEmpty(), "Only the old house and its porch should be gone");
+        same(plugin, world, third.id(), image(plugin, world, third.id()));
         pass(plugin, "RECOVERED");
 
         // One by one until the plot is empty.
-        pack(plugin, world, manager, moved, mira, third.id()).get(60, TimeUnit.SECONDS);
         check(services.housing().property(id).orElseThrow().location().buildingPresent(), "One house is left");
-        pack(plugin, world, manager, moved, mira, second.id()).get(60, TimeUnit.SECONDS);
+        pack(plugin, world, manager, moved, mira, third.id()).get(60, TimeUnit.SECONDS);
         check(!moved.hasBuilding() && moved.getProps().isEmpty() && !services.housing().property(id).orElseThrow().location().buildingPresent(), "The plot should be empty");
         check(services.journal().unfinished().stream().noneMatch(op -> op.owner().equals(owner) && op.blocksHousing()), "Something was left unfinished");
         pass(plugin, "EMPTIED");
@@ -225,6 +266,21 @@ final class NativeSeveralHousesSmoke {
                 // The builder's own unfinished step locks the plot, which the preview reports as someone else's plot.
                 if (refusal != null && !refusal.equals("notYourPlot")) throw new IllegalStateException(refusal);
             });
+    }
+
+    private static void timed(EterniaModPlugin plugin, String what, long limit, java.util.function.Supplier<Object> ask) {
+        long began = System.nanoTime();
+        var answer = ask.get();
+        long ms = (System.nanoTime() - began) / 1_000_000;
+        pass(plugin, "WHILE_STORAGE_WAITS " + what + " ms " + ms + " " + (answer instanceof String || answer instanceof Boolean ? answer : ""));
+        check(ms < limit, what + " took " + ms + " ms on the world");
+    }
+
+    /** As {@link #build}, or nothing when the plot is full. */
+    private static void build(EterniaModPlugin plugin, World world, HubPlotManager manager, HubPlotRecord plot, UUID actor, String style, boolean must) throws Exception {
+        var session = new BuildingPlacementSession(world, plot.getPlotId(), HexFixtures.centre(plot.getCells().lattice(), plot.getCells().cells().getFirst(), 2), 0, style);
+        boolean room = PropWork.world(world, () -> BuildingPlacementValidator.findValidPosition(world, plot, actor, session, plugin.getBuildingCatalog().get(style), plugin));
+        if (room || must) build(plugin, world, manager, plot, actor, style);
     }
 
     private static Built build(EterniaModPlugin plugin, World world, HubPlotManager manager, HubPlotRecord plot, UUID actor, String style) throws Exception {

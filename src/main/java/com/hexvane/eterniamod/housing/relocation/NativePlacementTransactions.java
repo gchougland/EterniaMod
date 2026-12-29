@@ -61,7 +61,7 @@ public final class NativePlacementTransactions {
                     finishPickup(plugin,world,plot,current,item);resolved++;continue;
                 }
                 var changed=changedObjects(plugin,world,plot);
-                if(changed.isEmpty()){services.journal().advance(op.id(),current.revision(),JournalService.State.CANCELLED);resolved++;continue;}
+                if(changed.isEmpty()){takeOffPacked(plugin,world,plot);services.journal().advance(op.id(),current.revision(),JournalService.State.CANCELLED);resolved++;continue;}
                 if(changed.size()!=1||op.snapshotRef().isEmpty())continue;
                 finishPickup(plugin,world,plot,current,changed.getFirst());resolved++;
             }catch(Exception failure){plugin.getLogger().atWarning().withCause(failure).log("Could not resolve pickup %s",op.id());}
@@ -134,6 +134,23 @@ public final class NativePlacementTransactions {
         takeOffPlot(plugin,world,plot.getPlotId(),item);
         var applied=services.journal().advance(op.id(),op.revision(),JournalService.State.WORLD_APPLIED);
         services.journal().advance(op.id(),applied.revision(),JournalService.State.COMPLETED);
+    }
+    /** Drops everything the plot still lists although its own record says it is packed. */
+    private static void takeOffPacked(EterniaModPlugin plugin,World world,HubPlotRecord plot) {
+        var listed=world(world, () -> {
+            var ids=new HashSet<UUID>();var live=EterniaWorldRegistries.getOrCreateHubPlotManager(world,plugin).getPlot(plot.getPlotId());
+            if(live==null)return ids;
+            for(var prop:live.getProps())if(prop.getInstanceId()!=null)ids.add(prop.getInstanceId());
+            for(var house:live.getBuildings())if(house.getInstanceId()!=null)ids.add(house.getInstanceId());
+            return ids;
+        });
+        var packed=plugin.getServices().batch(()->listed.stream().map(id->plugin.getServices().provenance().find(id).orElse(null)).filter(i->i!=null&&i.state().equals("PACKED")).toList());
+        for(var item:packed)takeOffPlot(plugin,world,plot.getPlotId(),item);
+        // A house from before records were kept has no id here. It is gone when no placed record is left for it and its style was packed.
+        var unnamed=plot.getBuildings().stream().filter(h->h.getInstanceId()==null).findFirst().orElse(null);
+        if(unnamed!=null)plugin.getServices().provenance().instances(plot.getPlotId()).stream()
+            .filter(i->i.state().equals("PACKED")&&"HOUSE".equals(i.nativeData().get("kind"))&&!listed.contains(i.id())&&i.contentId().equals("eternia:house/"+unnamed.getBuildingId()))
+            .findFirst().ifPresent(item->takeOffPlot(plugin,world,plot.getPlotId(),item));
     }
     /** Drops a packed object from the plot's own list, when the pickup stopped before it could. */
     private static void takeOffPlot(EterniaModPlugin plugin,World world,UUID property,ProvenanceService.Instance item) {

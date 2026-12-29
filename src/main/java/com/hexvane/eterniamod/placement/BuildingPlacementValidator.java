@@ -37,7 +37,8 @@ public final class BuildingPlacementValidator {
     /** Quick test for spots clear of the houses and decorations already there, so only those are checked in full. */
     private static java.util.function.Predicate<Vector3i> free(EterniaModPlugin plugin,HubPlotRecord plot,BuildingPlacementSession session,BuildingDefinition def,IPrefabBuffer buffer){
         var taken=PlotHouses.taken(plugin,plot);var yaw=session.getPrefabYaw();
-        return spot->PlotHouses.conflict(taken,def.resolvePrefabAnchorWorld(spot,yaw),yaw,buffer)==null;
+        var house=PlotFootprintUtil.computeWritten(def.resolvePrefabAnchorWorld(new Vector3i(),yaw),yaw,buffer);
+        return spot->taken.isEmpty()||PlotHouses.reason(taken,new HubPlotFootprint(house.getMinX()+spot.x,house.getMinY()+spot.y,house.getMinZ()+spot.z,house.getMaxX()+spot.x,house.getMaxY()+spot.y,house.getMaxZ()+spot.z))==null;
     }
 
     /**
@@ -58,7 +59,9 @@ public final class BuildingPlacementValidator {
         for(int z=box.z()+setback;z+depth+setback<=box.endZ();z++)for(int x=box.x()+setback;x+width+setback<=box.endX();x++){
             if(free.test(new Vector3i(x-relative.getMinX(),y,z-relative.getMinZ())))spots.add(new com.hexvane.eterniamod.housing.PlotRect(x,z,width,depth));
         }
-        var inside=java.util.Set.copyOf(cells.cells());
+        // Houses never stand on production hexes, so only the others are worth checking in full.
+        var roles=com.hexvane.eterniamod.production.HexRoles.of(plugin,plot);
+        var inside=cells.cells().stream().filter(c->roles==null||!roles.cells().contains(c)||roles.of(c)!=com.hexvane.eterniamod.production.PlotRoles.Role.PRODUCTION).collect(java.util.stream.Collectors.toUnmodifiableSet());
         spots.sort(java.util.Comparator.comparingDouble(r->Math.pow(r.x()+width/2.0-cx,2)+Math.pow(r.z()+depth/2.0-cz,2)));
         for(var spot:spots){
             if(!com.hexvane.eterniamod.hexplots.HexFit.fits(lattice,inside,spot,setback))continue;
