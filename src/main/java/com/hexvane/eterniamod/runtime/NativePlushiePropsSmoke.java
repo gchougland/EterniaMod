@@ -79,10 +79,10 @@ final class NativePlushiePropsSmoke {
         awake(() -> {
             int water = 0;
             for (int x = 8; x < 32; x++) for (int z = 8; z < 32; z++) {
-                if (fluid(x, SURFACE, z) != 0) water++;
-                if (fluid(x, SURFACE + 1, z) != 0) throw new AssertionError("Water above the ground at " + x + " " + z);
+                if (fluid(x, SURFACE + 1, z) != 0) water++;
+                if (fluid(x, SURFACE, z) != 0) throw new AssertionError("Water below the rim at " + x + " " + z);
             }
-            if (water != 46) throw new AssertionError("Expected 46 water blocks level with the ground, found " + water);
+            if (water != 46) throw new AssertionError("Expected 46 water blocks inside the rim, found " + water);
             if (id(anchor.x + 5, SURFACE + 1, anchor.z).startsWith("Plant_")) throw new AssertionError("Grass was left hanging over the pond");
             if (!id(anchor.x + 8, SURFACE, anchor.z).equals("Soil_Sand")) throw new AssertionError("The ground beside the pond changed");
             return null;
@@ -96,7 +96,7 @@ final class NativePlushiePropsSmoke {
         });
         if (settled != 46) throw new AssertionError("The pond leaked: " + settled + " water blocks");
         // A chair may not be put inside the pond's rim, and the pond may not go over a house, a chair or a picnic.
-        refused("bat_plushie_chair", new Vector3i(anchor).add(5, 0, 0).sub(0, 1, 0));
+        refused("bat_plushie_chair", new Vector3i(anchor).add(5, 0, 0));
         pack(pond);
         same(meadow, "the pond");
         for (String blocker : List.of("bat_plushie_chair", "plushie_picnic")) {
@@ -117,7 +117,7 @@ final class NativePlushiePropsSmoke {
         var again = place(POND, anchor, Rotation.Ninety);
         awake(() -> {
             int stone = 0;
-            for (int x = 8; x < 32; x++) for (int z = 8; z < 32; z++) if (id(x, 0, z).startsWith("Rock_Stone")) stone++;
+            for (int x = 8; x < 32; x++) for (int z = 8; z < 32; z++) if (id(x, SURFACE, z).startsWith("Rock_Stone")) stone++;
             if (stone != 101) throw new AssertionError("The pond floor has " + stone + " stone blocks, not 101");
             return null;
         });

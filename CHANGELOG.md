@@ -51,7 +51,7 @@
 
 - New in the Crown Store: the Baby Crystal Golem and Raccoon pets, and the Royal Palanquin mount, for 750 Crowns each.
 - 19 new decorations are in the Crown Store for 100 to 300 Crowns: plushie chairs, shelves, desks, a bed, a bookcase, a picnic, a treasure hunter's table and more.
-- The new Plushie Hot Spring is a pool set right into the ground of your plot. Pack it up and your land goes back to how it was.
+- The new Plushie Hot Spring is a real pool with its floor set into the ground of your plot. Pack it up and your land goes back to how it was.
 
 ## [1.2.7] - 12/23/2026
 
