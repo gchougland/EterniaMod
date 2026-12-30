@@ -92,9 +92,20 @@ public final class NativeDecorativeEntities {
         holder.tryRemoveComponent(EntityTrackerSystems.Visible.getComponentType()); // per-client visibility, rebuilt by tracker
         holder.tryRemoveComponent(EntityTrackerSystems.VisibilitySlot.getComponentType()); // visibility grid slot (Update 8), re-added for every networked entity
         holder.tryRemoveComponent(Dirty.getComponentType()); // save bookkeeping rebuilt by native EnsureUUID
+        dropRestingMark(holder);
         NativeSnapshotStore.assertLossless(holder,EntityStore.REGISTRY);
         validateDocument(EntityStore.REGISTRY.serialize(holder),true);
         return holder;
+    }
+
+    /** Eternia's own server build marks what is far from every player as resting. The mark is never saved, comes back by
+     * itself, and does not exist in the official server, so it is known by name. */
+    private static void dropRestingMark(Holder<EntityStore> holder) {
+        var archetype = holder.getArchetype();
+        for (int i = archetype.getMinIndex(); i < archetype.length(); i++) {
+            var type = archetype.get(i);
+            if (type != null && type.getTypeClass().getName().equals("com.hypixel.hytale.component.Distant")) { holder.tryRemoveComponent(type); return; }
+        }
     }
 
     /** Reject duplicate persisted UUIDs before any block or entity world write. Restores retain their identity. */

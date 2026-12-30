@@ -76,6 +76,8 @@ public final class NativeSnapshotStore {
         public ColumnMask mask(){return ColumnMask.of(cells);}
     }
     /** The world is writing an affected chunk, section or entity to disk; the same capture can be tried again later. */
+    /** The land was put away between loading and reading it. Load it again and retry. */
+    public static final class LandNotLoaded extends IllegalStateException { LandNotLoaded(String message) { super(message); } }
     public static final class StorageBusy extends IllegalStateException {StorageBusy(String message){super(message);}}
     private final SnapshotFiles files;
     public NativeSnapshotStore(Path directory){files=new SnapshotFiles(directory);}
@@ -240,12 +242,12 @@ public final class NativeSnapshotStore {
         for(int x=bounds.minX();x<bounds.maxX();x++)for(int z=bounds.minZ();z<bounds.maxZ();z++) {
             if(!mask.contains(x,z)||EterniaModPlugin.get().getInfrastructure().protectedColumn(world.getName(),x,z)) continue;
             var chunk=ChunkSectionBlockUtil.worldChunkIfInMemory(world,x,z);
-            if(chunk==null) throw new IllegalStateException("Every affected chunk must be loaded");
+            if(chunk==null) throw new LandNotLoaded("Every affected chunk must be loaded");
             if(chunk.isSaving())throw new StorageBusy("Affected chunk storage is in flight; retry after it completes");
             for(int bottom=bounds.minY();bottom<bounds.maxY();) {
                 int top=Math.min(bounds.maxY(), (Math.floorDiv(bottom,ChunkUtil.SIZE)+1)*ChunkUtil.SIZE);
                 var section=ChunkSectionBlockUtil.sectionRefAt(world,x,bottom,z);
-                if(section==null) throw new IllegalStateException("Every affected vertical section must be loaded");
+                if(section==null) throw new LandNotLoaded("Every affected vertical section must be loaded");
                 requireStorageIdle(world,section,captureEntities);
                 var store=world.getChunkStore().getStore();
                 var blocks=store.getComponent(section,BlockSection.getComponentType());

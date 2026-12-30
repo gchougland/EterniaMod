@@ -456,10 +456,7 @@ public final class NativePlacementTransactions {
         instanceId = item.id();
         var store=snapshots(plugin);var before=store.load(new SnapshotFiles.Saved(item.nativeData().get("before"),item.nativeData().get("beforeHash")));var b=before.bounds();
         var placed = pickup.placed();
-        if (!world.isInThread()) {
-            var area = new com.hexvane.eterniamod.housing.PlotRect(b.minX(), b.minZ(), b.maxX()-b.minX(), b.maxZ()-b.minZ());
-            com.hexvane.eterniamod.housing.NativeClaimCoordinator.loadSections(world,area,b.minY(),b.maxY()).join();
-        }
+        if (!world.isInThread()) loadLand(world, b);
         var first=obstructions(plugin,item,b,store,placed);
         if(!first.isEmpty()){var o=first.get(0);throw new IllegalStateException(name(plugin,o)+" stands in the way and has to be packed first.");}
         var placedAfter=store.load(new SnapshotFiles.Saved(item.nativeData().get("after"),item.nativeData().get("afterHash")));
@@ -468,7 +465,7 @@ public final class NativePlacementTransactions {
         var known=new HashSet<UUID>();for(var other:placed)if(other.state().equals("PLACED"))known.add(other.id());known.add(instanceId);
         java.util.function.Supplier<NativeSnapshotStore.GroundCapture> read=()->store.readObject(world,b,before.mask(),known,false);
         var initial = world.isInThread() ? read.get()
-            : com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,read);
+            : readLoaded(() -> com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,read), () -> loadLand(world, b));
         var captured=initial.get();
         try{NativeDecorativeEntities.requireIdentity(placedAfter.document(),captured,instanceId);}catch(IllegalStateException moved){plugin.getLogger().atWarning().log("Pickup of %s: %s; packing it as it is",instanceId,moved.getMessage());}
         try{NativeRelocationCoordinator.requireSameBlocks(captured,placedAfter.document(),mask,b);}catch(NativeRelocationCoordinator.ObjectEdited edited){plugin.getLogger().atWarning().log("Pickup of %s: changed %s; packing it as it is",instanceId,edited.detail());}
@@ -488,12 +485,12 @@ public final class NativePlacementTransactions {
                 if (!current.sameProperty(initial)) throw new IllegalStateException("The decoration changed while packing.");
                 mutationStarted.set(true);
                 try { return restoreGround(world, store, before, restore, item.id()); }
-                catch (NativeSnapshotStore.StorageBusy busy) {
+                catch (NativeSnapshotStore.StorageBusy | NativeSnapshotStore.LandNotLoaded busy) {
                     throw new IllegalStateException("The land started saving during pickup",busy);
                 }
             };
             var removals = world.isInThread() ? apply.get()
-                : com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,apply);
+                : readLoaded(() -> com.hexvane.eterniamod.hexplots.terraform.PlotTerraformer.readWhenReady(world,apply), () -> loadLand(world, b));
             removals.finish();
             flush(world,b);
             services.batch(() -> {
@@ -505,6 +502,22 @@ public final class NativePlacementTransactions {
         }catch(Throwable failure){
             if (!mutationStarted.get()) { cancel(plugin,operation); throw failure; }
             lock(plugin,operation);plugin.getLogger().atWarning().withCause(failure).log("Pickup %s did not finish",operation);throw new IllegalStateException("Packing did not finish. Your decoration and its contents are kept safe. Try again in a moment.",failure);}
+    }
+    /** Worker thread. */
+    private static void loadLand(World world, NativeSnapshotStore.Bounds b) {
+        var area = new com.hexvane.eterniamod.housing.PlotRect(b.minX(), b.minZ(), b.maxX()-b.minX(), b.maxZ()-b.minZ());
+        com.hexvane.eterniamod.housing.NativeClaimCoordinator.loadSections(world,area,b.minY(),b.maxY()).join();
+    }
+    /** Worker thread. With nobody near, the server may put the land away again before it is read; then it is loaded once more.
+     * Only a read that found land missing is repeated, and that happens before anything in the world is changed. */
+    static <T> T readLoaded(java.util.function.Supplier<T> read, Runnable load) {
+        for (int attempt = 1; ; attempt++) {
+            try { return read.get(); }
+            catch (java.util.concurrent.CompletionException e) {
+                if (!(e.getCause() instanceof NativeSnapshotStore.LandNotLoaded) || attempt >= 5) throw e;
+            }
+            load.run();
+        }
     }
     private static void cancel(EterniaModPlugin plugin, UUID operation) {
         var journal = plugin.getServices().journal();
