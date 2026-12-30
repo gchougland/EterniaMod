@@ -25,6 +25,9 @@ public final class CommerceService extends DomainSupport {
     void onEntitlementsChanged(java.util.function.BiConsumer<TransactionalStore.Transaction,Owner> listener){changed=Objects.requireNonNull(listener);}
     /** Told, inside the transaction, which content ids a refunded or charged back purchase had granted (after they are revoked). */
     interface ReversalListener{void reversed(TransactionalStore.Transaction tx,Owner recipient,List<String> contentIds);}
+    private java.util.function.Consumer<StoreSale> sold=sale->{};
+    /** Told of each purchase inside the transaction that delivers it, once. */
+    void onSold(java.util.function.Consumer<StoreSale> listener){sold=Objects.requireNonNull(listener);}
     private ReversalListener reversals=(tx,owner,content)->{};
     void onReversed(ReversalListener listener){reversals=Objects.requireNonNull(listener);}
     public void register(Product product){store.transaction(tx->{var data=encode(product);String id=product.packageId+":"+product.revision;var old=tx.find("commerce_product",id);if(old.isPresent())require(old.get().fields().equals(data),CONFLICT,"Product revision is immutable");else tx.save("commerce_product",id,0,data);return null;});}
@@ -49,6 +52,7 @@ public final class CommerceService extends DomainSupport {
             String periodKey=product.subscription?key(request.provider,request.subscriptionId,request.periodStart.toString(),request.packageId):"";
             if(product.subscription){var period=tx.find("subscription_period",periodKey);if(period.isPresent()){require(period.get().value("recipient").equals(request.recipient.key())&&period.get().value("end").equals(request.paidUntil.toString()),CONFLICT,"Billing period identity changed");return purchase(save(tx,purchase,"state","DUPLICATE_PERIOD","reason","Billing period already granted"));}
                 tx.save("subscription_period",periodKey,0,fields("recipient",request.recipient.key(),"purchase",id,"start",request.periodStart,"end",request.paidUntil));}
+            boolean renewal=product.subscription&&tx.find("subscription",key(request.provider,request.subscriptionId)).isPresent();
             var grants=new ArrayList<String>();
             Instant providerEndedAt=product.subscription?tx.find("subscription_end",key(request.provider,request.subscriptionId)).map(r->Instant.parse(r.value("at"))).orElse(null):null;
             boolean endedPeriod=providerEndedAt!=null&&!request.periodStart.isAfter(providerEndedAt);
@@ -77,6 +81,7 @@ public final class CommerceService extends DomainSupport {
                 tx.save("subscription",sid,prior.map(TransactionalStore.Row::revision).orElse(0L),subscriptionData);
             }
             var delivered=save(tx,purchase,"state","DELIVERED","reason","","grants",String.join("\n",grants));changed.accept(tx,request.recipient);
+            sold.accept(new StoreSale(id,true,request.recipient.kind()==Owner.Kind.PLAYER?request.recipient.id():null,product.name,request.quantity,0,renewal));
             return purchase(delivered);});
     }
     public void requestCancellation(String provider,String subscriptionId,String eventReceipt){

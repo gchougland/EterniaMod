@@ -229,6 +229,8 @@ public final class EterniaModPlugin extends JavaPlugin {
         getLogger().atInfo().log("%s", discordSettings);
         discord = com.hexvane.eterniamod.discord.DiscordBot.start(discordSettings,
             com.hexvane.eterniamod.runtime.GameBridgeServer::universePlayerCount, discordWarning);
+        if (discord != null) getServices().onStoreSale(sale -> discord.sold(sale,
+            sale.player() == null ? null : getServices().accounts().displayNameNow(sale.player()).orElse(null)));
         getLogger().atInfo().log("EterniaMod v%s loaded.", getManifest().getVersion().toString());
         com.hexvane.eterniamod.runtime.ChunkPregen.resumeLater(this);
     }

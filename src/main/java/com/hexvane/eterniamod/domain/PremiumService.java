@@ -39,7 +39,10 @@ public final class PremiumService extends DomainSupport {
     }
     public record Order(String id,String itemId,String name,long crowns,String state) {}
     private final OwnershipService ownership;
+    private java.util.function.Consumer<StoreSale> sold=sale->{};
     PremiumService(TransactionalStore s,Clock c,Supplier<UUID> i,OwnershipService ownership){super(s,c,i);this.ownership=ownership;}
+    /** Told of each new order inside its transaction, never of a retry. */
+    void onSold(java.util.function.Consumer<StoreSale> listener){sold=Objects.requireNonNull(listener);}
     public Balance balance(UUID player){return store.transaction(tx->{long n=net(tx,player);return new Balance(Math.max(0,n),n<0?Math.negateExact(n):0);});}
     /** A player's Crowns, inside the caller's transaction (housing charges them with its own changes). */
     static long balanceIn(TransactionalStore.Transaction tx,UUID player){return tx.find("premium_wallet",player.toString()).map(r->r.number("balance")).orElse(0L);}
@@ -136,7 +139,8 @@ public final class PremiumService extends DomainSupport {
             require(net(tx,player)>=quote.price(),INSUFFICIENT_BALANCE,"You need more Crowns for this item.");
             adjust(tx,player,-quote.price());int n=0;var grants=new ArrayList<String>();
             for(var b:item.benefits()){if(!item.bundlePrices().isEmpty()&&!quote.missing().contains(b.contentId()))continue;String grant="crown-order:"+orderId+":"+(n++);ownership.grantIn(tx,new OwnershipService.GrantRequest(grant,Owner.player(player),b.contentId(),b.kind(),b.quantity(),null));grants.add(grant);}
-            input.putAll(fields("name",item.name(),"state","DELIVERED","at",clock.instant(),"grants",String.join("\n",grants)));return order(tx.save("premium_order",orderId,0,input));
+            input.putAll(fields("name",item.name(),"state","DELIVERED","at",clock.instant(),"grants",String.join("\n",grants)));var saved=order(tx.save("premium_order",orderId,0,input));
+            sold.accept(new StoreSale(orderId,false,player,item.name(),1,quote.price(),false));return saved;
         });
     }
     /** The season whose sale window governs this item, if any. */

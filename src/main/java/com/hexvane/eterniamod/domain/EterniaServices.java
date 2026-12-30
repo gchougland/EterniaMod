@@ -93,6 +93,13 @@ public final class EterniaServices {
         chatPreferences=new com.hexvane.eterniamod.chat.ChatPreferences(store);
     }
     public EterniaServices(TransactionalStore store) { this(store,Clock.systemUTC(),UUID::randomUUID); }
+    /** Hears of each purchase in either store once it is saved. Runs on the buyer's storage worker: only hand it on, never wait. */
+    public void onStoreSale(java.util.function.Consumer<StoreSale> listener) {
+        Objects.requireNonNull(listener);
+        java.util.function.Consumer<StoreSale> afterwards = sale -> batched.afterCommit(() -> listener.accept(sale));
+        premium.onSold(afterwards);
+        commerce.onSold(afterwards);
+    }
     /** A short group of domain calls sharing one transaction. Never invoke world or network work here. */
     public <T> T batch(Supplier<T> work) { return batched.batch(work); }
     /** Bounded, invalidated display data. Callers must return immutable values and keep native/network work outside. */

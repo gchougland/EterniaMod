@@ -114,14 +114,14 @@ class DiscordBotTest {
         assertEquals("🟢 Players online: 1", name);
     }
     @Test @Timeout(20) void theBotCountsThenSaysGoodbye() throws Exception {
-        var bot = DiscordBot.start(address, new DiscordSettings(TOKEN, CHANNEL, Duration.ofMinutes(10)), () -> 12, Duration.ofMillis(20), warnings::add);
+        var bot = DiscordBot.start(address, new DiscordSettings(TOKEN, CHANNEL, Duration.ofMinutes(10), "", false), () -> 12, Duration.ofMillis(20), warnings::add);
         for (int i = 0; i < 250 && renames.isEmpty(); i++) Thread.sleep(20);
         bot.close(); bot.close();
         assertEquals(List.of("🟢 Players online: 12", "🔴 Server offline"), renames);
     }
     @Test @Timeout(20) void aSilentDiscordNeverHoldsUpTheServer() throws Exception {
         hold = new CountDownLatch(1);
-        var bot = DiscordBot.start(address, new DiscordSettings(TOKEN, CHANNEL, Duration.ofMinutes(10)), () -> 12, Duration.ofMillis(20), warnings::add);
+        var bot = DiscordBot.start(address, new DiscordSettings(TOKEN, CHANNEL, Duration.ofMinutes(10), "", false), () -> 12, Duration.ofMillis(20), warnings::add);
         for (int i = 0; i < 250 && calls.get() == 0; i++) Thread.sleep(20);
         long start = System.nanoTime();
         bot.beginClose();
