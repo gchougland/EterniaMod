@@ -97,6 +97,8 @@ Production startup requires PostgreSQL and never silently falls back to local or
 
 Use the [PostgreSQL setup and operating plan](postgresql.md) to provision local game/web databases, run the real persistence tests, launch isolated database playtests and make backups without editing configuration files. Local mode also supports an explicitly configured PostgreSQL URL. File-backed saves are not automatically migrated.
 
+The [Discord bot](discord-bot.md) shows the player count as a channel name. It is off until its settings are filled in.
+
 ## Operator tools and recovery
 
 `/e admin status` lists configured content and unfinished operations. `/e admin inspect-recovery <operation UUID>` verifies snapshot hashes. `/e admin restore-source <operation UUID>` offers a confirmation to restore a supported interrupted source pack or roll back a customization. Other interrupted operation types remain locked until their documented recovery path is used; deleting authority records or issuing replacement tokens is not a recovery procedure. The old projection-only plot create/assign/remove commands are retired; they cannot bypass durable ownership.

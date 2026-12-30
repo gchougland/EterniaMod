@@ -62,6 +62,7 @@ public final class EterniaModPlugin extends JavaPlugin {
     private com.hexvane.eterniamod.customization.MailboxFlags mailboxFlags;
     private com.hexvane.eterniamod.perf.WorldStallMonitor worldStallMonitor;
     private com.hexvane.eterniamod.runtime.TelemetrySampler telemetrySampler;
+    private com.hexvane.eterniamod.discord.DiscordBot discord;
     public com.hexvane.eterniamod.domain.EterniaServices getServices() { return runtime.services(); }
     public com.hexvane.eterniamod.runtime.RuntimeConfig getRuntimeConfig() { return runtime.config(); }
     public com.hexvane.eterniamod.runtime.EterniaRuntime getRuntime() { return runtime; }
@@ -223,12 +224,18 @@ public final class EterniaModPlugin extends JavaPlugin {
         worldStallMonitor.start();
         try { runtime.startBridge(gameplayAdapters.webhookHandler(),gameplayAdapters.tebexPackages()); } catch (java.io.IOException e) { runtime.close(); throw new java.io.UncheckedIOException(e); }
         com.hexvane.eterniamod.runtime.PlayerResetMaintenance.register(this);
+        java.util.function.Consumer<String> discordWarning = warning -> getLogger().atWarning().log("%s", warning);
+        var discordSettings = com.hexvane.eterniamod.discord.DiscordSettings.from(serverEnvironment, discordWarning);
+        getLogger().atInfo().log("%s", discordSettings);
+        discord = com.hexvane.eterniamod.discord.DiscordBot.start(discordSettings,
+            com.hexvane.eterniamod.runtime.GameBridgeServer::universePlayerCount, discordWarning);
         getLogger().atInfo().log("EterniaMod v%s loaded.", getManifest().getVersion().toString());
         com.hexvane.eterniamod.runtime.ChunkPregen.resumeLater(this);
     }
 
     @Override
     protected void shutdown() {
+        if (discord != null) discord.beginClose();
         com.hexvane.eterniamod.runtime.ChunkPregen.stop(this, false);
         miningTrace.close();
         drainWorldWorkers();
@@ -262,6 +269,7 @@ public final class EterniaModPlugin extends JavaPlugin {
         if (lootChests != null) lootChests.close();
         workerPools.drain(WorkerPools.Phase.STORAGE, message -> getLogger().atWarning().log("%s", message));
         if (runtime != null) runtime.close();
+        if (discord != null) discord.close();
         instance = null;
     }
 

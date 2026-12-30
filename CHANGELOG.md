@@ -53,6 +53,10 @@
 - 19 new decorations are in the Crown Store for 100 to 300 Crowns: plushie chairs, shelves, desks, a bed, a bookcase, a picnic, a treasure hunter's table and more.
 - The new Plushie Hot Spring is a real pool with its floor set into the ground of your plot. Pack it up and your land goes back to how it was.
 
+### Discord
+
+- A channel in our Discord can now show how many players are online, so you can see it before you join.
+
 ## [1.2.7] - 12/23/2026
 
 ### Plots and land

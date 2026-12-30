@@ -14,7 +14,8 @@ public final class ServerSettings {
         "ETERNIA_WEBSITE_URL", "ETERNIA_DISCORD_URL", "ETERNIA_BRIDGE_ADDRESS", "ETERNIA_BRIDGE_PORT", "ETERNIA_BRIDGE_TOKEN",
         "ETERNIA_TEBEX_WEBHOOK_SECRET", "ETERNIA_ALPHA", "ETERNIA_STARTING_CROWNS", "ETERNIA_STARTING_COINS",
         "ETERNIA_BETA_CREATORS", "ETERNIA_BETA_CREATOR_ALLOWANCE", "ETERNIA_BETA_CREATOR_BONUS",
-        "ETERNIA_TELEPORTER_MAP");
+        "ETERNIA_TELEPORTER_MAP",
+        "ETERNIA_DISCORD_BOT_TOKEN", "ETERNIA_DISCORD_PLAYERS_CHANNEL", "ETERNIA_DISCORD_PLAYERS_MINUTES");
     private static final String TEMPLATE = """
         # Eternia server settings. Keep this file private and outside source control.
         # Fill in values after = without surrounding quotes, then stop and start the server.
@@ -51,6 +52,14 @@ public final class ServerSettings {
         # The map on the teleporter screen. Players download a picture of each adventure world as they enter it.
         # Use off to leave the map out. The rest of the screen works the same.
         ETERNIA_TELEPORTER_MAP=on
+
+        # Discord bot. Leave blank for no bot. The token is a password: never share it.
+        ETERNIA_DISCORD_BOT_TOKEN=
+        # ID of a voice channel the bot renames to show how many players are online.
+        ETERNIA_DISCORD_PLAYERS_CHANNEL=
+        # Fewest minutes between two renames, 5 or more. Discord allows about two in ten minutes, and below 10
+        # there may be none left to show that the server is offline.
+        ETERNIA_DISCORD_PLAYERS_MINUTES=10
         """;
 
     private ServerSettings() {}

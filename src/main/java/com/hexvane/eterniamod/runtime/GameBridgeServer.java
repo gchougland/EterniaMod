@@ -22,7 +22,7 @@ public final class GameBridgeServer implements AutoCloseable {
     /** Online player count for the public website. Only a number leaves the game: never names or ids. */
     private java.util.function.IntSupplier onlinePlayers=GameBridgeServer::universePlayerCount;
     public void setOnlinePlayers(java.util.function.IntSupplier source){onlinePlayers=Objects.requireNonNull(source);}
-    private static int universePlayerCount(){
+    public static int universePlayerCount(){
         var universe=com.hypixel.hytale.server.core.universe.Universe.get();
         return universe==null?-1:universe.getPlayerCount();
     }
